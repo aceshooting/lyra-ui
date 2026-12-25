@@ -2,7 +2,7 @@ import type { DocxEditorInstance } from '@docx-editor.dev/core';
 import type { DocxEngineBatchResult } from './engine-port.js';
 import type { OoxmlElement, OoxmlNode, OoxmlPackage } from '@docx-editor.dev/core/store';
 import { DOCX_BATCH_LIMITS, DOCX_FRAGMENT_LIMITS } from './document-operations.js';
-import { WORD_NS } from './ooxml.js';
+import { WORD_NS } from '../shared/ooxml.js';
 import type { DocxMoveBlocksEdit, DocxRefusalCode, DocxResult } from './types.js';
 
 const wordAttribute = (node: OoxmlElement, name: string) =>

@@ -24,6 +24,10 @@ export interface RenderedNode {
 
 const properties = (record: RenderedNode): Record<string, unknown> => record.element as unknown as Record<string, unknown>;
 
+/** The element's own name for a schema property. */
+export const elementProperty = (definition: LyraGenComponent, name: string): string =>
+  definition.elementProperties && Object.hasOwn(definition.elementProperties, name) ? definition.elementProperties[name]! : name;
+
 /**
  * Remember that the reader changed a control through `binding`, which its node does not bind. View
  * state does not hold the new value, so later renders must leave it on the element. A role may write
@@ -33,7 +37,7 @@ export function keepReaderChange(record: RenderedNode, binding: string): void {
   const { definition, prepared = {} } = record;
   const target = properties(record);
   for (const name of [binding, ...(definition.hostProperties ?? [])]) {
-    if (!Object.hasOwn(prepared, name) || Object.is(target[name], prepared[name]) || definition.initialProperties?.includes(name)) continue;
+    if (!Object.hasOwn(prepared, name) || Object.is(target[elementProperty(definition, name)], prepared[name]) || definition.initialProperties?.includes(name)) continue;
     (record.readerChanged ??= new Map()).set(name, { binding, authored: prepared[name] });
   }
 }
@@ -57,7 +61,7 @@ export function assignProperties(record: RenderedNode): void {
     else delete element.dataset['genPanelSpan'];
   }
   for (const name of assigned) if (!Object.hasOwn(values, name)) {
-    target[name] = defaults.get(name);
+    target[elementProperty(definition, name)] = defaults.get(name);
     assigned.delete(name);
     record.initialApplied?.delete(name);
   }
@@ -68,11 +72,12 @@ export function assignProperties(record: RenderedNode): void {
   for (const [name, value] of Object.entries(values)) {
     if (!Object.hasOwn(definition.properties, name) && !definition.hostProperties?.includes(name)) continue;
     if (card && name === 'span') continue;
-    if (!defaults.has(name)) defaults.set(name, target[name]);
+    const member = elementProperty(definition, name);
+    if (!defaults.has(name)) defaults.set(name, target[member]);
     const once = initial?.includes(name);
     const held = once ? !initialChanged : kept?.has(name);
     if (once && !held) (record.initialApplied ??= new Map()).set(name, value);
-    if (!held && !Object.is(target[name], value)) target[name] = value;
+    if (!held && !Object.is(target[member], value)) target[member] = value;
     assigned.add(name);
   }
 }

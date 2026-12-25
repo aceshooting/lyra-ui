@@ -70,14 +70,14 @@ it('lowers both controlled-key caps and permits a subsequent controlled rebind',
   el.maxRows = 1;
   await el.updateComplete;
   expect(events).to.equal(0);
-  expect(el.selectedRowKeys.size).to.equal(1);
-  expect(el.expandedRowKeys.size).to.equal(1);
+  expect(el.selectedRowKeys.length).to.equal(1);
+  expect(el.expandedRowKeys.length).to.equal(1);
   el.maxRows = 4;
   el.selectedRowKeys = selected;
   el.expandedRowKeys = expanded;
   await el.updateComplete;
-  expect(el.selectedRowKeys.size).to.equal(3);
-  expect(el.expandedRowKeys.size).to.equal(3);
+  expect(el.selectedRowKeys.length).to.equal(3);
+  expect(el.expandedRowKeys.length).to.equal(3);
 });
 
 for (const mutation of ['grow', 'shrink'] as const) {
@@ -110,7 +110,7 @@ it('keeps internal selection within a cap already occupied by an off-page key', 
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('tbody tr')!.click();
   await el.updateComplete;
-  expect(el.selectedRowKeys.size).to.equal(1);
+  expect(el.selectedRowKeys.length).to.equal(1);
   expect(reported).to.deep.equal([[...el.selectedRowKeys]]);
 });
 
@@ -127,6 +127,6 @@ it('keeps internal expansion within the cap and reports the committed state', as
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
   await el.updateComplete;
-  expect(el.expandedRowKeys.size).to.equal(1);
-  expect(reported).to.deep.equal([el.expandedRowKeys.has(1)]);
+  expect(el.expandedRowKeys.length).to.equal(1);
+  expect(reported).to.deep.equal([el.expandedRowKeys.includes(1)]);
 });

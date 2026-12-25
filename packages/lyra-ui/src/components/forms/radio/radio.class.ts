@@ -35,7 +35,7 @@ export interface LyraRadioEventMap {
   'lr-invalid': CustomEvent<null>;
   input: Event;
   change: Event;
-  'lr-radio-select-request': CustomEvent<{ checked: boolean; value: string }>;
+  'lr-change-request': CustomEvent<{ checked: boolean; value: string }>;
   'lr-input': CustomEvent<{ checked: boolean; value: string }>;
   'lr-change': CustomEvent<{ checked: boolean; value: string }>;
   'lr-activate': CustomEvent<{ value: string }>;
@@ -102,7 +102,7 @@ let uncheckingStandalonePeers = false;
  * @slot prefix - Shoelace-compatible alias for `start` in `appearance="button"`.
  * @slot end - Trailing content in `appearance="button"`.
  * @slot suffix - Shoelace-compatible alias for `end` in `appearance="button"`.
- * @event lr-radio-select-request - A user activation (click or Space) is about to check an unchecked
+ * @event lr-change-request - A user activation (click or Space) is about to check an unchecked
  *   standalone radio; `detail: { checked: true, value }`, while `checked` still holds `false`.
  *   Cancelable: calling `preventDefault()` leaves the radio unchecked, and none of
  *   `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request by
@@ -117,7 +117,7 @@ let uncheckingStandalonePeers = false;
  *   `detail: { checked, value }`. An owning radio group emits its aggregate value-event sequence
  *   instead of any child value events.
  * @event lr-activate - A standalone radio was activated, including when it was already checked,
- *   but not when `lr-radio-select-request` left it unchecked.
+ *   but not when `lr-change-request` left it unchecked.
  *   `detail: { value }`. An owning radio group emits its own `lr-activate` instead.
  * @event focus - The internal radio received focus.
  * @event blur - The internal radio lost focus.
@@ -359,7 +359,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.setCustomValidity(next ?? '');
   }
 
-  // A listener that answers `lr-radio-select-request` by writing `checked` finishes before the
+  // A listener that answers `lr-change-request` by writing `checked` finishes before the
   // built-in commit runs; the guard records that it wrote at all.
   private readonly selectGuard = new VetoWriteGuard();
 
@@ -675,7 +675,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       requestThenCommit({
         requestDetail: { checked: true, value: this.value },
         emitRequest: (detail, init: { cancelable: true }) =>
-          this.emit('lr-radio-select-request', detail, init),
+          this.emit('lr-change-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
           // A listener that detached the radio, moved it to another document or handed it to a

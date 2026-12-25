@@ -5,6 +5,7 @@ import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import type { LyraClipboardWriteFailure, LyraClipboardWriteSuccess } from '../../../internal/clipboard.js';
@@ -45,7 +46,6 @@ export interface LyraArtifactPanelEventMap {
   'lr-version-change': CustomEvent<{ versionId: string }>;
   'lr-restore': CustomEvent<{ versionId: string }>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-download': CustomEvent<{ filename: string; src: string }>;
 }
@@ -75,9 +75,8 @@ export interface LyraArtifactPanelEventMap {
  *   `activeVersionId` can follow. Disabled panels reconcile silently. An empty `versions` list
  *   shows no version and fires nothing.
  * @event lr-restore - `detail: { versionId }`. Fired by the restore-this-version button only
- *   while `hideRestore` is false; mutates nothing itself — `versions` and the resulting content stay host-owned state.
+ *   while `withoutRestore` is false; mutates nothing itself — `versions` and the resulting content stay host-owned state.
  * @event lr-copy - `detail: { ok: true, text }`. Fired after the clipboard write fulfills.
- * @event lr-error - The clipboard write failed; generic no-detail notification.
  * @event lr-copy-error - `detail: { ok: false, text, reason, error }` — typed clipboard failure.
  * @event lr-download - `detail: { filename, src }`. Fired with the sanitized download URL.
  * @slot - Preview-view content.
@@ -100,7 +99,7 @@ export interface LyraArtifactPanelEventMap {
  * @csspart version-position - The "Version N of M" text.
  * @csspart version-label - The active `ArtifactVersion.label`, when supplied.
  * @csspart restore-button - The restore-this-version button, rendered only while the active
- *   version isn't the latest one and `hideRestore` is false.
+ *   version isn't the latest one and `withoutRestore` is false.
  * @csspart actions - The `actions` slot wrapper.
  * @csspart copy-button - The copy button, rendered only while `copyText` is non-empty.
  * @csspart download-button - The download button, rendered only while `downloadSrc` is non-empty.
@@ -137,6 +136,9 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['versions']);
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['versions']);
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { hideRestore: 'withoutRestore' };
 
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
 
@@ -180,6 +182,8 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   /** Hide the built-in Restore action while keeping version browsing available. This controls
    *  presentation only; the host remains responsible for authorizing restoration. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-restore' }) withoutRestore = false;
+  /** Leaves out the restore button. @deprecated Use `without-restore`. */
   @property({ type: Boolean, reflect: true, attribute: 'hide-restore' }) hideRestore = false;
 
   /** Disables built-in header controls and version-change events. Slotted content stays interactive. */
@@ -206,7 +210,6 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
       {
         emit: (name, detail) => {
           if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-          else if (name === 'lr-error') this.emit('lr-error');
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
         announce: (ok) => liveRegion?.announce(this.localize(ok ? 'copied' : 'copyFailed'), { force: true }),
@@ -325,7 +328,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   }
 
   private onRestore(versionId: string): void {
-    if (this.disabled || this.hideRestore) return;
+    if (this.disabled || this.withoutRestore) return;
     const versions = this.normalizedVersions;
     const index = this.currentIndex;
     const version = versions[index];
@@ -429,7 +432,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                   >
                     <span part="version-next-glyph" aria-hidden="true">${chevronIcon()}</span>
                   </button>
-                  ${!isLatest && !this.hideRestore
+                  ${!isLatest && !this.withoutRestore
                     ? html`<button
                         part="restore-button"
                         data-agent-action="neutral"

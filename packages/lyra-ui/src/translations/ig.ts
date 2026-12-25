@@ -15,4 +15,5 @@ import './ig/overlays.js';
 import './ig/retrieval.js';
 import './ig/utility.js';
 import './ig/viewers.js';
+import './ig/xlsx-editor.js';
 import './ig/shared.js';

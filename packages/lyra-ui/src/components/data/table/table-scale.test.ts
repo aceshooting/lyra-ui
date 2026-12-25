@@ -159,7 +159,7 @@ it('commits internal selection without re-admitting the already validated keys',
     await el.updateComplete;
   } finally { Reflect.deleteProperty(el, 'selectedRowKeys'); }
   expect(admissions).to.equal(0);
-  expect(el.selectedRowKeys.has(0)).to.equal(true);
+  expect(el.selectedRowKeys.includes(0)).to.equal(true);
   recordScaleMeasurement('lr-table', '10000 rows selection commit', { admissions });
 });
 

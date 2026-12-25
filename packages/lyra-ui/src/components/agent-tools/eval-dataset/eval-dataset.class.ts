@@ -22,6 +22,8 @@ import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { getCollator, getListFormat, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
@@ -285,6 +287,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   protected static override readonly identityCollectionProperties = Object.freeze(['examples']);
 
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
+  private readonly autocorrectHint = new AutocorrectHint(this, '');
   private readonly limitAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
   /** Coalesces the result count spoken while the search text or tag filter changes. */
   private readonly resultAnnouncer = new Announcer({
@@ -519,10 +522,19 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   /** Native capitalization hint forwarded to the built-in search input while `searchable`. */
   @property() override autocapitalize = '';
 
-  /** Native autocorrection hint forwarded to the built-in search input while `searchable`.
-   *  `autoCorrect` maps to the standard lowercase `autocorrect` attribute without colliding with
-   *  the incompatible inherited `HTMLElement.autocorrect` type. */
-  @property({ attribute: 'autocorrect' }) autoCorrect = '';
+  /** Native autocorrection of the built-in search input while `searchable`. Unset (`null`) by
+   *  default, which leaves it to the browser and reads back as `true`.
+   *  @default true */
+  @property()
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged. */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
 
   /** Native virtual-keyboard input-mode hint forwarded to the built-in search input while
    *  `searchable`. */
@@ -845,7 +857,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           autocomplete=${this.autocomplete || nothing}
           spellcheck=${String(this.spellcheck)}
           autocapitalize=${this.autocapitalize || nothing}
-          autocorrect=${this.autoCorrect || nothing}
+          autocorrect=${this.autocorrectHint.text || nothing}
           inputmode=${this.inputMode || nothing}
           enterkeyhint=${this.enterKeyHint || nothing}
           @lr-input=${(event: Event) => {
@@ -910,7 +922,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
               .value=${tag}
               .selected=${this.activeTags.has(tag)}
               .disabled=${this.disabled}
-              @lr-chip-toggle-request=${(e: CustomEvent<ChipSelectDetail>) => this.onTagChipToggle(tag, e)}
+              @lr-change-request=${(e: CustomEvent<ChipSelectDetail>) => this.onTagChipToggle(tag, e)}
               @lr-chip-change=${this.stopOwnedEvent}
               @lr-remove=${this.stopOwnedEvent}
               >${this.sourceMode ? this.sourceFacetLabels.get(tag) ?? tag : tag}</lr-chip

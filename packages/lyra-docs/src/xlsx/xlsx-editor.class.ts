@@ -1,0 +1,553 @@
+import { nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
+import { property, state } from 'lit/decorators.js';
+import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
+import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
+import { downloadBlob } from '@aceshooting/lyra-ui/utilities/download.js';
+import { readOpenOptions } from '../shared/open-options.js';
+import { isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength } from '../shared/realm-brands.js';
+import type { DocumentLocation } from '../shared/remote-source.js';
+import { errorText, refusalText, renderTool, requestedFileTools, stateText, type Localize, type XlsxFileTool } from './editor-chrome.js';
+import { EditorCells, isComposing, type XlsxCellEditDetail } from './editor-cells.js';
+import { buttonTag } from './editor-tags.js';
+import { refused, sessionLimits, XLSX_LIMITS, type SessionLimits } from './limits.js';
+import { XLSX_EDITOR_STRINGS } from './strings.js';
+import { fetchXlsxBytesIn, XLSX_MEDIA_TYPES } from './workbook-source.js';
+import { styles } from './xlsx-editor.styles.js';
+import type {
+  XlsxAvailability, XlsxCellAddress, XlsxCellEdit, XlsxCells, XlsxCommand, XlsxEditResult, XlsxKind, XlsxRange, XlsxRefusalCode,
+  XlsxResult, XlsxRevision, XlsxSaveReceipt, XlsxSerializationOptions, XlsxSession, XlsxSheet, XlsxSnapshot,
+} from './types.js';
+
+export type { XlsxCellChange, XlsxCellEditDetail, XlsxCellEditSource } from './editor-cells.js';
+
+export interface XlsxEditorEvents {
+  'lr-open-request': CustomEvent<{ source: 'toolbar'; currentRevision: XlsxRevision | null }>;
+  'lr-before-open': CustomEvent<{ kind: XlsxKind; currentRevision: XlsxRevision | null; hasMacros: boolean }>;
+  'lr-cell-edit-request': CustomEvent<XlsxCellEditDetail>;
+  'lr-cell-edit': CustomEvent<XlsxCellEditDetail>;
+  'lr-sheet-change': CustomEvent<{ sheet: number; name: string }>;
+  'lr-selection-change': CustomEvent<{ sheet: number; range: XlsxRange }>;
+  'lr-ready': CustomEvent<{ revision: XlsxRevision }>;
+  'lr-change': CustomEvent<{ snapshot: Readonly<XlsxSnapshot> | null }>;
+  'lr-error': CustomEvent<{ code: XlsxRefusalCode }>;
+  'lr-save': CustomEvent<{ receipt: XlsxSaveReceipt }>;
+}
+
+/** Events of the controls inside. The editor sends its own, so none of these may leave it. */
+const innerEvents = [
+  'input', 'change', 'request', 'lr-input', 'lr-input-settled', 'lr-change', 'lr-change-request', 'lr-invalid', 'lr-resize',
+  'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-activate', 'lr-close', 'lr-close-request', 'lr-request-close',
+  'lr-tab-show', 'lr-tab-hide', 'lr-tab-group-select-request', 'lr-load', 'lr-error',
+  'lr-cell-click', 'lr-cell-contextmenu', 'lr-cell-edit-request', 'lr-cell-edit', 'lr-cell-edit-invalid', 'lr-cell-range-change', 'lr-editing-error',
+  'lr-copy', 'lr-copy-error', 'lr-request', 'lr-column-move', 'lr-column-pin', 'lr-column-resize', 'lr-column-resize-request', 'lr-column-visibility-change',
+  'lr-sort-request', 'lr-sort-change', 'lr-row-select', 'lr-row-select-request',
+] as const;
+const stopInnerEvent = (event: Event): void => event.stopPropagation();
+/** An absent or blank limit keeps the ceiling; `open()` refuses one that is not a number. */
+const limitConverter = { fromAttribute: (value: string | null): number | undefined => value?.trim() ? Number(value) : undefined };
+const accept = '.xlsx,.xlsm,.xltx,.xltm';
+const notReady: XlsxAvailability = Object.freeze({ enabled: false, reason: 'not-ready' });
+
+/**
+ * Experimental spreadsheet editor for `.xlsx`, `.xlsm`, `.xltx` and `.xltm` files. It changes only the cells that are edited
+ * and keeps every other part of the file. Formulas are kept and written, never calculated: a result that depends on an edit
+ * is calculated by a spreadsheet program when it opens the saved file. Macros are kept and never run. Removing the element
+ * closes the workbook, with its undo history.
+ *
+ * @customElement lr-xlsx-editor
+ * @event lr-open-request - Cancelable. The toolbar's Open button was used, before a question about unsaved changes and before the file picker.
+ * @event lr-before-open - Cancelable. A workbook was recognized and would replace the current one; tells its kind and whether it has macros.
+ * @event lr-cell-edit-request - Cancelable. The user is about to change cells. A canceled request changes nothing. Undo, redo and `setCells()` do not send it.
+ * @event lr-cell-edit - The user changed cells.
+ * @event lr-sheet-change - The user moved to another sheet.
+ * @event lr-selection-change - The user selected another cell or range.
+ * @event lr-ready - A workbook finished opening.
+ * @event lr-change - Session state or revision changed; the detail has no cell contents.
+ * @event lr-error - A workbook could not be opened or saved; the detail has only a code.
+ * @event lr-save - A save finished; the detail has the receipt with the bytes.
+ * @slot open-icon - Decorative icon of the Open button; the editor keeps its accessible name.
+ * @slot save-icon - Decorative icon of the Save button; the editor keeps its accessible name.
+ * @slot download-icon - Decorative icon of the Download button; the editor keeps its accessible name.
+ * @slot undo-icon - Decorative icon of the Undo button; the editor keeps its accessible name.
+ * @slot redo-icon - Decorative icon of the Redo button; the editor keeps its accessible name.
+ * @cssprop --lr-xlsx-editor-border - Border shorthand of the editor.
+ * @cssprop --lr-xlsx-editor-radius - Corner radius of the editor.
+ * @cssprop --lr-xlsx-editor-bg - Background of the editor.
+ * @cssprop --lr-xlsx-editor-toolbar-padding - Padding of the toolbar.
+ * @cssprop --lr-xlsx-editor-status-font-size - Font size of the status line.
+ * @cssprop --lr-xlsx-editor-grid-max-block-size - Largest height of the cells before they scroll; defaults to 30rem. Keep a definite length, because only visible rows are rendered.
+ * @csspart base - The editor surface.
+ * @csspart toolbar - File and history buttons.
+ * @csspart tool - Every toolbar button.
+ * @csspart open-button - Opens the file picker.
+ * @csspart save-button - Saves and hands the bytes to the application.
+ * @csspart download-button - Downloads a copy.
+ * @csspart undo-button - Undoes the last change.
+ * @csspart redo-button - Makes the last undone change again.
+ * @csspart file-input - Native file picker.
+ * @csspart confirm - Question about unsaved changes.
+ * @csspart discard-button - Discards unsaved changes and opens the file picker.
+ * @csspart keep-button - Keeps the current workbook.
+ * @csspart formula-bar - Address and contents of the active cell.
+ * @csspart cell-address - Address of the active cell.
+ * @csspart formula-input - Text field with the full contents of the active cell.
+ * @csspart sheets - Sheet tabs.
+ * @csspart grid - The cells of the active sheet.
+ * @csspart empty - Shown while no workbook is open.
+ * @csspart error - Why a workbook could not be opened or saved.
+ * @csspart edit-error - Why the last change was refused.
+ * @csspart status - File name, note about the active cell and state.
+ * @csspart filename - Name of the open file.
+ * @csspart note - Why the active cell cannot be edited, or what its result means.
+ * @csspart state - Whether the workbook is loading, saved or changed.
+ */
+export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
+  static override styles = [LyraElement.styles, styles];
+
+  /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
+  protected static readonly defaultStrings = XLSX_EDITOR_STRINGS;
+
+  /** Refuse edits. Applies at once; the undo history is kept. */
+  @property({ type: Boolean, attribute: 'read-only', reflect: true }) readOnly = false;
+  /** Accessible name. A host `aria-label` wins; without both the editor has a localized name. */
+  @property() label = '';
+  /** Space-separated toolbar buttons: `open`, `save` and `download`. An empty list hides them. */
+  @property({ attribute: 'file-actions', reflect: true, useDefault: true }) fileActions = 'open save';
+  /** Zero-based index of the shown sheet among the visible worksheets. Opening another workbook resets it to 0. */
+  @property({ type: Number, attribute: 'active-sheet' }) activeSheet = 0;
+  /** Lower the number of rows per sheet that a workbook may have. Used by the next `open()`, as are the other limits. */
+  @property({ attribute: 'max-rows', converter: limitConverter }) maxRows?: number;
+  /** Lower the number of columns per sheet that a workbook may have. */
+  @property({ attribute: 'max-columns', converter: limitConverter }) maxColumns?: number;
+  /** Lower the number of cells that a workbook may have. */
+  @property({ attribute: 'max-cells', converter: limitConverter }) maxCells?: number;
+  /** Lower the size of a file that can be opened. */
+  @property({ attribute: 'max-bytes', converter: limitConverter }) maxBytes?: number;
+  /** Hide the line with the address and the contents of the active cell. */
+  @property({ type: Boolean, attribute: 'without-formula-bar', reflect: true }) withoutFormulaBar = false;
+
+  @state() private currentSnapshot: Readonly<XlsxSnapshot> | null = null;
+  @state() private filename = '';
+  @state() private localError: XlsxRefusalCode | null = null;
+  @state() private opening = false;
+  @state() private wasDisconnected = false;
+  @state() private confirming = false;
+
+  private session: XlsxSession | null = null;
+  private unsubscribe: (() => void) | null = null;
+  private sourceReads = 0;
+  private remoteLoad: AbortController | null = null;
+  private politeSink: AnnouncementSink | null = null;
+  private assertiveSink: AnnouncementSink | null = null;
+  private armed = false;
+  private resizes: ResizeObserver | null = null;
+
+  private readonly text: Localize = (key, values) => this.localize(key, undefined, values);
+  private readonly refusalText = (code: XlsxRefusalCode): string => refusalText(code, this.effectiveLocale, this.text);
+  private readonly cells = this.createCells();
+  private createCells(): EditorCells {
+    const editor = this;
+    return new EditorCells(this, {
+      get session() { return editor.session; },
+      get snapshot() { return editor.currentSnapshot; },
+      get locale() { return editor.effectiveLocale; },
+      get messageLocale() { return editor.renderMessageLocale; },
+      get rtl() { return editor.effectiveDirection === 'rtl'; },
+      text: this.text,
+      refusalText: this.refusalText,
+      count: value => this.formatLocaleNumber(value),
+      announce: (message, urgent = false) => { if (this.armed) (urgent ? this.assertiveSink : this.politeSink)?.announce(message); },
+      edited: detail => { this.emit('lr-cell-edit', detail); },
+      sheetChanged: detail => { this.emit('lr-sheet-change', detail); },
+      selectionChanged: detail => { this.emit('lr-selection-change', detail); },
+      requestEdit: detail => !this.emit('lr-cell-edit-request', detail, { cancelable: true }).defaultPrevented,
+    });
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.politeSink = acquireAnnouncementSink('polite', { document: this.ownerDocument, source: this });
+    this.assertiveSink = acquireAnnouncementSink('assertive', { document: this.ownerDocument, source: this });
+    for (const type of innerEvents) this.renderRoot.addEventListener(type, stopInnerEvent);
+    this.addEventListener('keydown', this.onKeyDown);
+    const view = this.ownerDocument.defaultView;
+    // Before the grid's own listener, which sits on the document.
+    view?.addEventListener('paste', this.cells.onPasteStart, true);
+    if (view?.ResizeObserver) { this.resizes = new view.ResizeObserver(entries => { this.cells.fit(entries.at(-1)!.contentRect.width); }); this.resizes.observe(this); }
+  }
+
+  override disconnectedCallback(): void {
+    this.supersedeSource();
+    for (const type of innerEvents) this.renderRoot.removeEventListener(type, stopInnerEvent);
+    this.removeEventListener('keydown', this.onKeyDown);
+    this.ownerDocument.defaultView?.removeEventListener('paste', this.cells.onPasteStart, true);
+    this.resizes?.disconnect();
+    this.resizes = null;
+    this.wasDisconnected = this.session !== null || this.wasDisconnected;
+    this.disposeSession();
+    this.opening = this.confirming = false;
+    this.localError = null;
+    this.filename = '';
+    this.politeSink?.release();
+    this.assertiveSink?.release();
+    this.politeSink = this.assertiveSink = null;
+    this.armed = false;
+    super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    const { session } = this;
+    if (session) {
+      if (changed.has('readOnly')) session.setReadOnly(this.readOnly);
+      session.setLocale(this.effectiveLocale);
+    }
+    this.cells.syncView();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    this.cells.follow();
+    if (!this.armed && this.wasDisconnected) this.politeSink?.announce(this.text('xlsxEditorDisconnected'));
+    this.armed = true;
+  }
+
+  // ---- Session ---------------------------------------------------------------------------------
+
+  /** Current immutable session state, or null while no workbook is open. */
+  snapshot(): Readonly<XlsxSnapshot> | null { return this.currentSnapshot; }
+
+  private disposeSession(): void {
+    const had = this.currentSnapshot !== null;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.session?.destroy();
+    this.session = this.currentSnapshot = null;
+    this.cells.reset();
+    if (had) this.emit('lr-change', { snapshot: null });
+  }
+
+  private syncSession(): void {
+    const { session, currentSnapshot: previous } = this;
+    if (!session || !this.isConnected) return;
+    const next = session.snapshot();
+    if (next === previous) return;
+    this.currentSnapshot = next;
+    const current = () => this.isConnected && this.session === session && this.currentSnapshot === next;
+    if (previous && (next.locale !== previous.locale || next.readOnly !== previous.readOnly || next.activity !== previous.activity)) this.cells.refresh();
+    this.emit('lr-change', { snapshot: next });
+    if (!current()) return;
+    if (next.status === 'opening' && previous?.status !== 'opening') this.say('xlsxEditorOpening');
+    if (next.activity === 'saving' && previous?.activity !== 'saving') this.say('xlsxEditorSaving');
+    if (next.status === 'ready' && previous?.status !== 'ready' && next.revision) {
+      this.emit('lr-ready', { revision: next.revision });
+      if (!current()) return;
+      this.say('xlsxEditorReady');
+    }
+    if (next.dirty && !previous?.dirty) this.say('xlsxEditorUnsaved');
+    if (next.status === 'error' && previous?.status !== 'error' && next.error && next.error.code !== 'aborted') this.reportError(next.error.code);
+  }
+
+  private say(key: Parameters<Localize>[0], values?: Parameters<Localize>[1]): void {
+    if (this.armed) this.politeSink?.announce(this.text(key, values));
+  }
+  /** The limits for the next workbook, or null when one is not a positive integer within its ceiling. */
+  private get nextLimits(): SessionLimits | null {
+    return sessionLimits({ maxRows: this.maxRows, maxColumns: this.maxColumns, maxCells: this.maxCells, maxBytes: this.maxBytes });
+  }
+  private errorText(code: XlsxRefusalCode): string { return errorText(code, this.nextLimits ?? XLSX_LIMITS, this.effectiveLocale, this.text); }
+  private reportError(code: XlsxRefusalCode): void {
+    this.localError = code;
+    this.emit('lr-error', { code });
+    if (this.armed) this.assertiveSink?.announce(this.errorText(code));
+  }
+  private failed<T>(code: XlsxRefusalCode): XlsxResult<T> { this.reportError(code); return refused(code); }
+
+  // ---- Opening and saving ----------------------------------------------------------------------
+
+  /** Invalidate pending source reads, cancelling a URL request, and return the new read generation. */
+  private supersedeSource(): number {
+    const pending = this.remoteLoad;
+    this.remoteLoad = null;
+    pending?.abort();
+    return ++this.sourceReads;
+  }
+
+  /**
+   * Open workbook bytes or a local file. `lr-before-open` can refuse it once the file is recognized. Until then, and
+   * when the file is not a workbook, the current workbook stays open.
+   */
+  async open(input: Uint8Array | File, options: { signal?: AbortSignal; name?: string } = {}): Promise<XlsxResult<XlsxRevision>> {
+    const checked = readOpenOptions(options, true);
+    if (!checked) return this.failed('invalid-option');
+    if (isUint8Array(input)) {
+      // Copied at once: the caller may change its bytes while the file is inspected.
+      const bytes = uint8ArrayByteLength(input) > (this.nextLimits ?? XLSX_LIMITS).bytes ? null : new Uint8Array(input);
+      return this.begin(checked.signal, async () => bytes ? { ok: true, value: { bytes, name: checked.name ?? '' } } : refused('resource-limit'));
+    }
+    let file: { size: unknown; read: unknown; name: unknown };
+    try { file = { size: input?.size, read: input?.arrayBuffer, name: input?.name }; }
+    catch { return this.failed('invalid-option'); }
+    const { size, read, name } = file;
+    if (typeof read !== 'function' || typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) return this.failed('invalid-option');
+    return this.begin(checked.signal, async () => {
+      if (size > (this.nextLimits ?? XLSX_LIMITS).bytes) return refused('resource-limit');
+      const buffer: unknown = await (read as () => Promise<unknown>).call(input);
+      return isArrayBuffer(buffer) ? { ok: true, value: { bytes: new Uint8Array(buffer), name: checked.name ?? (typeof name === 'string' ? name : '') } } : refused('open-failed');
+    });
+  }
+
+  /**
+   * Download and open a workbook. The editor never fetches on its own. The URL must be relative, HTTP(S), `blob:` or
+   * `data:`. The request uses the page's `fetch()` with same-origin credentials, and a response over the size limit is
+   * dropped. A newer `open()`, `openUrl()`, `close()` or a removal of the element cancels it.
+   */
+  async openUrl(url: string, options: { signal?: AbortSignal; name?: string } = {}): Promise<XlsxResult<XlsxRevision>> {
+    const checked = readOpenOptions(options, true);
+    if (!checked) return this.failed('invalid-option');
+    const view = this.ownerDocument.defaultView;
+    if (!view || typeof view.fetch !== 'function') return refused('not-ready');
+    return this.begin(checked.signal, async signal => {
+      let place: DocumentLocation | null = null;
+      try { place = view.location ?? null; } catch { place = null; }
+      const fetched = await fetchXlsxBytesIn(url, { signal, baseUrl: this.ownerDocument.baseURI, fetch: view.fetch.bind(view) }, place);
+      return fetched.ok ? { ok: true, value: { bytes: fetched.value, name: checked.name ?? '' } } : fetched;
+    });
+  }
+
+  /** Read a source, then replace the workbook. A newer source supersedes this one at any point before the replacement. */
+  private async begin(signal: AbortSignal | undefined, read: (signal: AbortSignal) => Promise<XlsxResult<{ bytes: Uint8Array; name: string }>>): Promise<XlsxResult<XlsxRevision>> {
+    if (!this.isConnected) return refused('not-ready');
+    if (isSignalAborted(signal)) return refused('aborted');
+    if (this.currentSnapshot?.status === 'opening') return refused('busy');
+    const turn = this.supersedeSource(), controller = new AbortController(), abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    this.remoteLoad = controller;
+    this.opening = true;
+    const current = () => turn === this.sourceReads && this.isConnected && !controller.signal.aborted;
+    try {
+      const source = await read(controller.signal);
+      if (!current()) return refused('aborted');
+      if (!source.ok) return source.code === 'aborted' ? source : this.failed(source.code);
+      // The reader and the session load with the first workbook.
+      const { createXlsxSession, inspectXlsxPackage } = await import('./create-session.js');
+      const info = await inspectXlsxPackage(source.value.bytes, { signal: controller.signal });
+      if (!current()) return refused('aborted');
+      if (!info.ok) return this.failed(info.code);
+      const { kind, hasMacros } = info.value;
+      const event = this.emit('lr-before-open', { kind, hasMacros, currentRevision: this.currentSnapshot?.revision ?? null }, { cancelable: true });
+      if (event.defaultPrevented || !current()) return refused('aborted');
+      return await this.replace(createXlsxSession, source.value, controller.signal);
+    } catch {
+      return current() ? this.failed('open-failed') : refused('aborted');
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (turn === this.sourceReads) { this.opening = false; this.remoteLoad = null; }
+    }
+  }
+
+  private async replace(
+    createXlsxSession: typeof import('./create-session.js').createXlsxSession, { bytes, name }: { bytes: Uint8Array; name: string }, signal: AbortSignal,
+  ): Promise<XlsxResult<XlsxRevision>> {
+    const limits = this.nextLimits, again = this.session !== null;
+    const created = limits ? createXlsxSession({ readOnly: this.readOnly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes })
+      : refused<XlsxSession>('invalid-option');
+    if (!limits || !created.ok) return this.failed('invalid-option');
+    this.disposeSession();
+    const session = this.session = created.value;
+    this.cells.limits = limits;
+    this.localError = null;
+    this.wasDisconnected = this.confirming = false;
+    this.filename = name;
+    if (again) this.activeSheet = 0;
+    this.unsubscribe = session.subscribe(() => { this.syncSession(); });
+    const result = await session.open(bytes, { signal });
+    if (this.session !== session) return refused('aborted');
+    this.syncSession();
+    if (this.session !== session) return refused('aborted');
+    if (result.ok) {
+      await this.updateComplete;
+      if (this.session === session) void this.cells.show(false);
+    } else {
+      this.filename = '';
+      if (result.code === 'aborted') this.disposeSession();
+      else if (this.currentSnapshot?.status !== 'error') this.reportError(result.code);
+    }
+    return result;
+  }
+
+  /** Close the workbook and forget its history, without a question about unsaved changes. */
+  close(): void {
+    this.supersedeSource();
+    this.opening = this.confirming = false;
+    this.localError = null;
+    this.filename = '';
+    this.disposeSession();
+  }
+
+  /**
+   * Save the workbook. The bytes go to the application, in the result and in `lr-save`; the workbook counts as changed
+   * until `acknowledgeSaved()` confirms that they were stored. Text in an open cell or formula field is applied first.
+   */
+  async save(options: XlsxSerializationOptions = {}): Promise<XlsxResult<XlsxSaveReceipt>> {
+    const result = await this.serialize(session => session.save(options));
+    if (result.ok) this.emit('lr-save', { receipt: result.value });
+    return result;
+  }
+  /** The bytes of a saved copy. An earlier receipt of `save()` stays valid. */
+  exportBytes(options: XlsxSerializationOptions = {}): Promise<XlsxResult<Uint8Array>> {
+    return this.serialize(session => session.exportBytes(options));
+  }
+  private async serialize<T>(write: (session: XlsxSession) => Promise<XlsxResult<T>>): Promise<XlsxResult<T>> {
+    this.cells.settle();
+    const { session } = this;
+    if (!session) return refused('not-ready');
+    const result = await write(session);
+    if (this.session !== session) return refused('destroyed');
+    this.syncSession();
+    if (result.ok) this.localError = null;
+    else if (result.code === 'save-failed' || result.code === 'resource-limit') this.reportError(result.code);
+    return result;
+  }
+  /** Confirm that the bytes of the latest `save()` were stored. */
+  acknowledgeSaved(receipt: XlsxSaveReceipt): XlsxResult<void> { return this.session?.acknowledgeSaved(receipt) ?? refused('not-ready'); }
+
+  private async download(): Promise<void> {
+    const result = await this.exportBytes(), kind = this.currentSnapshot?.kind;
+    if (!result.ok || !kind) return;
+    try { downloadBlob(result.value as Uint8Array<ArrayBuffer>, this.filename || `${this.text('xlsxEditorUntitled')}.${kind}`, XLSX_MEDIA_TYPES[kind], this.ownerDocument); }
+    catch { this.reportError('save-failed'); }
+  }
+
+  // ---- Cells and history -----------------------------------------------------------------------
+
+  /** The visible worksheets, in workbook order. */
+  sheets(): XlsxResult<readonly XlsxSheet[]> { return this.session?.sheets() ?? refused('not-ready'); }
+  /** The cells of a range that exist in the workbook. */
+  readCells(range: XlsxRange): XlsxResult<XlsxCells> { return this.session?.readCells(range) ?? refused('not-ready'); }
+  /** Whether undo, redo, save or an edit of one cell is possible now, with the reason when it is not. */
+  can(action: XlsxCommand | XlsxCellAddress): XlsxAvailability { return this.session?.can(action) ?? notReady; }
+
+  /**
+   * Change up to 10,000 cells as one step that can be undone: all of them, or none. A string is always text; write a formula
+   * as `{ formula: 'SUM(A1:A3)' }`. Sends no `lr-cell-edit-request` and no `lr-cell-edit`.
+   */
+  setCells(edits: readonly XlsxCellEdit[], options: { expectedRevision?: XlsxRevision } = {}): XlsxEditResult {
+    return this.cells.applied(this.session?.setCells(edits, options));
+  }
+  /** Take back the last step. */
+  undo(): XlsxEditResult { return this.cells.applied(this.session?.undo()); }
+  /** Apply the last undone step again. */
+  redo(): XlsxEditResult { return this.cells.applied(this.session?.redo()); }
+
+  /**
+   * Select a cell or range, in another sheet too, and bring its first cell into view. Focus moves only when it is
+   * already in the cells. Sends no `lr-selection-change`.
+   */
+  selectRange(range: XlsxRange): XlsxResult<void> { return this.cells.selectRange(range); }
+
+  /** Move focus to the active cell, or to the first button while no workbook is open. */
+  focusEditor(): XlsxResult<void> {
+    if (this.cells.view) { void this.cells.show(true); return Object.freeze({ ok: true, value: undefined }); }
+    this.focusToolbar();
+    return refused('not-ready');
+  }
+  private focusToolbar(): void {
+    [...this.renderRoot.querySelectorAll<HTMLElement & { disabled: boolean }>('[part~="tool"]')].find(button => !button.disabled)?.focus();
+  }
+
+  // ---- Toolbar and keys ------------------------------------------------------------------------
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || isComposing(event)) return;
+    const { key, altKey, shiftKey } = event, command = (event.ctrlKey || event.metaKey) && !altKey;
+    if (key === 'F10' && altKey && !command) { event.preventDefault(); this.focusToolbar(); return; }
+    if (key === 'Escape' && this.confirming) { event.preventDefault(); this.keep(); return; }
+    if (!command || !this.cells.view) return;
+    if (key === 'PageUp' || key === 'PageDown') {
+      event.preventDefault();
+      this.cells.showSheet(this.activeSheet + (key === 'PageUp' ? -1 : 1), this.cells.gridHasFocus);
+      return;
+    }
+    const letter = key.toLowerCase(), field = event.composedPath()[0] as Partial<HTMLElement> | undefined;
+    // A text field undoes its own typing.
+    if ((letter !== 'z' && letter !== 'y') || field?.localName === 'input' || field?.localName === 'textarea') return;
+    event.preventDefault();
+    this.cells.travel(letter === 'y' || shiftKey ? 'redo' : 'undo');
+  };
+
+  private requestOpen(): void {
+    const { session } = this, turn = this.sourceReads;
+    const event = this.emit('lr-open-request', { source: 'toolbar', currentRevision: this.currentSnapshot?.revision ?? null }, { cancelable: true });
+    if (event.defaultPrevented || !this.isConnected || this.session !== session || turn !== this.sourceReads) return;
+    this.cells.settle();
+    if (this.currentSnapshot?.dirty) {
+      this.confirming = true;
+      void this.updateComplete.then(() => { this.renderRoot.querySelector<HTMLElement>('[part="keep-button"]')?.focus(); });
+    } else this.pickFile();
+  }
+  private pickFile(): void {
+    this.confirming = false;
+    this.renderRoot.querySelector<HTMLInputElement>('[part="file-input"]')?.click();
+  }
+  private keep(): void {
+    this.confirming = false;
+    void this.cells.show(true);
+  }
+  private readonly onFilePicked = (event: Event): void => {
+    const input = event.currentTarget as HTMLInputElement, file = input.files?.[0];
+    input.value = '';
+    if (file) void this.open(file);
+  };
+  private readonly runTool = (tool: XlsxFileTool): void => {
+    if (tool === 'open') this.requestOpen();
+    else void (tool === 'save' ? this.save() : this.download());
+  };
+
+  // ---- Rendering -------------------------------------------------------------------------------
+
+  private renderToolbar(): TemplateResult {
+    const { text: localize, currentSnapshot: snapshot } = this, ready = snapshot?.status === 'ready' && !snapshot.activity, files = requestedFileTools(this.fileActions);
+    return staticHtml`<div part="toolbar" role="group" aria-label=${localize('xlsxEditorTools')}>
+      ${files.map(name => renderTool(name, { localize, disabled: name === 'open' ? this.opening || snapshot?.activity === 'saving' : !ready, run: () => { this.runTool(name); } }))}
+      ${snapshot?.status === 'ready' ? (['undo', 'redo'] as const).map(name => renderTool(name, { localize, disabled: !snapshot.commands[name].enabled,
+        shortcut: name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Y Meta+Shift+Z', run: () => { this.cells.travel(name); } })) : nothing}
+    </div>
+    <input part="file-input" type="file" accept=${accept} tabindex="-1" aria-hidden="true" @change=${this.onFilePicked}>`;
+  }
+
+  private renderStatus(): TemplateResult {
+    const { currentSnapshot: snapshot } = this, { view, active } = this.cells, shown = view?.read(active.row, active.column);
+    const note = shown?.refusal && shown.refusal !== 'busy' ? this.refusalText(shown.refusal) : shown?.cell?.formulaHidden ? this.text('xlsxEditorFormulaHidden')
+      : shown?.cell?.stale ? this.text('xlsxEditorStale') : '';
+    return staticHtml`<div part="status">
+      ${snapshot ? staticHtml`<span part="filename">${this.filename || this.text('xlsxEditorUntitled')}</span>` : nothing}
+      ${note ? staticHtml`<span part="note">${note}</span>` : nothing}
+      ${snapshot?.hasMacros ? staticHtml`<span>${this.text('xlsxEditorMacros')}</span>` : nothing}
+      <span part="state">${stateText(snapshot, { opening: this.opening, failed: this.localError !== null, disconnected: this.wasDisconnected }, this.text)}</span>
+    </div>`;
+  }
+
+  override render(): TemplateResult {
+    const { text } = this, { view, editError } = this.cells, label = this.getAttribute('aria-label') ?? (this.label || text('xlsxEditorLabel'));
+    return staticHtml`<section part="base" aria-label=${label}>
+      ${this.renderToolbar()}
+      ${this.confirming ? staticHtml`<div part="confirm" role="group" aria-label=${text('xlsxEditorDiscardQuestion')}>
+        <span>${text('xlsxEditorDiscardQuestion')}</span>
+        <${buttonTag} part="discard-button" size="s" variant="danger" appearance="quiet" @click=${() => { this.pickFile(); }}>${text('xlsxEditorDiscard')}</${buttonTag}>
+        <${buttonTag} part="keep-button" size="s" appearance="quiet" @click=${() => { this.keep(); }}>${text('xlsxEditorKeep')}</${buttonTag}>
+      </div>` : nothing}
+      ${this.localError ? staticHtml`<p part="error">${this.errorText(this.localError)}</p>` : nothing}
+      ${view ? this.cells.renderSheet(view) : this.localError || this.opening ? nothing : staticHtml`<p part="empty">${text('xlsxEditorEmpty')}</p>`}
+      ${editError ? staticHtml`<p part="edit-error">${editError}</p>` : nothing}
+      ${this.renderStatus()}
+    </section>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-xlsx-editor': LyraXlsxEditor;
+  }
+}

@@ -109,9 +109,10 @@ Citation; truncated?: boolean; omittedTokens?: number; redactions?: ContextInspe
   (`composer-without-stop`) shows a disabled Send action instead of Stop while busy; and
   `composerWithoutEnterSubmit: boolean = false` (`composer-without-enter-submit`) makes plain Enter
   insert a newline.
-- `composerReadOnly: boolean = false` (`composer-readonly`), `composerMinLength?: number`
-  (`composer-minlength`) and `composerMaxLength?: number` (`composer-maxlength`) forward the native
-  textarea's editing constraints.
+- `composerReadonly: boolean = false` (`composer-readonly`), `composerMinlength?: number`
+  (`composer-minlength`) and `composerMaxlength?: number` (`composer-maxlength`) forward the native
+  textarea's editing constraints. The property spellings `composerReadOnly`, `composerMinLength` and
+  `composerMaxLength` are deprecated aliases.
 - `composerSpellcheck: boolean = true` (`composer-spellcheck`; the attribute value `false` turns it off in any letter case),
   `composerAutocapitalize: string = ''` (`composer-autocapitalize`),
   `composerAutocorrect: boolean = true` (`composer-autocorrect`, accepts `off`/`false` writes),
@@ -137,7 +138,7 @@ Citation; truncated?: boolean; omittedTokens?: number; redactions?: ContextInspe
 RetrievalChunk[] }`) — forwarded from the built-in retrieval results.
 - `lr-citation-select` (`detail: CitationSelectEventDetail` = `{ citation: Citation }`, from
   `@aceshooting/lyra-ui/ai`) — forwarded from the built-in grounding summary.
-- `lr-tool-approval-decide-request` (`detail: ToolTimelineApprovalDetail` = `ToolApprovalEventDetail &
+- `lr-approval-decision-request` (`detail: ToolTimelineApprovalDetail` = `ToolApprovalEventDetail &
 { args?: unknown }` = `{ invocationId: string; approved: boolean; args?: unknown }`) — forwarded
   from the built-in tool timeline; `args` is present only on approval and may differ from what the
   entry originally proposed (the dialog's inline edit step). Call `preventDefault()` synchronously
@@ -159,7 +160,7 @@ These methods settle whichever approval is currently pending; an async host must
 completions when it replaces the run or tools before persistence returns.
 
 ```ts
-workspace.addEventListener('lr-tool-approval-decide-request', async (event) => {
+workspace.addEventListener('lr-approval-decision-request', async (event) => {
   event.preventDefault();
   try {
     await persistDecision(event.detail);

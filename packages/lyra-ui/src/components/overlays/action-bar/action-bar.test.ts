@@ -3,6 +3,7 @@ import { sendKeys, setViewport } from '@web/test-runner-commands';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { activateOverlay } from '../../../internal/overlay-manager.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import type { ActionBarPlacement, LyraActionBar, LyraActionBarClearDetail } from './action-bar.class.js';
@@ -44,6 +45,7 @@ describe('<lr-action-bar>', () => {
     expect(el.count).to.equal(0);
     expect(el.placement).to.equal('bottom');
     expect(el.sticky).to.equal(false);
+    expect(el.withoutEscapeClears).to.equal(false);
     expect(el.escapeClears).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="toolbar"]') === null).to.equal(true);
     expect(getComputedStyle(el).display).to.equal('none');
@@ -325,12 +327,12 @@ describe('<lr-action-bar>', () => {
     expect(el.open).to.equal(false);
   });
 
-  it('respects escape-clears="false" and yields Escape to a higher overlay on the stack', async () => {
+  it('respects without-escape-clears and yields Escape to a higher overlay on the stack', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div>
         <button type="button" id="outside">Outside</button>
         <div id="upper-panel" tabindex="-1">Upper dialog</div>
-        <lr-action-bar open count="2" escape-clears="false">
+        <lr-action-bar open count="2" without-escape-clears>
           <button type="button" id="act">Delete</button>
         </lr-action-bar>
       </div>
@@ -340,10 +342,9 @@ describe('<lr-action-bar>', () => {
     await el.updateComplete;
     await flushMicrotasks();
 
-    expect(el.escapeClears).to.equal(false);
-    expect(el.getAttribute('escape-clears')).to.equal('false');
+    expect(el.withoutEscapeClears).to.equal(true);
 
-    // Pressing Escape while escape-clears="false" must NOT clear.
+    // Pressing Escape with without-escape-clears must NOT clear.
     let cleared = 0;
     el.addEventListener('lr-clear', () => { cleared += 1; });
     await sendKeys({ press: 'Escape' });
@@ -351,11 +352,10 @@ describe('<lr-action-bar>', () => {
     expect(cleared).to.equal(0);
     expect(el.open).to.equal(true);
 
-    // Removing escape-clears restores true and activates overlay Escape ownership.
-    el.removeAttribute('escape-clears');
+    // Removing it activates overlay Escape ownership.
+    el.removeAttribute('without-escape-clears');
     await el.updateComplete;
-    expect(el.escapeClears).to.equal(true);
-    expect(el.hasAttribute('escape-clears')).to.equal(false);
+    expect(el.withoutEscapeClears).to.equal(false);
 
     // A higher overlay on the stack owns Escape first.
     let upperEscaped = 0;
@@ -381,11 +381,49 @@ describe('<lr-action-bar>', () => {
     expect(el.open).to.equal(false);
   });
 
+  it('keeps the deprecated escape-clears working as the opposite of without-escape-clears', async () => {
+    const alias = { tag: 'lr-action-bar', kind: 'property', name: 'escapeClears' } as const;
+    const warnings = await captureDeprecationWarnings([alias], async () => {
+      const el = await fixture<LyraActionBar>(html`<lr-action-bar open escape-clears="false"></lr-action-bar>`);
+      expect([el.withoutEscapeClears, el.escapeClears]).to.deep.equal([true, false]);
+      await sendKeys({ press: 'Escape' });
+      expect(el.open).to.equal(true);
+
+      el.escapeClears = true;
+      await el.updateComplete;
+      expect(el.withoutEscapeClears).to.equal(false);
+      await sendKeys({ press: 'Escape' });
+      expect(el.open).to.equal(false);
+    });
+    expect(warnings.map((warning) => warning.key)).to.deep.equal([
+      'lyra-deprecated:lr-action-bar:property:escapeClears',
+    ]);
+  });
+
+  it('lets the later of without-escape-clears and escape-clears win, and never warns for the new name', async () => {
+    const alias = { tag: 'lr-action-bar', kind: 'property', name: 'escapeClears' } as const;
+    await captureDeprecationWarnings([alias], async () => {
+      const host = await fixture<HTMLDivElement>(html`<div></div>`);
+      host.innerHTML = '<lr-action-bar escape-clears="true" without-escape-clears></lr-action-bar><lr-action-bar without-escape-clears escape-clears="true"></lr-action-bar>';
+      const [canonicalLast, aliasLast] = [...host.querySelectorAll<LyraActionBar>('lr-action-bar')];
+      await Promise.all([canonicalLast!.updateComplete, aliasLast!.updateComplete]);
+      expect(canonicalLast!.withoutEscapeClears).to.equal(true);
+      expect(aliasLast!.withoutEscapeClears).to.equal(false);
+    });
+    const warnings = await captureDeprecationWarnings([alias], async () => {
+      const el = await fixture<LyraActionBar>(html`<lr-action-bar without-escape-clears></lr-action-bar>`);
+      el.withoutEscapeClears = false;
+      await el.updateComplete;
+      expect(el.escapeClears).to.equal(true);
+    });
+    expect(warnings.length).to.equal(0);
+  });
+
   it('repairs focus to an external control when closed programmatically without an overlay', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div>
         <button type="button" id="before">Before</button>
-        <lr-action-bar open count="1" escape-clears="false">
+        <lr-action-bar open count="1" without-escape-clears>
           <button type="button" id="inside">Archive</button>
         </lr-action-bar>
       </div>

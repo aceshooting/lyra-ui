@@ -303,16 +303,16 @@ describe('lr-terminal: inverse, hover', () => {
     expect(getComputedStyle(base).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
   });
 
-  it('omits the toolbar entirely when without-copy-button is set and downloadable is false', async () => {
+  it('omits the toolbar entirely when without-copy is set and downloadable is false', async () => {
     const el = (await fixture(
-      html`<lr-terminal without-copy-button .downloadable=${false}></lr-terminal>`,
+      html`<lr-terminal without-copy .downloadable=${false}></lr-terminal>`,
     )) as LyraTerminal;
     await el.updateComplete;
     expect((el.shadowRoot!.querySelector('[part="toolbar"]')) === null).to.be.true;
   });
 
-  it('renders only the download button when without-copy-button is set and downloadable is true', async () => {
-    const el = (await fixture(html`<lr-terminal without-copy-button downloadable></lr-terminal>`)) as LyraTerminal;
+  it('renders only the download button when without-copy is set and downloadable is true', async () => {
+    const el = (await fixture(html`<lr-terminal without-copy downloadable></lr-terminal>`)) as LyraTerminal;
     await el.updateComplete;
     expect((el.shadowRoot!.querySelector('[part="copy-button"]')) === null).to.be.true;
     expect(el.shadowRoot!.querySelector('[part="download-button"]')).to.exist;

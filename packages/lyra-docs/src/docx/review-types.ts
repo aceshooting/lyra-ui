@@ -1,5 +1,5 @@
 import type { DocxAction, DocxResult, DocxRevision } from './types.js';
-import { ownDataRecord } from './own-data-record.js';
+import { ownDataRecord } from '../shared/own-data-record.js';
 import { isDocxXmlText } from './xml-text.js';
 
 export type DocxReviewKind = 'comment' | 'insert' | 'delete' | 'unsupported';

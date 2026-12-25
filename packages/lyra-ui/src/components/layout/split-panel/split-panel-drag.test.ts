@@ -27,7 +27,7 @@ it('emits a cancelable reposition request before the committed event and keeps d
     | { cancelable: boolean; positionAtDispatch: number }
     | undefined;
 
-  element.addEventListener('lr-reposition-request', (event) => {
+  element.addEventListener('lr-resize-request', (event) => {
     const requestEvent = event as CustomEvent<{
       position: number;
       positionInPixels: number;
@@ -99,7 +99,7 @@ it('lets listeners veto proposed pointer and keyboard repositioning without comm
   const countCommitted = (): void => {
     committed += 1;
   };
-  element.addEventListener('lr-reposition-request', veto);
+  element.addEventListener('lr-resize-request', veto);
   element.addEventListener('lr-reposition', countCommitted);
 
   try {
@@ -125,12 +125,12 @@ it('lets listeners veto proposed pointer and keyboard repositioning without comm
     pointer(window, 'pointerup', 202, 240);
   } finally {
     pointer(window, 'pointerup', 202, 240);
-    element.removeEventListener('lr-reposition-request', veto);
+    element.removeEventListener('lr-resize-request', veto);
     element.removeEventListener('lr-reposition', countCommitted);
   }
 });
 
-it('offers both request aliases on every step and settles only accepted resizes', async () => {
+it('dispatches one request per step, never the retired lr-reposition-request, and settles only accepted resizes', async () => {
   const element = (await fixture(html`
     <lr-split-panel style="inline-size: 400px; block-size: 100px"></lr-split-panel>
   `)) as LyraSplitPanel;
@@ -144,7 +144,7 @@ it('offers both request aliases on every step and settles only accepted resizes'
   const x = start.left + start.width / 2;
   pointer(handle, 'pointerdown', 41, x);
   pointer(window, 'pointermove', 41, x + 40);
-  expect(order).to.deep.equal(['lr-resize-request', 'lr-reposition-request', 'lr-resize', 'lr-reposition']);
+  expect(order).to.deep.equal(['lr-resize-request', 'lr-resize', 'lr-reposition']);
   pointer(window, 'pointerup', 41, x + 40);
   expect(order.at(-1)).to.equal('lr-resize-change');
 
@@ -153,22 +153,22 @@ it('offers both request aliases on every step and settles only accepted resizes'
   element.addEventListener('lr-resize-request', veto);
   order.length = 0;
   keydown(element, 'ArrowRight');
-  expect(order).to.deep.equal(['lr-resize-request', 'lr-reposition-request']);
+  expect(order).to.deep.equal(['lr-resize-request']);
   expect(element.position).to.equal(committedPosition);
   element.removeEventListener('lr-resize-request', veto);
 
   order.length = 0;
   keydown(element, 'ArrowRight');
-  expect(order).to.deep.equal(['lr-resize-request', 'lr-reposition-request', 'lr-resize', 'lr-reposition', 'lr-resize-change']);
+  expect(order).to.deep.equal(['lr-resize-request', 'lr-resize', 'lr-reposition', 'lr-resize-change']);
   element.position = 35;
   await elementUpdated(element);
-  expect(order.length).to.equal(5);
+  expect(order.length).to.equal(4);
 
   order.length = 0;
   pointer(handle, 'pointerdown', 42, x);
   pointer(window, 'pointermove', 42, x + 25);
   pointer(window, 'pointercancel', 42, x + 25);
-  expect(order).to.deep.equal(['lr-resize-request', 'lr-reposition-request', 'lr-resize', 'lr-reposition']);
+  expect(order).to.deep.equal(['lr-resize-request', 'lr-resize', 'lr-reposition']);
 });
 
 it('uses drag-start bounds for proposals and rechecks constraints before each accepted pointer tick', async () => {

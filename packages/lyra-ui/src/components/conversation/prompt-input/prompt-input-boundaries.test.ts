@@ -54,10 +54,10 @@ describe('prompt input boundaries', () => {
     choose(popover, 'missing', 9);
     expect(el.value).to.equal('@a');
     expect(popover.open).to.equal(true);
-    el.readOnly = true;
+    el.readonly = true;
     choose(popover, 'ada', 0);
     expect(el.value).to.equal('@a');
-    el.readOnly = false;
+    el.readonly = false;
     await el.updateComplete;
     expect(el.value).to.equal('@a');
   });

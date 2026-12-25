@@ -6,13 +6,14 @@ layer integration through `addMapCustomLayer`, and camera tours, object tracking
 viewpoints) have shipped across `lyra-ui` 30.x–35.x, `@aceshooting/lyra-map`, and
 `@aceshooting/lyra-3d`. Drawing georeferenced models remains open.
 
-Related plans: [map adoption](map-adoption.md) and [WebGL 3D views](lyra-3d.md).
+Related plan: [WebGL 3D views](lyra-3d.md).
 
 ## P1
 
 - [ ] **Draw georeferenced 3D models on the map.** `lr-map.scene` already admits `kind: 'model'`
-  objects, but reports them with the `model` code and draws nothing. The groundwork is in
-  `packages/lyra-3d/src` with its own tests and is not reachable from any package entry yet:
+  objects, but reports them with the `model` code and draws nothing. The bounded primitives ship as
+  [`@aceshooting/lyra-3d/map`](../../packages/lyra-3d/README.md#georeferenced-3d-model-placement-on-maps);
+  no component uses them yet:
   - `map/admission.ts`, `map/types.ts`: admitted scene models;
   - `map/model-placement.ts`, `map/camera-lighting.ts`: geographic placement, camera and lights;
   - `map/model-geometry-channels.ts`, `map/model-material-adapter.ts`: map-ready geometry and materials;
@@ -31,18 +32,8 @@ Related plans: [map adoption](map-adoption.md) and [WebGL 3D views](lyra-3d.md).
   the guarded model context. It checks pixels, host state and resource cleanup across
   context loss and restoration. The hardware path passed on NVIDIA Vulkan.
 
-  Next, implement a `lyra-3d` map entry, load it on demand through `addMapCustomLayer` and
-  qualify actual georeferenced models, projection changes and fallback behavior on hardware.
-
-## P2
-
-- [x] **Network monitoring.** Open **Map → Network Monitoring Showcase** in Storybook.
-  The [example](../../packages/lyra-ui/.storybook/map/monitoring.ts) synchronizes moving relays,
-  links, environmental overlays, availability history and station details with a playback slider.
-  Switch to Arabic to check the right-to-left layout, or try the loading, empty and failure states.
-  The [synthetic observations](../../packages/lyra-ui/test/network-monitoring-fixture.ts) stay
-  outside the component. [Browser tests](../../packages/lyra-ui/src/components/media/map/map-network-showcase.test.ts)
-  cover keyboard use, themes, narrow layouts, reduced motion and text alternatives without WebGL2.
+  Next, load the entry on demand through `addMapCustomLayer` and qualify actual georeferenced
+  models, projection changes and fallback behavior on hardware.
 
 ## Boundaries and qualification
 

@@ -353,7 +353,7 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     expect(host.getAttribute('tabindex')).to.equal('0');
   });
 
-  it('reports no lr-error when the editing chunk fails after the grid disconnected', async () => {
+  it('reports no lr-editing-error when the editing chunk fails after the grid disconnected', async () => {
     const element = await dataGrid<Item>(html`
       <lr-data-grid label="Parts" row-key="id" .columns=${columns} .data=${items()}></lr-data-grid>
     `);
@@ -361,7 +361,7 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     (element as unknown as { loadEditing(): Promise<never> }).loadEditing = () =>
       new Promise<never>((_resolve, reject) => { rejectLoad = reject; });
     let errors = 0;
-    element.addEventListener('lr-error', () => { errors += 1; });
+    element.addEventListener('lr-editing-error', () => { errors += 1; });
     element.editable = true;
     // updateComplete waits for the editing load itself, so only let the update run.
     await nextFrame();
@@ -516,7 +516,7 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     (element as unknown as { loadEditing(): Promise<never> }).loadEditing = () =>
       new Promise<never>((_resolve, reject) => { rejections.push(reject); });
     let errors = 0;
-    element.addEventListener('lr-error', () => { errors += 1; });
+    element.addEventListener('lr-editing-error', () => { errors += 1; });
     for (const editable of [true, false, true]) {
       element.editable = editable;
       await nextFrame();
@@ -539,7 +539,7 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     (element as unknown as { loadEditing(): Promise<Module> }).loadEditing = () =>
       new Promise<Module>((resolve, reject) => { loads.push({ resolve, reject }); });
     let errors = 0;
-    element.addEventListener('lr-error', () => { errors += 1; });
+    element.addEventListener('lr-editing-error', () => { errors += 1; });
     for (const editable of [true, false, true]) {
       element.editable = editable;
       await nextFrame();

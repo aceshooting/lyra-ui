@@ -60,5 +60,34 @@
       "lr-radio-button"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-country-picker",
+      "kind": "property",
+      "name": "flags",
+      "attribute": "flags",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFlags",
+        "usage": "without-flags"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "property",
+      "name": "showCounts",
+      "attribute": "show-counts",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCounts",
+        "usage": "without-counts"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    }
+  ]
 }

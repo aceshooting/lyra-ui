@@ -50,7 +50,9 @@ validate the optional Chart.js box-plot peer and register its `BoxPlotController
 `BoxAndWiskers` constructors. With no arguments it uses Lyra's Chart.js loader and the installed
 `@sgratzl/chartjs-chart-boxplot` package. It returns the validated constructor pair, or `null`
 when loading, validation, or registration fails. The optional callbacks replace those two loaders;
-their structural parameter and result types are available through the function's declaration.
+their structural parameter and result types are available through the function's declaration, and
+`ChartJsModule` is exported from the same class module and from the package root. To warm the peers
+before the first chart connects, call `preloadCharts({ boxPlot: true })` instead.
 
 **Properties:**
 - `labels: readonly string[] = []` (attribute: false)

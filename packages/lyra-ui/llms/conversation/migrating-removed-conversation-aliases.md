@@ -2,7 +2,7 @@
 
 The aliases removed in 23.0.0 no longer control rendering. Use the documented `without-*` controls
 for features enabled by default; for example, replace `copyable="false"` with
-`without-copy-button`, `gfm="false"` with `without-gfm`, and `submit-on-enter="false"` with
+`without-copy`, `gfm="false"` with `without-gfm`, and `submit-on-enter="false"` with
 `without-enter-submit`. Use `code-block-header`, `actions-placement`, `attachments-placement`,
 `with-archived`, `with-timestamps`, and `readonly` for their respective controls. Conversation-item
 density uses `size="s"`.

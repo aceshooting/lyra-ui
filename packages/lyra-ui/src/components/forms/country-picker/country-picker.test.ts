@@ -1,10 +1,14 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import type { LyraCountryPicker } from './country-picker.class.js';
 import type { LyraCombobox } from '../combobox/combobox.class.js';
 import type { LyraSelect } from '../select/select.class.js';
 import { COUNTRY_CODES } from '../../../countries.js';
 import '../../lr-country-picker.js';
+
+// `flags` is the deprecated inverse of `withoutFlags`.
+expectDeprecatedUsage('lr-country-picker', 'property', 'flags');
 
 describe('<lr-country-picker>', () => {
   it('registers the combobox only once searchable is first enabled', async () => {
@@ -30,9 +34,57 @@ describe('<lr-country-picker>', () => {
     expect(el.shadowRoot!.querySelector('lr-select > span[slot="start"] > [part="flag"]')?.textContent).to.equal('🇱🇺');
     expect(el.input === null).to.equal(true);
     expect(el.shadowRoot!.querySelector('lr-select')?.getAttribute('aria-label')).to.equal(null);
-    el.flags = false;
+    el.withoutFlags = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="flag"]').length).to.equal(0);
+  });
+
+  it('shares one state between without-flags and the deprecated flags, and the last write wins', async () => {
+    const shown = (el: LyraCountryPicker) => el.shadowRoot!.querySelectorAll('[part="flag"]').length > 0;
+    const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" value="LU"></lr-country-picker>`);
+    expect(el.withoutFlags).to.equal(false);
+    expect(el.flags).to.equal(true);
+    expect(shown(el), 'unset default').to.equal(true);
+
+    for (const [attribute, value] of [['without-flags', ''], ['flags', 'false']] as const) {
+      const authored = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" value="LU"></lr-country-picker>`);
+      authored.setAttribute(attribute, value);
+      await authored.updateComplete;
+      expect(authored.withoutFlags, attribute).to.equal(true);
+      expect(authored.flags, attribute).to.equal(false);
+      expect(shown(authored), attribute).to.equal(false);
+      authored.removeAttribute(attribute);
+      await authored.updateComplete;
+      expect(shown(authored), `${attribute} removed`).to.equal(true);
+    }
+
+    el.flags = false;
+    await el.updateComplete;
+    expect(el.withoutFlags).to.equal(true);
+    expect(shown(el)).to.equal(false);
+    el.withoutFlags = false;
+    await el.updateComplete;
+    expect(el.flags).to.equal(true);
+    expect(shown(el)).to.equal(true);
+
+    const both = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" value="LU" flags="false" without-flags></lr-country-picker>`);
+    expect(shown(both)).to.equal(false);
+    both.flags = true;
+    await both.updateComplete;
+    expect(both.withoutFlags).to.equal(false);
+    expect(shown(both)).to.equal(true);
+  });
+
+  it('warns for flags and never for without-flags', async () => {
+    const usage = [{ tag: 'lr-country-picker', kind: 'property', name: 'flags' }] as const;
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" without-flags></lr-country-picker>`);
+      el.withoutFlags = false;
+      await el.updateComplete;
+    })).to.have.length(0);
+    expect(await captureDeprecationWarnings(usage, async () => {
+      await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" flags="false"></lr-country-picker>`);
+    })).to.have.length(1);
   });
 
   for (const searchable of [false, true]) {
@@ -107,10 +159,10 @@ describe('<lr-country-picker>', () => {
       const triggerFlag = child.querySelector<HTMLElement>(':scope > span[slot="start"] > [part="flag"]')!;
       expect(triggerFlag.getClientRects().length).to.be.greaterThan(0);
       expect(getComputedStyle(triggerFlag).fontSize).to.equal('31px');
-      el.setAttribute('flags', 'false');
+      el.setAttribute('without-flags', '');
       await el.updateComplete;
       await waitUntil(() => visibleFlags().length === 0);
-      expect(el.flags).to.equal(false);
+      expect(el.withoutFlags).to.equal(true);
       expect(el.shadowRoot!.querySelectorAll('[part="flag"]').length).to.equal(0);
       expect(child.open).to.equal(true);
       expect(child.shadowRoot!.querySelectorAll('[part="option"]').length).to.equal(2);

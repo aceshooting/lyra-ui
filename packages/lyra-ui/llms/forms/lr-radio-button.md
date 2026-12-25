@@ -52,7 +52,7 @@ then `lr-change` (both aliases carry `{ checked, value }`) and every activation 
 an owning `lr-radio-group` emits the aggregate sequence instead. The internal control's `focus` / `blur` are re-emitted because they do
 not cross the shadow boundary. `lr-invalid` (no detail) belongs to a standalone radio button; an aggregate group emits
 its own alias. Before a standalone user activation checks it, the button dispatches the cancelable
-`lr-radio-select-request` (`{ checked: true, value }`) exactly as `lr-radio` does.
+`lr-change-request` (`{ checked: true, value }`) exactly as `lr-radio` does.
 
 **Slots:** default (label text), `start` (leading content, typically an icon), and `end` (trailing
 content). Shoelace's `prefix` and `suffix` are retained as aliases for `start` and `end`,

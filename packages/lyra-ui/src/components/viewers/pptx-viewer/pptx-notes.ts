@@ -1,9 +1,13 @@
 import {
-  assertZipArchiveWithinLimits,
-  zipEntryLookupNames,
-  type ZipEntryInfo,
-  type ZipEntryInspector,
-} from '../../../internal/zip-resource-guard.js';
+  directoryOf,
+  normalizePath,
+  parseXml,
+  relationshipsIn,
+  relationshipsPathOf,
+  resolveTarget,
+  ZipPartReader,
+  type OoxmlRelationship,
+} from '../../../internal/zip-part-reader.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT } from './pptx-resource-guard.js';
 
 const RELATIONSHIP = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -29,108 +33,12 @@ export interface PptxSpeakerNotesOptions {
   signal?: AbortSignal | undefined;
 }
 
-interface Relationship {
-  id: string;
-  type: string;
-  target: string;
-  external: boolean;
-}
-
-/** Resolves `.`/`..` segments of an archive path. */
-function normalizePath(path: string): string {
-  if (
-    path.length > 0
-    && !path.startsWith('/')
-    && !path.endsWith('/')
-    && !path.startsWith('.')
-    && !path.includes('//')
-    && !path.includes('/.')
-  ) {
-    return path;
-  }
-  const resolved: string[] = [];
-  for (const segment of path.split('/')) {
-    if (segment === '' || segment === '.') continue;
-    if (segment === '..') resolved.pop();
-    else resolved.push(segment);
-  }
-  return resolved.join('/');
-}
-
-function directoryOf(path: string): string {
-  const slash = path.lastIndexOf('/');
-  return slash < 0 ? '' : path.slice(0, slash);
-}
-
-function decodeSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-/** OOXML target resolution: a relationship target is a URI reference, so its query and fragment
- *  are dropped, `\` reads as `/` and each segment is percent-decoded; an absolute target is
- *  package-rooted and a relative one joins the source part's directory. */
-function resolveTarget(base: string, target: string): string {
-  const path = target.replace(/[?#].*$/s, '').replace(/\\/g, '/').split('/').map(decodeSegment).join('/');
-  return normalizePath(path.startsWith('/') ? path : `${base}/${path}`);
-}
-
-function relationshipsPathOf(part: string): string {
-  const directory = directoryOf(part);
-  const name = part.slice(directory.length ? directory.length + 1 : 0);
-  return `${directory ? `${directory}/` : ''}_rels/${name}.rels`;
-}
-
-const DECODERS: Partial<Record<'utf-8' | 'utf-16le' | 'utf-16be', TextDecoder>> = {};
-
-function decode(bytes: Uint8Array): string {
-  const label = bytes[0] === 0xff && bytes[1] === 0xfe
-    ? 'utf-16le'
-    : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
-  return (DECODERS[label] ??= new TextDecoder(label)).decode(bytes);
-}
-
-/** Parses an XML part without a document type; `null` for malformed input or a missing parser. */
-function parseXml(bytes: Uint8Array | null | undefined, parser: DOMParser | null): Document | null {
-  if (!bytes || !parser) return null;
-  const text = decode(bytes);
-  // Entity declarations can expand far beyond the measured bytes; OOXML never needs them.
-  if (/<!DOCTYPE/i.test(text)) return null;
-  let doc: Document;
-  try {
-    doc = parser.parseFromString(text, 'application/xml');
-  } catch {
-    return null;
-  }
-  if (doc.documentElement.localName === 'parsererror' || doc.getElementsByTagName('parsererror').length > 0) return null;
-  return doc;
-}
-
-function relationshipsIn(doc: Document | null): Relationship[] {
-  if (!doc) return [];
-  const elements = doc.getElementsByTagNameNS('*', 'Relationship');
-  const results = new Array<Relationship>(elements.length);
-  for (let index = 0; index < elements.length; index++) {
-    const element = elements[index]!;
-    results[index] = {
-      id: element.getAttribute('Id') ?? '',
-      type: element.getAttribute('Type') ?? '',
-      target: element.getAttribute('Target') ?? '',
-      external: element.getAttribute('TargetMode') === 'External',
-    };
-  }
-  return results;
-}
-
-function isType(relationship: Relationship, kind: string): boolean {
+function isType(relationship: OoxmlRelationship, kind: string): boolean {
   return relationship.type.endsWith(`/${kind}`) && !relationship.external && relationship.target !== '';
 }
 
 /** Slide part paths in presentation order, mirroring the renderer's own resolution. */
-function slideOrder(presentation: Document | null, relationships: Relationship[]): string[] {
+function slideOrder(presentation: Document | null, relationships: OoxmlRelationship[]): string[] {
   const byId = new Map(relationships.map((relationship) => [relationship.id, relationship]));
   const order: string[] = [];
   const list = presentation?.getElementsByTagNameNS('*', 'sldIdLst')[0];
@@ -194,75 +102,6 @@ function notesText(doc: Document): string {
   return bodies.join('\n').trim();
 }
 
-/** Byte-capped reader of selected archive parts, sharing one total budget across passes. */
-class PartReader {
-  private total = 0;
-  private namesCollected = false;
-  private readonly lookupCache = new Map<string, readonly string[]>();
-  readonly names = new Set<string>();
-
-  constructor(private readonly source: ArrayBuffer, private readonly signal: AbortSignal | undefined) {}
-
-  /** Reads the wanted parts; a part over a ceiling, or absent, is missing from the result. */
-  async read(wanted: ReadonlySet<string>): Promise<Map<string, Uint8Array>> {
-    const parts = new Map<string, Uint8Array>();
-    if (wanted.size === 0 && this.namesCollected) return parts;
-    await assertZipArchiveWithinLimits(this.source, {
-      description: 'PPTX',
-      maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT,
-      maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
-      signal: this.signal,
-      inspectOnlySelected: true,
-      createInspector: (entry) => this.inspect(entry, wanted, parts),
-    });
-    this.namesCollected = true;
-    return parts;
-  }
-
-  private inspect(entry: ZipEntryInfo, wanted: ReadonlySet<string>, parts: Map<string, Uint8Array>): ZipEntryInspector | undefined {
-    let lookups = this.lookupCache.get(entry.name);
-    if (!lookups) {
-      lookups = zipEntryLookupNames(entry.name);
-      this.lookupCache.set(entry.name, lookups);
-    }
-    if (!this.namesCollected) {
-      for (const name of lookups) this.names.add(name);
-    }
-    const name = lookups.find((lookup) => wanted.has(lookup));
-    if (name === undefined || parts.has(name) || entry.uncompressedBytes > MAX_NOTES_PART_BYTES) return undefined;
-    const chunks: Uint8Array[] = [];
-    let bytes = 0;
-    let fits = true;
-    return {
-      write: (chunk) => {
-        if (!fits) return;
-        bytes += chunk.byteLength;
-        this.total += chunk.byteLength;
-        if (bytes > MAX_NOTES_PART_BYTES || this.total > MAX_NOTES_TOTAL_BYTES) {
-          fits = false;
-          chunks.length = 0;
-          return;
-        }
-        chunks.push(chunk.slice());
-      },
-      close: () => {
-        if (!fits) return;
-        if (chunks.length === 1) {
-          parts.set(name, chunks[0]!);
-          return;
-        }
-        const joined = new Uint8Array(bytes);
-        let offset = 0;
-        for (const chunk of chunks) {
-          joined.set(chunk, offset);
-          offset += chunk.byteLength;
-        }
-        parts.set(name, joined);
-      },
-    };
-  }
-}
-
 /**
  * Reads every slide's speaker notes as plain text from a PPTX archive that already passed
  * `assertPptxArchiveWithinLimits()`. Only the presentation part, slide relationships and the
@@ -275,7 +114,14 @@ export async function readPptxSpeakerNotes(
 ): Promise<PptxSpeakerNotes> {
   const Parser = globalThis.DOMParser;
   const parser = typeof Parser === 'function' ? new Parser() : null;
-  const reader = new PartReader(source, options.signal);
+  const reader = new ZipPartReader(source, {
+    description: 'PPTX',
+    maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT,
+    maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
+    maxPartBytes: MAX_NOTES_PART_BYTES,
+    maxTotalBytes: MAX_NOTES_TOTAL_BYTES,
+    signal: options.signal,
+  });
   const root = await reader.read(new Set([PRESENTATION_PART, PRESENTATION_RELS]));
   const order = slideOrder(
     parseXml(root.get(PRESENTATION_PART), parser),

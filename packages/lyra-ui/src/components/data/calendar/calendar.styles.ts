@@ -68,7 +68,7 @@ export const styles = css`
   [part='weekdays'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   [part='weekday'] { padding: var(--lr-calendar-weekday-padding, var(--lr-space-xs)); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); text-align: center; }
   [part='grid'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border); border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border); }
-  :host([show-week-numbers]) :is([part='weekdays'], [part='grid']) {
+  :host([with-week-numbers]) :is([part='weekdays'], [part='grid']) {
     grid-template-columns: var(--lr-icon-button-size) repeat(7, minmax(0, 1fr));
   }
   [part='week-number'] {
@@ -126,7 +126,7 @@ export const styles = css`
     box-sizing: border-box;
     overflow: auto;
   }
-  [part='year-month'] [part='grid'], :host([show-week-numbers]) [part='year-month'] [part='grid'] {
+  [part='year-month'] [part='grid'], :host([with-week-numbers]) [part='year-month'] [part='grid'] {
     grid-template-columns: repeat(7, minmax(var(--lr-icon-button-size), 1fr));
   }
   [part='month-select'] {

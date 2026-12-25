@@ -13,6 +13,9 @@ import {
   releaseAccessibleTextReferences,
 } from './accessibility-visibility.js';
 
+/** WebKit proves nothing about ancestors, see `ancestorsAreRendered()`. */
+const readsEveryAncestor = CSS.supports('-webkit-backdrop-filter', 'none');
+
 describe('isAriaTrue', () => {
   it('recognizes the exact lowercase token "true"', () => {
     expect(isAriaTrue('true')).to.equal(true);
@@ -204,7 +207,7 @@ describe('bindAccessibleTextObserver computed-style work', () => {
   }
   const total = (counts: Map<Element, number>): number => [...counts.values()].reduce((sum, count) => sum + count, 0);
 
-  it('reads each composed ancestor once per bind, sharing the text walk with the ancestor baselines', async () => {
+  it('reads no style of the composed ancestors of a rendered host, whose baselines still notice a hide', async () => {
     const root = await fixture<HTMLElement>(html`
       <section><div><div><div><div id="counted-host"><span>Label</span></div></div></div></div></section>
     `);
@@ -219,10 +222,9 @@ describe('bindAccessibleTextObserver computed-style work', () => {
       // The first batch opts the observer into ancestor baselines, which every later bind records.
       expect(accessibleTextRecordsMatter(observer, [])).to.equal(true);
       const filtered = countComputedStyle(() => bindAccessibleTextObserver(observer, host));
-      expect(total(filtered), 'baselines reuse the walk instead of a second ancestor pass').to.equal(2 + ancestors.length);
-      for (const ancestor of ancestors) expect(filtered.get(ancestor), ancestor.localName).to.equal(1);
-      // Before the shared readings this bind cost 2 + 2 x ancestors.
-      expect(2 + 2 * ancestors.length - total(filtered)).to.equal(ancestors.length);
+      const reads = readsEveryAncestor ? 1 : undefined;
+      expect(total(filtered), 'the host and its content').to.equal(2 + (reads ? ancestors.length : 0));
+      for (const ancestor of ancestors) expect(filtered.get(ancestor), ancestor.localName).to.equal(reads);
 
       // The reused baselines still describe the real state: a hide matters, a move does not.
       root.style.left = '3px';
@@ -272,7 +274,7 @@ describe('bindAccessibleTextObserver computed-style work', () => {
       const counts = countComputedStyle(() => { matters = accessibleTextRecordsMatter(observer, records); });
       expect(matters).to.equal(false);
       expect(counts.get(root), 'six records, one reading').to.equal(1);
-      expect(total(counts)).to.equal(1);
+      expect(total(counts), 'the ancestor and the host').to.equal(readsEveryAncestor ? 1 : 2);
     } finally {
       observer.disconnect();
     }

@@ -450,7 +450,7 @@ export const ManyGroupedSeries: Story = {
 export const LogarithmicStacks: Story = {
   render: () => html`
     <lr-lite-chart
-      type="bar" scale="logarithmic" stacked with-legend with-data-table height="16rem"
+      type="bar" scale-type="logarithmic" stacked with-legend with-data-table height="16rem"
       style="inline-size: 26rem; max-inline-size: 100%;"
       .labels=${['Small total', 'Large total']}
       .datasets=${[{ label: 'First', data: [1, 10] }, { label: 'Second', data: [1, 30] }]}

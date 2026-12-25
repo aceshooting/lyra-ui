@@ -1,7 +1,7 @@
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { nothing } from 'lit';
 import '../../lr-popup.js';
-import type { LyraPopup } from './popup.class.js';
+import type { LyraPopup, LyraPopupEventMap } from './popup.class.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const popupOf = (el: Element): HTMLElement => el.shadowRoot!.querySelector('[part~="popup"]') as HTMLElement;
@@ -1349,17 +1349,17 @@ describe('popup remediation', () => {
   });
 
   it('mirrors flip fallback placements under RTL like the primary placement', async () => {
+    const placements: string[] = [];
+    const onReposition = (event: LyraPopupEventMap['lr-reposition']): void => { placements.push(event.detail.placement); };
     const wrapper = await fixture<HTMLElement>(html`
       <div dir="rtl">
-        <lr-popup active flip placement="right" flip-fallback-placements="left">
+        <lr-popup active flip placement="right" flip-fallback-placements="left" @lr-reposition=${onReposition}>
           <button slot="anchor" style="position: fixed; left: 4px; top: 200px; inline-size: 40px">A</button>
           <div style="inline-size: 200px; block-size: 40px">Content</div>
         </lr-popup>
       </div>
     `);
     const el = wrapper.querySelector('lr-popup') as LyraPopup;
-    const placements: string[] = [];
-    el.addEventListener('lr-reposition', (event) => placements.push(event.detail.placement));
     await settle(el);
     await waitUntil(() => placements.length > 0, 'the popup was never placed');
     expect(placements[placements.length - 1]).to.equal('right');

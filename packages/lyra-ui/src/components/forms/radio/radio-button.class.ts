@@ -32,7 +32,7 @@ import { styles } from './radio-button.styles.js';
  * @slot prefix - Shoelace-compatible alias for `start`, rendered through the same wrapper.
  * @slot end - Content placed after the label.
  * @slot suffix - Shoelace-compatible alias for `end`, rendered through the same wrapper.
- * @event lr-radio-select-request - A user activation (click or Space) is about to check an unchecked
+ * @event lr-change-request - A user activation (click or Space) is about to check an unchecked
  *   standalone radio button; `detail: { checked: true, value }`, while `checked` still holds `false`.
  *   Cancelable: calling `preventDefault()` leaves the radio button unchecked, and none of
  *   `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request by

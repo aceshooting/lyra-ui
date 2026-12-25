@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `hideRestore` / `hide-restore` since `unreleased`; use property `without-restore`; removal not before `40.0.0` — Optional parts are removed with the without- prefix, not hide-.
 - **Optional peers** none
 - **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `view-button`: `--lr-artifact-panel-view-active-color`
@@ -36,7 +36,8 @@ position. `activeVersionId: string | null = null` (attribute `active-version-id`
 viewed version's id, or `null` for "the latest version." Removing the named version reconciles the
 property to `null` (and emits `lr-version-change` with the latest version id unless empty or
 disabled), so reinserting that id cannot unexpectedly repin it.
-`hideRestore: boolean = false` (attribute `hide-restore`, reflected) — omit the built-in Restore
+`withoutRestore: boolean = false` (attribute `without-restore`, reflected; `hideRestore` /
+`hide-restore` is its deprecated alias) — omit the built-in Restore
 action while keeping version navigation, labels, and announcements available. Toggling it preserves
 the selected version and history. The host still authorizes restoration.
 `disabled: boolean = false` (reflected) — disables preview/code, previous/next, Restore, Copy, and
@@ -67,9 +68,9 @@ press changes `view`; `preventDefault()` keeps the current view), `lr-artifact-v
 fired when the previous/next navigation moves to a different version, and after an update in which a
 `versions` reassignment dropped the active version id — `activeVersionId` resets to `null`, meaning "the
 latest version", and the event names that latest version; an empty `versions` list or a disabled panel fires nothing), `lr-restore` (`detail: {
-versionId }`, fired by the restore-this-version button only while `hideRestore` is false; mutates
+versionId }`, fired by the restore-this-version button only while `withoutRestore` is false; mutates
 nothing itself), `lr-copy`
-(`detail: { ok: true, text }`, after the clipboard write fulfills), `lr-error` plus
+(`detail: { ok: true, text }`, after the clipboard write fulfills),
 `lr-copy-error` (`detail: { ok: false, text, reason, error }`) on a localized failure, and
 non-cancelable `lr-download` (`detail: { filename, src }`, with the required sanitized download URL).
 
@@ -81,7 +82,7 @@ has content), `view-button` (carries `data-view="preview"` or `data-view="code"`
 chevron inside `version-previous`, mirrored via `scaleX(-1)` under `:dir(rtl)`), `version-next`,
 `version-next-glyph` (the SVG chevron inside `version-next`, mirrored the same way), `version-position`
 (the "Version N of M" text), `version-label` (the active version's optional caller-supplied label),
-`restore-button` (rendered only while the active version isn't the latest and `hideRestore` is false),
+`restore-button` (rendered only while the active version isn't the latest and `withoutRestore` is false),
 `actions`, `copy-button`
 (rendered only while `copyText` is non-empty), `download-button`
 (rendered only while `downloadSrc` is non-empty), `body`, `streaming-indicator` (rendered only while

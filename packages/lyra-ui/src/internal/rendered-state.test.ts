@@ -182,14 +182,16 @@ it('does not read layout for unrelated document mutations', async () => {
   try {
     for (let index = 0; index < 5; index += 1) {
       const { host } = createRenderedHost();
-      const nativeGetClientRects = host.getClientRects.bind(host);
-      Object.defineProperty(host, 'getClientRects', {
-        configurable: true,
-        value: () => {
-          layoutReads += 1;
-          return nativeGetClientRects();
-        },
-      });
+      for (const name of ['getClientRects', 'checkVisibility'] as const) {
+        const native = host[name].bind(host) as () => unknown;
+        Object.defineProperty(host, name, {
+          configurable: true,
+          value: () => {
+            layoutReads += 1;
+            return native();
+          },
+        });
+      }
       const controller = new RenderedStateController(host, () => undefined);
       controllers.push(controller);
       controller.start();
@@ -448,15 +450,7 @@ it('skips a sibling subscription stopped during the same mutation batch', async 
 
   const firstStates: boolean[] = [];
   const secondStates: boolean[] = [];
-  let secondTargetReads = 0;
-  const second = new RenderedStateController(
-    secondHost,
-    () => {
-      secondTargetReads += 1;
-      return secondHost;
-    },
-    (rendered) => secondStates.push(rendered),
-  );
+  const second = new RenderedStateController(secondHost, (rendered) => secondStates.push(rendered));
   const first = new RenderedStateController(host, (rendered) => {
     firstStates.push(rendered);
     if (!rendered) second.stop();
@@ -467,7 +461,6 @@ it('skips a sibling subscription stopped during the same mutation batch', async 
     second.start();
     expect(firstStates).to.deep.equal([true]);
     expect(secondStates).to.deep.equal([true]);
-    secondTargetReads = 0;
 
     wrapper.style.display = 'none';
     await waitForState(firstStates, 2);
@@ -475,10 +468,93 @@ it('skips a sibling subscription stopped during the same mutation batch', async 
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     expect(firstStates).to.deep.equal([true, false]);
-    expect(secondStates).to.deep.equal([true]);
-    expect(secondTargetReads, 'stopped sibling subscription is never notified').to.equal(0);
+    expect(secondStates, 'a stopped sibling subscription is never notified').to.deep.equal([true]);
   } finally {
     first.stop();
     second.stop();
+  }
+});
+
+/** Counts how often a controller resolves its target, which it does once per reading. */
+function countingController(host: HTMLElement): { controller: RenderedStateController; states: boolean[]; readings: () => number } {
+  const states: boolean[] = [];
+  let count = 0;
+  const controller = new RenderedStateController(host, () => { count += 1; return host; }, (rendered) => states.push(rendered));
+  return { controller, states, readings: () => { const read = count; count = 0; return read; } };
+}
+
+const turns = async (): Promise<void> => {
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+};
+
+it('needs no client rects for a visible box and still confirms a negative answer with them', () => {
+  const { host } = createRenderedHost();
+  let rects = 0;
+  const native = host.getClientRects.bind(host);
+  Object.defineProperty(host, 'getClientRects', { configurable: true, value: () => { rects += 1; return native(); } });
+  Object.defineProperty(host, 'checkVisibility', { configurable: true, writable: true, value: () => true });
+  expect([hasRenderedLayoutBox(host), rects]).to.deep.equal([true, 0]);
+  host.checkVisibility = () => false;
+  expect([hasRenderedLayoutBox(host), rects], 'a skipped box is still a box').to.deep.equal([true, 1]);
+  (host as { checkVisibility?: unknown }).checkVisibility = undefined;
+  expect([hasRenderedLayoutBox(host), rects]).to.deep.equal([true, 2]);
+});
+
+it('does not read again for changes a synchronous check already covered', async () => {
+  const { wrapper, host } = createRenderedHost();
+  const { controller, states, readings } = countingController(host);
+  try {
+    controller.start();
+    await turns();
+    readings();
+
+    host.style.zIndex = '5';
+    wrapper.className = 'moved';
+    expect(controller.check()).to.equal(true);
+    await turns();
+    expect(readings(), 'only the check itself').to.equal(1);
+
+    controller.check();
+    wrapper.style.display = 'none';
+    await turns();
+    expect(readings(), 'a change after the check is read').to.equal(2);
+    expect(states).to.deep.equal([true, false]);
+
+    // The check covers a hide and the later show it follows, without reporting a state nobody saw.
+    wrapper.style.display = '';
+    expect(controller.check()).to.equal(true);
+    await turns();
+    expect(states).to.deep.equal([true, false, true]);
+  } finally {
+    controller.stop();
+  }
+});
+
+it('delivers records taken by several checks to another subscriber once', async () => {
+  const { wrapper, host } = createRenderedHost();
+  const other = document.createElement('div');
+  other.style.blockSize = '10px';
+  wrapper.append(other);
+  const first = countingController(host);
+  const second = countingController(other);
+  try {
+    first.controller.start();
+    second.controller.start();
+    await turns();
+    second.readings();
+
+    wrapper.style.zIndex = '1';
+    first.controller.check();
+    wrapper.style.zIndex = '2';
+    first.controller.check();
+    wrapper.style.display = 'none';
+    first.controller.check();
+    await turns();
+    expect(second.readings()).to.equal(1);
+    expect(second.states).to.deep.equal([true, false]);
+    expect(first.states).to.deep.equal([true, false]);
+  } finally {
+    first.controller.stop();
+    second.controller.stop();
   }
 });

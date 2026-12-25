@@ -30,7 +30,7 @@ overridden. Observation is rebound to the current document realm when the toolba
 
 **Events:** `lr-selection-action` (`SelectionActionDetail = { action, text, anchor }`);
 `lr-dismiss` (`null`, Escape); `lr-copy` (frozen `{ ok: true, text }`, only after the clipboard
-write fulfills); and, on failure, `lr-error` (`null`) plus frozen `lr-copy-error`
+write fulfills); and, on failure, frozen `lr-copy-error`
 (`{ ok: false, text, reason, error }`). A failed copy does not emit the action event.
 Detaching and later reinserting the same open instance re-establishes positioning, the top-layer
 escape and Escape ownership, including a synchronous reparent and a detach that lasts past an

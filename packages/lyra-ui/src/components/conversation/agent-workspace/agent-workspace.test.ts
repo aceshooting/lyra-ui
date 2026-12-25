@@ -304,9 +304,9 @@ it('forwards built-in composer editing, submission, and native textarea options'
 
   expect(composer.submitDisabled).to.be.true;
   expect(composer.withoutEnterSubmit).to.be.true;
-  expect(composer.readOnly).to.be.true;
-  expect(composer.minLength).to.equal(2);
-  expect(composer.maxLength).to.equal(20);
+  expect(composer.readonly).to.be.true;
+  expect(composer.minlength).to.equal(2);
+  expect(composer.maxlength).to.equal(20);
   expect(textarea.readOnly).to.be.true;
   expect(textarea.minLength).to.equal(2);
   expect(textarea.maxLength).to.equal(20);
@@ -426,7 +426,7 @@ it('lets a host retry a rejected built-in tool approval without entering the wor
   editor.value = '{"path":"/retry"}';
   editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   await dialog.updateComplete;
-  el.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault());
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault());
   dialog.shadowRoot!.querySelector<HTMLButtonElement>('[part="approve-button"]')!.click();
   await timeline.updateComplete;
   expect(timeline.pendingApproval).to.equal('approve');
@@ -463,7 +463,7 @@ it('finalizes a vetoed built-in denial and ignores absent or custom details time
   const dialog = timeline.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
   await customElements.whenDefined('lr-tool-approval-dialog');
   await dialog.updateComplete;
-  el.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault());
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault());
   dialog.shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
   await timeline.updateComplete;
   expect(timeline.pendingApproval).to.equal('deny');
@@ -493,7 +493,7 @@ it('finalizes a vetoed built-in denial and ignores absent or custom details time
   await suppressedTimeline.updateComplete;
   suppressedTimeline.shadowRoot!.querySelector<HTMLElement>('lr-tool-call-chip')!.click();
   await suppressedTimeline.updateComplete;
-  suppressed.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault());
+  suppressed.addEventListener('lr-approval-decision-request', (event) => event.preventDefault());
   suppressedTimeline.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!
     .shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
   await suppressedTimeline.updateComplete;

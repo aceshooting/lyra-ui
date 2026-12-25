@@ -43,7 +43,7 @@ import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_neighborListLabel, LYRA_
 import { LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-/** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`tabId` values, so a
+/** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`name` values, so a
  *  `lr-tab-show` listener can switch on these literally. */
 export type LyraEntityDossierTab = 'relationships' | 'chunks' | 'provenance';
 
@@ -82,7 +82,11 @@ export interface LyraEntityDossierEventMap
     Omit<LyraTabGroupEventMap, 'lr-tab-show'> {
   /** Canonical "user picked this entity" gesture from any composed child; a path strip adds `occurrenceIndex`. */
   'lr-entity-select': CustomEvent<{ entityId: string; occurrenceIndex?: number }>;
-  'lr-tab-show': CustomEvent<{ tabId: LyraEntityDossierTab }>;
+  'lr-tab-show': CustomEvent<{
+    name: LyraEntityDossierTab;
+    /** @deprecated Use `name`. */
+    tabId: LyraEntityDossierTab;
+  }>;
   /** Forwarded from the dossier's tab strip for the outgoing tab. */
   'lr-tab-hide': LyraTabGroupEventMap['lr-tab-hide'];
   'lr-retrieval-disclosure-change': CustomEvent<LyraEntityDossierDisclosureDetail>;
@@ -114,7 +118,7 @@ export type LyraEntityDossierDisclosureDetail =
  *
  * Its EventMap and `@event` documentation name the composed events surfaced to the host so
  * listeners remain typed and discoverable;
- * `lr-tab-show` carries `detail: { tabId: LyraEntityDossierTab }`. This is the same "pure
+ * `lr-tab-show` carries `detail: { name: LyraEntityDossierTab }`. This is the same "pure
  * projection + event conduit" convention `lr-provenance-panel` and `lr-spreadsheet-viewer`'s
  * internal `lr-tab-group` already establish.
  *
@@ -140,8 +144,8 @@ export type LyraEntityDossierDisclosureDetail =
  *   `detail: { communityId }`.
  * @event lr-relation-activate - Surfaced unchanged from a relationship path strip inside the
  *   embedded provenance panel. `detail: { relation, sourceNodeId?, targetNodeId?, occurrenceIndex }`.
- * @event lr-tab-show - Re-emitted from the embedded tabs with the tab-group `name` as `tabId`.
- *   `detail: { tabId }`.
+ * @event lr-tab-show - Re-emitted from the embedded tabs for the incoming tab. `detail: { name, tabId }`,
+ *   where `tabId` is a deprecated second spelling of `name`.
  * @event lr-tab-hide - Surfaced unchanged from the embedded tabs for the outgoing tab.
  *   `detail: { name }`.
  * @csspart base - The root wrapper, or the empty state's wrapper when `entity` is `null`.
@@ -247,7 +251,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     const tab = tabId as LyraEntityDossierTab;
     if (tab !== 'relationships') this.visitedTabs.add(tab);
     this.activeTab = tab;
-    this.emit('lr-tab-show', { tabId: tab });
+    this.emit('lr-tab-show', { name: tab, tabId: tab });
   };
 
   private containTabsEvent = (e: Event): void => {

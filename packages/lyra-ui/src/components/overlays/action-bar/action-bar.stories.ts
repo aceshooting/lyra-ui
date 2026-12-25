@@ -12,7 +12,7 @@ const meta: Meta = {
     count: { control: { type: 'number', min: 0, step: 1 } },
     placement: { control: 'select', options: ['bottom', 'top'] },
     sticky: { control: 'boolean' },
-    escapeClears: { control: 'boolean' },
+    withoutEscapeClears: { control: 'boolean' },
     label: { control: 'text' },
   },
   args: {
@@ -20,7 +20,7 @@ const meta: Meta = {
     count: 3,
     placement: 'bottom',
     sticky: false,
-    escapeClears: true,
+    withoutEscapeClears: false,
     label: '',
   },
 };
@@ -36,7 +36,7 @@ export const Default: StoryObj = {
         .count=${Number(args['count'])}
         placement=${String(args['placement'])}
         ?sticky=${args['sticky']}
-        .escapeClears=${Boolean(args['escapeClears'])}
+        ?without-escape-clears=${args['withoutEscapeClears']}
         label=${String(args['label'] || '')}
       >
         <lr-button size="s" variant="neutral" appearance="outlined">Archive</lr-button>

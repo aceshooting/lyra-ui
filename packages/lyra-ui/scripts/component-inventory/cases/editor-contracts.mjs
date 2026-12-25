@@ -537,7 +537,6 @@ test('the raw CEM projects complete effective wrapper and source-only mixin surf
 
   const contextInspector = declarations.get('lr-context-inspector');
   for (const name of [
-    'lr-error',
     'lr-copy-error',
     'lr-export-error',
     'lr-show',
@@ -548,6 +547,10 @@ test('the raw CEM projects complete effective wrapper and source-only mixin surf
       `lr-context-inspector#${name}`
     );
   }
+  assert.ok(
+    !contextInspector.events?.some((event) => event.name === 'lr-error'),
+    'lr-context-inspector reports a failed copy as lr-copy-error only'
+  );
 
   // `--lr-positioning-strategy` is a CASCADE INPUT, not a per-component value: it is deliberately
   // left unset on every one of the 18 tags that read it, so the component's own
@@ -645,7 +648,6 @@ test('authored docs enumerate the effective context-inspector and radio-button c
     agentTools.indexOf('## `lr-eval-dataset`')
   );
   for (const event of [
-    'lr-error',
     'lr-copy-error',
     'lr-export-error',
     'lr-show',

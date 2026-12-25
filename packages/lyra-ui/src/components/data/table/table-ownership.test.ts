@@ -301,20 +301,42 @@ describe('v9 bounded and transactional contracts', () => {
     expect([...el.selectedRowKeys]).to.deep.equal(['a']);
   });
 
-  it('exposes a standard Set-shaped forEach on the read facade returned by selectedRowKeys', async () => {
-    const el = await fixture<LyraTable<Row>>(html`<lr-table></lr-table>`);
+  for (const property of ['selectedRowKeys', 'expandedRowKeys'] as const) {
+    it(`accepts any iterable for ${property} and reads back a frozen array without the Set members`, async () => {
+      const el = await fixture<LyraTable<Row>>(html`<lr-table></lr-table>`);
+      expect(el[property]).to.deep.equal([]);
+      const generate = function* () { yield 'b'; yield 'a'; yield 'b'; };
+      for (const [value, expected] of [
+        [['a', 'b', 'a'], ['a', 'b']],
+        [new Set(['b', 'a']), ['b', 'a']],
+        [new Map([['a', 1], ['b', 2]]).keys(), ['a', 'b']],
+        [generate(), ['b', 'a']],
+      ] as const) {
+        el[property] = value;
+        const read = el[property];
+        expect(Array.isArray(read)).to.equal(true);
+        expect(Object.isFrozen(read)).to.equal(true);
+        expect(read).to.deep.equal(expected);
+        expect(el[property] === read, 'one array per stored value').to.equal(true);
+        expect('has' in read || 'size' in read).to.equal(false);
+      }
+    });
+  }
+
+  it('takes the array of a selection event back without another update', async () => {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Scores" selection-mode="multiple"></lr-table>`);
     el.columns = columns;
     el.rows = rows;
     el.rowKey = (row) => row.id;
-    el.selectedRowKeys = new Set(['a', 'b']);
-
-    const seen: Array<[unknown, unknown]> = [];
-    el.selectedRowKeys.forEach((value, value2) => seen.push([value, value2]));
-
-    expect(seen).to.deep.equal([
-      ['a', 'a'],
-      ['b', 'b'],
-    ]);
+    await el.updateComplete;
+    const reported: (readonly (string | number)[])[] = [];
+    el.addEventListener('lr-selection-change', (event) => { reported.push(event.detail.selectedRowKeys); });
+    el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!.click();
+    expect(reported).to.deep.equal([['a']]);
+    expect(el.selectedRowKeys === reported[0]).to.equal(true);
+    await el.updateComplete;
+    el.selectedRowKeys = reported[0]!;
+    expect(el.isUpdatePending).to.equal(false);
   });
 
   it('clone-owns readonly collection inputs and returns detached selection snapshots', async () => {
@@ -342,13 +364,9 @@ describe('v9 bounded and transactional contracts', () => {
     expect([...el.selectedRowKeys]).to.deep.equal(['a']);
     expect([...el.expandedRowKeys]).to.deep.equal(['a']);
 
-    // The read facade (readonlyKeySet() in table.class.ts) is frozen and exposes no mutating
-    // methods at all -- not even a no-op `clear()` -- so there's no reference through which a
-    // caller could corrupt the table's controlled state.
+    // The arrays read back are frozen, so no reference lets a caller corrupt the table's state.
     expect(Object.isFrozen(el.selectedRowKeys)).to.equal(true);
     expect(Object.isFrozen(el.expandedRowKeys)).to.equal(true);
-    expect((el.selectedRowKeys as { clear?: unknown }).clear).to.equal(undefined);
-    expect((el.expandedRowKeys as { clear?: unknown }).clear).to.equal(undefined);
     expect([...el.selectedRowKeys]).to.deep.equal(['a']);
     expect([...el.expandedRowKeys]).to.deep.equal(['a']);
   });
@@ -561,22 +579,6 @@ describe('coverage: hostile-input collection normalization', () => {
     el.selectedRowKeys = hostileIterable(['a', 'b', 'c'], 1) as never;
     await el.updateComplete;
     expect([...el.selectedRowKeys]).to.deep.equal(['a']);
-  });
-
-  it('selectedRowKeys facade forEach(): forwards (value, value, facade) and the given thisArg', async () => {
-    const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
-    el.selectedRowKeys = new Set(['a', 'b']);
-    await el.updateComplete;
-    const seen: unknown[][] = [];
-    const thisArg = { tag: 'ctx' };
-    el.selectedRowKeys.forEach(function (this: unknown, value, value2, set) {
-      seen.push([value, value2, this]);
-      expect(set.has(value)).to.equal(true);
-    }, thisArg);
-    expect(seen).to.deep.equal([
-      ['a', 'a', thisArg],
-      ['b', 'b', thisArg],
-    ]);
   });
 
   it('rows setter: retains the safe prefix when a hostile indexed getter throws mid-iteration', async () => {

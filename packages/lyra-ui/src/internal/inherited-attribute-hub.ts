@@ -3,7 +3,9 @@ export interface InheritedAttributeSubscription {
   readonly attributes: readonly string[];
   readonly childList?: boolean;
   readonly characterData?: boolean;
-  readonly changed: (records: MutationRecord[]) => void;
+  /** Returning `false` states that the subscriber only read the DOM, so the next one may reuse
+   *  what it read ({@link readOnlyDelivery}). */
+  readonly changed: (records: MutationRecord[]) => unknown;
 }
 
 /** Callable teardown with an explicit pending-record delivery boundary. */
@@ -61,6 +63,25 @@ function addBucketSubscribers(
   for (const subscriber of bucket) target.add(subscriber);
 }
 
+let delivery: object | undefined;
+
+/** Identifies the running delivery since the last subscriber that did more than read the DOM;
+ *  `undefined` outside a delivery. Readings kept under it can be shared between subscribers. */
+export function readOnlyDelivery(): object | undefined {
+  return delivery;
+}
+
+function notify(subscriber: InheritedAttributeSubscription, records: MutationRecord[], errors: unknown[]): void {
+  delivery ??= {};
+  let readOnly = false;
+  try {
+    readOnly = subscriber.changed(records) === false;
+  } catch (error) {
+    errors.push(error);
+  }
+  if (!readOnly) delivery = undefined;
+}
+
 /** Every subscriber receives its records even when another throws; the first failure is rethrown
  * once all have run (several as an `AggregateError`). */
 function deliver(hub: RootHub, records: MutationRecord[]): void {
@@ -114,12 +135,9 @@ function deliver(hub: RootHub, records: MutationRecord[]): void {
       const errors: unknown[] = [];
       for (const subscriber of [...singleBucket]) {
         if (!hub.subscribers.has(subscriber)) continue;
-        try {
-          subscriber.changed(records);
-        } catch (error) {
-          errors.push(error);
-        }
+        notify(subscriber, records, errors);
       }
+      delivery = undefined;
       if (errors.length === 1) throw errors[0];
       if (errors.length > 1) throw new AggregateError(errors, 'Inherited attribute subscribers failed');
       return;
@@ -145,12 +163,9 @@ function deliver(hub: RootHub, records: MutationRecord[]): void {
     if (!signals) continue;
     const relevant = filterRelevantRecords(records, signals);
     if (!relevant.length) continue;
-    try {
-      subscriber.changed(relevant);
-    } catch (error) {
-      errors.push(error);
-    }
+    notify(subscriber, relevant, errors);
   }
+  delivery = undefined;
   if (errors.length === 1) throw errors[0];
   if (errors.length > 1) throw new AggregateError(errors, 'Inherited attribute subscribers failed');
 }

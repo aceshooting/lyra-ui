@@ -5,7 +5,7 @@ import { isSubmitKey } from './editor-controls.js';
 import { imageRatioPartner } from './image-tools.js';
 import { captureImageInsertionIntent, imageInsertionDefaults, imageInsertionDraft } from './image-insertion-tools.js';
 import { inspectDocxImageForInsertion } from './image-bytes.js';
-import { isArrayBuffer } from './realm-brands.js';
+import { isArrayBuffer } from '../shared/realm-brands.js';
 import type { DocxRefusalCode, DocxResult, DocxRevision, DocxSession } from './types.js';
 import { type EditorTools, toolState, isToolActivationKey, refused } from './editor-tools.js';
 import { toolIcons, renderToolIcon } from './editor-icons.js';

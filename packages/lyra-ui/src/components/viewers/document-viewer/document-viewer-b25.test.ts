@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import '../../lr-document-viewer.js';
 import { createDocumentRendererRegistry, type LyraDocumentRendererDefinition } from './registry.js';
 import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
@@ -50,12 +51,14 @@ describe('lr-document-viewer remediation', () => {
     el.open = true;
     await shown;
     expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+    await layoutPassDone();
     expect(body.getAttribute('tabindex')).to.equal('0');
     expect(body.getAttribute('role')).to.equal('region');
     expect(body.getAttribute('aria-label')).to.equal('Scrollable content');
 
     el.inline = true;
     await el.updateComplete;
+    await layoutPassDone();
     const inlineBody = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     expect(body.hasAttribute('tabindex')).to.equal(false);
     expect(inlineBody.getAttribute('tabindex')).to.equal('0');

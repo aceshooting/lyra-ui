@@ -1,7 +1,7 @@
 import type { DocxEditorInstance, EditorCommand } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode } from '@docx-editor.dev/core/store';
 import type { DocxResult, DocxTableAction } from './types.js';
-import { WORD_NS as WORD } from './ooxml.js';
+import { WORD_NS as WORD } from '../shared/ooxml.js';
 
 type FormattingAction = Extract<DocxTableAction, { type: 'table-header-row' | 'table-width' | 'table-cell-alignment' | 'table-cell-shading' | 'table-cell-borders' }>;
 type TableCommandPlan = Parameters<NonNullable<DocxEditorInstance['surface']>['applyTableCommandPlan']>[0];

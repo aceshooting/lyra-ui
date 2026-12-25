@@ -31,6 +31,28 @@ describe('lazy glass scroll measurements', () => {
     expect(layer.style.getPropertyValue('--_lr-glass-viewport-width')).to.equal('160.75px');
   });
 
+  it('measures once per mount and again after a resize or a padding change', async () => {
+    const original = window.getComputedStyle;
+    let reads = 0;
+    window.getComputedStyle = function (this: Window, element: Element, pseudo?: string | null) {
+      if (element.className === 'surface') reads++;
+      return original.call(window, element, pseudo);
+    } as typeof window.getComputedStyle;
+    try {
+      const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
+      const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+      const layer = surface.querySelector<HTMLElement>('.glass-scroll-layer')!;
+      await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-viewport-height') === '100px');
+      for (let i = 0; i < 4; i++) await nextFrame();
+      expect(reads).to.equal(1);
+      surface.style.width = '180px';
+      await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-viewport-width') === '180px');
+      surface.style.boxSizing = 'border-box';
+      surface.style.paddingTop = '7px';
+      await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-padding-top') === '7px');
+    } finally { window.getComputedStyle = original; }
+  });
+
   it('does not allocate observers while closed and releases observation on hide', async () => {
     const original = window.ResizeObserver;
     let created = 0;
@@ -125,9 +147,9 @@ describe('lazy glass scroll measurements', () => {
     }
   });
 
-  it('coalesces repeated hostUpdated() measurements into a single microtask flush', async () => {
+  it('coalesces repeated hostUpdated() measurements into one layout pass', async () => {
     const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
-    await nextFrame();
+    for (let i = 0; i < 2; i++) await nextFrame();
     const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
     let layoutReads = 0;
     const origClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!.get!;
@@ -143,8 +165,8 @@ describe('lazy glass scroll measurements', () => {
       host.material.hostUpdated();
       host.material.hostUpdated();
       expect(layoutReads, 'synchronous hostUpdated() does not read layout inline').to.equal(0);
-      await Promise.resolve();
-      expect(layoutReads, 'coalesced microtask measures once').to.equal(1);
+      await nextFrame();
+      expect(layoutReads, 'the shared layout pass measures once').to.equal(1);
     } finally {
       delete (surface as { clientWidth?: unknown }).clientWidth;
     }

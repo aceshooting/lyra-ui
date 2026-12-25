@@ -808,7 +808,8 @@ describe('lr-image-viewer TIFF and multi-page navigation', () => {
 
       // Relative .tif URL inside an iframe with an unresolvable about:blank base cannot resolve an owner fetch target -> fails closed.
       const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);
-      await waitUntil(() => iframe.contentDocument?.body !== null, 'iframe ready');
+      // The frame starts with an empty document that the srcdoc one replaces: only the latter has a base.
+      await waitUntil(() => iframe.contentDocument?.readyState === 'complete' && iframe.contentDocument.querySelector('base') !== null, 'iframe ready');
       const iframeDoc = iframe.contentDocument!;
       const framedViewer = document.createElement('lr-image-viewer') as LyraImageViewer;
       iframeDoc.adoptNode(framedViewer);

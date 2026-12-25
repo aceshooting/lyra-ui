@@ -42,6 +42,7 @@ import { LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginat
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const COMPARISON_PAGE_SIZE = 8;
+const OVERLAP_FORMAT = Object.freeze({ style: 'percent', maximumFractionDigits: 1 } as const);
 const MAX_COMPARISON_RESULTS = 100;
 
 interface ComparisonOverlap { readonly left: string; readonly right: string; readonly ratio: number; }
@@ -341,10 +342,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   }
 
   private formatOverlap(ratio: number): string {
-    return getNumberFormat(this.effectiveLocale, {
-      style: 'percent',
-      maximumFractionDigits: 1,
-    }).format(finiteRange(ratio, 0, 0, 1));
+    return getNumberFormat(this.effectiveLocale, OVERLAP_FORMAT).format(finiteRange(ratio, 0, 0, 1));
   }
 
   private formatScore(value: number, locale: string): string {

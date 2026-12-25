@@ -5,8 +5,15 @@ import type { LyraDocumentFile } from '../../../internal/document-renderer-regis
 /** The renderer descriptor shared by the eager `lr-docx-viewer` entry and its lazy register-only entry. */
 export const DOCX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+/** Word 97 to 2003 binary documents, read by the same viewer. */
+export const DOC_MIME_TYPE = 'application/msword';
+
 export function matchesDocxFile(file: LyraDocumentFile): boolean {
   return file.name.toLowerCase().endsWith('.docx');
+}
+
+export function matchesDocFile(file: LyraDocumentFile): boolean {
+  return file.name.toLowerCase().endsWith('.doc');
 }
 
 export function docxRendererCapabilities(): AnchorTargetCapabilities {

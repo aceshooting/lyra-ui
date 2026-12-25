@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { render, type PropertyValues } from 'lit';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-lightbox.js';
@@ -863,6 +864,7 @@ it('caps a long caption instead of letting it starve the stage', async () => {
     'the stage keeps a usable amount of the host height'
   ).to.be.greaterThan(100);
   expect(caption.scrollHeight).to.be.greaterThan(caption.clientHeight);
+  await layoutPassDone();
   expect(caption.getAttribute('tabindex')).to.equal('0');
   await expect(el).to.be.accessible();
 });

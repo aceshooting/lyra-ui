@@ -706,11 +706,11 @@ describe('exportData', () => {
   });
 });
 
-describe('scale="logarithmic"', () => {
+describe('scale-type="logarithmic"', () => {
   const build = async (scale: string, type: string, data: (number | null)[]) => {
     const el = (await fixture(html`<lr-lite-chart
       type=${type}
-      scale=${scale}
+      scale-type=${scale}
       style="inline-size: 600px; block-size: 300px"
       .labels=${data.map((_, index) => `p${index}`)}
       .datasets=${[{ label: 'series', data }]}
@@ -738,7 +738,7 @@ describe('scale="logarithmic"', () => {
   it('leaves the linear default crushing the low decades, as before', async () => {
     const el = await build('linear', 'bar', [1, 10, 100, 1000]);
     await aTimeout(0);
-    expect(el.scale, 'unset default').to.equal('linear');
+    expect(el.scaleType, 'unset default').to.equal('linear');
     const gaps = gapsOf(barTops(el));
     // Use the linear scale's compressed low values as the comparison for log mode.
     expect(gaps.at(-1)!, 'the top decade dominates').to.be.greaterThan(gaps[0]! * 20);
@@ -747,7 +747,7 @@ describe('scale="logarithmic"', () => {
   it('gives every decade the same height on a logarithmic axis', async () => {
     const el = await build('logarithmic', 'bar', [1, 10, 100, 1000]);
     await aTimeout(0);
-    expect(el.scale).to.equal('logarithmic');
+    expect(el.scaleType).to.equal('logarithmic');
     const gaps = gapsOf(barTops(el));
     expect(gaps).to.have.length(3);
     for (const gap of gaps) {

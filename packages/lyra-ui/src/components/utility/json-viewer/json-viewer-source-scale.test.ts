@@ -297,7 +297,7 @@ it('rejects provider copy overflow without clipboard or clipboard-error events',
   try {
     const { provider } = source(1); provider.copy = async () => 'x'.repeat(25 * 1024 * 1024 + 1);
     const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .strings=${strings} .treeSource=${provider}></lr-json-viewer>`);
-    await ready(el); let clipboardErrors = 0; el.addEventListener('lr-error', () => clipboardErrors++);
+    await ready(el); let clipboardErrors = 0; el.addEventListener('lr-copy-error', () => clipboardErrors++);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();
     await waitUntil(() => el.shadowRoot!.querySelector('[part="toolbar"]')?.textContent?.includes('Copy failed') === true, 'bounded copy failure', { timeout: 5000 });
     expect(writes).to.equal(0); expect(clipboardErrors).to.equal(0);
@@ -335,7 +335,7 @@ it('does not emit clipboard failure events after localization installs a newer s
  try {
   const {provider}=source(1);provider.copy=async()=> 'old';
   const el=await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .treeSource=${provider}></lr-json-viewer>`);await ready(el);
-  let errors=0;el.addEventListener('lr-error',()=>errors++);
+  let errors=0;el.addEventListener('lr-copy-error',()=>errors++);
   const seam = el as unknown as { localize(key: string, ...args: unknown[]): string };
   const localize=seam.localize.bind(el);let replaced=false;
   seam.localize=((key: string, ...args: unknown[])=>{if(key==='copyFailed'&&!replaced){replaced=true;el.treeSource=source(1).provider;}return (localize as Function)(key,...args);}) as typeof seam.localize;
@@ -396,7 +396,7 @@ describe('provider copy clipboard failures', () => {
   for (const { name, clipboard, expected } of cases) {
     it(`reports a ${name}`, async () => {
       const { events, outcome } = await copyWith(clipboard);
-      expect(events).to.deep.equal(['error', 'copy-error']);
+      expect(events).to.deep.equal(['copy-error']);
       expect(outcome).to.include(expected);
     });
   }

@@ -22,6 +22,7 @@ import {
   resolveListMove,
   shouldIgnoreNavigationKey,
 } from '../../../internal/list-navigation.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
@@ -261,6 +262,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   static override styles = [LyraElement.styles, srOnly, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showTimestamps: ['withoutTimestamps', (value) => !value, (value) => !value],
+    showSources: ['withoutSources', (value) => !value, (value) => !value],
+  };
+
   /** Active severity level filter; an empty array displays all levels. */
   @property({ attribute: false }) levels: readonly LyraLogLevel[] = [];
 
@@ -276,7 +283,16 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   /** Wraps long log messages across multiple lines instead of horizontal scrolling. */
   @property({ type: Boolean, reflect: true }) wrap = false;
 
-  /** Displays formatted entry timestamps. Defaults to `true`. */
+  /** Leaves out the formatted entry timestamps. */
+  @property({ type: Boolean, attribute: 'without-timestamps' }) withoutTimestamps = false;
+
+  /** Leaves out the entry source names. */
+  @property({ type: Boolean, attribute: 'without-sources' }) withoutSources = false;
+
+  /**
+   * Displays formatted entry timestamps.
+   * @deprecated Use `without-timestamps` (`withoutTimestamps`), which has the opposite meaning.
+   */
   @property({ type: Boolean, attribute: 'show-timestamps', converter: trueDefaultBooleanConverter })
   showTimestamps = true;
 
@@ -284,7 +300,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ attribute: 'timestamp-format', converter: TIMESTAMP_FORMAT })
   timestampFormat: LyraLogTimestampFormat = 'time';
 
-  /** Displays entry source names when present. Defaults to `true`. */
+  /**
+   * Displays entry source names when present.
+   * @deprecated Use `without-sources` (`withoutSources`), which has the opposite meaning.
+   */
   @property({ type: Boolean, attribute: 'show-sources', converter: trueDefaultBooleanConverter })
   showSources = true;
 
@@ -602,7 +621,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       (changed.has('search') || changed.has('regex')) &&
       (search !== this.syncedSearch || this.regex !== this.syncedRegex);
 
-    const contentChanged = ['showTimestamps', 'showSources', 'timestampFormat'].some((name) => changed.has(name));
+    const contentChanged = ['withoutTimestamps', 'withoutSources', 'timestampFormat'].some((name) => changed.has(name));
     if (this.hasUpdated && (changed.has('wrap') || (this.wrap && contentChanged))) {
       // Every row can change height, mounted or not.
       const anchor = this.scroller.capture();
@@ -1165,7 +1184,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       geometry.total - geometry.offsetOf(slice.endExclusive) - heightOf(pinnedAfter),
     );
 
-    const timestampFormatter = this.showTimestamps && totalFiltered > 0 ? this.timestampFormatter : undefined;
+    const timestampFormatter = !this.withoutTimestamps && totalFiltered > 0 ? this.timestampFormatter : undefined;
     const levelLabels: Partial<Record<LyraLogLevel, string>> = {};
     const maxFieldLength = finiteInteger(this.maxFieldLength, DEFAULT_MAX_FIELD_LENGTH, 1, MAX_FIELD_LENGTH);
     const maxFieldDepth = finiteInteger(this.maxFieldDepth, DEFAULT_MAX_FIELD_DEPTH, 0, 12);
@@ -1191,7 +1210,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         isExpanded: this.expandedKeys.has(record.key),
         isMatch: this.matcher.active,
         isActiveMatch: this.matcher.active && index === this.activeMatchIndex,
-        showSources: this.showSources,
+        showSources: !this.withoutSources,
         withoutCopy: this.withoutCopy,
         maxFieldLength,
         maxFieldDepth,

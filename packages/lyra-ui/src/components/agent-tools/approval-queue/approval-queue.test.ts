@@ -854,7 +854,7 @@ it('forwards strings overrides to the nested approval dialog', async () => {
   expect(dialog.shadowRoot!.querySelector('[part="deny-button"]')!.textContent!.trim()).to.equal('Block');
 });
 
-it('contains lr-request-close from the nested approval dialog while still translating its close', async () => {
+it('contains lr-close-request from the nested approval dialog while still translating its close', async () => {
   const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
   rowFor(el, 'call-1').click();
   await el.updateComplete;
@@ -863,8 +863,8 @@ it('contains lr-request-close from the nested approval dialog while still transl
 
   let leaked = 0;
   const onRequestClose = (): void => { leaked += 1; };
-  el.addEventListener('lr-request-close', onRequestClose);
-  document.addEventListener('lr-request-close', onRequestClose);
+  el.addEventListener('lr-close-request', onRequestClose);
+  document.addEventListener('lr-close-request', onRequestClose);
   try {
     const closed = oneEvent(el, 'lr-approval-close');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -873,8 +873,8 @@ it('contains lr-request-close from the nested approval dialog while still transl
     expect(el.open).to.equal(false);
     expect(leaked).to.equal(0);
   } finally {
-    el.removeEventListener('lr-request-close', onRequestClose);
-    document.removeEventListener('lr-request-close', onRequestClose);
+    el.removeEventListener('lr-close-request', onRequestClose);
+    document.removeEventListener('lr-close-request', onRequestClose);
   }
 });
 

@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -81,9 +82,9 @@ describe('<lr-sheet>', () => {
     expect(footer.hidden).to.equal(false);
     await expect(el).to.be.accessible();
 
-    // Host aria-label wins over visible title; label slot overrides label prop; without-header / show-handle="false"
+    // Host aria-label wins over visible title; label slot overrides label prop; without-header / without-handle
     const custom = await fixture<LyraSheet>(html`
-      <lr-sheet open modal="false" aria-label="Custom map sheet" show-handle="false">
+      <lr-sheet open modal="false" aria-label="Custom map sheet" without-handle>
         <span slot="label">Slotted title</span>
         <p>Non-modal body</p>
       </lr-sheet>
@@ -308,19 +309,19 @@ describe('<lr-sheet>', () => {
     expect(sheet.open).to.equal(true);
   });
 
-  it('handles cancelable lr-request-close for close-button, backdrop, Escape, and dismissible=false refusal', async () => {
+  it('handles cancelable lr-close-request for close-button, backdrop, Escape, and dismissible=false refusal', async () => {
     await setReducedMotion('reduce');
     const sheet = await fixture<LyraSheet>(html`
       <lr-sheet open label="Dismissal"><p>Body</p></lr-sheet>
     `);
     await sheet.updateComplete;
 
-    const sources: string[] = [];
+    const reasons: string[] = [];
     // Veto first close-button click
     sheet.addEventListener(
-      'lr-request-close',
+      'lr-close-request',
       (event) => {
-        sources.push(event.detail.source);
+        reasons.push(event.detail.reason);
         event.preventDefault();
       },
       { once: true },
@@ -328,40 +329,40 @@ describe('<lr-sheet>', () => {
     sheet.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!.click();
     await sheet.updateComplete;
     expect(sheet.open).to.equal(true);
-    expect(sources).to.deep.equal(['close-button']);
+    expect(reasons).to.deep.equal(['close-button']);
 
     // Allow backdrop click dismissal
-    const backdropReq = oneEvent(sheet, 'lr-request-close');
+    const backdropReq = oneEvent(sheet, 'lr-close-request');
     const afterHide = oneEvent(sheet, 'lr-after-hide');
     sheet.shadowRoot!.querySelector<HTMLElement>('[part="backdrop"]')!.click();
-    expect((await backdropReq).detail).to.deep.equal({ source: 'overlay' });
+    expect((await backdropReq).detail).to.deep.equal({ reason: 'backdrop' });
     await afterHide;
     expect(sheet.open).to.equal(false);
 
     // Reopen and dismiss via Escape
     await sheet.show();
-    const escReq = oneEvent(sheet, 'lr-request-close');
+    const escReq = oneEvent(sheet, 'lr-close-request');
     const escHide = oneEvent(sheet, 'lr-after-hide');
     await sendKeys({ press: 'Escape' });
-    expect((await escReq).detail).to.deep.equal({ source: 'keyboard' });
+    expect((await escReq).detail).to.deep.equal({ reason: 'escape' });
     await escHide;
     expect(sheet.open).to.equal(false);
 
     // Reopen and dismiss via close button
     await sheet.show();
-    const btnReq = oneEvent(sheet, 'lr-request-close');
+    const btnReq = oneEvent(sheet, 'lr-close-request');
     const btnHide = oneEvent(sheet, 'lr-after-hide');
     sheet.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!.click();
-    expect((await btnReq).detail).to.deep.equal({ source: 'close-button' });
+    expect((await btnReq).detail).to.deep.equal({ reason: 'close-button' });
     await btnHide;
     expect(sheet.open).to.equal(false);
 
-    // Native dialog cancel event also routes through cancelable lr-request-close
+    // Native dialog cancel event also routes through cancelable lr-close-request
     await sheet.show();
     const dialog = sheet.shadowRoot!.querySelector<HTMLDialogElement>('dialog[part="base"]')!;
-    const nativeCancelReq = oneEvent(sheet, 'lr-request-close');
+    const nativeCancelReq = oneEvent(sheet, 'lr-close-request');
     dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-    expect((await nativeCancelReq).detail).to.deep.equal({ source: 'keyboard' });
+    expect((await nativeCancelReq).detail).to.deep.equal({ reason: 'escape' });
     await waitUntil(() => !sheet.open);
 
     // dismissible="false" hides close button and refuses Escape and backdrop clicks while hide() still works
@@ -378,6 +379,95 @@ describe('<lr-sheet>', () => {
 
     await sheet.hide();
     expect(sheet.open).to.equal(false);
+  });
+
+  it('vetoes every built-in dismissal without a state or focus change and never fires the retired request', async () => {
+    await setReducedMotion('reduce');
+    const sheet = await fixture<LyraSheet>(html`
+      <lr-sheet open label="Guarded" detents="0.5"><button type="button">Inside</button></lr-sheet>
+    `);
+    await sheet.updateComplete;
+    const inside = sheet.querySelector('button')!;
+    inside.focus();
+    const events: string[] = [];
+    const veto = (event: Event): void => {
+      events.push((event as CustomEvent<{ reason: string }>).detail.reason);
+      event.preventDefault();
+    };
+    sheet.addEventListener('lr-close-request', veto);
+    for (const name of ['lr-request-close', 'lr-hide']) (sheet as HTMLElement).addEventListener(name, () => events.push(name));
+
+    await sendKeys({ press: 'Escape' });
+    sheet.shadowRoot!.querySelector<HTMLElement>('[part="backdrop"]')!.click();
+    await sheet.updateComplete;
+    expect(events).to.deep.equal(['escape', 'backdrop']);
+    expect(sheet.open).to.equal(true);
+    expect(document.activeElement === inside, 'a refused dismissal keeps focus').to.equal(true);
+
+    sheet.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!.click();
+    const handle = sheet.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
+    const extent = window.innerHeight;
+    dispatchPointer(handle, 'pointerdown', { pointerId: 21, clientY: extent * 0.5 });
+    dispatchPointer(window, 'pointermove', { pointerId: 21, clientY: extent * 0.98 });
+    dispatchPointer(window, 'pointerup', { pointerId: 21, clientY: extent * 0.98 });
+    await sheet.updateComplete;
+    expect(events).to.deep.equal(['escape', 'backdrop', 'close-button', 'drag']);
+    expect(sheet.open).to.equal(true);
+
+    // A programmatic close is not a request: only `lr-hide` can stop it.
+    events.length = 0;
+    await sheet.hide();
+    expect(events).to.deep.equal(['lr-hide']);
+    expect(sheet.open).to.equal(false);
+  });
+
+  describe('without-handle and its deprecated opposite show-handle', () => {
+    const SHOW_HANDLE = { tag: 'lr-sheet', kind: 'property', name: 'showHandle' } as const;
+    const hasHandle = (el: LyraSheet): boolean => el.shadowRoot!.querySelector('[part="handle"]') !== null;
+
+    it('shows the handle when neither is set, and hides it by attribute or property without a warning', async () => {
+      const warnings = await captureDeprecationWarnings([SHOW_HANDLE], async () => {
+        const el = await fixture<LyraSheet>(html`<lr-sheet></lr-sheet>`);
+        expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([false, true, true]);
+        expect(el.hasAttribute('without-handle') || el.hasAttribute('show-handle')).to.equal(false);
+        el.withoutHandle = true;
+        await el.updateComplete;
+        expect([el.hasAttribute('without-handle'), el.showHandle, hasHandle(el)]).to.deep.equal([true, false, false]);
+        el.removeAttribute('without-handle');
+        await el.updateComplete;
+        expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([false, true, true]);
+      });
+      expect(warnings.length).to.equal(0);
+    });
+
+    it('keeps the old attribute and property working and warns once', async () => {
+      const warnings = await captureDeprecationWarnings([SHOW_HANDLE], async () => {
+        const el = await fixture<LyraSheet>(html`<lr-sheet show-handle="false"></lr-sheet>`);
+        expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([true, false, false]);
+        el.showHandle = true;
+        await el.updateComplete;
+        expect([el.withoutHandle, hasHandle(el)]).to.deep.equal([false, true]);
+        el.showHandle = false;
+        await el.updateComplete;
+        expect([el.withoutHandle, hasHandle(el)]).to.deep.equal([true, false]);
+      });
+      expect(warnings.map((warning) => warning.key)).to.deep.equal(['lyra-deprecated:lr-sheet:property:showHandle']);
+    });
+
+    it('lets the later of two contradicting attributes or writes win', async () => {
+      await captureDeprecationWarnings([SHOW_HANDLE], async () => {
+        const host = await fixture<HTMLDivElement>(html`<div></div>`);
+        host.innerHTML = '<lr-sheet show-handle="true" without-handle></lr-sheet><lr-sheet without-handle show-handle="true"></lr-sheet>';
+        const [canonicalLast, aliasLast] = [...host.querySelectorAll<LyraSheet>('lr-sheet')];
+        await Promise.all([canonicalLast!.updateComplete, aliasLast!.updateComplete]);
+        expect(canonicalLast!.withoutHandle).to.equal(true);
+        expect(aliasLast!.withoutHandle).to.equal(false);
+        canonicalLast!.withoutHandle = false;
+        canonicalLast!.showHandle = false;
+        await canonicalLast!.updateComplete;
+        expect(canonicalLast!.withoutHandle).to.equal(true);
+      });
+    });
   });
 
   it('allows background interaction in non-modal mode and supports dynamic modal toggling while open', async () => {
@@ -496,13 +586,13 @@ describe('<lr-sheet>', () => {
     expect((await snapLowestPromise).detail).to.deep.equal({ index: 0, detent: 0.3 });
     expect(sheet.open).to.equal(true);
 
-    // Re-enable dismissible; veto drag-to-dismiss via lr-request-close keeps sheet open
+    // Re-enable dismissible; veto drag-to-dismiss via lr-close-request keeps sheet open
     sheet.dismissible = true;
     await sheet.updateComplete;
     sheet.addEventListener(
-      'lr-request-close',
+      'lr-close-request',
       (event) => {
-        expect(event.detail.source).to.equal('drag');
+        expect(event.detail.reason).to.equal('drag');
         event.preventDefault();
       },
       { once: true },
@@ -514,12 +604,12 @@ describe('<lr-sheet>', () => {
     expect(sheet.open).to.equal(true);
 
     // Allow drag-to-dismiss below lowest detent
-    const dragCloseReq = oneEvent(sheet, 'lr-request-close');
+    const dragCloseReq = oneEvent(sheet, 'lr-close-request');
     const dragAfterHide = oneEvent(sheet, 'lr-after-hide');
     dispatchPointer(handle, 'pointerdown', { pointerId: 16, clientY: extent * 0.7 });
     dispatchPointer(window, 'pointermove', { pointerId: 16, clientY: extent * 0.98 });
     dispatchPointer(window, 'pointerup', { pointerId: 16, clientY: extent * 0.98 });
-    expect((await dragCloseReq).detail).to.deep.equal({ source: 'drag' });
+    expect((await dragCloseReq).detail).to.deep.equal({ reason: 'drag' });
     await dragAfterHide;
     expect(sheet.open).to.equal(false);
   });

@@ -22,6 +22,12 @@ import { createInternalDocxSession } from '@aceshooting/lyra-docs/docx';
 // @ts-expect-error Internal engine injection is not an export.
 import type { DocxSessionPort } from '@aceshooting/lyra-docs/docx/engine-port';
 
+import { createXlsxSession, type XlsxCell, type XlsxCellValue, type XlsxEditResult, type XlsxResult, type XlsxSession, type XlsxSheet, type XlsxSnapshot } from '@aceshooting/lyra-docs/xlsx';
+import type { LyraXlsxEditor } from '@aceshooting/lyra-docs/xlsx/editor.class';
+import type { XlsxCellChange, XlsxCellEditDetail, XlsxCellEditSource, XlsxEditorEvents } from '@aceshooting/lyra-docs/xlsx/editor';
+// @ts-expect-error The internal session class is not public.
+import type { InternalXlsxSession } from '@aceshooting/lyra-docs/xlsx';
+
 export type ExportWitness = [
   DocxSession, DocxSnapshot, RootSession, DocxSessionPort, LyraDocxEditor, DocxEditorZoom,
   RegisteredToolsPlacement, RegisteredZoom, RegisteredFileRequestDetail,
@@ -263,3 +269,30 @@ async function operationContracts(session: DocxSession, editor: LyraDocxEditor):
   void limits; void request; void options;
 }
 void operationContracts;
+
+export type XlsxExportWitness = [XlsxCell, XlsxSheet, XlsxSnapshot, InternalXlsxSession];
+function spreadsheetContracts(session: XlsxSession): void {
+  const created: XlsxResult<XlsxSession> = createXlsxSession({ locale: 'en', maxRows: 10 });
+  const value: XlsxCellValue = { formula: 'SUM(A1:A3)' };
+  const edited: XlsxEditResult = session.setCells([{ sheet: 0, row: 0, column: 0, value }]);
+  if (!edited.ok) { const index: number | null = edited.index; void index; }
+  void created; session.can('undo'); session.can({ sheet: 0, row: 0, column: 0 });
+  // @ts-expect-error A value of an unknown shape is refused by its type already.
+  session.setCells([{ sheet: 0, row: 0, column: 0, value: { text: 'x' } }]);
+  // @ts-expect-error There is no command for it.
+  session.can('open');
+}
+void spreadsheetContracts;
+
+export function spreadsheetEditorContracts(editor: LyraXlsxEditor): void {
+  const registered: LyraXlsxEditor = document.createElement('lr-xlsx-editor');
+  editor.addEventListener('lr-cell-edit-request', (event: XlsxEditorEvents['lr-cell-edit-request']) => {
+    const detail: XlsxCellEditDetail = event.detail, source: XlsxCellEditSource = detail.source, change: XlsxCellChange | undefined = detail.changes[0];
+    if (source === 'paste' && change?.value === null) event.preventDefault();
+  });
+  const edited: XlsxEditResult = editor.setCells([{ sheet: 0, row: 0, column: 0, value: { formula: 'SUM(A2:A3)' } }]);
+  editor.maxRows = undefined;
+  // @ts-expect-error The session belongs to the element.
+  void editor.session;
+  void registered; void edited;
+}

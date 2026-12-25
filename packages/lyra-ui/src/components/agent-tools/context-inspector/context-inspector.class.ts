@@ -110,7 +110,7 @@ const MAX_RENDERED_SEGMENTS = 500;
 
 export interface LyraContextInspectorEventMap
   extends LyraCitationBadgeEventMap,
-    LyraCopyButtonEventMap,
+    Omit<LyraCopyButtonEventMap, 'lr-error'>,
     LyraExportButtonEventMap {}
 
 /**
@@ -135,9 +135,8 @@ export interface LyraContextInspectorEventMap
  * @event lr-copy - `detail: { ok: true, text }`, surfaced by the embedded `lr-copy-button` copying the
  *   assembled context text (every segment's `label` + `text`, in order). Bubbles + composed
  *   already; not re-emitted, so exactly one event reaches a host listener.
- * @event lr-error - A clipboard write failed in the embedded copy control.
- * @event lr-copy-error - The embedded copy control's compatibility error event for the same
- *   clipboard failure.
+ * @event lr-copy-error - A clipboard write failed in the embedded copy control.
+ *   `detail: { ok: false, text, reason, error }`.
  * @event lr-toolbar-actions-change - No-detail coordination event surfaced unchanged from the
  *   embedded copy button when its logical toolbar action changes availability or backing trigger.
  * @event lr-export-request - `detail: { format }`, surfaced by the embedded `lr-export-button`, one row
@@ -362,6 +361,11 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     `;
   }
 
+  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
+  private stopGenericCopyError(event: Event): void {
+    event.stopPropagation();
+  }
+
   override render(): TemplateResult {
     const groupLabel = overallSemanticLabel(
       this,
@@ -389,6 +393,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
             part="copy-button"
             .value=${this.derivedViews.text}
             aria-label=${this.localize('contextInspectorCopyLabel')}
+            @lr-error=${this.stopGenericCopyError}
           ></lr-copy-button>
           <lr-export-button .strings=${this.strings}
             part="export-button"

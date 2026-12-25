@@ -57,7 +57,7 @@ describe('disabled', () => {
     )) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     let changes = 0;
-    el.addEventListener('lr-chip-toggle-request', () => changes++);
+    el.addEventListener('lr-change-request', () => changes++);
 
     expect(el.disabled).to.be.true;
     expect(el.hasAttribute('disabled')).to.be.true;
@@ -509,7 +509,7 @@ describe('chip control-guard hardening', () => {
     let removals = 0;
     let toggles = 0;
     el.addEventListener('lr-remove', () => removals++);
-    el.addEventListener('lr-chip-toggle-request', () => toggles++);
+    el.addEventListener('lr-change-request', () => toggles++);
     (el as unknown as { onRemoveClick(): void }).onRemoveClick();
     (el as unknown as { onToggleClick(): void }).onToggleClick();
     expect(removals).to.equal(0);
@@ -559,7 +559,7 @@ for (const [transition, rebind] of [
     const chip = await fixture<LyraChip>(html`<lr-chip toggleable value="original">Filter</lr-chip>`);
     let changes = 0;
     chip.addEventListener('lr-chip-change', () => { changes += 1; });
-    chip.addEventListener('lr-chip-toggle-request', () => rebind(chip));
+    chip.addEventListener('lr-change-request', () => rebind(chip));
 
     chip.click();
 

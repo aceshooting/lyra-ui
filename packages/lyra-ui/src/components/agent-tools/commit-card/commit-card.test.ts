@@ -48,21 +48,21 @@ describe('lr-commit-card', () => {
     expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.include('Only the first 500 files');
     expect(el.shadowRoot!.querySelector('[part="file-path"]')?.textContent).to.include('file-0');
   });
-  it('defaults to filesExpanded=false (files start collapsed) and withoutCopyButton=false', async () => {
+  it('defaults to filesExpanded=false (files start collapsed) and withoutCopy=false', async () => {
     const el = (await fixture(html`<lr-commit-card></lr-commit-card>`)) as LyraCommitCard;
     expect(el.filesExpanded).to.be.false;
-    expect(el.withoutCopyButton).to.be.false;
+    expect(el.withoutCopy).to.be.false;
   });
 
-  it('parses the literal files-expanded="true" and without-copy-button attributes (not just property bindings)', async () => {
+  it('parses the literal files-expanded="true" and without-copy attributes (not just property bindings)', async () => {
     const el = (await fixture(html`
-      <lr-commit-card files-expanded="true" without-copy-button hash="abcdef1"
+      <lr-commit-card files-expanded="true" without-copy hash="abcdef1"
         .files=${[{ path: 'a.ts', additions: 1, deletions: 0 }]}
       ></lr-commit-card>
     `)) as LyraCommitCard;
     await el.updateComplete;
     expect(el.filesExpanded).to.be.true;
-    expect(el.withoutCopyButton).to.be.true;
+    expect(el.withoutCopy).to.be.true;
     expect(el.shadowRoot!.querySelectorAll('[part="file"]').length).to.equal(1);
     expect(el.shadowRoot!.querySelectorAll('[part="copy-button"]').length).to.equal(0);
   });
@@ -139,15 +139,13 @@ describe('lr-commit-card', () => {
         configurable: true,
         value: { writeText: () => Promise.reject(denial) },
       });
-      const genericError = oneEvent(el, 'lr-error');
+      let genericErrors = 0;
+      el.addEventListener('lr-error', () => { genericErrors += 1; });
       const detailedError = oneEvent(el, 'lr-copy-error');
       button.click();
-      const [genericEvent, detailedEvent] = await Promise.all([genericError, detailedError]) as [
-        CustomEvent<null>,
-        CustomEvent<{ ok: false; text: string; reason: string; error: unknown }>,
-      ];
+      const detailedEvent = await detailedError as CustomEvent<{ ok: false; text: string; reason: string; error: unknown }>;
       await el.updateComplete;
-      expect(genericEvent.detail).to.equal(null);
+      expect(genericErrors).to.equal(0);
       expect(detailedEvent.detail).to.deep.equal({
         ok: false,
         text: 'abcdef1234567890',
@@ -939,28 +937,6 @@ describe('lr-commit-card remediation (evals batch)', () => {
     }
   });
 
-  it('suppresses lr-copy-error when an lr-error listener retargets the hash', async () => {
-    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
-    });
-    try {
-      const el = await fixture<LyraCommitCard>(html`<lr-commit-card hash="1111111"></lr-commit-card>`);
-      const events: string[] = [];
-      el.addEventListener('lr-error', () => {
-        events.push('lr-error');
-        el.hash = '2222222';
-      });
-      el.addEventListener('lr-copy-error', () => events.push('lr-copy-error'));
-      (el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement).click();
-      await settleClipboard(el);
-      expect(events).to.deep.equal(['lr-error']);
-    } finally {
-      if (original) Object.defineProperty(navigator, 'clipboard', original);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
-  });
 });
 
 it('keys expanded file rows by path so surviving rows keep their DOM identity', async () => {
@@ -1016,7 +992,7 @@ it('repairs keyboard focus across removed file rows, collapse, cleared files, an
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('copy-button');
 
-  el.withoutCopyButton = true;
+  el.withoutCopy = true;
   await el.updateComplete;
   const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
   expect(base.getAttribute('tabindex')).to.equal('-1');

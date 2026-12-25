@@ -14,12 +14,12 @@ expectLocaleFallback('ar-EG', [
   'liteChartBarLabel',
 ]);
 
-it('scale="sqrt" produces a measurably different bar height than scale="linear" for the same non-trivial value (type="bar" only)', async () => {
+it('scale-type="sqrt" produces a measurably different bar height than scale-type="linear" for the same non-trivial value (type="bar" only)', async () => {
   const labels = ['tiny', 'small', 'big'];
   const datasets = [{ label: 's', data: [1, 25, 100] }];
 
   const linearEl = (await fixture(
-    html`<lr-lite-chart type="bar" scale="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+    html`<lr-lite-chart type="bar" scale-type="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (linearEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (linearEl as unknown as { plotHeight: number }).plotHeight = 150;
@@ -27,7 +27,7 @@ it('scale="sqrt" produces a measurably different bar height than scale="linear" 
   const linearBars = [...linearEl.shadowRoot!.querySelectorAll('[part="bar"]')] as SVGRectElement[];
 
   const sqrtEl = (await fixture(
-    html`<lr-lite-chart type="bar" scale="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+    html`<lr-lite-chart type="bar" scale-type="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (sqrtEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (sqrtEl as unknown as { plotHeight: number }).plotHeight = 150;
@@ -46,11 +46,11 @@ it('scale="sqrt" produces a measurably different bar height than scale="linear" 
   expect(sqrtMaxHeight).to.be.closeTo(linearMaxHeight, 0.5);
 });
 
-it('scale="sqrt" paints a non-stacked negative bar below the shared zero baseline', async () => {
+it('scale-type="sqrt" paints a non-stacked negative bar below the shared zero baseline', async () => {
   const el = (await fixture(
     html`<lr-lite-chart
       type="bar"
-      scale="sqrt"
+      scale-type="sqrt"
       .labels=${['negative', 'positive']}
       .datasets=${[{ label: 'values', data: [-25, 100] }]}
     ></lr-lite-chart>`,
@@ -74,7 +74,7 @@ it('scale has no effect on type="line" (regression)', async () => {
   const datasets = [{ label: 's', data: [1, 25, 100] }];
 
   const linearEl = (await fixture(
-    html`<lr-lite-chart type="line" scale="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+    html`<lr-lite-chart type="line" scale-type="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (linearEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (linearEl as unknown as { plotHeight: number }).plotHeight = 150;
@@ -82,7 +82,7 @@ it('scale has no effect on type="line" (regression)', async () => {
   const linearPoints = [...linearEl.shadowRoot!.querySelectorAll('[part="point"]')] as SVGCircleElement[];
 
   const sqrtEl = (await fixture(
-    html`<lr-lite-chart type="line" scale="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
+    html`<lr-lite-chart type="line" scale-type="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (sqrtEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (sqrtEl as unknown as { plotHeight: number }).plotHeight = 150;
@@ -300,9 +300,9 @@ it('re-announces via onMarkFocus() instead of a redundant .focus() when the addr
   expect((el.shadowRoot!.activeElement) === (marks()[0])).to.equal(true);
 });
 
-it('scale="sqrt" falls back to a domainMax of 1 instead of dividing by a non-positive hi, for an all-negative domain', async () => {
+it('scale-type="sqrt" falls back to a domainMax of 1 instead of dividing by a non-positive hi, for an all-negative domain', async () => {
   const el = (await fixture(
-    html`<lr-lite-chart type="bar" scale="sqrt" .withoutZeroBaseline=${true} .labels=${['a']} .datasets=${[{ label: 's', data: [-50] }]}></lr-lite-chart>`,
+    html`<lr-lite-chart type="bar" scale-type="sqrt" .withoutZeroBaseline=${true} .labels=${['a']} .datasets=${[{ label: 's', data: [-50] }]}></lr-lite-chart>`,
   )) as LyraLiteChart;
   (el as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
   (el as unknown as { plotHeight: number }).plotHeight = 150;
@@ -429,7 +429,7 @@ it('excludes null and skip-zero values from the stacked+sqrt per-category totals
   const el = await mount(html`<lr-lite-chart
     type="bar"
     stacked
-    scale="sqrt"
+    scale-type="sqrt"
     skip-zero
     .labels=${['a']}
     .datasets=${[
@@ -445,7 +445,7 @@ it('excludes null and skip-zero values from the stacked+sqrt per-category totals
 
 it('handles a stacked+sqrt category whose only positive-side value is exactly zero without dividing by zero', async () => {
   const el = await mount(html`
-    <lr-lite-chart type="bar" stacked scale="sqrt" .labels=${['a']} .datasets=${[{ label: 's', data: [0] }]}></lr-lite-chart>
+    <lr-lite-chart type="bar" stacked scale-type="sqrt" .labels=${['a']} .datasets=${[{ label: 's', data: [0] }]}></lr-lite-chart>
   `);
   el.style.height = '300px';
   await el.updateComplete;

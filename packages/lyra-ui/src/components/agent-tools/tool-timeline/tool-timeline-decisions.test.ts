@@ -20,7 +20,7 @@ it('emits one decision when a decide listener re-enters the shared approval dial
   await openReview(el);
   expect(dialog(el).open).to.equal(true);
   const decisions: boolean[] = [];
-  el.addEventListener('lr-tool-approval-decide-request', (event) => {
+  el.addEventListener('lr-approval-decision-request', (event) => {
     decisions.push((event as CustomEvent<{ approved: boolean }>).detail.approved);
     dialog(el).dispatchEvent(request('lr-deny-request'));
     dialog(el).dispatchEvent(request('lr-approve-request'));
@@ -41,7 +41,7 @@ it('ignores dialog decisions while no entry is under review', async () => {
   const entries: ToolTimelineEntry[] = [{ id: 'call-1', name: 'write_file', status: 'pending', needsApproval: true, args: {} }];
   const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`);
   const decisions: Event[] = [];
-  el.addEventListener('lr-tool-approval-decide-request', (event) => decisions.push(event));
+  el.addEventListener('lr-approval-decision-request', (event) => decisions.push(event));
   dialog(el).dispatchEvent(request('lr-approve-request'));
   dialog(el).dispatchEvent(request('lr-deny-request'));
   expect(decisions.length).to.equal(0);
@@ -114,7 +114,7 @@ it('isolates an unreadable entry while admitting the next approval and its decis
   await openReview(el);
   expect(dialog(el).open).to.equal(true);
   const decisions: boolean[] = [];
-  el.addEventListener('lr-tool-approval-decide-request', event => decisions.push(event.detail.approved));
+  el.addEventListener('lr-approval-decision-request', event => decisions.push(event.detail.approved));
   dialog(el).dispatchEvent(request('lr-deny-request'));
   expect(decisions).to.deep.equal([false]);
 });
@@ -129,7 +129,7 @@ it('can deny an approval whose arguments cannot be serialized', async () => {
   expect(review.open).to.equal(true);
   expect(review.args === args).to.equal(true);
   const seen: string[] = [];
-  el.addEventListener('lr-tool-approval-decide-request', event => {
+  el.addEventListener('lr-approval-decision-request', event => {
     if (!event.detail.approved) seen.push(event.detail.invocationId);
   });
   await review.updateComplete;

@@ -1,0 +1,121 @@
+# Spreadsheet editor
+
+`<lr-xlsx-editor>` opens, edits and saves `.xlsx`, `.xlsm`, `.xltx` and `.xltm` workbooks in the browser.
+It is experimental: names and limits can change in a minor version.
+
+It changes only the cells that are edited. Every other part of the file, such as styles, charts, comments,
+macros and custom data, is copied without a change. Formulas are kept and can be written, but never
+calculated: a result that depends on an edit is calculated by a spreadsheet program when it opens the saved
+file. Macros are kept and never run.
+
+## Use
+
+```ts
+import '@aceshooting/lyra-ui/theme.css';
+import '@aceshooting/lyra-docs/xlsx/editor';
+```
+
+```html
+<lr-xlsx-editor file-actions="open save download"></lr-xlsx-editor>
+```
+
+```ts
+const editor = document.querySelector('lr-xlsx-editor')!;
+const opened = await editor.open(file); // a File or a Uint8Array
+if (!opened.ok) console.log(opened.code);
+
+editor.addEventListener('lr-save', async ({ detail: { receipt } }) => {
+  await store(receipt.bytes);
+  editor.acknowledgeSaved(receipt); // the workbook no longer counts as changed
+});
+```
+
+| Entry point | Provides |
+| --- | --- |
+| `@aceshooting/lyra-docs/xlsx/editor` | Registers `<lr-xlsx-editor>` |
+| `@aceshooting/lyra-docs/xlsx/editor.class` | `LyraXlsxEditor` without registering its tag |
+| `@aceshooting/lyra-docs/xlsx` | The session without a user interface: `createXlsxSession`, `inspectXlsxPackage`, `fetchXlsxBytes`, limits and types |
+
+The element needs no stylesheet of its own and works with a content security policy that forbids inline
+styles. Translations are in the `xlsx-editor` family of `@aceshooting/lyra-translations`.
+
+## Attributes and properties
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `read-only` | off | Refuse edits. Applies at once. |
+| `label` | | Accessible name. A host `aria-label` wins. |
+| `file-actions` | `open save` | Toolbar buttons: `open`, `save`, `download`. An empty value hides them. |
+| `active-sheet` | `0` | Index of the shown sheet among the visible worksheets. |
+| `without-formula-bar` | off | Hide the line with the contents of the active cell. |
+| `max-rows`, `max-columns`, `max-cells`, `max-bytes` | ceilings below | Lower a limit for the next `open()`. |
+
+## Methods
+
+Methods return `{ ok: true, value }` or `{ ok: false, code }`, and never throw for a refused request.
+
+- `open(input, { signal, name })`, `openUrl(url, { signal, name })`, `close()`
+- `save()`, `exportBytes()`, `acknowledgeSaved(receipt)`
+- `snapshot()`, `sheets()`, `readCells(range)`, `can(action)`
+- `setCells(edits, { expectedRevision })`, `undo()`, `redo()`
+- `selectRange(range)`, `focusEditor()`
+
+`setCells()` changes all of the given cells or none, as one step to undo. A string is always text; write a
+formula as `{ formula: 'SUM(A1:A3)' }` and a date as `{ date: '2026-01-31' }`. Rows, columns and sheets
+count from zero.
+
+## Events
+
+| Event | Cancelable | When |
+| --- | --- | --- |
+| `lr-open-request` | yes | The Open button was used |
+| `lr-before-open` | yes | A workbook was recognized; the detail has its kind and whether it has macros |
+| `lr-cell-edit-request` | yes | The user is about to change cells |
+| `lr-cell-edit` | | The user changed cells |
+| `lr-sheet-change`, `lr-selection-change` | | The user moved to another sheet, cell or range |
+| `lr-ready`, `lr-change`, `lr-error`, `lr-save` | | State of the workbook |
+
+Undo, redo and `setCells()` do not send `lr-cell-edit-request`. Use `lr-change` to follow every change.
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| Arrow keys, Home, End, Page Up, Page Down | Move between cells |
+| Shift with arrow keys | Select a range |
+| Enter, F2 or typing | Edit the cell |
+| Escape | Keep the old contents |
+| Delete, Backspace | Clear the selected cells |
+| Ctrl/Command+C, X, V | Copy, cut and paste |
+| Ctrl/Command+Z, Ctrl/Command+Shift+Z, Ctrl+Y | Undo and redo |
+| Ctrl/Command+Page Up, Page Down | Other sheet |
+| Alt+Enter in the formula bar | Line break |
+| Alt+F10 | Move to the toolbar |
+
+Text with a line break is edited in the formula bar, because the field in a cell has one line.
+
+## Limits
+
+A workbook can have up to 16 MiB, 200,000 cells, 100,000 rows and 1,000 columns per sheet. One change can have
+up to 10,000 cells. The history keeps 100 steps.
+
+These cells and files cannot be edited, and the editor says why:
+
+- cells inside a merged area other than its first, cells of array formulas, data tables and pivot tables,
+  header and total cells of tables, and locked cells of a protected sheet;
+- files with a digital signature and files in the Strict Open XML format, which open read-only;
+- `.xls`, `.xlsb`, `.ods` and files with a password, which do not open.
+
+A paste changes the cells that can be edited and counts the others, with the reason.
+
+Formulas use English function names and commas. References to other workbooks, servers and programs are
+refused, as are dynamic arrays, table references and references over several sheets.
+
+Not supported yet:
+
+- Rows, columns and sheets cannot be added, removed, moved, resized or renamed. Formats cannot be changed.
+- Fonts, colors, borders, alignment, charts and pictures are kept in the file but not shown.
+- Merged areas are not drawn as one cell, and frozen rows scroll. Frozen columns stay in place while they take at
+  most half of the width.
+- Cutting a range leaves the cells that cannot be edited, without a message.
+- Hidden rows, columns and sheets are kept and not shown.

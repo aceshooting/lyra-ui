@@ -885,19 +885,19 @@ describe("--lr-chat-message-width", () => {
   });
 });
 
-describe("announce-status", () => {
-  it("defaults to true and reflects; announce-status=\"false\" markup turns it off", async () => {
+describe("without-announcements", () => {
+  it("is off by default and set by its attribute", async () => {
     const wrapper = await fixture(html`<div>
       <lr-chat-message>a</lr-chat-message>
-      <lr-chat-message announce-status="false">b</lr-chat-message>
+      <lr-chat-message without-announcements>b</lr-chat-message>
     </div>`);
     const on = messageAt(wrapper, 0), off = messageAt(wrapper, 1);
-    expect(on.announceStatus).to.be.true;
-    expect(off.announceStatus).to.be.false;
+    expect(on.withoutAnnouncements).to.be.false;
+    expect(off.withoutAnnouncements).to.be.true;
   });
 
   it("suppresses the streaming-complete and failed announcements but keeps the visible status", async () => {
-    const el = (await fixture(html`<lr-chat-message status="streaming" announce-status="false"
+    const el = (await fixture(html`<lr-chat-message status="streaming" without-announcements
       >hi</lr-chat-message
     >`)) as LyraChatMessage;
     el.status = "sent";
@@ -911,10 +911,10 @@ describe("announce-status", () => {
   });
 
   it("resumes announcing once re-enabled through the property", async () => {
-    const el = (await fixture(html`<lr-chat-message status="streaming" announce-status="false"
+    const el = (await fixture(html`<lr-chat-message status="streaming" without-announcements
       >hi</lr-chat-message
     >`)) as LyraChatMessage;
-    el.announceStatus = true;
+    el.withoutAnnouncements = false;
     el.status = "sent";
     await el.updateComplete;
     expect(liveRegionText("polite")).to.equal("Message complete.");

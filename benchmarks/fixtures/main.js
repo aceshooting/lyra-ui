@@ -397,8 +397,8 @@ function listState(descriptor) {
         ['list-retained-count', element.examples.length === descriptor.size && grid.rows.length === descriptor.size],
         ['list-render-bound', rows.length === 100],
         ['list-selection-event', state.selectionEvent === target],
-        ['list-selection-state', grid.selectedRowKeys.has(target) && grid.rowElement(target)?.getAttribute('aria-selected') === 'true'],
-      ], counts: { sourceCount: descriptor.size, retainedCount: element.examples.length, renderedRowCount: rows.length, selectedCount: grid.selectedRowKeys.size } };
+        ['list-selection-state', [...grid.selectedRowKeys].includes(target) && grid.rowElement(target)?.getAttribute('aria-selected') === 'true'],
+      ], counts: { sourceCount: descriptor.size, retainedCount: element.examples.length, renderedRowCount: rows.length, selectedCount: [...grid.selectedRowKeys].length } };
     };
   } else if (tag === 'lr-retrieval-results') {
     element.sort = 'none';

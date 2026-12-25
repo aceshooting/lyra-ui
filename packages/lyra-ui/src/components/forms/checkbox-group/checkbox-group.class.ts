@@ -83,7 +83,7 @@ export interface LyraCheckboxGroupEventMap {
   'lr-input': CustomEvent<Readonly<{ value: readonly string[] }>>;
   change: Event;
   'lr-change': CustomEvent<Readonly<{ value: readonly string[]; previousValue?: readonly string[]; option?: LyraCheckbox }>>;
-  'lr-checkbox-group-toggle-request': CustomEvent<
+  'lr-change-request': CustomEvent<
     LyraEventDetailSnapshot<LyraCheckboxGroupToggleRequestDetail>
   >;
 }
@@ -116,8 +116,8 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * @event lr-input - Typed edit notification; `detail: { value: string[] }`.
  * @event {Event} change - User selection changed.
  * @event lr-change - User selection changed; detail is `{ value, previousValue, option }`. Not fired for a
- * toggle a listener refused through `lr-checkbox-group-toggle-request`.
- * @event lr-checkbox-group-toggle-request - One owned checkbox is about to toggle;
+ * toggle a listener refused through `lr-change-request`.
+ * @event lr-change-request - One owned checkbox is about to toggle;
  * `detail: { value, previousValue, option }` carries the group value that *would* result, the
  * value as it stands right now, and the checkbox the user acted on. Cancelable: calling
  * `preventDefault()` keeps the current state, so the option never flips at all rather than
@@ -125,9 +125,8 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * option" (`detail.value.length === 0`) with no flicker -- and no `input`/`change`/`lr-change`
  * follows. A listener may instead resolve the request by assigning the group's `value` itself
  * during the dispatch, which suppresses the option's own write the same way; a listener that
- * disables, detaches or adopts the group, or moves, disables or removes the option, cancels it. The owned checkbox's
- * `lr-checkbox-toggle-request` is consumed and republished as this event, exactly as the group
- * already translates a child's `input`/`change`/`lr-change` into its own.
+ * disables, detaches or adopts the group, or moves, disables or removes the option, cancels it. An owned
+ * checkbox dispatches no request of its own, so one user toggle raises exactly this one.
  * @event lr-invalid - The aggregate checkbox group failed a validity check. Cancelable: calling
  * `preventDefault()` also cancels the native `invalid` event behind it, suppressing the
  * browser's own validation bubble so an app can present the failure its own way.
@@ -207,13 +206,13 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   // point of that field, and a detached copy of it would name nothing.
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
-    'lr-checkbox-group-toggle-request',
+    'lr-change-request',
     'lr-input',
     'lr-change',
   ]);
   protected static override readonly identityEventDetailProperties = Object.freeze({
     'lr-change': Object.freeze(['option']),
-    'lr-checkbox-group-toggle-request': Object.freeze(['option']),
+    'lr-change-request': Object.freeze(['option']),
   });
 
   static formAssociated = true;
@@ -322,7 +321,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   private appliedOptionStates = new WeakMap<LyraCheckbox, { value: string; checked: boolean }>();
   private childControllers = new Map<LyraCheckbox, ReactiveController>();
   // Shared with every other veto point in this library: `emit()` is synchronous, so a host that
-  // answers `lr-checkbox-group-toggle-request` by assigning `value` itself finishes before the
+  // answers `lr-change-request` by assigning `value` itself finishes before the
   // child's pending commit runs, and a before/after value compare reads "unchanged" whenever it
   // assigned the value the group already held. The guard records that a write happened.
   private toggleGuard = new VetoWriteGuard();
@@ -607,22 +606,14 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   private readonly previousValues = new WeakMap<LyraCheckbox, readonly string[]>();
 
-  private onChildToggleRequest = (event: Event): void => {
-    // Same ownership boundary as `onChildEvent`: nested groups, and interactive content slotted
-    // inside a checkbox, stay untouched.
-    if (!this.isOwnedCheckbox(event.target)) return;
-    // The group is this aggregate's public event surface, so the child's own request is consumed
-    // here and republished below under the group's name -- exactly what already happens to the
-    // child's `input`/`change`/`lr-change` (see `connectedCallback()` for why capture phase is
-    // what makes that interception reliable). Stopping propagation does not clear the canceled
-    // flag, so the veto this handler may apply still reaches the child that dispatched it.
-    event.stopImmediatePropagation();
-    if (isLiveDisabled(this)) {
-      event.preventDefault();
-      return;
-    }
-    const option = event.target;
-    const proposed = (event as CustomEvent<{ checked: boolean }>).detail.checked;
+  /**
+   * @internal Raises the group's `lr-change-request` for a pending toggle of `option` and returns
+   * whether the option may commit it. `undefined` when the group does not own the checkbox, which
+   * then raises its own request; nested groups answer for their own options.
+   */
+  requestCheckboxToggle(option: LyraCheckbox, proposed: boolean): boolean | undefined {
+    if (!this.isConnected || !this.ownsCheckbox(option)) return undefined;
+    if (isLiveDisabled(this)) return false;
     let allowed = false;
     const previousValue = this.value;
     const initialDocument = this.ownerDocument;
@@ -634,7 +625,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
         option,
       },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-checkbox-group-toggle-request', detail, init),
+        this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
       // The group writes nothing of its own here: committing means letting the child's pending
       // write run. A flag set inside `commit` is the only reading that stays correct alongside a
@@ -651,8 +642,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       },
     });
     if (allowed) this.previousValues.set(option, previousValue);
-    else event.preventDefault();
-  };
+    return allowed;
+  }
 
   private reconcileChildControllers(): void {
     const current = new Set(this.boxes);
@@ -790,9 +781,6 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.addEventListener('lr-input', this.onChildEvent, { capture: true });
     this.addEventListener('change', this.onChildEvent, { capture: true });
     this.addEventListener('lr-change', this.onChildEvent, { capture: true });
-    this.addEventListener('lr-checkbox-toggle-request', this.onChildToggleRequest, {
-      capture: true,
-    });
     // Initialize light-DOM-derived state before the first render. Doing this in firstUpdated()
     // schedules a redundant follow-up update and triggers Lit's change-in-update warning.
     if (this.hasUpdated) {
@@ -813,9 +801,6 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.removeEventListener('lr-input', this.onChildEvent, { capture: true });
     this.removeEventListener('change', this.onChildEvent, { capture: true });
     this.removeEventListener('lr-change', this.onChildEvent, { capture: true });
-    this.removeEventListener('lr-checkbox-toggle-request', this.onChildToggleRequest, {
-      capture: true,
-    });
     for (const [box, controller] of this.childControllers) {
       box.removeController(controller);
       box.setGroupDisabled?.(false);
@@ -903,6 +888,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
   setCustomValidity(message: string): void {
+    if ((message ?? '') === this.validityController.customValidityMessage) return;
     this.validityController.setCustomValidity(message ?? '');
     this.reflectValidityStates();
     // `aria-invalid` is rendered from `internals.validity`, which the call above just moved.

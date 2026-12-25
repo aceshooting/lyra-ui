@@ -8,7 +8,7 @@ for (const pressed of [false, true]) {
     const button = host.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
     const requests: unknown[] = [];
     const changes: unknown[] = [];
-    host.addEventListener('lr-toggle-toggle-request', event => { requests.push((event as CustomEvent).detail); });
+    host.addEventListener('lr-change-request', event => { requests.push((event as CustomEvent).detail); });
     host.addEventListener('lr-change', event => { changes.push((event as CustomEvent).detail); });
     host.addEventListener('click', () => { host.disabled = true; }, { capture: true, once: true });
     expect(button.disabled).to.equal(false);

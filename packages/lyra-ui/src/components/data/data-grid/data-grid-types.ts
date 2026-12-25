@@ -409,7 +409,8 @@ export interface LyraDataGridEventMap<Row = Record<string, unknown>> {
   'lr-row-select': CustomEvent<Readonly<DataGridSelectionDetail<Row>>>;
   'lr-sort-request': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
   'lr-sort-change': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
-  'lr-error': CustomEvent<null>;
+  /** The on-demand editing module failed to load; the grid stays read-only. */
+  'lr-editing-error': CustomEvent<null>;
   /** Cancelable proposal of one or more cell value changes. */
   'lr-cell-edit-request': CustomEvent<Readonly<DataGridCellEditRequestDetail<Row>>>;
   /** One or more cell value changes were committed to `data`. */

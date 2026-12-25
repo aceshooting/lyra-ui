@@ -492,7 +492,14 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
    *  fading in during the same render would skip the opacity/transform transition entirely (no
    *  prior painted frame to transition from), so this flips to `true` only once `place()` has
    *  actually positioned the popup, one render after `popupHidden` clears. */
-  @state() private popupPositioned = false;
+  private _popupPositioned = false;
+  /** Applied to the popup directly: placing it needs no render of the host. */
+  private get popupPositioned(): boolean { return this._popupPositioned; }
+  private set popupPositioned(next: boolean) {
+    if (this._popupPositioned === next) return;
+    this._popupPositioned = next;
+    this.renderRoot?.querySelector('[part="popup"]')?.toggleAttribute('data-hidden', !this.open || !next);
+  }
 
   private _open = false;
   private _readonly = false;
@@ -1686,7 +1693,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           ?hidden=${this.popupHidden}
           role="dialog"
           aria-label=${this.localize('timeInputPopup')}
-          ?data-hidden=${!this.open || !this.popupPositioned}
+          ?data-hidden=${live(!this.open || !this.popupPositioned)}
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
           <div part="columns">

@@ -188,9 +188,9 @@ describe('<lr-bar-list>', () => {
 it('reports the selection that the activation listener retained', async () => {
   const el = await fixture<LyraBarList>(html`<lr-bar-list selectable
     .items=${[{ key: 'a', label: 'Alpha', value: 1 }]}></lr-bar-list>`);
-  el.addEventListener('lr-row-activate', () => { el.selected = ''; });
+  el.addEventListener('lr-row-activate', () => { el.selectedKey = ''; });
   let selected: string | undefined;
-  el.addEventListener('lr-selection-change', event => { selected = event.detail.selected; });
+  el.addEventListener('lr-selection-change', event => { selected = event.detail.selectedKey; });
   part(el, 'toggle')!.click();
   expect(selected).to.equal('');
 });
@@ -201,19 +201,19 @@ it('keeps one settled updateComplete promise while idle in tooltip mode', async 
   expect(el.updateComplete === el.updateComplete).to.equal(true);
 });
 
-it('normalizes reflected sort and restores sort, hintMode, and selected defaults on attribute removal', async () => {
+it('normalizes reflected sort and restores sort, hintMode, and selectedKey defaults on attribute removal', async () => {
   const items: LyraBarListItem[] = [
     { key: 'a', label: 'Alpha', value: 10, hint: 'Note' },
     { key: 'b', label: 'Beta', value: 20 },
   ];
   const el = await fixture<LyraBarList>(html`
-    <lr-bar-list selectable sort="bogus" hint-mode="tooltip" selected="a" .items=${items}></lr-bar-list>
+    <lr-bar-list selectable sort="bogus" hint-mode="tooltip" selected-key="a" .items=${items}></lr-bar-list>
   `);
   expect(el.sort).to.equal('descending');
   expect(el.getAttribute('sort')).to.equal('descending');
   expect(parts(el, 'label').map(text)).to.deep.equal(['Beta', 'Alpha']);
   expect(el.hintMode).to.equal('tooltip');
-  expect(el.selected).to.equal('a');
+  expect(el.selectedKey).to.equal('a');
 
   el.setAttribute('sort', 'ascending');
   await el.updateComplete;
@@ -246,9 +246,9 @@ it('normalizes reflected sort and restores sort, hintMode, and selected defaults
   expect(el.hintMode).to.equal('disclosure');
   expect(part(el, 'hint-trigger') !== null).to.equal(true);
 
-  el.removeAttribute('selected');
+  el.removeAttribute('selected-key');
   await el.updateComplete;
-  expect(el.selected).to.equal('');
+  expect(el.selectedKey).to.equal('');
   expect(parts(el, 'toggle').every((button) => button.getAttribute('aria-pressed') === 'false')).to.equal(true);
 });
 

@@ -59,7 +59,7 @@ row width. Text-bearing adornments remain capped so they leave space for the lab
 
 **Events:**
 
-- `lr-toggle-toggle-request` — cancelable; a user activation (click, Enter on keydown, Space on keyup, or host `click()`) is about to flip `pressed`.
+- `lr-change-request` — cancelable; a user activation (click, Enter on keydown, Space on keyup, or host `click()`) is about to flip `pressed`.
 - `lr-change` is the sole value notification after a committed user toggle.
 - `lr-toolbar-actions-change` — no detail; the toggle joined or left an `lr-toggle-group`.
 - `focus` / `blur` — relayed once from the internal button, bubbling and composed.
@@ -70,15 +70,14 @@ the current state and no `lr-change` follows, and a listener may instead resolve
 assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way;
 a listener that disables, removes or adopts the toggle into another document also drops the commit. Neither fires for a
 programmatic write or while disabled. The toggle never emits the library's
-disclosure events `lr-toggle` or `lr-toggle-request`; its own request is named by the boolean-control
-family rule (`lr-switch-toggle-request`, `lr-checkbox-toggle-request`). **Inside an
-`lr-toggle-group` the group consumes both toggle events** and republishes them under its own names,
-so listeners on an individual grouped toggle receive neither.
+disclosure events `lr-toggle` or `lr-toggle-request`; its request is `lr-change-request`, as
+on every other value control. **Inside an `lr-toggle-group` the group raises both events itself**, with
+its own details, so listeners on an individual grouped toggle receive neither.
 
 **Types:**
 
 - `LyraToggleChangeDetail { readonly pressed: boolean; readonly value: string }` — the detail of
-  `lr-toggle-toggle-request` and `lr-change`.
+  `lr-change-request` and `lr-change`.
 - `LyraToggleAppearance = 'plain' | 'outlined'` — the `appearance` set.
 - `LyraToggleEventMap` — the typed event map for `addEventListener`.
 

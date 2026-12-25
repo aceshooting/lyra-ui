@@ -14,13 +14,13 @@ it('chip proposes the canonical detail before mutation and retains veto without 
     expect(el.selected).to.equal(false);
     event.preventDefault();
   };
-  el.addEventListener('lr-chip-toggle-request', veto);
+  el.addEventListener('lr-change-request', veto);
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
   await el.updateComplete;
   expect(proposed).to.deep.equal({ value: 'one', selected: true });
   expect(el.selected).to.equal(false);
   expect(oldEvents).to.equal(0);
-  el.removeEventListener('lr-chip-toggle-request', veto);
+  el.removeEventListener('lr-change-request', veto);
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
   await el.updateComplete;
   expect(el.selected).to.equal(true);

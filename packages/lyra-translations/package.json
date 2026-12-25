@@ -176,6 +176,10 @@
       "types": "./dist/types/viewers.d.ts",
       "default": "./dist/en-GB/viewers.js"
     },
+    "./en-GB/xlsx-editor.js": {
+      "types": "./dist/types/xlsx-editor.d.ts",
+      "default": "./dist/en-GB/xlsx-editor.js"
+    },
     "./es.js": {
       "types": "./dist/side-effect-only.d.ts",
       "default": "./dist/es.js"

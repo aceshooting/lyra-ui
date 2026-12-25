@@ -36,7 +36,7 @@ export interface TableRenderHost<T> {
   readonly stackLayout: TableStackLayout;
   readonly error: boolean;
   readonly groupBy?: ((row: T) => string | number) | undefined;
-  readonly groupHeaders: boolean;
+  readonly withoutGroupHeaders: boolean;
   readonly groupLabel?: (key: string | number, rows: readonly T[]) => unknown;
   readonly groupFooter?: TableGroupFooter<T>;
   readonly canExpand?: (row: T) => boolean;
@@ -204,7 +204,7 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
       const groupKey = derived.renderedGroupKeys[entryIndex];
       const previousGroupKey = entryIndex > 0 ? derived.renderedGroupKeys[entryIndex - 1] : undefined;
       const isNewGroup =
-        host.groupBy !== undefined && host.groupHeaders &&
+        host.groupBy !== undefined && !host.withoutGroupHeaders &&
         (entryIndex === 0 || !sameGroupKey(groupKey, previousGroupKey));
       return [
         isNewGroup
@@ -326,7 +326,7 @@ export function renderTableGrid<T>(host: TableRenderHost<T>, state: TableRenderS
       ? state.view.groupFooterValues(state.view.matchingEntries(), host.groupBy, host.groupFooter, host.columns,
           host.grandTotal, hasRowTotal, state.locale)
       : undefined;
-  const renderedGroupRows = host.groupLabel && host.groupHeaders
+  const renderedGroupRows = host.groupLabel && !host.withoutGroupHeaders
     ? collectRenderedGroupRows(state.renderedEntries, renderedGroupKeys)
     : new Map<string | number, T[]>();
   const derived: TableGridDerived<T> = {

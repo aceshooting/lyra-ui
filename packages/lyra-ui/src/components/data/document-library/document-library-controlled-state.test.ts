@@ -76,7 +76,7 @@ describe("v9 controlled and immutable contracts", () => {
       new CustomEvent("lr-input", { detail: { value: "zeta" }, bubbles: true, composed: true })
     );
 
-    expect(detail).to.deep.equal({ searchTerm: "zeta", tags: [], matchCount: 1 });
+    expect(detail).to.deep.equal({ query: "zeta", searchTerm: "zeta", tags: [], matchCount: 1 });
     expect(Object.isFrozen(detail)).to.equal(true);
     expect(Object.isFrozen(detail?.["tags"])).to.equal(true);
   });
@@ -118,7 +118,7 @@ describe("v9 controlled and immutable contracts", () => {
       html`<lr-document-library .documents=${docs} .selectedDocumentIds=${["d1"]}></lr-document-library>`
     )) as LyraDocumentLibrary;
     const table = el.shadowRoot!.querySelector("lr-table") as HTMLElement & {
-      selectedRowKeys: ReadonlySet<string | number>;
+      selectedRowKeys: readonly (string | number)[];
       updateComplete: Promise<unknown>;
     };
     let leakedTableSelections = 0;

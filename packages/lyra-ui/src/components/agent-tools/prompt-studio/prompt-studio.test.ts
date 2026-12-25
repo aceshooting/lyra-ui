@@ -2,6 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-prompt-studio.js';
 import type { LyraPromptStudio, PromptStudioMessage, PromptStudioVersion } from '../../lr-prompt-studio.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -232,7 +233,7 @@ it('forwards native editing assistance to every prompt and variable editor', asy
   }
 
   el.autocapitalize = '';
-  el.autoCorrect = '';
+  el.autocorrect = null;
   await el.updateComplete;
   expect(textarea.hasAttribute('autocapitalize')).to.be.false;
   expect(textarea.hasAttribute('autocorrect')).to.be.false;
@@ -753,3 +754,28 @@ for (const move of ['assigned before a reparent', 'assigned while detached', 'as
     }
   });
 }
+
+it('leaves autocorrect to the browser by default and keeps the deprecated autoCorrect string in step', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio .messages=${[{ id: 'm', role: 'user', content: '' }]}></lr-prompt-studio>`);
+  const state = async (): Promise<unknown[]> => {
+    await el.updateComplete;
+    return [el.autocorrect, el.autoCorrect, el.shadowRoot!.querySelector('[part="message-content"]')!.getAttribute('autocorrect')];
+  };
+  expect(await state()).to.deep.equal([true, '', null]);
+  el.autocorrect = false;
+  expect(await state()).to.deep.equal([false, 'off', 'off']);
+  el.autocorrect = null;
+  expect(await state()).to.deep.equal([true, '', null]);
+  el.setAttribute('autocorrect', 'on');
+  expect(await state()).to.deep.equal([true, 'on', 'on']);
+  el.removeAttribute('autocorrect');
+  expect(await state()).to.deep.equal([true, '', null]);
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-prompt-studio', kind: 'property', name: 'autoCorrect' }],
+    async () => {
+      el.autoCorrect = 'off';
+      expect(await state()).to.deep.equal([false, 'off', 'off']);
+    },
+  );
+  expect(warnings.length).to.equal(1);
+});

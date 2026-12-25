@@ -203,7 +203,7 @@ test('gates actual archive bytes even when the dry-run estimate is below the dow
 test('only a companion that declares and explains its own packed ceiling leaves the download limit', async () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-gen'].maximum,
-    { packedBytes: 668_096, unpackedBytes: 2_655_872, fileCount: 311 });
+    { packedBytes: 668_736, unpackedBytes: 2_658_496, fileCount: 311 });
   assert.equal(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-gen', actualBudgets), DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   assert.ok(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-cdn', actualBudgets) > DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   const unexplained = structuredClone(actualBudgets);
@@ -598,7 +598,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_929,
+    3_961,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -608,19 +608,19 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_936,
+    3_968,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 32_841_565],
+    [9_999_999, 33_053_977],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 32_805_565,
+    reviewedMeasurementBytes: 33_017_977,
     headroomBytes: 36_000,
     targetAt25PercentBytes: 28_882_563,
   });
@@ -718,7 +718,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_929, 3_936, 3_937]) {
+  for (const fileCount of [3_961, 3_968, 3_969]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -731,7 +731,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_937 ? ['fileCount 3,937 exceeds hard budget 3,936'] : [],
+      fileCount === 3_969 ? ['fileCount 3,969 exceeds hard budget 3,968'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -752,23 +752,23 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_502_080);
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-flags'].maximum, { packedBytes: 4_332_928, unpackedBytes: 11_993_664, fileCount: 786 });
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 698);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_479_104);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 10_735_424);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_232);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_554_816);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 11_013_632);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_314);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_140_160, 11_821_760],
+    [2_143_296, 11_841_344],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 18_199_936, unpackedBytes: 67_995_520, fileCount: 2_862,
+    packedBytes: 18_322_688, unpackedBytes: 67_995_520, fileCount: 2_862,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 4, files: ide }, '@aceshooting/lyra-ide', actualBudgets), []);
   assert.deepEqual(
     companionBudgetFindings({ packedBytes: 1, unpackedBytes: 99_000_000, fileCount: 3, files: ide.slice(1) }, '@aceshooting/lyra-ide', actualBudgets),
-    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,821,760'],
+    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,841,344'],
   );
   assert.throws(() => companionBudgetFindings({ files: [] }, '@example/other', actualBudgets), /no companion package budget/u);
   assert.deepEqual(parsePackageSizeArguments(['--package', '@aceshooting/lyra-translations', '--tarball', 'a.tgz']), { package: '@aceshooting/lyra-translations', tarball: 'a.tgz' });
@@ -797,6 +797,9 @@ test('the docs companion archive has a budget, required entries, and stray-file 
     'dist/docx/editor.js', 'dist/docx/editor.d.ts',
     'dist/docx/docx-editor.class.js', 'dist/docx/docx-editor.class.d.ts',
     'dist/docx/editor.css',
+    'dist/xlsx/index.js', 'dist/xlsx/index.d.ts',
+    'dist/xlsx/editor.js', 'dist/xlsx/editor.d.ts',
+    'dist/xlsx/xlsx-editor.class.js', 'dist/xlsx/xlsx-editor.class.d.ts',
     'dist/engine/core.js', 'dist/engine/store.js', 'dist/engine/harfbuzz.wasm', 'dist/engine/provenance.json',
     'custom-elements.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md',
   ];

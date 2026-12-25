@@ -65,8 +65,6 @@ const RUBRIC_CHILDREN = {
 const RUBRIC_CHILD_EVENTS = Object.freeze([
   ...BUILDER_CHILD_EVENTS,
   'lr-change-request',
-  'lr-checkbox-group-toggle-request',
-  'lr-checkbox-toggle-request',
   'lr-input-settled',
 ]);
 

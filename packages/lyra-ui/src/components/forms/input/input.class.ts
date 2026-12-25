@@ -1,12 +1,13 @@
-import { nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraInputShared, createInputValidators } from './input-shared.js';
+import { LyraInputShared, createInputValidators, type LyraInputType } from './input-shared.js';
+import { eyeIcon, eyeOffIcon } from '../../../internal/icons.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
 import { keypadStyles } from '../../../internal/keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
+import { styles as passwordToggleStyles } from './password-toggle.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
@@ -22,7 +23,7 @@ import {
 } from './input-mask.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -31,6 +32,18 @@ export type { LyraInputFormatValue, LyraInputParseValue } from './input-mask.js'
 /** When on-screen `keypad` edits commit: per tap (`'immediate'`) or on Apply (`'staged'`). */
 export type LyraInputKeypadCommit = 'immediate' | 'staged';
 
+const INPUT_TYPES = new Set<LyraInputType>([
+  'text',
+  'password',
+  'email',
+  'number',
+  'time',
+  'search',
+  'date',
+  'datetime-local',
+  'tel',
+  'url',
+]);
 const KEYPAD_COMMIT = literalSetConverter<LyraInputKeypadCommit>(['immediate', 'staged'], 'immediate');
 
 type StagedKeypadModule = typeof import('./input-staged-keypad-runtime.js');
@@ -109,7 +122,9 @@ function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
  * Component-scoped theme inputs remain undeclared on the host, so values inherited from an
  * ancestor theme wrapper override size, appearance, and pill fallbacks. A value set directly on
  * the input still wins. The same theme contract applies to `<lr-number-input>` and `<lr-native-time-input>`,
- * which reuse the shared input implementation. Only `<lr-number-input>` and `<lr-recurrence-input>` subclass `LyraInput`.
+ * which reuse the shared input implementation. The password reveal members and a settable `type`
+ * belong to `<lr-input>` alone; those fields and `<lr-recurrence-input>` have a fixed type and do not
+ * extend `LyraInput`.
  *
  * A rendered clear action keeps every tier at its exact shared control height: its hit target
  * overhangs the row instead of growing it. A password action's hit target is capped at the tier
@@ -128,6 +143,11 @@ function loadStagedKeypadModule(): Promise<StagedKeypadModule | undefined> {
  * discards the draft cleanly.
  *
  * @customElement lr-input
+ * @slot show-password-icon - Replaces the glyph shown while the password is hidden.
+ * @slot hide-password-icon - Replaces the glyph shown while the password is visible.
+ * @csspart password-toggle - The show/hide-password button, rendered only for `type="password"`
+ *   with `password-toggle` set.
+ * @csspart password-toggle-button - Wrapper around the password-toggle icon.
  * @csspart keypad - Optional on-screen digit keypad (`keypad`).
  * @csspart keypad-output - Live draft readout inside the keypad while `keypad-commit="staged"`.
  * @csspart keypad-key - Each digit, backspace, or staged action key on the keypad.
@@ -143,17 +163,46 @@ export class LyraInput extends LyraInputShared {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
-    inputLabel: LYRA_DEFAULT_inputLabel,
+    hidePassword: LYRA_DEFAULT_hidePassword,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
     periodPickerApply: LYRA_DEFAULT_periodPickerApply,
+    showPassword: LYRA_DEFAULT_showPassword,
     timeInputEmptySegment: LYRA_DEFAULT_timeInputEmptySegment,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [...LyraInputShared.styles];
+  static override styles = [...LyraInputShared.styles, passwordToggleStyles];
+
+  private _type: LyraInputType = 'text';
+  /** Native input type. Unsupported runtime strings normalize to `text` at the public boundary so
+   * native validity, type-dependent chrome, and the reflected host state cannot diverge. */
+  @property({ reflect: true })
+  override get type(): LyraInputType {
+    return this._type;
+  }
+  override set type(next: LyraInputType) {
+    const old = this._type;
+    this._type = INPUT_TYPES.has(next) ? next : 'text';
+    // Lit never reflects a change that came from the attribute itself, and an unchanged result
+    // requests no update at all, so an unsupported attribute is repaired here.
+    if (this._type !== next && this.hasAttribute('type') && this.getAttribute('type') !== this._type) {
+      this.setAttribute('type', this._type);
+    }
+    if (old !== this._type) this.requestUpdate('type', old);
+  }
+  /** `type="password"` only — renders the built-in show/hide-password button. Opt-in: a bare
+   *  `type="password"` field ships no toggle at all, so a consumer whose threat model or visual
+   *  design excludes one is not forced to hide it with CSS. */
+  @property({ type: Boolean, attribute: 'password-toggle', reflect: true })
+  passwordToggle = false;
+  /** `type="password"` only — whether the field currently reveals its raw text. Toggled by the
+   *  built-in `password-toggle` button (named by its action, no `aria-pressed`); also settable by a
+   *  consumer up front, with or without that button being rendered. */
+  @property({ type: Boolean, attribute: 'password-visible' }) passwordVisible =
+    false;
 
   /** Shows an on-screen digit keypad below the field for touch entry. Each key inserts its ASCII
    *  digit verbatim at the caret (replacing a selection) and backspace deletes before the caret,
@@ -228,6 +277,10 @@ export class LyraInput extends LyraInputShared {
 
   /** Shoelace alias for {@link withoutSpinButtons}. */
   @property({ type: Boolean, attribute: 'no-spin-buttons' }) noSpinButtons = false;
+
+  protected override get nativeInputType(): string {
+    return this.type === 'password' && this.passwordVisible ? 'text' : super.nativeInputType;
+  }
 
   protected override get hidesSpinButtons(): boolean {
     return this.withoutSpinButtons || this.noSpinButtons;
@@ -397,20 +450,39 @@ export class LyraInput extends LyraInputShared {
     return this.keypad && this._keypadCommit === 'staged';
   }
 
+  private onTogglePasswordVisible = (): void => {
+    if (isLiveDisabled(this)) return;
+    this.passwordVisible = !this.passwordVisible;
+  };
+
+  protected override renderBuiltInActions(): unknown {
+    if (this.type !== 'password' || !this.passwordToggle) return nothing;
+    return html`<button
+                part="password-toggle"
+                type="button"
+                ?disabled=${this.effectiveDisabled}
+                aria-label=${this.localize(
+                  this.passwordVisible ? 'hidePassword' : 'showPassword'
+                )}
+                @click=${this.onTogglePasswordVisible}
+                ><span part="password-toggle-button" aria-hidden="true" inert
+                  >${this.passwordVisible
+                    ? html`<slot name="hide-password-icon"
+                        >${eyeOffIcon()}</slot
+                      >`
+                    : html`<slot name="show-password-icon"
+                        >${eyeIcon()}</slot
+                      >`}</span
+                ></button
+              >`;
+  }
+
   protected override renderAfterControl(): unknown {
     return this.keypad ? this.renderKeypad() : nothing;
   }
 
-  /** @internal The keypad group's accessible name: the field's own name sources in the order the
-   *  native input uses them, whitespace-only values skipped, then the localized input name. */
-  protected get keypadLabel(): string {
-    return normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(this.placeholder)
-      ?? this.localize('inputLabel');
-  }
-
-  /** @internal The on-screen keypad shown while `keypad` is set; `<lr-number-input>` supplies its
-   *  own numeric-entry pad. */
-  protected renderKeypad(): TemplateResult | typeof nothing {
+  /** @internal The on-screen keypad shown while `keypad` is set. */
+  private renderKeypad(): TemplateResult | typeof nothing {
     if (!TEXT_KEYPAD_TYPES.has(this.type)) return nothing;
     const baseKeys = [
       ...[...KEYPAD_DIGIT_ROWS, '0'].map((key) => ({ key, text: key })),

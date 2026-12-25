@@ -49,13 +49,14 @@ and no `lr-example-toggle` fires; `lr-example-toggle` (`detail: EvalExampleToggl
 `{ exampleId: string; expanded: boolean }`), `lr-example-citation-select` (`detail: EvalCitationSelectDetail` = `{ exampleId:
 string; citation: Citation }` — the nested `lr-grounding-summary`'s own `{ citation }` correlated
 with the example it came from, so a host needn't walk the DOM), `lr-example-citation-open` (same
-detail, for a citation's full-preview request), `lr-example-tool-approval-decide-request`
+detail, for a citation's full-preview request), `lr-approval-decision-request`
 (`detail: EvalToolApprovalDetail` = `ToolTimelineApprovalDetail & { exampleId: string }` =
 `{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil; exampleId: string
-}`). The approval
-event is cancelable: calling `preventDefault()` propagates the veto to the nested
-`lr-tool-approval-decide-request`, preserving its pending dialog and current edited arguments while the
-host resolves asynchronous validation. The component also contains and correlates other composed
+}`). It has the same name as on `lr-tool-timeline` and `lr-approval-queue`; `exampleId` tells an
+evaluation decision apart. Listeners on or above the component, capturing ones included, get exactly
+one request per decision. It is cancelable: `preventDefault()` stops the decision and keeps the
+nested dialog pending with its current edited arguments while the host resolves asynchronous
+validation. The component also contains and correlates other composed
 child events as `lr-example-claim-select` (`{ exampleId, claim }`),
 `lr-example-tool-activate` (`{ exampleId, invocationId, sourceKey? }`), and
 `lr-example-tool-render-error` (`{ exampleId, invocationId, sourceKey?, toolName, error }`).

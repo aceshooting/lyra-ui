@@ -155,6 +155,11 @@ const metric = { tag: 'lr-stat', properties: { label, value }, hostProperties: [
   prepareProperties: (props) => ({ ...props, valueFormatter: formatHostValue }) };
 ```
 
+When an element calls a property something else than the schema does, `elementProperties` maps the
+schema name to the element's, for example `{ selected: 'selectedKey' }`. Stored views, bindings, prompts and
+exported schemas keep the schema name; the view and `exportLyraTemplate()` use the element's. A role
+that spreads a packaged one and drops such a property from `properties` has to drop its mapping too.
+
 Rules the bounded schema cannot express, such as one property depending on another, belong in the
 role's trusted `validateProperties(props)`. It returns `{ path, message, hint? }` problems with
 `path` relative to `props`; validation reports each as `props.invalid` at the node, so

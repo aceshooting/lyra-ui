@@ -27,7 +27,7 @@ it('preserves the order of distinct finite values across narrow and wide scienti
       if (scale === 'linear' && negative) values.reverse().forEach((value, index) => { values[index] = -value; });
       expect(values[0]).to.be.lessThan(values[1]!);
       expect(values[1]).to.be.lessThan(values[2]!);
-      element.scale = scale;
+      element.scaleType = scale;
       element.datasets = [{ label: 'Values', data: values }];
       await element.updateComplete;
       const ys = positions();

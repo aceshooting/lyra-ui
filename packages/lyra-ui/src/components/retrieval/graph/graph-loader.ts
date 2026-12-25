@@ -32,11 +32,11 @@ export interface D3ForceLink<
   distance(value: number | ((link: Link) => number)): this;
 }
 
-export interface D3ForceCollide<Node extends D3SimulationNodeDatum> {
+interface D3ForceCollide<Node extends D3SimulationNodeDatum> {
   radius(value: number | ((node: Node) => number)): this;
 }
 
-export interface D3ForceCenter {
+interface D3ForceCenter {
   initialize?(nodes: D3SimulationNodeDatum[]): void;
 }
 
@@ -71,7 +71,7 @@ export interface D3ZoomTransform {
   toString(): string;
 }
 
-export interface D3Selection<ElementType extends Element, Datum> {
+interface D3Selection<ElementType extends Element, Datum> {
   call(behavior: unknown): this;
   node?(): ElementType | null;
   datum?(): Datum;
@@ -86,7 +86,7 @@ export interface D3ZoomBehavior<ElementType extends Element, Datum> {
   transform(selection: D3Selection<ElementType, Datum>, transform: D3ZoomTransform): void;
 }
 
-export interface D3DragBehavior<ElementType extends Element, Datum> {
+interface D3DragBehavior<ElementType extends Element, Datum> {
   on(type: 'start' | 'drag' | 'end', listener: (event: {
     active: number;
     x: number;

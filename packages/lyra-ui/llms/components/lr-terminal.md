@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `40.0.0` — Every component with a copy control uses the same name to remove it.
 - **Optional peers** none
 - **Themeable via** 17 parts, 18 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `copy-button`: `--lr-terminal-highlight-accent-bg`, `--lr-terminal-toolbar-button-hover-bg`; `download-button`: `--lr-terminal-highlight-accent-bg`, `--lr-terminal-toolbar-button-hover-bg`; `line`: `--lr-terminal-compact-line-padding-inline`; `toolbar`: `--lr-terminal-compact-toolbar-gap`, `--lr-terminal-compact-toolbar-padding`; `viewport`: `--lr-terminal-height`
@@ -42,7 +42,8 @@ codes. `replace(content: string): void` synchronously replaces the parsed buffer
 `maxScrollback: number = 5000` (attribute `max-scrollback`), `follow: boolean = true`
 (reflected) — stick-to-bottom, `withoutWrap: boolean = false` (attribute `without-wrap`, reflected)
 — keeps each line on one horizontally scrollable row instead of soft-wrapping it,
-`withoutCopyButton: boolean = false` (attribute `without-copy-button`, reflected) and
+`withoutCopy: boolean = false` (attribute `without-copy`, reflected; `withoutCopyButton` /
+`without-copy-button` is its deprecated alias) and
 `downloadable: boolean = false` (reflected) toggle the toolbar buttons, `filename:
 string = 'terminal.log'`, `announceOutput: boolean = false` (attribute `announce-output`),
 `accessibleLabel: string = ''` (attribute `aria-label`), `highlights: readonly LyraHighlight[] = []` (attribute:
@@ -74,7 +75,7 @@ stops climbing on a pathologically repetitive buffer. `getPlainText()` returns t
 plain text of the whole buffer.
 
 **Events:** `lr-copy` (`detail: { ok: true, text }`, emitted only after a successful clipboard write),
-`lr-error` (no detail) and `lr-copy-error` (`detail: { ok: false, text, reason, error }`) on clipboard failure,
+`lr-copy-error` (`detail: { ok: false, text, reason, error }`) on clipboard failure,
 `lr-download-request` (`detail: { filename }`, cancelable — by
 default the component creates a plain-text `Blob`/object URL and activates a synthetic
 `<a download>`; `preventDefault()` suppresses that built-in download so the host can substitute

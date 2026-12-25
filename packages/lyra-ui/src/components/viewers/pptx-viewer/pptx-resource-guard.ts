@@ -1,4 +1,5 @@
 import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../../../internal/ooxml-part-guard.js';
+import { assertZipArchiveMetadataWithinLimits, type ZipArchiveMetadata } from '../../../internal/zip-resource-guard.js';
 
 /** Default ceiling on ZIP entries in a PPTX archive. */
 export const PPTX_ARCHIVE_ENTRY_LIMIT = 4_000;
@@ -37,4 +38,15 @@ export function assertPptxArchiveWithinLimits(
     isPartType: (type) => PPTX_XML_PART_TYPES.has(type),
     maxNodes: options.maxXmlNodes ?? DEFAULT_MAX_PPTX_XML_NODES,
   });
+}
+
+/** Pictures the renderer cannot show by itself. */
+export const PPTX_METAFILE_PART = /^ppt\/media\/.+\.(?:emf|wmf)$/i;
+
+/** The entries of a checked archive when it holds metafile pictures, otherwise `null`. */
+export function pptxMetafileEntries(source: ArrayBuffer): ZipArchiveMetadata | null {
+  const archive = assertZipArchiveMetadataWithinLimits(source, {
+    description: 'PPTX', maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT, maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
+  });
+  return archive?.entries.some(({ name }) => PPTX_METAFILE_PART.test(name)) ? archive : null;
 }

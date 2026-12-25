@@ -14,6 +14,7 @@ import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -80,7 +81,7 @@ export interface LyraAgentWorkspaceEventMap {
   'lr-follow-change': CustomEvent<{ following: boolean }>;
   'lr-retrieval-select': CustomEvent<LyraEventDetailSnapshot<RetrievalResultsSelectDetail>>;
   'lr-citation-select': CustomEvent<LyraEventDetailSnapshot<CitationSelectEventDetail>>;
-  'lr-tool-approval-decide-request': CustomEvent<ToolTimelineApprovalDetail>;
+  'lr-approval-decision-request': CustomEvent<ToolTimelineApprovalDetail>;
   // Both of these bubble up unchanged from the composed `<lr-agent-run>`, so each has to carry
   // that element's own detail type -- `lr-run-cancel` is emitted there as
   // `emit('lr-run-cancel', { runId })`, i.e. always a real object, never `undefined`.
@@ -139,7 +140,7 @@ export interface LyraAgentWorkspaceEventMap {
  * @event lr-follow-change - Forwarded from the transcript viewport. `detail: { following }`.
  * @event lr-retrieval-select - Forwarded from the built-in retrieval results. `detail: { chunkIds, chunks }`.
  * @event lr-citation-select - Forwarded from the built-in grounding summary. `detail: { citation }`.
- * @event lr-tool-approval-decide-request - Forwarded from the built-in tool timeline.
+ * @event lr-approval-decision-request - Forwarded from the built-in tool timeline.
  * @event lr-run-cancel - Forwarded from the built-in agent run.
  * @event lr-run-retry - Forwarded from the built-in agent run.
  * @csspart input-limit - Original collection admission-loss notices.
@@ -331,20 +332,42 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ type: Boolean, attribute: 'composer-disabled' }) composerDisabled = false;
 
   /** Native read-only state forwarded to the built-in composer. */
-  @property({ type: Boolean, attribute: 'composer-readonly' }) composerReadOnly = false;
+  @property({ type: Boolean, attribute: 'composer-readonly' }) composerReadonly = false;
   /** Minimum character count forwarded to the built-in composer's textarea. */
   // numeric-guard-exempt: pass-through to <lr-chat-composer>, which applies normalizeLengthLimit().
-  @property({ converter: lengthLimitConverter, attribute: 'composer-minlength' }) composerMinLength?: number;
+  @property({ converter: lengthLimitConverter, attribute: 'composer-minlength' }) composerMinlength?: number;
   /** Maximum character count forwarded to the built-in composer's textarea. */
-  // numeric-guard-exempt: same <lr-chat-composer> pass-through as composerMinLength above.
-  @property({ converter: lengthLimitConverter, attribute: 'composer-maxlength' }) composerMaxLength?: number;
+  // numeric-guard-exempt: same <lr-chat-composer> pass-through as composerMinlength above.
+  @property({ converter: lengthLimitConverter, attribute: 'composer-maxlength' }) composerMaxlength?: number;
+
+  /** Whether the message field can only be read. @deprecated Use `composerReadonly`. */
+  @property({ attribute: false })
+  get composerReadOnly(): boolean { return this.composerReadonly; }
+  set composerReadOnly(next: boolean) {
+    warnDeprecatedUsage(this, 'property', 'composerReadOnly', 'composerReadonly');
+    this.composerReadonly = next;
+  }
+  /** Minimum length of a message. @deprecated Use `composerMinlength`. */
+  @property({ attribute: false })
+  get composerMinLength(): number | undefined { return this.composerMinlength; }
+  set composerMinLength(next: number | undefined) {
+    warnDeprecatedUsage(this, 'property', 'composerMinLength', 'composerMinlength');
+    this.composerMinlength = next;
+  }
+  /** Maximum length of a message. @deprecated Use `composerMaxlength`. */
+  @property({ attribute: false })
+  get composerMaxLength(): number | undefined { return this.composerMaxlength; }
+  set composerMaxLength(next: number | undefined) {
+    warnDeprecatedUsage(this, 'property', 'composerMaxLength', 'composerMaxlength');
+    this.composerMaxlength = next;
+  }
 
   /** Native `spellcheck` state forwarded to the built-in composer's textarea. The attribute's
    *  `false` keyword matches in any letter case. */
   @property({ converter: spellcheckFromAttributeConverter, attribute: 'composer-spellcheck' }) composerSpellcheck = true;
   /** Native `autocapitalize` hint forwarded to the built-in composer's textarea; empty leaves it unset. */
   @property({ attribute: 'composer-autocapitalize' }) composerAutocapitalize = '';
-  private readonly composerAutocorrectState = new AutocorrectState(this, true);
+  private readonly composerAutocorrectState = new AutocorrectState(this, true, 'composer-autocorrect');
   /** Native autocorrect state for the built-in composer.
    * @default true */
   @property({ converter: autocorrectConverter, attribute: 'composer-autocorrect' })
@@ -749,9 +772,9 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
                   .withoutStop=${this.composerWithoutStop}
                   .withoutEnterSubmit=${this.composerWithoutEnterSubmit}
                   .disabled=${this.composerDisabled}
-                  .readOnly=${this.composerReadOnly}
-                  .minLength=${this.composerMinLength}
-                  .maxLength=${this.composerMaxLength}
+                  .readonly=${this.composerReadonly}
+                  .minlength=${this.composerMinlength}
+                  .maxlength=${this.composerMaxlength}
                   .spellcheck=${this.composerSpellcheck}
                   .autocapitalize=${this.composerAutocapitalize}
                   autocorrect=${this.hasAttribute('composer-autocorrect')

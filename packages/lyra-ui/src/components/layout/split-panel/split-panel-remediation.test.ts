@@ -13,7 +13,7 @@ for (const primary of ['start', 'end'] as const) {
       const before = { position: element.position, positionInPixels: element.positionInPixels };
       let proposal: { position: number; positionInPixels: number } | undefined;
       let commits = 0;
-      element.addEventListener('lr-reposition-request', event => {
+      element.addEventListener('lr-resize-request', event => {
         proposal = event.detail;
         if (canceled) event.preventDefault();
       });

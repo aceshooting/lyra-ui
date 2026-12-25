@@ -139,7 +139,7 @@ it('keeps group footers out of selection, row data and roving focus', async () =
   footer.querySelector<HTMLElement>('[part="group-footer-cell"]')!.click();
   await el.updateComplete;
   expect(changes).to.equal(0);
-  expect(el.selectedRowKeys.size).to.equal(0);
+  expect(el.selectedRowKeys.length).to.equal(0);
   expect(el.viewRows.length).to.equal(5);
   expect(el.pageRows.length).to.equal(5);
 
@@ -192,27 +192,27 @@ it('ignores groupFooter without groupBy', async () => {
   expect(el.shadowRoot!.querySelectorAll('[part="group-footer"]').length).to.equal(0);
 });
 
-describe('groupHeaders', () => {
-  it('defaults to true and keeps group header rows unchanged while unset (unset-regression)', async () => {
+describe('withoutGroupHeaders', () => {
+  it('defaults to false and keeps group header rows unchanged while unset (unset-regression)', async () => {
     const el = await groupedTable((table) => {
       table.groupFooter = true;
     });
-    expect(el.groupHeaders).to.equal(true);
-    expect(el.hasAttribute('group-headers')).to.equal(false);
+    expect(el.withoutGroupHeaders).to.equal(false);
+    expect(el.hasAttribute('without-group-headers')).to.equal(false);
     expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'R:n2', 'F:|Σ 25', 'G:South', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
   });
 
-  it('parses the group-headers attribute, treating only the literal "false" as false', async () => {
-    const el = await fixture<LyraTable<Sale>>(html`<lr-table aria-label="Sales" group-headers="false"></lr-table>`);
-    expect(el.groupHeaders).to.equal(false);
-    el.setAttribute('group-headers', '');
-    expect(el.groupHeaders).to.equal(true);
+  it('reads the without-group-headers attribute', async () => {
+    const el = await fixture<LyraTable<Sale>>(html`<lr-table aria-label="Sales" without-group-headers></lr-table>`);
+    expect(el.withoutGroupHeaders).to.equal(true);
+    el.removeAttribute('without-group-headers');
+    expect(el.withoutGroupHeaders).to.equal(false);
   });
 
   it('renders footer-only groups: rows in group order, each subtotal after its group, the table footer last', async () => {
     const el = await groupedTable((table) => {
       table.groupFooter = true;
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupLabel = () => 'unused label';
     });
     expect(el.shadowRoot!.querySelectorAll('[part="group-row"], [part="group-cell"]').length).to.equal(0);
@@ -224,7 +224,7 @@ describe('groupHeaders', () => {
 
   it('renders plain grouped rows with neither header nor footer rows when groupFooter is unset', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
     });
     expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'R:s1', 'R:s2', 'R:s3']);
   });
@@ -232,7 +232,7 @@ describe('groupHeaders', () => {
   it('keeps grid row semantics: every rendered row is a role="row" and no row count or index is invented', async () => {
     const el = await groupedTable((table) => {
       table.groupFooter = true;
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
     });
     const grid = el.shadowRoot!.querySelector('[role="grid"]')!;
     expect(grid.hasAttribute('aria-rowcount')).to.equal(false);
@@ -249,7 +249,7 @@ describe('groupHeaders', () => {
   it('keeps consumer aria-rowindex row attributes on data rows only', async () => {
     const el = await groupedTable((table) => {
       table.groupFooter = true;
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.rowAttributes = (_row, index) => ({ 'aria-rowindex': index + 2 });
     });
     const indexes = [...el.shadowRoot!.querySelectorAll('tbody > tr')].map((row) => row.getAttribute('aria-rowindex'));
@@ -258,7 +258,7 @@ describe('groupHeaders', () => {
 
   it('sorts within groups and keeps each subtotal at its group end', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupFooter = (_key, rows) => ({ item: rows.map((row) => row.item).join(','), amount: sum(rows) });
       table.sortKey = 'amount';
       table.sortDir = 'desc';
@@ -268,7 +268,7 @@ describe('groupHeaders', () => {
 
   it('paginates without header rows, rendering a split group subtotal once on its last page', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupFooter = true;
       table.pageSize = 3;
     });
@@ -280,7 +280,7 @@ describe('groupHeaders', () => {
 
   it('moves roving focus across subtotal rows in both directions without skipping data rows', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupFooter = true;
       table.selectionMode = 'multiple';
     });
@@ -299,7 +299,7 @@ describe('groupHeaders', () => {
 
   it('renders footer-only subtotal rows as blocks in the stacked layout', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupFooter = true;
       table.stack = 'always';
     });
@@ -309,12 +309,12 @@ describe('groupHeaders', () => {
     expect(bodySequence(el)).to.deep.equal(['R:n1', 'R:n2', 'F:|Σ 25', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
   });
 
-  it('restores group header rows when groupHeaders returns to true', async () => {
+  it('restores group header rows when withoutGroupHeaders is cleared', async () => {
     const el = await groupedTable((table) => {
-      table.groupHeaders = false;
+      table.withoutGroupHeaders = true;
       table.groupFooter = true;
     });
-    el.groupHeaders = true;
+    el.withoutGroupHeaders = false;
     await el.updateComplete;
     expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'R:n2', 'F:|Σ 25', 'G:South', 'R:s1', 'R:s2', 'R:s3', 'F:|Σ 11']);
   });

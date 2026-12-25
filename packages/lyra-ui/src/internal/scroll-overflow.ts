@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { requestLayoutPass } from './layout-pass.js';
 import { isRtl } from './rtl.js';
 
 /** Attribute this controller toggles on the tracked element whenever it overflows at all (in
@@ -42,6 +43,12 @@ export function scrollEdgePosition(
   const raw = horizontal ? (rtl ? -el.scrollLeft : el.scrollLeft) : el.scrollTop;
   const position = Math.max(0, Math.min(extent, raw));
   return { atStart: position <= TOLERANCE_PX, atEnd: position >= extent - TOLERANCE_PX };
+}
+
+interface ScrollEdges {
+  readonly overflows: boolean;
+  readonly hasStart: boolean;
+  readonly hasEnd: boolean;
 }
 
 /**
@@ -93,8 +100,9 @@ export class ScrollOverflowController implements ReactiveController {
    * @param host The component; registers itself so `hostUpdated`/`hostDisconnected` fire.
    * @param resolve Returns the scrollable track, re-resolved on every host update so a re-rendered
    *   (replaced) element is picked up rather than a stale reference kept alive.
-   * @param onResize Invoked after a resize measurement (never from the synchronous `sync()` path,
-   *   which the host's own `updated()` already covers). This lets a
+   * @param onResize Invoked after a resize measurement, and after the layout pass that follows a host
+   *   update when it changed whether the track overflows: the host's own `updated()` runs before that
+   *   pass, so whatever the host derives from the attributes is synced here. This lets a
    *   consumer with extra resize-driven bookkeeping (e.g. `<lr-tab-group>`'s scroll-edge
    *   availability) piggyback on this controller's single observer instance instead of standing up
    *   a second one, which would double-count in anything stubbing `ResizeObserver` globally and
@@ -162,7 +170,16 @@ export class ScrollOverflowController implements ReactiveController {
       }
     }
     if (!element || !measure) return;
-    this.measureEdges(true);
+    requestLayoutPass(element.ownerDocument, this, () => {
+      if (this.#observed !== element) return undefined;
+      const edges = this.readEdges(element, true);
+      return () => {
+        if (this.#observed !== element) return;
+        const changed = element.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE) !== edges.overflows;
+        this.writeEdges(element, edges);
+        if (changed) this.onResize?.();
+      };
+    });
   }
 
   hostDisconnected(): void {
@@ -185,11 +202,14 @@ export class ScrollOverflowController implements ReactiveController {
     this.measureEdges(true);
   }
 
-  private measureEdges(refreshRtl: boolean): boolean {
+  private measureEdges(refreshRtl: boolean): void {
     const element = this.#observed;
-    if (!element) return false;
     // Read all layout geometry before mutating attributes so a single pass never triggers a
     // forced synchronous style/layout flush mid-scroll.
+    if (element) this.writeEdges(element, this.readEdges(element, refreshRtl));
+  }
+
+  private readEdges(element: Element, refreshRtl: boolean): ScrollEdges {
     const extent = Math.max(0, element.scrollWidth - element.clientWidth);
     const overflows = extent > TOLERANCE_PX;
     let hasStart = false;
@@ -211,20 +231,15 @@ export class ScrollOverflowController implements ReactiveController {
     } else if (refreshRtl) {
       this.#rtl = undefined;
     }
-    let changed = false;
-    if (element.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE) !== overflows) {
-      element.toggleAttribute(SCROLL_OVERFLOW_ATTRIBUTE, overflows);
-      changed = true;
-    }
-    if (element.hasAttribute(SCROLL_START_ATTRIBUTE) !== hasStart) {
-      element.toggleAttribute(SCROLL_START_ATTRIBUTE, hasStart);
-      changed = true;
-    }
-    if (element.hasAttribute(SCROLL_END_ATTRIBUTE) !== hasEnd) {
-      element.toggleAttribute(SCROLL_END_ATTRIBUTE, hasEnd);
-      changed = true;
-    }
-    return changed;
+    return { overflows, hasStart, hasEnd };
+  }
+
+  private writeEdges(element: Element, { overflows, hasStart, hasEnd }: ScrollEdges): void {
+    for (const [attribute, on] of [
+      [SCROLL_OVERFLOW_ATTRIBUTE, overflows],
+      [SCROLL_START_ATTRIBUTE, hasStart],
+      [SCROLL_END_ATTRIBUTE, hasEnd],
+    ] as const) if (element.hasAttribute(attribute) !== on) element.toggleAttribute(attribute, on);
   }
 
   /**

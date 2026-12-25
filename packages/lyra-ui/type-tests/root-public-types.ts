@@ -1421,10 +1421,10 @@ const evalDatasetSearchEditingProperties: [
   typeof evalDataset.autocomplete,
   typeof evalDataset.spellcheck,
   typeof evalDataset.autocapitalize,
-  typeof evalDataset.autoCorrect,
+  typeof evalDataset.autocorrect,
   typeof evalDataset.inputMode,
   typeof evalDataset.enterKeyHint,
-] = ['off', false, 'none', 'off', 'search', 'search'];
+] = ['off', false, 'none', false, 'search', 'search'];
 void evalDatasetSearchEditingProperties;
 
 declare const dataViewEvents: LyraDataViewEventMap;

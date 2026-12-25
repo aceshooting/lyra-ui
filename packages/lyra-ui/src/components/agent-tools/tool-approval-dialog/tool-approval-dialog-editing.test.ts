@@ -4,6 +4,7 @@ import '../../lr-dialog.js';
 import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { ARGS, denyButton, editButton, approveButton, textarea, setTextareaValue } from '../../../../test/tool-approval-dialog-fixtures.js';
 
@@ -420,6 +421,33 @@ describe('editing', () => {
     expect(ta.getAttribute('enterkeyhint')).to.equal('done');
   });
 
+  it('defaults autocorrect to off, accepts an unset hint, and keeps the deprecated autoCorrect string in step', async () => {
+    const el = await fixture<LyraToolApprovalDialog>(html`<lr-tool-approval-dialog open .args=${ARGS}></lr-tool-approval-dialog>`);
+    editButton(el).click();
+    await el.updateComplete;
+    const state = async (): Promise<unknown[]> => {
+      await el.updateComplete;
+      return [el.autocorrect, el.autoCorrect, textarea(el).getAttribute('autocorrect')];
+    };
+    expect(await state()).to.deep.equal([false, 'off', 'off']);
+    el.autocorrect = true;
+    expect(await state()).to.deep.equal([true, 'on', 'on']);
+    el.autocorrect = null;
+    expect(await state()).to.deep.equal([true, '', null]);
+    el.autocorrect = false;
+    expect(await state()).to.deep.equal([false, 'off', 'off']);
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-tool-approval-dialog', kind: 'property', name: 'autoCorrect' }],
+      async () => {
+        el.autoCorrect = 'on';
+        expect(await state()).to.deep.equal([true, 'on', 'on']);
+        el.autoCorrect = '';
+        expect(await state()).to.deep.equal([true, '', null]);
+      },
+    );
+    expect(warnings.length).to.equal(1);
+  });
+
   it('restores false, off, and soft defaults when native editing attributes are removed', async () => {
     const el = await fixture<LyraToolApprovalDialog>(html`
       <lr-tool-approval-dialog
@@ -436,10 +464,10 @@ describe('editing', () => {
     editButton(el).click();
     await el.updateComplete;
 
-    expect([el.spellcheck, el.autocapitalize, el.autoCorrect, el.autocomplete, el.wrap]).to.deep.equal([
+    expect([el.spellcheck, el.autocapitalize, el.autocorrect, el.autocomplete, el.wrap]).to.deep.equal([
       true,
       'sentences',
-      'on',
+      true,
       'on',
       'hard',
     ]);
@@ -451,10 +479,10 @@ describe('editing', () => {
     el.removeAttribute('wrap');
     await el.updateComplete;
 
-    expect([el.spellcheck, el.autocapitalize, el.autoCorrect, el.autocomplete, el.wrap]).to.deep.equal([
+    expect([el.spellcheck, el.autocapitalize, el.autocorrect, el.autocomplete, el.wrap]).to.deep.equal([
       false,
       'off',
-      'off',
+      false,
       'off',
       'soft',
     ]);

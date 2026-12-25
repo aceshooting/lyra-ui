@@ -91,8 +91,8 @@ request. Both return `false` for blank, stale, mismatched, removed, or replaced 
 
 **Events:** `lr-regenerate`/`lr-edit` — a built-in was activated, `detail: null`. `lr-copy` —
 frozen `detail: { ok: true, text }`, emitted only after the embedded `lr-copy-button`'s clipboard
-write fulfills (bubbles/composed already, not re-emitted). A failed write surfaces generic
-`lr-error` (`detail: null`) plus `lr-copy-error` with frozen
+write fulfills (bubbles/composed already, not re-emitted). A failed write surfaces
+`lr-copy-error` with frozen
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported' | 'denied' | 'failed'`.
 `lr-feedback-change`/`lr-feedback-submit-request`/`lr-feedback-withdraw-request` — bubble unchanged
 from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`

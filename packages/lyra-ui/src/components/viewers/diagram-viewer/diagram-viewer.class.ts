@@ -9,10 +9,12 @@ import type {
 } from '../../../internal/clipboard.js';
 import {
   blankNumberConverter,
+  reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import {
@@ -105,7 +107,6 @@ export interface LyraDiagramViewerEventMap {
   'lr-render-error': CustomEvent<{ readonly error: unknown }>;
   'lr-zoom-change': CustomEvent<{ readonly zoom: number }>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -146,10 +147,9 @@ function themeSignature(theme: LyraDiagramTheme): string {
  * @event lr-render-error - Fired when syntax parsing, rendering, or sanitization fails. `detail: { error }`.
  * @event lr-zoom-change - Fired when zoom changes via controls, wheel, keyboard, or zoom methods. `detail: { zoom }`.
  * @event lr-copy - Fired when copying the diagram source fulfills. `detail: { ok: true, text }`.
- * @event lr-error - Fired when copying the diagram source fails (detail-less notification).
  * @event lr-copy-error - Fired when copying the diagram source fails. `detail: { ok: false, text, reason, error }`.
  * @csspart base - The outer bordered viewer container.
- * @csspart toolbar - The diagram controls toolbar (rendered when `show-toolbar` is true).
+ * @csspart toolbar - The diagram controls toolbar (rendered unless `without-toolbar` is set).
  * @csspart zoom-out - Zoom-out icon button.
  * @csspart zoom-reset - Reset-to-100% zoom button showing the current percentage.
  * @csspart zoom-in - Zoom-in icon button.
@@ -234,9 +234,26 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   /** When true, displays the raw diagram source instead of the rendered SVG. */
   @property({ type: Boolean, attribute: 'show-source', reflect: true }) showSource = false;
 
-  /** Displays the pan/zoom, source-toggle, and copy toolbar (default `true`). */
-  @property({ attribute: 'show-toolbar', reflect: true, converter: trueDefaultBooleanConverter })
-  showToolbar = true;
+  /** Hides the pan/zoom, source-toggle, and copy toolbar. */
+  @property({ type: Boolean, attribute: 'without-toolbar', reflect: true }) withoutToolbar = false;
+
+  /** Whether the deprecated name was written, which alone puts its attribute into the markup. */
+  private showToolbarWritten = false;
+
+  /** Displays the pan/zoom, source-toggle, and copy toolbar. A written value is reflected.
+   * @default true
+   * @deprecated Use `withoutToolbar` (`without-toolbar`), which has the opposite meaning. */
+  @property({ attribute: 'show-toolbar', converter: trueDefaultBooleanConverter, noAccessor: true })
+  get showToolbar(): boolean {
+    return !this.withoutToolbar;
+  }
+  set showToolbar(value: boolean) {
+    warnDeprecatedUsage(this, 'property', 'showToolbar', 'without-toolbar');
+    this.showToolbarWritten = true;
+    const old = this.showToolbar;
+    this.withoutToolbar = !value;
+    this.requestUpdate('showToolbar', old);
+  }
 
   /** Accessible label for the diagram region. A host `aria-label` attribute takes precedence. */
   @property() label?: string;
@@ -273,12 +290,10 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     (outcome) => {
       reportCopyOutcome(
         {
-          emit: (name, detail) =>
-            name === 'lr-error'
-              ? this.emit('lr-error')
-              : name === 'lr-copy'
-                ? this.emit('lr-copy', detail as LyraClipboardWriteSuccess)
-                : this.emit('lr-copy-error', detail as LyraClipboardWriteFailure),
+          emit: (_name, detail) => {
+            if (detail?.ok) this.emit('lr-copy', detail);
+            else if (detail) this.emit('lr-copy-error', detail);
+          },
           announce: (ok) =>
             this.announcements.announcePolite(
               this.localize(ok ? 'copiedToClipboard' : 'copyFailed'),
@@ -404,6 +419,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.showToolbarWritten) reflectTrueDefaultBoolean(this, 'show-toolbar', this.showToolbar);
     this.scrollRegions.sync();
     if (changed.has('code') || changed.has('slottedCode') || changed.has('format')) {
       this.scheduleAfterUpdate(() => {
@@ -663,7 +679,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   }
 
   private renderToolbar(): TemplateResult | typeof nothing {
-    if (!this.showToolbar) return nothing;
+    if (this.withoutToolbar) return nothing;
     const zoom = this.safeZoom;
     const hasSource = this.effectiveCode.trim().length > 0;
     const zoomDisabled = this.renderState.kind !== 'loaded' || this.showSource;

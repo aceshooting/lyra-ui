@@ -9,7 +9,7 @@ const TOOLS: ToolSelectDialogTool[] = [
 ];
 
 function toggleRequest(el: LyraToolSelectDialog, id: string, checked: boolean): CustomEvent {
-  const request = new CustomEvent('lr-checkbox-toggle-request', { detail: { checked }, bubbles: true, composed: true, cancelable: true });
+  const request = new CustomEvent('lr-change-request', { detail: { checked }, bubbles: true, composed: true, cancelable: true });
   el.shadowRoot!.querySelector(`lr-checkbox[value="${id}"]`)!.dispatchEvent(request);
   return request;
 }

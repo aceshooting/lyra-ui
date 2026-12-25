@@ -7,12 +7,12 @@ import type { LyraEnvList } from '../../lr-env-list.js';
 import { roundedCenterOf as centre } from '../../../../test/geometry.js';
 
 describe('lr-env-list', () => {
-  it('defaults to without-reveal=false and without-copy-button=false', async () => {
+  it('defaults to without-reveal=false and without-copy=false', async () => {
     const el = (await fixture(html`<lr-env-list></lr-env-list>`)) as LyraEnvList;
     expect(el.withoutReveal).to.be.false;
-    expect(el.withoutCopyButton).to.be.false;
+    expect(el.withoutCopy).to.be.false;
     expect(el.hasAttribute('without-reveal')).to.be.false;
-    expect(el.hasAttribute('without-copy-button')).to.be.false;
+    expect(el.hasAttribute('without-copy')).to.be.false;
   });
 
   it('clone-owns and freezes readonly entry snapshots while retaining valid partial input', async () => {
@@ -201,12 +201,12 @@ describe('lr-env-list', () => {
     expect(base.getAttribute('aria-label')).to.equal('Deployment variables');
   });
 
-  it('omits both row buttons with the plain-HTML without-reveal and without-copy-button attributes', async () => {
+  it('omits both row buttons with the plain-HTML without-reveal and without-copy attributes', async () => {
     const el = (await fixture(
-      html`<lr-env-list without-reveal without-copy-button></lr-env-list>`,
+      html`<lr-env-list without-reveal without-copy></lr-env-list>`,
     )) as LyraEnvList;
     expect(el.withoutReveal).to.be.true;
-    expect(el.withoutCopyButton).to.be.true;
+    expect(el.withoutCopy).to.be.true;
     el.entries = [{ name: 'X', value: 'y', secret: true }];
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="reveal-button"]').length).to.equal(0);
@@ -317,15 +317,17 @@ describe('lr-env-list', () => {
       await el.updateComplete;
       let succeeded = false;
       el.addEventListener('lr-copy', () => { succeeded = true; });
-      const compatibility = oneEvent(el, 'lr-error');
+      let generic = 0;
+      el.addEventListener('lr-error', () => { generic += 1; });
       const failure = oneEvent(el, 'lr-copy-error');
       (el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement).click();
-      const [, failureEvent] = await Promise.all([compatibility, failure]) as [Event, CustomEvent<{
+      const failureEvent = await failure as CustomEvent<{
         readonly ok: false;
         readonly text: string;
         readonly reason: string;
         readonly error: unknown;
-      }>];
+      }>;
+      expect(generic).to.equal(0);
 
       expect(succeeded).to.be.false;
       expect(failureEvent.detail).to.deep.equal({
@@ -791,7 +793,7 @@ describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', 
     expect(events).to.deep.equal([]);
   });
 
-  it('guards copy actions against withoutCopyButton, stale entries, capability-read mutations, and clears feedback', async () => {
+  it('guards copy actions against withoutCopy, stale entries, capability-read mutations, and clears feedback', async () => {
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     const writes: string[] = [];
     let mutateOnRead: (() => void) | undefined;
@@ -815,14 +817,14 @@ describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', 
       for (const type of ['lr-copy', 'lr-copy-error']) el.addEventListener(type, () => outcomes.push(type));
 
       const copyButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
-      el.withoutCopyButton = true;
+      el.withoutCopy = true;
       copyButton.click();
       await Promise.resolve();
       await el.updateComplete;
       expect(writes).to.deep.equal([]);
       expect(outcomes).to.deep.equal([]);
 
-      el.withoutCopyButton = false;
+      el.withoutCopy = false;
       await el.updateComplete;
       const staleCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
       el.entries = [{ name: 'TOKEN', value: 'v2', secret: true }];
@@ -834,7 +836,7 @@ describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', 
 
       const activeCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
       mutateOnRead = () => {
-        el.withoutCopyButton = true;
+        el.withoutCopy = true;
       };
       activeCopy.click();
       await Promise.resolve();
@@ -843,16 +845,16 @@ describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', 
       expect(writes).to.deep.equal([]);
       expect(outcomes).to.deep.equal([]);
 
-      el.withoutCopyButton = false;
+      el.withoutCopy = false;
       await el.updateComplete;
       const liveCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
       const copied = oneEvent(el, 'lr-copy');
       liveCopy.click();
       await copied;
       await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('[part="copy-button"]')?.dataset['copyState'] === 'copied');
-      el.withoutCopyButton = true;
+      el.withoutCopy = true;
       await el.updateComplete;
-      el.withoutCopyButton = false;
+      el.withoutCopy = false;
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector<HTMLElement>('[part="copy-button"]')!.dataset['copyState']).to.equal(undefined);
     } finally {

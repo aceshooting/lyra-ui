@@ -310,17 +310,16 @@ describe('lr-lite-chart type="scatter" and logarithmic axes', () => {
     await expect(chart).to.be.accessible();
   });
 
-  it('supports scale="log" shorthand alias, numeric data fallback, and empty scatter states', async () => {
+  it('supports scale-type="log" shorthand alias, numeric data fallback, and empty scatter states', async () => {
     const chart = await fixture<LyraLiteChart>(html`
       <lr-lite-chart
         type="scatter"
-        scale="log"
+        scale-type="log"
         .labels=${['One', 'Two', 'Three']}
         .datasets=${[{ label: 'Fallback', data: [1, 10, 100] }]}
       ></lr-lite-chart>
     `);
     await waitUntil(() => chart.shadowRoot!.querySelectorAll('[part="point"]').length === 3);
-    expect(chart.scale).to.equal('logarithmic');
     expect(chart.scaleType).to.equal('logarithmic');
     expect(chart.xScale).to.equal('linear');
 
@@ -410,7 +409,7 @@ describe('lr-lite-chart scatter domains with annotations and extreme values', ()
   it('keeps a finite logarithmic domain at both ends of the number range', async () => {
     for (const value of [Number.MIN_VALUE, 1e308]) {
       const chart = await scatter([{ x: value, y: value }]);
-      chart.scale = 'logarithmic';
+      chart.scaleType = 'logarithmic';
       chart.xScale = 'logarithmic';
       await chart.updateComplete;
       const coordinates = [...chart.shadowRoot!.querySelectorAll('svg [x], svg [cx]')]

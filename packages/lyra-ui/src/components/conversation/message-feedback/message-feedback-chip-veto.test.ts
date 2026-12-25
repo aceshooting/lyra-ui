@@ -15,7 +15,7 @@ for (const cause of ['disabled', 'pending', 'veto'] as const) {
       await chip.updateComplete;
       const button = chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!;
       if (selected) { button.click(); await host.updateComplete; await chip.updateComplete; }
-      host.addEventListener('lr-chip-toggle-request', event => {
+      host.addEventListener('lr-change-request', event => {
         if (cause === 'veto') event.preventDefault();
         else host[cause] = true;
       }, { capture: true, once: true });

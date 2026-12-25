@@ -1,3 +1,4 @@
+import { updateCrc32 } from './crc32.js';
 import { isAbortError, LyraResourceLimitError } from './resource-loader.js';
 
 const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
@@ -80,17 +81,6 @@ export interface ZipArchiveGuardOptions {
   /** Pre-validated entry table that skips re-parsing central and local ZIP headers. */
   verifiedEntries?: readonly VerifiedZipEntry[];
   createInspector?: (entry: ZipEntryInfo) => ZipEntryInspector | undefined;
-}
-
-const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
-  let value = index;
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  return value >>> 0;
-});
-
-function updateCrc32(crc: number, chunk: Uint8Array): number {
-  for (const byte of chunk) crc = (crc >>> 8) ^ CRC32_TABLE[(crc ^ byte) & 255]!;
-  return crc >>> 0;
 }
 
 interface ParsedZipEntry extends ZipEntryInfo {

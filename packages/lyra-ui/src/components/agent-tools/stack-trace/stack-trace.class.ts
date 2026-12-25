@@ -2,6 +2,7 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './stack-trace.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -103,7 +104,6 @@ export type StackTraceAppearance = LyraFrame;
 export interface LyraStackTraceEventMap {
   'lr-frame-select': CustomEvent<{ file: string; line: number; column?: number; raw: string }>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -124,7 +124,6 @@ export interface LyraStackTraceEventMap {
  *   location was activated (`column` is always undefined for Python frames, which carry no column
  *   information). Malformed or unsafe locations render as raw text and never emit this event.
  * @event lr-copy - `detail: { ok: true, text }` — the raw-trace clipboard write completed.
- * @event lr-error - The clipboard write failed; generic no-detail notification.
  * @event lr-copy-error - `detail: { ok: false, text, reason, error }` — typed clipboard failure.
  * @csspart base - The root wrapper; respects `max-height`. Tightens its padding under `size="s"`
  *   and drops its card chrome under `frame="plain"`.
@@ -138,7 +137,7 @@ export interface LyraStackTraceEventMap {
  *   constant `stackTraceInternalFrames` count while `aria-expanded` reports the state.
  * @csspart raw - The verbatim `<pre>` fallback when zero structured frames parsed.
  * @csspart limit - Localized notice rendered when a parser resource ceiling omitted input.
- * @csspart copy-button - The copy-to-clipboard button, not rendered while `without-copy-button`.
+ * @csspart copy-button - The copy-to-clipboard button, not rendered while `without-copy`.
  * @cssprop [--lr-stack-trace-max-height=none] - Cap on how tall `[part="base"]` grows before it
  *   scrolls internally. `none` lets the component grow with its content; the `max-height`
  *   attribute sets this token.
@@ -175,6 +174,9 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+
   static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
 
   /** The raw stack trace text to parse and render. Removing the attribute clears its displayed text. */
@@ -203,6 +205,8 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   }
 
   /** Hides the copy-to-clipboard button for the raw trace text. */
+  @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
+  /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
 
   private _frame: LyraFrame = 'card';
@@ -259,7 +263,6 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
       {
         emit: (name, detail) => {
           if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-          else if (name === 'lr-error') this.emit('lr-error');
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
         announce: (ok) => this.announcements.announcePolite(this.localize(ok ? 'copied' : 'copyFailed')),
@@ -395,7 +398,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
         aria-label=${hostAriaLabel(this) ?? this.localize('stackTraceLabel')}
         style=${styleMap(safeMaxHeight ? { '--lr-stack-trace-max-height': safeMaxHeight } : {})}
       >
-        ${!this.withoutCopyButton
+        ${!this.withoutCopy
           ? html`<button part="copy-button" data-agent-action="neutral" type="button" data-copy-status=${this.copyFeedback.status} @click=${this.onCopy}>
               ${this.copyFeedback.status === 'success'
                 ? this.localize('copied')

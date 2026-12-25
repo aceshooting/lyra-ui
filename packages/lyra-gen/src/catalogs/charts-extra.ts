@@ -143,6 +143,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'bar-list': {
     tag: 'lr-bar-list',
     properties: { label, format: numberFormat, items: minItems(array(barListItem, 50), 1), max: quantity, sort: choice('descending', 'ascending', 'none'), selectable: boolean, selected: string(128), labelWrap: boolean },
+    elementProperties: { selected: 'selectedKey' },
     bindings: { selected: { event: 'lr-selection-change', property: 'selected', kind: 'selection' } },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,

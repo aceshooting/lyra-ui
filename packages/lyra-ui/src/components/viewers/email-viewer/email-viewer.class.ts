@@ -1,3 +1,4 @@
+import { hasCfbfMagic } from '../../../internal/file-signatures.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -398,17 +399,6 @@ function isQuoteToggleElement(target: EventTarget): target is Element {
     && candidate.hasAttribute('data-quote-toggle');
 }
 
-const CFBF_HEADER_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
-
-function hasCfbfHeader(buffer: ArrayBuffer): boolean {
-  if (buffer.byteLength < CFBF_HEADER_SIGNATURE.length) return false;
-  const head = new Uint8Array(buffer, 0, CFBF_HEADER_SIGNATURE.length);
-  for (let i = 0; i < CFBF_HEADER_SIGNATURE.length; i += 1) {
-    if (head[i] !== CFBF_HEADER_SIGNATURE[i]) return false;
-  }
-  return true;
-}
-
 function isMsgHint(response: Response, src: string, name: string): boolean {
   const headers = (response as Response & { headers?: Headers }).headers;
   const contentType = headers?.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
@@ -758,7 +748,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     if (this.transport.isStale(token)) return;
     this.acquiringMessage = false;
     let rawParsed: unknown;
-    if (hasCfbfHeader(buffer)) {
+    if (hasCfbfMagic(new Uint8Array(buffer))) {
       const { parseMsgBuffer } = await import('./msg-parser.js');
       if (this.transport.isStale(token)) return;
       const msg = parseMsgBuffer(buffer);

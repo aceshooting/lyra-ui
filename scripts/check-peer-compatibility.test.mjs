@@ -69,13 +69,14 @@ test('embeds deterministic consumer-owned capability fixtures for both package m
     assert.ok(first.has('package.json'));
     assert.ok(first.has('.npmrc'));
     assert.match(first.get('src/type-contract.ts'), /LyraChartPreloadOptions/u);
-    assert.doesNotMatch(first.get('src/type-contract.ts'), /annotations: true/u);
+    assert.match(first.get('src/type-contract.ts'), /annotations: true/u);
     for (const consumerSource of [
       first.get('src/type-contract.ts'),
       first.get('src/node-contract.mjs'),
       first.get('src/browser.ts'),
     ]) {
       assert.doesNotMatch(consumerSource, /loadBoxPlotAndRegister/u);
+      assert.doesNotMatch(consumerSource, /-loader\.js/u, 'consumers have no route to the internal peer loaders');
     }
     assert.match(
       first.get('src/browser.ts'),
@@ -94,17 +95,17 @@ test('embeds deterministic consumer-owned capability fixtures for both package m
       assert.ok(Object.hasOwn(packageManifest.exports, route), `${route} must be a published route`);
     }
     assert.match(first.get('src/browser.ts'), /DOMPurify/u);
-    assert.match(first.get('src/browser.ts'), /annotation\.plugin\.id === 'annotation'/u);
-    assert.match(first.get('src/browser.ts'), /dataLabels\.plugin\.id === 'datalabels'/u);
-    assert.match(first.get('src/browser.ts'), /zoom\.plugin\.id === 'zoom'/u);
-    assert.match(first.get('src/browser.ts'), /core\.Chart\.registry\.getPlugin\(annotation\.plugin\.id\) === annotation\.plugin/u);
-    assert.match(first.get('src/browser.ts'), /core\.Chart\.registry\.getPlugin\(zoom\.plugin\.id\) === zoom\.plugin/u);
-    assert.match(first.get('src/browser.ts'), /chart\.config\.plugins\[0\] === dataLabels\.plugin/u);
+    assert.match(first.get('src/browser.ts'), /annotationPlugin\.id === 'annotation'/u);
+    assert.match(first.get('src/browser.ts'), /dataLabelsPlugin\.id === 'datalabels'/u);
+    assert.match(first.get('src/browser.ts'), /zoomPlugin\.id === 'zoom'/u);
+    assert.match(first.get('src/browser.ts'), /core\.Chart\.registry\.getPlugin\(annotationPlugin\.id\) === annotationPlugin/u);
+    assert.match(first.get('src/browser.ts'), /core\.Chart\.registry\.getPlugin\(zoomPlugin\.id\) === zoomPlugin/u);
+    assert.match(first.get('src/browser.ts'), /chart\.config\.plugins\[0\] === dataLabelsPlugin/u);
     assert.match(first.get('src/browser.ts'), /chart\.isPluginEnabled\('datalabels'\)/u);
     assert.match(first.get('src/browser.ts'), /formatterCalls > 0/u);
     assert.match(first.get('src/browser.ts'), /labelDraws > 0/u);
-    assert.doesNotMatch(first.get('src/browser.ts'), /annotations: true/u);
-    assert.doesNotMatch(first.get('src/browser.ts'), /preload\.annotations/u);
+    assert.match(first.get('src/browser.ts'), /annotations: true/u);
+    assert.match(first.get('src/browser.ts'), /preload\.annotations/u);
     assert.match(
       first.get('src/browser.ts'),
       /if \(window\.__LYRA_PEER_COMPATIBILITY__\?\.status === 'running'\)[\s\S]*status: 'passed'/u,

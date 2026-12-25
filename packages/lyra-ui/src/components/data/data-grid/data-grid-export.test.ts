@@ -547,19 +547,20 @@ it("announces a localized clipboard failure and emits only the settled typed fai
     element.addEventListener("lr-copy", () => {
       succeeded = true;
     });
-    const compatibility = oneEvent(element, "lr-error");
+    let generic = 0;
+    element.addEventListener("lr-error", () => {
+      generic += 1;
+    });
     const failed = oneEvent(element, "lr-copy-error");
     element.copySelectedRows({ includeHeaders: false });
-    const [, event] = (await Promise.all([
-      compatibility,
-      failed,
-    ])) as [Event, CustomEvent<{
+    const event = (await failed) as CustomEvent<{
       readonly ok: false;
       readonly text: string;
       readonly reason: string;
       readonly error: unknown;
-    }>];
+    }>;
     await element.updateComplete;
+    expect(generic).to.equal(0);
 
     expect(succeeded).to.equal(false);
     expect(event.detail.ok).to.equal(false);

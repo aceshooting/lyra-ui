@@ -74,7 +74,7 @@ Verify each name in the component file before use.
 - Hand-written byte/duration/number/relative-time text → `formatBytes` (`unitNames: 'iec'`),
   `formatDuration`, `formatNumber`, `formatRelativeTime` (`utilities/format.js`) or `lr-format-*`.
 - Timer debounce → `lr-input` `debounce` + `lr-input-settled`. Post-commit undo → cancel
-  `lr-change-request`; dismissal veto → `lr-request-close`.
+  `lr-change-request`; dismissal veto → `lr-close-request` (`lr-request-close` on dialog and drawer).
 - Native or hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
   group/menu/typeahead/number field/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
   `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,
@@ -110,7 +110,7 @@ exact imports in `@aceshooting/lyra-ui/locales.json`) install at lyra-ui's exact
 independently; honour their peer ranges and read each installed README:
 
 - `@aceshooting/lyra-flags`: `<lr-flag>` assets (`node_modules/@aceshooting/lyra-ui/llms/components/lr-flag.md`).
-- `@aceshooting/lyra-docs`: experimental `<lr-docx-editor>`; core viewers stay in lyra-ui.
+- `@aceshooting/lyra-docs`: experimental `<lr-docx-editor>` and `<lr-xlsx-editor>`; core viewers stay in lyra-ui.
 - `@aceshooting/lyra-map`: default `<lr-map>` renderer; configure `lyraMapWorkerPlugin()` from
   `@aceshooting/lyra-map/vite` and await `map.prepareFeatures()` before adding new feature families.
 - `@aceshooting/lyra-3d`: optional WebGL engines for opted-in 3D views.

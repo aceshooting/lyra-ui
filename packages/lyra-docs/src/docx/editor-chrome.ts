@@ -3,8 +3,7 @@ import { html as staticHtml } from 'lit/static-html.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { DOCX_LIMITS } from './commands.js';
-import { ownDataRecord } from './own-data-record.js';
-import { isAbortSignal } from './realm-brands.js';
+import { readOpenOptions } from '../shared/open-options.js';
 import { isToolActivationKey, refused } from './editor-tools.js';
 import { defaultFileActions, fileToolNames, renderToolIcon, toolIcons, type FileTool } from './editor-icons.js';
 import { buttonTag, optionTag, selectTag } from './editor-tags.js';
@@ -70,22 +69,8 @@ export function validateOpenOptions(
   options: unknown,
   allowName: boolean,
 ): DocxResult<{ readonly signal?: AbortSignal; readonly name?: string }> {
-  if (options === undefined) return { ok: true, value: {} };
-  const checked = ownDataRecord(options);
-  if (!checked || Object.keys(checked).some(key => key !== 'signal' && !(allowName && key === 'name'))) {
-    return refused('invalid-option');
-  }
-  const rawSignal = checked['signal'];
-  const rawName = allowName ? checked['name'] : undefined;
-  if (rawSignal !== undefined && !isAbortSignal(rawSignal)) return refused('invalid-option');
-  if (rawName !== undefined && typeof rawName !== 'string') return refused('invalid-option');
-  return {
-    ok: true,
-    value: {
-      ...(rawSignal !== undefined ? { signal: rawSignal } : {}),
-      ...(rawName !== undefined ? { name: rawName } : {}),
-    },
-  };
+  const value = readOpenOptions(options, allowName);
+  return value ? { ok: true, value } : refused('invalid-option');
 }
 
 /** Space-separated file-action tokens filtered to the canonical New, Open, Save order. */

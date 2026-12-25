@@ -1,4 +1,3 @@
-export type { MapLibreSourceDataDiff } from './media/map/map-loader.js';
 export * from './media/map/map.class.js';
 export type {} from './lr-skeleton.js';
 import { LyraMap } from './media/map/map.class.js';

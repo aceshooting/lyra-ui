@@ -16,7 +16,7 @@
 
 ## `lr-tool-result-dialog`
 
-User dismissal emits cancelable `lr-request-close` with `{ source }` before closing. The maximize button emits `lr-after-maximize-change` with `{ maximized }` after an accepted toggle.
+User dismissal emits cancelable `lr-close-request` with `{ reason }` before closing. The maximize button emits `lr-after-maximize-change` with `{ maximized }` after an accepted toggle.
 
 The panel accepts `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`, and `--lr-overlay-shadow-modal`.
 
@@ -75,7 +75,8 @@ target-filtering guard. `lr-maximize-change-request` (cancelable, `detail:
 { readonly maximized: boolean }`, the would-be new `maximized` state) fired when the header's
 maximize/restore toggle is clicked, before `maximized` changes. `preventDefault()` vetoes the toggle.
 `lr-after-maximize-change` (`detail: { readonly maximized: boolean }`) reports the committed toggle
-after the update. `lr-request-close` is cancelable before user dismissal. Its `detail.source` is
+after the update. `lr-close-request` is cancelable before user dismissal;
+`close()` and `hide()` do not fire it. Its `detail.reason` is
 `'escape'`, `'backdrop'`, or `'close-button'`, and `preventDefault()` keeps the dialog open.
 
 **Slots:** `body` (the dialog's main content — typically a `<lr-tab-group>` with Input/Preview/JSON/Raw

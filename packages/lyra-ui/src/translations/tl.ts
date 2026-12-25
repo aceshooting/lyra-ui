@@ -15,4 +15,5 @@ import './tl/overlays.js';
 import './tl/retrieval.js';
 import './tl/utility.js';
 import './tl/viewers.js';
+import './tl/xlsx-editor.js';
 import './tl/shared.js';

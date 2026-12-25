@@ -141,7 +141,7 @@ it('sorts only by documented keys and reports a cleared search term as empty tex
   const input = element.shadowRoot!.querySelector<HTMLElement & { value: unknown }>('[part="search"]')!;
   expect(input.value).to.equal('');
   const reported: unknown[] = [];
-  element.addEventListener('lr-filter-change', (event) => reported.push((event as CustomEvent<{ searchTerm: unknown }>).detail.searchTerm));
+  element.addEventListener('lr-filter-change', (event) => reported.push((event as CustomEvent<{ query: unknown }>).detail.query));
   const facet = element.shadowRoot!.querySelector<HTMLElement & { value: unknown }>('[part="tag-filter"]')!;
   facet.value = ['alpha'];
   facet.dispatchEvent(new Event('change'));

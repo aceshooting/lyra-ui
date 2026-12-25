@@ -566,6 +566,13 @@ export const SpatialNarrow: Story = {
   ></lr-graph></div>`,
 };
 
+/** In a short host the drawing keeps half the height; the controls scroll in one row above it. */
+export const SpatialSmallHost: Story = {
+  render: () => html`<lr-graph view="3d" label="Small relationships" style="inline-size:320px;max-inline-size:100%;block-size:240px"
+    .nodes=${nodes} .edges=${links}
+  ></lr-graph>`,
+};
+
 export const VisibleGraphList: Story = {
   render: () => html`<lr-graph view="list" label="All relationships"
     .nodes=${Array.from({ length: 205 }, (_, index) => ({ id: `n${index}`, label: `Document ${index + 1}` }))}

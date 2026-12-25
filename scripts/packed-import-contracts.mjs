@@ -38,12 +38,27 @@ try {
 } catch (error) {
   retiredSsrRouteError = error;
 }
+// The optional-peer loaders are internal; the specifiers stay computed for the same reason.
+const internalLoaderErrors = await Promise.all([
+  'charts/chart/chart-core-loader.js',
+  'charts/chart/chart-feature-loader.js',
+  'conversation/code-block/code-loader.js',
+  'conversation/markdown/markdown-loader.js',
+  'media/map/map-loader.js',
+  'retrieval/graph/graph-loader.js',
+  'viewers/pptx-viewer/pptx-loader.js',
+].map(async (path) => {
+  try {
+    await import(['@aceshooting/lyra-ui', 'components', path].join('/'));
+    return { path, code: undefined };
+  } catch (error) {
+    return { path, code: error?.code };
+  }
+}));
 const granularClass = await import('@aceshooting/lyra-ui/components/overlays/empty/empty.class.js');
 const emptyRegistration = await import('@aceshooting/lyra-ui/components/lr-empty.js');
-await import('@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js');
-await import('@aceshooting/lyra-ui/components/media/map/map-loader.js');
-await import('@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js');
-await import('@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js');
+const { preloadCharts } = await import('@aceshooting/lyra-ui/components/charts/chart/chart-preload.js');
+const { preloadMarkdown } = await import('@aceshooting/lyra-ui/components/lr-markdown.js');
 await import('@aceshooting/lyra-ui/components/lr-chart.js');
 await import('@aceshooting/lyra-ui/components/lr-code-block.js');
 await import('@aceshooting/lyra-ui/components/lr-graph.js');
@@ -93,6 +108,17 @@ if (
 }
 if (retiredSsrRouteError?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
   throw new Error('the deprecated SSR loader route remained importable from the packed package');
+}
+for (const { path, code } of internalLoaderErrors) {
+  if (code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+    throw new Error('the internal loader remained importable from the packed package: ' + path);
+  }
+}
+if (
+  typeof preloadCharts !== 'function' || typeof preloadMarkdown !== 'function' ||
+  root.preloadCharts !== preloadCharts || root.preloadMarkdown !== preloadMarkdown
+) {
+  throw new Error('the documented preload helpers must stay importable from the root and their granular entries');
 }
 if ((await ssr.diagnoseLyraHydration()).length !== 0) {
   throw new Error('SSR diagnostics should be an empty result without browser globals');
@@ -249,10 +275,20 @@ void [urls, selected, registerLyraFlagCompactBulkPeer()];` : ''}
 import { LyraEmpty } from '@aceshooting/lyra-ui/components/overlays/empty/empty.class.js';
 import { LyraDialog } from '@aceshooting/lyra-ui/components/overlays/dialog/dialog.class.js';
 import { LyraTable } from '@aceshooting/lyra-ui/components/data/table/table.class.js';
-import { loadChartAndZoom } from '@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js';
-import { loadMaplibre } from '@aceshooting/lyra-ui/components/media/map/map-loader.js';
-import { loadMarkdownAndSanitizer } from '@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js';
-import { loadShikiHighlighter } from '@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js';
+import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';
+import { loadBoxPlotAndRegister, type ChartJsModule } from '@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js';
+import type { MapLibreGeoJsonDiff, MapLibreSourceDataDiff } from '@aceshooting/lyra-ui/components/media/map/map.class.js';
+import type { LyraMarkdown, LyraMarkedParser as ClassMarkedParser, MarkedExtension } from '@aceshooting/lyra-ui/components/conversation/markdown/markdown.class.js';
+import { preloadMarkdown, type MarkdownDeps, type MarkedModule } from '@aceshooting/lyra-ui/components/lr-markdown.js';
+const chartImporter: NonNullable<Parameters<typeof loadBoxPlotAndRegister>[0]> =
+  async (): Promise<ChartJsModule | null> => null;
+const markdownDeps: Promise<MarkdownDeps> = preloadMarkdown();
+const markdownModule: Promise<MarkedModule | null | undefined> = markdownDeps.then(({ marked }) => marked);
+declare const markdownParser: NonNullable<LyraMarkdown['marked']>;
+const namedParser: ClassMarkedParser = markdownParser;
+const parserExtension: MarkedExtension = {};
+declare const automaticMapDiff: MapLibreGeoJsonDiff;
+const sourceMapDiff: MapLibreSourceDataDiff = automaticMapDiff;
 import { createShikiOnigurumaEngine } from '@aceshooting/lyra-ui/components/conversation/code-block/shiki-oniguruma.js';
 import { setShikiCoreEngine, type ShikiRegexEngineFactory } from '@aceshooting/lyra-ui/components/lr-code-block-core.js';
 const onigurumaFactory: ShikiRegexEngineFactory = createShikiOnigurumaEngine;
@@ -260,7 +296,6 @@ setShikiCoreEngine(onigurumaFactory);
 setShikiCoreEngine('javascript');
 // @ts-expect-error The former string preset requires an explicit factory import.
 setShikiCoreEngine('oniguruma');
-import { loadD3 } from '@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js';
 import { seriesPalette } from '@aceshooting/lyra-ui/components/charts/chart/chart.class.js';
 import { createLyraThemeBootstrap } from '@aceshooting/lyra-ui/theme.js';
 import {
@@ -427,11 +462,12 @@ void [
   dialog,
   table,
   events,
-  loadChartAndZoom,
-  loadMaplibre,
-  loadMarkdownAndSanitizer,
-  loadShikiHighlighter,
-  loadD3,
+  preloadCharts,
+  chartImporter,
+  markdownModule,
+  namedParser,
+  parserExtension,
+  sourceMapDiff,
   seriesPalette,
   createLyraThemeBootstrap,
   getRegisteredLyraLocales,

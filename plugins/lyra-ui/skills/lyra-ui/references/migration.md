@@ -2009,7 +2009,159 @@ the element's opening tag. Acknowledged reports no longer fail `--check`. Re-run
 is idempotent. Templates rendered on the server must be re-rendered after migrating, because Lit
 hydration compares template strings.
 
-No Lyra 38 names are scheduled to change yet.
+| Component | Kind | Deprecated name | New name | Handling |
+|---|---|---|---|---|
+| `<lr-action-bar>` | attribute | `escape-clears` | `without-escape-clears` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-action-bar>` | property | `escapeClears` | `withoutEscapeClears` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-agent-workspace>` | property | `composerMaxLength` | `composerMaxlength` | Rewritten where the component is proven |
+| `<lr-agent-workspace>` | property | `composerMinLength` | `composerMinlength` | Rewritten where the component is proven |
+| `<lr-agent-workspace>` | property | `composerReadOnly` | `composerReadonly` | Rewritten where the component is proven |
+| `<lr-artifact-panel>` | attribute | `hide-restore` | `without-restore` | Rewritten where the component is proven |
+| `<lr-artifact-panel>` | property | `hideRestore` | `withoutRestore` | Rewritten where the component is proven |
+| `<lr-bar-list>` | attribute | `selected` | `selected-key` | Rewritten where the component is proven |
+| `<lr-bar-list>` | property | `selected` | `selectedKey` | Rewritten where the component is proven |
+| `<lr-barcode>` | attribute | `display-value` | `without-value-text` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-barcode>` | property | `displayValue` | `withoutValueText` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-calendar>` | attribute | `show-week-numbers` | `with-week-numbers` | Rewritten where the component is proven |
+| `<lr-calendar>` | property | `showWeekNumbers` | `withWeekNumbers` | Rewritten where the component is proven |
+| `<lr-chat-composer>` | property | `maxLength` | `maxlength` | Rewritten where the component is proven |
+| `<lr-chat-composer>` | property | `minLength` | `minlength` | Rewritten where the component is proven |
+| `<lr-chat-composer>` | property | `readOnly` | `readonly` | Rewritten where the component is proven |
+| `<lr-chat-message>` | attribute | `announce-status` | `without-announcements` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-chat-message>` | property | `announceStatus` | `withoutAnnouncements` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-code-block>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-code-block>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-code-block-core>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-code-block-core>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-comment-thread>` | attribute | `allow-reply` | `without-reply` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-comment-thread>` | property | `allowReply` | `withoutReply` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-commit-card>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-commit-card>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-country-picker>` | attribute | `flags` | `without-flags` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-country-picker>` | property | `flags` | `withoutFlags` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-diagram-viewer>` | attribute | `show-toolbar` | `without-toolbar` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-diagram-viewer>` | property | `showToolbar` | `withoutToolbar` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-env-list>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-env-list>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-flame-graph>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
+| `<lr-flame-graph>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
+| `<lr-lite-chart>` | attribute | `scale` | `scale-type` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-lite-chart>` | property | `scale` | `scaleType` | Rewritten where the component is proven |
+| `<lr-log-viewer>` | attribute | `show-sources` | `without-sources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-log-viewer>` | attribute | `show-timestamps` | `without-timestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-log-viewer>` | property | `showSources` | `withoutSources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-log-viewer>` | property | `showTimestamps` | `withoutTimestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-prompt-input>` | property | `maxLength` | `maxlength` | Rewritten where the component is proven |
+| `<lr-prompt-input>` | property | `minLength` | `minlength` | Rewritten where the component is proven |
+| `<lr-prompt-input>` | property | `readOnly` | `readonly` | Rewritten where the component is proven |
+| `<lr-sequence-playback>` | attribute | `autoplay-interval` | `interval-ms` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-sequence-playback>` | property | `autoplayInterval` | `intervalMs` | Rewritten where the component is proven |
+| `<lr-sheet>` | attribute | `show-handle` | `without-handle` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-sheet>` | property | `showHandle` | `withoutHandle` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-stack-trace>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-stack-trace>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-table>` | attribute | `group-headers` | `without-group-headers` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-table>` | property | `groupHeaders` | `withoutGroupHeaders` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-terminal>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
+| `<lr-terminal>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-transfer-list>` | attribute | `show-counts` | `without-counts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-transfer-list>` | property | `showCounts` | `withoutCounts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | attribute | `show-connectors` | `without-connectors` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
+| `<lr-waterfall-chart>` | attribute | `show-values` | `without-values` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | property | `showConnectors` | `withoutConnectors` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
+| `<lr-waterfall-chart>` | property | `showValues` | `withoutValues` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+
+| Component | Event | Detail change in Lyra 39 (reported, never rewritten) |
+|---|---|---|
+| `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
+| `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
+| `<lr-document-library>` | `lr-query-change` | Read detail.query; detail.searchTerm is deprecated. |
+| `<lr-entity-dossier>` | `lr-tab-show` | Read detail.name; detail.tabId is deprecated and carries the same tab. |
+| `<lr-knowledge-base-admin>` | `lr-tab-change` | Read detail.value; detail.activeTab is deprecated and carries the same tab. |
+| `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
+| `<lr-table>` | `lr-filter-change` | Read detail.query; detail.filterText is deprecated. |
+| `<lr-thread-list>` | `lr-filter-change` | Read detail.query; detail.text is deprecated. |
+| `<lr-thread-list>` | `lr-query-change` | Read detail.query; detail.text is deprecated. |
+
+The following aliases were still published in Lyra 38 and are removed in Lyra 39. They are
+reported without rewriting: move listeners and matching removals together, preserve unrelated
+events with the same name, and check nested event targets and existing canonical handlers.
+
+| Component | Removed event | Replacement | Migration review |
+|---|---|---|---|
+| `<lr-agent-workspace>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
+| `<lr-artifact-panel>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-checkbox>` | `lr-checkbox-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-checkbox-group>` | `lr-checkbox-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The boxes inside the group no longer dispatch a request of their own. |
+| `<lr-chip>` | `lr-chip-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-commit-card>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-context-inspector>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-data-grid>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error. A failure to load the editing module fires lr-editing-error. |
+| `<lr-diagram-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-diff-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Both events fired for each accepted step with the same detail; listen to lr-resize only. |
+| `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-env-list>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-eval-run>` | `lr-example-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example. |
+| `<lr-json-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-markdown>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-markdown-core>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-message-actions>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-pivot-table>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-radio>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-radio-button>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-selection-toolbar>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-sheet>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener. |
+| `<lr-split-panel>` | `lr-reposition-request` | `lr-resize-request` | Both events fired for each proposed step with the same detail. Move preventDefault() to the lr-resize-request listener. |
+| `<lr-stack-trace>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-switch>` | `lr-switch-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-terminal>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-toggle>` | `lr-toggle-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-toggle-group>` | `lr-toggle-group-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The toggles inside the group no longer dispatch a request of their own. |
+| `<lr-tool-approval-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-call-block>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+| `<lr-tool-result-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-select-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-timeline>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
+| `<lr-xml-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
+
+| Component | Property | Semantic change in Lyra 39 (reported, never rewritten) |
+|---|---|---|
+| `<lr-native-time-input>` | `type` | type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. |
+| `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. |
+| `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. |
+| `<lr-table>` | `expandedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `selectedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+
+| Component | Kind | Deprecated name | Replacement (manual) |
+|---|---|---|---|
+| `<lr-data-grid>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-eval-dataset>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-prompt-studio>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-table>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-tool-approval-dialog>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-tool-select-dialog>` | property | `autoCorrect` | `autocorrect` |
+
+Entries no component owns. A module specifier is rewritten where it is provably an import, re-export,
+dynamic import, `require()`, CSS `@import`, `<link href>`/`<script src>` or a `node_modules/` path, and in any
+string of a JSON file such as `.vscode/settings.json` (pass it as an explicit target); anywhere else it is
+reported. A removed root or barrel export is re-bound as `New as Old` in the import clause, so local references keep
+working. A removed custom property whose replacement is one custom property is rewritten to it. Other uses (a
+deep import, a namespace member), prefix or prose custom-property guidance and removed localization keys are
+reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVIEW:<name>`.
+A subpath or export marked Removed has no one-to-one successor, so its imports are only reported.
+
+| Kind | From | To | Handling |
+|---|---|---|---|
+| module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
+| module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
+| module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
+| module | `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js` | Removed | Reported only. The loader is internal; call preloadMarkdown() from components/lr-markdown.js, which also exports MarkdownDeps, MarkedModule and the Marked types. |
+| module | `@aceshooting/lyra-ui/components/media/map/map-loader.js` | Removed | Reported only. The loader is internal; set engine on lr-map, or import maplibre-gl or @aceshooting/lyra-map itself. Import MapLibreSourceDataDiff, MapLibreGeoJsonDiff and LyraMapFeatureRequirements from components/lr-map.js. |
+| module | `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js` | Removed | Reported only. The loader and its D3 types are internal; install the d3 peers and let lr-graph load them, or import the d3 packages directly. |
+| module | `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js` | Removed | Reported only. The loader and its Pptx adapter types are internal; install @aiden0z/pptx-renderer and let lr-pptx-viewer load it, or import that package itself. |
 
 ## Upstream compatibility spellings
 

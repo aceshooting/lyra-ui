@@ -11,7 +11,7 @@ import {
   isClosedDetailsBranchBounded,
   isShadowRoot,
 } from './dom-guards.js';
-import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
+import { readOnlyDelivery, subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
 import { flattenedAssignedNodesOf } from './safe-dom-read.js';
@@ -44,8 +44,12 @@ export interface ComposedAccessibilityTextOptions {
   shouldPruneNode?: (node: Node) => boolean;
   /** Observes each element/ancestor visibility snapshot read by this walk. Does not change traversal. */
   onElementState?: (element: Element, state: Readonly<AccessibilityElementState>) => void;
-  /** Replaces the ordinary own-subtree exclusion predicate for presentation-owned fences. */
-  isSubtreeExcluded?: (element: Element) => boolean;
+  /** Replaces the ordinary own-subtree exclusion predicate for presentation-owned fences. `excluded`
+   *  is the ordinary verdict from the state this walk already read. */
+  isSubtreeExcluded?: (element: Element, excluded: boolean) => boolean;
+  /** An element known to pass `checkVisibility()`: ancestors above it need no computed style. Walks
+   *  without a boundary or a state callback find such an element themselves. */
+  renderedElement?: Element;
   /** Stops initial composed-ancestor validation after this boundary is validated. */
   ancestorBoundary?: Element | null;
   /** Whether connected candidates must participate in rendered layout. Defaults to true. */
@@ -81,6 +85,31 @@ export interface AccessibilityElementState {
   display: string | undefined;
   subtreeExcluded: boolean;
   visibilityHidden: boolean;
+}
+
+function hasAuthoredExclusion(element: Element): boolean {
+  return element.hasAttribute('hidden') || element.hasAttribute('inert') ||
+    isAriaTrue(element.getAttribute('aria-hidden'));
+}
+
+let skippedContentAccepted: boolean | undefined;
+/** WebKit: `checkVisibility()` accepts an `auto` box inside `content-visibility: hidden`, so it
+ *  proves nothing about ancestors there and each of them is read. Only WebKit has this prefix. */
+function acceptsSkippedContent(): boolean {
+  return (skippedContentAccepted ??= typeof CSS !== 'undefined' && CSS.supports?.('-webkit-backdrop-filter', 'none') === true);
+}
+
+/** Whether `element` renders a box, so that no composed ancestor is `display: none` or
+ *  `content-visibility: hidden`. False also means unknown (`display: contents`, older engines). */
+function ancestorsAreRendered(element: Element): boolean {
+  const candidate = element as Element & { checkVisibility?: () => boolean };
+  if (!element.isConnected || typeof candidate.checkVisibility !== 'function' || acceptsSkippedContent() ||
+    element.localName === 'area' || element.localName === 'map') return false;
+  try {
+    return candidate.checkVisibility();
+  } catch {
+    return false;
+  }
 }
 
 function accessibilityElementState(
@@ -182,7 +211,18 @@ function observeAccessibleTextNode(
 
 /** Observers whose callbacks filter their batches through {@link accessibleTextRecordsMatter}. */
 const filteringObservers = new WeakSet<MutationObserver>();
-interface AncestorVisibilityBaseline { visibility: string; presentation: string; }
+interface AncestorVisibilityBaseline {
+  visibility: string;
+  presentation: string;
+  /** The host rendered at the last bind, so `visibility` holds the authored state only. */
+  authoredOnly: boolean;
+}
+/** Hosts that rendered at the last bind, with the visibility their content inherits. */
+const renderedHosts = new WeakMap<MutationObserver, { host: Element; hidden: boolean }>();
+/** The visibility last seen on an ancestor when it differs from what the host inherited. */
+const ancestorVisibilities = new WeakMap<MutationObserver, WeakMap<Element, boolean>>();
+/** Readings shared by the observers one mutation delivery reaches before any of them reacts. */
+const deliveryStates = new WeakMap<object, Map<Element, AccessibilityElementState>>();
 /** Composed-ancestor state and bounded content visibility as of the last bind. */
 const ancestorVisibilityBaselines = new WeakMap<MutationObserver, Map<Element, AncestorVisibilityBaseline>>();
 interface ContentVisibilityBaseline {
@@ -195,6 +235,10 @@ function visibilityKey(element: Element, state = accessibilityElementState(eleme
   return [state.subtreeExcluded, state.visibilityHidden, state.display, element.hasAttribute('open')].join('|');
 }
 
+function authoredVisibilityKey(element: Element): string {
+  return `${hasAuthoredExclusion(element)}|${element.hasAttribute('open')}`;
+}
+
 function ancestorPresentationKey(element: Element): string {
   const style = (element as HTMLElement).style;
   if (!style?.length) return element.getAttribute('class') ?? '';
@@ -205,11 +249,19 @@ function ancestorPresentationKey(element: Element): string {
 
 /** `state` reuses a reading the same synchronous bind already took; image-map elements resolve
  *  their own state, since the text walk may have looked their image up under a node budget. */
-function ancestorVisibilityBaseline(element: Element, state?: AccessibilityElementState): AncestorVisibilityBaseline {
+function ancestorVisibilityBaseline(
+  element: Element,
+  state: AccessibilityElementState | undefined,
+  authoredOnly: boolean,
+): AncestorVisibilityBaseline {
+  if (authoredOnly) {
+    return { visibility: authoredVisibilityKey(element), presentation: ancestorPresentationKey(element), authoredOnly };
+  }
   const reusable = state && element.localName !== 'area' && element.localName !== 'map';
   return {
     visibility: reusable ? visibilityKey(element, state) : visibilityKey(element),
     presentation: ancestorPresentationKey(element),
+    authoredOnly,
   };
 }
 
@@ -232,18 +284,43 @@ export function accessibleTextRecordsMatter(
   }
   // A batch is delivered synchronously, so one computed-style reading per element answers every
   // record in it: a positioner or scroll lock often rewrites the same ancestor many times a batch.
-  const keys = new Map<Element, string>();
-  const currentKey = (element: Element): string => {
-    let key = keys.get(element);
-    if (key === undefined) keys.set(element, (key = visibilityKey(element)));
-    return key;
+  // Observers that one delivery reaches share the readings until one of them reacts.
+  const delivery = readOnlyDelivery();
+  let states = delivery && deliveryStates.get(delivery);
+  if (!states) {
+    states = new Map<Element, AccessibilityElementState>();
+    if (delivery) deliveryStates.set(delivery, states);
+  }
+  const currentState = (element: Element): AccessibilityElementState => {
+    let state = states.get(element);
+    if (state === undefined) states.set(element, (state = accessibilityElementState(element)));
+    return state;
+  };
+  const currentKey = (element: Element): string => visibilityKey(element, currentState(element));
+  const rendered = renderedHosts.get(observer);
+  let hostChecked = false;
+  const authoredAncestorChanged = (target: Element, previous: AncestorVisibilityBaseline): boolean => {
+    if (authoredVisibilityKey(target) !== previous.visibility) return true;
+    if (!hostChecked) {
+      hostChecked = true;
+      if (!ancestorsAreRendered(rendered!.host) || currentState(rendered!.host).visibilityHidden !== rendered!.hidden) return true;
+    }
+    // A transition can delay what the host inherits, so the ancestor's own change counts as well.
+    const hidden = currentState(target).visibilityHidden;
+    let seen = ancestorVisibilities.get(observer);
+    if ((seen?.get(target) ?? rendered!.hidden) === hidden) return false;
+    if (!seen) ancestorVisibilities.set(observer, (seen = new WeakMap()));
+    seen.set(target, hidden);
+    return true;
   };
   let contentChecked = false;
   for (const record of records) {
     const target = record.target as Element;
     if (record.type !== 'attributes' || !baseline.has(target)) return true;
     const previous = baseline.get(target)!;
-    if (currentKey(target) !== previous.visibility) return true;
+    if (previous.authoredOnly
+      ? authoredAncestorChanged(target, previous)
+      : currentKey(target) !== previous.visibility) return true;
     const presentation = ancestorPresentationKey(target);
     if (presentation !== previous.presentation) {
       // Selectors and inherited variables can affect a forwarded descendant without changing its
@@ -327,7 +404,12 @@ export function bindAccessibleTextObserver(
     if (baseline) baselineElements.push(ancestor);
   };
   let ancestor = composedParentElement(host);
+  // While the host renders, only authored state and inherited visibility can change what its
+  // ancestors expose, so their computed styles are neither read nor compared one by one.
+  const hostRendered = baseline !== undefined && ancestorsAreRendered(host);
+  const hostAncestors = new Set<Element>();
   while (ancestor && (!ancestors || ancestors.enabled)) {
+    hostAncestors.add(ancestor);
     observeAncestor(ancestor);
     ancestor = composedParentElement(ancestor);
   }
@@ -370,7 +452,9 @@ export function bindAccessibleTextObserver(
         attributes: ANCESTOR_ATTRIBUTES,
         changed: records => {
           const relevant = records.filter(record => elements.has(record.target as Element));
-          if (relevant.length && accessibleTextRecordsMatter(observer, relevant)) ancestors.changed(relevant);
+          if (!relevant.length || !accessibleTextRecordsMatter(observer, relevant)) return false;
+          ancestors.changed(relevant);
+          return undefined;
         },
       });
       if (release) ancestors.releases.push(release);
@@ -396,7 +480,8 @@ export function bindAccessibleTextObserver(
   const walkStates = new Map<Element, AccessibilityElementState>();
   const result = composedAccessibilityTextResult(host.childNodes, {
     requireRendered: false,
-    isSubtreeExcluded: (element) => observationExclusions.get(element) ?? isAccessibilitySubtreeExcluded(element),
+    isSubtreeExcluded: (element, excluded) => observationExclusions.get(element) ?? excluded,
+    renderedElement: hostRendered ? host : undefined,
     onElementState: (element, state) => {
       walkStates.set(element, state);
       const ownedWrapper = element.getRootNode() === host.shadowRoot;
@@ -419,7 +504,13 @@ export function bindAccessibleTextObserver(
       return false;
     },
   });
-  for (const element of baselineElements) baseline.set(element, ancestorVisibilityBaseline(element, walkStates.get(element)));
+  for (const element of baselineElements) {
+    baseline.set(element, ancestorVisibilityBaseline(element, walkStates.get(element), hostRendered && hostAncestors.has(element)));
+  }
+  if (hostRendered) {
+    const state = walkStates.get(host) ?? accessibilityElementState(host);
+    renderedHosts.set(observer, { host, hidden: state.visibilityHidden });
+  } else renderedHosts.delete(observer);
   ancestorVisibilityBaselines.set(observer, baseline);
   contentBaseline.incomplete ||= result.truncated;
   contentVisibilityBaselines.set(observer, contentBaseline);
@@ -625,7 +716,10 @@ interface AccessibilityTextContext {
   /** Cached verdict for {@link isAncestorBoundaryExternallyUnrendered}. Lazily computed since it
    *  costs a native `checkVisibility()` call and does not vary per descendant node. */
   externallyUnrenderedBoundary?: boolean;
-  isSubtreeExcluded?: (element: Element) => boolean;
+  isSubtreeExcluded?: (element: Element, excluded: boolean) => boolean;
+  renderedElement?: Element;
+  /** Verdicts of {@link ancestorsAreRendered} for elements this walk started from or passed. */
+  renderedAncestors: Map<Element, boolean>;
   imageMapImages: Map<Element, HTMLImageElement | null>;
   /** Whether ancestor-inherited state outside the walk must not suppress the content being named.
    *  Mirrors the resolved `ignoreInheritedVisibility`/`skipRootAncestorValidation` option; read by
@@ -686,9 +780,8 @@ function cachedImageMapImage(context: AccessibilityTextContext, element: Element
 
 function cachedSubtreeExcluded(context: AccessibilityTextContext, element: Element): boolean {
   if (context.excludedElements.has(element)) return context.excludedElements.get(element)!;
-  const excluded = context.isSubtreeExcluded
-    ? context.isSubtreeExcluded(element)
-    : cachedElementState(context, element).subtreeExcluded;
+  const ordinary = cachedElementState(context, element).subtreeExcluded;
+  const excluded = context.isSubtreeExcluded ? context.isSubtreeExcluded(element, ordinary) : ordinary;
   context.excludedElements.set(element, excluded);
   return excluded;
 }
@@ -734,6 +827,15 @@ function composedParentOfNode(node: Node): Element | null {
   return isShadowRoot(parent) ? parent.host : null;
 }
 
+function provesAncestorsRendered(context: AccessibilityTextContext, element: Element): boolean {
+  if (context.renderedElement) return element === context.renderedElement;
+  // A bounded walk is short, and a caller that watches or replaces states needs each of them.
+  if (context.ancestorBoundary || context.onElementState || context.isSubtreeExcluded) return false;
+  let rendered = context.renderedAncestors.get(element);
+  if (rendered === undefined) context.renderedAncestors.set(element, (rendered = ancestorsAreRendered(element)));
+  return rendered;
+}
+
 function composedAncestorState(
   context: AccessibilityTextContext,
   node: Node,
@@ -743,14 +845,17 @@ function composedAncestorState(
   let depth = 0;
   let inheritedTextVisible = true;
   let firstAncestor = true;
+  let rendered = node.nodeType === 1 && provesAncestorsRendered(context, node as Element);
   while (ancestor) {
     if (!consumeNodeWork(context)) return { available: false, inheritedTextVisible };
-    const state = cachedElementState(context, ancestor);
-    if (firstAncestor) {
-      inheritedTextVisible = !state.visibilityHidden;
+    let excluded: boolean;
+    if (rendered && !firstAncestor) excluded = hasAuthoredExclusion(ancestor);
+    else {
+      if (firstAncestor) inheritedTextVisible = !cachedElementState(context, ancestor).visibilityHidden;
+      excluded = cachedSubtreeExcluded(context, ancestor);
+      rendered ||= !excluded && provesAncestorsRendered(context, ancestor);
       firstAncestor = false;
     }
-    const excluded = cachedSubtreeExcluded(context, ancestor);
     if (excluded || isClosedDetailsBranchBounded(ancestor, branch, () => consumeNodeWork(context))) {
       return { available: false, inheritedTextVisible };
     }
@@ -1243,6 +1348,8 @@ export function composedAccessibilityTextResult(
     excludedElements: new Map<Element, boolean>(),
     imageMapImages: new Map<Element, HTMLImageElement | null>(),
     isSubtreeExcluded: resolved.isSubtreeExcluded,
+    renderedElement: resolved.renderedElement,
+    renderedAncestors: new Map<Element, boolean>(),
     onElementState: resolved.onElementState,
     // Skipping ancestor validation outright cannot honor ancestor-inherited visibility either.
     ignoreInheritedVisibility:

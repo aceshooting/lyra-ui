@@ -1,3 +1,5 @@
+import type { Placement } from '@floating-ui/dom';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import {
@@ -12,6 +14,20 @@ import {
   computeVirtualScrollTopForEntry,
   type VirtualSelectProjection,
 } from './select-catalog.js';
+
+/** An invalid placement resolves to the declared default. */
+export const SELECT_PLACEMENT = literalSetConverter<Placement>([
+  'top', 'top-start', 'top-end', 'right', 'right-start', 'right-end',
+  'bottom', 'bottom-start', 'bottom-end', 'left', 'left-start', 'left-end',
+], 'bottom');
+
+/** Watches both adornments; the first delivery of each performs its first measurement. */
+export function observeSelectAdornments(renderRoot: ParentNode, observer: { observe(node: Element): void }): void {
+  for (const name of ['start', 'end']) {
+    const node = renderRoot.querySelector(`[part="${name}"]`);
+    if (node) observer.observe(node);
+  }
+}
 
 /** Writes each adornment's inline size as a private inset read by the `multiple` chip-row rules. */
 export function measureSelectAdornmentInsets(renderRoot: ParentNode): void {

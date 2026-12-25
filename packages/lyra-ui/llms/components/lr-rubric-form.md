@@ -100,7 +100,7 @@ errors and own/fieldset validation barring), `lr-submit` (`detail: { value, item
 cancelable alias emitted when the complete rubric fails a native validity check; preventing it also
 suppresses the native event's default validation UI.
 Native and prefixed input/change events from the composed child controls are contained, as are their
-`lr-change-request` and `lr-checkbox-group-toggle-request` proposals, the category select's popup
+`lr-change-request` proposals, the category select's popup
 `lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide` lifecycle and child `lr-invalid` events; consumers
 above the rubric receive only the rubric-owned aggregate event shape. Ctrl/Cmd+Enter submits only
 while the rubric is enabled and has fields, and is otherwise left to other listeners.

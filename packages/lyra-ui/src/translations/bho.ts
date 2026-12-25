@@ -15,4 +15,5 @@ import './bho/overlays.js';
 import './bho/retrieval.js';
 import './bho/utility.js';
 import './bho/viewers.js';
+import './bho/xlsx-editor.js';
 import './bho/shared.js';

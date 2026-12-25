@@ -88,7 +88,7 @@ describe('detail panel (reasons + commentable, detailFor "down")', () => {
     const chips = el.shadowRoot!.querySelectorAll('[part="reasons"] lr-chip');
     expect(chips.length).to.equal(2);
     (chips[0] as HTMLElement).dispatchEvent(
-      new CustomEvent("lr-chip-toggle-request", {
+      new CustomEvent("lr-change-request", {
         detail: { selected: true },
         bubbles: true,
         composed: true,
@@ -422,7 +422,7 @@ describe('detail panel (reasons + commentable, detailFor "down")', () => {
     ).click();
     await el.updateComplete;
     (el.shadowRoot!.querySelector("lr-chip") as HTMLElement).dispatchEvent(
-      new CustomEvent("lr-chip-toggle-request", {
+      new CustomEvent("lr-change-request", {
         detail: { selected: true },
         bubbles: true,
         composed: true,

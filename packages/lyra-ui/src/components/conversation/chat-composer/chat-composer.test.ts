@@ -1487,27 +1487,27 @@ it('keeps slotted toolbar focus rings inside the scrolling actions-row toolbar',
   }
 });
 
-it('bars validity custom states when readOnly is true and restores them when cleared', async () => {
+it('bars validity custom states when readonly is true and restores them when cleared', async () => {
   const el = await fixture<LyraChatComposer>(html`<lr-chat-composer required value="hello"></lr-chat-composer>`);
   el.reportValidity();
   await el.updateComplete;
   expect(el.matches(':state(valid)')).to.equal(true);
   expect(el.matches(':state(user-valid)')).to.equal(true);
 
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   expect(el.matches(':state(valid)')).to.equal(false);
   expect(el.matches(':state(invalid)')).to.equal(false);
   expect(el.matches(':state(user-valid)')).to.equal(false);
   expect(el.matches(':state(user-invalid)')).to.equal(false);
 
-  el.readOnly = false;
+  el.readonly = false;
   await el.updateComplete;
   expect(el.matches(':state(valid)')).to.equal(true);
   expect(el.matches(':state(user-valid)')).to.equal(true);
 });
 
-it('updates textarea aria-invalid when minLength, maxLength, or readOnly flips validity on a touched composer', async () => {
+it('updates textarea aria-invalid when minlength, maxlength, or readonly flips validity on a touched composer', async () => {
   const el = await fixture<LyraChatComposer>(html`<lr-chat-composer value="hi"></lr-chat-composer>`);
   const ta = textareaOf(el);
   ta.focus();
@@ -1515,15 +1515,15 @@ it('updates textarea aria-invalid when minLength, maxLength, or readOnly flips v
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('false');
 
-  el.minLength = 5;
+  el.minlength = 5;
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('true');
 
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('false');
 
-  el.readOnly = false;
+  el.readonly = false;
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('true');
 
@@ -1531,7 +1531,7 @@ it('updates textarea aria-invalid when minLength, maxLength, or readOnly flips v
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('false');
 
-  el.maxLength = 4;
+  el.maxlength = 4;
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('true');
 });

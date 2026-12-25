@@ -76,7 +76,7 @@ describe('same-task mode revocation', () => {
     const toggle = chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!;
     let requests = 0;
     let hostClicks = 0;
-    chip.addEventListener('lr-chip-toggle-request', () => { requests += 1; });
+    chip.addEventListener('lr-change-request', () => { requests += 1; });
     chip.addEventListener('click', (event) => { if (event.target === chip) hostClicks += 1; });
     await focusByKeyboard(toggle);
     chip.toggleable = false;

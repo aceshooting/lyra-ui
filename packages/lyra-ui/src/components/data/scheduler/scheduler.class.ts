@@ -91,7 +91,7 @@ export type {
 export interface LyraSchedulerEventMap {
   'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
   'lr-date-select': CustomEvent<{ date: string }>;
-  'lr-range-change': CustomEvent<{ viewDate: string; start: string; end: string }>;
+  'lr-range-change': CustomEvent<{ viewDate: string; start: Date; end: Date; startDay: string; endDay: string }>;
   'lr-event-create': CustomEvent<SchedulerCreateDetail>;
   'lr-event-move': CustomEvent<SchedulerChangeDetail>;
   'lr-event-resize': CustomEvent<SchedulerChangeDetail>;
@@ -158,7 +158,7 @@ export interface LyraSchedulerEventMap {
  * @customElement lr-scheduler
  * @event lr-event-select - An event was activated. Detail: `{ event }` (the caller's record).
  * @event lr-date-select - A day header was activated. Detail: `{ date }` (ISO day).
- * @event lr-range-change - Navigation changed the visible days. Detail: `{ viewDate, start, end }` (ISO days, `end` inclusive).
+ * @event lr-range-change - Navigation changed the visible days. Detail: `{ viewDate, start, end, startDay, endDay }`; `start` and `end` are `Date` values at midnight in `timeZone`, `startDay` and `endDay` the same bounds as ISO days, and the end is exclusive.
  * @event lr-event-create - Cancelable. A new event was requested. Detail: `{ start, end, allDay, startDay?, endDay? }`.
  * @event lr-event-move - Cancelable. An event move was requested. Detail: `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
  * @event lr-event-resize - Cancelable. A new end for an event was requested. Same detail as `lr-event-move`.
@@ -658,7 +658,16 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const keepFocus = captureFocusContinuity(this);
     this.viewDate = iso;
     const days = this.visibleDays(next);
-    this.emit('lr-range-change', { viewDate: iso, start: dayToIso(days[0]!), end: dayToIso(days[days.length - 1]!) });
+    const first = days[0]!;
+    const afterLast = days[days.length - 1]! + 1;
+    const { offset } = this;
+    this.emit('lr-range-change', {
+      viewDate: iso,
+      start: new Date(wallToInstant(first * DAY_MS, offset)),
+      end: new Date(wallToInstant(afterLast * DAY_MS, offset)),
+      startDay: dayToIso(first),
+      endDay: dayToIso(afterLast),
+    });
     this.announcements.announcePolite(this.rangeTitle(days));
     this.scheduleAfterUpdate(() => {
       if (!keepFocus()) return;

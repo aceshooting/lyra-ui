@@ -112,6 +112,14 @@ export const EdgePlacements: Story = {
   `,
 };
 
+export const WithoutHandle: Story = {
+  render: (_args, context) => html`
+    <lr-sheet .open=${context.viewMode !== 'docs'} without-handle label="Share" detents="0.4">
+      <p>A sheet with one size needs no detent handle. Escape, the backdrop and the close button still dismiss it.</p>
+    </lr-sheet>
+  `,
+};
+
 export const NonDismissibleWithoutHeader: Story = {
   render: (_args, context) => html`
     <lr-sheet

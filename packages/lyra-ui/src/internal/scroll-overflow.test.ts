@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { layoutPassDone } from '../../test/layout-pass.js';
 import { html as litHtml, type ReactiveController, type ReactiveControllerHost } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
@@ -102,7 +103,7 @@ describe('ScrollOverflowController', () => {
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.false;
   });
 
-  it('measures synchronously on hostUpdated() and reconnects without skipping attribute updates', async () => {
+  it('measures in the layout pass after hostUpdated() and reconnects without skipping attribute updates', async () => {
     const track = await makeTrack('400px');
     let layoutReads = 0;
     const origScrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!.get!;
@@ -118,12 +119,15 @@ describe('ScrollOverflowController', () => {
       host.connect();
       current = track;
       host.update();
+      expect(layoutReads, 'an update alone forces no layout').to.equal(0);
+      await layoutPassDone();
       expect(layoutReads).to.be.greaterThan(0);
       expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
 
       host.disconnect();
       const beforeReconnect = layoutReads;
       host.connect();
+      await layoutPassDone();
       expect(layoutReads).to.be.greaterThan(beforeReconnect);
 
       const beforeDirect = layoutReads;
@@ -134,6 +138,24 @@ describe('ScrollOverflowController', () => {
       delete (track as { scrollWidth?: unknown }).scrollWidth;
       delete (track as { clientWidth?: unknown }).clientWidth;
     }
+  });
+
+  it('tells the host when the pass after an update changed whether the track overflows', async () => {
+    const track = await makeTrack('50px');
+    const host = makeHost();
+    let calls = 0;
+    new ScrollOverflowController(host, () => track, () => { calls += 1; });
+    host.update();
+    for (let frame = 0; frame < 3; frame++) await nextFrame();
+    calls = 0;
+    // The content grows inside an unchanged box, which no ResizeObserver callback reports.
+    (track.firstElementChild as HTMLElement).style.inlineSize = '400px';
+    host.update();
+    await layoutPassDone();
+    expect([calls, track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)]).to.deep.equal([1, true]);
+    host.update();
+    await layoutPassDone();
+    expect(calls, 'an unchanged state is not reported').to.equal(1);
   });
 
   it('sets the attribute when the content overflows', async () => {

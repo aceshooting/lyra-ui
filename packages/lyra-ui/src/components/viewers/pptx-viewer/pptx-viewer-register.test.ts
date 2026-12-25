@@ -33,6 +33,12 @@ describe('pptx registry', () => {
     });
   });
 
+  it('matches the binary format by its own type and extension', () => {
+    const src = 'https://example.test/file';
+    expect(findDocumentRenderer({ name: 'file', mimeType: 'application/vnd.ms-powerpoint', src })).to.exist;
+    expect(findDocumentRenderer({ name: 'FILE.PPT', mimeType: '', src })!.capabilities).to.deep.equal(findDocumentRenderer(pptx)!.capabilities);
+  });
+
   it('loads (fetching the class module lazily) and renders the tag, registering it', async () => {
     const definition = await loadDocumentRenderer(findDocumentRenderer(pptx)!);
     expect(fetchedModule('/pptx-viewer.class.ts')).to.equal(true);

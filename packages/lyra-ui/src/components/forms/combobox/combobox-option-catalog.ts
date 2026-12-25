@@ -71,15 +71,20 @@ interface CatalogHost extends HTMLElement {
   value: string | string[];
 }
 
+function sameEntries(left: readonly unknown[], right: readonly unknown[]): boolean {
+  return left.length === right.length && left.every((entry, index) => entry === right[index]);
+}
+
 interface CatalogBindings {
   options(): LyraOption[];
-  readOptions(slot?: HTMLSlotElement): void;
+  readOptions(options?: LyraOption[]): void;
   observed(): boolean;
   rows(): ComboboxSourceRow[];
   settled(): boolean;
   locale(): string;
   normalizeActiveIndex(): void;
-  selectionChanged(old: readonly string[]): void;
+  /** `unchanged` answers, once the options reflect the selection, whether the write changed nothing. */
+  selectionChanged(old: readonly string[], unchanged: () => boolean): void;
 }
 
 /** Selection, defaults and memoized projections share option identity, including duplicate values.
@@ -152,6 +157,7 @@ export class ComboboxOptionCatalog {
   ): void {
     this.cancelWrites();
     const old = this.selected;
+    const before = { requested: this.requested, preferences: this.preferences, option: this.singleOption, dirty: this.#dirty, restored: this.restored };
     this.previousSelection = old;
     this.singleOption = preferred;
     if (dirty) {
@@ -160,8 +166,11 @@ export class ComboboxOptionCatalog {
     }
     // Free-text commits clear empty strings to preserve the placeholder and required validation.
     const values = normalizeSelectionValues(next);
-    this.requested = this.commitsText ? values.filter((value) => value !== '') : values;
-    this.preferences = preferences;
+    const requested = this.commitsText ? values.filter((value) => value !== '') : values;
+    const sameValues = sameEntries(requested, before.requested);
+    // The same array keeps everything memoized from the selection.
+    this.requested = sameValues ? before.requested : requested;
+    this.preferences = sameEntries(preferences, before.preferences) ? before.preferences : preferences;
     const selected = new Set(this.selected);
     if (selected.size > 0) {
       const rows = this.#rowsByValue(selected);
@@ -177,7 +186,8 @@ export class ComboboxOptionCatalog {
     for (const value of this.selectedLabelsByValue.keys()) {
       if (!selected.has(value)) this.selectedLabelsByValue.delete(value);
     }
-    this.bindings.selectionChanged(old);
+    this.bindings.selectionChanged(old, () => sameValues && !pickedRow && this.preferences === before.preferences &&
+      this.singleOption === before.option && this.#dirty === before.dirty && this.restored === before.restored);
   }
 
   reset(): void {
@@ -477,9 +487,20 @@ export class ComboboxOptionCatalog {
    * to seed and falls through to the harmless `reflectSelected()` re-sync at the end.
    */
   collectOptionsFromSlot(slot: HTMLSlotElement): void {
+    const read = () => slot.assignedElements({ flatten: true }).filter(isLyraOptionElement);
+    const options = read();
+    if (this.#captured && !this.#created.size && this.pendingValues === undefined && sameEntries(options, this.bindings.options())) {
+      this.adornments.clear();
+      this.reflectSelected();
+      return;
+    }
+    this.applyOptions(options, read);
+  }
+
+  applyOptions(options: LyraOption[], read: () => LyraOption[] = () => options): void {
     const previous = new Set(this.bindings.options());
-    this.bindings.readOptions(slot);
-    if (this.#dropSupersededCreations()) this.bindings.readOptions(slot);
+    this.bindings.readOptions(options);
+    if (this.#dropSupersededCreations()) this.bindings.readOptions(read());
     this.adornments.clear();
     this.bindings.normalizeActiveIndex();
     this.#applyPendingSelectedRows();

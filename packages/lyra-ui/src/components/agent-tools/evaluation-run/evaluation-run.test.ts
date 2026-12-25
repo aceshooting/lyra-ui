@@ -370,15 +370,15 @@ it('correlates a nested grounding-summary claim selection with its example id', 
   expect((await selected).detail).to.deep.equal({ exampleId: 'ex-1', claim });
 });
 
-it('correlates a nested tool-approval decision with its example id via lr-example-tool-approval-decide-request', async () => {
+it('correlates a nested tool-approval decision with its example id', async () => {
   const withTrace: EvalExampleResult[] = [{ ...examples[0]!, toolTrace }];
   const el = (await fixture(html`<lr-eval-run .examples=${withTrace}></lr-eval-run>`)) as LyraEvalRun;
   const row = await expandExample(el);
   const timeline = row.querySelector('[part="tool-trace"]') as HTMLElement;
 
-  const firing = oneEvent(el, 'lr-example-tool-approval-decide-request');
+  const firing = oneEvent(el, 'lr-approval-decision-request');
   timeline.dispatchEvent(
-    new CustomEvent('lr-tool-approval-decide-request', {
+    new CustomEvent('lr-approval-decision-request', {
       detail: { invocationId: 'call-1', approved: true, args: { query: 'refund policy' } },
       bubbles: true,
       composed: true,
@@ -512,7 +512,7 @@ it('keeps the real nested approval pending when the correlated wrapper decision 
   expect(dialog.open).to.be.true;
 
   let wrapperCancelable = false;
-  el.addEventListener('lr-example-tool-approval-decide-request', (event) => {
+  el.addEventListener('lr-approval-decision-request', (event) => {
     wrapperCancelable = event.cancelable;
     event.preventDefault();
   }, { once: true });
@@ -538,7 +538,7 @@ it('settles a vetoed nested approval through finalizePendingApproval/revertPendi
   const dialog = timeline.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
   await customElements.whenDefined('lr-tool-approval-dialog');
   await dialog.updateComplete;
-  el.addEventListener('lr-example-tool-approval-decide-request', (event) => event.preventDefault());
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault());
   dialog.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
   await dialog.updateComplete;
   expect(dialog.pendingAction).to.equal('approve');
@@ -920,20 +920,20 @@ describe('lr-eval-run remediation (evals batch)', () => {
 
     const timeline = rows[1]!.querySelector('[part="tool-trace"]')!;
     let reentrantPrevented = false;
-    let leakedNested = 0;
-    el.addEventListener('lr-tool-approval-decide-request', () => leakedNested++);
-    el.addEventListener('lr-example-tool-approval-decide-request', () => {
-      const nested = new CustomEvent('lr-tool-approval-decide-request', {
+    const seen: unknown[] = [];
+    el.addEventListener('lr-approval-decision-request', (event) => seen.push(event.detail.exampleId));
+    el.addEventListener('lr-approval-decision-request', () => {
+      const nested = new CustomEvent('lr-approval-decision-request', {
         bubbles: true, composed: true, cancelable: true, detail: { invocationId: 'inv-1', approved: true },
       });
       timeline.dispatchEvent(nested);
       reentrantPrevented = nested.defaultPrevented;
     }, { once: true });
-    timeline.dispatchEvent(new CustomEvent('lr-tool-approval-decide-request', {
+    timeline.dispatchEvent(new CustomEvent('lr-approval-decision-request', {
       bubbles: true, composed: true, cancelable: true, detail: { invocationId: 'inv-1', approved: true },
     }));
     expect(reentrantPrevented).to.equal(true);
-    expect(leakedNested).to.equal(0);
+    expect(seen).to.deep.equal(['e2']);
   });
 
   it('tolerates throwing getters and revoked Proxies on identity-retained rows without crashing', async () => {

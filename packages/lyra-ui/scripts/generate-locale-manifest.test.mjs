@@ -31,19 +31,22 @@ test('manifest and loader map preserve authored aliases while publishing canonic
   const byLocale = new Map(manifest.locales.map((entry) => [entry.locale, entry]));
 
   assert.equal(inventory.catalogs.size, 81);
-  assert.equal(manifest.standaloneFamilies['docx-editor'].sourceKeyCount, inventory.standaloneFamilies.get('docx-editor').length);
-  assert.equal(manifest.standaloneFamilies['docx-editor'].humanReviewedLocaleCount, 0);
-  assert.equal(manifest.standaloneFamilies['docx-editor'].nativeSpeakerReviewedLocaleCount, 0);
   const translated = manifest.locales.filter(({ kind }) => kind === 'translated');
-  assert.equal(manifest.standaloneFamilies['docx-editor'].spotCheckedLocaleCount,
-    translated.filter(({ standaloneCoverage }) => standaloneCoverage['docx-editor'].aiReview === 'spot-checked').length);
-  assert.equal(manifest.sourceKeyCount, inventory.coreEnglishEntries.length);
-  for (const entry of manifest.locales.filter(({ kind }) => kind === 'translated')) {
-    assert.equal(entry.familyImports['docx-editor'], `@aceshooting/lyra-translations/${entry.sourceLocale ?? entry.locale}/docx-editor.js`);
-    const coverage = entry.standaloneCoverage['docx-editor'];
-    assert.equal(coverage.missingKeyCount, 0);
-    assert.equal(coverage.translatedOwnKeyCount + coverage.inheritedKeyCount, manifest.standaloneFamilies['docx-editor'].sourceKeyCount);
+  for (const name of ['docx-editor', 'xlsx-editor']) {
+    const family = manifest.standaloneFamilies[name];
+    assert.equal(family.sourceKeyCount, inventory.standaloneFamilies.get(name).length);
+    assert.equal(family.humanReviewedLocaleCount, 0);
+    assert.equal(family.nativeSpeakerReviewedLocaleCount, 0);
+    assert.equal(family.spotCheckedLocaleCount,
+      translated.filter(({ standaloneCoverage }) => standaloneCoverage[name].aiReview === 'spot-checked').length);
+    for (const entry of translated) {
+      assert.equal(entry.familyImports[name], `@aceshooting/lyra-translations/${entry.sourceLocale ?? entry.locale}/${name}.js`);
+      const coverage = entry.standaloneCoverage[name];
+      assert.equal(coverage.missingKeyCount, 0);
+      assert.equal(coverage.translatedOwnKeyCount + coverage.inheritedKeyCount, family.sourceKeyCount);
+    }
   }
+  assert.equal(manifest.sourceKeyCount, inventory.coreEnglishEntries.length);
   for (const locale of ['en-XA', 'ar-XB']) {
     assert.equal(byLocale.get(locale).aggregateImport, `@aceshooting/lyra-ui/translations/pseudo/${locale}.js`);
     assert.equal(byLocale.get(locale).kind, 'testing-only');

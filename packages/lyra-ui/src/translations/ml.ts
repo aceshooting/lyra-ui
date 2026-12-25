@@ -15,4 +15,5 @@ import './ml/overlays.js';
 import './ml/retrieval.js';
 import './ml/utility.js';
 import './ml/viewers.js';
+import './ml/xlsx-editor.js';
 import './ml/shared.js';

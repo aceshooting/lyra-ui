@@ -53,7 +53,7 @@ export const CustomSizingAndColors: Story = {
       <lr-barcode
         format="ean13"
         value="978020137962"
-        display-value="false"
+        without-value-text
         height="64"
       ></lr-barcode>
     </div>

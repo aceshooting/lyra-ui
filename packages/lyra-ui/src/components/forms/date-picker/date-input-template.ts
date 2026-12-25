@@ -234,7 +234,7 @@ export function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult
             ?data-two-months=${p.months === 2}
             ?data-side-presets=${p.hasSidePresets}
             ?hidden=${p.popupHidden}
-            ?data-positioned=${p.popupPositioned}
+            ?data-positioned=${live(p.popupPositioned)}
             role="dialog"
             aria-hidden=${p.open ? 'false' : 'true'}
             aria-label=${p.dialogLabel}

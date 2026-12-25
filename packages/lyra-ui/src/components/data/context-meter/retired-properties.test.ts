@@ -27,7 +27,7 @@ const cases = [
   { tag: 'lr-attachment-chip', old: 'previewable', attribute: 'previewable', canonical: 'withoutPreview', value: false, retiredValue: false },
   { tag: 'lr-attachment-chip', old: 'removable', attribute: 'removable', canonical: 'withoutRemoveButton', value: false, retiredValue: false },
   { tag: 'lr-context-meter', old: 'showLegend', attribute: 'show-legend', canonical: 'withLegend', value: false, retiredValue: true },
-  { tag: 'lr-env-list', old: 'copyable', attribute: 'copyable', canonical: 'withoutCopyButton', value: false, retiredValue: false },
+  { tag: 'lr-env-list', old: 'copyable', attribute: 'copyable', canonical: 'withoutCopy', value: false, retiredValue: false },
   { tag: 'lr-env-list', old: 'revealable', attribute: 'revealable', canonical: 'withoutReveal', value: false, retiredValue: false },
   { tag: 'lr-file-input', old: 'compact', attribute: 'compact', canonical: 'size', value: 'm', retiredValue: true },
   { tag: 'lr-file-input', old: 'paste', attribute: 'paste', canonical: 'withoutPaste', value: false, retiredValue: false },

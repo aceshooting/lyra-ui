@@ -88,8 +88,6 @@ export interface LyraSplitPanelEventMap {
   /** Emitted when an accepted drag or keyboard step finishes. */
   'lr-resize-change': CustomEvent<LyraSplitPanelRepositionDetail>;
   'lr-reset': CustomEvent<LyraSplitPanelRepositionDetail>;
-  /** Emitted before a pointer or keyboard interaction repositions the divider. */
-  'lr-reposition-request': CustomEvent<LyraSplitPanelRepositionDetail>;
   /** Emitted whenever a pointer or keyboard interaction repositions the divider. */
   'lr-reposition': CustomEvent<null>;
   /** Emitted when `stackBreakpoint` stacks or unstacks the panes after the first render. */
@@ -251,14 +249,12 @@ function nearlyEqual(left: number | undefined, right: number | undefined): boole
  * @slot divider - Optional decorative content rendered inside the draggable divider. Assigned
  *   content is inert, so the separator remains the sole resize control.
  * @event lr-resize-request - Cancelable snapped and constrained position proposal on each pointer
- *   or keyboard step; `detail: LyraSplitPanelRepositionDetail`.
+ *   or keyboard step. Both detail values measure from the selected primary edge and match accepted
+ *   public readback. Call `preventDefault()` to keep `position` unchanged. Not fired when a consumer
+ *   sets `position` or `positionInPixels` directly. `detail: LyraSplitPanelRepositionDetail`.
  * @event lr-resize - Accepted pointer or keyboard resize step with the same position detail.
  * @event lr-resize-change - Accepted position when a drag ends, a keyboard step commits, or the divider resets.
  * @event lr-reset - The divider returned to its configured default after an accepted reset gesture. Detail contains position and positionInPixels.
- * @event lr-reposition-request - A cancelable proposed divider position from a pointer drag or
- *   keyboard interaction. Both detail values measure from the selected primary edge and match
- *   accepted public readback. Call `preventDefault()` to keep `position` unchanged. Not fired when a
- *   consumer sets `position` or `positionInPixels` directly. `detail: LyraSplitPanelRepositionDetail`.
  * @event lr-reposition - Non-cancelable post-commit notification after a pointer or keyboard
  *   interaction moves the divider. Not fired when a consumer sets `position` or
  *   `positionInPixels` directly.
@@ -865,13 +861,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     };
     const requestSequence = ++this.resizeRequestSequence;
     const mark = this.resizeWriteGuard.open();
-    const resizeRequest = this.emit('lr-resize-request', detail, { cancelable: true });
-    const request = this.emit(
-      'lr-reposition-request',
-      detail,
-      { cancelable: true },
-    );
-    if (resizeRequest.defaultPrevented || request.defaultPrevented || this.resizeWriteGuard.touchedSince(mark)) return false;
+    const request = this.emit('lr-resize-request', detail, { cancelable: true });
+    if (request.defaultPrevented || this.resizeWriteGuard.touchedSince(mark)) return false;
     const currentBounds = this.constraintBounds();
     if (
       !this.isConnected || this.drag !== snapshot.drag ||

@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { styles } from './env-list.styles.js';
@@ -100,7 +101,6 @@ export interface LyraEnvListEventMap {
   'lr-reveal-change': CustomEvent<Readonly<{ envName: string; revealed: boolean }>>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
-  'lr-error': CustomEvent<null>;
 }
 
 /**
@@ -116,14 +116,13 @@ export interface LyraEnvListEventMap {
  *   the real (unmasked) value.
  * @event lr-copy-error - A clipboard write failed. Frozen detail:
  *   `{ ok: false, text, reason, error }`.
- * @event lr-error - A clipboard write failed; compatibility notification without raw error text.
  * @csspart base - The `<dl>` root.
  * @csspart name - The `<dt>` name text.
  * @csspart value-cell - The `<dd>` wrapping one entry's value text and its buttons; buttons live
  * here (not as siblings of `<dt>`/`<dd>`) so the `<dl>` keeps a valid dt/dd content model.
  * @csspart value - The value text itself; carries `data-masked`.
  * @csspart reveal-button - The per-row reveal/hide toggle, omitted while `without-reveal` is set.
- * @csspart copy-button - The per-row copy button, omitted while `without-copy-button` is set.
+ * @csspart copy-button - The per-row copy button, omitted while `without-copy` is set.
  * @csspart limit - Localized notice shown when more entries exist than the first 500 rendered rows,
  *   counting both retained entries past that render cap and input beyond the 10,000-entry ceiling.
  * @cssprop [--lr-env-list-reveal-active-bg=var(--lr-color-brand-quiet)] - Background of a revealed
@@ -158,6 +157,11 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutCopyButton: 'withoutCopy',
+  };
+
   private readonly entriesSnapshot = new SnapshotProperty<EnvEntriesSnapshot>(EMPTY_ENV_SNAPSHOT, snapshotEntries);
   private readonly entriesHost: SnapshotPropertyHost = {
     requestUpdate: (name, oldValue) => {
@@ -181,6 +185,10 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   /** Omits every entry's copy-to-clipboard button. Turning it on also clears copy feedback and
    *  abandons a copy whose clipboard write has not started. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-copy' })
+  withoutCopy = false;
+
+  /** Leaves out the copy button. @deprecated Use `without-copy` (`withoutCopy`). */
   @property({ type: Boolean, reflect: true, attribute: 'without-copy-button' })
   withoutCopyButton = false;
 
@@ -210,7 +218,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     if (changed.has('withoutReveal') && this.withoutReveal && this.revealed.size > 0) {
       this.dropReveals(new Map());
     }
-    if (changed.has('withoutCopyButton') && this.withoutCopyButton) {
+    if (changed.has('withoutCopy') && this.withoutCopy) {
       this.copyGeneration += 1;
       this.copyFeedback.clear();
     }
@@ -280,11 +288,11 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     const owner = this.isConnected ? ownerDocument.defaultView : null;
     const matchesEntry = (): boolean =>
       this.entries.some((candidate) => candidate.name === entry.name && candidate.value === text);
-    if (!this.isConnected || this.withoutCopyButton || !matchesEntry()) return;
+    if (!this.isConnected || this.withoutCopy || !matchesEntry()) return;
     const generation = ++this.copyGeneration;
     const current = (): boolean =>
       this.isConnected &&
-      !this.withoutCopyButton &&
+      !this.withoutCopy &&
       this.ownerDocument === ownerDocument &&
       this.ownerDocument.defaultView === owner &&
       generation === this.copyGeneration &&
@@ -294,10 +302,9 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     this.copyFeedback.show(entry.name, outcome.ok);
     reportCopyOutcome(
       {
-        emit: (name, detail) => {
-          if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-          else if (name === 'lr-error') this.emit('lr-error');
-          else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
+        emit: (_name, detail) => {
+          if (detail?.ok) this.emit('lr-copy', detail);
+          else if (detail) this.emit('lr-copy-error', detail);
         },
         announce: (ok) => this.announcements.announcePolite(this.localize(ok ? 'copied' : 'copyFailed')),
       },
@@ -363,7 +370,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
                       : this.localize('envListReveal', undefined, { name: entry.name })}
                   </button>`
                 : nothing}
-              ${!this.withoutCopyButton
+              ${!this.withoutCopy
                 ? html`<button
                     part="copy-button"
                     type="button"

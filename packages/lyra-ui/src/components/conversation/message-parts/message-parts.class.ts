@@ -599,12 +599,6 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     this.suppressNextErrorAnnouncement = false;
   }
 
-  /** The generic null-detail `lr-error` of composed content is not this component's event; the typed
-   *  `lr-copy-error` passthrough already carries the failure. */
-  private stopGenericError(event: Event): void {
-    event.stopPropagation();
-  }
-
   private selectCitation(event: Event, part: CitationMessagePart): void {
     event.stopPropagation();
     this.emit('lr-citation-select', { citation: part.citation });
@@ -706,8 +700,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .linkSchemes=${this.linkSchemes}
       .fenceRenderers=${this.fenceRenderers}
       .maxHeight=${this.maxHeight}
-      .strings=${this.strings}
-      @lr-error=${this.stopGenericError}></lr-markdown>`;
+      .strings=${this.strings}></lr-markdown>`;
   }
 
   private renderBuiltin(part: MessagePart, index: number, citationRank: number, pairing?: ToolPairing): unknown {
@@ -802,7 +795,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
             .registry=${this.widgetRegistry} .bindingState=${this.widgetBindingState} .strings=${this.strings}></lr-widget-renderer>`;
         }
         if (!this.rendererReady('json-viewer')) return this.rendererFallback('json-viewer');
-        return html`<lr-json-viewer .data=${part.data} .strings=${this.strings} @lr-error=${this.stopGenericError}></lr-json-viewer>`;
+        return html`<lr-json-viewer .data=${part.data} .strings=${this.strings}></lr-json-viewer>`;
       }
       case 'audio': {
         const src = safeMediaSrcFor(this, part.src);

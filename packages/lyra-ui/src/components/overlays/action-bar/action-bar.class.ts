@@ -9,6 +9,7 @@ import {
   literalSetConverter,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -103,7 +104,7 @@ function insideComposite(element: Element, root: Element): boolean {
  * tabindex group (`ArrowLeft`/`ArrowRight`, `Home`/`End`), while text inputs and nested composite
  * widgets (menus, listboxes) keep their own keys.
  *
- * When `open` and `escapeClears` are both true, the bar registers on the shared nonmodal overlay
+ * While `open`, unless `without-escape-clears` is set, the bar registers on the shared nonmodal overlay
  * stack via `activateOverlay()` so pressing `Escape` when topmost requests clearing selection
  * without conflicting with dialogs or menus opened above it. Selection count changes and clear
  * operations are announced politely through `AnnouncementSinkController` in the light DOM.
@@ -167,6 +168,11 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    escapeClears: ['withoutEscapeClears', (value) => !value, (value) => !value],
+  };
+
   /** Whether the action bar is visible and active. Reflects to the `open` attribute. */
   @property({ type: Boolean, reflect: true }) open = false;
 
@@ -198,9 +204,13 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   /** Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport. */
   @property({ type: Boolean, reflect: true }) sticky = false;
 
+  /** Stops `Escape` from requesting that the selection be cleared while the bar is open. */
+  @property({ type: Boolean, attribute: 'without-escape-clears', reflect: true })
+  withoutEscapeClears = false;
+
   /**
-   * Whether pressing `Escape` while open requests clearing selection via `activateOverlay()`.
-   * Defaults to `true`; set `escape-clears="false"` to disable Escape dismissal.
+   * Whether pressing `Escape` while open requests clearing the selection.
+   * @deprecated Use `without-escape-clears` (`withoutEscapeClears`), which has the opposite meaning.
    */
   @property({
     attribute: 'escape-clears',
@@ -294,7 +304,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const openChanged = this.open !== this.wasOpen;
-    if (changed.has('open') || changed.has('escapeClears')) {
+    if (changed.has('open') || changed.has('withoutEscapeClears')) {
       this.syncOverlay();
     }
     if (this.open) {
@@ -342,7 +352,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   }
 
   private syncOverlay(): void {
-    if (!this.isConnected || !this.open || !this.escapeClears) {
+    if (!this.isConnected || !this.open || this.withoutEscapeClears) {
       this.deactivateOverlay(false);
       return;
     }

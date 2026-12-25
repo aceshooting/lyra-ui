@@ -40,7 +40,7 @@ describe('selected', () => {
     expect(button.getAttribute('aria-pressed')).to.equal('true');
 
     setTimeout(() => button.click());
-    const ev = await oneEvent(el, 'lr-chip-toggle-request');
+    const ev = await oneEvent(el, 'lr-change-request');
     expect(ev.detail).to.deep.equal({ value: 'v1', selected: false });
     expect(el.selected).to.be.false;
     await el.updateComplete;
@@ -51,7 +51,7 @@ describe('selected', () => {
     const el = (await fixture(html`<lr-chip toggleable selected>Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     setTimeout(() => button.click());
-    await oneEvent(el, 'lr-chip-toggle-request');
+    await oneEvent(el, 'lr-change-request');
     expect(el.selected).to.be.false;
   });
 
@@ -81,7 +81,7 @@ describe('selected', () => {
     expect(label.getAttribute('aria-hidden')).to.equal('true');
 
     let changes = 0;
-    el.addEventListener('lr-chip-toggle-request', () => changes++);
+    el.addEventListener('lr-change-request', () => changes++);
     (el.querySelector('a') as HTMLAnchorElement).click();
     expect(changes).to.equal(0);
     button.click();
@@ -93,7 +93,7 @@ describe('selected', () => {
     const el = (await fixture(html`<lr-chip toggleable>Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     let selectedDuringEvent = true;
-    el.addEventListener('lr-chip-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       selectedDuringEvent = el.selected;
       event.preventDefault();
     });
@@ -138,7 +138,7 @@ describe('selected', () => {
     button.click();
     expect(seen).to.deep.equal([{ detail: { value: 'a', selected: true }, selected: true, cancelable: false }]);
 
-    el.addEventListener('lr-chip-toggle-request', (event) => event.preventDefault(), { once: true });
+    el.addEventListener('lr-change-request', (event) => event.preventDefault(), { once: true });
     button.click();
     expect(seen.length).to.equal(1);
   });
@@ -376,7 +376,7 @@ describe('selected', () => {
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
 
     setTimeout(() => button.click());
-    const off = await oneEvent(el, 'lr-chip-toggle-request');
+    const off = await oneEvent(el, 'lr-change-request');
     expect(off.detail).to.deep.equal({ value: 'v1', selected: false });
     expect(el.selected).to.be.false;
     await el.updateComplete;
@@ -385,7 +385,7 @@ describe('selected', () => {
     expect(button.localName).to.equal('button');
 
     setTimeout(() => button.click());
-    const on = await oneEvent(el, 'lr-chip-toggle-request');
+    const on = await oneEvent(el, 'lr-change-request');
     expect(on.detail).to.deep.equal({ value: 'v1', selected: true });
     expect(el.selected).to.be.true;
     await el.updateComplete;
@@ -402,7 +402,7 @@ describe('selected', () => {
     expect(el.selected).to.be.false;
 
     setTimeout(() => button.click());
-    const ev = await oneEvent(el, 'lr-chip-toggle-request');
+    const ev = await oneEvent(el, 'lr-change-request');
     expect(ev.detail).to.deep.equal({ value: 'v1', selected: true });
     expect(el.selected).to.be.true;
   });
@@ -411,7 +411,7 @@ describe('selected', () => {
     const el = (await fixture(html`<lr-chip toggleable selected>Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     setTimeout(() => button.click());
-    await oneEvent(el, 'lr-chip-toggle-request');
+    await oneEvent(el, 'lr-change-request');
     await el.updateComplete;
     expect(button.localName).to.equal('button');
     await expect(el).to.be.accessible();
@@ -583,12 +583,12 @@ describe('aria-pressed', () => {
 });
 
 describe('retired lr-chip-select alias', () => {
-  it('fires only lr-chip-toggle-request with the proposed detail', async () => {
+  it('fires only lr-change-request with the proposed detail', async () => {
     const el = (await fixture(html`<lr-chip toggleable value="v1">Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
     const order: string[] = [];
     const details: unknown[] = [];
-    for (const name of ['lr-chip-toggle-request', 'lr-chip-select'] as const) {
+    for (const name of ['lr-change-request', 'lr-chip-select'] as const) {
       el.addEventListener(name, (event) => {
         order.push(name);
         details.push((event as CustomEvent).detail);
@@ -596,7 +596,7 @@ describe('retired lr-chip-select alias', () => {
       });
     }
     button.click();
-    expect(order).to.deep.equal(['lr-chip-toggle-request']);
+    expect(order).to.deep.equal(['lr-change-request']);
     expect(details[0]).to.deep.equal({ value: 'v1', selected: true });
     expect(details).to.have.length(1);
     expect(el.selected).to.be.true;
@@ -616,7 +616,7 @@ describe('retired lr-chip-select alias', () => {
   it('vetoes through the canonical event without a retired notification', async () => {
     const el = (await fixture(html`<lr-chip toggleable selected value="v1">Tag</lr-chip>`)) as LyraChip;
     const button = el.shadowRoot!.querySelector('[part="toggle-button"]') as HTMLButtonElement;
-    el.addEventListener('lr-chip-toggle-request', (event) => event.preventDefault());
+    el.addEventListener('lr-change-request', (event) => event.preventDefault());
     let aliasDetail: unknown;
     el.addEventListener('lr-chip-select', (event) => {
       aliasDetail = (event as CustomEvent).detail;

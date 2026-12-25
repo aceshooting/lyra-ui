@@ -7,7 +7,9 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** none
 - **Themeable via** 10 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `action-button`: `--lr-chat-composer-busy-bg`; `base`: `--lr-chat-composer-bg`, `--lr-chat-composer-padding`, `--lr-chat-composer-gap`, `--lr-chat-composer-focus-shadow`; `chips`: `--lr-chat-composer-chips-gap`, `--lr-chat-composer-chips-max-block-size`; `textarea`: `--lr-chat-composer-busy-bg`
@@ -89,10 +91,11 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   submission without disabling the textarea or a busy-state Stop action
 - `withoutStop: boolean = false` (reflected, attribute `without-stop`) — when set, busy states keep
   a disabled Send button instead of exposing a Stop action.
-- `readOnly: boolean = false` (attribute `readonly`, reflected) — native read-only editing state;
+- `readonly: boolean = false` (attribute `readonly`, reflected) — native read-only editing state;
   intrinsic required/length constraints are barred while set
-- `minLength?: number` (attribute `minlength`) and `maxLength?: number` (attribute `maxlength`) —
-  forwarded native text-length constraints; invalid/unset values impose no bound
+- `minlength?: number` (attribute `minlength`) and `maxlength?: number` (attribute `maxlength`) —
+  forwarded native text-length constraints; invalid/unset values impose no bound.
+  The property spellings `readOnly`, `minLength` and `maxLength` are deprecated aliases
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — names the internal textarea;
   wins over placeholder and the localized composer label. A host `aria-describedby` describes it.
 - `spellcheck: boolean = true` — forwarded to the internal `<textarea>`

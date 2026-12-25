@@ -12,6 +12,8 @@ import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckC
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import type { ChatMessageRole } from '../../conversation/chat-message/chat-message.class.js';
@@ -212,12 +214,23 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
    * cancelable `lr-message-reorder-request`, so a host that needs asynchronous persistence can
    * prevent it and later assign its accepted message order. */
   @property({ type: Boolean, reflect: true }) reorderable = false;
+  private readonly autocorrectHint = new AutocorrectHint(this, '');
   /** Native editing-assistance attributes forwarded to the message textarea and variable inputs. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   @property() override autocapitalize = '';
-  /** Named `autoCorrect` to avoid the boolean `HTMLElement.autocorrect` DOM typing collision while
-   * preserving the native lowercase `autocorrect` attribute. */
-  @property({ attribute: 'autocorrect' }) autoCorrect = '';
+  /** Native autocorrection of the message textarea and variable inputs. Unset (`null`) by default,
+   *  which leaves it to the browser and reads back as `true`.
+   *  @default true */
+  @property()
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged. */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
   /** Native `<textarea>` wrapping mode. Variable `<input>` controls do not support `wrap`. */
   @property({ converter: declaredDefaultConverter<PromptStudioWrap>('soft') }) wrap: PromptStudioWrap = 'soft';
   private normalizedMessageSource?: readonly PromptStudioMessage[];
@@ -684,7 +697,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         aria-label=${this.localize('promptStudioMessageContent', undefined, { index: displayIndex, role })}
         spellcheck=${this.spellcheck}
         autocapitalize=${this.autocapitalize || nothing}
-        autocorrect=${this.autoCorrect || nothing}
+        autocorrect=${this.autocorrectHint.text || nothing}
         wrap=${this.wrap}
         .value=${live(message.content)}
         ?disabled=${this.disabled}
@@ -811,7 +824,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                       aria-label=${this.localize('promptStudioVariableName', undefined, { index: displayIndex })}
                       spellcheck=${this.spellcheck}
                       autocapitalize=${this.autocapitalize || nothing}
-                      autocorrect=${this.autoCorrect || nothing}
+                      autocorrect=${this.autocorrectHint.text || nothing}
                       .value=${live(variable.name)}
                       ?disabled=${this.disabled}
                       @input=${(event: Event) =>
@@ -823,7 +836,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                       aria-label=${this.localize('promptStudioVariableValue', undefined, { index: displayIndex })}
                       spellcheck=${this.spellcheck}
                       autocapitalize=${this.autocapitalize || nothing}
-                      autocorrect=${this.autoCorrect || nothing}
+                      autocorrect=${this.autocorrectHint.text || nothing}
                       .value=${live(variable.value)}
                       ?disabled=${this.disabled}
                       @input=${(event: Event) =>

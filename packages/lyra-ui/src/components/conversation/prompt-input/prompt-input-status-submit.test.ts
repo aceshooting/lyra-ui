@@ -675,7 +675,7 @@ it('moves focus to the queue base instead of body when switching readonly while 
   await focusByKeyboard(textarea);
   expect(deepActiveElementIn(document) === textarea).to.equal(true);
 
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   await queue.updateComplete;
 
@@ -728,7 +728,7 @@ it('keeps the composed source picker inspectable and accessible while readonly',
   await expect(el).to.be.accessible();
 });
 
-it('keeps focus inside the prompt when readOnly hides the focused queue action', async () => {
+it('keeps focus inside the prompt when readonly hides the focused queue action', async () => {
   const el = await fixture<LyraPromptInput>(html`
     <lr-prompt-input .queue=${[{ id: 'one', value: 'First' }, { id: 'two', value: 'Second' }]}></lr-prompt-input>
   `);
@@ -738,7 +738,7 @@ it('keeps focus inside the prompt when readOnly hides the focused queue action',
   await focusByKeyboard(send);
   expect(queue.shadowRoot!.activeElement === send).to.equal(true);
 
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   await queue.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -747,7 +747,7 @@ it('keeps focus inside the prompt when readOnly hides the focused queue action',
 });
 
 for (const part of ['retry-button', 'remove-button'] as const) {
-  it(`moves focus to the editor when readOnly takes away the focused attachment ${part}`, async () => {
+  it(`moves focus to the editor when readonly takes away the focused attachment ${part}`, async () => {
     const el = await fixture<LyraPromptInput>(html`
       <lr-prompt-input .attachments=${[{ attachmentId: 'a', name: 'notes.txt', status: 'error' }]}></lr-prompt-input>
     `);
@@ -757,7 +757,7 @@ for (const part of ['retry-button', 'remove-button'] as const) {
     await focusByKeyboard(button);
     expect(chip.shadowRoot!.activeElement === button).to.equal(true);
 
-    el.readOnly = true;
+    el.readonly = true;
     await el.updateComplete;
     await chip.updateComplete;
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -765,7 +765,7 @@ for (const part of ['retry-button', 'remove-button'] as const) {
   });
 }
 
-it('leaves focus alone when it is outside the prompt while readOnly changes', async () => {
+it('leaves focus alone when it is outside the prompt while readonly changes', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
     <div><button type="button">Outside</button>
       <lr-prompt-input .attachments=${[{ attachmentId: 'a', name: 'notes.txt', status: 'error' }]}></lr-prompt-input></div>
@@ -773,7 +773,7 @@ it('leaves focus alone when it is outside the prompt while readOnly changes', as
   const outside = wrapper.querySelector('button')!;
   const el = wrapper.querySelector<LyraPromptInput>('lr-prompt-input')!;
   await focusByKeyboard(outside);
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(document.activeElement === outside).to.equal(true);

@@ -32,6 +32,8 @@ import {
   renderRegionHighlightLayer,
   sameRegionRect,
 } from '../region-highlight-layer.js';
+import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
+import { DRAWING_EXTENSIONS, DRAWING_MIME_TYPES } from './svg-viewer-formats.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
@@ -85,6 +87,13 @@ class LyraSvgViewerBase extends LyraElement<LyraSvgViewerEventMap> {}
  * Fetches and safely renders an inline SVG document. Author styles, SVG animation elements, and
  * external resource/paint-server references are removed before insertion; local fragment paint
  * servers and embedded raster data remain available without secondary network requests.
+ *
+ * Also draws Windows metafiles (`.emf`, `.wmf`) and Visio drawings (`.vsdx`, `.vsdm`) with built-in
+ * readers that load only for those formats and need no sanitizer peer. They show shapes, colours and
+ * text, and the bitmaps of metafiles; metafile gradients and clipping, EMF+ records other than the
+ * bitmaps of a file without plain records, and Visio pictures, theme colours,
+ * arrowheads and effects are left out. Visio pages are stacked in one image. A metafile with nothing but unsupported
+ * drawing records fails instead of showing a blank image.
  *
  * Adopts `DocumentAnchorTarget`: a `region` anchor addresses one `highlights` entry by reference
  * or structural equality of its `rect` (and optional `page`) -- `scrollToAnchor()`/a declarative
@@ -162,7 +171,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, viewerLoadingStyles, srOnly];
 
-  /** URL to fetch and render as sanitized inline SVG. */
+  /** URL of the SVG document, Windows metafile or Visio drawing to fetch and render inline. */
   @property() src = '';
 
   /** Accessible name for the rendered SVG surface. The surface is an image while passive and a
@@ -265,6 +274,13 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
+    // Drawings in other formats become DOM nodes directly, so a hinted one is read without the peer.
+    let buffer: ArrayBuffer | undefined;
+    if (hasFormatHint(response, this.src, this.name, DRAWING_EXTENSIONS, DRAWING_MIME_TYPES)) {
+      buffer = await this.transport.readArrayBuffer(response);
+      if (this.superseded(token)) return;
+      if (await this.showDrawing(buffer, token)) return;
+    }
     const sanitizer = await loadDompurify();
     if (this.superseded(token)) return;
     if (!sanitizer) {
@@ -273,12 +289,38 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
         (localize) => localize('documentViewerMissingSanitizer'),
       );
     }
-    const raw = await this.transport.readText(response);
-    if (this.superseded(token)) return;
-    const markup = sanitizeInlineSvg(sanitizer, raw, this.ownerDocument);
+    if (!buffer) {
+      buffer = await this.transport.readArrayBuffer(response);
+      if (this.superseded(token)) return;
+      if (await this.showDrawing(buffer, token)) return;
+    }
+    const markup = sanitizeInlineSvg(sanitizer, new TextDecoder().decode(buffer), this.ownerDocument);
     if (!this.superseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
+  }
+
+  /** Shows a metafile or Visio drawing; `false` when the bytes are neither. */
+  private async showDrawing(buffer: ArrayBuffer, token: ViewerSourceToken): Promise<boolean> {
+    const bytes = new Uint8Array(buffer);
+    const { ownerDocument } = this;
+    const kind = metafileKind(bytes);
+    let drawing: SVGSVGElement;
+    if (kind === 'emf') {
+      const { parseEmf } = await import('../../../internal/metafile/emf-parser.js');
+      if (this.superseded(token)) return true;
+      drawing = parseEmf(bytes, ownerDocument);
+    } else if (kind === 'wmf') {
+      const { parseWmf } = await import('../../../internal/metafile/wmf-parser.js');
+      if (this.superseded(token)) return true;
+      drawing = parseWmf(bytes, ownerDocument);
+    } else if (hasZipMagic(bytes)) {
+      const { parseVsdx } = await import('./vsdx-parser.js');
+      if (this.superseded(token)) return true;
+      drawing = await parseVsdx(buffer, ownerDocument, token.signal);
+    } else return false;
+    if (!this.superseded(token)) this.fetchState = { kind: 'loaded', markup: [drawing] };
+    return true;
   }
 
   private renderBody(regionHighlights: ResolvedRegionHighlight[]): TemplateResult {

@@ -31,8 +31,10 @@ for (const tag of ['lr-input', 'lr-number-input', 'lr-native-time-input', 'lr-ti
 
 for (const tag of ['lr-input', 'lr-number-input', 'lr-native-time-input']) {
   const time = tag === 'lr-native-time-input';
+  // Only `lr-input` takes a type; the two others have a fixed one.
+  const type = tag === 'lr-input' ? ' type="number"' : '';
   it(`${tag} steps with pending step/min/max/value properties and remains event-silent`, async () => {
-    const form = await fixture<HTMLFormElement>(`<form><${tag} name="value" type="${time ? 'time' : 'number'}" value="${time ? '09:06' : '6'}"></${tag}></form>`);
+    const form = await fixture<HTMLFormElement>(`<form><${tag} name="value"${type} value="${time ? '09:06' : '6'}"></${tag}></form>`);
     const el = form.firstElementChild as LyraInput;
     await el.updateComplete;
     const native = document.createElement('input');
@@ -70,7 +72,7 @@ for (const tag of ['lr-input', 'lr-number-input', 'lr-native-time-input']) {
     const unmounted = document.createElement(tag) as LyraInput;
     expect(() => unmounted.stepUp()).not.to.throw();
     expect(unmounted.shadowRoot?.querySelector('input') === null || unmounted.shadowRoot === null).to.equal(true);
-    const el = await fixture<LyraInput>(`<${tag} type="${time ? 'time' : 'number'}" value="${time ? '09:06' : '6'}"></${tag}>`);
+    const el = await fixture<LyraInput>(`<${tag}${type} value="${time ? '09:06' : '6'}"></${tag}>`);
     const original = el.value;
     el.readonly = true;
     el.stepUp();

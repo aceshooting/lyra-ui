@@ -57,6 +57,7 @@ import type { GraphBuiltin3dEngine } from './graph-builtin-3d-engine.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
+import { makeScrollRegionFocusable, type ScrollRegionHandle } from '../../../internal/scroll-region.js';
 import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 
 function isNodeRendererError(error: unknown): error is Error & {
@@ -187,6 +188,8 @@ export class GraphSpatialController {
   private gesture?: { readonly id: number; readonly startX: number; readonly startY: number; x: number; y: number; moved: boolean; readonly pan: boolean };
   #lastKeyActivation?: { readonly id: string; readonly time: number };
   readonly #instructionsId = nextId('graph-spatial-instructions');
+  /** Text groups around the surface, each a keyboard scroll stop only while it overflows. */
+  readonly #noteRegions = new Map<HTMLElement, ScrollRegionHandle>();
 
   constructor(private readonly host: GraphSpatialHost, private readonly options: GraphSpatialOptions) {
     this.adapter = new GraphEngineAdapter(options.engineServices);
@@ -875,6 +878,7 @@ export class GraphSpatialController {
         else this.visible = surface.clientWidth > 0 && surface.clientHeight > 0;
       }
     }
+    this.#syncNoteRegions();
     this.#ensureEngine();
     if (this.canvas && this.context && !this.builtin && this.selection.renderer !== 'webgl') {
       if (this.#builtinCtor) this.builtin = new this.#builtinCtor(this.canvas, this.context);
@@ -887,7 +891,20 @@ export class GraphSpatialController {
     }
   }
 
+  #syncNoteRegions(): void {
+    const live = new Set(this.host.renderRoot.querySelectorAll<HTMLElement>('.spatial-scene > .spatial-notes'));
+    for (const [notes, region] of this.#noteRegions) if (!live.has(notes)) { region(); this.#noteRegions.delete(notes); }
+    for (const notes of live) {
+      const region = this.#noteRegions.get(notes);
+      if (region) { region.refresh(); continue; }
+      // Named by its visible text, so only the tab stop is added; no landmark per text group.
+      this.#noteRegions.set(notes, makeScrollRegionFocusable(notes, undefined, { role: false }));
+    }
+  }
+
   disconnect(): void {
+    for (const region of this.#noteRegions.values()) region();
+    this.#noteRegions.clear();
     // A focused surface removed from the document gets no focusout, so its focus-scoped
     // non-passive wheel listener is released here.
     this.canvas?.removeEventListener('wheel', this.wheel);
@@ -1252,17 +1269,20 @@ export class GraphSpatialController {
     const canvasName = this.host.hasAttribute('aria-label')
       ? messages['view3d']
       : this.host.label ?? this.host.accessibleLabel ?? messages['view3d'];
-    return html`<div part="base" class="spatial-base">
+    const instructions = list ? nothing : html`<p part="spatial-instructions" id=${this.#instructionsId}>${messages['instructions']}</p>`;
+    const engineSurface = this.selection.renderer === 'webgl';
+    return html`<div part="base" class=${list ? 'spatial-base' : 'spatial-base spatial-scene'}>
       <div part="spatial-toolbar" role="group" aria-label=${messages['controls']}>
         <button type="button" part="spatial-control" data-spatial-action="3d" aria-pressed=${String(!list)} @click=${() => this.#changeView('3d')}>${messages['view3d']}</button>
         <button type="button" part="spatial-control" data-spatial-action="list" aria-pressed=${String(list)} @click=${() => this.#changeView('list')}>${messages['viewList']}</button>
         ${!list ? html`${button('fit', messages['fit']!, () => this.fit())}${button('left', messages['left']!, () => this.orbit(-ORBIT_STEP, 0))}${button('right', messages['right']!, () => this.orbit(ORBIT_STEP, 0))}${button('up', messages['up']!, () => this.orbit(0, ORBIT_STEP))}${button('down', messages['down']!, () => this.orbit(0, -ORBIT_STEP))}${button('zoom-in', messages['zoomIn']!, () => this.zoom(1.2))}${button('zoom-out', messages['zoomOut']!, () => this.zoom(1 / 1.2))}` : nothing}
       </div>
-      ${this.#meshFailed ? html`<p part="custom-node-notice">${messages['customError']}</p>` : customUnavailable ? html`<p part="custom-node-notice">${messages['customUnavailable']}</p>` : nothing}
+      <div class="spatial-notes">${this.#meshFailed ? html`<p part="custom-node-notice">${messages['customError']}</p>` : customUnavailable ? html`<p part="custom-node-notice">${messages['customUnavailable']}</p>` : nothing}
       ${glowUnavailable ? html`<p part="glow-notice">${messages['glowUnavailable']}</p>` : nothing}
       ${this.#contextFailed ? html`<p part="error">${messages['unavailable']}</p>` : nothing}
       ${this.fallback ? html`<p part="engine-notice">${this.options.engineMessage?.(engine3dFallbackNotice(this.fallback).reason)} ${this.options.engineMessage?.(engine3dFallbackNotice(this.fallback).showing)}</p>` : nothing}
       ${this.#enginePending ? html`<p part="loading">${this.options.engineMessage?.('engine3dLoading')}</p>` : nothing}
+      ${engineSurface ? nothing : instructions}</div>
       ${this.host.view === '3d' && this.preference === 'webgl' ? html`<div data-webgl-host part="spatial-canvas" class="webgl-surface" ?hidden=${this.selection.renderer !== 'webgl'} tabindex="0" role="application" aria-roledescription=${messages['view3d']}
         aria-label=${canvasName} aria-describedby=${this.#instructionsId} @keydown=${this.#keyDown} @focusin=${this.#armWheel} @focusout=${this.#disarmWheel} @pointermove=${this.#enginePointerMove}
         @pointerdown=${this.#enginePointerDown}><canvas data-graph-labels aria-hidden="true"></canvas></div>` : nothing}
@@ -1285,14 +1305,14 @@ export class GraphSpatialController {
           <button type="button" part="spatial-control" data-spatial-action="previous" ?disabled=${this.page === 0} @click=${() => this.#changePage(-1)}>${messages['previous']}</button>
           <button type="button" part="spatial-control" data-spatial-action="next" ?disabled=${(this.page + 1) * PAGE_SIZE >= this.itemCount} @click=${() => this.#changePage(1)}>${messages['next']}</button>
         </div>
-      </div>` : html`<p part="spatial-instructions" id=${this.#instructionsId}>${messages['instructions']}</p>
-        ${this.selection.renderer !== 'webgl' ? html`<canvas part="spatial-canvas" tabindex="0" role="application" aria-roledescription=${messages['view3d']} aria-label=${canvasName}
+      </div>` : html`${!engineSurface ? html`<canvas part="spatial-canvas" tabindex="0" role="application" aria-roledescription=${messages['view3d']} aria-label=${canvasName}
           aria-describedby=${this.#instructionsId} @pointerdown=${this.#pointerDown} @pointermove=${this.#pointerMove} @pointerup=${this.#pointerUp}
           @pointercancel=${this.#pointerCancel} @lostpointercapture=${this.#pointerCancel} @pointerleave=${() => { if (!this.gesture) { this.#cancelHover(); this.#setHover(undefined); } }}
           @focusin=${this.#armWheel} @focusout=${this.#disarmWheel} @keydown=${this.#keyDown} @dblclick=${(event: MouseEvent) => { const hit = this.hit(event.clientX, event.clientY); if (hit?.kind === 'node') this.options.expand(hit.id); }}
-        ></canvas>` : nothing}
-        ${!(this.#columnScene?.data.nodeCount ?? this.world.length) ? html`<p part="empty">${messages['noData']}</p>` : nothing}`}
-      ${limitNotices}
+        ></canvas>` : nothing}`}
+      <div class="spatial-notes">${engineSurface ? instructions : nothing}
+        ${!list && !(this.#columnScene?.data.nodeCount ?? this.world.length) ? html`<p part="empty">${messages['noData']}</p>` : nothing}
+        ${limitNotices}</div>
     </div>`;
   }
 }

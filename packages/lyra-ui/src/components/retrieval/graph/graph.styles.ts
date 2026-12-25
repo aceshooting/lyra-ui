@@ -114,6 +114,46 @@ export const styles = css`
     gap: var(--lr-space-s);
     padding: var(--lr-space-s);
   }
+  .spatial-notes {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+  .spatial-notes > * { flex: none; }
+  /* In 3D the drawing keeps at least half the block size, whatever the length of the labels and
+     notices: the toolbar has a ceiling and the text groups give up the rest, and both scroll. The
+     intrinsic size stands in for the content of a host without a set size. */
+  .spatial-scene {
+    container-type: size;
+    contain-intrinsic-inline-size: var(--lr-size-20rem);
+    contain-intrinsic-block-size: var(--lr-size-24rem);
+  }
+  .spatial-scene > [part="spatial-toolbar"] {
+    flex: none;
+    box-sizing: border-box;
+    /* Never less than one row of controls with its padding and scrollbar, unless that alone would
+       reach into the drawing's half. */
+    max-block-size: min(50cqb, max(calc(var(--lr-icon-button-size) + var(--lr-space-s) * 2 + var(--lr-space-m)), 35cqb));
+    overflow: auto;
+    scroll-padding: var(--lr-space-s);
+  }
+  .spatial-scene > .spatial-notes {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+  }
+  .spatial-scene > .spatial-notes:focus-visible {
+    ${focusRingInset}
+  }
+  .spatial-scene > [part="spatial-canvas"] { min-block-size: 50cqb; }
+  /* A short host: one scrolling row of controls instead of several wrapped ones. */
+  @container (block-size < 20rem) {
+    .spatial-scene > [part="spatial-toolbar"] { flex-wrap: nowrap; }
+    .spatial-scene > [part="spatial-toolbar"] > [part="spatial-control"] {
+      flex: none;
+      max-inline-size: 100%;
+    }
+  }
   [part="spatial-control"],
   [part="spatial-list-item"] {
     --_lr-spatial-fill: var(--lr-color-neutral-fill-quiet);

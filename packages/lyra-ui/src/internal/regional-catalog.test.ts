@@ -96,6 +96,8 @@ const regionalOverrideKeys = [
   'videoExitPictureInPicture',
   'widgetExpandToFullscreen',
   'widgetExpandToFullscreenWithLabel',
+  'xlsxEditorErrorTooLarge',
+  'xlsxEditorUnsafeFormula',
   'zoomIn',
 ];
 

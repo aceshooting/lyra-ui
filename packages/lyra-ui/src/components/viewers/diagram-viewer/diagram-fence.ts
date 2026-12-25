@@ -9,7 +9,7 @@ export type {
 } from '../../../internal/markdown-render-types.js';
 export type { LyraDiagramFormat } from './diagram-renderer.js';
 
-/** Options for `createDiagramFenceRenderer()`; each one sets the matching `<lr-diagram-viewer>` property. */
+/** Options for `createDiagramFenceRenderer()`; each one configures the `<lr-diagram-viewer>` it creates. */
 export interface DiagramFenceOptions {
   /** Diagram format. Unset detects it from the source. */
   readonly format?: LyraDiagramFormat | undefined;
@@ -54,7 +54,7 @@ export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): M
     viewer.code = source;
     viewer.format = format;
     if (options.label !== undefined) viewer.label = options.label;
-    viewer.showToolbar = options.showToolbar ?? true;
+    viewer.withoutToolbar = !(options.showToolbar ?? true);
     // The viewer's own lifecycle events must not read as the surrounding document's.
     for (const type of ['lr-load', 'lr-zoom-change']) viewer.addEventListener(type, (event) => event.stopPropagation());
     viewer.addEventListener('lr-render-error', (event) => {

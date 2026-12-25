@@ -1,3 +1,4 @@
+import { CRC32_TABLE } from '../shared/crc32.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 export interface DocxImageMetadata {
@@ -160,11 +161,6 @@ function inspectImage(bytes: Uint8Array, trailing: boolean): Readonly<DocxImageM
   }
   return { pixels: width * height, pixelWidth: width, pixelHeight: height, mimeType: `image/${format}`, hasJpegApp1 };
 }
-
-export const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
-  return value >>> 0;
-});
 
 /** Check PNG framing and checksums without inflating or copying image data. */
 function inspectPng(bytes: Uint8Array, view: DataView, trailing: boolean): void {

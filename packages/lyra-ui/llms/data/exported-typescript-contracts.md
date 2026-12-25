@@ -355,6 +355,7 @@ These named interfaces and helper signatures are available to typed integrations
 - **`components-data-document-library-document-library-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/data/document-library/document-library.class.js`.
   `DocumentLibraryFilterChangeDetail {
+    readonly query: string;
     readonly searchTerm: string;
     readonly tags: readonly string[];
     readonly matchCount: number;

@@ -11,8 +11,10 @@ import { chevronIcon } from '../../../internal/icons.js';
 import {
   blankNumberConverter, literalSetConverter, presenceTrueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
-import { LyraInput } from './input.class.js';
-import type { LyraInputEventMap } from './input-shared.js';
+import { LyraInputShared, createInputValidators, type LyraInputEventMap } from './input-shared.js';
+import { keypadOverrides } from './input.styles.js';
+import { keypadStyles } from '../../../internal/keypad.styles.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from '../../../internal/keypad.js';
@@ -26,7 +28,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_numberInputDecrease, LYRA_DEFAULT_numberInputIncrease, LYRA_DEFAULT_periodPickerApply, LYRA_DEFAULT_timeInputEmptySegment } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_kbdBackspaceWord, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Number-input events, including the native cancelable edit veto exposed by its mapped API. */
@@ -40,8 +42,9 @@ export type LyraNumberInputDecimalSeparator = 'locale' | 'any';
 const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>(['locale', 'any'], 'locale');
 
 /**
- * `<lr-number-input>` — a numeric field with the complete `lr-input` form, validation, and native
- * editing contract, plus its own increment/decrement stepper pair.
+ * `<lr-number-input>` — a numeric field with the `lr-input` form, validation, and native editing
+ * contract, plus its own increment/decrement stepper pair. It shares that implementation without
+ * extending `LyraInput`: its `type` is fixed to `number`, and it has no password reveal members.
  *
  * The steppers replace the browser's built-in spin buttons rather than sitting beside them:
  * `withoutSpinButtons` therefore defaults to `true` here (it defaults to `false` on `<lr-input>`),
@@ -104,13 +107,15 @@ const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>([
  * @status stable
  * @since 4.0.0
  */
-export class LyraNumberInput extends LyraInput {
+export class LyraNumberInput extends LyraInputShared {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
     kbdBackspaceWord: LYRA_DEFAULT_kbdBackspaceWord,
     numberInputDecrease: LYRA_DEFAULT_numberInputDecrease,
     numberInputIncrease: LYRA_DEFAULT_numberInputIncrease,
@@ -120,11 +125,19 @@ export class LyraNumberInput extends LyraInput {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  /** Public WA-compatible catalog, inherited without narrowing its accepted base-input type. */
-  static override get validators(): LyraFormValidator<LyraInput>[] {
-    return super.validators;
+  /** Intrinsic validator catalog for the numeric control. */
+  static get validators(): LyraFormValidator<LyraNumberInput>[] {
+    return createInputValidators<LyraNumberInput>();
   }
-  static override styles = [...LyraInput.styles, numberInputStyles];
+  static override styles = [...LyraInputShared.styles, numberInputStyles];
+
+  /** The native type, always `number`. Assigning another value is ignored. */
+  override get type(): 'number' {
+    return 'number';
+  }
+  override set type(next: 'number') {
+    this.ignoreTypeWrite(next);
+  }
 
   protected override get inputWrapperParts(): string {
     return `${super.inputWrapperParts} number-input`;
@@ -164,7 +177,7 @@ export class LyraNumberInput extends LyraInput {
   }
 
   /** Displays an on-screen keypad for this field and localizes the numeric editing surface. */
-  @property({ type: Boolean, reflect: true }) override keypad = false;
+  @property({ type: Boolean, reflect: true }) keypad = false;
   /** Maximum fractional digits in keypad entries, from 0 (integers) to 150. */
   @property({ attribute: 'fraction-digits', converter: blankNumberConverter(2) }) fractionDigits = 2;
   /** Maximum total digits in keypad entries, excluding the sign and separator, from 1 to 150. */
@@ -191,6 +204,13 @@ export class LyraNumberInput extends LyraInput {
   @property({ attribute: 'without-spin-buttons', converter: presenceTrueDefaultBooleanConverter, reflect: true })
   override withoutSpinButtons = true;
 
+  /** Shoelace alias for {@link withoutSpinButtons}. */
+  @property({ type: Boolean, attribute: 'no-spin-buttons' }) noSpinButtons = false;
+
+  protected override get hidesSpinButtons(): boolean {
+    return this.withoutSpinButtons || this.noSpinButtons;
+  }
+
   // Text typed in localized mode, kept as entered until the edit is committed; `null` shows the
   // formatted `value`. `pendingTextEdit` carries a parse from `valueFromNativeText()` into the
   // `value` write that immediately follows it, so only that write keeps the typed text.
@@ -205,7 +225,6 @@ export class LyraNumberInput extends LyraInput {
 
   constructor() {
     super();
-    this.type = 'number';
     this.addEventListener('focusin', this.onFocusWithin);
     this.addEventListener('focusout', this.onBlurWithin);
     this.addEventListener('change', this.commitDraft);
@@ -320,7 +339,12 @@ export class LyraNumberInput extends LyraInput {
     if (changed.has('localized') || changed.has('keypad') || changed.has('decimalSeparator')) this.updateValidity();
     if (changed.has('keypad')) this.keypadAnnouncements.setExclusiveChannel(this.keypad ? 'polite' : undefined);
     if (!this.keypad || this.effectiveDisabled || this.readonly) this.keypadSession = undefined;
+    this.ensureKeypadStyles();
     this.syncSpinbuttonSemantics();
+  }
+
+  private ensureKeypadStyles(): void {
+    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, `${keypadStyles.cssText}\n${keypadOverrides.cssText}`);
   }
 
   /** A text field loses the implicit spinbutton role of `type="number"`; restore it, and its
@@ -345,12 +369,6 @@ export class LyraNumberInput extends LyraInput {
       if (value === null) native.removeAttribute(name);
       else if (native.getAttribute(name) !== value) native.setAttribute(name, value);
     }
-  }
-
-  override connectedCallback(): void {
-    // Restored first: the base connection recomputes validity, which depends on the type.
-    this.type = 'number';
-    super.connectedCallback();
   }
 
   private onFocusWithin = (): void => {
@@ -401,6 +419,7 @@ export class LyraNumberInput extends LyraInput {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.ensureKeypadStyles();
     this.localizedProbe = undefined;
     this.keypadAnnouncements.adopted();
   }
@@ -482,7 +501,7 @@ export class LyraNumberInput extends LyraInput {
   }
 
   /** @internal The numeric-entry pad: localized digits and separator, backspace, Cancel and Apply. */
-  protected override renderKeypad(): TemplateResult {
+  private renderKeypad(): TemplateResult {
     const blocked = this.effectiveDisabled || this.readonly;
     const fractional = finiteInteger(this.fractionDigits, 2, 0, 150) > 0;
     const keys = [...KEYPAD_DIGIT_ROWS, '0', ...(fractional ? ['.'] : [])].map(key => ({ key, text: this.keypadText(key) }));
@@ -497,6 +516,10 @@ export class LyraNumberInput extends LyraInput {
       disabled: blocked,
       onKey: this.onKeypadKey,
     });
+  }
+
+  protected override renderAfterControl(): unknown {
+    return this.keypad ? this.renderKeypad() : nothing;
   }
 
   private onKeypadKey = (key: string): void => {

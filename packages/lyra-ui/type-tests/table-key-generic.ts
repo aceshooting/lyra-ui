@@ -37,12 +37,13 @@ declare const numberKeyedTable: LyraTable<Row, number>;
 const rowKeyReturn: number = numberKeyedTable.rowKey!({ id: 1, name: 'Alpha' });
 void rowKeyReturn;
 
-const selected: ReadonlySet<number> = numberKeyedTable.selectedRowKeys;
-const expanded: ReadonlySet<number> = numberKeyedTable.expandedRowKeys;
+const selected: readonly number[] = numberKeyedTable.selectedRowKeys;
+const expanded: readonly number[] = numberKeyedTable.expandedRowKeys;
 void selected;
 void expanded;
 numberKeyedTable.selectedRowKeys = new Set([1, 2]);
-numberKeyedTable.expandedRowKeys = new Set([1]);
+numberKeyedTable.expandedRowKeys = [1];
+numberKeyedTable.selectedRowKeys = new Map([[1, 'a']]).keys();
 
 // @ts-expect-error a table parameterized with `number` never accepts a string key
 numberKeyedTable.selectedRowKeys = new Set(['a']);
@@ -62,11 +63,12 @@ void requestRowKey;
 declare const selectionDetail: LyraTableEventMap<Row, number>['lr-selection-change'];
 const selectionKeys: readonly number[] = selectionDetail.detail.selectedRowKeys;
 void selectionKeys;
+numberKeyedTable.selectedRowKeys = selectionDetail.detail.selectedRowKeys;
 
 // --- an unparameterized table keeps the pre-existing `string | number` union unchanged -----------
 declare const untypedTable: LyraTable<Row>;
 
-const untypedSelected: ReadonlySet<string | number> = untypedTable.selectedRowKeys;
+const untypedSelected: readonly (string | number)[] = untypedTable.selectedRowKeys;
 void untypedSelected;
 untypedTable.selectedRowKeys = new Set(['a', 1]);
 
@@ -78,7 +80,7 @@ void untypedRowKey;
 // every shipped `.rowKey`/event-detail read compiles exactly as it did before this parameter
 // existed.
 declare const fromTagMap: HTMLElementTagNameMap['lr-table'];
-const fromTagMapKeys: ReadonlySet<string | number> = fromTagMap.selectedRowKeys;
+const fromTagMapKeys: readonly (string | number)[] = fromTagMap.selectedRowKeys;
 void fromTagMapKeys;
 
 // --- `lr-page-change` carries the same required `{ page, pageSize, offset }` as

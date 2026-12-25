@@ -1,10 +1,12 @@
 {
   "name": "@aceshooting/lyra-docs",
   "version": "0.11.0",
-  "description": "Experimental native Lyra DOCX editor with lazy document engine loading",
+  "description": "Experimental native Lyra DOCX and XLSX editors",
   "keywords": [
     "docx",
+    "xlsx",
     "document-editor",
+    "spreadsheet-editor",
     "web-components",
     "lit"
   ],
@@ -33,7 +35,9 @@
   "sideEffects": [
     "./dist/docx/editor.js",
     "./src/docx/editor.ts",
-    "./dist/docx/editor.css"
+    "./dist/docx/editor.css",
+    "./dist/xlsx/editor.js",
+    "./src/xlsx/editor.ts"
   ],
   "types": "./dist/index.d.ts",
   "customElements": "custom-elements.json",
@@ -47,6 +51,10 @@
       "types": "./dist/docx/index.d.ts",
       "default": "./dist/docx/index.js"
     },
+    "./xlsx": {
+      "types": "./dist/xlsx/index.d.ts",
+      "default": "./dist/xlsx/index.js"
+    },
     "./package.json": "./package.json",
     "./docx/editor": {
       "types": "./dist/docx/editor.d.ts",
@@ -56,10 +64,19 @@
       "types": "./dist/docx/docx-editor.class.d.ts",
       "default": "./dist/docx/docx-editor.class.js"
     },
-    "./docx/editor.css": "./dist/docx/editor.css"
+    "./docx/editor.css": "./dist/docx/editor.css",
+    "./xlsx/editor": {
+      "types": "./dist/xlsx/editor.d.ts",
+      "default": "./dist/xlsx/editor.js"
+    },
+    "./xlsx/editor.class": {
+      "types": "./dist/xlsx/xlsx-editor.class.d.ts",
+      "default": "./dist/xlsx/xlsx-editor.class.js"
+    }
   },
   "files": [
     "dist",
+    "docs",
     "custom-elements.json",
     "CHANGELOG.md",
     "README.md",
@@ -77,8 +94,9 @@
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "tsc --noEmit -p tsconfig.test.json && oxlint -c ../../.oxlintrc.json --type-aware --deny-warnings src && node scripts/check-package.mjs",
-    "test": "pnpm build && tsc --noEmit -p tsconfig.exports.json && tsc -p tsconfig.test.json && node --disable-warning=ExperimentalWarning --test --test-concurrency=2 .test-output/src/docx/*.test.js scripts/package.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs scripts/node-coverage.test.mjs scripts/performance.test.mjs scripts/memory-browser.test.mjs scripts/source-preparation.test.mjs scripts/static-files.test.mjs scripts/browser-output.test.mjs scripts/build-engine.test.mjs scripts/engine/source.test.mjs scripts/engine/distribution.test.mjs scripts/editor-command-lifecycle.test.mjs test/xml.test.mjs",
-    "test:browser": "node scripts/browser-test.mjs",
+    "test": "pnpm build && tsc --noEmit -p tsconfig.exports.json && tsc -p tsconfig.test.json && node --disable-warning=ExperimentalWarning --test --test-concurrency=2 .test-output/src/docx/*.test.js .test-output/src/shared/*.test.js .test-output/src/xlsx/*.test.js scripts/package.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs scripts/node-coverage.test.mjs scripts/performance.test.mjs scripts/memory-browser.test.mjs scripts/source-preparation.test.mjs scripts/static-files.test.mjs scripts/browser-output.test.mjs scripts/build-engine.test.mjs scripts/engine/source.test.mjs scripts/engine/distribution.test.mjs scripts/editor-command-lifecycle.test.mjs test/xml.test.mjs",
+    "test:browser": "node scripts/browser-test.mjs && node scripts/xlsx-browser.mjs",
+    "test:browser:xlsx": "node scripts/xlsx-browser.mjs",
     "test:engine-source": "node scripts/engine-regressions.mjs",
     "test:performance": "node scripts/performance-browser.mjs",
     "test:memory": "node scripts/memory-browser.mjs",

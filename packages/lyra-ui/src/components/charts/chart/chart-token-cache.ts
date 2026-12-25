@@ -37,6 +37,8 @@ export class ChartTokenCache {
   readonly #drawColorVariables = new Set<string>();
   readonly #drawCacheKeys = new Set<string>();
   generation = 0;
+  /** The context and live style of the running draw, which reads them several times. */
+  #draw?: { computed?: CSSStyleDeclaration };
 
   constructor(private readonly scope: HTMLElement) {}
 
@@ -123,6 +125,7 @@ export class ChartTokenCache {
 
 
   clear(): void {
+    this.#draw = undefined;
     this.values.clear();
     this.generation += 1;
   }
@@ -135,12 +138,16 @@ export class ChartTokenCache {
 
   /** Starts dependency collection for a new canvas draw. */
   beginThemeDraw(): void {
+    const draw = (this.#draw = {});
+    // Drawing is synchronous; one that throws must not leave its context behind.
+    queueMicrotask(() => { if (this.#draw === draw) this.#draw = undefined; });
     this.#drawColorVariables.clear();
     this.#drawCacheKeys.clear();
   }
 
   /** Records only the inputs used by a successful canvas draw. */
   rememberTheme(): void {
+    this.#draw = undefined;
     this.#colorVariables = new Set(this.#drawColorVariables);
     this.#themeSnapshot = this.#themeFingerprint();
     for (const key of this.values.keys()) {
@@ -184,6 +191,7 @@ export class ChartTokenCache {
 
   /** Starts a resolution pass, dropping every entry when the context changed. */
   sync(): CSSStyleDeclaration | undefined {
+    if (this.#draw?.computed) return this.#draw.computed;
     const view = this.scope.ownerDocument?.defaultView;
     if (!view?.getComputedStyle) return undefined;
     const computed = view.getComputedStyle(this.scope);
@@ -194,6 +202,7 @@ export class ChartTokenCache {
       this.#context = context;
       this.values.clear();
     }
+    if (this.#draw) this.#draw.computed = computed;
     return computed;
   }
 

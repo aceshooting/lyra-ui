@@ -32,12 +32,14 @@ assert.equal(manifest.private, undefined, 'The Docs package must be publishable'
 assert.equal(manifest.type, 'module');
 assert.equal(manifest.engines.node, '>=22');
 assert.equal(manifest.packageManager, JSON.parse(read('package.json')).packageManager);
-// The side-effect set is derived from the exports map; the source twin of the registration entry
-// stays so workspace source resolution (tests, Storybook) is not tree-shaken away.
-const editorEntry = manifest.exports['./docx/editor'].default;
-const editorSourceTwin = editorEntry.replace('./dist/', './src/').replace(/\.js$/u, '.ts');
-assert(existsSync(path.join(packageRoot, editorSourceTwin)), `Missing ${editorSourceTwin}`);
-assert.deepEqual(manifest.sideEffects, [editorEntry, editorSourceTwin, manifest.exports['./docx/editor.css']]);
+// The side-effect set is derived from the exports map; the source twins of the registration entries
+// stay so workspace source resolution (tests, Storybook) is not tree-shaken away.
+const registrations = ['./docx/editor', './xlsx/editor'].map((entry) => {
+  const built = manifest.exports[entry].default, twin = built.replace('./dist/', './src/').replace(/\.js$/u, '.ts');
+  assert(existsSync(path.join(packageRoot, twin)), `Missing ${twin}`);
+  return [built, twin];
+});
+assert.deepEqual(manifest.sideEffects, [...registrations[0], manifest.exports['./docx/editor.css'], ...registrations[1]]);
 assert.deepEqual(manifest.publishConfig, { access: 'public' });
 assert.equal(manifest.repository.directory, 'packages/lyra-docs');
 assert.equal(manifest.scripts.prepack, 'pnpm --filter @aceshooting/lyra-ui build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip');
@@ -49,9 +51,12 @@ assert.deepEqual(manifest.exports, {
   './docx/editor': { types: './dist/docx/editor.d.ts', default: './dist/docx/editor.js' },
   './docx/editor.class': { types: './dist/docx/docx-editor.class.d.ts', default: './dist/docx/docx-editor.class.js' },
   './docx/editor.css': './dist/docx/editor.css',
+  './xlsx': { types: './dist/xlsx/index.d.ts', default: './dist/xlsx/index.js' },
+  './xlsx/editor': { types: './dist/xlsx/editor.d.ts', default: './dist/xlsx/editor.js' },
+  './xlsx/editor.class': { types: './dist/xlsx/xlsx-editor.class.d.ts', default: './dist/xlsx/xlsx-editor.class.js' },
   './package.json': './package.json',
 });
-assert.deepEqual(manifest.files, ['dist', 'custom-elements.json', 'CHANGELOG.md', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_LICENSES', 'NOTICE', 'scripts/engine-source.lock.json', 'scripts/engine', '!scripts/engine/*.test.mjs', 'scripts/build-engine.mjs']);
+assert.deepEqual(manifest.files, ['dist', 'docs', 'custom-elements.json', 'CHANGELOG.md', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_LICENSES', 'NOTICE', 'scripts/engine-source.lock.json', 'scripts/engine', '!scripts/engine/*.test.mjs', 'scripts/build-engine.mjs']);
 const changelog = read('packages/lyra-docs/CHANGELOG.md');
 assert.match(changelog, /^# @aceshooting\/lyra-docs\s/mu);
 assert(changelog.split(/\r?\n/u).includes(`## ${manifest.version}`), 'Changelog lacks current version');
@@ -91,25 +96,26 @@ for (const file of files(path.join(repoRoot, 'packages/lyra-ui/src'))) {
 // lyra-ui's per-file source policies; findings beyond these reviewed counts fail.
 const SOURCE_POLICY_BASELINE = new Map([
   ['src/docx/docx-editor.styles.ts [physical-css]', 9], // geometry-positioned image handles
+  ['src/xlsx/number-display.ts [intl-outside-cache]', 2], // cached per session, for use without components
 ]);
-const docxStringsSource = read('packages/lyra-docs/src/docx/strings.ts');
-const docxStringsBody = docxStringsSource.slice(docxStringsSource.indexOf('DOCX_EDITOR_STRINGS'));
-const docxStringKeys = new Set(
-  [...docxStringsBody.slice(0, docxStringsBody.indexOf('});')).matchAll(/^\s+([A-Za-z_$][\w$]*)\s*:/gmu)]
-    .map((match) => match[1]),
-);
-assert(docxStringKeys.size > 10, 'DOCX_EDITOR_STRINGS keys could not be read for the source policies');
+const stringKeys = new Set(['docx', 'xlsx'].flatMap((format) => {
+  const source = read(`packages/lyra-docs/src/${format}/strings.ts`), name = `${format.toUpperCase()}_EDITOR_STRINGS`;
+  const body = source.slice(source.indexOf(name));
+  const keys = [...body.slice(0, body.indexOf('});')).matchAll(/^\s+([A-Za-z_$][\w$]*)\s*:/gmu)].map((match) => match[1]);
+  assert(keys.length > 10, `${name} keys could not be read for the source policies`);
+  return keys;
+}));
 const sourcePolicyCounts = new Map();
 const sourcePolicyFindings = [];
-const controlTags = [];
+const controlTags = { docx: [], xlsx: [] };
 for (const file of files(path.join(packageRoot, 'src'))) {
   if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
   const source = readFileSync(file, 'utf8');
-  controlTags.push(...renderedControlTags(source));
+  controlTags[path.relative(path.join(packageRoot, 'src'), file).split(path.sep)[0]]?.push(...renderedControlTags(source));
   for (const finding of collectSourcePolicyFindings({
     file,
     source,
-    knownKeys: docxStringKeys,
+    knownKeys: stringKeys,
   })) {
     const rule = finding.match(/ \[([a-z0-9-]+)\]/u)?.[1] ?? 'unknown';
     const key = `${path.relative(packageRoot, file).split(path.sep).join('/')} [${rule}]`;
@@ -142,14 +148,25 @@ for (const file of files(path.join(packageRoot, 'src'))) {
       `Unexpected static document engine import: ${file}: ${match[1]}`);
   }
 }
-const editorEntrySource = read('packages/lyra-docs/src/docx/editor.ts');
-const registrationTags = [...editorEntrySource.matchAll(/\bimport\s*\(?'@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'/gu)]
-  .map((match) => match[1]);
-assert(controlTags.length > 0, 'Editor has no Lyra control tag inventory');
-assert.equal(new Set(controlTags).size, controlTags.length, 'Duplicate editor control tag');
-assert.equal(new Set(registrationTags).size, registrationTags.length, 'Duplicate editor control registration');
-assert.deepEqual(registrationTags.sort(), controlTags.sort(),
-  'Editor entry must register exactly its rendered Lyra controls through granular tag imports');
+for (const [format, rendered] of Object.entries(controlTags)) {
+  const registered = [...read(`packages/lyra-docs/src/${format}/editor.ts`).matchAll(/\bimport\s*\(?'@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'/gu)]
+    .map((match) => match[1]);
+  assert(rendered.length > 0, `The ${format} editor has no Lyra control tag inventory`);
+  assert.equal(new Set(rendered).size, rendered.length, `Duplicate ${format} editor control tag`);
+  assert.equal(new Set(registered).size, registered.length, `Duplicate ${format} editor control registration`);
+  assert.deepEqual(registered.sort(), rendered.sort(),
+    'Editor entry must register exactly its rendered Lyra controls through granular tag imports');
+}
+// Each format is usable on its own: neither may reach the other's modules, only the shared ones.
+for (const file of files(path.join(packageRoot, 'src'))) {
+  const source = readFileSync(file, 'utf8'), [folder] = path.relative(path.join(packageRoot, 'src'), file).split(path.sep);
+  if (folder === 'docx') assert(!source.includes('\'../xlsx/'), `Import across formats: ${file}`);
+  if (folder === 'xlsx' || folder === 'shared') {
+    assert(!source.includes('\'../docx/'), `Import across formats: ${file}`);
+    assert(!/@docx-editor\.dev\/|#lyra-docx-engine\//u.test(source), `Document engine import: ${file}`);
+  }
+  if (folder === 'shared') assert(!source.includes('\'../xlsx/'), `Shared module depends on a format: ${file}`);
+}
 // Only documented subpaths are public; implementations remain behind the export map.
 const dist = path.join(packageRoot, 'dist');
 if (!existsSync(dist)) {
@@ -197,7 +214,7 @@ if (existsSync(dist)) {
     assert(!/\.test\./u.test(file), `Test build artifact: ${file}`);
     if (file.endsWith('.wasm')) continue;
     const source = readFileSync(file, 'utf8');
-    if (/(?:index|types|create-session|docx-editor(?:\.class)?)\.d\.ts$/u.test(file)) {
+    if (/(?:index|types|create-session|(?:docx|xlsx)-editor(?:\.class)?)\.d\.ts$/u.test(file)) {
       assert(!/@docx-editor\.dev\//u.test(source), `Public engine type leaked: ${file}`);
     }
   }
@@ -207,9 +224,9 @@ if (existsSync(dist)) {
       assert(existsSync(path.join(packageRoot, target)), `Missing package export target: ${target}`);
     }
   }
-  for (const key of ['.', './docx']) {
+  for (const key of ['.', './docx', './xlsx']) {
     const publicEntry = path.join(packageRoot, manifest.exports[key].default);
-    assert(!/@docx-editor\.dev|docx-editor\.class/u.test(readFileSync(publicEntry, 'utf8')), `Eager public entry: ${key}`);
+    assert(!/@docx-editor\.dev|(?:docx|xlsx)-editor\.class/u.test(readFileSync(publicEntry, 'utf8')), `Eager public entry: ${key}`);
   }
   assert(existsSync(path.join(dist, 'docx/editor.css')));
 }

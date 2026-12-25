@@ -99,22 +99,21 @@ describe('coverage: resize/animation-frame and lifecycle defensive branches', ()
       await el.updateComplete;
       expect(captured).to.exist;
 
-      // Empty entries fall back to the bounding rect. Flush the first frame so it cannot mask the next case.
+      // Empty entries fall back to the bounding rect, which is the width already drawn.
       expect(() => captured!([], {} as ResizeObserver)).to.not.throw();
-      expect(rafCallbacks).to.have.length(1);
-      rafCallbacks[0]!(0);
+      expect(rafCallbacks).to.have.length(0);
 
       // A changed width without an owner window must not schedule a frame.
       Object.defineProperty((el as unknown as { paint: object }).paint, 'ownerWindow', { get: () => undefined, configurable: true });
       captured!([{ contentRect: { width: 999 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
-      expect(rafCallbacks).to.have.length(1);
+      expect(rafCallbacks).to.have.length(0);
       delete (el as unknown as { paint: Record<string, unknown> }).paint['ownerWindow'];
 
       captured!([{ contentRect: { width: 1234 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
-      expect(rafCallbacks).to.have.length(2);
+      expect(rafCallbacks).to.have.length(1);
       // Disconnect before the frame to exercise its stale callback guard.
       el.remove();
-      expect(() => rafCallbacks[1]!(0)).to.not.throw();
+      expect(() => rafCallbacks[0]!(0)).to.not.throw();
     } finally {
       (window as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
         OriginalResizeObserver;

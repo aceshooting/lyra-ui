@@ -22,9 +22,10 @@ mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue
 registration.
 
 **Properties:** `value: string = ''`; `status: 'idle' | 'sending' | 'streaming' = 'idle'`;
-`placeholder: string = ''`; `disabled: boolean = false` (reflected); `readOnly: boolean = false`
-(attribute `readonly`, reflected); `minLength?: number` (attribute `minlength`) and
-`maxLength?: number` (attribute `maxlength`);
+`placeholder: string = ''`; `disabled: boolean = false` (reflected); `readonly: boolean = false`
+(attribute `readonly`, reflected); `minlength?: number` (attribute `minlength`) and
+`maxlength?: number` (attribute `maxlength`); the property spellings `readOnly`, `minLength` and
+`maxLength` are deprecated aliases;
 `withoutEnterSubmit: boolean = false` (attribute `without-enter-submit`);
 `submitDisabled: boolean = false` (attribute `submit-disabled`), `withoutStop: boolean = false`
 (attribute `without-stop`), `minRows: number = 1` (attribute `min-rows`) and `maxRows: number = 8`

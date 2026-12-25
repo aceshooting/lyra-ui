@@ -56,6 +56,8 @@ it('opens a popover from its slotted trigger and wires dialog semantics', async 
   expect(trigger.getAttribute('aria-haspopup')).to.equal('dialog');
   expect(trigger.getAttribute('aria-expanded')).to.equal('true');
   expect(popup.getAttribute('role')).to.equal('dialog');
+  // A half-faded popup fails the contrast rule.
+  await waitUntil(() => getComputedStyle(popup).opacity === '1', 'faded in');
   await expect(el).to.be.accessible();
 });
 

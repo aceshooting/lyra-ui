@@ -184,7 +184,7 @@ export interface MapLibreMapCapability {
 }
 
 /** A standard peer control constructor (`NavigationControl`, `ScaleControl`). */
-export type MapLibreControlConstructor = new (options?: Record<string, unknown>) => unknown;
+type MapLibreControlConstructor = new (options?: Record<string, unknown>) => unknown;
 
 /** The MapLibre constructors Lyra consumes, structurally owned so the optional peer never leaks. */
 export interface MaplibreModule {
@@ -323,7 +323,7 @@ export function loadMaplibre(): Promise<MaplibreModule | null> {
 }
 
 /** The companion additionally provides per-map main-thread and worker readiness. */
-export interface ModularMapModule extends MaplibreModule {
+interface ModularMapModule extends MaplibreModule {
   Map: new (options: Record<string, unknown>) => MapLibreMapCapability & {
     prepareFeatures(requirements: LyraMapFeatureRequirements, options?: { signal?: AbortSignal }): Promise<void>;
   };
@@ -372,7 +372,7 @@ export function mapControlExport(source: unknown, name: string): MapLibreControl
 }
 
 /** The standard peer controls `<lr-map controls>` can add, by kind. */
-export type MapControlKind = 'navigation' | 'scale' | 'geolocate' | 'globe' | 'terrain' | 'attribution';
+type MapControlKind = 'navigation' | 'scale' | 'geolocate' | 'globe' | 'terrain' | 'attribution';
 
 function importModularControl(kind: MapControlKind): Promise<unknown> {
   return kind === 'navigation'

@@ -29,7 +29,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'A bounded sort/select-aware grid. Column inspection stops after the first 10,000 source positions; columns are capped at 10,000 source positions; rows, selected keys, and expanded keys are detached at assignment and capped by maxRows (10,000 by default, up to 100,000). Set maxRows before supplying rows, or reassign a new row collection after changing the cap. A localized `row-limit` notice appears when assigned rows exceed that cap. Malformed and whitespace-only controlled keys are omitted while valid off-page keys remain available for server pagination. Key reads expose immutable ReadonlySet facades, and consumers reassign collections after changes. Unique nonempty column and row keys are first-wins before render, counts, focus, actions, and events. A bare table projects at most 100 rows per page; sortable headers emit a cancelable lr-sort-request followed by lr-sort only when accepted. Built-in filter/loading/empty/error/more/column-toggle copy localizes only while its optional override is omitted; supplied strings, including empty strings, render verbatim. `error` reports a failed load without discarding grid context — the header, filter, and pagination chrome stay mounted, unlike the no-rows empty states; `loading` beats `error` beats every empty branch.',
+          'A bounded sort/select-aware grid. Column inspection stops after the first 10,000 source positions; columns are capped at 10,000 source positions; rows, selected keys, and expanded keys are detached at assignment and capped by maxRows (10,000 by default, up to 100,000). Set maxRows before supplying rows, or reassign a new row collection after changing the cap. A localized `row-limit` notice appears when assigned rows exceed that cap. Malformed and whitespace-only controlled keys are omitted while valid off-page keys remain available for server pagination. Key properties accept any iterable and read as frozen arrays, and consumers reassign collections after changes. Unique nonempty column and row keys are first-wins before render, counts, focus, actions, and events. A bare table projects at most 100 rows per page; sortable headers emit a cancelable lr-sort-request followed by lr-sort only when accepted. Built-in filter/loading/empty/error/more/column-toggle copy localizes only while its optional override is omitted; supplied strings, including empty strings, render verbatim. `error` reports a failed load without discarding grid context — the header, filter, and pagination chrome stay mounted, unlike the no-rows empty states; `loading` beats `error` beats every empty branch.',
       },
     },
   },
@@ -790,14 +790,14 @@ export const FooterOnlyGroups: Story = {
     docs: {
       description: {
         story:
-          '`group-headers="false"` drops the header row `groupBy` inserts before each group while keeping every other grouping behavior: a day-by-day payroll ledger shows a weekly subtotal row after each week, and the column footers still total the month after the last week. Name each group inside its subtotal row, since no header row names it. Sorting reorders days within their week.',
+          '`without-group-headers` drops the header row `groupBy` inserts before each group while keeping every other grouping behavior: a day-by-day payroll ledger shows a weekly subtotal row after each week, and the column footers still total the month after the last week. Name each group inside its subtotal row, since no header row names it. Sorting reorders days within their week.',
       },
     },
   },
   render: () =>
     html`<lr-table
       aria-label="March payroll ledger"
-      group-headers="false"
+      without-group-headers
       .columns=${ledgerColumns}
       .rows=${ledgerDays}
       .rowKey=${(day: LedgerDay) => day.id}
@@ -961,7 +961,7 @@ export const NarrowPriorityActions: Story = {
 // expandedRowKeys is consumer-owned, unlike self-managed selection/client sorting. This story
 // uses a plain module-level Set + a manual re-render to demonstrate the
 // wiring a real consumer would do with their own framework's state.
-const expandableExpandedKeys = new Set<string | number>();
+let expandableExpandedKeys: readonly (string | number)[] = [];
 
 function renderExpandableRows(): unknown {
   return html`<lr-table
@@ -974,8 +974,10 @@ function renderExpandableRows(): unknown {
     .expandedRowKeys=${expandableExpandedKeys}
     @lr-row-expand-toggle=${(e: CustomEvent<{ rowKey: string | number }>) => {
       const key = e.detail.rowKey;
-      if (expandableExpandedKeys.has(key)) expandableExpandedKeys.delete(key);
-      else expandableExpandedKeys.add(key);
+      // Bind a new array: the table ignores a collection it already has, even a changed one.
+      expandableExpandedKeys = expandableExpandedKeys.includes(key)
+        ? expandableExpandedKeys.filter((expanded) => expanded !== key)
+        : [...expandableExpandedKeys, key];
       // Re-render this story's own root -- Storybook's `render()` return
       // value isn't reactive on its own, so force one by re-invoking it via
       // the same pattern lite-chart.stories.ts's own interactive stories use.

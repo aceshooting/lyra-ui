@@ -53,7 +53,7 @@ None of the four fires for a programmatic `.checked`
 assignment, `form.reset()`, or session-state restoration. The internal control's native
 `focus` and `blur` are re-dispatched as bubbling, composed host events. `lr-invalid` (no detail) fires when a validity
 check finds the switch invalid.
-**Refusing a toggle.** `lr-switch-toggle-request` is cancelable and fires *before* `checked` moves,
+**Refusing a toggle.** `lr-change-request` is cancelable and fires *before* `checked` moves,
 on every user path (click, Space, a logical ArrowLeft/ArrowRight change, and the host `click()`
 activation it forwards). `detail: { checked: boolean, value: string }` is the state the switch
 **would** take (`value` is the current `.value`, unaffected by the toggle); `checked` itself still

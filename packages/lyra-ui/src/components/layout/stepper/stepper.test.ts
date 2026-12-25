@@ -1,4 +1,5 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-stepper.js';
 import type { LyraStepper } from '../../lr-stepper.js';
@@ -71,6 +72,7 @@ it('uses container width only for overflow when orientation does not consume all
         el.narrowOrientation = 'horizontal';
         el.orientation = 'vertical';
         await el.updateComplete;
+        await layoutPassDone();
         expect(overflowReads, 'the independent overflow controller still measures').to.be.greaterThan(0);
         expect(widthReads, 'no extra orientation allocation read').to.equal(overflowReads);
         expect(el.effectiveOrientation).to.equal(viewport ? 'horizontal' : 'vertical');

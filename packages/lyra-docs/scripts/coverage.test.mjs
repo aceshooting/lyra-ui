@@ -437,6 +437,7 @@ async function recordedRun(context, { statuses = {}, compiledTests = ['b.test.js
     calls.push({ cwd, command, args, environment, scratchExisted: existsSync(resolve(root, 'coverage/tmp')) });
     if (args.includes('tsconfig.test.json')) {
       for (const name of compiledTests) emitSync(resolve(root, '.coverage-output/src/docx', name));
+      if (compiledTests.some(name => name.endsWith('.test.js'))) emitSync(resolve(root, '.coverage-output/src/xlsx/c.test.js'));
     }
     return statuses[calls.length - 1] ?? 0;
   };
@@ -459,7 +460,7 @@ test('a coverage run clears earlier output, builds under coverage, runs both sui
   const base = { NODE_V8_COVERAGE: nodeV8, TMPDIR: scratch, TMP: scratch, TEMP: scratch };
   assert.deepEqual(await runCoverage(options), { exitCode: 0, metadata });
   assert.equal(existsSync(scratch), false, 'the scratch directory does not outlive the run');
-  assert.deepEqual(calls.map(call => call.scratchExisted), [true, true, true, true, true, true], 'every command ran with its scratch directory in place');
+  assert.deepEqual(calls.map(call => call.scratchExisted), [true, true, true, true, true, true, true], 'every command ran with its scratch directory in place');
   assert.equal(existsSync(resolve(root, 'coverage/stale.txt')), false);
   assert.equal(existsSync(resolve(root, '.coverage-output/stale.txt')), false);
   assert.equal(existsSync(nodeV8), true);
@@ -475,11 +476,11 @@ test('a coverage run clears earlier output, builds under coverage, runs both sui
 
   const unit = calls[3];
   assert.equal(unit.command, process.execPath);
-  assert.deepEqual(unit.args.slice(0, 5), ['--disable-warning=ExperimentalWarning', '--test', '--test-concurrency=2',
-    resolve(root, '.coverage-output/src/docx/a.test.js'), resolve(root, '.coverage-output/src/docx/b.test.js')]);
+  assert.deepEqual(unit.args.slice(0, 6), ['--disable-warning=ExperimentalWarning', '--test', '--test-concurrency=2',
+    resolve(root, '.coverage-output/src/docx/a.test.js'), resolve(root, '.coverage-output/src/docx/b.test.js'), resolve(root, '.coverage-output/src/xlsx/c.test.js')]);
   assert.equal(unit.args.includes(resolve(root, '.coverage-output/src/docx/helper.js')), false, 'only test files run');
   assert.deepEqual(unit.environment, base);
-  for (const suite of unit.args.slice(5)) {
+  for (const suite of unit.args.slice(6)) {
     assert.equal(existsSync(resolve(packageRoot, suite)), true, `${suite} must exist in the package`);
   }
   for (const suite of ['scripts/package.test.mjs', 'scripts/check-package.test.mjs', 'scripts/coverage.test.mjs', 'scripts/node-coverage.test.mjs', 'scripts/performance.test.mjs', 'scripts/engine/source.test.mjs', 'test/xml.test.mjs']) {
@@ -493,10 +494,13 @@ test('a coverage run clears earlier output, builds under coverage, runs both sui
     DOCX_LAYOUT_ONLY: '', DOCX_FORMATTING_ONLY: '', DOCX_INSERTION_ONLY: '', DOCX_IMAGES_ONLY: '', DOCX_DOCUMENT_TOOLS_ONLY: '',
     DOCX_TOOL_STYLES_ONLY: '', DOCX_FILE_ACTIONS_ONLY: '', DOCX_TOOLBAR_DENSITY_ONLY: '',
   });
-  const performance = calls[5];
+  const spreadsheet = calls[5];
+  assert.deepEqual([spreadsheet.command, ...spreadsheet.args], [process.execPath, 'scripts/xlsx-browser.mjs']);
+  assert.deepEqual(spreadsheet.environment, { ...base, DOCX_COVERAGE: '1', DOCX_BROWSERS: 'chromium', XLSX_ONLY: '' });
+  const performance = calls[6];
   assert.deepEqual([performance.command, ...performance.args], [process.execPath, 'scripts/performance-browser.mjs']);
   assert.deepEqual(performance.environment, base, 'the performance harness is measured, never timed under the suite');
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 7);
   assert.deepEqual(reported, [{ root, unitStatus: 0, browserStatus: 0, tooling: TOOLING }]);
   assert.deepEqual(targets, [metadata]);
   assert.deepEqual(toolingTargets, [metadata]);
@@ -515,10 +519,11 @@ test('a failing build step ends the run with its status before anything else exe
 test('failed suites still produce a diagnostic report but never reach the coverage target', async context => {
   // [statuses by command index, exit code, commands run, browser-side status reported]
   const cases = [
-    [{ 3: 2 }, 2, 6, 0],
+    [{ 3: 2 }, 2, 7, 0],
     [{ 4: 5 }, 5, 5, 5],
     [{ 3: 2, 4: 5 }, 2, 5, 5],
     [{ 5: 6 }, 6, 6, 6],
+    [{ 6: 6 }, 6, 7, 6],
     [{ 3: 2, 5: 6 }, 2, 6, 6],
   ];
   for (const [statuses, exitCode, commands, browserStatus] of cases) {

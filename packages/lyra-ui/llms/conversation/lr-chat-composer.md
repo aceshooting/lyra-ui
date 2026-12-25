@@ -72,10 +72,11 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   submission without disabling the textarea or a busy-state Stop action
 - `withoutStop: boolean = false` (reflected, attribute `without-stop`) — when set, busy states keep
   a disabled Send button instead of exposing a Stop action.
-- `readOnly: boolean = false` (attribute `readonly`, reflected) — native read-only editing state;
+- `readonly: boolean = false` (attribute `readonly`, reflected) — native read-only editing state;
   intrinsic required/length constraints are barred while set
-- `minLength?: number` (attribute `minlength`) and `maxLength?: number` (attribute `maxlength`) —
-  forwarded native text-length constraints; invalid/unset values impose no bound
+- `minlength?: number` (attribute `minlength`) and `maxlength?: number` (attribute `maxlength`) —
+  forwarded native text-length constraints; invalid/unset values impose no bound.
+  The property spellings `readOnly`, `minLength` and `maxLength` are deprecated aliases
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — names the internal textarea;
   wins over placeholder and the localized composer label. A host `aria-describedby` describes it.
 - `spellcheck: boolean = true` — forwarded to the internal `<textarea>`

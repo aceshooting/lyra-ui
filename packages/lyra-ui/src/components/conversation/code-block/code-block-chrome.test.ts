@@ -62,7 +62,7 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
 
 for (const name of ['lr-code-block', 'lr-code-block-core']) {
   it(`${name} keeps a short language legible beside a long filename`, async () => {
-    const el = await fixture<LyraCodeBlock>(`<${name} filename="application.ts" language="typescript" without-copy-button></${name}>`);
+    const el = await fixture<LyraCodeBlock>(`<${name} filename="application.ts" language="typescript" without-copy></${name}>`);
     el.style.inlineSize = '240px';
     el.filename = 'application'.repeat(30) + '.ts';
     await el.updateComplete;
@@ -154,7 +154,7 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
   it(`${name} observes reassigned header actions in the owner document`, async () => {
     const frame = await fixture<HTMLIFrameElement>('<iframe></iframe>');
     const el = document.createElement(name) as LyraCodeBlock;
-    el.withoutCopyButton = true;
+    el.withoutCopy = true;
     const doc = frame.contentDocument!;
     const view = doc.defaultView!;
     const descriptor = Object.getOwnPropertyDescriptor(view, 'MutationObserver')!;

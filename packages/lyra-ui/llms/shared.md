@@ -4021,11 +4021,12 @@ set a user can switch between.
 
 ### Smaller catalogs: `@aceshooting/lyra-translations/<locale>/<family>.js`
 
-Each locale above is also published as fourteen smaller, side-effect-only **family slices** — one per
+Each locale above is also published as fifteen smaller, side-effect-only **family slices** — one per
 component family (`agent-tools`, `charts`, `conversation`, `data`, `forms`, `layout`, `media`,
 `overlays`, `retrieval`, `utility`, `viewers`), plus `shared` for the handful of messages more than
 one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`),
-`docx-editor` for `lr-docx-editor` from `@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
+`docx-editor` for `lr-docx-editor` and `xlsx-editor` for `lr-xlsx-editor`, both from
+`@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
 from `@aceshooting/lyra-live`. Import only
 the families the application actually renders instead of the whole-locale aggregate above:
 
@@ -4861,7 +4862,7 @@ await activateStep(stepper, 'review'); // clicks the [part="step"] button for th
 ```
 
 `typeIntoControl(control, text)` replaces the entire native editor contents in an input,
-textarea, number input, native time input or date-time input. For `lr-date-time-input` pass the
+textarea, number input, native time input, recurrence input or date-time input. For `lr-date-time-input` pass the
 whole value (`"2026-03-04T13:45"`, seconds optional, or `""` to clear): the date and time editors
 are driven through their own native entry paths and the combined control emits its own events.
 A malformed date-time string throws. It dispatches a cancelable `beforeinput`, an
@@ -7149,7 +7150,7 @@ These public interfaces and helpers are grouped by capability.
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`**
-  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
+  `typeIntoControl(control: LyraInput | LyraNumberInput | LyraNativeTimeInput | LyraRecurrenceInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
   `typeIntoSearch(host: HTMLElement & { updateComplete: Promise<unknown>; renderRoot?: ParentNode; effectiveDisabled?: boolean }, text: string): Promise<void>`
   `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`

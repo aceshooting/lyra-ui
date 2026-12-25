@@ -36,7 +36,6 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import type {
   LyraToggle,
   LyraToggleAppearance,
-  LyraToggleChangeDetail,
   LyraToggleGroupLink,
 } from '../toggle/toggle.class.js';
 import { styles } from './toggle-group.styles.js';
@@ -55,7 +54,7 @@ export interface LyraToggleGroupToggleRequestDetail {
 }
 
 export interface LyraToggleGroupEventMap {
-  'lr-toggle-group-toggle-request': CustomEvent<
+  'lr-change-request': CustomEvent<
     LyraEventDetailSnapshot<LyraToggleGroupToggleRequestDetail>
   >;
   'lr-change': CustomEvent<Readonly<{ value: readonly string[]; previousValue: readonly string[]; option: LyraToggle }>>;
@@ -113,10 +112,9 @@ interface TrackedFocus {
  * rendered geometry. A toggle that upgrades after the group, or is added later, is adopted, and a
  * `value` assigned before any toggle carries one of its values is applied once one does.
  *
- * The group is the aggregate event surface, like `<lr-checkbox-group>`: it consumes each owned
- * toggle's `lr-toggle-toggle-request` and `lr-change` and republishes them as
- * `lr-toggle-group-toggle-request` and `lr-change`. Programmatic `value`, `pressed` and
- * `selection-mode` changes are silent.
+ * The group is the aggregate event surface, like `<lr-checkbox-group>`: one user activation raises
+ * one `lr-change-request` and one `lr-change`, both from the group and never from the owned toggle.
+ * Programmatic `value`, `pressed` and `selection-mode` changes are silent.
  *
  * Unavailable toggles (disabled, `hidden`, `inert`, `aria-hidden`, `aria-disabled`, or CSS-hidden,
  * on the toggle or a wrapper) are skipped by the arrow keys, never become the tab stop, and ignore
@@ -137,7 +135,7 @@ interface TrackedFocus {
  *
  * @customElement lr-toggle-group
  * @slot - `<lr-toggle>` children, directly or inside wrappers.
- * @event lr-toggle-group-toggle-request - An owned toggle is about to flip;
+ * @event lr-change-request - An owned toggle is about to flip;
  *   `detail: { value, previousValue, option }` carries the group value that *would* result, the
  *   value as it stands, and the toggle the user acted on (by identity). Cancelable:
  *   `preventDefault()` keeps every toggle unchanged and no `lr-change` follows. A listener may
@@ -160,12 +158,12 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   // toggle is acting is the point of it.
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
-    'lr-toggle-group-toggle-request',
+    'lr-change-request',
     'lr-change',
   ]);
   protected static override readonly identityEventDetailProperties = Object.freeze({
     'lr-change': Object.freeze(['option']),
-    'lr-toggle-group-toggle-request': Object.freeze(['option']),
+    'lr-change-request': Object.freeze(['option']),
   });
 
   static override styles = [LyraElement.styles, sizes, styles];
@@ -341,10 +339,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       onChange: () => this.updateBrowserDerivedState(this.syncNow),
     });
     // Capture phase on the host: it runs before any bubble-phase listener on this node and before
-    // any listener on the toggle itself, so consuming the toggle's own events here is reliable
+    // any listener on the toggle itself, so consuming the toggle's own `lr-change` here is reliable
     // whatever order a consumer registered theirs in. An outer group's capture runs before an
     // inner one, so ownership -- not phase -- is what keeps nested groups apart.
-    this.addEventListener('lr-toggle-toggle-request', this.onToggleRequest, { capture: true });
     this.addEventListener('lr-change', this.onToggleChange, { capture: true });
     this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('focusin', this.onFocusIn);
@@ -732,20 +729,16 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
 
   private readonly previousValues = new WeakMap<LyraToggle, readonly string[]>();
 
-  private onToggleRequest = (event: Event): void => {
-    const option = event.target;
-    if (!this.isOwnedToggle(option)) return;
-    // The group is the aggregate event surface, so the toggle's own request is consumed here and
-    // republished under the group's name. Stopping propagation keeps the canceled flag, so a veto
-    // applied below still reaches the toggle's pending commit.
-    event.stopImmediatePropagation();
+  /**
+   * @internal Raises the group's `lr-change-request` for a pending activation of `option` and
+   * returns whether the toggle may commit it. `undefined` when the group does not own the toggle,
+   * which then raises its own request.
+   */
+  requestToggle(option: LyraToggle, proposed: boolean): boolean | undefined {
+    if (!this.isOwnedToggle(option)) return undefined;
     // A toggle the group skips for keyboard users (aria-disabled, hidden, inert, ...) is not
     // operable by pointer either.
-    if (this.disabled || !this.isAvailable(option)) {
-      event.preventDefault();
-      return;
-    }
-    const proposed = (event as CustomEvent<LyraToggleChangeDetail>).detail.pressed;
+    if (this.disabled || !this.isAvailable(option)) return false;
     const ownerDocument = this.ownerDocument;
     let allowed = false;
     const previousValue = this.value;
@@ -756,7 +749,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
         option,
       },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-toggle-group-toggle-request', detail, init),
+        this.emit('lr-change-request', detail, init),
       guard: this.groupGuard,
       // The group writes nothing itself: committing means letting the toggle's pending write run.
       // A flag set here stays correct alongside the guard, because a listener that resolved the
@@ -769,8 +762,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       },
     });
     if (allowed) this.previousValues.set(option, previousValue);
-    else event.preventDefault();
-  };
+    return allowed;
+  }
 
   private onToggleChange = (event: Event): void => {
     if (!this.isOwnedToggle(event.target)) return;

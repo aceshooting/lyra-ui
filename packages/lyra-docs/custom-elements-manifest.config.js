@@ -5,7 +5,7 @@ import lyraUiConfig from '../lyra-ui/custom-elements-manifest.config.js';
 // into lyra-ui's own manifest.
 export default {
   packagejson: false,
-  globs: ['src/docx/docx-editor.class.ts', 'src/docx/editor.ts'],
+  globs: ['src/docx/docx-editor.class.ts', 'src/docx/editor.ts', 'src/xlsx/xlsx-editor.class.ts', 'src/xlsx/editor.ts'],
   exclude: ['**/*.test.ts', '**/*.styles.ts', '**/*.stories.ts'],
   outdir: '.',
   litelement: true,

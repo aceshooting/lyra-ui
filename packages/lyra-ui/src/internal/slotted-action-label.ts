@@ -62,11 +62,11 @@ export function slottedActionLabel(
     .map((node) =>
       composedAccessibilityText(node, {
         ancestorBoundary: host,
-        isSubtreeExcluded: (element) =>
+        isSubtreeExcluded: (element, excluded) =>
           element.getRootNode() === renderRoot &&
           element.getAttribute('part')?.split(/\s+/).includes(fencePart)
             ? false
-            : isAccessibilitySubtreeExcluded(element),
+            : excluded,
         requireRendered: preferLightDom
           ? false
           : node.nodeType !== 1 || (node as Element).localName !== 'slot',

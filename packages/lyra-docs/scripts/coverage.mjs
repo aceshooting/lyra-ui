@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,9 +78,12 @@ export async function runCoverage({
       const status = run(root, 'pnpm', arguments_, environment);
       if (status !== 0) return { exitCode: status };
     }
-    const testDirectory = resolve(root, '.coverage-output/src/docx');
-    const tests = (await readdir(testDirectory)).filter(name => name.endsWith('.test.js'))
-      .sort().map(name => resolve(testDirectory, name));
+    const tests = [];
+    for (const folder of ['docx', 'shared', 'xlsx']) {
+      const testDirectory = resolve(root, '.coverage-output/src', folder);
+      if (!existsSync(testDirectory)) continue;
+      tests.push(...(await readdir(testDirectory)).filter(name => name.endsWith('.test.js')).sort().map(name => resolve(testDirectory, name)));
+    }
     if (!tests.length) throw new Error('Coverage cannot run without unit test files');
     const unitStatus = run(root, process.execPath, ['--disable-warning=ExperimentalWarning', '--test', '--test-concurrency=2', ...tests, ...UNIT_SUITES], base);
     // Always the complete suite: clear any narrowing selector left in the shell.
@@ -90,7 +93,8 @@ export async function runCoverage({
       ...base, DOCX_COVERAGE: '1', DOCX_BROWSERS: 'chromium', DOCX_PERFORMANCE: '0',
       DOCX_LAYOUT_ONLY: '', DOCX_FORMATTING_ONLY: '', DOCX_INSERTION_ONLY: '', DOCX_IMAGES_ONLY: '', DOCX_DOCUMENT_TOOLS_ONLY: '',
       DOCX_TOOL_STYLES_ONLY: '', DOCX_FILE_ACTIONS_ONLY: '', DOCX_TOOLBAR_DENSITY_ONLY: '',
-    }) || run(root, process.execPath, ['scripts/performance-browser.mjs'], base);
+    }) || run(root, process.execPath, ['scripts/xlsx-browser.mjs'], { ...base, DOCX_COVERAGE: '1', DOCX_BROWSERS: 'chromium', XLSX_ONLY: '' })
+      || run(root, process.execPath, ['scripts/performance-browser.mjs'], base);
     const metadata = await report({ root, unitStatus, browserStatus, tooling: TOOLING });
     const exitCode = unitStatus || browserStatus;
     if (exitCode === 0) {

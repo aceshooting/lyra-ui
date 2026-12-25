@@ -193,7 +193,7 @@ describe('nested grids', () => {
     innerCell.click();
     innerCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(el.selectedRowKeys.size).to.equal(0);
+    expect(el.selectedRowKeys.length).to.equal(0);
     expect(el.shadowRoot!.querySelectorAll('[part="cell-editor"]').length).to.equal(0);
   });
 
@@ -445,7 +445,7 @@ describe('expansion request guards', () => {
     el.addEventListener('lr-row-expand-request', () => el.remove(), { once: true });
     el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
     expect(toggles.length).to.equal(0);
-    expect(el.expandedRowKeys.size).to.equal(0);
+    expect(el.expandedRowKeys.length).to.equal(0);
   });
 
   it('does not self-manage after a request listener switches to controlled expansion', async () => {
@@ -454,7 +454,7 @@ describe('expansion request guards', () => {
     await el.updateComplete;
     el.addEventListener('lr-row-expand-request', () => { el.expansionMode = 'none'; }, { once: true });
     el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
-    expect(el.expandedRowKeys.size).to.equal(0);
+    expect(el.expandedRowKeys.length).to.equal(0);
   });
 });
 
@@ -473,7 +473,7 @@ describe('expansion request staleness', () => {
       el.addEventListener('lr-row-expand-request', () => change(el), { once: true });
       el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
       expect(toggles.length).to.equal(0);
-      expect(el.expandedRowKeys.size).to.equal(0);
+      expect(el.expandedRowKeys.length).to.equal(0);
     });
   }
 });

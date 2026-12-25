@@ -103,9 +103,12 @@ export function readCurrentCompatibilityContextSync(packageDir = join(dirname(fi
   const lean = existsSync(leanPath) ? JSON.parse(readFileSync(leanPath, 'utf8')) : null;
   // A published name removed outright in a later major, without a deprecation release, records only
   // its successor so that older retirements naming it still resolve to a current member.
-  const directPath = join(packageDir, 'scripts/fixtures/compatibility-history/successors-32.0.0.json');
-  const direct = existsSync(directPath) ? JSON.parse(readFileSync(directPath, 'utf8')) : null;
-  if (direct && (direct.schemaVersion !== 1 || !Array.isArray(direct.successors))) throw new Error('Unsupported direct successor list');
+  const historyDir = join(packageDir, 'scripts/fixtures/compatibility-history');
+  const direct = (existsSync(historyDir) ? readdirSync(historyDir) : []).filter(file => /^successors-\d+\.\d+\.\d+\.json$/.test(file)).sort().flatMap(file => {
+    const list = JSON.parse(readFileSync(join(historyDir, file), 'utf8'));
+    if (list.schemaVersion !== 1 || !Array.isArray(list.successors)) throw new Error(`Unsupported direct successor list: ${file}`);
+    return list.successors;
+  });
   // A pending major changeset is the release being prepared: its removals are checked against that
   // version before the bump stamps package.json.
   const changesetDir = join(packageDir, '../../.changeset');
@@ -115,7 +118,7 @@ export function readCurrentCompatibilityContextSync(packageDir = join(dirname(fi
       declaresMajorRelease(readFileSync(join(changesetDir, file), 'utf8')));
     if (pendingMajor) releaseVersion = `${Number(packageJson.version.split('.')[0]) + 1}.0.0`;
   }
-  return assembleCompatibilityContext({ packageVersion: packageJson.version, releaseVersion, successors: [...(lean?.successors ?? []), ...(direct?.successors ?? [])], currentInventory: inventory,
+  return assembleCompatibilityContext({ packageVersion: packageJson.version, releaseVersion, successors: [...(lean?.successors ?? []), ...direct], currentInventory: inventory,
     currentExportDeprecations: metadata.exportDeprecations, currentExportSurface,
     componentRegistrationRoutes,
     captures: [...verified.captures.map(entry => entry.facts), ...(lean ? [lean.capture] : [])],

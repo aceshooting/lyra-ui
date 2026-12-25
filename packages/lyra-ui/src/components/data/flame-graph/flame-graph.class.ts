@@ -6,6 +6,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AllocationObserverController, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -60,7 +61,7 @@ const unitAttributeConverter = {
  * pixel-width culling (`< 0.75px`) for 10,000+ frames at 60fps, O(log N) binary-search hit testing
  * per depth row, full RTL-aware keyboard tree navigation, `AnnouncementSinkController` live
  * announcements, forced-colors textures and system colors, and an interactive accessible summary
- * table (`showTable`).
+ * table (`withDataTable`).
  *
  * @customElement lr-flame-graph
  * @summary Interactive peer-free Canvas 2D flame and icicle graph with zoom, search, differential coloring, and accessible summary table.
@@ -147,6 +148,11 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showTable: 'withDataTable',
+  };
+
   /** Hierarchical root frame node. Reassign `data` to update the graph. */
   @property({ attribute: false }) data?: LyraFlameNode;
 
@@ -178,6 +184,9 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ attribute: 'focused-id' }) focusedId?: string;
 
   /** Displays the accessible summary table of top visible frames. */
+  @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
+
+  /** Shows the data table. @deprecated Use `with-data-table` (`withDataTable`). */
   @property({ type: Boolean, attribute: 'show-table', reflect: true }) showTable = false;
 
   /** Accessible name for the flame graph. A host `aria-label` takes precedence. */
@@ -506,7 +515,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   };
 
   private readonly onToggleTable = (): void => {
-    this.showTable = !this.showTable;
+    this.withDataTable = !this.withDataTable;
   };
 
   private renderMetricsText(frame: FlameFrame, totalValue: number): string {
@@ -567,11 +576,11 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
           <button
             part="table-toggle"
             type="button"
-            aria-expanded=${this.showTable ? 'true' : 'false'}
+            aria-expanded=${this.withDataTable ? 'true' : 'false'}
             aria-controls=${this.tableId}
             @click=${this.onToggleTable}
           >
-            ${this.showTable ? this.localize('flameGraphHideTable') : this.localize('flameGraphShowTable')}
+            ${this.withDataTable ? this.localize('flameGraphHideTable') : this.localize('flameGraphShowTable')}
           </button>
         </div>
       </div>
@@ -579,7 +588,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   }
 
   private renderSummaryTable(tree: FlameTree, view: FlameZoomView): TemplateResult {
-    if (!this.showTable) {
+    if (!this.withDataTable) {
       return html`<div part="table-wrap" id=${this.tableId} hidden></div>`;
     }
     const { rows, totalVisible } = buildSummaryTableRows(tree, view);

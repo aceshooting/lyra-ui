@@ -483,7 +483,7 @@ it("emits frozen shared failure outcomes and no success event when the Clipboard
     });
     expect(Object.isFrozen(event.detail)).to.equal(true);
     expect(successes).to.equal(0);
-    expect(errors).to.equal(1);
+    expect(errors).to.equal(0);
     expect(
       document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)
         ?.textContent

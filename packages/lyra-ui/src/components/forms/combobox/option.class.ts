@@ -255,6 +255,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.requestUpdate('defaultSelected', old);
   }
 
+  #ownerRead?: readonly unknown[];
+  #pickerMetadata(): unknown[] {
+    return [this.value, this.disabled, this.group, this.title, this.searchText, this.sub, this.dotColor, this.label, this.defaultSelected, this.data];
+  }
+
   #setLiveSelected(next: boolean, dirty: boolean): void {
     if (dirty) {
       this.#selectedDirty = true;
@@ -273,6 +278,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     // After owner sync, consumer writes are live edits and cannot seed reset defaults.
     if (!this.#selectedDirty) markOptionSelectedDirty(this, false);
     this.#setLiveSelected(next, false);
+    // The owner has just read this option; its first update repeats only a later change.
+    if (!this.hasUpdated) this.#ownerRead = this.#pickerMetadata();
   }
 
   /** Clears selectedness dirtiness at form reset and restores the owner's reset selection.
@@ -547,6 +554,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     super.updated(changed);
     if (changed.has('disabled') && this.disabled) this.#hasCurrent = false;
     this.#syncOptionState();
+    const ownerRead = this.#ownerRead;
+    this.#ownerRead = undefined;
+    if (ownerRead && this.#pickerMetadata().every((value, index) => Object.is(value, ownerRead[index]))) return;
     // Echoing the owner’s selected state would trigger a redundant render.
     if (
       changed.has('value') ||

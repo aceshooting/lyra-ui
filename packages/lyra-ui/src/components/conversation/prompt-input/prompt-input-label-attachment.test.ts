@@ -887,7 +887,7 @@ it("forwards editing-assistance attributes to the nested native textarea", async
   expect(textarea.getAttribute("enterkeyhint")).to.equal("send");
 });
 
-it("forwards readOnly/minLength/maxLength and keeps read-only edits inert", async () => {
+it("forwards readonly/minlength/maxlength and keeps read-only edits inert", async () => {
   const el = (await fixture(html`
     <lr-prompt-input
       value="draft"
@@ -904,11 +904,11 @@ it("forwards readOnly/minLength/maxLength and keeps read-only edits inert", asyn
   let inputEvents = 0;
   el.addEventListener("lr-input", () => inputEvents++);
 
-  expect(el.readOnly).to.be.true;
-  expect(composer.readOnly).to.be.true;
+  expect(el.readonly).to.be.true;
+  expect(composer.readonly).to.be.true;
   expect(textarea.readOnly).to.be.true;
-  expect(composer.minLength).to.equal(5);
-  expect(composer.maxLength).to.equal(8);
+  expect(composer.minlength).to.equal(5);
+  expect(composer.maxlength).to.equal(8);
   expect(textarea.minLength).to.equal(5);
   expect(textarea.maxLength).to.equal(8);
 
@@ -922,17 +922,17 @@ it("forwards readOnly/minLength/maxLength and keeps read-only edits inert", asyn
   expect(el.value).to.equal("draft");
   expect(inputEvents).to.equal(0);
 
-  el.readOnly = false;
-  el.minLength = undefined;
-  el.maxLength = undefined;
+  el.readonly = false;
+  el.minlength = undefined;
+  el.maxlength = undefined;
   await el.updateComplete;
   await composer.updateComplete;
   expect(textarea.readOnly).to.be.false;
   expect(textarea.hasAttribute("minlength")).to.be.false;
   expect(textarea.hasAttribute("maxlength")).to.be.false;
 
-  el.minLength = Number.NEGATIVE_INFINITY;
-  el.maxLength = 6.8;
+  el.minlength = Number.NEGATIVE_INFINITY;
+  el.maxlength = 6.8;
   await el.updateComplete;
   await composer.updateComplete;
   expect(textarea.hasAttribute("minlength")).to.be.false;

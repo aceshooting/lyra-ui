@@ -61,7 +61,7 @@ describe('radio selection request', () => {
   it('lets a standalone radio listener veto the check', async () => {
     const radio = await fixture<LyraRadio>(html`<lr-radio name="solo" value="yes">Yes</lr-radio>`);
     const log: string[] = [];
-    radio.addEventListener('lr-radio-select-request', (event) => {
+    radio.addEventListener('lr-change-request', (event) => {
       log.push(`request:${String(event.detail.checked)}:${event.detail.value}:${String(radio.checked)}`);
       event.preventDefault();
     });

@@ -322,7 +322,7 @@ it('does not evaluate or expose accessor-backed and structured ids from admitted
 
 async function liteChart(datasets: LyraLiteChartSeries[], options: { gap?: number; scale?: string; floor?: number; stacked?: boolean } = {}) {
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
-    type="bar" scale=${options.scale ?? 'linear'} .stacked=${options.stacked ?? false}
+    type="bar" scale-type=${options.scale ?? 'linear'} .stacked=${options.stacked ?? false}
     .barGapRatio=${options.gap} .minBarHeight=${options.floor}
     style="inline-size: 600px; block-size: 300px"
     .labels=${Array.from({ length: datasets[0]!.data.length }, (_, index) => String(index))} .datasets=${datasets}
@@ -426,7 +426,7 @@ for (const direction of ['ltr', 'rtl']) {
     const fullTitle = 'Latency in milliseconds, logarithmic scale';
     const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
       dir=${direction} height="16rem" x-label="Scenario" y-label=${fullTitle}
-      style="inline-size: 352px" scale="logarithmic"
+      style="inline-size: 352px" scale-type="logarithmic"
       .labels=${['1 ms', '10 ms', '100 ms', '1,000 ms']}
       .datasets=${[{ label: 'Latency', data: [1, 10, 100, 1000] }]}
     ></lr-lite-chart>`);
@@ -538,7 +538,7 @@ for (const direction of ['ltr', 'rtl']) {
   it(`renders readable positive logarithmic ticks at the original canary allocation in ${direction}`, async () => {
     const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
       dir=${direction} height="16rem" x-label="Scenario" y-label="Latency in milliseconds, logarithmic scale"
-      style="inline-size: 352px" scale="logarithmic"
+      style="inline-size: 352px" scale-type="logarithmic"
       .labels=${['1 ms', '10 ms', '100 ms', '1,000 ms']}
       .datasets=${[{ label: 'Latency', data: [1, 10, 100, 1000] }]}
     ></lr-lite-chart>`);
@@ -565,7 +565,7 @@ for (const direction of ['ltr', 'rtl']) {
 
 for (const scale of ['linear', 'sqrt']) {
   it(`preserves the established ${scale} tick values`, async () => {
-    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart scale=${scale} style="inline-size: 352px" height="16rem"
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart scale-type=${scale} style="inline-size: 352px" height="16rem"
       .labels=${['A', 'B', 'C', 'D']} .datasets=${[{ label: 'Values', data: [1, 10, 100, 1000] }]}
     ></lr-lite-chart>`);
     await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="grid-line"]').length > 1);
@@ -576,7 +576,7 @@ for (const scale of ['linear', 'sqrt']) {
 
 for (const values of [[1, 11], [7, 10], [0.01, 0.1, 1], [Number.MIN_VALUE, Number.MAX_VALUE], [-10, 0, 1, 100]]) {
   it(`bounds positive logarithmic ticks and preserves formatter values for ${values.join(',')}`, async () => {
-    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart scale="logarithmic" style="inline-size: 352px" height="16rem"
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart scale-type="logarithmic" style="inline-size: 352px" height="16rem"
       .labels=${values.map((_, index) => String(index))} .datasets=${[{ label: 'Values', data: values }]}
       .tickFormat=${(value: number) => `Value ${value}`}
     ></lr-lite-chart>`);

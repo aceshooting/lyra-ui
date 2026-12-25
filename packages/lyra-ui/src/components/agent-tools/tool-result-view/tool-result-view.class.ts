@@ -327,6 +327,11 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     this.emit('lr-render-error', { toolName: this.toolName, error });
   }
 
+  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
+  private stopGenericCopyError(event: Event): void {
+    event.stopPropagation();
+  }
+
   override render(): TemplateResult {
     const state = this.renderState;
     return html`
@@ -347,7 +352,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     if (this.fallback === 'text' && typeof this.result === 'string') {
       return html`
         <pre part="fallback-text">${this.result}</pre>
-        ${this.copyable ? html`<lr-copy-button part="fallback-copy" .strings=${this.strings} .value=${this.result}></lr-copy-button>` : nothing}
+        ${this.copyable ? html`<lr-copy-button part="fallback-copy" .strings=${this.strings} .value=${this.result} @lr-error=${this.stopGenericCopyError}></lr-copy-button>` : nothing}
       `;
     }
     return html`<lr-json-viewer .data=${this.result} ?copyable=${this.copyable} .strings=${this.strings}></lr-json-viewer>`;

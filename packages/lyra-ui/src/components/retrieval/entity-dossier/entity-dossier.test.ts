@@ -210,7 +210,8 @@ it('switches the active tab and re-renders lr-tab-group.active when a tab button
   const listener = oneEvent(el, 'lr-tab-show');
   chunksTabButton.click();
   const event = await listener;
-  expect(event.detail.tabId).to.equal('chunks');
+  // `tabId` is the deprecated second spelling of `name`.
+  expect(event.detail).to.deep.equal({ name: 'chunks', tabId: 'chunks' });
   await el.updateComplete;
   expect(tabs.active).to.equal('chunks');
 });
@@ -401,7 +402,7 @@ it("contains the composed lr-tab-group's lr-activate on a real repeat pick of th
   expect(tabs.active, 'the repeat pick changed nothing').to.equal('relationships');
   expect(
     escaped,
-    "this component's documented contract is lr-tab-show with `tabId`; the child's raw event never escapes",
+    "this component's documented contract is lr-tab-show with `name`; the child's raw event never escapes",
   ).to.equal(0);
 });
 

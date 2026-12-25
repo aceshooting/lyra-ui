@@ -254,7 +254,7 @@ it("atomically clamps an absolute panel on shrink without restoring or emitting 
   const handle = () =>
     el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement;
   const events: string[] = [];
-  el.addEventListener("lr-resize-input", (event) => events.push(event.type));
+  el.addEventListener("lr-resize", (event) => events.push(event.type));
   el.addEventListener("lr-resize-change", (event) => events.push(event.type));
 
   const expectRange = (expected: {
@@ -315,7 +315,7 @@ it("reconciles direct flex-layout writes, percentage/rem bounds, and inverted ra
     getComputedStyle(document.documentElement).fontSize
   );
   let events = 0;
-  el.addEventListener("lr-resize-input", () => (events += 1));
+  el.addEventListener("lr-resize", () => (events += 1));
   el.addEventListener("lr-resize-change", () => (events += 1));
 
   expect(el.extent).to.equal("50%");

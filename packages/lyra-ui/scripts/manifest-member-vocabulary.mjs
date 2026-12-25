@@ -33,8 +33,8 @@ const NATIVE_METHODS = Object.freeze({
 const NATIVE_FIELDS = Object.freeze({
   autocapitalize: 'Native `autocapitalize` hint forwarded to the internal text field.',
   autocomplete: 'Native `autocomplete` hint forwarded to the internal text field.',
-  autoCorrect:
-    'Native `autocorrect` hint forwarded to the internal text field (named `autoCorrect` to avoid the DOM `autocorrect` typing).',
+  autocorrect: 'Native `autocorrect` hint forwarded to the internal text field; `true` stands for `on`.',
+  autoCorrect: 'Older string spelling of `autocorrect`.',
   enterKeyHint: 'Native `enterkeyhint` virtual-keyboard hint forwarded to the internal text field.',
   enterkeyhint: 'Native `enterkeyhint` virtual-keyboard hint forwarded to the internal text field.',
   inputMode: 'Native `inputmode` virtual-keyboard hint forwarded to the internal text field.',

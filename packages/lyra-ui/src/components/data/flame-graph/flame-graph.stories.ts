@@ -151,7 +151,7 @@ export const WithSummaryTable: StoryObj = {
     <lr-flame-graph
       label="Flame graph with accessible table"
       unit="ms"
-      show-table
+      with-data-table
       differential
       .data=${CPU_PROFILE}
     ></lr-flame-graph>

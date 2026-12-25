@@ -645,6 +645,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   private onImgLoad = (event: Event): void => {
     const img = event.target as HTMLImageElement;
+    // Removed before its load event ran: the update after reconnecting settles the complete image.
+    if (!this.isConnected) return;
     if (img !== this.shadowRoot?.querySelector('[part="image"]') || this.isSettledDuplicate(event, img)) return;
     this.imageLoaded(img);
   };

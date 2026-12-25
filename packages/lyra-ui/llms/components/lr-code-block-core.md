@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `40.0.0` — Every component with a copy control uses the same name to remove it.
 - **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 21 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-code-block-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `code`: `--lr-code-block-font`; `header`: `--lr-code-block-language-bg`; `language`: `--lr-code-block-language-bg`, `--lr-code-block-language-color`; `pre`: `--lr-code-block-font`, `--lr-code-block-tab-size`
@@ -45,7 +45,7 @@ path for an unmapped language, and reports `:state(error)` with an `lr-load` who
 the _default_ rendering path, not a degraded one, same as `<lr-code-block>`'s own plain-text
 fallback. The custom states, `lr-load`, the `copy-button__*` parts and the syntax color properties
 behave as described for `<lr-code-block>`. Everything else — `code`/`language`/
-`filename`/`withoutCopyButton`/`collapsible`/`collapsed`/`maxHeight`, the copy button, the collapse header
+`filename`/`withoutCopy`/`collapsible`/`collapsed`/`maxHeight`, the copy button, the collapse header
 toggle, the loading-skeleton behavior while the fine-grained highlighter resolves — matches
 `<lr-code-block>` exactly, including its CSS parts, themeable custom properties, and stylesheet
 (this component reuses `code-block.styles.ts` directly). Its inclusive syntax-highlighting ceiling
@@ -65,8 +65,8 @@ patch existing lines without retokenizing, and gutter navigation reuses the sour
 - `collapsible: boolean = false` (reflected) — shows the collapse/expand chevron button.
 - `collapsed: boolean = false` (reflected) — only has a visible effect while `collapsible` is also
   true.
-- `withoutCopyButton: boolean = false` (attribute `without-copy-button`, reflected) — hides the
-  copy-to-clipboard button.
+- `withoutCopy: boolean = false` (attribute `without-copy`, reflected) — hides the
+  copy-to-clipboard button. `withoutCopyButton` / `without-copy-button` is its deprecated alias.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set, the
   code scrolls internally past this height instead of growing the page.
 - `lineNumbers: boolean = false` (attribute `line-numbers`, reflected) — displays one-based line
@@ -107,7 +107,7 @@ The collapse control keeps the constant `codeBlockToggle` name (`Toggle code`) i
 reports its state through `aria-expanded`.
 A synchronous write to `collapsed` in an `lr-toggle-request` listener owns the state change.
 
-More properties: `label` (accessible name alias, identical to `<lr-code-block>`), `without-copy`: see the component JSDoc. `without-dedent`: see the component JSDoc.
+More properties: `label` (accessible name alias, identical to `<lr-code-block>`), `without-dedent`: see the component JSDoc.
 `wrap`: see the component JSDoc.
 
 **Methods:** `scrollToAnchor(target)` — resolves a `line-range` anchor (or a `highlights` id string

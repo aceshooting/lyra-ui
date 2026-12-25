@@ -45,7 +45,7 @@ describe('lr-split-panel gesture edges', () => {
     const reconfigure = (): void => {
       element.snap = '25%';
     };
-    element.addEventListener('lr-reposition-request', reconfigure, { once: true });
+    element.addEventListener('lr-resize-request', reconfigure, { once: true });
 
     pointer(handle, 'pointerdown', 71, 200);
     pointer(window, 'pointermove', 71, 260);
@@ -105,7 +105,7 @@ describe('lr-split-panel gesture edges', () => {
     await elementUpdated(element);
     const handle = divider(element);
     let requests = 0;
-    element.addEventListener('lr-reposition-request', () => (requests += 1));
+    element.addEventListener('lr-resize-request', () => (requests += 1));
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
     await elementUpdated(element);
     expect(element.position).to.equal(0);

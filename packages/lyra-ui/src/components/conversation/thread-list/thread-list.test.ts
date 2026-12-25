@@ -65,7 +65,7 @@ it("defaults to slotted mode and emits only a host-owned lr-query-change for sea
   input.dispatchEvent(
     new InputEvent("input", { bubbles: true, composed: true })
   );
-  expect((await queryPromise).detail).to.deep.equal({ text: "Manual" });
+  expect((await queryPromise).detail).to.deep.equal({ query: "Manual", text: "Manual" });
   expect(filterEvents).to.have.length(0);
   expect(nativeInputs).to.have.length(0);
 });

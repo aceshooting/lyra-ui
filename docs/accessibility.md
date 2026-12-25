@@ -53,11 +53,10 @@ Current evidence:
   axes. `packages/lyra-ui/visual-baselines/manifest.json` is authoritative for the live story and
   capture counts, comparison policy, and every per-profile or pending-review exemption.
 
-`check:qualification` is what keeps the first row from decaying: a component may not claim `stable`
-maturity without that per-tag evidence. Components that predate the gate carry dated, reviewed
-exemptions in `packages/lyra-ui/scripts/qualification-exemptions.json`, which is a ratchet — an
-exemption whose evidence has landed is reported as stale and must be deleted, so the file can only
-shrink, and a new component may never be added to it.
+`check:qualification` is what keeps the first row from decaying: every public tag, stable or
+experimental, needs that evidence or a narrow reviewed exemption in
+`packages/lyra-ui/scripts/qualification-exemptions.json`. The only exemption today is `lr-spinner`,
+which has no open or data-bearing state; an exemption whose evidence has landed is reported as stale.
 
 The in-suite `expect(el).to.be.accessible()` assertion runs axe-core's **default** rule set (which is
 broader than `wcag2a`/`wcag2aa` alone and includes axe's best-practice rules). It runs against the

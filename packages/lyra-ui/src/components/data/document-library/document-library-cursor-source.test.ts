@@ -47,6 +47,7 @@ type CursorLibrary = LyraDocumentLibrary & {
   restartCursorSource(): Promise<boolean>;
 };
 interface QueryChange {
+  readonly query: string;
   readonly searchTerm: string;
   readonly tags: readonly string[];
 }
@@ -434,7 +435,7 @@ it('emits an immutable query notification without matchCount and forwards comple
   expect(provider.requests.at(-1)!.query.filter === filter).to.equal(true);
   expect(provider.requests.at(-1)!.query.tagFilter).to.deep.equal(['outside-page']);
   expect(element.tagFilter).to.deep.equal(['outside-page']);
-  expect(changes).to.deep.equal([{ searchTerm: 'unmatched text', tags: ['outside-page'] }]);
+  expect(changes).to.deep.equal([{ query: 'unmatched text', searchTerm: 'unmatched text', tags: ['outside-page'] }]);
   expect(Object.isFrozen(changes[0])).to.equal(true);
   expect(Object.isFrozen(changes[0]!.tags)).to.equal(true);
   expect(Object.hasOwn(changes[0]!, 'matchCount')).to.equal(false);
@@ -454,7 +455,7 @@ it('reports a user query edit immediately even when its result fails, without a 
     let counts = 0;
     element.addEventListener('lr-filter-change', () => counts++);
     search(element, 'later failure');
-    expect(changes).to.deep.equal([{ searchTerm: 'later failure', tags: [] }]);
+    expect(changes).to.deep.equal([{ query: 'later failure', searchTerm: 'later failure', tags: [] }]);
     await waitUntil(() => provider.requests.length === 2);
     rejected.resolve({ rows: [], nextCursor: '' });
     await failed(element);

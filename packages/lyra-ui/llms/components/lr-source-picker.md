@@ -79,8 +79,8 @@ selection does not ask. `lr-selection-change` (`detail: { selectedSourceIds }`, 
 array, fired after every toggle including select-all. Also fired when a `sources` reassignment
 prunes a previously-selected id that is no longer a valid leaf. Not fired when a consumer sets
 `selectedSourceIds` directly; that assignment is normalized silently). The select-all checkbox's and the filter field's
-`lr-checkbox-toggle-request`, native `input`/`change`, `lr-input`/`lr-change`, the filter's
-`lr-change-request`/`lr-clear`/`lr-input-settled`, `lr-invalid`, and both controls' relayed
+`lr-change-request`, native `input`/`change`, `lr-input`/`lr-change`, the filter's
+`lr-clear`/`lr-input-settled`, `lr-invalid`, and both controls' relayed
 bubbling `focus`/`blur` stay inside the component, so an ancestor cannot veto the filter's commit
 and desynchronize it from the tree; `lr-selection-change` is the host-level report.
 

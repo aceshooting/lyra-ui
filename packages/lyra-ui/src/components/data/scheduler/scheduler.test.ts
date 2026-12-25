@@ -5,7 +5,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
-import type { LyraScheduler, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent } from './scheduler.class.js';
+import type { LyraScheduler, LyraSchedulerEventMap, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent } from './scheduler.class.js';
 import '../../lr-scheduler.js';
 // The German catalog's data slice, for the effective-locale formatting case.
 import '../../../translations/de/data.js';
@@ -323,11 +323,36 @@ describe('<lr-scheduler>', () => {
     const el = await mount();
     const changed = oneEvent(el, 'lr-range-change');
     root(el).querySelector<HTMLButtonElement>('[part~="next-button"]')!.click();
-    const { detail } = (await changed) as CustomEvent<{ viewDate: string; start: string; end: string }>;
-    expect(detail).to.deep.equal({ viewDate: '2026-03-18', start: '2026-03-16', end: '2026-03-22' });
+    const { detail } = (await changed) as LyraSchedulerEventMap['lr-range-change'];
+    expect(detail).to.deep.equal({
+      viewDate: '2026-03-18',
+      start: new Date('2026-03-16T00:00:00Z'),
+      end: new Date('2026-03-23T00:00:00Z'),
+      startDay: '2026-03-16',
+      endDay: '2026-03-23',
+    });
     expect(el.viewDate).to.equal('2026-03-18');
     expect(root(el).querySelector('[part~="previous-button"]')!.getAttribute('aria-label')).to.equal('Previous week');
   });
+
+  // Midnight is 05:00Z before the change on 2026-03-08 and 04:00Z after it; Beirut skips midnight itself.
+  for (const [zone, view, from, start, end, startDay, endDay] of [
+    ['America/New_York', 'day', '2026-03-07', '2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z', '2026-03-08', '2026-03-09'],
+    ['America/New_York', 'week', '2026-02-25', '2026-03-02T05:00:00.000Z', '2026-03-09T04:00:00.000Z', '2026-03-02', '2026-03-09'],
+    ['America/New_York', 'day', '2026-10-31', '2026-11-01T04:00:00.000Z', '2026-11-02T05:00:00.000Z', '2026-11-01', '2026-11-02'],
+    ['Asia/Beirut', 'day', '2026-03-28', '2026-03-28T22:00:00.000Z', '2026-03-29T21:00:00.000Z', '2026-03-29', '2026-03-30'],
+  ] as const) {
+    it(`reports the ${view} range from ${startDay} in ${zone} across a clock change`, async () => {
+      const el = await mount([], { view });
+      el.timeZone = zone;
+      el.viewDate = from;
+      await el.updateComplete;
+      const changed = oneEvent(el, 'lr-range-change');
+      root(el).querySelector<HTMLButtonElement>('[part~="next-button"]')!.click();
+      const { detail } = (await changed) as LyraSchedulerEventMap['lr-range-change'];
+      expect([detail.start.toISOString(), detail.end.toISOString(), detail.startDay, detail.endDay]).to.deep.equal([start, end, startDay, endDay]);
+    });
+  }
 
   it('collapses to one day at 320px with the day headers as a toggle strip', async () => {
     const el = await mount(EVENTS, { width: '320px' });

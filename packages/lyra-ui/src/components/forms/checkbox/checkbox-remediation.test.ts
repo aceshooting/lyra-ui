@@ -150,7 +150,7 @@ describe('lr-checkbox request listener mutations', () => {
       const events: string[] = [];
       for (const type of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(type, () => events.push(type));
       const other = document.implementation.createHTMLDocument('other');
-      el.addEventListener('lr-checkbox-toggle-request', () => {
+      el.addEventListener('lr-change-request', () => {
         if (mutation === 'detach') el.remove();
         else other.body.append(el);
       }, { once: true });

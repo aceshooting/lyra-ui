@@ -24,7 +24,7 @@ import type { LiveValues } from './live-values.js';
 import type { LYRA_GEN_STRINGS } from './localization.js';
 import type { QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
-import { assignProperties, type RenderedNode } from './rendered-node.js';
+import { assignProperties, elementProperty, type RenderedNode } from './rendered-node.js';
 import type { LyraGenSurfaceState } from './runtime.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
 import { keepSeriesKey } from './series-key.js';
@@ -211,7 +211,7 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
   }
   const target = record.element as unknown as Record<string, unknown>;
   const values: Record<string, JsonValue> = { ...definition.defaults, ...node.props, ...hostOwnedDefaults(definition) };
-  for (const propertyName of Object.keys(node.bindings ?? {})) if (!next.defaults.has(propertyName)) next.defaults.set(propertyName, target[propertyName]);
+  for (const propertyName of Object.keys(node.bindings ?? {})) if (!next.defaults.has(propertyName)) next.defaults.set(propertyName, target[elementProperty(definition, propertyName)]);
   for (const [propertyName, pointer] of Object.entries(node.bindings ?? {})) {
     const value = readPointer(ctx.localState?.values ?? {}, pointer);
     if (value.ok) values[propertyName] = value.value;

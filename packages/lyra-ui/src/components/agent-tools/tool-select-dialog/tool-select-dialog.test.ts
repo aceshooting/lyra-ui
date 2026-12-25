@@ -1,6 +1,8 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
@@ -166,6 +168,51 @@ it('forwards native editing properties to the search input', async () => {
   expect(search.getAttribute('autocorrect')).to.equal('off');
   expect(search.getAttribute('inputmode')).to.equal('search');
   expect(search.getAttribute('enterkeyhint')).to.equal('search');
+});
+
+it('reads autocorrect as a boolean and keeps unset apart from on', async () => {
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog></lr-tool-select-dialog>`);
+  const native = async (): Promise<string | null> => {
+    await el.updateComplete;
+    return el.shadowRoot!.querySelector('[part="search-input"]')!.getAttribute('autocorrect');
+  };
+  expect([el.autocorrect, await native()]).to.deep.equal([true, null]);
+  el.autocorrect = true;
+  expect([el.autocorrect, await native()]).to.deep.equal([true, 'on']);
+  el.autocorrect = false;
+  expect([el.autocorrect, await native()]).to.deep.equal([false, 'off']);
+  el.autocorrect = null;
+  expect([el.autocorrect, await native()]).to.deep.equal([true, null]);
+  el.setAttribute('autocorrect', 'off');
+  expect([el.autocorrect, await native()]).to.deep.equal([false, 'off']);
+  el.removeAttribute('autocorrect');
+  expect([el.autocorrect, await native()]).to.deep.equal([true, null]);
+});
+
+it('keeps the deprecated autoCorrect string in step with autocorrect and warns once', async () => {
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog autocorrect="off"></lr-tool-select-dialog>`);
+  const search = el.shadowRoot!.querySelector('[part="search-input"]')!;
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-tool-select-dialog', kind: 'property', name: 'autoCorrect' }],
+    async () => {
+      expect(el.autoCorrect).to.equal('off');
+      el.autocorrect = true;
+      expect(el.autoCorrect).to.equal('on');
+      el.autoCorrect = 'off';
+      await el.updateComplete;
+      expect([el.autocorrect, search.getAttribute('autocorrect')]).to.deep.equal([false, 'off']);
+      el.autoCorrect = '';
+      await el.updateComplete;
+      expect([el.autocorrect, search.getAttribute('autocorrect')]).to.deep.equal([true, null]);
+      el.autoCorrect = 'off';
+      el.autocorrect = true;
+      await el.updateComplete;
+      expect([el.autoCorrect, search.getAttribute('autocorrect')], 'the later write wins').to.deep.equal(['on', 'on']);
+    },
+  );
+  expect(warnings.map((warning) => warning.key)).to.deep.equal([
+    'lyra-deprecated:lr-tool-select-dialog:property:autoCorrect',
+  ]);
 });
 
 it('shows a clear button once the search query has text, and clears it on click', async () => {
@@ -646,7 +693,7 @@ it('ignores programmatic child toggles while a tool is logically disabled', asyn
   const el = (await fixture(
     html`<lr-tool-select-dialog open .tools=${[tool]}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
-  const request = new CustomEvent('lr-checkbox-toggle-request', {
+  const request = new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -690,7 +737,7 @@ it('uses the first tool for a duplicate id across grouping, rendering, counting,
 
   const pending = oneEvent(el, 'lr-change');
   const defaults = el.shadowRoot!.querySelector('lr-switch')!;
-  defaults.dispatchEvent(new CustomEvent('lr-switch-toggle-request', {
+  defaults.dispatchEvent(new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -717,7 +764,7 @@ it('omits blank tool and selected identities before grouping, counting, and even
   expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 1 tools enabled');
 
   const pending = oneEvent(el, 'lr-change');
-  el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-switch-toggle-request', {
+  el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -906,7 +953,7 @@ it('requires runtime arrays and retains independently valid selected identities 
   expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent!.trim()).to.equal('1 of 1 tools enabled');
 
   const proposed = oneEvent(el, 'lr-change');
-  el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-switch-toggle-request', {
+  el.shadowRoot!.querySelector('lr-switch')!.dispatchEvent(new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -932,7 +979,7 @@ it('bounds a newly checked tool selection before its immutable change detail is 
   `);
 
   const proposed = oneEvent(el, 'lr-change');
-  checkboxFor(el, 'new-known').dispatchEvent(new CustomEvent('lr-checkbox-toggle-request', {
+  checkboxFor(el, 'new-known').dispatchEvent(new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -962,7 +1009,7 @@ it('preserves sequential accepted tool toggles in the same update turn', async (
   `);
 
   for (const id of ['first', 'second']) {
-    checkboxFor(el, id).dispatchEvent(new CustomEvent('lr-checkbox-toggle-request', {
+    checkboxFor(el, id).dispatchEvent(new CustomEvent('lr-change-request', {
       detail: { checked: true },
       bubbles: true,
       composed: true,
@@ -989,7 +1036,7 @@ it('merges an external selection write with a synchronous later tool toggle', as
   // queue flushes, so it must derive from the newly written selection rather than the prior
   // render's cache.
   el.selectedToolIds = ['first'];
-  checkboxFor(el, 'second').dispatchEvent(new CustomEvent('lr-checkbox-toggle-request', {
+  checkboxFor(el, 'second').dispatchEvent(new CustomEvent('lr-change-request', {
     detail: { checked: true },
     bubbles: true,
     composed: true,
@@ -1055,6 +1102,8 @@ it('bounds a large catalog while reserving selected identities and a keyboard-re
   const loadMore = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="load-more"]')!;
   expect(loadMore.textContent!.trim()).to.equal('Show the next tools');
 
+  // The body becomes a scroll stop just before the dialog's first paint.
+  await layoutPassDone();
   loadMore.focus();
   loadMore.click();
   await el.updateComplete;

@@ -154,7 +154,7 @@ export { LYRA_MAP_EMPTY_STYLE } from './components/media/map/map-empty-style.js'
 export type {
   LyraMapLegendAvoidRect, LyraMapLegendAvoidTarget,
 } from './components/media/map/map-anchor-avoid.js';
-export type { MapLibreSourceDataDiff } from './components/media/map/map-loader.js';
+export type { MapLibreSourceDataDiff } from './components/media/map/map.class.js';
 export {
   DEFAULT_MAX_FILE_SIZE_BYTES,
 } from './internal/file-intake.js';
@@ -202,6 +202,8 @@ export type {
 export type { IntrinsicValidityMessage } from './internal/anchored-validity.js';
 export type { LyraFormValidator, LyraFormValidatorResult } from './components/forms/form-validator.js';
 export { loadMarkdownDeps as preloadMarkdown } from './components/conversation/markdown/markdown-loader.js';
+export type { MarkdownDeps, MarkedModule } from './components/conversation/markdown/markdown-loader.js';
+export type { ChartJsModule } from './components/charts/chart/box-plot.class.js';
 export type {
   MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
   MarkdownHtmlMode, MarkdownKatexState, MarkdownMathFilter, MarkdownStreamingRender, PendingHighlight,
@@ -409,7 +411,7 @@ export { describeRecurrence } from './components/forms/input/recurrence.js';
 
 export type {
   LyraMarkedParser, MarkedExtension, MarkedParserContext, MarkedRenderer,
-} from './components/conversation/markdown/markdown-loader.js';
+} from './components/conversation/markdown/markdown.class.js';
 export type { KatexApi } from './components/conversation/markdown/katex-loader.js';
 
 export type {

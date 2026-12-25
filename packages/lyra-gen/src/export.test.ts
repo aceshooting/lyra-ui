@@ -99,6 +99,29 @@ test('a computed format-date time zone passes the export allowlist and policy', 
   assert.match(allowed.ok ? allowed.value.code : '', /\.timeZone=/u);
 });
 
+test('exports write the element name of a mapped property and are approved by its schema name', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const source = dashboardCatalog();
+  const document: LyraGenView = { version: '1', catalog: { id: source.id, version: source.version }, surfaceId: 'mapped', revision: 0, root: { id: 'root', type: 'stack', children: [
+    { id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, selected: 'eu', items: [{ key: 'eu', label: 'Europe', value: 3 }] } },
+    { id: 'ask', type: 'chat-composer', props: { accessibleLabel: 'Ask', readOnly: true, maxLength: 80 } },
+  ] } };
+  const names: string[] = [];
+  const allowProperty = (_node: unknown, name: string): boolean => { names.push(name); return true; };
+  for (const [format, members, old] of [
+    ['lit', ['.selectedKey=', '.readonly=', '.maxlength='], /\.(?:selected|readOnly|maxLength)=/u],
+    ['html', ['"selectedKey": "eu"', '"readonly": true', '"maxlength": 80'], /"(?:selected|readOnly|maxLength)":/u],
+  ] as const) {
+    const result = exportLyraTemplate(document, source, createCatalogExportPolicy(source, { format, allowProperty }));
+    assert.ok(result.ok, JSON.stringify(result.diagnostics));
+    for (const member of members) assert.ok(result.value.code.includes(member), `${format} ${member}`);
+    assert.doesNotMatch(result.value.code, old);
+  }
+  assert.ok(['selected', 'readOnly', 'maxLength'].every(name => names.includes(name)) && !names.includes('selectedKey'));
+  const unsafe = { ...catalog, components: { ...catalog.components, card: { ...catalog.components['card']!, elementProperties: { appearance: 'innerHTML' } } } };
+  assert.equal(exportLyraTemplate(view, unsafe, policy).ok, false);
+});
+
 test('a tracker category naming both a variant and a colour is not exported as written', async () => {
   const { answerBlocksCatalog, dashboardCatalog, initialCatalog } = await import('./catalog.js');
   const tracker = [initialCatalog, answerBlocksCatalog(), dashboardCatalog()].map(source => source.components['tracker']).find(Boolean)!;

@@ -15,4 +15,5 @@ import './ps/overlays.js';
 import './ps/retrieval.js';
 import './ps/utility.js';
 import './ps/viewers.js';
+import './ps/xlsx-editor.js';
 import './ps/shared.js';

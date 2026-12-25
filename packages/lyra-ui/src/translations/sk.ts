@@ -15,4 +15,5 @@ import './sk/overlays.js';
 import './sk/retrieval.js';
 import './sk/utility.js';
 import './sk/viewers.js';
+import './sk/xlsx-editor.js';
 import './sk/shared.js';

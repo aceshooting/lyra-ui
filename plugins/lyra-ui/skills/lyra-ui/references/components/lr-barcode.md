@@ -7,7 +7,7 @@
 - **Family** `components/media/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `displayValue` / `display-value` since `unreleased`; use property `without-value-text`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 6 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -45,9 +45,9 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 - `label: string = ''` (attribute `label`) — accessible-name fallback when host `aria-label` is
   absent; falls back to the canonical encoded value (or uppercase format name for whitespace-only
   Code 128 payloads). Caller-supplied data, not routed through `localize()`.
-- `displayValue: boolean = true` (attribute `display-value`, reflected) — displays the canonical
-  human-readable encoded value below the bars. Pass `display-value="false"` in markup or
-  `.displayValue=${false}` to hide it.
+- `withoutValueText: boolean = false` (attribute `without-value-text`, reflected) — hides the canonical
+  human-readable encoded value below the bars. The inverse `displayValue: boolean = true` (attribute
+  `display-value`) is deprecated; it shares the same state, so the last write wins.
 - `width: number = 2` (attribute `width`) — single narrow module width in SVG user units (px),
   clamped to `1`–`20`. Blank attributes keep the default `2`.
 - `height: number = 80` (attribute `height`) — standard bar height in SVG user units (px), clamped

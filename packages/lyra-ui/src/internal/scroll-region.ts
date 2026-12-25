@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
 import { flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement, isShadowRoot } from './dom-guards.js';
+import { requestLayoutPass } from './layout-pass.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
 
@@ -36,7 +37,8 @@ export type ScrollRegionHandle = (() => void) & { refresh(): void };
  * `tabindex="0"`, `role="region"` and an `aria-label` (when `name` is non-blank) while content
  * overflows, and none of them otherwise, so a short body adds no tab stop. Re-measures on resize
  * of the element, its children and the elements assigned to any child `<slot>` (re-read on
- * `slotchange`), so slotted content that grows inside a fixed-size body is seen too. Returns a
+ * `slotchange`), so slotted content that grows inside a fixed-size body is seen too. A new or refreshed
+ * body is measured in the document's shared layout pass, before the next paint. Returns a
  * disposer that disconnects the observer and removes what was added. A pre-existing author
  * `tabindex`/`role`/`aria-label` is never overwritten. When the body stops overflowing while it
  * holds focus, its tab stop drops to `tabindex="-1"` so focus is not lost, and is removed once
@@ -118,14 +120,21 @@ export function makeScrollRegionFocusable(
       }
     }
   };
-  const sync = (): void => {
-    if (overflows()) {
+  const apply = (overflowing: boolean): void => {
+    if (overflowing) {
       active = true;
       add('tabindex', '0');
       if (withRole) add('role', 'region');
       if (label) add('aria-label', label);
     } else clear(true);
   };
+  const sync = (): void => apply(overflows());
+  const passKey = {};
+  const requestSync = (): void => requestLayoutPass(el.ownerDocument, passKey, () => {
+    if (disposed) return undefined;
+    const overflowing = overflows();
+    return () => { if (!disposed) apply(overflowing); };
+  });
   const updateMetadata = (nextName: string | undefined, nextRole: boolean): void => {
     withRole = nextRole;
     label = normalizeLabel(nextName);
@@ -178,11 +187,11 @@ export function makeScrollRegionFocusable(
   };
   const refresh = (): void => {
     observeContent();
-    sync();
+    requestSync();
   };
   const onSlotChange = (): void => {
     observeContent(true);
-    sync();
+    requestSync();
   };
   if (Observer) {
     const own = new Observer(() => {
@@ -243,7 +252,8 @@ export class ScrollRegionController implements ReactiveController {
     this.release();
   }
 
-  /** Re-resolves and re-measures now; for a body whose content changed outside a host update. */
+  /** Re-resolves now and re-measures before the next paint; for a body whose content changed outside a
+   *  host update. */
   sync(): void {
     if (!this.host.isConnected) {
       this.release();

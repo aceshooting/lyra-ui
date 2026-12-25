@@ -11,6 +11,12 @@
     "standalone": true
   },
   {
+    "source": "../lyra-docs/src/xlsx/strings.ts",
+    "export": "XLSX_EDITOR_STRINGS",
+    "family": "xlsx-editor",
+    "standalone": true
+  },
+  {
     "source": "../lyra-live/src/localization.ts",
     "export": "LYRA_LIVE_STRINGS",
     "family": "live-chat",

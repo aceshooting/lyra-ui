@@ -19,6 +19,19 @@ Converted markup then passes through the passive-document profile: anchors, form
 custom elements are unwrapped to ordinary text/children where safe, remote navigation/resource
 attributes are removed, and an `<a>` itself never remains. Images render only inline base64 GIF,
 JPEG, PNG, or WebP data; same-document SVG fragment references may remain.
+
+Word 97 to 2003 binary documents (`.doc`, `application/msword`) open in the same viewer through a
+built-in reader that loads only for that format and needs neither peer. It shows the main text with
+headings, paragraphs, lists (as bullets), simple tables, bold, italic, underline, strikethrough,
+superscript, subscript, and inline pictures: PNG, JPEG and BMP, and EMF and WMF drawings with the
+limits that `<lr-svg-viewer>` documents for metafiles. Pictures in other formats, such as TIFF and PICT,
+headers, footers, footnotes, endnotes, comments, text boxes and other floating shapes,
+fonts, colors, list numbers and hyperlink targets are not shown. Text deleted under change tracking
+and hidden text are left out. Hyperlink targets are never read, so `links` has no effect.
+Headings, anchors, highlights and search work as for `.docx`. Encrypted files, files older than Word 97 and malformed files show
+the load error. Input is capped at 16 MiB, 4,000,000 characters, 50,000 paragraphs, 100,000 table
+cells and 500 pictures of at most 10 MiB each (40 MiB in total). The EMF, WMF and BMP pictures of a
+document share 67,108,864 bitmap pixels, 64 MiB of output and five seconds; one past a limit is left out.
 DOCX admission now shares the editor's ZIP checks: input and each expanded entry are capped at
 16 MiB, with at most 2,048 entries, 64 MiB total expansion, 250,000 XML nodes, and XML depth 128.
 The shared `@aceshooting/lyra-ui/utils/docx-zip-admission.js` route exposes the ZIP metadata

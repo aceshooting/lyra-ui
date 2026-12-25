@@ -47,5 +47,179 @@
       "lr-generation-metrics"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerMaxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerMaxlength",
+        "usage": "composerMaxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerMinLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerMinlength",
+        "usage": "composerMinlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerReadOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerReadonly",
+        "usage": "composerReadonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "maxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "maxlength",
+        "usage": "maxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "minLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "minlength",
+        "usage": "minlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "readOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "readonly",
+        "usage": "readonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-message",
+      "kind": "property",
+      "name": "announceStatus",
+      "attribute": "announce-status",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutAnnouncements",
+        "usage": "without-announcements"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Parts that are on by default are turned off with a without- member."
+    },
+    {
+      "tag": "lr-code-block-core",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-code-block",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-comment-thread",
+      "kind": "property",
+      "name": "allowReply",
+      "attribute": "allow-reply",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutReply",
+        "usage": "without-reply"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Parts that are on by default are turned off with a without- member."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "maxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "maxlength",
+        "usage": "maxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "minLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "minlength",
+        "usage": "minlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "readOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "readonly",
+        "usage": "readonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    }
+  ]
 }

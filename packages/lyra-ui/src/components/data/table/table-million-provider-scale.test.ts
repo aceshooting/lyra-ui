@@ -22,7 +22,7 @@ it('renders first, middle and final host-provided pages of one million records',
     expect(table.pageRows[0]?.id).to.equal((page - 1) * 20);
     expect(table.pageRows[19]?.id).to.equal(page * 20 - 1);
     expect(table.shadowRoot!.querySelector(`tbody tr[data-row-key="number:${page * 20 - 1}"]`) !== null).to.equal(true);
-    expect(table.selectedRowKeys.has(999999)).to.equal(true);
+    expect(table.selectedRowKeys.includes(999999)).to.equal(true);
     expect(mounted).to.equal(20);
     expect(cells).to.be.at.most(40);
     recordScaleMeasurement('lr-table', `n=1000000 page=${page}`, { pageRows: table.rows.length, cells, mountedRows: mounted });

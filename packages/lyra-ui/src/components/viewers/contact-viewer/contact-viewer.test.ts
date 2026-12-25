@@ -516,7 +516,9 @@ it('admits a document above the default on request and enforces the absolute max
     el.setAttribute('max-contacts', '251');
     await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="contact"]').length === 251, 'raised limit admits 251 records');
     count = 2501;
+    // A changed limit reuses the loaded file; the longer one needs its own address.
     el.setAttribute('max-contacts', '99999');
+    el.src = '/longer-directory';
     await waitUntil(error);
     expect(el.shadowRoot!.querySelectorAll('[part="contact"]').length).to.equal(0);
   } finally { window.fetch = originalFetch; }

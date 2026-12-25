@@ -237,14 +237,14 @@ export const VetoedToggle: Story = {
     docs: {
       description: {
         story:
-          '`lr-switch-toggle-request` is cancelable and fires *before* `checked` moves, carrying the state the switch would take. Calling `preventDefault()` leaves the switch exactly where it is — it never slides and snaps back — and no `input`/`change`/`lr-change` follows. This switch refuses to turn off.',
+          '`lr-change-request` is cancelable and fires *before* `checked` moves, carrying the state the switch would take. Calling `preventDefault()` leaves the switch exactly where it is — it never slides and snaps back — and no `input`/`change`/`lr-change` follows. This switch refuses to turn off.',
       },
     },
   },
   render: () => html`
     <lr-switch
       checked
-      @lr-switch-toggle-request=${(event: CustomEvent<{ checked: boolean }>) => {
+      @lr-change-request=${(event: CustomEvent<{ checked: boolean }>) => {
         if (!event.detail.checked) event.preventDefault();
       }}
       hint="Try turning it off — the request is refused, so nothing moves."

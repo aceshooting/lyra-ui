@@ -20,6 +20,7 @@ import { createCanvasChart, createReducedMotionWatch, disposeChart, guardCanvasR
 import { loadChartJs, type ChartJsModule } from './chart-core-loader.js';
 import { loadBoxPlotPlugin, type BoxPlotModule } from './box-plot-loader.js';
 export { loadBoxPlotAndRegister } from './box-plot-loader.js';
+export type { ChartJsModule } from './chart-core-loader.js';
 import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
 import { styles } from './box-plot.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';

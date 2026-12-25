@@ -6,6 +6,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { terminalTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -183,7 +184,6 @@ type SearchState = LyraSearchChangeDetail;
 export interface LyraTerminalEventMap {
   'lr-overflow': CustomEvent<LyraTerminalOverflowDetail>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-download-request': CustomEvent<{ filename: string }>;
   'lr-follow-change': CustomEvent<{ following: boolean }>;
@@ -217,7 +217,6 @@ export interface LyraTerminalEventMap {
  * @customElement lr-terminal
  * @event lr-overflow - `detail: { truncated: true, inputCharactersDropped, lineCharactersDropped, linesDropped }` — a write/content commit exceeded an input, line, or retained-history limit. Character counts use UTF-16 units; dropped lines include max-scrollback pruning.
  * @event lr-copy - `detail: { ok: true, text }` — the plain-text clipboard write completed.
- * @event lr-error - The clipboard write failed; generic no-detail notification.
  * @event lr-copy-error - `detail: { ok: false, text, reason, error }` — typed clipboard failure.
  * @event lr-download-request - `detail: { filename }` — the download button was activated. Cancelable: by
  *   default this component itself builds an in-memory Blob of the current plain-text log and
@@ -332,6 +331,9 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     'lr-text-select',
   ]);
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+
   static override styles = [LyraElement.styles, terminalTokens, agentActionButtonStyles, styles, srOnly];
 
   /** Text that replaces the buffer whenever it changes; use `write()` to append instead. */
@@ -347,6 +349,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Keeps each line on one row (horizontally scrollable) instead of soft-wrapping it. */
   @property({ type: Boolean, attribute: 'without-wrap', reflect: true }) withoutWrap = false;
   /** Hides the copy-to-clipboard toolbar button. */
+  @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
+  /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
   /** Shows a download button that saves the buffer text as a file. Reflects to the `downloadable` attribute. */
   @property({ type: Boolean, reflect: true }) downloadable = false;
@@ -450,7 +454,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       {
         emit: (name, detail) => {
           if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-          else if (name === 'lr-error') this.emit('lr-error');
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
         announce: (ok) => this.sink.announcePolite(this.localize(ok ? 'copied' : 'copyFailed')),
@@ -1199,7 +1202,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   }
 
   override render(): TemplateResult {
-    const hasToolbar = !this.withoutCopyButton || this.downloadable;
+    const hasToolbar = !this.withoutCopy || this.downloadable;
     const ariaLabel = normalizeLabel(this.accessibleLabel) ?? this.localize('terminalLabel');
     // Computed once per render, then consumed with O(1) lookups inside renderLine() for every
     // visible row -- rather than each row independently re-scanning `highlights`/`searchMatches`.
@@ -1213,7 +1216,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
         ${hasToolbar
           ? html`
               <div part="toolbar">
-                ${!this.withoutCopyButton
+                ${!this.withoutCopy
                   ? html`<button part="copy-button" data-agent-action="neutral" type="button" data-copy-status=${this.copyFeedback.status} @click=${this.onCopy}>
                       ${this.copyFeedback.status === 'success'
                         ? this.localize('copied')

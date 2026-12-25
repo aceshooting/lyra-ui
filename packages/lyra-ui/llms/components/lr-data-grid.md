@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — The native autocorrect property is a boolean.
 - **Optional peers** none
 - **Themeable via** 67 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -191,7 +191,7 @@ resolves after it has loaded and the grid re-rendered, so after `await grid.upda
 editing method and key works. Before then — or while neither property is set — the methods are
 inert: `startEditing()`, `undo()` and `redo()` return `false`, `pasteText()` and
 `copySelectedCells()` return `0`, `stopEditing()` returns `true`, and `canUndo`/`canRedo`/
-`editingCell` read `false`/`null`. A failed load emits `lr-error` (`detail: null`, no platform text)
+`editingCell` read `false`/`null`. A failed load emits `lr-editing-error` (`detail: null`, no platform text)
 once and leaves the grid read-only; clearing both properties and setting one again retries. A cell is editable when the grid sets `editable`, the row is a
 root data row (nested tree rows, group, detail and footer rows stay read-only), the column has a
 `field` or `valueSetter`, and `column.editable` is not `false` (or its `(row) => boolean` callback
@@ -310,7 +310,7 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `columnIds`, `includeHeaders`, `format: 'tsv' | 'csv'`, `escapeFormulas`, `delimiter`, and
   `decimal` (as for `getDataAsCsv`). A non-empty delimiter overrides the one selected by `format`. Clipboard settlement is
   asynchronous: `lr-copy` fires only after the owning context's write fulfills (including a
-  successful legacy textarea fallback), while rejection emits `lr-error` plus `lr-copy-error` and
+  successful legacy textarea fallback), while rejection emits `lr-copy-error` and
   announces the localized `copyFailed` string. Copy intent alone is never reported as success.
 - `exportDataAsCsv(options?: DataGridExportOptions)` downloads formula-safe delimited data (CSV by
   default; a `fileName` without an extension gets `.csv`, and a download that cannot start fires
@@ -414,8 +414,8 @@ one commit event; a user group expansion is not cancelable and emits only `lr-gr
 `lr-cell-edit-request` (cancelable `{ source, changes }`), `lr-cell-edit` (`{ source, changes, data }`),
 `lr-cell-edit-invalid` (`{ source, rejected }`) and `lr-cell-range-change` (`{ range }`) carry the
 editing and cell-range contract described under **Editing, cell ranges and clipboard**.
-`lr-copy` (`{ ok: true, text }` on fulfillment); `lr-copy-error` (`{ ok: false, text, reason, error }` on failure); `lr-export-error` (`{ format: 'csv', error }`) when `exportDataAsCsv()` cannot start its download; `lr-error` is a compatibility notice without raw
-platform text. `lr-retry-request` (`detail: null`, cancelable) means the built-in retry
+`lr-copy` (`{ ok: true, text }` on fulfillment); `lr-copy-error` (`{ ok: false, text, reason, error }` on failure); `lr-export-error` (`{ format: 'csv', error }`) when `exportDataAsCsv()` cannot start its download; `lr-editing-error` (`detail: null`) when
+the on-demand editing module cannot load. `lr-retry-request` (`detail: null`, cancelable) means the built-in retry
 button was activated while `error` is set; its default clears `error`, and veto leaves it set.
 All library events bubble and are composed. Cancelable events include `lr-before-page-change`, `lr-row-select-request`, `lr-row-expand-request`, `lr-cell-contextmenu`,
 `lr-column-resize-request`, `lr-sort-request`, `lr-cell-edit-request`, and `lr-retry-request`. Details and owned collections
@@ -436,7 +436,7 @@ when the menu is already open (rows changed while open are repaired by the menu)
 **Slots:** `empty`, `loading`, `no-results`, `error` (replaces the built-in failed-load state,
 including its retry button, while `error` is set).
 
-Grid search and column-filter inputs forward `spellcheck`, `autocapitalize`, and `autocorrect` (`autoCorrect`, WebKit). The default text search matches without case or accents and announces the filtered count. Selection and expansion inputs inspect at most 100,000 key entries per assignment.
+Grid search and column-filter inputs forward `spellcheck`, `autocapitalize`, and `autocorrect` (`autocorrect: boolean = true`, attribute `on` or `off`; unset by default, which leaves it to the browser and reads as `true`; the string property `autoCorrect` is deprecated). The default text search matches without case or accents and announces the filtered count. Selection and expansion inputs inspect at most 100,000 key entries per assignment.
 The composed pager inherits the `--lr-pagination-*` tokens, including `--lr-pagination-current-bg`, `--lr-pagination-hover-bg` and `--lr-pagination-active-bg`. The grid exports its page field as `page-input`.
 
 **CSS parts:** `body`, `cell`, `cell-selected`, `cell-editing` and `cell-invalid` (added to a data

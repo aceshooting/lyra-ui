@@ -402,8 +402,13 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   @query('[part~="video-wrapper"]') private wrapperEl?: HTMLElement;
 
   private panoramaVideoReady = false;
-  private onPanoramaMediaReady = (): void => { this.panoramaVideoReady = true; this.scheduleAfterUpdate(() => super.requestUpdate('panoramaMedia', undefined, { hasChanged: () => true }), 'panorama-media'); };
-  private onPanoramaMediaReset = (): void => { this.intrinsicRatio = undefined; this.panoramaVideoReady = false; this.panoramaRevision++; this.panorama.invalidate(); this.scheduleAfterUpdate(() => super.requestUpdate('panoramaMedia', undefined, { hasChanged: () => true }), 'panorama-media'); };
+  /** A flat video draws nothing from the panorama state; turning the projection on renders by itself. */
+  private readonly renderPanoramaMedia = (): void => {
+    if (!this.panoramaEnabled) return;
+    this.scheduleAfterUpdate(() => super.requestUpdate('panoramaMedia', undefined, { hasChanged: () => true }), 'panorama-media');
+  };
+  private onPanoramaMediaReady = (): void => { this.panoramaVideoReady = true; this.renderPanoramaMedia(); };
+  private onPanoramaMediaReset = (): void => { this.intrinsicRatio = undefined; this.panoramaVideoReady = false; this.panoramaRevision++; this.panorama.invalidate(); this.renderPanoramaMedia(); };
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);

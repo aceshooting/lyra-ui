@@ -1,0 +1,34 @@
+## `lr-xlsx-editor`
+
+Companion element from `@aceshooting/lyra-docs`: an in-browser editor for `.xlsx`, `.xlsm`, `.xltx` and `.xltm` workbooks with a cell grid, a formula bar and sheet tabs. The package root registers nothing; import `@aceshooting/lyra-docs/xlsx/editor`, which needs no stylesheet. Use `lr-spreadsheet-viewer` to show a workbook without editing it.
+
+```ts
+import '@aceshooting/lyra-ui/theme.css';
+import '@aceshooting/lyra-docs/xlsx/editor';
+
+const editor = document.querySelector('lr-xlsx-editor')!;
+const opened = await editor.open(file); // a File or a Uint8Array
+if (!opened.ok) console.log(opened.code);
+editor.addEventListener('lr-save', async ({ detail: { receipt } }) => {
+  await store(receipt.bytes);
+  editor.acknowledgeSaved(receipt);
+});
+```
+
+Only edited cells change in the file; styles, charts, comments, macros and custom data are copied
+without a change. Formulas are kept and can be written with English function names and commas, but
+never calculated: a spreadsheet program calculates the results when it opens the saved file.
+Macros are kept and never run.
+
+Methods return `{ ok: true, value }` or `{ ok: false, code }`: `open()`, `openUrl()`, `close()`,
+`save()`, `exportBytes()`, `acknowledgeSaved()`, `snapshot()`, `sheets()`, `readCells()`,
+`setCells()`, `undo()`, `redo()`, `selectRange()`. `setCells()` changes all given cells or none; a
+string is always text, so write a formula as `{ formula: 'SUM(A1:A3)' }` and a date as
+`{ date: '2026-01-31' }`. `lr-open-request`, `lr-before-open` and `lr-cell-edit-request` are
+cancelable. `createXlsxSession()` from `@aceshooting/lyra-docs/xlsx` has the same editing without a
+user interface.
+
+Merged cells other than the first, array formulas, pivot tables, table headers and locked cells
+refuse an edit and show the reason. Rows, columns, sheets and formats cannot be changed, and fonts,
+colors and charts are not shown. Signed files and Strict Open XML files open read-only. The ceilings
+are 16 MiB, 200,000 cells, 100,000 rows and 1,000 columns per sheet.

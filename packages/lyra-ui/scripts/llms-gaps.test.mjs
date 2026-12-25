@@ -23,7 +23,6 @@ import {
   contractDeclarationBlock,
   exportedContractNames,
   groupGapsForReport,
-  inheritsAllPublicSurface,
   mentionsName,
   ownsToken,
 } from './llms-gaps.mjs';
@@ -188,64 +187,6 @@ test('a component-scoped token belongs to the longest matching tag, not every ta
   assert.equal(ownsToken('lr-tab', '--lr-tab-indicator-size', tags), true);
   // An unrelated token belongs to nobody.
   assert.equal(ownsToken('lr-tab', '--lr-color-brand', tags), false);
-});
-
-test('an exact inheritance declaration documents a base component surface without copying every name', () => {
-  const text = '**Inherits:** all public surface from `lr-input`.\n\nNative-time differences follow.';
-  assert.equal(inheritsAllPublicSurface(text, 'lr-input'), true);
-});
-
-test('ordinary inheritance prose is not mistaken for the explicit whole-surface contract', () => {
-  const text = 'This component inherits useful behavior from `lr-input`.';
-  assert.equal(inheritsAllPublicSurface(text, 'lr-input'), false);
-});
-
-test('an inheritance declaration only covers the exact named base tag', () => {
-  const text = '**Inherits:** all public surface from `lr-input`.';
-  assert.equal(inheritsAllPublicSurface(text, 'lr-select'), false);
-});
-
-test('gap collection honors the exact Number Input inheritance declaration for inherited entries', () => {
-  const manifest = {
-    modules: [
-      {
-        path: 'src/components/forms/input/input.class.ts',
-        declarations: [
-          { kind: 'class', name: 'LyraInput', customElement: true, tagName: 'lr-input' },
-        ],
-      },
-      {
-        path: 'src/components/forms/input/number-input.class.ts',
-        declarations: [
-          {
-            kind: 'class',
-            name: 'LyraNumberInput',
-            customElement: true,
-            tagName: 'lr-number-input',
-            attributes: [
-              {
-                name: 'inherited-only-fixture',
-                inheritedFrom: { name: 'LyraInput', module: 'src/components/forms/input/input.class.ts' },
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  };
-  assert.equal(
-    collectGaps(['forms'], manifest).some(({ tag, names }) =>
-      tag === 'lr-number-input' && names.includes('inherited-only-fixture')),
-    false,
-  );
-
-  manifest.modules[1].declarations[0].attributes[0].inheritedFrom.name = 'DifferentBase';
-  assert.equal(
-    collectGaps(['forms'], manifest).some(({ tag, names }) =>
-      tag === 'lr-number-input' && names.includes('inherited-only-fixture')),
-    true,
-    'an unresolvable or different base is not hidden by the lr-input declaration',
-  );
 });
 
 test('gap collection cannot false-pass an inherited event omitted by a compact manifest', () => {

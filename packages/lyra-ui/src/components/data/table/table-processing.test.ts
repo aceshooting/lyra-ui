@@ -48,7 +48,7 @@ it('filters rows through the built-in filter field and emits the requested text'
   const event = await eventPromise;
   await el.updateComplete;
 
-  expect(event.detail).to.deep.equal({ filterText: 'beta' });
+  expect(event.detail).to.deep.equal({ query: 'beta', filterText: 'beta' });
   expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);
   expect(el.shadowRoot!.querySelector('[part="row"]')!.textContent).to.contain('Beta');
 });
@@ -79,7 +79,7 @@ it('renders a localized, keyboard-reachable clear button once the filter field h
   const event = await eventPromise;
   await el.updateComplete;
 
-  expect(event.detail).to.deep.equal({ filterText: '' });
+  expect(event.detail).to.deep.equal({ query: '', filterText: '' });
   expect(el.filterText).to.equal('');
   expect(el.shadowRoot!.activeElement === input).to.equal(true);
   expect(el.shadowRoot!.querySelector('[part="filter-clear"]') === null).to.equal(true);
@@ -94,7 +94,7 @@ it('emits a single lr-filter-change when the clear button is activated twice bef
   await el.updateComplete;
   const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!;
   const details: string[] = [];
-  el.addEventListener('lr-filter-change', (event) => details.push((event as CustomEvent<{ filterText: string }>).detail.filterText));
+  el.addEventListener('lr-filter-change', (event) => details.push((event as CustomEvent<{ query: string }>).detail.query));
   clearButton.click();
   clearButton.click();
   await el.updateComplete;

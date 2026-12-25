@@ -1,4 +1,5 @@
 import { twoFrames } from '../../../../test/frames.js';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
@@ -959,6 +960,7 @@ describe('the tabbable scroll region\'s own affordances', () => {
       <lr-thinking-panel expanded style=${CAPPED_BODY}>${LONG_TRANSCRIPT}</lr-thinking-panel>
     `)) as LyraThinkingPanel;
     const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await layoutPassDone();
     expect(body.getAttribute('tabindex')).to.equal('0');
     expect(getComputedStyle(body).outlineStyle, 'the resting region draws no ring').to.equal('none');
     return { el, body };
@@ -993,6 +995,7 @@ describe('the tabbable scroll region\'s own affordances', () => {
           ${LONG_TRANSCRIPT}
         </lr-thinking-panel>
       `);
+      await layoutPassDone();
       for (const part of ['header', 'body']) {
         const target = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
         await focusByKeyboard(target);
@@ -1245,6 +1248,7 @@ it('moves focus from the body or its slotted content to the header on external c
   const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
   const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
   for (const target of [body, el.querySelector('button')!]) {
+    await layoutPassDone();
     await focusByKeyboard(target);
     el.expanded = false;
     await el.updateComplete;

@@ -2,8 +2,10 @@
 
 [![Coverage](https://img.shields.io/endpoint?url=https://aceshooting.github.io/lyra-ui/badges/coverage-lyra-docs.json)](https://codecov.io/gh/aceshooting/lyra-ui)
 
-`@aceshooting/lyra-docs` is a public, experimental companion package for the
-native Lyra DOCX editor. It ships an internal engine derived from the Apache-2.0
+`@aceshooting/lyra-docs` is a public, experimental companion package with the
+native Lyra DOCX editor, described here, and the
+[spreadsheet editor](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
+`<lr-xlsx-editor>`. It ships an internal engine derived from the Apache-2.0
 source of `@docx-editor.dev/core@2.45.1`, with document features loaded on demand.
 Existing document viewers, including `<lr-docx-viewer>`, remain in `@aceshooting/lyra-ui`.
 
@@ -41,6 +43,8 @@ The imports provide:
 | `@aceshooting/lyra-docs/docx/editor` | Registers `<lr-docx-editor>` |
 | `@aceshooting/lyra-docs/docx/editor.class` | Exports `LyraDocxEditor` without registering its tag |
 | `@aceshooting/lyra-docs/docx/editor.css` | Static stylesheet for the engine document surface |
+| `@aceshooting/lyra-docs/xlsx` | `createXlsxSession`, `inspectXlsxPackage`, `fetchXlsxBytes`, limits and types |
+| `@aceshooting/lyra-docs/xlsx/editor` | Registers `<lr-xlsx-editor>`; `editor.class` exports its class only |
 
 The CSS entry is an explicit static import. Load it in the host document before
 opening a file. Load `@aceshooting/lyra-ui/theme.css` first so the editor and its

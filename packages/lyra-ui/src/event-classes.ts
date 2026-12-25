@@ -687,29 +687,6 @@ export class LyraChartRowSelectRequestEvent extends LyraEvent<LyraEventDetailOf<
 }
 
 /**
- * Class of every `lr-checkbox-group-toggle-request` event; `event instanceof
- * LyraCheckboxGroupToggleRequestEvent` is true for the events components dispatch and narrows
- * `detail`.
- */
-export class LyraCheckboxGroupToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-checkbox-group-toggle-request']>> {
-  static override get eventName(): 'lr-checkbox-group-toggle-request' { return 'lr-checkbox-group-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-checkbox-group-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-checkbox-group-toggle-request', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-checkbox-toggle-request` event; `event instanceof
- * LyraCheckboxToggleRequestEvent` is true for the events components dispatch and narrows `detail`.
- */
-export class LyraCheckboxToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-checkbox-toggle-request']>> {
-  static override get eventName(): 'lr-checkbox-toggle-request' { return 'lr-checkbox-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-checkbox-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-checkbox-toggle-request', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-chip-change` event; `event instanceof LyraChipChangeEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -717,17 +694,6 @@ export class LyraChipChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
   static override get eventName(): 'lr-chip-change' { return 'lr-chip-change'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-chip-change']>, options?: LyraEventOptions) {
     super('lr-chip-change', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-chip-toggle-request` event; `event instanceof LyraChipToggleRequestEvent` is
- * true for the events components dispatch and narrows `detail`.
- */
-export class LyraChipToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-chip-toggle-request']>> {
-  static override get eventName(): 'lr-chip-toggle-request' { return 'lr-chip-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-chip-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-chip-toggle-request', detail, options);
   }
 }
 
@@ -1412,6 +1378,17 @@ export class LyraEditStartEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEv
 }
 
 /**
+ * Class of every `lr-editing-error` event; `event instanceof LyraEditingErrorEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraEditingErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-editing-error']>> {
+  static override get eventName(): 'lr-editing-error' { return 'lr-editing-error'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-editing-error']>, options?: LyraEventOptions) {
+    super('lr-editing-error', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-editor-error` event; `event instanceof LyraEditorErrorEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -1661,18 +1638,6 @@ export class LyraExampleToolActivateEvent extends LyraEvent<LyraEventDetailOf<Ly
   static override get eventName(): 'lr-example-tool-activate' { return 'lr-example-tool-activate'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-example-tool-activate']>, options?: LyraEventOptions) {
     super('lr-example-tool-activate', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-example-tool-approval-decide-request` event; `event instanceof
- * LyraExampleToolApprovalDecideRequestEvent` is true for the events components dispatch and
- * narrows `detail`.
- */
-export class LyraExampleToolApprovalDecideRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-example-tool-approval-decide-request']>> {
-  static override get eventName(): 'lr-example-tool-approval-decide-request' { return 'lr-example-tool-approval-decide-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-example-tool-approval-decide-request']>, options?: LyraEventOptions) {
-    super('lr-example-tool-approval-decide-request', detail, options);
   }
 }
 
@@ -4027,17 +3992,6 @@ export class LyraQueueChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
 }
 
 /**
- * Class of every `lr-radio-select-request` event; `event instanceof LyraRadioSelectRequestEvent`
- * is true for the events components dispatch and narrows `detail`.
- */
-export class LyraRadioSelectRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-radio-select-request']>> {
-  static override get eventName(): 'lr-radio-select-request' { return 'lr-radio-select-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-radio-select-request']>, options?: LyraEventOptions) {
-    super('lr-radio-select-request', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-rail-resize` event; `event instanceof LyraRailResizeEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -4291,17 +4245,6 @@ export class LyraRepositionEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
- * Class of every `lr-reposition-request` event; `event instanceof LyraRepositionRequestEvent` is
- * true for the events components dispatch and narrows `detail`.
- */
-export class LyraRepositionRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-reposition-request']>> {
-  static override get eventName(): 'lr-reposition-request' { return 'lr-reposition-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-reposition-request']>, options?: LyraEventOptions) {
-    super('lr-reposition-request', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-request` event; `event instanceof LyraRequestEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -4353,17 +4296,6 @@ export class LyraResizeChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
   static override get eventName(): 'lr-resize-change' { return 'lr-resize-change'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-resize-change']>, options?: LyraEventOptions) {
     super('lr-resize-change', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-resize-input` event; `event instanceof LyraResizeInputEvent` is true for the
- * events components dispatch and narrows `detail`.
- */
-export class LyraResizeInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-resize-input']>> {
-  static override get eventName(): 'lr-resize-input' { return 'lr-resize-input'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-resize-input']>, options?: LyraEventOptions) {
-    super('lr-resize-input', detail, options);
   }
 }
 
@@ -5254,17 +5186,6 @@ export class LyraSuggestionSelectEvent extends LyraEvent<LyraEventDetailOf<LyraG
 }
 
 /**
- * Class of every `lr-switch-toggle-request` event; `event instanceof LyraSwitchToggleRequestEvent`
- * is true for the events components dispatch and narrows `detail`.
- */
-export class LyraSwitchToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-switch-toggle-request']>> {
-  static override get eventName(): 'lr-switch-toggle-request' { return 'lr-switch-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-switch-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-switch-toggle-request', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-tab-change` event; `event instanceof LyraTabChangeEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -5518,18 +5439,6 @@ export class LyraToggleEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEvent
 }
 
 /**
- * Class of every `lr-toggle-group-toggle-request` event; `event instanceof
- * LyraToggleGroupToggleRequestEvent` is true for the events components dispatch and narrows
- * `detail`.
- */
-export class LyraToggleGroupToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-toggle-group-toggle-request']>> {
-  static override get eventName(): 'lr-toggle-group-toggle-request' { return 'lr-toggle-group-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-toggle-group-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-toggle-group-toggle-request', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-toggle-request` event; `event instanceof LyraToggleRequestEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -5537,17 +5446,6 @@ export class LyraToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
   static override get eventName(): 'lr-toggle-request' { return 'lr-toggle-request'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-toggle-request']>, options?: LyraEventOptions) {
     super('lr-toggle-request', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-toggle-toggle-request` event; `event instanceof LyraToggleToggleRequestEvent`
- * is true for the events components dispatch and narrows `detail`.
- */
-export class LyraToggleToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-toggle-toggle-request']>> {
-  static override get eventName(): 'lr-toggle-toggle-request' { return 'lr-toggle-toggle-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-toggle-toggle-request']>, options?: LyraEventOptions) {
-    super('lr-toggle-toggle-request', detail, options);
   }
 }
 
@@ -5603,18 +5501,6 @@ export class LyraToolApprovalCloseEvent extends LyraEvent<LyraEventDetailOf<Lyra
   static override get eventName(): 'lr-tool-approval-close' { return 'lr-tool-approval-close'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-tool-approval-close']>, options?: LyraEventOptions) {
     super('lr-tool-approval-close', detail, options);
-  }
-}
-
-/**
- * Class of every `lr-tool-approval-decide-request` event; `event instanceof
- * LyraToolApprovalDecideRequestEvent` is true for the events components dispatch and narrows
- * `detail`.
- */
-export class LyraToolApprovalDecideRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-tool-approval-decide-request']>> {
-  static override get eventName(): 'lr-tool-approval-decide-request' { return 'lr-tool-approval-decide-request'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-tool-approval-decide-request']>, options?: LyraEventOptions) {
-    super('lr-tool-approval-decide-request', detail, options);
   }
 }
 

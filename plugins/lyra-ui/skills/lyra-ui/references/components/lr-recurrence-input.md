@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -53,20 +53,21 @@ hidden by default. Expressions are limited to 512 characters. The control inheri
 
 **Inherited input attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `custom-error`, `debounce`, `default-value`,
-`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `hint-display`, `input-dir`, `inputmode`, `keypad`, `keypad-commit`, `label-display`,
-`label-placement`, `mask`, `match`, `max`, `maxlength`, `min`, `minlength`, `no-spin-buttons`, `password-toggle`,
-`password-visible`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
+`enterkeyhint`, `error-text`, `filled`, `help-text`, `hint`, `hint-display`, `input-dir`, `inputmode`, `label-display`,
+`label-placement`, `match`, `max`, `maxlength`, `min`, `minlength`, `pattern`, `pill`, `placeholder`, `readonly`, `size`, `spellcheck`, `step`,
 `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`. Behavior follows the
 base input and its type-specific applicability. Cron validation uses the schedule's five fields.
 
+`type` is always `'text'`; an assigned value is ignored. The password, keypad and mask members of `lr-input` do not
+exist here, and `LyraRecurrenceInput` does not extend `LyraInput`.
+
 **Slots:** Input chrome uses the inherited `label`, `error`, `hint`, `help-text`, `start`,
-`end`, `prefix`, `suffix`, `clear-icon`, `show-password-icon`, and `hide-password-icon` slots.
+`end`, `prefix`, `suffix`, and `clear-icon` slots.
 
 **CSS parts:** `description`, `preview`, and `presets` expose the localized schedule, upcoming
 times, and optional preset selector; the selector is dimmed while the field is disabled or
 read-only. The inherited parts are `base`, `form-control`, `form-control-label`, `label`,
-`form-control-input`, `form-control-help-text`, `input-wrapper`, `input`, `hint`, `error`, `start`, `end`, `prefix`, `suffix`, `clear-button`, `password-toggle`,
-`password-toggle-button`, and, with `keypad`, `keypad`, `keypad-output`, and `keypad-key`.
+`form-control-input`, `form-control-help-text`, `input-wrapper`, `input`, `hint`, `error`, `start`, `end`, `prefix`, `suffix`, and `clear-button`.
 
 **Inherited CSS properties:** The control uses the `lr-input` and shared form-control tokens:
 
@@ -80,7 +81,7 @@ read-only. The inherited parts are `base`, `form-control`, `form-control-label`,
   `--lr-form-control-required-offset`, and `--lr-form-control-touch-font-size-min`.
 - `--lr-input-action-active-bg`, `--lr-input-action-active-color`, `--lr-input-action-color`,
   `--lr-input-action-hover-color`, `--lr-input-border-color`, `--lr-input-control-height`,
-  `--lr-input-control-min-height`, `--lr-input-fill`, `--lr-input-focus-border-color`,
+  `--lr-form-control-height`, `--lr-input-control-min-height`, `--lr-input-fill`, `--lr-input-focus-border-color`,
   `--lr-input-font-family`, `--lr-input-font-size`, `--lr-input-font-variant-numeric`,
   `--lr-input-gap`, `--lr-input-line-height`, `--lr-input-number-direction`, `--lr-input-padding-block`,
   `--lr-input-padding-inline`, `--lr-input-placeholder-color`, `--lr-input-radius`,

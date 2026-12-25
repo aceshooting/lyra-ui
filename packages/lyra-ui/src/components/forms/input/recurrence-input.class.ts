@@ -6,14 +6,14 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { LyraInput } from './input.class.js';
-import type { LyraInputEventMap } from './input-shared.js';
+import { LyraInputShared, createInputValidators, type LyraInputEventMap } from './input-shared.js';
+import type { LyraFormValidator } from '../form-validator.js';
 import { describeRecurrence, MAX_PREVIEW_COUNT, nextRecurrences, parseRecurrence, recurrenceZone } from './recurrence.js';
 import { styles } from './recurrence-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerWeek } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_next, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_next, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -25,6 +25,8 @@ export interface LyraRecurrenceInputEventMap extends LyraInputEventMap {
 
 /**
  * Edits a five-field cron expression and submits the original text as its form value.
+ * It shares the form, label and validation behavior of `<lr-input>` without extending `LyraInput`:
+ * its `type` is fixed to `text`, and it has no password, keypad or mask members.
  * The preview skips missing local times and includes each instant of a repeated local time.
  * @customElement lr-recurrence-input
  * @event lr-change - Committed text or preset edit with detail `{ value, valid }`.
@@ -34,12 +36,14 @@ export interface LyraRecurrenceInputEventMap extends LyraInputEventMap {
  * @status experimental
  * @since 35.0.0
  */
-export class LyraRecurrenceInput extends LyraInput {
+export class LyraRecurrenceInput extends LyraInputShared {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    inputTooLong: LYRA_DEFAULT_inputTooLong,
+    inputTooShort: LYRA_DEFAULT_inputTooShort,
     next: LYRA_DEFAULT_next,
     periodPickerDay: LYRA_DEFAULT_periodPickerDay,
     periodPickerMonth: LYRA_DEFAULT_periodPickerMonth,
@@ -49,7 +53,20 @@ export class LyraRecurrenceInput extends LyraInput {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [...LyraInput.styles, styles];
+  /** Intrinsic validator catalog for the recurrence control. */
+  static get validators(): LyraFormValidator<LyraRecurrenceInput>[] {
+    return createInputValidators<LyraRecurrenceInput>();
+  }
+
+  static override styles = [...LyraInputShared.styles, styles];
+
+  /** The native type, always `text`. Assigning another value is ignored. */
+  override get type(): 'text' {
+    return 'text';
+  }
+  override set type(next: 'text') {
+    this.ignoreTypeWrite(next);
+  }
 
   /** IANA time zone used to interpret schedule times. A removed attribute restores `'UTC'`. */
   @property({ attribute: 'time-zone', converter: declaredDefaultConverter('UTC') }) timeZone = 'UTC';

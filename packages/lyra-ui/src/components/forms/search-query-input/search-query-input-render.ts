@@ -169,7 +169,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
       role="listbox"
       aria-label=${model.suggestionsLabel}
       ?hidden=${!showListbox}
-      ?data-positioned=${showListbox && model.popupPositioned}
+      ?data-positioned=${live(showListbox && model.popupPositioned)}
     >${showListbox
       ? model.suggestions.map((suggestion, index) => renderSuggestionRow(suggestion, index, model))
       : nothing}</div><div

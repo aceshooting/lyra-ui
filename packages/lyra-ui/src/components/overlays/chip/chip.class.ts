@@ -55,7 +55,7 @@ export interface ChipSelectDetail {
 export interface LyraChipEventMap {
   'lr-remove': CustomEvent<ChipRemoveDetail>;
   /** Cancelable proposal of the next `selected` state from the toggle control. */
-  'lr-chip-toggle-request': CustomEvent<ChipSelectDetail>;
+  'lr-change-request': CustomEvent<ChipSelectDetail>;
   /** Non-cancelable notification after the toggle commits a new `selected` state. */
   'lr-chip-change': CustomEvent<ChipSelectDetail>;
 }
@@ -107,7 +107,7 @@ export interface LyraChipEventMap {
  * Enter/Space while focused — native `<button>` behavior). `detail: { value }`
  * — `value` is `undefined` when the `value` prop was never set. Only
  * rendered while `removable`.
- * @event lr-chip-toggle-request - Fired on click, or Enter/Space while focused, once the chip has
+ * @event lr-change-request - Fired on click, or Enter/Space while focused, once the chip has
  * opted into toggle mode via `toggleable` and `removable` is not set.
  * `detail: { value, selected }` contains the proposed next state. Cancelable; preventing it keeps
  * the current `selected` state unchanged.
@@ -252,7 +252,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   /** Opaque consumer bookkeeping value — never validated or rendered by this component itself,
    *  only echoed back verbatim (including `undefined` if never set) in the `lr-remove`,
-   *  `lr-chip-toggle-request` and `lr-chip-change` details. A `<lr-chip-group>` with a `selection`
+   *  `lr-change-request` and `lr-chip-change` details. A `<lr-chip-group>` with a `selection`
    *  mode reads it to decide which chips it presses. */
   @property() value?: string;
 
@@ -419,7 +419,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     const { value, selected } = this;
     const connected = this.isConnected;
     const request = this.emit(
-      'lr-chip-toggle-request',
+      'lr-change-request',
       { value, selected: !selected },
       { cancelable: true }
     );

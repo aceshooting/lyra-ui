@@ -211,7 +211,7 @@ describe('realm-installed array serialization hooks', () => {
     expect(event.detail.reason).to.equal('failed');
     expect(event.detail.error === failure).to.equal(true);
     expect(Object.isFrozen(event.detail)).to.equal(true);
-    expect(genericErrors).to.equal(1);
+    expect(genericErrors).to.equal(0);
     expect(writes).to.equal(0);
     expect(el.shadowRoot!.textContent).not.to.contain('private serialization failure');
   });

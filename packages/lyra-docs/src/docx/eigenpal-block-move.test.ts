@@ -5,7 +5,7 @@ import { docxFixture } from '../../test/admission-fixtures.js';
 import type { DocxEditorInstance } from '@docx-editor.dev/core';
 import { opened } from '../../test/session-fixture.js';
 import { prepareBlockMove, runBlockMove, type DocxPackageEdit } from './eigenpal-block-move.js';
-import { WORD_NS } from './ooxml.js';
+import { WORD_NS } from '../shared/ooxml.js';
 
 const { readOoxmlPackage, TreePackageStore } = await import('@docx-editor.dev/core/store');
 

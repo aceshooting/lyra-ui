@@ -1,10 +1,10 @@
 # Generative UI website and demonstrations
 
-Status: **recorded demo published; live generation planned**. The lyra-ui.com page runs the guided
-demo with scripted replies and simulated data; this roadmap does not announce a hosted generation
-service or a release date. The website workstream
-is separate from the library runtime and depends on its qualified public contracts. Its eventual
-launch still requires the live path and explicit failure states described below.
+Status: **public demo running; playground, catalog inspector and comparison pages open**. The
+[demo](https://lyra-ui.com/demo/) runs `<lr-live-chat>` with scripted replies and simulated data, with a
+visitor's own provider key, or in a password-protected hosted mode. There is no anonymous hosted
+generation service. The website workstream is separate from the library runtime and depends on its
+qualified public contracts.
 
 Related roadmaps: [runtime and product direction](generative-ui.md),
 [implementation backlog](generative-ui-backlog.md), and
@@ -22,8 +22,8 @@ A comparison should explain its measurement boundary before presenting a percent
 The current website already has localized feature routes, a searchable component gallery, authored
 component previews, granular published-package imports, theme controls, generated component/API
 references and read-only documentation discovery. Its locale build and browser qualification provide
-useful foundations. These facilities do **not** establish a model-generation endpoint, an untrusted
-output execution boundary, provider usage accounting or a benchmark service. Existing authored
+useful foundations. These facilities do **not** establish an untrusted output execution boundary or a
+benchmark service. Existing authored
 previews must not be treated as safe containers for arbitrary model-produced scripts or properties.
 
 Public design references are OpenUI's [showcase](https://www.openui.com/demos),
@@ -34,22 +34,22 @@ not implementation reuse or evidence that Lyra performs better.
 
 ## Library groundwork and website boundary
 
-The [experimental companion](../../packages/lyra-gen/README.md) now includes a real
+The [companion package](../../packages/lyra-gen/README.md) includes a
 [chat composition](../../packages/lyra-gen/examples/chat.ts),
 [live grid/data example](../../packages/lyra-gen/examples/dashboard.ts), and a
 [file-backed saved-dashboard development host](../../packages/lyra-gen/examples/saved-dashboard/README.md).
 They provide reusable renderer/state/action/persistence patterns and automated browser fixtures.
 The development host uses fixture sessions and loopback storage; it is not an authenticated public
-sharing service or the website's hosted live-generation path.
+sharing service.
 
-The published feature page adapts the guided demo as a chat-driven studio pinned to the released
-package. No live provider endpoint, playground or comparison campaign exists yet. Use the acceptance
+The live path uses [`@aceshooting/lyra-live`](../../packages/lyra-live/README.md). No source playground or
+comparison campaign exists yet. Use the acceptance
 criteria below for the remaining work, and consume published, qualified package versions.
 
 ## Delivery stages and tracked work
 
-Items below are **planned** unless the recorded demo page notes partial delivery (SITE-05–08 without
-a live path). Completion requires its acceptance criteria and the relevant
+Items below stay open until every acceptance criterion holds; the demo covers parts of SITE-02, SITE-03
+and SITE-05 to SITE-08. Completion requires its acceptance criteria and the relevant
 runtime/evaluation dependencies; a screenshot or static mockup alone does not complete a live feature.
 
 ### Stage 0 — foundation and truthful boundaries
@@ -78,9 +78,9 @@ requests may still incur provider charges, so admission limits cannot rely on br
 | SITE-08 | Showcase hub and recorded fallback | SITE-05–SITE-07 | Provide a discoverable demos hub with outcome cards, concise purpose, prerequisites and mode labels. Ship at least three curated examples across chat, settings/pricing and data-oriented tasks. Recorded playback is explicitly selected or explicitly announced when live service is unavailable; never silently substitute it for live generation. Each example exposes provenance and source. |
 | SITE-09 | Source and preview playground | SITE-01–SITE-05 | Provide prompt presets, a custom prompt, rendered preview and separate raw wire/validated document views. Copy/download reproduces the integration using granular published imports. Display validation errors and unsupported catalog members without executing arbitrary code. Cancellation, retry and reset are coherent; source labels stay meaningful while streaming and at narrow widths. |
 | SITE-10 | Catalog inspector and usage metrics | SITE-01, SITE-05, SITE-09 | Inspect supported groups, components, required/optional properties and documentation links from the pinned runtime catalog. Show first token, first valid render and completion as distinct measurements; use provider-reported usage where available. Label tokenizer estimates and price estimates with method/date; unknown values remain unavailable. Representation-size ratios are never presented as independently measured provider savings. |
-| SITE-11 | Localization and inclusive launch qualification | SITE-06–SITE-10 | Complete all 71 public site locale packs for shell copy, statuses, errors, metadata and navigation; do not deploy draft locale packs. Distinguish shell locale from generated-content language. Qualify RTL, keyboard/screen-reader flow, narrow allocation, theme contrast and reduced motion. Preserve localized crawlable routes, canonical links and language switching. |
+| SITE-11 | Localization and inclusive launch qualification | SITE-06–SITE-10 | Complete every public site locale pack for shell copy, statuses, errors, metadata and navigation; do not deploy draft locale packs. Distinguish shell locale from generated-content language. Qualify RTL, keyboard/screen-reader flow, narrow allocation, theme contrast and reduced motion. Preserve localized crawlable routes, canonical links and language switching. |
 
-Launch requires the live path and its explicit unavailable/exhausted states to pass. Recorded
+An anonymous hosted path requires its explicit unavailable/exhausted states to pass. Recorded
 examples keep the site useful during an outage but do not replace qualification of the hosted live
 path. The homepage must remain lightweight: lazy-load the playground, supported catalog and heavy
 preview dependencies on their destination routes.
@@ -148,16 +148,10 @@ network loss, reconnection, repeated submission and stale completion. Qualificat
 that a failed run cannot escape the preview boundary or retain/expose a prompt through logs, caches,
 share links or an unrelated session.
 
-## Effort and decisions
+## Open decisions
 
-Plan approximately **3–5 engineering weeks after the required runtime contracts are qualified** for
-a bounded marketing/demo delivery covering the hosted foundations, Stage 1 and initial controlled
-comparison. This is a conditional scope estimate, separate from core runtime development, not a
-calendar commitment. Full translation review, provider procurement, advanced connectors and later
-mini-app capabilities may extend elapsed time and require separate estimates.
-
-Before implementation, resolve the initial provider/model and spend envelope, anonymous versus
-account-based admission, hosting ownership, supported catalog, three launch fixtures, retention
-policy, comparison baselines and translation-review ownership. Prefer the existing site architecture
+Before an anonymous hosted mode, resolve the provider/model and spend envelope, anonymous versus
+account-based admission and the retention policy; before comparison pages, resolve comparison baselines and
+translation-review ownership. Prefer the existing site architecture
 and published catalog/reference pipeline; do not introduce a second marketing system or couple the
 public demonstration service to Admin.

@@ -5,7 +5,7 @@ and recursive AI agent token, cost, or latency breakdowns. Supports bottom-up `'
 top-down `'icicle'` orientations, `'differential'` regression coloring against `baselineValue`,
 case-insensitive `search` highlighting with a non-overlapping matched percentage readout,
 click/keyboard zoom-in with ancestor breadcrumbs and a Reset zoom control, and an interactive
-accessible summary table (`showTable`).
+accessible summary table (`withDataTable`).
 
 | Property | Attribute | Purpose |
 | --- | --- | --- |
@@ -15,7 +15,8 @@ accessible summary table (`showTable`).
 | `search` | `search` | Case-insensitive query matching frame `name`, `category`, or `detail`, highlighting matches and showing non-overlapping matched share. Defaults to `''`. |
 | `differential` | `differential` | Colors frames by regression or improvement relative to `baselineValue`. Defaults to `false`. Reflected. |
 | `focusedId` | `focused-id` | Zoomed root frame ID. Unset shows the full root tree. |
-| `showTable` | `show-table` | Displays the accessible summary table of top visible frames. Defaults to `false`. Reflected. |
+| `withDataTable` | `with-data-table` | Displays the accessible summary table of top visible frames; the table button switches it too. Defaults to `false`. Reflected. |
+| `showTable` | `show-table` | Deprecated alias of `withDataTable`. Defaults to `false`. Reflected. |
 | `label` | `label` | Accessible flame graph name. A host `aria-label` takes precedence. Defaults to `''`. |
 | `paintStats` | — | Readonly statistics from the latest canvas paint (`drawnFrames`, `culledFrames`, `cssWidth`, `cssHeight`, `dpr`), or `null` before first paint. |
 

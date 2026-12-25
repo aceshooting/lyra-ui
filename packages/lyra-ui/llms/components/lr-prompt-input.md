@@ -7,7 +7,9 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `7.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** none
 - **Themeable via** 11 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -38,9 +40,10 @@ mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue
 registration.
 
 **Properties:** `value: string = ''`; `status: 'idle' | 'sending' | 'streaming' = 'idle'`;
-`placeholder: string = ''`; `disabled: boolean = false` (reflected); `readOnly: boolean = false`
-(attribute `readonly`, reflected); `minLength?: number` (attribute `minlength`) and
-`maxLength?: number` (attribute `maxlength`);
+`placeholder: string = ''`; `disabled: boolean = false` (reflected); `readonly: boolean = false`
+(attribute `readonly`, reflected); `minlength?: number` (attribute `minlength`) and
+`maxlength?: number` (attribute `maxlength`); the property spellings `readOnly`, `minLength` and
+`maxLength` are deprecated aliases;
 `withoutEnterSubmit: boolean = false` (attribute `without-enter-submit`);
 `submitDisabled: boolean = false` (attribute `submit-disabled`), `withoutStop: boolean = false`
 (attribute `without-stop`), `minRows: number = 1` (attribute `min-rows`) and `maxRows: number = 8`

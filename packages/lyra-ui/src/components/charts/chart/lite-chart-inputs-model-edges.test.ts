@@ -198,7 +198,7 @@ describe('lite-chart-model edge cases', () => {
 
     // barValueToY sqrt with negative value when domain lo >= 0 uses domainMax = 1 fallback.
     el.type = 'bar';
-    el.scale = 'sqrt';
+    el.scaleType = 'sqrt';
     await el.updateComplete;
     const y = model.barValueToY(-0.25, 10, 100, 0, 10);
     expect(Number.isFinite(y)).to.equal(true);
@@ -208,7 +208,7 @@ describe('lite-chart-model edge cases', () => {
     // 1. Active stream buffer with missingCategories (all-null vs populated) and logarithmic scale (unzoomed + zoomed).
     const line = await mountChart((chart) => {
       chart.type = 'line';
-      chart.scale = 'logarithmic';
+      chart.scaleType = 'logarithmic';
       chart.zoomable = true;
       chart.labels = ['t0', 't1', 't2', 't3'];
       chart.missingCategories = [1, 2];

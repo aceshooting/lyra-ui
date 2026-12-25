@@ -6,12 +6,21 @@ export * from './viewers/docx-viewer/docx-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { registerDocumentRenderer } from './viewers/document-viewer/registry.js';
 import { LyraDocxViewer } from './viewers/docx-viewer/docx-viewer.class.js';
-import { DOCX_MIME_TYPE, docxRendererCapabilities, matchesDocxFile, renderDocxFile } from './viewers/docx-viewer/docx-renderer.js';
+import {
+  DOC_MIME_TYPE,
+  DOCX_MIME_TYPE,
+  docxRendererCapabilities,
+  matchesDocFile,
+  matchesDocxFile,
+  renderDocxFile,
+} from './viewers/docx-viewer/docx-renderer.js';
 
 defineElement('docx-viewer', LyraDocxViewer);
 
-registerDocumentRenderer(DOCX_MIME_TYPE, {
-  matches: matchesDocxFile,
-  render: renderDocxFile,
-  capabilities: docxRendererCapabilities(),
-});
+for (const [mimeType, matches] of [[DOCX_MIME_TYPE, matchesDocxFile], [DOC_MIME_TYPE, matchesDocFile]] as const) {
+  registerDocumentRenderer(mimeType, {
+    matches,
+    render: renderDocxFile,
+    capabilities: docxRendererCapabilities(),
+  });
+}

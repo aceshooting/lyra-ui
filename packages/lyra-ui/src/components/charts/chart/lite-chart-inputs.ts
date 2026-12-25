@@ -3,6 +3,7 @@ import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCo
 import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { getRegisteredLyraLocaleKeys } from '../../../internal/localization-runtime.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, isNumericTypedArray, LONG_CHART_SNAPSHOT_CEILINGS, type LyraNumericTypedArray } from './chart-series-bounds.js';
 import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
@@ -496,4 +497,17 @@ export class LiteChartInputs {
       });
     }
   }
+}
+
+/** Whether the application translated the general limit message but not the chart's own `key`. */
+export function overridesSharedInputLimit(strings: object, locale: string, key: string): boolean {
+  if (Object.hasOwn(strings, key)) return false;
+  if (Object.hasOwn(strings, 'chartInputLimit')) return true;
+  for (let tag = locale; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
+    const registered = getRegisteredLyraLocaleKeys(tag);
+    if (registered.includes(key)) return false;
+    if (registered.includes('chartInputLimit')) return true;
+  }
+  const english = getRegisteredLyraLocaleKeys('en');
+  return english.includes('chartInputLimit') && !english.includes(key);
 }

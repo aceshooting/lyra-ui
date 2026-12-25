@@ -31,7 +31,7 @@ describe('tool approval interactions', () => {
       const dialog = host.shadowRoot!.querySelector('lr-tool-approval-dialog')!;
       let finish!: () => void;
       const done = new Promise<void>(resolve => { finish = resolve; });
-      host.addEventListener(name === 'queue' ? 'lr-approval-decision-request' : 'lr-tool-approval-decide-request', e => {
+      host.addEventListener('lr-approval-decision-request', e => {
         (e as CustomEvent).detail.waitUntil(done);
       });
       part(dialog, 'approve-button').click();
@@ -63,7 +63,7 @@ describe('tool approval interactions', () => {
     await waitUntil(() => dialog.open);
     let reject!: () => void;
     const save = new Promise<void>((_resolve, fail) => { reject = fail; });
-    timeline.addEventListener('lr-tool-approval-decide-request', e => {
+    timeline.addEventListener('lr-approval-decision-request', e => {
       e.preventDefault();
       (e as CustomEvent).detail.waitUntil(save);
     }, {once: true});

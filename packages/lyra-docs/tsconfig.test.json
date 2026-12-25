@@ -13,11 +13,20 @@
       "@aceshooting/lyra-docs/docx": [
         "./src/docx/index.ts"
       ],
+      "@aceshooting/lyra-docs/xlsx": [
+        "./src/xlsx/index.ts"
+      ],
       "@aceshooting/lyra-docs/docx/editor": [
         "./src/docx/editor.ts"
       ],
       "@aceshooting/lyra-docs/docx/editor.class": [
         "./src/docx/docx-editor.class.ts"
+      ],
+      "@aceshooting/lyra-docs/xlsx/editor": [
+        "./src/xlsx/editor.ts"
+      ],
+      "@aceshooting/lyra-docs/xlsx/editor.class": [
+        "./src/xlsx/xlsx-editor.class.ts"
       ]
     }
   },

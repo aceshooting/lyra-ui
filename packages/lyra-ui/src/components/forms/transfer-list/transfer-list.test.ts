@@ -1,8 +1,12 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import type { LyraTransferItem, LyraTransferList } from './transfer-list.class.js';
 import '../../lr-transfer-list.js';
+
+// `showCounts` is the deprecated inverse of `withoutCounts`.
+expectDeprecatedUsage('lr-transfer-list', 'property', 'showCounts');
 
 const SAMPLE_ITEMS: readonly LyraTransferItem[] = [
   { value: 'viewer', label: 'Viewer', description: 'Read-only access', group: 'Core' },
@@ -12,6 +16,55 @@ const SAMPLE_ITEMS: readonly LyraTransferItem[] = [
 ];
 
 describe('<lr-transfer-list>', () => {
+  it('shares one state between without-counts and the deprecated show-counts, and the last write wins', async () => {
+    const counts = (el: LyraTransferList) => el.shadowRoot!.querySelectorAll('[part="pane-count"]').length;
+    const el = await fixture<LyraTransferList>(html`<lr-transfer-list label="Roles" .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
+    expect(el.withoutCounts).to.equal(false);
+    expect(el.showCounts).to.equal(true);
+    expect(counts(el), 'unset default').to.equal(2);
+    expect(el.hasAttribute('without-counts') || el.hasAttribute('show-counts'), 'unset reflects nothing').to.equal(false);
+
+    for (const [attribute, value] of [['without-counts', ''], ['show-counts', 'false']] as const) {
+      const authored = await fixture<LyraTransferList>(html`<lr-transfer-list label="Roles" .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
+      authored.setAttribute(attribute, value);
+      await authored.updateComplete;
+      expect(authored.withoutCounts, attribute).to.equal(true);
+      expect(authored.showCounts, attribute).to.equal(false);
+      expect(counts(authored), attribute).to.equal(0);
+      authored.removeAttribute(attribute);
+      await authored.updateComplete;
+      expect(counts(authored), `${attribute} removed`).to.equal(2);
+    }
+
+    el.showCounts = false;
+    await el.updateComplete;
+    expect(el.withoutCounts).to.equal(true);
+    expect(counts(el)).to.equal(0);
+    el.withoutCounts = false;
+    await el.updateComplete;
+    expect(el.showCounts).to.equal(true);
+    expect(counts(el)).to.equal(2);
+
+    const both = await fixture<LyraTransferList>(html`<lr-transfer-list label="Roles" show-counts="false" without-counts .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
+    expect(counts(both)).to.equal(0);
+    both.showCounts = true;
+    await both.updateComplete;
+    expect(both.withoutCounts).to.equal(false);
+    expect(counts(both)).to.equal(2);
+  });
+
+  it('warns for show-counts and never for without-counts', async () => {
+    const usage = [{ tag: 'lr-transfer-list', kind: 'property', name: 'showCounts' }] as const;
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraTransferList>(html`<lr-transfer-list without-counts></lr-transfer-list>`);
+      el.withoutCounts = false;
+      await el.updateComplete;
+    })).to.have.length(0);
+    expect(await captureDeprecationWarnings(usage, async () => {
+      await fixture<LyraTransferList>(html`<lr-transfer-list show-counts="false"></lr-transfer-list>`);
+    })).to.have.length(1);
+  });
+
   it('renders accessible populated, grouped, searchable, empty, and custom-slot states', async () => {
     const el = await fixture<LyraTransferList>(html`
       <lr-transfer-list
@@ -47,11 +100,11 @@ describe('<lr-transfer-list>', () => {
     expect(el.shadowRoot!.querySelectorAll('[part~="reorder-button"]').length).to.equal(2);
     await expect(el).to.be.accessible();
 
-    // Ungrouped, show-counts="false", custom slots, hidden label, start label placement
+    // Ungrouped, without-counts, custom slots, hidden label, start label placement
     const slotted = await fixture<LyraTransferList>(html`
       <lr-transfer-list
         aria-label="Custom aria label"
-        show-counts="false"
+        without-counts
         label-display="hidden"
         label-placement="start"
         .items=${[
@@ -64,7 +117,7 @@ describe('<lr-transfer-list>', () => {
         <span slot="error-text">Slotted error</span>
       </lr-transfer-list>
     `);
-    expect(slotted.showCounts).to.equal(false);
+    expect(slotted.withoutCounts).to.equal(true);
     expect(slotted.shadowRoot!.querySelectorAll('[part="pane-count"]').length).to.equal(0);
     expect(slotted.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal(
       'Custom aria label',
@@ -76,7 +129,7 @@ describe('<lr-transfer-list>', () => {
     // Empty default state with no label uses localized default group aria-label
     const empty = await fixture<LyraTransferList>(html`<lr-transfer-list></lr-transfer-list>`);
     expect(empty.searchable).to.equal(false);
-    expect(empty.showCounts).to.equal(true);
+    expect(empty.withoutCounts).to.equal(false);
     expect(empty.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal(
       'Transfer list',
     );

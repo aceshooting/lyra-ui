@@ -20,8 +20,8 @@ it('normalizes an omitted detail to null, matching LyraElement.emit()', () => {
   expect(event.detail).to.equal(null);
 });
 
-it('looks the cancelable flag up per tag, not per event name -- lr-switch-toggle-request is a different tag with its own detail shape', () => {
-  const event = createLyraEvent('lr-switch', 'lr-switch-toggle-request', { checked: true, value: 'on' });
+it('looks the cancelable flag up per tag, not per event name -- lr-switch carries its own lr-change-request detail shape', () => {
+  const event = createLyraEvent('lr-switch', 'lr-change-request', { checked: true, value: 'on' });
   expect(event.cancelable).to.be.true;
   expect(event.detail).to.deep.equal({ checked: true, value: 'on' });
 });

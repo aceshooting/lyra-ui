@@ -29,7 +29,7 @@ const prepared: LyraPreparedSeriesData = {
 };
 
 it('projects category guides at fractional positions and includes positive reference values on a logarithmic axis', async () => {
-  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale="logarithmic"
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale-type="logarithmic"
     style="inline-size:560px;block-size:240px" .labels=${['Start', 'End']}
     .datasets=${[{ label: 'Readings', data: [10, 1000] }]}
     .annotations=${[
@@ -170,7 +170,7 @@ it('retains the prepared series key when hidden and activates bars by source poi
 });
 
 it('preserves the ratio of square-root stack segments on both sides of zero', async () => {
-  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" stacked scale="sqrt"
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart layout="scroll" stacked scale-type="sqrt"
     .labels=${['Gain', 'Loss']}
     .datasets=${[{ label: 'Smaller', data: [3, -3] }, { label: 'Larger', data: [9, -9] }]}></lr-lite-chart>`);
   const box = (row: number, series: number) => chart.shadowRoot!
@@ -201,7 +201,7 @@ it('extends minBarHeight downward for negative non-stacked bars instead of cross
 });
 
 it('scopes logDomainFloor to the zoomed window so out-of-window values do not break logarithmic ticks', async () => {
-  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="line" scale="logarithmic"
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="line" scale-type="logarithmic"
     style="inline-size:480px;block-size:240px"
     .labels=${['Out1', 'In1', 'In2', 'Out2']}
     .datasets=${[{ label: 'Signal', data: [1_000_000, 10, 100, 0.0001] }]}

@@ -323,14 +323,14 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     // Stacked linear, sqrt, and log modes
     el.stacked = true;
     await el.updateComplete;
-    el.scale = 'sqrt';
+    el.scaleType = 'sqrt';
     await el.updateComplete;
-    el.scale = 'logarithmic';
+    el.scaleType = 'logarithmic';
     await el.updateComplete;
 
     // Ultra-dense bar aggregation (> plotW * dpr categories)
     el.stacked = false;
-    el.scale = 'linear';
+    el.scaleType = 'linear';
     el.roundedBars = false;
     const denseBars = new Float32Array(2_400);
     for (let i = 0; i < denseBars.length; i += 1) denseBars[i] = (i % 50) - 10;
@@ -492,7 +492,7 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     // Stacked sqrt with negative values + minBarHeight on negative bar + empty scatter hover
     el.type = 'bar';
     el.stacked = true;
-    el.scale = 'sqrt';
+    el.scaleType = 'sqrt';
     el.minBarHeight = 4;
     el.maxBarWidth = 18;
     el.selectedIndices = [0];
@@ -503,7 +503,7 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     ];
     await el.updateComplete;
     el.stacked = false;
-    el.scale = 'linear';
+    el.scaleType = 'linear';
     el.datasets = [{ label: 'NegOnly', data: [-0.01, -5] }];
     await el.updateComplete;
 

@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `showCounts` / `show-counts` since `unreleased`; use property `without-counts`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 45 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -27,7 +27,8 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 - `allow-reorder` / `allowReorder: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`.
 - `available-label` / `availableLabel: string` — custom heading for the available pane (defaults to localized `'Available'`). Default `''`.
 - `selected-label` / `selectedLabel: string` — custom heading for the selected pane (defaults to localized `'Selected'`). Default `''`.
-- `show-counts` / `showCounts: boolean` — show checked/total item counts inside each pane header. Default `true`.
+- `without-counts` / `withoutCounts: boolean` — hide the checked/total item counts inside each pane header. Default `false`.
+- `show-counts` / `showCounts: boolean` — deprecated inverse of `without-counts`. Default `true`; replace `show-counts="false"` with `without-counts`. When both are set, the last write wins.
 - `readonly: boolean` — prevent interactive transfers and reordering while keeping panes browsable and focusable. Default `false`.
 - `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 

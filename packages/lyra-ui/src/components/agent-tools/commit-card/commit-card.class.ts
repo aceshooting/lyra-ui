@@ -4,6 +4,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
@@ -48,7 +49,6 @@ export interface LyraCommitCardEventMap {
   'lr-toggle-request': CustomEvent<{ expanded: boolean }>;
   'lr-toggle': CustomEvent<{ expanded: boolean; collapsed: boolean }>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -71,7 +71,6 @@ export interface LyraCommitCardEventMap {
  *   requested state.
  * @event lr-toggle - `detail: { expanded, collapsed }` — the file-list fold changed.
  * @event lr-copy - `detail: { ok: true, text }` — the full-hash clipboard write completed.
- * @event lr-error - The clipboard write failed; generic no-detail notification.
  * @event lr-copy-error - `detail: { ok: false, text, reason, error }` — typed clipboard failure.
  * @slot actions - Trailing header controls (e.g. an "open PR" button).
  * @csspart base - The root wrapper.
@@ -94,7 +93,7 @@ export interface LyraCommitCardEventMap {
  * @csspart file-additions - A file row's additions count.
  * @csspart file-deletions - A file row's deletions count.
  * @csspart limit - Visible notice when the expanded file list exceeds the render cap.
- * @csspart copy-button - The hash copy button, not rendered while `without-copy-button`.
+ * @csspart copy-button - The hash copy button, not rendered while `without-copy`.
  * @csspart actions - The `actions` slot wrapper.
  * @cssprop [--lr-commit-card-compact-padding=var(--lr-space-s)] - `[part="base"]` padding while
  *   `size` is `s` or smaller.
@@ -133,6 +132,9 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['files']);
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
 
   static override styles = [LyraElement.styles, srOnly, styles, agentActionButtonStyles];
 
@@ -190,6 +192,8 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   private filesOpen = false;
   private readonly filesWriteGuard = new VetoWriteGuard();
   /** Hides the hash copy button. */
+  @property({ type: Boolean, attribute: 'without-copy', reflect: true }) withoutCopy = false;
+  /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true }) withoutCopyButton = false;
 
   private _size: LyraSize = 'm';
@@ -237,7 +241,6 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
       {
         emit: (name, detail) => {
           if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-          else if (name === 'lr-error') this.emit('lr-error');
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
         announce: (ok) =>
@@ -377,7 +380,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
                 >
               </span>`
             : nothing}
-          ${!this.withoutCopyButton && hash
+          ${!this.withoutCopy && hash
             ? html`<button
                 part="copy-button"
                 data-agent-action="neutral"

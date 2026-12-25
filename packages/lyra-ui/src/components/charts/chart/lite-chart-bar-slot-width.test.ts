@@ -584,9 +584,9 @@ describe('minBarHeight', () => {
   });
 });
 
-// --- scale="sqrt" stacked proportionality -----------------------------------------
+// --- scale-type="sqrt" stacked proportionality -----------------------------------------
 
-describe('scale="sqrt" stacked proportionality', () => {
+describe('scale-type="sqrt" stacked proportionality', () => {
   it('sqrt-compresses the bar total, then splits it linearly by each segment share of that bar', async () => {
     // With three categories, one stacked bar, and values 10/10/80 (domain max 100), segment
     // heights must be 10%/10%/80% of the sqrt-compressed bar height, not
@@ -595,7 +595,7 @@ describe('scale="sqrt" stacked proportionality', () => {
       <lr-lite-chart
         type="bar"
         stacked
-        scale="sqrt"
+        scale-type="sqrt"
         .labels=${['only']}
         .datasets=${[
           { label: 'A', data: [10] },
@@ -620,7 +620,7 @@ describe('scale="sqrt" stacked proportionality', () => {
   it('anchors a negative segment at the zero line, not the plot bottom edge', async () => {
     // A single positive series pinned at the domain max and a single negative series pinned at the
     // domain min is a degenerate/saturating case: each segment occupies its entire available side of
-    // the zero line, so scale="sqrt" must render byte-for-byte the same geometry as scale="linear" --
+    // the zero line, so scale-type="sqrt" must render byte-for-byte the same geometry as scale-type="linear" --
     // any divergence means the sqrt branch is anchoring from the wrong reference point (the plot's
     // bottom edge instead of the real zero line), which pushes the negative segment off the bottom of
     // the plot and the positive segment down into the negative segment's own region.
@@ -630,13 +630,13 @@ describe('scale="sqrt" stacked proportionality', () => {
       { label: 'B', data: [-20] },
     ];
     const linearEl = (await fixture(html`
-      <lr-lite-chart type="bar" stacked scale="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>
+      <lr-lite-chart type="bar" stacked scale-type="linear" .labels=${labels} .datasets=${datasets}></lr-lite-chart>
     `)) as LyraLiteChart;
     (linearEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
     (linearEl as unknown as { plotHeight: number }).plotHeight = 150;
     await linearEl.updateComplete;
     const sqrtEl = (await fixture(html`
-      <lr-lite-chart type="bar" stacked scale="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>
+      <lr-lite-chart type="bar" stacked scale-type="sqrt" .labels=${labels} .datasets=${datasets}></lr-lite-chart>
     `)) as LyraLiteChart;
     (sqrtEl as unknown as { plotWidth: number; plotHeight: number }).plotWidth = 300;
     (sqrtEl as unknown as { plotHeight: number }).plotHeight = 150;
@@ -664,11 +664,11 @@ describe('scale="sqrt" stacked proportionality', () => {
     expect(sqrtBottom).to.be.closeTo(linearBottom, 0.5);
   });
 
-  it('non-stacked scale="sqrt" is unaffected (already proportional, single segment per bar)', async () => {
+  it('non-stacked scale-type="sqrt" is unaffected (already proportional, single segment per bar)', async () => {
     const el = await mount(html`
       <lr-lite-chart
         type="bar"
-        scale="sqrt"
+        scale-type="sqrt"
         .labels=${['a', 'b']}
         .datasets=${[{ label: 'A', data: [10, 90] }]}
       ></lr-lite-chart>
@@ -688,7 +688,7 @@ describe('scale="sqrt" stacked proportionality', () => {
       <lr-lite-chart
         type="bar"
         stacked
-        scale="sqrt"
+        scale-type="sqrt"
         min-bar-height="8"
         height="300px"
         .labels=${['a']}
@@ -725,7 +725,7 @@ describe('scale="sqrt" stacked proportionality', () => {
       <lr-lite-chart
         type="bar"
         stacked
-        scale="sqrt"
+        scale-type="sqrt"
         height="300px"
         .labels=${['x']}
         .datasets=${[

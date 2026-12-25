@@ -48,8 +48,7 @@ The former dock-specific `parseLengthPx()` export is removed.
 - `lr-resize-request` (cancelable; `detail: { extent }` is the proposed `px` CSS length string),
   fired before every pointer or keyboard resize step. Call `preventDefault()` to reject that step
   without changing the current extent.
-- `lr-resize` — frozen `detail: { extent }`, fired after each accepted step.
-- `lr-resize-input` — frozen `detail: { extent }` (a `px` CSS length string), fired for each genuine
+- `lr-resize` — frozen `detail: { extent }` (a `px` CSS length string), fired for each accepted
   pointer or keyboard value transition. Fully clamped/no-op attempts emit nothing.
 - `lr-resize-change` — a fresh frozen detail snapshot, fired exactly once on genuine `pointerup`
   after at least one accepted value transition, and after each genuine accepted keyboard step. `pointercancel`,
@@ -78,8 +77,7 @@ rail hides, and turning `collapsible` off while the toggle has focus moves it th
 lands after the update renders, so several properties changed together resolve against the parts
 that actually render, and focus a listener already moved elsewhere is left alone.
 
-`lr-resize-input` remains available for live layout feedback; `lr-resize` now provides the shared
-resize event name. Use `lr-resize-change` for persistence. Type imports move from `DockPanel*` to
+Use `lr-resize` for live layout feedback and `lr-resize-change` for persistence. Type imports move from `DockPanel*` to
 `LyraDockPanel*`.
 
 **Slots:** default — the panel's own content; `rail` — shown in the collapsed rail only while
@@ -133,7 +131,7 @@ only scroll container; `content` then takes no tab stop. Plus shared tokens `--l
 </div>
 <script type="module">
   const panel = document.querySelector("lr-dock-panel");
-  panel.addEventListener("lr-resize-input", (e) => updateLayoutPreview(e.detail.extent));
+  panel.addEventListener("lr-resize", (e) => updateLayoutPreview(e.detail.extent));
   panel.addEventListener("lr-resize-change", (e) => persistExtent(e.detail.extent));
   panel.addEventListener("lr-toggle", (e) => console.log(e.detail.expanded));
 </script>

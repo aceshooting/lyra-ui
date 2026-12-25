@@ -265,7 +265,7 @@ describe('<lr-toggle-group>', () => {
       toggle.addEventListener('lr-change', () => {
         childEvents += 1;
       });
-      toggle.addEventListener('lr-toggle-toggle-request', () => {
+      toggle.addEventListener('lr-change-request', () => {
         childEvents += 1;
       });
     }
@@ -313,7 +313,7 @@ describe('<lr-toggle-group>', () => {
       cancelable = event.cancelable;
       event.preventDefault();
     };
-    group.addEventListener('lr-toggle-group-toggle-request', veto);
+    group.addEventListener('lr-change-request', veto);
     control(b!).click();
     await settle();
     expect(cancelable).to.equal(true);
@@ -323,13 +323,13 @@ describe('<lr-toggle-group>', () => {
     expect(Object.isFrozen(detail!.value)).to.equal(true);
     expect(pressed([a!, b!])).to.deep.equal(['a']);
     expect(changes).to.equal(0);
-    group.removeEventListener('lr-toggle-group-toggle-request', veto);
+    group.removeEventListener('lr-change-request', veto);
 
     group.selectionMode = 'single';
     const refuseClearing = (event: CustomEvent<LyraToggleGroupToggleRequestDetail>): void => {
       if (event.detail.value.length === 0) event.preventDefault();
     };
-    group.addEventListener('lr-toggle-group-toggle-request', refuseClearing);
+    group.addEventListener('lr-change-request', refuseClearing);
     control(a!).click();
     await settle();
     expect(pressed([a!, b!]), 'the transient recipe kept the choice').to.deep.equal(['a']);
@@ -347,7 +347,7 @@ describe('<lr-toggle-group>', () => {
       group.addEventListener('lr-change', () => {
         changes += 1;
       });
-      group.addEventListener('lr-toggle-group-toggle-request', () => {
+      group.addEventListener('lr-change-request', () => {
         if (retire === 'aria-disabled') b!.setAttribute('aria-disabled', 'true');
         else if (retire === 'hidden') b!.hidden = true;
         else group.after(b!);
@@ -369,7 +369,7 @@ describe('<lr-toggle-group>', () => {
     group.addEventListener('lr-change', () => {
       changes += 1;
     });
-    group.addEventListener('lr-toggle-group-toggle-request', () => {
+    group.addEventListener('lr-change-request', () => {
       group.value = ['a'];
     });
     control(toggles[1]!).click();
@@ -386,7 +386,7 @@ describe('<lr-toggle-group>', () => {
     </lr-toggle-group>`);
     const toggles = owned(group);
     let events = 0;
-    for (const name of ['lr-change', 'lr-toggle-group-toggle-request'] as const) {
+    for (const name of ['lr-change', 'lr-change-request'] as const) {
       group.addEventListener(name, () => {
         events += 1;
       });
@@ -818,7 +818,7 @@ describe('<lr-toggle-group>', () => {
     const [i1, i2] = owned(inner);
     const requestTargets: string[] = [];
     const changeTargets: string[] = [];
-    outer.addEventListener('lr-toggle-group-toggle-request', (event) => {
+    outer.addEventListener('lr-change-request', (event) => {
       requestTargets.push((event.target as Element).id);
       if (event.detail.option === o1) requestTargets.push('outer-owned');
     });
@@ -850,7 +850,7 @@ describe('<lr-toggle-group>', () => {
     expect(focusedValue(toggles)).to.not.equal('b');
     const requests: string[][] = [];
     const changes: string[][] = [];
-    group.addEventListener('lr-toggle-group-toggle-request', (event) => requests.push([...event.detail.value]));
+    group.addEventListener('lr-change-request', (event) => requests.push([...event.detail.value]));
     group.addEventListener('lr-change', (event) => changes.push([...event.detail.value]));
     group.click();
     await settle();
@@ -1051,7 +1051,7 @@ describe('<lr-toggle-group> value and lifecycle hardening', () => {
     const [first] = owned(group);
     let changes = 0;
     group.addEventListener('lr-change', () => { changes += 1; });
-    group.addEventListener('lr-toggle-group-toggle-request', () => {
+    group.addEventListener('lr-change-request', () => {
       foreignDocument.body.append(foreignDocument.adoptNode(group));
     }, { once: true });
     control(first!).click();

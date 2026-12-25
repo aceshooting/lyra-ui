@@ -19,8 +19,10 @@ import {
   MatchConstraintController,
   type LyraMatchTarget,
 } from '../../../internal/match-constraint.js';
+import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { closeIcon, eyeIcon, eyeOffIcon } from '../../../internal/icons.js';
+import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -59,7 +61,7 @@ import {
 } from '../form-validator.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_hidePassword, LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_showPassword, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_inputEmailMismatch, LYRA_DEFAULT_inputLabel, LYRA_DEFAULT_inputMaximum, LYRA_DEFAULT_inputMinimum, LYRA_DEFAULT_inputPatternHint, LYRA_DEFAULT_inputStepMismatch, LYRA_DEFAULT_inputUrlMismatch, LYRA_DEFAULT_matchMismatch, LYRA_DEFAULT_timeInputRangeMessage } from '../../../internal/default-strings/forms.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -113,18 +115,6 @@ function temporalProbeFor(doc: Document, type: string): HTMLInputElement | undef
 /** Ids the shared template gives its own description nodes. */
 const INTERNAL_IDS: readonly string[] = ['input-error', 'input-hint', 'input-required'];
 
-const INPUT_TYPES = new Set<LyraInputType>([
-  'text',
-  'password',
-  'email',
-  'number',
-  'time',
-  'search',
-  'date',
-  'datetime-local',
-  'tel',
-  'url',
-]);
 /** The `type`s whose native `<input>` honors `minlength`/`maxlength` at all. The platform ignores
  *  both on `number`/`time`, so the dirty-value supplement in `updateValidity()` must ignore them
  *  there too rather than being stricter than the control it wraps. */
@@ -189,8 +179,6 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  * @slot suffix - Shoelace alias for `end`.
  * @slot help-text - Shoelace alias for `hint`.
  * @slot clear-icon - Replaces the built-in clear glyph.
- * @slot show-password-icon - Replaces the glyph shown while the password is hidden.
- * @slot hide-password-icon - Replaces the glyph shown while the password is visible.
  * @csspart form-control - The outer wrapper around label, input, error and hint.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the editable text
  *   surface under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
@@ -225,12 +213,10 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  * @csspart prefix - Shoelace compatibility part on the `prefix` slot.
  * @csspart suffix - Shoelace compatibility part on the `suffix` slot.
  * @csspart clear-button - The clear action, rendered for non-empty clearable text/search inputs.
- * @csspart password-toggle - The show/hide-password button, rendered only for `type="password"`
- *   with `password-toggle` set.
- * @csspart password-toggle-button - Wrapper around the password-toggle icon.
  * @csspart hint - The hint message.
  * @csspart form-control-help-text - Shoelace compatibility name for the hint message.
  * @csspart error - The error message.
+ * @cssprop --lr-form-control-height - Height of a field of the active `size`, shared by all form controls.
  * @cssprop [--lr-input-control-min-height=var(--lr-form-control-height)] - Outer control height
  *   floor, taken from the active `size` tier of the shared form-control ladder
  *   (`internal/sizes.styles.ts`), so an input is exactly as tall as an `<lr-button>`/`<lr-select>`
@@ -321,7 +307,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     ...super.defaultStrings,
     clear: LYRA_DEFAULT_clear,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
-    hidePassword: LYRA_DEFAULT_hidePassword,
     inputEmailMismatch: LYRA_DEFAULT_inputEmailMismatch,
     inputLabel: LYRA_DEFAULT_inputLabel,
     inputMaximum: LYRA_DEFAULT_inputMaximum,
@@ -333,7 +318,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     inputUrlMismatch: LYRA_DEFAULT_inputUrlMismatch,
     matchMismatch: LYRA_DEFAULT_matchMismatch,
-    showPassword: LYRA_DEFAULT_showPassword,
     timeInputRangeMessage: LYRA_DEFAULT_timeInputRangeMessage,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -370,22 +354,21 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (!this.settlingValueFromInput) this.settledDebounce?.cancelIfChanged(normalized);
   }
 
-  private _type: LyraInputType = 'text';
-  /** Native input type. Unsupported runtime strings normalize to `text` at the public boundary so
-   * native validity, type-dependent chrome, and the reflected host state cannot diverge. */
-  @property({ reflect: true })
+  /** @internal The native type this field edits. Fixed for each field except `<lr-input>`, which
+   *  makes it a settable property. */
   get type(): LyraInputType {
-    return this._type;
+    return 'text';
   }
-  set type(next: LyraInputType) {
-    const old = this._type;
-    this._type = INPUT_TYPES.has(next) ? next : 'text';
-    // Lit never reflects a change that came from the attribute itself, and an unchanged result
-    // requests no update at all, so an unsupported attribute is repaired here.
-    if (this._type !== next && this.hasAttribute('type') && this.getAttribute('type') !== this._type) {
-      this.setAttribute('type', this._type);
+
+  /** @internal Handles a write to a fixed `type`. Frameworks assign known members as properties, so
+   *  the write is ignored rather than rejected, with one development warning per tag. */
+  protected ignoreTypeWrite(next: unknown): void {
+    if (next !== this.type) {
+      devWarnOnce(
+        `lyra-fixed-type:${this.localName}`,
+        `<${this.localName}>: "type" is always "${this.type}" and the assigned value was ignored. Use <${tag('input')}> for another type.`,
+      );
     }
-    if (old !== this._type) this.requestUpdate('type', old);
   }
   /** Visual size on the library's one control ladder — shared with `lr-button`/`lr-select`/
    *  `lr-combobox`, so same-tier controls line up in a toolbar row. Accepts both the canonical
@@ -516,16 +499,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  (no pattern). Compiled by the browser with the `v` flag and anchored to the whole value, so
    *  no `^`/`$` is needed; an empty value never violates it. */
   @property() pattern?: string;
-  /** `type="password"` only — renders the built-in show/hide-password button. Opt-in: a bare
-   *  `type="password"` field ships no toggle at all, so a consumer whose threat model or visual
-   *  design excludes one is not forced to hide it with CSS. */
-  @property({ type: Boolean, attribute: 'password-toggle', reflect: true })
-  passwordToggle = false;
-  /** `type="password"` only — whether the field currently reveals its raw text. Toggled by the
-   *  built-in `password-toggle` button (named by its action, no `aria-pressed`); also settable by a
-   *  consumer up front, with or without that button being rendered. */
-  @property({ type: Boolean, attribute: 'password-visible' }) passwordVisible =
-    false;
   /** `type="number"` only — suppresses the browser's own increment/decrement spin buttons. Left
    *  unset, the platform's spinners render exactly as they do on a bare `<input type="number">`.
    *  `<lr-number-input>` defaults it the other way, since it draws its own stepper pair. */
@@ -694,6 +667,13 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   constructor() {
     super();
+    // A `type` assigned before the element was defined is an own property that would shadow a fixed
+    // type's accessor; Lit has already taken over the settable one.
+    if (Object.hasOwn(this, 'type')) {
+      const early: unknown = this.type;
+      delete (this as { type?: unknown }).type;
+      Reflect.set(this, 'type', early);
+    }
     installInteractionOnInvalid(this, () => { this.touched = true; });
   }
 
@@ -729,7 +709,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  different editing surface than its public `type` (a localized number field edits text)
    *  overrides it. */
   protected get nativeInputType(): string {
-    return this.type === 'password' && this.passwordVisible ? 'text' : this.type;
+    return this.type;
   }
 
   /** @internal The text the internal native `<input>` shows for the current `value`. */
@@ -1349,11 +1329,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     submitOnEnter(this, event);
   };
 
-  private onTogglePasswordVisible = (): void => {
-    if (isLiveDisabled(this)) return;
-    this.passwordVisible = !this.passwordVisible;
-  };
-
   private onClear = (): void => {
     if (isLiveDisabled(this) || this.readonly || this.value === '') return;
     const retainsFocus = captureFocusContinuity(this);
@@ -1412,9 +1387,22 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return true;
   }
 
+  /** @internal Built-in actions rendered right after the native input, ahead of the clear action:
+   *  `<lr-input>`'s password reveal button. Renders nothing here. */
+  protected renderBuiltInActions(): unknown {
+    return nothing;
+  }
+
+  /** @internal An on-screen keypad group's accessible name: the field's own name sources in the
+   *  order the native input uses them, whitespace-only values skipped, then the localized name. */
+  protected get keypadLabel(): string {
+    return normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(this.placeholder)
+      ?? this.localize('inputLabel');
+  }
+
   /**
    * Extension point for a subclass adding its own controls to the end of the control row, between
-   * the built-in clear/password actions and the `end` adornment slot — `<lr-number-input>`'s
+   * the built-in actions and the `end` adornment slot — `<lr-number-input>`'s
    * stepper pair. Renders nothing here, so `<lr-input>`'s own DOM is unchanged.
    */
   protected renderControls(): unknown {
@@ -1450,7 +1438,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     const name = accessibleLabel ?? (hasNamedLabel
       ? nothing
       : normalizeLabel(this.placeholder) ?? this.localize('inputLabel'));
-    const showPasswordToggle = this.type === 'password' && this.passwordToggle;
     const nativeType = this.nativeInputType;
     const nativeText = this.nativeInputText;
     const canClear = this.canClear;
@@ -1532,26 +1519,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             @focus=${this.onFocus}
             @blur=${this.onBlur}
             @keydown=${this.onKeyDown}
-          />${showPasswordToggle
-            ? html`<button
-                part="password-toggle"
-                type="button"
-                ?disabled=${this.effectiveDisabled}
-                aria-label=${this.localize(
-                  this.passwordVisible ? 'hidePassword' : 'showPassword'
-                )}
-                @click=${this.onTogglePasswordVisible}
-                ><span part="password-toggle-button" aria-hidden="true" inert
-                  >${this.passwordVisible
-                    ? html`<slot name="hide-password-icon"
-                        >${eyeOffIcon()}</slot
-                      >`
-                    : html`<slot name="show-password-icon"
-                        >${eyeIcon()}</slot
-                      >`}</span
-                ></button
-              >`
-            : nothing}${canClear
+          />${this.renderBuiltInActions()}${canClear
             ? html`<span class="clear-action"><button
                 part="clear-button"
                 type="button"

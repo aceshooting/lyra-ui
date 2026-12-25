@@ -850,4 +850,4 @@ export type { LyraMapImage } from './map-image-admission.js';
 export type { LyraMapStyleOverride, LyraMapStyleValue } from './map-style-override-admission.js';
 export type { LyraMapCameraOptions } from './map-camera.js';
 export type { LyraMapStyleSpecification } from './map-empty-style.js';
-export type { LyraMapFeatureRequirements } from './map-loader.js';
+export type { LyraMapFeatureRequirements, MapLibreGeoJsonDiff, MapLibreSourceDataDiff } from './map-loader.js';

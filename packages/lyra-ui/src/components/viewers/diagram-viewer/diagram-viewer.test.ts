@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import {
   createMermaidDiagramRenderer,
@@ -13,6 +14,9 @@ import {
 } from './diagram-renderer.js';
 import type { LyraDiagramViewer } from './diagram-viewer.class.js';
 import '../../lr-diagram-viewer.js';
+
+// `showToolbar` is the deprecated inverse of `withoutToolbar`.
+expectDeprecatedUsage('lr-diagram-viewer', 'property', 'showToolbar');
 
 const SAMPLE_FLOWCHART = `%% Sample workflow
 flowchart TD

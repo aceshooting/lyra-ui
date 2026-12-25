@@ -31,7 +31,7 @@ it('keeps ordinary rows non-interactive and gives validated row colors precedenc
 });
 
 it('activates keyed rows from the keyboard, deselects, and isolates hint and rich content', async () => {
-  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable selected="b" .items=${rows}
+  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable selected-key="b" .items=${rows}
     .strings=${{ details: 'Information' }}><a slot="secondary-a" href="#info">Read more</a></lr-bar-list>`);
   const root = el.shadowRoot!;
   const buttons = root.querySelectorAll('button');
@@ -42,12 +42,12 @@ it('activates keyed rows from the keyboard, deselects, and isolates hint and ric
   await focusByKeyboard(buttons[0]!);
   await sendKeys({ press: 'Enter' });
   await el.updateComplete;
-  expect(el.selected).to.equal('a');
+  expect(el.selectedKey).to.equal('a');
   expect(root.activeElement === buttons[0]).to.equal(true);
-  expect(events).to.deep.equal([{ key: 'a' }, { selected: 'a' }]);
+  expect(events).to.deep.equal([{ key: 'a' }, { selectedKey: 'a', selected: 'a' }]);
   await sendKeys({ press: 'Space' });
   await el.updateComplete;
-  expect(el.selected).to.equal('');
+  expect(el.selectedKey).to.equal('');
   expect(events).to.have.length(4);
   const summary = root.querySelector('summary')!;
   expect(summary.textContent).to.include('Information');
@@ -59,10 +59,10 @@ it('activates keyed rows from the keyboard, deselects, and isolates hint and ric
   link.addEventListener('click', event => event.preventDefault(), { once: true });
   link.click();
   expect(events).to.have.length(4);
-  el.selected = 'b';
+  el.selectedKey = 'b';
   await el.updateComplete;
   expect(events).to.have.length(4);
-  expect(el.selected).to.equal('b');
+  expect(el.selectedKey).to.equal('b');
   await expect(el).to.be.accessible();
 });
 
@@ -124,7 +124,7 @@ it('allows pointer and keyboard activation of a rich label independently of sele
     await focusByKeyboard(label);
     await sendKeys({ press: 'Enter' });
     expect(clicks).to.equal(2);
-    expect(el.selected).to.equal('');
+    expect(el.selectedKey).to.equal('');
     expect(root.querySelector('slot[name=label-b]')?.textContent).to.equal('Beta');
   } finally {
     await resetMouse();
@@ -152,7 +152,7 @@ it('shows a label hint on hover or keyboard focus in RTL and dismisses it with E
     await waitUntil(() => !tooltip.hidden);
     await sendKeys({ press: 'Escape' });
     await waitUntil(() => tooltip.hidden);
-    expect(el.selected).to.equal('');
+    expect(el.selectedKey).to.equal('');
   } finally {
     await resetMouse();
   }
@@ -171,7 +171,7 @@ it('uses a slotted label control as the sole label tab stop and describes the co
   await waitUntil(() => !tooltip.hidden);
   expect(control.ariaDescribedByElements?.map(element => element.textContent).join(' ')).to.include('Collected yesterday');
   await sendKeys({ press: 'Enter' });
-  expect(el.selected).to.equal('');
+  expect(el.selectedKey).to.equal('');
   await sendKeys({ press: 'Tab' });
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('toggle');
   const staticLabel = document.createElement('em');
@@ -241,7 +241,7 @@ it('releases the description and tooltip when a focused slotted label control is
 });
 
 it('keeps the selected border on a hovered selected row, including under forced colors', async () => {
-  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable selected="a" style="--lr-transition-interactive: none" .items=${rows}></lr-bar-list>`);
+  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable selected-key="a" style="--lr-transition-interactive: none" .items=${rows}></lr-bar-list>`);
   const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"][aria-pressed="true"]')!;
   const resting = getComputedStyle(toggle).borderBlockStartColor;
   try {

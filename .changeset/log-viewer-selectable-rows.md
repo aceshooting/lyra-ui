@@ -14,3 +14,4 @@ Fixed:
 - Line breaks inside a string value are visible in the details.
 - A value cut at the depth limit no longer hides the contents of the values after it.
 - Copy and export include every item of a long array instead of the first 200.
+- The time and the source of a row keep enough contrast while the pointer is over it.

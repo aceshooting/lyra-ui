@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `showWeekNumbers` / `show-week-numbers` since `unreleased`; use property `with-week-numbers`; removal not before `40.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** none
 - **Themeable via** 29 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -90,7 +90,7 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   integer form is gone; the value is now one of the shared weekday-name tokens (`'auto'`, then
   `'sun'` through `'sat'`), which pins the week start independent of locale. Pass `'mon'` to keep
   the pre-10.0.0 rendering.
-- `showWeekNumbers: boolean = false` (attribute `show-week-numbers`) — adds a leading row-header
+- `withWeekNumbers: boolean = false` (attribute `with-week-numbers`; `showWeekNumbers`/`show-week-numbers` is a deprecated alias) — adds a leading row-header
   button to each complete week in month view. Week one contains January 4. A Monday start uses ISO
   week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
   activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail

@@ -1,6 +1,6 @@
 import type { ReviewModelInput, ReviewItem, ReviewRevisionItem, ReviewCommentItem } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode, OoxmlPart } from '@docx-editor.dev/core/store';
-import { WORD_NS as W } from './ooxml.js';
+import { WORD_NS as W } from '../shared/ooxml.js';
 
 export const REVIEW_MODEL_LIMITS = Object.freeze({ nodes: 30000, characters: 1000000, depth: 64, parts: 64, items: 1000 });
 type Limits = typeof REVIEW_MODEL_LIMITS;

@@ -15,4 +15,5 @@ import './vi/overlays.js';
 import './vi/retrieval.js';
 import './vi/utility.js';
 import './vi/viewers.js';
+import './vi/xlsx-editor.js';
 import './vi/shared.js';

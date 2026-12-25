@@ -194,10 +194,12 @@ export class PanoramaController {
   update(enabled: boolean, media: Media | null, mediaRevision: number, hotspots: readonly LyraPanoramaHotspot[], camera: LyraPanoramaCamera, container: HTMLElement | null): void {
     const replace = enabled !== this.enabled || media !== this.media || mediaRevision !== this.mediaRevision || hotspots !== this.hotspots || container !== this.container;
     if (replace) {
+      // Hotspot buttons are shown without an engine too, and only the current generation's work.
+      const visible = enabled || this.enabled || hotspots.length > 0;
       this.invalidate(); this.enabled = enabled; this.media = media; this.mediaRevision = mediaRevision;
       this.hotspots = hotspots; this.container = container; this.cursor = Math.min(this.cursor, Math.max(0, hotspots.length - 1));
       this.selection.prefer(enabled ? 'webgl' : 'builtin');
-      this.options.changed();
+      if (visible) this.options.changed();
     }
     const cameraChanged = camera !== this.camera; this.camera = camera;
     if (!enabled || !media || !container || !this.host.isConnected) return;

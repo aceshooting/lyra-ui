@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import type { LyraDocxViewer } from '../../lr-docx-viewer.js';
 import '../../lr-docx-viewer.js';
+import { docExample } from '../../../../test/fixtures/legacy-office-examples.js';
 import { MINIMAL_DOCX_BASE64 } from './fixtures/minimal-docx-fixture.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
 
@@ -89,4 +90,10 @@ export const LocalFile: Story = {
       viewer.data = file ?? null;
     }}>
   </label><lr-docx-viewer></lr-docx-viewer>`,
+};
+
+export const BinaryDocument: Story = {
+  name: 'Word 97 to 2003 file',
+  parameters: { docs: { description: { story: 'A `.doc` file opens in a built-in reader that needs no peer, here with formatted text, a list and an EMF picture.' } } },
+  render: () => html`<lr-docx-viewer style="max-inline-size: 32rem;" .data=${docExample()} name="notes.doc"></lr-docx-viewer>`,
 };

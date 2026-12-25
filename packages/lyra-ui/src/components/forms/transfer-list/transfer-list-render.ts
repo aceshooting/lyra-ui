@@ -38,7 +38,7 @@ export interface TransferPaneRenderProps {
   readonly rowIdPrefix: string;
   readonly heading: string;
   readonly countText: string;
-  readonly showCounts: boolean;
+  readonly withoutCounts: boolean;
   readonly searchable: boolean;
   readonly searchQuery: string;
   readonly searchPlaceholder: string;
@@ -205,7 +205,7 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
         />
         <span id=${props.headingId} part="pane-title">${bdi(props.heading)}</span>
       </label>
-      ${props.showCounts ? html`<span part="pane-count">${props.countText}</span>` : nothing}
+      ${props.withoutCounts ? nothing : html`<span part="pane-count">${props.countText}</span>`}
       ${props.pane === 'selected' && props.allowReorder
         ? html`<div part="reorder-actions" role="group" aria-label=${props.reorderGroupLabel}>
             <button

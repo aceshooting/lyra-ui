@@ -44,6 +44,7 @@ export type MarkdownHeadingItem = SharedMarkdownHeadingItem;
 /** Peer-neutral public alias matching the upstream static `getMarked()` signature without
  *  importing the optional `marked` peer into the runtime graph. */
 export type Marked = LyraMarkedParser;
+export type { LyraMarkedParser, MarkedExtension, MarkedParserContext, MarkedRenderer } from './markdown-loader.js';
 export type { MarkdownStreamingRenderMode };
 export type { MarkdownStreamingRender } from './markdown-shared.js';
 export type {
@@ -59,7 +60,6 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
   'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-content-settled': CustomEvent<null>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -315,7 +315,6 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * @cssprop --lr-icon-button-hover-color - Code-block action button foreground on hover.
  * @cssprop --lr-icon-button-radius - Code-block action button corner radius.
  * @event lr-copy - Fired after a code-header clipboard write succeeds, with its immutable outcome.
- * @event lr-error - Fired before the detailed clipboard error when a code-header copy fails.
  * @event lr-copy-error - Fired after a code-header clipboard write fails, with its immutable outcome.
  * @csspart streaming-tail - The current uncommitted text during progressive streaming.
  * @status stable

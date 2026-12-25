@@ -76,7 +76,7 @@ it('keeps tag selection and filtered rows unchanged when disabled during the tog
   const chip = [...host.shadowRoot!.querySelectorAll<LyraChip>('lr-chip')].find(item => item.value === 'topic')!;
   await chip.updateComplete;
   const button = chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!;
-  host.addEventListener('lr-chip-toggle-request', () => { host.disabled = true; }, { capture: true, once: true });
+  host.addEventListener('lr-change-request', () => { host.disabled = true; }, { capture: true, once: true });
   button.click();
   await host.updateComplete; await chip.updateComplete;
   expect(chip.selected).to.equal(false);
@@ -96,7 +96,7 @@ for (const selected of [false, true]) {
     await chip.updateComplete;
     const button = chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!;
     if (selected) { button.click(); await host.updateComplete; await chip.updateComplete; }
-    host.addEventListener('lr-chip-toggle-request', event => event.preventDefault(), { capture: true, once: true });
+    host.addEventListener('lr-change-request', event => event.preventDefault(), { capture: true, once: true });
     button.click();
     await host.updateComplete; await chip.updateComplete; await table.updateComplete;
     expect(chip.selected).to.equal(selected);

@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged.
 - **Optional peers** none
 - **Themeable via** 24 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -16,7 +16,7 @@
 
 ## `lr-tool-approval-dialog`
 
-Escape and backdrop dismissal emit cancelable `lr-request-close` with `{ source }`. Prevent it to keep the current proposal open.
+Escape and backdrop dismissal emit cancelable `lr-close-request` with `{ reason }`. Prevent it to keep the current proposal open.
 
 The title defaults to heading level 2. Set `heading-level` to 1–6 or `none` to control its place in the outline.
 
@@ -70,10 +70,13 @@ renders at the start of the action row, before Deny/Edit/Approve.
 - `readonly: boolean = false` (reflected) — withholds the "Edit" affordance: `args` is always shown
   read-only and can never be changed before approval.
 - `spellcheck: boolean = false`, `autocapitalize: string = 'off'`,
-  `autoCorrect: string = 'off'` (attribute `autocorrect`), `autocomplete: string = 'off'`,
+  `autocorrect: boolean = false`, `autocomplete: string = 'off'`,
   `wrap: 'hard'|'soft'|'off' = 'soft'`, `inputMode: string = ''` (attribute `inputmode`),
   and `enterKeyHint: string = ''` (attribute `enterkeyhint`) — forwarded to the raw-JSON
   `<textarea>` while editing; the defaults keep browser editing assistance from changing JSON text.
+  `autocorrect = null` leaves autocorrection to the browser and reads as `true`.
+- `autoCorrect: string = 'off'` (attribute: false) — deprecated; use the boolean `autocorrect` property.
+  The `autocorrect` attribute is unchanged.
 - `pendingAction: 'approve' | 'deny' | null = null` (attribute `pending-action`, reflected; unknown
   values read as `null`) — which
   decision is awaiting host resolution while an `lr-approve-request`/`lr-deny-request` listener has called
@@ -105,8 +108,8 @@ dialog inside a consumer's own `<lr-dialog>` means that dialog's `lr-close` list
 this event, see `<lr-dialog>`'s `lr-close` section in `overlays.md` for the full list of emitters
 and the target-filtering guard), and no-detail `focus`/`blur` events
 re-dispatched when the raw-JSON editor gains or loses focus.
-`lr-request-close` is cancelable before user dismissal.
-Its `detail.source` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
+`lr-close-request` is cancelable before user dismissal; decisions, `close()` and `hide()` do not fire it.
+Its `detail.reason` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
 `lr-close` remains the non-cancelable dismissal notification. Non-cancelable `lr-decision-settled`
 (`detail: { decision: 'approved' | 'denied' }`) follows the `lr-close` whose reason is `'approve'` or
 `'deny'` on every path that reaches a decision.

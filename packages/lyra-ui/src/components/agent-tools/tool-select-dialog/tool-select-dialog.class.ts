@@ -29,6 +29,8 @@ import {
   isPlainDataRecord,
 } from '../../../internal/data-descriptors.js';
 import { styles } from './tool-select-dialog.styles.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -89,7 +91,7 @@ export interface LyraToolSelectDialogCloseDetail {
 export interface LyraToolSelectDialogEventMap {
   'lr-change-request': CustomEvent<LyraEventDetailSnapshot<ToolSelectionChangeDetail>>;
   'lr-change': CustomEvent<LyraEventDetailSnapshot<ToolSelectionChangeDetail>>;
-  'lr-request-close': CustomEvent<{ source: 'escape' | 'backdrop' }>;
+  'lr-close-request': CustomEvent<{ reason: 'escape' | 'backdrop' }>;
   'lr-close': CustomEvent<LyraToolSelectDialogCloseDetail>;
   blur: FocusEvent;
   focus: FocusEvent;
@@ -227,8 +229,8 @@ interface ToolProjection {
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  * Native/prefixed input and change events from the composed checkbox and switch controls stop at
- * this dialog's boundary, as do their own `lr-checkbox-toggle-request`/`lr-switch-toggle-request`
- * proposals; consumers receive only the aggregate `lr-change-request` proposal above.
+ * this dialog's boundary, as do their own `lr-change-request` proposals; consumers
+ * receive only the aggregate `lr-change-request` proposal above.
  *
  * When opened above a native modal, the dialog remains interactive without moving its host or slots.
  * Closing returns focus to the element that held it when the dialog opened, including an opener
@@ -241,11 +243,12 @@ interface ToolProjection {
  * `detail: { selectedToolIds: string[], useDefaults: boolean }`, with `selectedToolIds` from the
  * canonical first-10,000-input-position selection. Cancelable; preventing it preserves both
  * properties, and the built-in checkbox or switch never flips at all -- the proposal is raised
- * from that control's own `lr-checkbox-toggle-request`/`lr-switch-toggle-request`, before it
- * writes its `checked` state, so a refused change shows no flip-and-snap-back.
+ * from that control's own `lr-change-request`, before it writes
+ * its `checked` state, so a refused change shows no flip-and-snap-back.
  * @event lr-change - Noncancelable notification after an accepted selection or defaults change.
  * Carries the same complete selection detail as `lr-change-request`.
- * @event lr-request-close - Cancelable before user dismissal. detail.source identifies the trigger.
+ * @event lr-close-request - Cancelable before user dismissal; `detail: { reason: 'escape' | 'backdrop' }`.
+ * Not fired by `close()` or `hide()`.
  * @event lr-close - `detail: { reason: ToolSelectDialogCloseReason }`. Fired exactly once per dismissal,
  * via Escape, an opted-in backdrop click, or a `close()` call. The name is not dialog-scoped in
  * this library: nesting this dialog inside a consumer's own `<lr-dialog>` means that dialog's
@@ -354,6 +357,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     'lr-change',
   ]);
 
+  private readonly autocorrectHint = new AutocorrectHint(this, '');
+
   /** Outline level of the title. `none` preserves its text without a heading role. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
 
@@ -394,7 +399,19 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   @property() autocomplete = '';
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   @property() override autocapitalize = '';
-  @property({ attribute: 'autocorrect' }) autoCorrect = '';
+  /** Native autocorrection of the search input. Unset (`null`) by default, which leaves it to the
+   *  browser and reads back as `true`.
+   *  @default true */
+  @property()
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged. */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
   @property({ attribute: 'inputmode' }) override inputMode = '';
   @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
 
@@ -574,11 +591,11 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     this.close(reason);
   }
 
-  private requestClose(source: 'escape' | 'backdrop'): void {
+  private requestClose(reason: 'escape' | 'backdrop'): void {
     requestThenCommit({
-      requestDetail: { source },
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-request-close', detail, init),
-      commit: () => this.close(source),
+      requestDetail: { reason },
+      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-close-request', detail, init),
+      commit: () => this.close(reason),
     });
   }
 
@@ -859,7 +876,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
           @lr-input=${this.stopNestedControlEvent}
           @change=${this.stopNestedControlEvent}
           @lr-change=${this.stopNestedControlEvent}
-          @lr-checkbox-toggle-request=${(e: CustomEvent<{ checked: boolean }>) =>
+          @lr-change-request=${(e: CustomEvent<{ checked: boolean }>) =>
             this.onToolToggleRequest(tool, e)}
         >
           <span part="tool-name">
@@ -958,7 +975,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
             autocomplete=${this.autocomplete || nothing}
             .spellcheck=${this.spellcheck}
             autocapitalize=${this.autocapitalize || nothing}
-            autocorrect=${this.autoCorrect || nothing}
+            autocorrect=${this.autocorrectHint.text || nothing}
             inputmode=${this.inputMode || nothing}
             enterkeyhint=${this.enterKeyHint || nothing}
             @input=${this.onSearchInput}
@@ -985,7 +1002,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
             @lr-input=${this.stopNestedControlEvent}
             @change=${this.stopNestedControlEvent}
             @lr-change=${this.stopNestedControlEvent}
-            @lr-switch-toggle-request=${this.onDefaultsToggleRequest}
+            @lr-change-request=${this.onDefaultsToggleRequest}
           >
             ${this.localize('useDefaultTools')}
           </lr-switch>

@@ -33,3 +33,12 @@ export function collectInitialSlotAssignment<T extends HTMLSlotElement>(
 ): void {
   if (slot) collect(slot);
 }
+
+/** The elements the host's default slot will receive once it renders, so the first render can
+ *  already use them. */
+export function futureSlotElements(host: Element): Element[] {
+  return [...host.children].flatMap((child) => {
+    if (child.getAttribute('slot')) return [];
+    return child.localName === 'slot' ? (child as HTMLSlotElement).assignedElements({ flatten: true }) : [child];
+  });
+}

@@ -1,5 +1,5 @@
 import { normalizeDocxAction } from './commands.js';
-import { ownDataRecord } from './own-data-record.js';
+import { ownDataRecord } from '../shared/own-data-record.js';
 import type { DocxBatchEdit, DocxParagraphEdit, DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 /**

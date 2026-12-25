@@ -28,7 +28,7 @@ import type { LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import { LiveValues } from './live-values.js';
 import { changedQueries, QueryRuns, type LyraGenQueryProvider, type LyraGenQueryRequest } from './query-runs.js';
-import { keepReaderChange, placeChildren, type RenderedNode } from './rendered-node.js';
+import { elementProperty, keepReaderChange, placeChildren, type RenderedNode } from './rendered-node.js';
 import {
   conflictsWithRevision,
   convertExportTree,
@@ -1227,7 +1227,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const owner = own(this.localState?.owners, pointer);
         if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
         if (!this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
-        let proposed: unknown = target[binding.property];
+        let proposed: unknown = target[elementProperty(record.definition, binding.property)];
         if (binding.fromEvent) {
           const current = readPointer(this.localState.values, pointer);
           try { proposed = binding.fromEvent(event, current.ok ? current.value : undefined); } catch { this.report('genViewInvalidState', 'state.schema'); continue; }

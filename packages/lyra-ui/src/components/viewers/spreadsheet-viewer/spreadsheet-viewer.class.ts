@@ -402,6 +402,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     return this.dataSource !== undefined ? ['src', 'workbook'] : this.input.value !== undefined ? ['src'] : [];
   }
   private readonly transport = new ViewerSourceController(this, {
+    keepSource: true,
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.table.lastLoadSrc) return;
@@ -422,7 +423,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     locale: () => this.effectiveLocale,
     pageScroll: () => this.scrollMode === 'page',
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
-    load: () => this.load(),
+    load: (limitsOnly) => this.load(limitsOnly),
     // A re-search scheduled for the legacy workbook must not query a source assigned since.
     research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
     // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
@@ -501,7 +502,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private async load(): Promise<void> {
+  private async load(limitsOnly = false): Promise<void> {
     if (this.dataSource !== undefined) {
       // The source owns the display, so a previous workbook is released rather than retained.
       this.fetchState = { kind: 'idle' };
@@ -526,7 +527,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       return;
     }
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await this.transport.begin(this.src);
+    await (limitsOnly ? this.transport.reload(this.src) : this.transport.begin(this.src));
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {

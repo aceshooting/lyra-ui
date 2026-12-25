@@ -195,7 +195,6 @@ export interface LyraMessageActionsEventMap {
   'lr-regenerate': CustomEvent<null>;
   'lr-edit': CustomEvent<null>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-feedback-change': CustomEvent<{ rating: MessageFeedbackValue }>;
   'lr-feedback-submit-request': CustomEvent<LyraEventDetailSnapshot<MessageFeedbackSubmitDetail>>;
@@ -254,8 +253,6 @@ export interface LyraMessageActionsEventMap {
  * @event lr-copy - Clipboard writing fulfilled. Frozen `detail: { ok: true, text }`, surfaced by
  *   the embedded `lr-copy-button` (bubbles + composed already; not re-emitted, so exactly one event
  *   reaches a host listener).
- * @event lr-error - Clipboard writing failed; generic `detail: null` signal from the embedded
- *   copy button.
  * @event lr-copy-error - Clipboard writing failed. Frozen
  *   `detail: { ok: false, text, reason, error }` from the embedded copy button.
  * @event lr-feedback-change - Bubbles unchanged from the embedded `lr-message-feedback`.
@@ -1031,6 +1028,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
               .tooltip=${this.tooltip}
               .copyLabel=${this.copyLabel}
               .successLabel=${this.successLabel}
+              @lr-error=${this.stopGenericCopyError}
             ></lr-copy-button>`
           : nothing;
       case 'regenerate':
@@ -1073,6 +1071,11 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           .errorText=${this.feedbackErrorText}
         ></lr-message-feedback>`;
     }
+  }
+
+  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
+  private stopGenericCopyError(event: Event): void {
+    event.stopPropagation();
   }
 
   override render(): TemplateResult {

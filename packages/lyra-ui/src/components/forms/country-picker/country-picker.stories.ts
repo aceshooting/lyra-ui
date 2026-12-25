@@ -26,7 +26,7 @@ export const Configured: Story = {
   ]}></lr-country-picker>`,
 };
 export const WithoutFlags: Story = {
-  render: () => html`<lr-country-picker label="Country" .flags=${false} value="LB"></lr-country-picker>`,
+  render: () => html`<lr-country-picker label="Country" without-flags value="LB"></lr-country-picker>`,
 };
 export const NarrowRtl: Story = {
   render: () => html`<div dir="rtl" lang="ar" style="inline-size: 280px"><lr-country-picker searchable label="البلد" value="LB"></lr-country-picker></div>`,

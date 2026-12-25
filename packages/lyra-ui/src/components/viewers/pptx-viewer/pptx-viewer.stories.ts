@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-pptx-viewer.js';
+import { pptExample } from '../../../../test/fixtures/legacy-office-examples.js';
 
 const meta: Meta = {
   title: 'PptxViewer',
@@ -117,4 +118,10 @@ export const PresenterFullscreen: Story = {
       @lr-fullscreen-change=${(event: CustomEvent<{ fullscreen: boolean }>) => console.info('PPTX fullscreen', event.detail.fullscreen)}
     ></lr-pptx-viewer>
   </div>`,
+};
+
+export const BinaryPresentation: Story = {
+  name: 'PowerPoint 97 to 2003 file',
+  parameters: { docs: { description: { story: 'A `.ppt` file opens in a built-in reader that needs no peer. The second slide holds an EMF picture.' } } },
+  render: () => html`<lr-pptx-viewer style="display:block; min-height:24rem;" .data=${pptExample()} name="status.ppt"></lr-pptx-viewer>`,
 };

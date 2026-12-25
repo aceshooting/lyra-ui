@@ -56,7 +56,8 @@ These named interfaces and helper signatures are available to typed integrations
   `translucentAreaColor(scope: Element, color: string): string`
 
 - **`components-charts-chart-chart-core-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js`; also exported from the package root.
+  The value `loadBoxPlotAndRegister()` takes from its `loadChart` callback.
   `ChartJsModule {
     Chart: ChartConstructorCapability;
     defaults: {
@@ -88,25 +89,6 @@ These named interfaces and helper signatures are available to typed integrations
     Tooltip: unknown;
     Legend: unknown;
   }`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js`.
-  `loadAndRegisterChartModule(importChart?: () => Promise<unknown>, register?: (mod: ChartJsModule) => void): Promise<ChartJsModule | null>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js`.
-  `loadChartJs(): Promise<ChartJsModule | null>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js`.
-  `loadChartModule(importChart?: () => Promise<unknown>): Promise<ChartJsModule | null>`
-
-- **`components-charts-chart-chart-feature-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `ChartPluginCapability {
-    id: string;
-    [key: string]: unknown;
-  }`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadAnnotationPlugin(importAnnotation?: () => Promise<unknown>): Promise<AnnotationPlugin | undefined>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartAndAnnotation(loadChart: () => Promise<ChartJsModule | null>, importAnnotation?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<AnnotationPlugin>>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartJsWithAnnotationResult(importAnnotation?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<AnnotationPlugin>>`
 
 - **`components-charts-chart-chart-legend-visibility-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
@@ -128,30 +110,6 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   `LyraChartLegendMode = 'auto' | 'dataset' | 'datum'`
   `LyraChartLegendDisplay = 'auto' | 'label' | 'value' | 'percentage' | 'value-percentage'`
-
-- **`components-charts-chart-chart-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartAndZoom(importChart?: () => Promise<unknown>, importZoom?: () => Promise<unknown>, needsZoom?: boolean): Promise<{
-    mod: ChartJsModule;
-    zoomPlugin: ZoomPlugin | undefined;
-  } | null>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartAndDataLabels(loadChart: () => Promise<ChartJsModule | null>, importDataLabels?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<DataLabelsPlugin>>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartAndRegisterZoom(loadChart: () => Promise<ChartJsModule | null>, importZoom?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<ZoomPlugin>>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartJsWithDataLabels(importDataLabels?: () => Promise<unknown>): Promise<{
-    mod: ChartJsModule;
-    plugin: DataLabelsPlugin | undefined;
-  } | null>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartJsWithDataLabelsResult(importDataLabels?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<DataLabelsPlugin>>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartJsWithZoom(importZoom?: () => Promise<unknown>): Promise<ChartJsModule | null>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadChartJsWithZoomResult(importZoom?: () => Promise<unknown>): Promise<ChartFeatureLoadResult<ZoomPlugin>>`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js`.
-  `loadDataLabelsPlugin(importDataLabels?: () => Promise<unknown>): Promise<DataLabelsPlugin | undefined>`
 
 - **`components-charts-chart-chart-preload-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart-preload.js`.

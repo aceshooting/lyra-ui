@@ -4,12 +4,23 @@ export type RenderedStateTarget = HTMLElement | (() => HTMLElement | null);
 
 /** Returns true when `element` is connected and generates at least one CSS layout box. */
 export function hasRenderedLayoutBox(element: HTMLElement): boolean {
-  return element.isConnected && element.getClientRects().length > 0;
+  if (!element.isConnected) return false;
+  // `checkVisibility()` answers from current style; client rects need a layout. Only a `true` is
+  // final: it is also `false` for a box whose content an ancestor skips.
+  if (typeof element.checkVisibility === 'function' && element.checkVisibility()) return true;
+  return element.getClientRects().length > 0;
 }
 
 interface RenderedStateMutationSubscription {
   affects(record: MutationRecord): boolean;
-  notify(): void;
+  /** Reads the new state and returns the step that reports it. */
+  measure(): () => void;
+}
+
+/** Records and the subscribers that already read their state after those mutations. */
+interface MutationBatch {
+  readonly records: readonly MutationRecord[];
+  readonly answered: Set<RenderedStateMutationSubscription>;
 }
 
 const mutationHubs = new WeakMap<Document, RenderedStateMutationHub>();
@@ -27,36 +38,53 @@ class RenderedStateMutationHub {
   /** How many subscriptions observe each root; a root is observed while its count is positive. */
   private readonly rootCounts = new Map<ShadowRoot, number>();
   private readonly observer: MutationObserver;
+  /** Records taken early by {@link answer}, waiting for one shared delivery. */
+  private deferred: MutationBatch[] = [];
 
   constructor(
     private readonly document: Document,
     MutationObserverConstructor: typeof MutationObserver,
   ) {
-    this.observer = new MutationObserverConstructor((records) => this.deliver(records));
+    this.observer = new MutationObserverConstructor((records) => {
+      this.deliver([...this.takeDeferred(), { records, answered: new Set() }]);
+    });
   }
 
-  private deliver(
-    records: readonly MutationRecord[],
-    recipients: Iterable<RenderedStateMutationSubscription> = this.subscriptions.keys(),
-  ): void {
+  private deliver(batches: readonly MutationBatch[]): void {
     const affected = new Set<RenderedStateMutationSubscription>();
-    for (const subscription of recipients) {
-      if (!this.subscriptions.has(subscription)) continue;
-      if (records.some((record) => subscription.affects(record))) affected.add(subscription);
+    for (const subscription of this.subscriptions.keys()) {
+      if (batches.some(({ records, answered }) =>
+        !answered.has(subscription) && records.some((record) => subscription.affects(record)))) affected.add(subscription);
     }
-    for (const subscription of affected) {
-      if (this.subscriptions.has(subscription)) subscription.notify();
+    // Every reading comes before the first report: a report changes the page, and the next reading
+    // would then force another layout.
+    const reports = [...affected].map((subscription) => [subscription, subscription.measure()] as const);
+    for (const [subscription, report] of reports) {
+      if (this.subscriptions.has(subscription)) report();
     }
   }
 
-  /** Takes the queued records before `changing` joins, leaves or re-roots, and delivers them after
-   *  the current call to every other subscriber: they predate `changing`'s own synchronous check,
-   *  and a re-observing disconnect would otherwise discard them. */
-  private drainFor(changing: RenderedStateMutationSubscription): void {
-    const pending = this.observer.takeRecords();
-    if (pending.length === 0) return;
-    const recipients = [...this.subscriptions.keys()].filter((subscription) => subscription !== changing);
-    if (recipients.length > 0) queueMicrotask(() => this.deliver(pending, recipients));
+  /**
+   * Called when `reading` is about to read its state, or leaves. Every record queued so far describes
+   * a change that reading already includes, so none of them may cost it a second one; a record
+   * queued later still does. The other subscribers get these records after the current call, in one
+   * delivery. Taking them also keeps a re-observing disconnect from discarding them.
+   */
+  answer(reading: RenderedStateMutationSubscription): void {
+    for (const batch of this.deferred) batch.answered.add(reading);
+    const records = this.observer.takeRecords();
+    if (records.length === 0 || (this.subscriptions.size === 1 && this.subscriptions.has(reading))) return;
+    this.deferred.push({ records, answered: new Set([reading]) });
+    if (this.deferred.length === 1) queueMicrotask(() => {
+      const batches = this.takeDeferred();
+      if (batches.length > 0) this.deliver(batches);
+    });
+  }
+
+  private takeDeferred(): MutationBatch[] {
+    const batches = this.deferred;
+    this.deferred = [];
+    return batches;
   }
 
   set(subscription: RenderedStateMutationSubscription, roots: Set<ShadowRoot>): void {
@@ -68,7 +96,7 @@ class RenderedStateMutationHub {
     ) {
       return;
     }
-    this.drainFor(subscription);
+    this.answer(subscription);
     this.subscriptions.set(subscription, roots);
     // Adding observation targets keeps the others; only a root nobody observes any more needs the
     // observer rebuilt, since a MutationObserver cannot stop watching a single target.
@@ -94,7 +122,7 @@ class RenderedStateMutationHub {
   delete(subscription: RenderedStateMutationSubscription): void {
     const roots = this.subscriptions.get(subscription);
     if (!roots) return;
-    this.drainFor(subscription);
+    this.answer(subscription);
     this.subscriptions.delete(subscription);
     const dropped = this.count(roots, -1);
     if (this.subscriptions.size === 0) {
@@ -106,7 +134,7 @@ class RenderedStateMutationHub {
   }
 
   private rebuild(): void {
-    // Re-observing discards queued records; the caller drained them for the other subscribers.
+    // Re-observing discards queued records; the caller took them for the other subscribers.
     this.observer.disconnect();
     if (this.document.documentElement) this.observer.observe(this.document.documentElement, OBSERVE_OPTIONS);
     for (const root of this.rootCounts.keys()) this.observer.observe(root, OBSERVE_OPTIONS);
@@ -181,7 +209,7 @@ export class RenderedStateController {
   private evaluation = 0;
   private readonly mutationSubscription: RenderedStateMutationSubscription = {
     affects: (record) => this.mutationAffects(record),
-    notify: () => this.evaluate(false),
+    measure: () => this.measure(false),
   };
 
   constructor(
@@ -240,16 +268,35 @@ export class RenderedStateController {
     this.cancelFrame();
   }
 
-  /** Re-reads the target immediately and returns its current state. */
+  /**
+   * Re-reads the target immediately and returns its current state. The reading covers every change
+   * made before this call, the owner's own style and attribute writes included, so the mutation
+   * records already queued for them cause no further reading.
+   */
   check(): boolean {
+    // Records of a former document say nothing about this one; `measure()` moves the observation.
+    if (this.observedDocument === this.host.ownerDocument) this.mutationHub?.answer(this.mutationSubscription);
     return this.evaluate(true);
   }
 
   private evaluate(forceAncestors: boolean): boolean {
+    const report = this.measure(forceAncestors);
+    report();
+    return report.rendered;
+  }
+
+  /** Reads the state now; the returned step reports it, unless a newer reading replaced it. */
+  private measure(forceAncestors: boolean): (() => void) & { readonly rendered: boolean } {
     const token = ++this.evaluation;
     const target = this.resolveTarget();
     if (this.started) this.refreshObservers(target, forceAncestors);
     const rendered = target !== null && hasRenderedLayoutBox(target);
+    return Object.assign(() => {
+      if (this.evaluation === token) this.report(token, target, rendered);
+    }, { rendered });
+  }
+
+  private report(token: number, target: HTMLElement | null, rendered: boolean): void {
     if (this.started && rendered !== this.lastRendered) {
       this.lastRendered = rendered;
       this.onChange(rendered);
@@ -262,7 +309,6 @@ export class RenderedStateController {
       if (!this.resizeObserver || !target) this.scheduleFrame();
       else this.cancelFrame();
     }
-    return rendered;
   }
 
   private resolveTarget(): HTMLElement | null {

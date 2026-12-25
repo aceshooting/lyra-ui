@@ -25,7 +25,7 @@ async function dockedFixture(attrs = "", edge = "end"): Promise<LyraDockPanel> {
   return wrapper.querySelector("lr-dock-panel") as LyraDockPanel;
 }
 
-it("treats each genuine keyboard step as a frozen resize/input/change transaction", async () => {
+it("treats each genuine keyboard step as a frozen resize/change transaction and never fires the retired lr-resize-input", async () => {
   const el = await dockedFixture(
     'extent="300px" min-extent="100px" max-extent="500px"'
   );
@@ -53,9 +53,8 @@ it("treats each genuine keyboard step as a frozen resize/input/change transactio
   );
   await elementUpdated(el);
   expect(el.extent).to.equal("316px");
-  expect(order).to.deep.equal(["lr-resize", "lr-resize-input", "lr-resize-change"]);
+  expect(order).to.deep.equal(["lr-resize", "lr-resize-change"]);
   expect(details.map((detail) => detail.extent)).to.deep.equal([
-    "316px",
     "316px",
     "316px",
   ]);
@@ -69,10 +68,8 @@ it("treats each genuine keyboard step as a frozen resize/input/change transactio
   expect(el.extent).to.equal("300px");
   expect(order).to.deep.equal([
     "lr-resize",
-    "lr-resize-input",
     "lr-resize-change",
     "lr-resize",
-    "lr-resize-input",
     "lr-resize-change",
   ]);
 });
@@ -91,7 +88,7 @@ it("proposes a keyboard step through the cancelable lr-resize-request veto befor
   });
   let inputs = 0;
   let changes = 0;
-  el.addEventListener("lr-resize-input", () => (inputs += 1));
+  el.addEventListener("lr-resize", () => (inputs += 1));
   el.addEventListener("lr-resize-change", () => (changes += 1));
 
   handle.dispatchEvent(
@@ -101,7 +98,7 @@ it("proposes a keyboard step through the cancelable lr-resize-request veto befor
 
   expect(requested.map((detail) => detail.extent)).to.deep.equal(["316px"]);
   // A prevented request simply does not apply -- extent stays put and neither
-  // lr-resize-input nor lr-resize-change fires for the rejected step.
+  // lr-resize nor lr-resize-change fires for the rejected step.
   expect(el.extent).to.equal("300px");
   expect(inputs).to.equal(0);
   expect(changes).to.equal(0);

@@ -15,4 +15,5 @@ import './pcm/overlays.js';
 import './pcm/retrieval.js';
 import './pcm/utility.js';
 import './pcm/viewers.js';
+import './pcm/xlsx-editor.js';
 import './pcm/shared.js';

@@ -113,7 +113,6 @@ interface RenderBudget {
 
 export interface LyraXmlViewerEventMap {
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   'lr-load': CustomEvent<null>;
@@ -146,7 +145,6 @@ class LyraXmlViewerBase extends LyraElement<LyraXmlViewerEventMap> {}
  * @csspart search-status - Unavailable or partial global provider search status.
  * @customElement lr-xml-viewer
  * @event lr-copy - The clipboard write fulfilled. `detail: { ok: true, text }`.
- * @event lr-error - A clipboard write failed; generic no-detail notification.
  * @event lr-copy-error - A clipboard write failed. `detail: { ok: false, text, reason, error }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active match index changes.
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
@@ -265,7 +263,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     hasCopyFeedback: () => this.copyFeedback !== undefined,
     showCopyFeedback: (key, ok) => this.copyFeedback.show(key, ok),
     copyButtonLabel: (key, rest) => this.copyButtonLabel(key, rest),
-    emitCopyEvent: (name, detail) => this.emitCopyEvent(name, detail),
+    emitCopyEvent: (outcome) => this.emitCopyEvent(outcome),
     emitSearchChange: () => this.emitSearchChange(),
     emitRenderError: (error) => this.emit('lr-render-error', { error }),
     emitHighlightActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
@@ -868,10 +866,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return true;
   }
 
-  private emitCopyEvent(name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: LyraClipboardWriteOutcome): void {
-    if (name === 'lr-copy' && detail?.ok) this.emit('lr-copy', detail);
-    else if (name === 'lr-copy-error' && detail && !detail.ok) this.emit('lr-copy-error', detail);
-    else if (name === 'lr-error') this.emit('lr-error');
+  private emitCopyEvent(outcome: LyraClipboardWriteOutcome): void {
+    if (outcome.ok) this.emit('lr-copy', outcome);
+    else this.emit('lr-copy-error', outcome);
   }
 
   private resetCopyFeedback(): void {
@@ -889,7 +886,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.copyFeedback.show(key, outcome.ok);
     const { src, xml } = this;
     reportCopyOutcome({
-      emit: (name, detail) => this.emitCopyEvent(name, detail),
+      emit: (_name, detail) => { if (detail) this.emitCopyEvent(detail); },
       announce: (ok) => this.announcements.announce(this.localize(ok ? 'copied' : 'copyFailed')),
     }, outcome, () => this.isConnected && generation === this.copyGeneration && this.ownerDocument.defaultView === owner
       && this.treeSource === undefined && this.src === src && this.xml === xml);

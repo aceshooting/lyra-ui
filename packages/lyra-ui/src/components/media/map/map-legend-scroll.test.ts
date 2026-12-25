@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { toRgba } from '../../../../test/color-contrast.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-map.js';
@@ -47,6 +48,7 @@ for (const direction of ['ltr', 'rtl']) for (const surface of ['glass', 'solid']
     expect(lastRow.getBoundingClientRect().bottom).to.be.at.most(legendBox.bottom);
     map.legendOpen = false;
     await map.updateComplete;
+    await layoutPassDone();
     expect(legend.getBoundingClientRect().height).to.be.lessThan(320);
     expect(legend.scrollTop).to.equal(0);
     expect(legend.scrollHeight).to.be.at.most(legend.clientHeight);
@@ -61,6 +63,7 @@ for (const direction of ['ltr', 'rtl']) for (const surface of ['glass', 'solid']
     if (hasGlass) expect(getComputedStyle(layer, '::before').backdropFilter).to.include('blur(');
     map.legendOpen = true;
     await map.updateComplete;
+    await layoutPassDone();
     expect(legend.scrollHeight).to.be.greaterThan(legend.clientHeight);
     legend.scrollTop = legend.scrollHeight;
     const expandedScrollTop = legend.scrollTop;
@@ -70,6 +73,7 @@ for (const direction of ['ltr', 'rtl']) for (const surface of ['glass', 'solid']
     expect(legend.scrollTop).to.equal(expandedScrollTop);
     map.legendOpen = false;
     await map.updateComplete;
+    await layoutPassDone();
     expect(legend.scrollTop).to.equal(0);
     expect(legend.scrollHeight).to.be.at.most(legend.clientHeight);
   });

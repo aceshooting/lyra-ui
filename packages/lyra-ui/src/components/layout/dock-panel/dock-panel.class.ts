@@ -48,7 +48,6 @@ export interface LyraDockPanelCollapseChangeDetail {
 export interface LyraDockPanelEventMap {
   'lr-resize-request': CustomEvent<LyraDockPanelResizeDetail>;
   'lr-resize': CustomEvent<LyraDockPanelResizeDetail>;
-  'lr-resize-input': CustomEvent<LyraDockPanelResizeDetail>;
   'lr-resize-change': CustomEvent<LyraDockPanelResizeDetail>;
   'lr-toggle-request': CustomEvent<LyraDockPanelCollapseChangeDetail>;
   'lr-toggle': CustomEvent<LyraDockPanelCollapseChangeDetail>;
@@ -141,8 +140,7 @@ interface DragState {
  *   chevron. The toggle keeps its localized accessible name and the glyph is not rotated.
  * @event lr-resize-request - Cancelable proposed `detail: { extent }` before each pointer or
  *   keyboard resize step. Preventing it leaves the current extent unchanged.
- * @event lr-resize - Accepted pointer or keyboard step with frozen `detail: { extent }`.
- * @event lr-resize-input - Frozen `detail: { extent }` (a `px` CSS length string), fired for every
+ * @event lr-resize - Frozen `detail: { extent }` (a `px` CSS length string), fired for every accepted
  *   genuine pointer or keyboard value transition. Fully clamped/no-op attempts emit nothing.
  * @event lr-resize-change - Frozen `detail: { extent }`, fired once on genuine pointerup after at
  *   least one accepted value transition, and after each accepted keyboard step. Pointer
@@ -642,7 +640,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   }
 
   private emitResize(
-    type: 'lr-resize' | 'lr-resize-input' | 'lr-resize-change',
+    type: 'lr-resize' | 'lr-resize-change',
     extent: string
   ): void {
     this.emit(type, Object.freeze({ extent }));
@@ -722,8 +720,6 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     drag.currentSizePx = parseFloat(extent);
     drag.acceptedResize = true;
     this.emitResize('lr-resize', extent);
-    if (this.drag !== drag || this.extent !== extent || this.collapsed || this.resizeDisabled) return;
-    this.emitResize('lr-resize-input', extent);
   };
 
   private onPointerUp = (): void => {
@@ -773,8 +769,6 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     const extent = this.requestResize(proposal.bounds, proposal.nextExtent);
     if (!extent) return;
     this.emitResize('lr-resize', extent);
-    if (this.extent !== extent || this.collapsed || this.resizeDisabled) return;
-    this.emitResize('lr-resize-input', extent);
     if (this.extent !== extent || this.collapsed || this.resizeDisabled) return;
     this.emitResize('lr-resize-change', extent);
   };

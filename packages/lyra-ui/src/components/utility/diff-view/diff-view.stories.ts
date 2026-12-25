@@ -38,7 +38,7 @@ export const Copyable: Story = {
     docs: {
       description: {
         story:
-          'The button remains in its resting state until the Clipboard API settles. A fulfilled write emits the frozen success-only `lr-copy` outcome. Rejections show and announce the localized failure state and emit `lr-error` plus the frozen detailed `lr-copy-error` outcome.',
+          'The button remains in its resting state until the Clipboard API settles. A fulfilled write emits the frozen success-only `lr-copy` outcome. Rejections show and announce the localized failure state and emit the frozen detailed `lr-copy-error` outcome.',
       },
     },
   },

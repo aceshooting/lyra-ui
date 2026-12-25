@@ -120,6 +120,8 @@ interface OverlayDocumentState {
   flushing: boolean;
   needsFlush: boolean;
   pendingRestores: Set<OverlayEntry>;
+  /** Bases read ahead of the current registration change; see {@link readStackBases}. */
+  stackBases?: Map<OverlayEntry, number>;
 }
 
 const states = new WeakMap<Document, OverlayDocumentState>();
@@ -513,10 +515,23 @@ function resolveStackBase(host: HTMLElement, doc: Document): number {
   }
 }
 
+/**
+ * Reads the stacking bases the next flush needs while the page's style is still as the caller left
+ * it. Acquiring or releasing an entry's resources writes the root's `overflow` and siblings'
+ * `inert`; the same reading after those writes recalculates the style of the whole page. Neither
+ * write sets a base. A nested change reads for itself during the flush, as every later flush does.
+ */
+function readStackBases(state: OverlayDocumentState, entries: readonly OverlayEntry[]): void {
+  if (state.flushing || state.flushDepth > 0) return;
+  state.stackBases = new Map(entries.map((entry) => [entry, resolveStackBase(entry.options.host, state.document)]));
+}
+
 function updateStackStyles(state: OverlayDocumentState): void {
   // Read all custom-property bases before writing inline styles to avoid read-write-read layout thrashing.
   const snapshot = [...state.stack];
-  const bases = snapshot.map((entry) => resolveStackBase(entry.options.host, state.document));
+  const known = state.stackBases;
+  state.stackBases = undefined;
+  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveStackBase(entry.options.host, state.document));
   let previous = Number.NEGATIVE_INFINITY;
   for (let index = 0; index < snapshot.length; index += 1) {
     const entry = snapshot[index]!;
@@ -560,6 +575,7 @@ function flushStackState(state: OverlayDocumentState): void {
     }
   } finally {
     state.flushing = false;
+    state.stackBases = undefined;
   }
 }
 
@@ -570,6 +586,7 @@ function registerEntry(entry: OverlayEntry, state: OverlayDocumentState, preserv
   if (!preserveStackOrder || entry.state !== state) entry.stackOrder = takeOverlayOrder(state.document);
   entry.state = state;
   entry.registered = true;
+  readStackBases(state, [...state.stack, entry]);
   state.flushDepth += 1;
   try {
     entry.options.onRegistered?.(state.document);
@@ -596,6 +613,7 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   if (index !== -1) state.stack.splice(index, 1);
   entry.registered = false;
   entry.wasTopmostOnSuspend = wasTopmost;
+  readStackBases(state, state.stack);
   state.flushDepth += 1;
   try {
     // Release resources before any DOM-facing work. Restoring the stack style or notifying an

@@ -114,7 +114,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * Previous refetches at most 32 retained visited cursors; Start over discards them. Retry repeats
  * the failed request. A callback ignoring abort holds the shared page permit until it settles.
  *
- * @event lr-query-change - Cursor-mode user search edit. Frozen readonly detail: { searchTerm, tags },
+ * @event lr-query-change - Cursor-mode user search edit. Frozen readonly detail: { query, tags },
  *   without a match count. Programmatic assignments are silent.
  * @csspart cursor-navigation - Named cursor navigation region.
  * @csspart cursor-previous - Refetch the preceding retained batch.
@@ -125,7 +125,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * @csspart selection-retry - Retry the current provider selection lookup.
  * @customElement lr-document-library
  * @event lr-filter-change - The search term or tag facet changed. Frozen readonly
- *   `detail: { searchTerm, tags, matchCount }`.
+ *   `detail: { query, tags, matchCount }`. In both, `searchTerm` is a deprecated copy of `query`.
  *   The translated child `lr-input`/`change` event does not escape the library.
  * @event lr-sort-request - Cancelable sort proposal translated from the composed table. Frozen
  *   readonly `detail: { phase: 'request', sortKey, sortDir }`.
@@ -701,7 +701,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private emitFilterChange(): void {
     if (this.cursorMode) {
-      this.emit('lr-query-change', Object.freeze({ searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]) }));
+      this.emit('lr-query-change', Object.freeze({ query: this.searchTerm ?? '', searchTerm: this.searchTerm ?? '', tags: Object.freeze([...this.tagFilter]) }));
       return;
     }
     if (this.sourceMode) { this.pageSource.filterEvent = true; return; }
@@ -710,7 +710,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: matchCount }));
     this.emit(
       'lr-filter-change',
-      Object.freeze({ searchTerm: this.searchTerm ?? '', tags, matchCount }),
+      Object.freeze({ query: this.searchTerm ?? '', searchTerm: this.searchTerm ?? '', tags, matchCount }),
     );
   }
 
@@ -790,9 +790,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   private onTableSelectionChange = (event: CustomEvent): void => {
     event.stopPropagation();
     if (!this.isCurrentTableEvent(event)) return;
-    const table = event.currentTarget as HTMLElement & {
-      selectedRowKeys: ReadonlySet<string | number>;
-    };
+    const table = event.currentTarget as HTMLElement & { selectedRowKeys: Iterable<string> };
     table.selectedRowKeys = new Set(this.selectedDocumentIds);
   };
 

@@ -291,7 +291,7 @@ describe('lr-artifact-panel', () => {
     expect((latestEl.shadowRoot!.querySelector('[part="restore-button"]')) == null).to.be.true;
   });
 
-  it('keeps restore and navigation unchanged when hideRestore is unset', async () => {
+  it('keeps restore and navigation unchanged when withoutRestore is unset', async () => {
     const el = await fixture<LyraArtifactPanel>(html`
       <lr-artifact-panel .versions=${[{ id: 'v1' }, { id: 'v2' }]}></lr-artifact-panel>
     `);
@@ -312,9 +312,9 @@ describe('lr-artifact-panel', () => {
     expect(el.versions.map((version) => version.id)).to.deep.equal(['v1', 'v2']);
   });
 
-  it('hides only Restore with hide-restore while preserving version navigation and announcements', async () => {
+  it('hides only Restore with without-restore while preserving version navigation and announcements', async () => {
     const el = await fixture<LyraArtifactPanel>(html`
-      <lr-artifact-panel hide-restore active-version-id="v2"
+      <lr-artifact-panel without-restore active-version-id="v2"
         .versions=${[{ id: 'v1', label: 'Initial' }, { id: 'v2', label: 'Reviewed' }, { id: 'v3', label: 'Latest' }]}
         copy-text="text" download-src="https://example.com/report.txt">
         <pre slot="code">code</pre>
@@ -350,36 +350,36 @@ describe('lr-artifact-panel', () => {
     }
   });
 
-  it('toggles hideRestore without changing history and gates a retained Restore button immediately', async () => {
+  it('toggles withoutRestore without changing history and gates a retained Restore button immediately', async () => {
     const el = await fixture<LyraArtifactPanel>(html`
       <lr-artifact-panel active-version-id="v1" .versions=${[{ id: 'v1' }, { id: 'v2' }]}></lr-artifact-panel>
     `);
     const restore = el.shadowRoot!.querySelector('[part="restore-button"]') as HTMLButtonElement;
     const events: string[] = [];
     el.addEventListener('lr-restore', (event) => events.push(event.detail.versionId));
-    el.hideRestore = true;
+    el.withoutRestore = true;
     restore.click();
     expect(events).to.deep.equal([]);
     await el.updateComplete;
-    expect(el.hasAttribute('hide-restore')).to.equal(true);
+    expect(el.hasAttribute('without-restore')).to.equal(true);
     expect(el.shadowRoot!.querySelectorAll('[part="restore-button"]').length).to.equal(0);
     restore.click();
     expect(events).to.deep.equal([]);
     expect(el.activeVersionId).to.equal('v1');
     expect(el.versions.map((version) => version.id)).to.deep.equal(['v1', 'v2']);
-    el.hideRestore = false;
+    el.withoutRestore = false;
     await el.updateComplete;
-    expect(el.hasAttribute('hide-restore')).to.equal(false);
+    expect(el.hasAttribute('without-restore')).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part="restore-button"]').length).to.equal(1);
     (el.shadowRoot!.querySelector('[part="restore-button"]') as HTMLButtonElement).click();
     expect(events).to.deep.equal(['v1']);
-    el.setAttribute('hide-restore', '');
+    el.setAttribute('without-restore', '');
     await el.updateComplete;
-    expect(el.hideRestore).to.equal(true);
+    expect(el.withoutRestore).to.equal(true);
     expect(el.shadowRoot!.querySelectorAll('[part="restore-button"]').length).to.equal(0);
-    el.removeAttribute('hide-restore');
+    el.removeAttribute('without-restore');
     await el.updateComplete;
-    expect(el.hideRestore).to.equal(false);
+    expect(el.withoutRestore).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part="restore-button"]').length).to.equal(1);
   });
 
@@ -434,12 +434,12 @@ describe('lr-artifact-panel', () => {
       const el = (await fixture(
         html`<lr-artifact-panel copy-text="hello"></lr-artifact-panel>`,
       )) as LyraArtifactPanel;
-      const genericError = oneEvent(el, 'lr-error');
+      let genericErrors = 0;
+      el.addEventListener('lr-error', () => { genericErrors += 1; });
       const detailedError = oneEvent(el, 'lr-copy-error');
       let copies = 0;
       el.addEventListener('lr-copy', () => { copies += 1; });
       (el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement).click();
-      await genericError;
       const event = (await detailedError) as CustomEvent<{
         ok: false;
         text: string;
@@ -453,6 +453,7 @@ describe('lr-artifact-panel', () => {
         error: failure,
       });
       expect(copies).to.equal(0);
+      expect(genericErrors).to.equal(0);
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');

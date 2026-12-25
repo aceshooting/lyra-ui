@@ -37,17 +37,27 @@ describe('reportCopyOutcome', () => {
     expect(log).to.deep.equal(['announce:true', 'lr-copy:detail']);
   });
 
-  it('emits a detail-less lr-error before lr-copy-error on failure', () => {
+  it('emits only lr-copy-error on failure', () => {
     const { log, host } = recorder();
     reportCopyOutcome(host, copyOutcome('failure', { text: 't' }));
+    expect(log).to.deep.equal(['announce:false', 'lr-copy-error:detail']);
+  });
+
+  it('emits a detail-less lr-error first for a host that mirrors it', () => {
+    const { log, host } = recorder();
+    reportCopyOutcome({ ...host, genericError: true }, copyOutcome('failure', { text: 't' }));
     expect(log).to.deep.equal(['announce:false', 'lr-error:none', 'lr-copy-error:detail']);
   });
 
   it('stops when the host stops being current mid-report', () => {
     const { log, host } = recorder();
     let calls = 0;
-    reportCopyOutcome(host, copyOutcome('failure', { text: 't' }), () => ++calls < 3);
+    reportCopyOutcome({ ...host, genericError: true }, copyOutcome('failure', { text: 't' }), () => ++calls < 3);
     expect(log).to.deep.equal(['announce:false', 'lr-error:none']);
+    const announced = recorder();
+    calls = 0;
+    reportCopyOutcome(announced.host, copyOutcome('failure', { text: 't' }), () => ++calls < 2);
+    expect(announced.log).to.deep.equal(['announce:false']);
     const stale = recorder();
     reportCopyOutcome(stale.host, copyOutcome('success', { text: 't' }), () => false);
     expect(stale.log).to.deep.equal([]);

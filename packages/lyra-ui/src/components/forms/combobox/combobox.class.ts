@@ -4,6 +4,7 @@ import { ComboboxSourceController, type ComboboxSourceSnapshot } from './combobo
 import { ComboboxSelectionActions, dispatchComboboxValueEvents, syncComboboxFormValue } from './combobox-selection-actions.js';
 import { handleComboboxKeyDown, meetsComboboxMinimumQuery, resolveComboboxStatusText } from './combobox-keyboard.js';
 import { renderComboboxTemplate } from './combobox-render.js';
+import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
@@ -54,7 +55,7 @@ import {
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import type {
   LyraPickerDetailValue,
   LyraPickerValue,
@@ -1056,19 +1057,21 @@ export class LyraCombobox<
 
   private readonly catalog = new ComboboxOptionCatalog(this, this.localize.bind(this), {
     options: () => this.options,
-    readOptions: (slot) => {
-      if (slot) this.optionsObserved = true;
-      this.options = slot ? slot.assignedElements({ flatten: true }).filter(isLyraOptionElement) : [...this.options];
+    readOptions: (options) => {
+      if (options) this.optionsObserved = true;
+      this.options = options ?? [...this.options];
     },
     observed: () => this.optionsObserved,
     rows: () => this.asyncRows,
     settled: () => this.sourceEverSettled,
     locale: () => this.effectiveLocale,
     normalizeActiveIndex: () => this.#normalizeActiveIndex(),
-    selectionChanged: (old) => {
+    selectionChanged: (old, unchanged) => {
       this.#syncFormValue();
       this.catalog.reflectSelected();
       this.#updateValidity();
+      // An open list or typed text can show something else than the selection until it renders.
+      if (this.hasUpdated && !this.open && this.query === '' && unchanged()) return;
       this.requestUpdate('value', old);
     },
   });
@@ -1175,10 +1178,15 @@ export class LyraCombobox<
   #fieldsetDisabled = false;
   #listId = nextId('combobox-list');
   #inputId = nextId('combobox-input');
-  @state() private listboxPositioned = false;
+  @placedAttribute('[part="listbox"]', 'data-positioned') private listboxPositioned = false;
   private readonly listbox = new ComboboxListbox(
     this, this.strategy,
-    () => { this.listboxPositioned = true; },
+    () => {
+      if (this.listboxPositioned) return;
+      this.listboxPositioned = true;
+      this.syncVisibleOptionsCap();
+      this.#revealActiveRow();
+    },
     () => this.#sourceErrorShown,
     () => {
       if (this.catalog.commitsText && this.#textEdited && !this.#interactionBarred) this.selectionActions.commitText(this.query);
@@ -1442,6 +1450,10 @@ export class LyraCombobox<
       this.activeIndex = -1;
       if (this.source && this.open) this.#runSource();
     }
+    this.seedFirstRenderState(() => {
+      const options = futureSlotElements(this).filter(isLyraOptionElement);
+      if (options.length && !this.optionsObserved) this.catalog.applyOptions(options);
+    });
     if (!this.multiple && this.catalog.requested[0] === '' &&
       (changed.has('options') || changed.has('asyncRows') || changed.has('source'))) {
       this.#syncFormValue();
@@ -1575,6 +1587,7 @@ export class LyraCombobox<
     // A newer value write supersedes a deferred `selectedRows` write still waiting for its rows.
     this.catalog.pendingValues = undefined;
     if (this.catalog.commitsText) {
+      if (this.#explicitInputValue || this.#textEdited) this.requestUpdate('value', null);
       this.#explicitInputValue = false;
       this.#textEdited = false;
     }
@@ -2029,7 +2042,7 @@ export class LyraCombobox<
     // updates. Highlight changes alone need no layout read.
     if (changed.has('visibleOptions') || changed.has('open') || changed.has('query') ||
         changed.has('options') || changed.has('asyncRows') || changed.has('maxRender') ||
-        changed.has('value') || changed.has('listboxPositioned') || changed.has('strings') ||
+        changed.has('value') || changed.has('strings') ||
         changed.has('lang') || changed.has('size') || changed.has('filter') ||
         changed.has('allowCreate') || changed.has('withUnknownOption') || changed.has('rowHtml') ||
         changed.has('rowHtmlUnavailable') || changed.has('sourceLoading') || changed.has('sourceFailed') ||
@@ -2080,11 +2093,13 @@ export class LyraCombobox<
       'data-invalid',
       !this.#barredFromValidation && this.touched && !this.internals.validity.valid
     );
-    if (changed.has('activeIndex') || changed.has('listboxPositioned')) {
-      const listbox = this.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
-      const row = listbox?.querySelector<HTMLElement>('[part="option"][data-active]');
-      if (listbox && row) revealRow(listbox, row);
-    }
+    if (changed.has('activeIndex')) this.#revealActiveRow();
+  }
+
+  #revealActiveRow(): void {
+    const listbox = this.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
+    const row = listbox?.querySelector<HTMLElement>('[part="option"][data-active]');
+    if (listbox && row) revealRow(listbox, row);
   }
 
   #settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {

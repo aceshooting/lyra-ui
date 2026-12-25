@@ -61,7 +61,7 @@ function observable(el: AnyHistogram) {
     hiddenDatasets: plot?.hiddenDatasets ? [...plot.hiddenDatasets] : null,
     legendPosition: plot?.legendPosition ?? null,
     withLegend: plot?.withLegend ?? null,
-    scale: plot?.scale ?? null,
+    scale: plot?.scaleType ?? null,
     label: plot?.label ?? null,
     roundedBars: plot?.roundedBars ?? null,
     withDataTable: plot?.withDataTable ?? null,

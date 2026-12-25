@@ -83,7 +83,6 @@ export interface LyraSelectionToolbarEventMap {
   'lr-selection-action': CustomEvent<LyraEventDetailSnapshot<SelectionActionDetail>>;
   'lr-dismiss': CustomEvent<null>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -124,7 +123,6 @@ interface ActionFocusRepair {
  * @event lr-selection-action - An action was chosen. `detail: { action, text, anchor }`.
  * @event lr-dismiss - The toolbar was dismissed with Escape.
  * @event lr-copy - Clipboard writing fulfilled. Frozen `detail: { ok: true, text }`.
- * @event lr-error - Clipboard writing failed; generic no-detail notification.
  * @event lr-copy-error - Clipboard writing failed. Frozen
  *   `detail: { ok: false, text, reason, error }`.
  * @csspart toolbar - The floating `role="toolbar"` surface.
@@ -383,9 +381,8 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
           this.copyFailed = !ok;
           this.copyAnnouncements.announce(this.localize(ok ? 'copied' : 'copyFailed'), ok ? 'polite' : 'assertive');
         },
-        emit: name => {
-          if (name === 'lr-error') this.emit('lr-error', null);
-          else if (outcome.ok) this.emit('lr-copy', outcome);
+        emit: () => {
+          if (outcome.ok) this.emit('lr-copy', outcome);
           else this.emit('lr-copy-error', outcome);
         },
       }, outcome, current);

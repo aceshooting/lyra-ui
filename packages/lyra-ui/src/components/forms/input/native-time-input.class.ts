@@ -21,7 +21,8 @@ const timeBoundConverter = {
  * and remain event-silent. Removed label/hint/help-text/error-text content is safely omitted.
  *
  * Shares the input implementation without extending the public `LyraInput` class.
- * It does not expose the `noSpinButtons` mirror; use `withoutSpinButtons`.
+ * It has no password reveal members, its `type` is fixed to `time`, and it does not expose the
+ * `noSpinButtons` mirror; use `withoutSpinButtons`.
  * Instances do not satisfy `instanceof LyraInput`.
  *
  * @customElement lr-native-time-input
@@ -60,15 +61,12 @@ export class LyraNativeTimeInput extends LyraInputShared {
   /** Latest selectable native time. */
   @property({ converter: timeBoundConverter }) override max?: string | number;
 
-  constructor() {
-    super();
-    this.type = 'time';
+  /** The native type, always `time`. Assigning another value is ignored. */
+  override get type(): 'time' {
+    return 'time';
   }
-
-  override connectedCallback(): void {
-    // Restored first: the base connection recomputes validity, which depends on the type.
-    this.type = 'time';
-    super.connectedCallback();
+  override set type(next: 'time') {
+    this.ignoreTypeWrite(next);
   }
 }
 

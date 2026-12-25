@@ -12,7 +12,7 @@ import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentReq
 import type { DocxEditPreviewResult } from './edit-preview.js';
 import type { DocxReviewReport } from './review-types.js';
 import { fetchDocxBytesIn, type DocxDocumentLocation } from './remote-source.js';
-import { isAbortSignal, isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength } from './realm-brands.js';
+import { isAbortSignal, isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength } from '../shared/realm-brands.js';
 import type {
   DocxAction, DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSaveReceipt, DocxSerializationOptions,
   DocxSelectionLease, DocxSession, DocxSnapshot, DocxSource, DocxImageDescription, DocxImageDirection, DocxImageSource,

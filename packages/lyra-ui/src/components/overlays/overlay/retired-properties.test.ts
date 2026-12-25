@@ -175,7 +175,7 @@ for (const tagName of ['lr-input', 'lr-number-input']) {
     const el = await fixture(document.createElement(tagName)) as HTMLElement & {
       noSpinButtons: boolean; withoutSpinButtons: boolean; updateComplete: Promise<unknown>;
     };
-    expect(el instanceof LyraInput).to.equal(true);
+    expect(el instanceof LyraInput).to.equal(tagName === 'lr-input');
     expect(el.withoutSpinButtons).to.equal(tagName === 'lr-number-input');
     el.withoutSpinButtons = false;
     el.noSpinButtons = true;

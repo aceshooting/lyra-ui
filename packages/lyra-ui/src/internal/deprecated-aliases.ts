@@ -72,8 +72,9 @@ function syncDeprecatedAlias(host: AliasHost, name: PropertyKey | undefined, old
   if (!ctor.deprecatedAliases || syncing.has(host)) return;
   const links = linksFor(ctor);
   const own = links.get(name);
+  if (!own) return;
   const value = host[name];
-  if (!own || Object.is(value, oldValue)) return;
+  if (Object.is(value, oldValue)) return;
   const assign = (property: string, next: unknown): void => {
     if (!Object.is(host[property], next)) host[property] = next;
   };

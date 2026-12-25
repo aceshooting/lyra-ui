@@ -2,6 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraAliasMapping, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { normalizeLyraTimestamp, renderTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -42,6 +43,8 @@ export interface ChatMessageToggleDetail {
  *  this.localize() in the statusText getter below -- these are the
  *  LyraMessageKey names, not the displayed strings themselves (those live
  *  in localization.ts's DEFAULT_STRINGS). */
+const invert: LyraAliasMapping = (value) => !value;
+
 const STATUS_TEXT_KEY: Record<Exclude<ChatMessageStatus, 'sent'>, string> = {
   sending: 'chatSending',
   streaming: 'chatResponding',
@@ -105,7 +108,7 @@ export interface LyraChatMessageEventMap {
  * `failure` slot has content, in which case this internal announcement is
  * skipped: the host's own `role="alert"` failure content is expected to
  * announce itself, and firing both would double-announce the same failure
- * with two different (and differently specific) messages. `announce-status="false"` turns both
+ * with two different (and differently specific) messages. `without-announcements` turns both
  * built-in announcements off for an application that announces replies itself; the visible status
  * text is unaffected.
  *
@@ -232,6 +235,9 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { announceStatus: ['withoutAnnouncements', invert, invert] };
+
   static override styles = [LyraElement.styles, styles];
 
   // `status` needs a hand-written accessor (see `previousStatus` below) so
@@ -345,9 +351,12 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     this.requestUpdate('avatarPlacement', old);
   }
 
-  /** Whether status transitions are announced through the shared live region (the failure and
-   *  streaming-complete announcements described above). `announce-status="false"` silences both
-   *  while keeping the visible status text, for an application that announces replies itself. */
+  /** Silences the failure and streaming-complete live-region announcements described above while
+   *  keeping the visible status text, for an application that announces replies itself. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-announcements' })
+  withoutAnnouncements = false;
+
+  /** Whether status changes are announced. @deprecated Use `without-announcements`, which has the opposite meaning. */
   @property({ type: Boolean, reflect: true, attribute: 'announce-status', converter: trueDefaultBooleanConverter })
   announceStatus = true;
 
@@ -479,7 +488,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
   }
 
   private announceStatusChange(previous: ChatMessageStatus): void {
-    if (previous === this.status || !this.announceStatus) return;
+    if (previous === this.status || this.withoutAnnouncements) return;
     if (this.status === 'failed') {
       // The `failure` slot's own content is expected to carry `role="alert"` and announce itself --
       // see the class doc's "Accessibility of `status`" paragraph. Firing this generic announcement

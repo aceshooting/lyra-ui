@@ -20,7 +20,7 @@ export const documentControls = ['checkbox', 'color-picker', 'swatch-picker', 't
  */
 export const innerEvents = [
   'lr-input', 'lr-input-settled', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide',
-  'lr-after-hide', 'lr-activate', 'lr-select', 'lr-filter', 'lr-create', 'lr-clear', 'lr-invalid', 'lr-checkbox-toggle-request',
+  'lr-after-hide', 'lr-activate', 'lr-select', 'lr-filter', 'lr-create', 'lr-clear', 'lr-invalid',
   'lr-option-change', 'lr-options-request', 'lr-options-error', 'lr-source-error', 'lr-retry-request', 'lr-query-change',
   'lr-close', 'lr-close-request', 'lr-error', 'lr-load', 'lr-zoom', 'lr-category-activate', 'lr-datum-activate', 'lr-point-activate',
   'lr-legend-visibility-change', 'lr-legend-visibility-change-request', 'lr-source-category-select', 'lr-source-point-select',

@@ -9,7 +9,7 @@ const unknownRowCount = (select: LyraSelect): number =>
   select.shadowRoot?.querySelectorAll('[part="option"][data-unknown-value]').length ?? 0;
 
 describe('lr-select observed option catalog', () => {
-  it('retains the raw code without an invented unknown verdict on the first render', async () => {
+  it('shows the label from the first render on, without an invented unknown verdict', async () => {
     const select = document.createElement('lr-select');
     select.value = 'USD';
     select.innerHTML = '<lr-option value="EUR">Euro</lr-option><lr-option value="USD">US dollar</lr-option>';
@@ -20,9 +20,8 @@ describe('lr-select observed option catalog', () => {
     }) });
     await fixture(html`${select}`);
     await waitUntil(() => select.shadowRoot?.querySelector('[part="display-input"]')?.textContent?.trim() === 'US dollar');
-    expect(phases.length).to.be.greaterThan(1);
     expect(phases[0]!.badgeCount).to.equal(0);
-    expect(phases[0]!.display).to.equal('USD');
+    expect(phases[0]!.display).to.equal('US dollar');
     expect(unknownBadgeCount(select)).to.equal(0);
     expect(select.value).to.equal('USD');
   });

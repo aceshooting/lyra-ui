@@ -618,3 +618,49 @@ describe('overlay-stack reentrant unregister and suspend', () => {
     }
   });
 });
+
+describe('overlay-stack base readings', () => {
+  it('reads each base once, before an entry acquires or releases its resources', () => {
+    const log: string[] = [];
+    const hosts = [createPanelHost(), createPanelHost()];
+    const nativeComputed = window.getComputedStyle;
+    window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      const index = hosts.findIndex(({ host }) => host === element);
+      if (index !== -1) log.push(`read ${index}`);
+      return nativeComputed.call(window, element, pseudo);
+    }) as typeof window.getComputedStyle;
+    const handles: OverlayStackHandle[] = [];
+    const activate = (index: number): void => {
+      const { host, panel } = hosts[index]!;
+      handles.push(activateOverlayStack({
+        host,
+        panel: () => panel,
+        onEscape: () => undefined,
+        modal: true,
+        trapFocus: true,
+        onRegistered: () => { log.push(`acquire ${index}`); },
+        onUnregistered: () => { log.push(`release ${index}`); return undefined; },
+      }));
+    };
+    const indexOf = (index: number): string => hosts[index]!.host.style.getPropertyValue('--lr-overlay-stack-index');
+    const stackLog = (): string[] => log.splice(0);
+    try {
+      activate(0);
+      expect(stackLog()).to.deep.equal(['read 0', 'acquire 0']);
+      hosts[1]!.host.style.setProperty('--lr-overlay-stack-base', '3000');
+      activate(1);
+      expect(stackLog()).to.deep.equal(['read 0', 'read 1', 'acquire 1']);
+      expect([indexOf(0), indexOf(1)]).to.deep.equal(['1000', '3002']);
+
+      // A base changed in between is picked up by the next registration change.
+      hosts[0]!.host.style.setProperty('--lr-overlay-stack-base', '2000');
+      handles[1]!.deactivate({ restoreFocus: false });
+      expect(stackLog().filter((entry) => entry !== 'read 1').slice(0, 2)).to.deep.equal(['read 0', 'release 1']);
+      expect([indexOf(0), indexOf(1)]).to.deep.equal(['2000', '']);
+    } finally {
+      for (const handle of handles) handle.deactivate({ restoreFocus: false });
+      window.getComputedStyle = nativeComputed;
+      for (const { host } of hosts) host.remove();
+    }
+  });
+});

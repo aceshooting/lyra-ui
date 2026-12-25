@@ -240,6 +240,8 @@ for (const [role, component, catalog] of proven) {
     assert.equal(component.prepareProperties, undefined, 'A select adapter requires a separately reviewed concrete mode.');
   }
   const classType = checker.getTypeAtLocation(classNode);
+  // A schema property may reach the element under another name.
+  const memberName = key => component.elementProperties && Object.hasOwn(component.elementProperties, key) ? component.elementProperties[key] : key;
   for (const [key, schema] of Object.entries(component.properties)) {
     if (jsonDataProperties.has(`${role}.${key}`)) {
       const symbol = checker.getPropertyOfType(checker.getTypeAtLocation(classDeclarations.get(declaration.name)), key);
@@ -248,11 +250,11 @@ for (const [role, component, catalog] of proven) {
       typeProofs.push({ property: `${role}.${key}`, mode: 'bounded-json-data' }); properties++; verifiedTypes++; continue;
     }
     if (adapterInputs.has(`${role}.${key}`)) { typeProofs.push(adapterInputs.get(`${role}.${key}`)(component)); properties++; continue; }
-    const member = fields.get(key);
+    const member = fields.get(memberName(key));
     // ariaLabel is the standard Element ARIA reflection of the host aria-label attribute; the type proof below resolves it on the element type.
     assert.ok(member || (key === 'ariaLabel' && schema.type === 'string'), `${role}.${key}: not a public component property`);
     properties++;
-    const propertySymbol = checker.getPropertyOfType(classType, key);
+    const propertySymbol = checker.getPropertyOfType(classType, memberName(key));
     assert.ok(propertySymbol, `${role}.${key}: component property type must resolve`);
     const propertyType = checker.getTypeOfSymbolAtLocation(propertySymbol, propertySymbol.valueDeclaration?.resolve(project) ?? classNode);
     const checkedType = assignment(adapterProofSchema(`${role}.${key}`, schema), propertyType, classNode);
@@ -271,14 +273,14 @@ for (const [role, component, catalog] of proven) {
       let componentDefault;
       if (typeof raw === 'string' && /^'[^'\\]*'$/.test(raw)) componentDefault = raw.slice(1, -1);
       else try { componentDefault = JSON.parse(raw); } catch {
-        const source = sourceDefault(classNode, key);
+        const source = sourceDefault(classNode, memberName(key));
         assert.ok(source.known, `${role}.${key}: component default is not a comparable literal or a direct accessor-backed literal.`);
         componentDefault = source.value;
       }
       assert.deepEqual(schema.default, componentDefault, `${role}.${key}: declared default differs from component metadata`);
     }
     if (schema.enum) {
-      const symbol = checker.getPropertyOfType(classType, key);
+      const symbol = checker.getPropertyOfType(classType, memberName(key));
       assert.ok(symbol, `${role}.${key}: property type must resolve`);
       const type = checker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration?.resolve(project) ?? classNode);
       const allowed = literals(type);
@@ -289,20 +291,20 @@ for (const [role, component, catalog] of proven) {
     }
   }
   for (const hostKey of component.hostProperties ?? []) {
-    assert.ok(fields.has(hostKey), `${role}: hostProperty ${hostKey} is not a public component property`);
+    assert.ok(fields.has(memberName(hostKey)), `${role}: hostProperty ${hostKey} is not a public component property`);
   }
   for (const ownedKey of component.hostOwned ?? []) {
-    assert.ok(fields.has(ownedKey) || (ownedKey === 'ariaLabel' && component.properties[ownedKey]?.type === 'string'), `${role}: hostOwned ${ownedKey} is not a public component property`);
+    assert.ok(fields.has(memberName(ownedKey)) || (ownedKey === 'ariaLabel' && component.properties[ownedKey]?.type === 'string'), `${role}: hostOwned ${ownedKey} is not a public component property`);
   }
   for (const [key, binding] of Object.entries(component.bindings ?? {})) {
-    assert.ok(fields.has(binding.property), `${role}: binding ${key} target property ${binding.property} is not a public component property`);
+    assert.ok(fields.has(memberName(binding.property)), `${role}: binding ${key} target property ${binding.property} is not a public component property`);
   }
   if (component.prepareProperties) {
     for (const example of component.examples ?? []) {
       const prepared = component.prepareProperties(example.props ?? {}, { locale: 'en' });
       for (const outKey of Object.keys(prepared)) {
         assert.ok(Object.hasOwn(component.properties, outKey) || component.hostProperties?.includes(outKey), `${role}: prepareProperties returned undeclared property ${outKey}`);
-        assert.ok(fields.has(outKey) || (outKey === 'ariaLabel' && component.properties[outKey]?.type === 'string'), `${role}: prepareProperties returned non-public property ${outKey}`);
+        assert.ok(fields.has(memberName(outKey)) || (outKey === 'ariaLabel' && component.properties[outKey]?.type === 'string'), `${role}: prepareProperties returned non-public property ${outKey}`);
       }
     }
   }

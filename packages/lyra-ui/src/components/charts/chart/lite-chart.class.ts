@@ -19,10 +19,10 @@ import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { chartDataTableVisible, hasSlottedChartDataTable } from './chart-data-table.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { getRegisteredLyraLocaleKeys } from '../../../internal/localization-runtime.js';
 import { html, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -51,7 +51,7 @@ import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LiteChartModel, normalizeLiteChartAxisScale, normalizeLiteChartScale, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
 import type { LiteChartZoom } from './lite-chart-zoom.js';
 import { LiteChartPlot, pointerSvgPosition, type LiteChartPreparedModule } from './lite-chart-plot.js';
-import { LiteChartInputs } from './lite-chart-inputs.js';
+import { LiteChartInputs, overridesSharedInputLimit } from './lite-chart-inputs.js';
 import { LiteChartLabelFit } from './lite-chart-label-fit.js';
 import { LiteChartTable } from './lite-chart-table.js';
 import { exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
@@ -783,15 +783,21 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Fraction of a category slot reserved as inter-category gap (default `0.2`). */
   @property({ converter: blankNumberConverter(undefined), attribute: 'bar-gap-ratio' }) barGapRatio?: number;
   /** Value mapping scale (`'linear'`, `'sqrt'` for bars, or `'logarithmic'`; attribute also accepts `'log'`). */
-  @property({ converter: { fromAttribute: (value) => normalizeLiteChartScale(value) } }) scale: LyraLiteChartScale = 'linear';
-  /** Alias of `scale` matching canvas charts. */
   @property({ attribute: 'scale-type', converter: { fromAttribute: (value) => normalizeLiteChartScale(value) } })
-  get scaleType(): LyraLiteChartScale { return this.scale; }
-  set scaleType(value: LyraLiteChartScale) { this.scale = value; }
+  scaleType: LyraLiteChartScale = 'linear';
+  /** Second spelling of `scaleType`.
+   * @default 'linear'
+   * @deprecated Use `scaleType` (`scale-type`). */
+  @property({ converter: { fromAttribute: (value) => normalizeLiteChartScale(value) }, noAccessor: true })
+  get scale(): LyraLiteChartScale { return this.scaleType; }
+  set scale(value: LyraLiteChartScale) {
+    warnDeprecatedUsage(this, 'property', 'scale', 'scale-type');
+    this.scaleType = value;
+  }
   /** Horizontal numeric axis scale for `type="scatter"` (`'linear'` or `'logarithmic'`; attribute also accepts `'log'`). */
   @property({ attribute: 'x-scale', converter: { fromAttribute: (value) => normalizeLiteChartAxisScale(value) } })
   xScale: LyraLiteChartAxisScale = 'linear';
-  /** Vertical numeric axis scale override (`'linear'`, `'sqrt'`, or `'logarithmic'`; attribute also accepts `'log'`). Overrides `scale` when set. */
+  /** Vertical numeric axis scale override (`'linear'`, `'sqrt'`, or `'logarithmic'`; attribute also accepts `'log'`). Overrides `scaleType` when set. */
   @property({ attribute: 'y-scale', converter: { fromAttribute: (value) => value === null ? undefined : normalizeLiteChartScale(value) } })
   yScale?: LyraLiteChartScale;
   /** Suppresses value-axis gridlines and tick labels. */
@@ -1392,24 +1398,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.model.preparedActive) return '';
     if (!this.inputs.datasetsTruncated && !this.inputs.labelsTruncated) return '';
     const newest = this.inputs.admission.endsWith(':newest');
-    if (this.#overridesSharedInputLimit(newest ? 'liteChartInputLimitLast' : 'liteChartInputLimitFirst')) {
+    if (overridesSharedInputLimit(this.strings, this.renderMessageLocale, newest ? 'liteChartInputLimitLast' : 'liteChartInputLimitFirst')) {
       return this.localize('chartInputLimit');
     }
     return newest ? this.localize('liteChartInputLimitLast') : this.localize('liteChartInputLimitFirst');
-  }
-
-  #overridesSharedInputLimit(key: string): boolean {
-    const has = (catalog: object, name: string) => Object.prototype.hasOwnProperty.call(catalog, name);
-    if (has(this.strings, key)) return false;
-    if (has(this.strings, 'chartInputLimit')) return true;
-    const locale = this.renderMessageLocale;
-    for (let tag = locale; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
-      const registered = getRegisteredLyraLocaleKeys(tag);
-      if (registered.includes(key)) return false;
-      if (registered.includes('chartInputLimit')) return true;
-    }
-    const english = getRegisteredLyraLocaleKeys('en');
-    return english.includes('chartInputLimit') && !english.includes(key);
   }
 
   #zoomSamplingHint(): boolean {

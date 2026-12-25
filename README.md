@@ -270,7 +270,7 @@ available to or used by the maintainers.
 |---|---|---|---|
 | [`packages/lyra-ui`](./packages/lyra-ui) | Free, independent web components for Lit, React, Vue, Angular, Svelte, and plain JavaScript. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-ui)](https://www.npmjs.com/package/@aceshooting/lyra-ui) | [![avg per component](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faceshooting%2Flyra-ui%2Fmain%2Fpackages%2Flyra-ui%2Fscripts%2Fbundle-stats.json&query=%24.avgComponentGzipKb&label=avg%20per%20component&suffix=%20KB%20gzip&color=blue)](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/scripts/bundle-stats.json) [![total gzip](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faceshooting%2Flyra-ui%2Fmain%2Fpackages%2Flyra-ui%2Fscripts%2Fbundle-stats.json&query=%24.barrelGzipKb&label=total%20gzip&suffix=%20KB&color=blue)](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/scripts/bundle-stats.json) |
 | [`packages/lyra-flags`](./packages/lyra-flags) | Optional waving flag SVGs for `<lr-flag>`, kept out of `lyra-ui`'s install by default. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-flags)](https://www.npmjs.com/package/@aceshooting/lyra-flags) | *n/a — SVG assets, not a JS bundle* |
-| [`packages/lyra-docs`](./packages/lyra-docs) | Experimental DOCX editor companion with a bundled, lazy document engine; document viewers stay in `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-docs)](https://www.npmjs.com/package/@aceshooting/lyra-docs) | See the [package README](./packages/lyra-docs/README.md) |
+| [`packages/lyra-docs`](./packages/lyra-docs) | Experimental DOCX editor, with a bundled, lazy document engine, and spreadsheet editor; document viewers stay in `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-docs)](https://www.npmjs.com/package/@aceshooting/lyra-docs) | See the [package README](./packages/lyra-docs/README.md) |
 | [`packages/lyra-gen`](./packages/lyra-gen) | Generated views, interactive answers and host-owned dashboard persistence under an explicit [compatibility profile](./packages/lyra-gen/docs/compatibility.md). | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-gen)](https://www.npmjs.com/package/@aceshooting/lyra-gen) | See the [measurement guide](./benchmarks/generative-ui/README.md) |
 | [`packages/lyra-live`](./packages/lyra-live) | Live chat dashboards: `<lr-live-chat>` (scripted, bring-your-own-key and server modes), provider connectors over plain `fetch`, an agent loop, a Fetch API server handler and the [`lyra-live/1` wire protocol](./packages/lyra-live/docs/protocol.md) for any backend. Requires `lyra-ui` and `lyra-gen`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-live)](https://www.npmjs.com/package/@aceshooting/lyra-live) | See the [package README](./packages/lyra-live/README.md) |
 | [`packages/lyra-map`](./packages/lyra-map) | Optional modular renderer and shared module worker for `<lr-map>`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-map)](https://www.npmjs.com/package/@aceshooting/lyra-map) | See the [package README](./packages/lyra-map/README.md) |
@@ -304,24 +304,25 @@ and [archive](./docs/changelog) for the full release history.
 
 ## Benchmarks
 
-Lyra UI 38.3.0 against pinned open-source libraries: median stress time over 9 runs, with main-thread
+Lyra UI 38.4.0 against pinned open-source libraries: median stress time over 9 runs, with main-thread
 CPU time in parentheses. Lower is better.
 
 | Workload | Lyra UI | Best other library |
 |---|---:|---:|
-| 500 live sparklines | **198 ms** (360) | uPlot 653 ms (320) |
-| Data grid, 50k rows × 20 columns | **548 ms** (411) | TanStack, headless: 583 ms (522) |
-| Data grid, 10k rows × 20 columns | 549 ms (336) | TanStack, headless: **512 ms** (406) |
-| Bar chart, 10k points | 110 ms (129) | uPlot 108 ms (83) |
-| Line chart, 50k points, streaming | 557 ms (205) | uPlot 557 ms (333) |
-| Virtual list, 100k rows | 576 ms (140) | TanStack, headless: 575 ms (133) |
-| Graph, 10k nodes and 20k edges, WebGL2 | 492 ms (230) | Sigma 492 ms (426) |
-| 500 buttons | 157 ms (238) | Shoelace **142 ms** (206) |
+| 500 live sparklines | **199 ms** (367) | uPlot 656 ms (314) |
+| Data grid, 50k rows × 20 columns | **550 ms** (402) | TanStack, headless: 585 ms (524) |
+| Data grid, 10k rows × 20 columns | 533 ms (324) | TanStack, headless: **512 ms** (417) |
+| Bar chart, 10k points | 110 ms (131) | uPlot 105 ms (84) |
+| Line chart, 50k points, streaming | 559 ms (201) | uPlot 555 ms (343) |
+| Virtual list, 100k rows | 571 ms (141) | TanStack, headless: 577 ms (133) |
+| Graph, 10k nodes and 20k edges, WebGL2 | 492 ms (238) | Sigma 492 ms (432) |
+| 500 buttons | 158 ms (241) | Shoelace **137 ms** (198) |
 | Five-component kit, gzip | 127 KiB | Shoelace **31 KiB** |
 
 Rows without a bold value are ties. Size is the trade-off: every component carries localization, theming
 and accessibility support. The [full results](https://github.com/aceshooting/lyra-ui-benchmarks/blob/main/RESULTS.md)
-list every library and run, including the tests Lyra loses.
+list every library and run, including the tests Lyra loses, and the
+[history](https://github.com/aceshooting/lyra-ui-benchmarks/blob/main/HISTORY.md) compares the releases.
 
 ## Principles & Guidelines
 

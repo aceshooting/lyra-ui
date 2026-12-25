@@ -79,7 +79,7 @@ it('supports opt-in multiple row selection without changing the default presenta
   row.click();
   const event = await eventPromise;
   expect(event.detail.selectedRowKeys).to.deep.equal(['a']);
-  expect(el.selectedRowKeys.has('a')).to.be.true;
+  expect(el.selectedRowKeys.includes('a')).to.be.true;
   expect(row.getAttribute('aria-selected')).to.equal('true');
 });
 
@@ -306,9 +306,9 @@ describe('expandable rows', () => {
     // Not a literal `instanceof Set` -- the getter returns a frozen facade (see the
     // `readonlyKeySet()` JSDoc above `expandedRowKeys` in table.class.ts), so assert the
     // documented Set-like contract instead of the class identity.
-    expect(el.expandedRowKeys.size).to.equal(0);
+    expect(el.expandedRowKeys.length).to.equal(0);
     expect([...el.expandedRowKeys]).to.deep.equal([]);
-    expect(el.expandedRowKeys.has('anything')).to.equal(false);
+    expect(el.expandedRowKeys.includes('anything')).to.equal(false);
   });
 
   const expandableColumns: TableColumn<Row>[] = [
@@ -550,7 +550,7 @@ describe('expandable rows', () => {
     const ev = await oneEvent(el, 'lr-row-expand-toggle');
     expect(ev.detail.expanded).to.equal(true);
     expect(requestFired, 'lr-row-expand-request is only emitted under a self-managed mode').to.be.false;
-    expect(el.expandedRowKeys.size, 'the default mode never writes expandedRowKeys itself').to.equal(0);
+    expect(el.expandedRowKeys.length, 'the default mode never writes expandedRowKeys itself').to.equal(0);
   });
 
   it('self-manages expandedRowKeys under expansionMode="multiple" with no host-side handler', async () => {
@@ -573,7 +573,7 @@ describe('expandable rows', () => {
     setTimeout(() => firstToggleButton.click());
     const closed = await oneEvent(el, 'lr-row-expand-toggle');
     expect(closed.detail).to.deep.equal({ row: rows[0], rowKey: 'a', expanded: false });
-    expect(el.expandedRowKeys.size).to.equal(0);
+    expect(el.expandedRowKeys.length).to.equal(0);
     expect((el.shadowRoot!.querySelector('[part="expanded-row"]')) == null).to.be.true;
   });
 
@@ -597,7 +597,7 @@ describe('expandable rows', () => {
     firstToggleButton.click();
     await el.updateComplete;
 
-    expect(el.expandedRowKeys.size, 'a vetoed request must not write expandedRowKeys').to.equal(0);
+    expect(el.expandedRowKeys.length, 'a vetoed request must not write expandedRowKeys').to.equal(0);
     expect(toggles, 'a vetoed request must not announce a commit either').to.equal(0);
     expect((el.shadowRoot!.querySelector('[part="expanded-row"]')) == null).to.be.true;
   });

@@ -253,7 +253,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 
 - `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut' | 'scatter'`.
   `type="scatter"` renders a peer-free inline SVG scatter plot with numeric X and Y axes
-  supporting linear and logarithmic scales (`xScale`, `yScale`, or `scale`), gridlines, ticks,
+  supporting linear and logarithmic scales (`xScale`, `yScale`, or `scaleType`), gridlines, ticks,
   reference annotations, keyboard navigation, activation events, and CSV export (`series, label, x, y`).
   Supply `{ x, y, r?, color?, label? }` entries in each dataset's `points` array, or numeric `data`
   values (which plot at zero-based indices `x = index`).
@@ -495,13 +495,14 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   an RTL sibling slider or reversed bin order) without changing the default left-to-right plot
   contract. Arrow navigation, automatic label decimation, label growth, and zoom/pan follow the
   painted order.
-- `scaleType` (attribute `scale-type`) is an alias for `scale`. Both `scale`, `scale-type`,
-  `x-scale`, and `y-scale` also accept `'log'` as a shorthand attribute alias for `'logarithmic'`.
+- The `scale-type`, `x-scale`, and `y-scale` attributes also accept `'log'` as a shorthand for
+  `'logarithmic'`. `scale` (attribute `scale`) is a deprecated second spelling of `scaleType`; both
+  share one value, so the last write wins.
 - `xScale: LyraLiteChartAxisScale = 'linear'` (attribute `x-scale`) — `'linear' | 'logarithmic'`
   horizontal axis scale for `type="scatter"`.
 - `yScale?: LyraLiteChartAxisScale` (attribute `y-scale`) — optional `'linear' | 'logarithmic'`
-  vertical axis scale override for cartesian and scatter plots; when unset, falls back to `scale`.
-- `scale: 'linear' | 'sqrt' | 'logarithmic' = 'linear'` — `'sqrt'` (**bar type only**) maps a bar's
+  vertical axis scale override for cartesian and scatter plots; when unset, falls back to `scaleType`.
+- `scaleType: 'linear' | 'sqrt' | 'logarithmic' = 'linear'` (attribute `scale-type`) — `'sqrt'` (**bar type only**) maps a bar's
   value to height via `Math.sqrt(value / domainMax)` instead of the standard linear `niceDomain`
   fraction (mirroring `lr-heatmap`'s matrix-mode `sqrt` scale), so a skewed dataset's smaller bars
   aren't washed out by one dominant value; under `'sqrt'` gridlines/tick labels stay on the linear
@@ -873,10 +874,10 @@ plot draws every mark for up to 10,000 category × series positions, about 37 po
 These carry over by the same name: `type` (`line`/`bar`), `labels`, `datasets` (`label`, `data`,
 `color`), `hiddenDatasets`, `stacked`, `annotations`, `label`, `description`, `height`, `xLabel`,
 `yLabel`, `formatter`, `withoutTooltip`, `withoutZeroBaseline`, `withDataTable`,
-`dataTableToggle`, `zoomable` and `syncGroup`; `maxRecords` keeps its name but is capped at 1,000
+`dataTableToggle`, `zoomable`, `scaleType` (without `'sqrt'`) and `syncGroup`; `maxRecords` keeps its name but is capped at 1,000
 there. These do not: `preparedData` summaries, `seriesColors` (use each dataset's `color`),
 `timeComparison`, `timeAxis`/`timeZone`, `nullStyle`, `withLegend` (`lr-chart` shows its legend
-unless `without-legend`), `scale` (`scaleType` there), `layout`, `categoryBands`,
+unless `without-legend`), `layout`, `categoryBands`,
 `missingCategories`, `xRange`, `followLatest` and `withOverview`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each

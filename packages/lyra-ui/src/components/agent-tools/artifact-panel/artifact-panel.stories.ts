@@ -90,7 +90,7 @@ export const WithoutRestore: Story = {
       style="max-width:36rem;height:16rem"
       label="report.md"
       kind="document"
-      hide-restore
+      without-restore
       active-version-id="v1"
       .versions=${versions}
     >
@@ -102,7 +102,7 @@ export const WithoutRestore: Story = {
     docs: {
       description: {
         story:
-          '`hide-restore` omits the built-in Restore action while keeping version navigation available. Applications remain responsible for authorizing restoration.',
+          '`without-restore` omits the built-in Restore action while keeping version navigation available. Applications remain responsible for authorizing restoration.',
       },
     },
   },

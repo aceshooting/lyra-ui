@@ -15,7 +15,7 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
 
 - `itemCount: number = 0` (attribute `item-count`)
 - `currentIndex: number = 0` (attribute `current-index`)
-- `intervalMs: number = 900` (attribute `interval-ms`; `autoplay-interval` / `autoplayInterval` is a second spelling matching `lr-carousel`; removing the attribute restores the default)
+- `intervalMs: number = 900` (attribute `interval-ms`; removing the attribute restores the default). `autoplayInterval` (attribute `autoplay-interval`) is a deprecated second spelling; both share one value, so the last write wins.
 - `readonly playing: boolean` (reflected as the `playing` attribute) — whether playback is running.
   Start and stop it with `play()`, `pause()` or `toggle()`; assigning it throws in strict-mode code
   and an authored `playing` attribute starts nothing.

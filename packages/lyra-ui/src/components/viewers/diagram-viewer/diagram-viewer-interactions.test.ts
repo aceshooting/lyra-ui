@@ -1,9 +1,13 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { registerLyraLocale } from '../../../localization.js';
 import { unregisterDiagramRenderer } from './diagram-renderer.js';
 import type { LyraDiagramViewer } from './diagram-viewer.class.js';
 import '../../lr-diagram-viewer.js';
+
+// `showToolbar` is the deprecated inverse of `withoutToolbar`.
+expectDeprecatedUsage('lr-diagram-viewer', 'property', 'showToolbar');
 
 const FLOW_CODE = `flowchart TD
   Start[Start] --> Check{Valid?}
@@ -235,6 +239,53 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
     expect(el.shadowRoot!.querySelector('[part="toolbar"]') === null).to.equal(true);
   });
 
+  it('hides the toolbar with without-toolbar, and shares its state with show-toolbar', async () => {
+    const toolbarOf = (target: LyraDiagramViewer) => target.shadowRoot!.querySelector('[part="toolbar"]');
+    const plain = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>`);
+    expect([plain.withoutToolbar, plain.showToolbar]).to.deep.equal([false, true]);
+
+    const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE} without-toolbar></lr-diagram-viewer>`);
+    await waitLoaded(el);
+    expect(toolbarOf(el) === null).to.equal(true);
+    expect(el.showToolbar).to.equal(false);
+    expect(el.hasAttribute('show-toolbar'), 'the deprecated attribute stays out of new markup').to.equal(false);
+
+    el.showToolbar = true;
+    await el.updateComplete;
+    expect(el.withoutToolbar).to.equal(false);
+    expect(el.hasAttribute('without-toolbar')).to.equal(false);
+    expect(toolbarOf(el) !== null).to.equal(true);
+
+    el.withoutToolbar = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('without-toolbar')).to.equal(true);
+    expect(toolbarOf(el) === null).to.equal(true);
+
+    const both = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer .code=${FLOW_CODE} show-toolbar="false" without-toolbar></lr-diagram-viewer>
+    `);
+    await waitLoaded(both);
+    expect(toolbarOf(both) === null).to.equal(true);
+    both.removeAttribute('show-toolbar');
+    await both.updateComplete;
+    expect(both.withoutToolbar, 'the last write wins').to.equal(false);
+    expect(toolbarOf(both) !== null).to.equal(true);
+  });
+
+  it('warns once for show-toolbar and never for without-toolbar', async () => {
+    const usage = [{ tag: 'lr-diagram-viewer', kind: 'property', name: 'showToolbar' }] as const;
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer without-toolbar></lr-diagram-viewer>`);
+      el.withoutToolbar = false;
+      await el.updateComplete;
+    })).to.have.length(0);
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer show-toolbar="false"></lr-diagram-viewer>`);
+      el.showToolbar = true;
+      await el.updateComplete;
+    })).to.have.length(1);
+  });
+
   it('copies diagram source and reports both clipboard success and clipboard failure outcomes', async () => {
     const el = await fixture<LyraDiagramViewer>(html`
       <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>
@@ -273,12 +324,12 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
         },
       });
 
-      let errorFired = false;
-      el.addEventListener('lr-error', () => { errorFired = true; }, { once: true });
+      const failures: string[] = [];
+      for (const name of ['lr-error', 'lr-copy-error']) el.addEventListener(name, () => failures.push(name));
       const outcome = await el.copySource();
       await el.updateComplete;
 
-      expect(errorFired).to.equal(true);
+      expect(failures).to.deep.equal(['lr-copy-error']);
       expect(outcome?.ok).to.equal(false);
       expect(copyBtn.textContent?.trim()).to.include('Copy failed');
 

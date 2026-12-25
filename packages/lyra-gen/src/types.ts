@@ -371,6 +371,13 @@ export interface LyraGenComponent {
    */
   readonly hostProperties?: readonly string[];
   /**
+   * Names the element uses for properties the schema calls something else, such as
+   * `{ selected: 'selectedKey' }`. Views, bindings, prompts and exported schemas keep the schema name;
+   * the renderer and the static export read and write the element's. Each key is a generated or host
+   * property. Each target is a plain, non-URL name that is no other property of the role.
+   */
+  readonly elementProperties?: Readonly<Record<string, string>>;
+  /**
    * Trusted cross-field checks the bounded schema cannot express, such as a currency format that
    * needs a currency code or a region id the host declared. Runs during validation once the node's
    * properties satisfy their schemas, and again on the values a node renders; every problem is

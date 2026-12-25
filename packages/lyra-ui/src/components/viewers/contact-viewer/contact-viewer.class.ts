@@ -149,6 +149,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: ContactFetchState = { kind: 'idle' };
   private readonly transport = new ViewerSourceController(this, {
+    keepSource: true,
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.lastLoadSrc) return;
@@ -199,16 +200,17 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
     );
     if (changed.has('src') || changed.has('maxContacts')) {
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
-      if (changed.has('src')) this.transport.cancel();
-      this.scheduleAfterUpdate(() => { void this.load(); });
+      const srcChanged = changed.has('src');
+      if (srcChanged) this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(!srcChanged); });
     }
     if (this.isConnected && changed.has('fetchState') && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
 
-  private load(): Promise<void> {
+  private load(limitOnly = false): Promise<void> {
     this.lastLoadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return this.transport.begin(this.src);
+    return limitOnly ? this.transport.reload(this.src) : this.transport.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {

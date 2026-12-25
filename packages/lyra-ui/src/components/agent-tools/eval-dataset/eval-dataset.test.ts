@@ -8,6 +8,7 @@ import type { LyraFileInput } from '../../media/file-input/file-input.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -281,7 +282,7 @@ it('does not leak raw composed child events alongside its translated request eve
 it('contains the tag-chip toggle request while still applying the tag filter', async () => {
   const el = (await fixture(html`<lr-eval-dataset .examples=${examples()}></lr-eval-dataset>`)) as LyraEvalDataset;
   const leaked: string[] = [];
-  el.addEventListener('lr-chip-toggle-request', () => leaked.push('lr-chip-toggle-request'));
+  el.addEventListener('lr-change-request', () => leaked.push('lr-change-request'));
   const mathChip = ([...el.shadowRoot!.querySelectorAll('lr-chip')] as LyraChip[]).find((chip) => chip.value === 'math')!;
   mathChip.click();
   await el.updateComplete;
@@ -1054,4 +1055,26 @@ it('projects display fields without reading opaque metadata or crashing on hosti
   await el.updateComplete;
   expect(table.rows.map((row) => row.id)).to.deep.equal(['symbol-row']);
   expect(metadataReads).to.equal(0);
+});
+
+it('leaves autocorrect to the browser by default and keeps the deprecated autoCorrect string in step', async () => {
+  const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset searchable></lr-eval-dataset>`);
+  const state = async (): Promise<unknown[]> => {
+    await el.updateComplete;
+    await searchHost(el).updateComplete;
+    return [el.autocorrect, el.autoCorrect, searchHost(el).getAttribute('autocorrect')];
+  };
+  expect(await state()).to.deep.equal([true, '', null]);
+  el.autocorrect = false;
+  expect(await state()).to.deep.equal([false, 'off', 'off']);
+  el.autocorrect = null;
+  expect(await state()).to.deep.equal([true, '', null]);
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-eval-dataset', kind: 'property', name: 'autoCorrect' }],
+    async () => {
+      el.autoCorrect = 'off';
+      expect(await state()).to.deep.equal([false, 'off', 'off']);
+    },
+  );
+  expect(warnings.length).to.equal(1);
 });

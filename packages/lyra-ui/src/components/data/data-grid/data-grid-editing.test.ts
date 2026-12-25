@@ -890,13 +890,16 @@ describe('data-grid editing module failures', () => {
       return Promise.reject(new Error('offline'));
     };
     let errors = 0;
-    element.addEventListener('lr-error', (event) => { errors += 1; expect(event.detail).to.equal(null); });
+    let generic = 0;
+    element.addEventListener('lr-editing-error', (event) => { errors += 1; expect(event.detail).to.equal(null); });
+    element.addEventListener('lr-error', () => { generic += 1; });
     element.editable = true;
     await element.updateComplete;
     element.requestUpdate();
     await element.updateComplete;
     expect(attempts).to.equal(1);
     expect(errors).to.equal(1);
+    expect(generic).to.equal(0);
     expect(element.startEditing(1, 'name')).to.equal(false);
     expect(cell(element, 0, 0).getAttribute('part')).to.equal('cell');
     element.editable = false;

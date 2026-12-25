@@ -3,7 +3,6 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { composedAccessibilityText, isHostLayoutRendered } from '../../../internal/accessibility-visibility.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/a11y.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { activeFocusFromHost, deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -310,10 +309,8 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
       // Only while this item renders: an unrendered ancestor outside it would otherwise empty an
       // element-wrapped label for good. Author exclusions still prune.
       ancestorBoundary: this, requireRendered: requireRendered && isHostLayoutRendered(this), ignoreInheritedVisibility: true,
-      isSubtreeExcluded: element => {
-        if (element.getRootNode() === this.renderRoot && element.matches('[part="label"][aria-hidden="true"][inert]')) return false;
-        return isAccessibilitySubtreeExcluded(element);
-      },
+      isSubtreeExcluded: (element, excluded) => excluded &&
+        !(element.getRootNode() === this.renderRoot && element.matches('[part="label"][aria-hidden="true"][inert]')),
     }).replace(/\s+/g, ' ').trim();
     this.writingComputedName = true;
     try {

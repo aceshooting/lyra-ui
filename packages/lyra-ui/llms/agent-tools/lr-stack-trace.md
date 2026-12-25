@@ -23,8 +23,9 @@ Removing the `trace` attribute clears parsed content and copies empty text; the 
 - `internalPatterns: readonly (string | RegExp)[] = DEFAULT_INTERNAL_PATTERNS` (attribute: false) —
   clone-owned, bounded, frozen file-path substrings/`RegExp`s that mark a frame as internal.
   Reassign a new array after changing the matcher sequence.
-- `withoutCopyButton: boolean = false` (attribute: `without-copy-button`, reflected) — hides the
-  copy-to-clipboard button for the raw trace text.
+- `withoutCopy: boolean = false` (attribute: `without-copy`, reflected) — hides the
+  copy-to-clipboard button for the raw trace text. `withoutCopyButton` / `without-copy-button` is its
+  deprecated alias.
 - `maxHeight: string = ''` (attribute: `max-height`) — caps the rendered block size and enables an
   internal scrollbar once content exceeds it (any valid CSS length). Empty string (the default)
   grows with content.
@@ -50,8 +51,8 @@ Removing the `trace` attribute clears parsed content and copies empty text; the 
   emit this event.
 - `lr-copy` (`detail: { ok: true; text: string }`) — the raw, unparsed trace text, fired only after the
   clipboard write resolves successfully.
-- `lr-error` (no detail) and `lr-copy-error` (`detail: { ok: false; text: string; reason:
-'unsupported'|'denied'|'failed'; error: unknown }`) — compatibility and detailed failure signals. A rejected or
+- `lr-copy-error` (`detail: { ok: false; text: string; reason:
+'unsupported'|'denied'|'failed'; error: unknown }`) — the copy failed. A rejected or
   unavailable clipboard never enters the success state or emits `lr-copy`.
 
 **Slots:** none.
@@ -65,7 +66,7 @@ frame button, carrying `data-internal` for internal frames, or a non-activatable
 unsafe location), `frame-function` (the frame's function name), `frame-location` (the frame's
 `file:line:col` text), `internal-toggle` (the collapse/expand toggle for a run of internal frames),
 `limit` (the resource-ceiling status when additional frames are omitted), `raw` (the verbatim fallback when zero structured frames parsed), `copy-button` (not rendered
-while `without-copy-button`).
+while `without-copy`).
 
 **Themeable custom properties:** `--lr-stack-trace-max-height` (default `none`),
 `--lr-stack-trace-font` (default `var(--lr-font-mono)`),

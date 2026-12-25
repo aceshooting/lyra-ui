@@ -59,7 +59,11 @@ form-associated via the same `FormAssociated` mixin as `lr-textarea`. Ships the 
 
 Removing `label`, `hint`, `help-text`, or `error-text` omits that content while retaining native
 `null` property readback. Explicit empty strings remain empty. `lr-number-input` and
-`lr-native-time-input` inherit this behavior.
+`lr-native-time-input` share this behavior.
+
+The password reveal members and a settable `type` belong to `lr-input` alone. `lr-number-input`,
+`lr-native-time-input` and `lr-recurrence-input` share its implementation with a fixed type and do not
+extend `LyraInput`.
 
 Changing own `disabled` from true to false in the same task that disables an ancestor fieldset keeps
 the native editing control effectively disabled. The enabled first-legend exception and explicit
@@ -292,7 +296,7 @@ and the reference implementation every other labelled control in the library sha
 no glyph is painted.
 
 **Themeable custom properties:** `--lr-input-padding-block`, `--lr-input-padding-inline`,
-`--lr-input-font-size`, `--lr-input-control-min-height` — all four have private defaults that follow
+`--lr-input-font-size`, `--lr-form-control-height`, `--lr-input-control-min-height` — all have private defaults that follow
 `size` (`2xs`…`xl`), while inherited or direct public values remain authoritative; the same pattern
 `lr-select`'s `--lr-select-trigger-padding`/`--lr-select-font-size` use.
 `--lr-input-font-family` (default `inherit`) sets only the native input's font family, leaving
@@ -301,7 +305,7 @@ the label and hint on the host font.
 for example to pixel-match an `<lr-select>` or `<lr-combobox>` in the same toolbar row. It is
 undeclared by default, leaving `--lr-input-control-min-height` as a floor only and the row free to
 grow. `--lr-input-gap` (default `--lr-space-xs`, the gap inside `[part='input-wrapper']`) is
-retunable without a `::part(input-wrapper)` rule and, unlike the four properties above, does not
+retunable without a `::part(input-wrapper)` rule and, unlike the properties above, does not
 vary by `size` — the adornment gap a text field wants between an adornment and the caret is looser
 than the icon-beside-label gap the ladder is tuned for. `--lr-input-radius` (default
 `--lr-form-control-radius`, its corner radius) is retunable the same way but _does_ follow the tier:

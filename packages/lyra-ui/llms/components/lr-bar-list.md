@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `33.2.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `selected` / `selected` since `unreleased`; use property `selected-key`; removal not before `40.0.0` — The value is a row key, and other collections name such a value a key.
 - **Optional peers** none
 - **Themeable via** 13 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -39,7 +39,7 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 - `labelWrap: boolean = false` (attribute `label-wrap`, reflected) — wraps a long row label onto several lines at any width instead of truncating it with an ellipsis; a narrow allocation already wraps.
 - `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip. An unsupported value or a removed attribute reads as `disclosure`.
 - `selectable: boolean = false` (attribute `selectable`, reflected) enables native toggle buttons for uniquely keyed rows.
-- `selected: string = ''` (attribute `selected`, reflected) is the selected key. The empty string means no selection; removing the attribute restores it.
+- `selectedKey: string = ''` (attribute `selected-key`, reflected) is the selected key. The empty string means no selection; removing the attribute restores it. `selected` (attribute `selected`) is a deprecated alias.
 - `label: string = ''` (accessible name of the list)
 - `max?: number` (attribute `max`; unset, non-finite or non-positive uses the largest value)
 - `sort: LyraBarListSort = 'descending'` (attribute `sort`, reflected; `'descending' | 'ascending' | 'none'`,
@@ -71,7 +71,7 @@ tokens through `resolveGuardedRel()` (stripping `opener` and adding `noopener no
 `target` is set). Slotted interactive elements inside `label-<key>`, secondary content, and hint
 controls remain independently interactive.
 
-**Events:** `lr-row-activate` carries `{ key }` and `lr-selection-change` carries `{ selected }`.
+**Events:** `lr-row-activate` carries `{ key }` and `lr-selection-change` carries `{ selectedKey }` (`selected` is a deprecated copy).
 Click, Enter, or Space selects a row. Activating the selected row clears selection. Programmatic
 selection is silent. Missing, blank or repeated keys leave the corresponding rows static.
 Use a stable key distinct from the localized display label to preserve row identity after sorting.

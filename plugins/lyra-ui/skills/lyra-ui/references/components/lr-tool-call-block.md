@@ -84,7 +84,7 @@ before server rendering.
   (not only when one fails), so an expanded block with an unregistered tool name emits it on each
   expand and on each `result`/`args` identity change while expanded. A collapsed block renders no
   result view and emits nothing
-- `lr-copy`, `lr-copy-error`, `lr-error`, `lr-search-change` — passthrough from the composed
+- `lr-copy`, `lr-copy-error`, `lr-search-change` — passthrough from the composed
   arguments `<lr-json-viewer>`
 
 **Methods:**

@@ -14,6 +14,7 @@ import {
   resolveListMove,
   shouldIgnoreNavigationKey,
 } from '../../../internal/list-navigation.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
@@ -88,7 +89,7 @@ const MAX_VERTICAL_HEIGHT = 448;
  * @csspart bar - An interactive step bar (`role="button"`).
  * @csspart bar-selected - Additional part token applied to the currently selected bar.
  * @csspart bar-label - A step category label along the category axis.
- * @csspart bar-value - The formatted value label drawn beside a bar when `show-values` is enabled.
+ * @csspart bar-value - The formatted value label drawn beside a bar, unless `without-values` is set.
  * @csspart readout - Summary and live hover/focus/selection readout panel.
  * @csspart table-wrap - Scrollable container wrapping the data table.
  * @csspart table - The accessible `Step`, `Delta`, `Running Total` breakdown table.
@@ -141,6 +142,13 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showConnectors: ['withoutConnectors', (value) => !value, (value) => !value],
+    showValues: ['withoutValues', (value) => !value, (value) => !value],
+    showTable: 'withDataTable',
+  };
+
   /** Ordered waterfall steps. Assigned arrays are detached, bounded, and frozen on admission. */
   @property({ attribute: false }) steps: readonly LyraWaterfallStep[] = [];
 
@@ -160,15 +168,33 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     this.requestUpdate('orientation', previous);
   }
 
-  /** Draws dashed bridge connectors linking each bar's ending total to the next bar. */
+  /** Leaves out the dashed bridge connectors linking each bar's ending total to the next bar. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-connectors' })
+  withoutConnectors = false;
+
+  /** Leaves out the formatted value labels beside each bar. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-values' })
+  withoutValues = false;
+
+  /** Displays the accessible tabular breakdown (`Step`, `Delta`, `Running Total`) visibly below the chart. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-data-table' })
+  withDataTable = false;
+
+  /**
+   * Draws the bridge connectors.
+   * @deprecated Use `without-connectors` (`withoutConnectors`), which has the opposite meaning.
+   */
   @property({ type: Boolean, reflect: true, attribute: 'show-connectors', converter: trueDefaultBooleanConverter })
   showConnectors = true;
 
-  /** Displays formatted value labels beside each bar. */
+  /**
+   * Displays formatted value labels beside each bar.
+   * @deprecated Use `without-values` (`withoutValues`), which has the opposite meaning.
+   */
   @property({ type: Boolean, reflect: true, attribute: 'show-values', converter: trueDefaultBooleanConverter })
   showValues = true;
 
-  /** Displays the accessible tabular breakdown (`Step`, `Delta`, `Running Total`) visibly below the chart. */
+  /** Shows the data table. @deprecated Use `with-data-table` (`withDataTable`). */
   @property({ type: Boolean, reflect: true, attribute: 'show-table' })
   showTable = false;
 
@@ -556,7 +582,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
             ? this.formatNumber(resolved.delta, true, resolved.step)
             : this.formatNumber(resolved.end, false, resolved.step);
         return svg`
-          ${this.showValues
+          ${!this.withoutValues
             ? svg`<text
                 part="bar-value"
                 x=${bar.valueX}
@@ -615,7 +641,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
           y2=${layout.baseline.y2}
           aria-hidden="true"
         ></line>
-        ${this.showConnectors
+        ${!this.withoutConnectors
           ? layout.connectors.map(
               (connector) => svg`<line
                 part="connector"
@@ -678,7 +704,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   ): TemplateResult {
     const tableId = `${this.idPrefix}-table`;
     const caption = `${name} — ${this.localize('chartData')}`;
-    return html`<div part="table-wrap" class=${this.showTable ? nothing : 'sr-only'}>
+    return html`<div part="table-wrap" class=${this.withDataTable ? nothing : 'sr-only'}>
       <table part="table" id=${tableId}>
         <caption>${bdi(caption)}</caption>
         <thead>
@@ -742,7 +768,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
       width: this.plotWidth,
       height: verticalHeight,
       rtl: this.effectiveDirection === 'rtl',
-      showValues: this.showValues,
+      showValues: !this.withoutValues,
     });
 
     const tableId = `${this.idPrefix}-table`;
@@ -754,12 +780,12 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
         <button
           part="table-toggle"
           type="button"
-          aria-expanded=${this.showTable ? 'true' : 'false'}
+          aria-expanded=${this.withDataTable ? 'true' : 'false'}
           aria-controls=${tableId}
           @click=${() => {
-            this.showTable = !this.showTable;
+            this.withDataTable = !this.withDataTable;
           }}
-        >${this.showTable ? this.localize('waterfallHideTable') : this.localize('waterfallShowTable')}</button>
+        >${this.withDataTable ? this.localize('waterfallHideTable') : this.localize('waterfallShowTable')}</button>
       </div>
       ${this.renderPlot(model, layout, chartName, effectiveSelectedId, effectiveFocusedId)}
       ${this.renderReadout(model, activeStep)}

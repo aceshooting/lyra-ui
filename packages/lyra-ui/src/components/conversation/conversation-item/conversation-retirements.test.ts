@@ -33,8 +33,8 @@ const cases: readonly AliasCase[] = [
   ['lr-chat-message', 'attachmentsPosition', 'attachments-position', 'attachmentsPlacement', 'after', 'before', 'before'],
   ['lr-checkpoint', 'confirmRestore', 'confirm-restore', 'withoutRestoreConfirmation', false, true, false],
   ['lr-checkpoint', 'restorable', 'restorable', 'withoutRestore', false, true, false],
-  ['lr-code-block-core', 'copyable', 'copyable', 'withoutCopyButton', false, true, false],
-  ['lr-code-block', 'copyable', 'copyable', 'withoutCopyButton', false, true, false],
+  ['lr-code-block-core', 'copyable', 'copyable', 'withoutCopy', false, true, false],
+  ['lr-code-block', 'copyable', 'copyable', 'withoutCopy', false, true, false],
   ['lr-conversation-item', 'compact', 'compact', 'size', 'm', 's', true],
   ['lr-conversation-item', 'renamable', 'renamable', 'withoutRename', false, true, false],
   ['lr-generation-metrics', 'showStop', 'show-stop', 'withoutStop', false, true, false],
@@ -102,12 +102,12 @@ it('workspace canonical visibility still controls the rendered details and compo
 });
 
 for (const tag of ['lr-code-block', 'lr-code-block-core']) {
-  it(`${tag} uses without-copy-button to control the actual copy action`, async () => {
+  it(`${tag} uses without-copy to control the actual copy action`, async () => {
     const el = await fixture<LyraElement>(`<${tag} language="text" filename="sample.txt" code="sample"></${tag}>`);
     el.setAttribute('copyable', 'false');
     await el.updateComplete;
     await waitUntil(() => el.shadowRoot!.querySelector('[part~="copy-button"]') !== null);
-    Reflect.set(el, 'withoutCopyButton', true);
+    Reflect.set(el, 'withoutCopy', true);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]').length).to.equal(0);
   });

@@ -533,10 +533,6 @@ responsivePanel.addEventListener('lr-mode-change', (event) => {
 });
 
 declare const dockPanel: LyraDockPanel;
-dockPanel.addEventListener('lr-resize-input', (event) => {
-  const extent: string = event.detail.extent;
-  void extent;
-});
 dockPanel.addEventListener('lr-resize-change', (event) => {
   const extent: string = event.detail.extent;
   void extent;

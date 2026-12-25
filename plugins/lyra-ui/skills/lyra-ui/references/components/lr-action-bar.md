@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `escapeClears` / `escape-clears` since `unreleased`; use property `without-escape-clears`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 6 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `clear-button`: `--lr-action-bar-clear-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-active-border`, `--lr-icon-button-active-color`, `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-bg`, `--lr-icon-button-hover-border`, `--lr-icon-button-hover-color`, `--lr-icon-button-radius`; `toolbar`: `--lr-action-bar-padding`
@@ -27,7 +27,7 @@ slotted controls in the default, `count`, and `end` slots share an RTL-aware rov
 (`ArrowLeft`/`ArrowRight`, `Home`/`End`) with the built-in clear button, while editable fields and
 nested composite widgets (menus, listboxes) keep their own keyboard handling.
 
-When `open` and `escapeClears` are both `true`, the bar registers on the shared nonmodal overlay
+While `open`, unless `without-escape-clears` is set, the bar registers on the shared nonmodal overlay
 stack via `activateOverlay()` so pressing `Escape` when topmost requests clearing selection without
 dismissing underneath a dialog or menu opened above it. Selection count updates and clear actions
 are announced politely through the shared light-DOM `AnnouncementSinkController` without announcing
@@ -39,7 +39,8 @@ on initial mount.
 - `count: number = 0` — Selected item count formatted in the active locale for the default summary and polite announcements. Blank, negative, or non-finite values normalize to `0`.
 - `placement: ActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
 - `sticky: boolean = false` (reflected) — Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport.
-- `escapeClears: boolean = true` (attribute `escape-clears`, reflected) — Whether pressing `Escape` while open requests clearing selection via `activateOverlay()`. Set `escape-clears="false"` to disable; removing the attribute restores `true`.
+- `withoutEscapeClears: boolean = false` (attribute `without-escape-clears`, reflected) — Stops `Escape` from requesting that the selection be cleared while the bar is open.
+- `escapeClears: boolean = true` (attribute `escape-clears`, reflected) — Deprecated; use `without-escape-clears`, which has the opposite meaning. When both are written, the later one wins.
 - `label?: string` — Accessible name for the `role="toolbar"`. Omitting it (or blank/whitespace text) falls back to the localized `actionBarLabel` message (`"Selection actions"`).
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — Overrides the toolbar's accessible name; wins over `label` and the localized default.
 
@@ -72,7 +73,7 @@ on initial mount.
 
 **Events:**
 
-- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open and `escapeClears` is enabled (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
+- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open without `without-escape-clears` (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
 - `lr-show` (`CustomEvent<null>`) — Fired after `open` transitions from `false` to `true` after initial mount.
 - `lr-hide` (`CustomEvent<null>`) — Fired after `open` transitions from `true` to `false` after initial mount.
 

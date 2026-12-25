@@ -5,8 +5,7 @@ Math rendering caps explicit sizes at 20 em and macro expansion at 1,000. Target
 
 Sanitized Markdown-to-HTML rendering (GFM tables, fenced code blocks, links, blockquotes) built on
 two optional peer dependencies — `marked` (parsing) and `dompurify` (sanitizing) — both lazy-loaded
-independently via `markdown-loader.ts`'s `loadMarkdownDeps()` on first connect, cached per page the
-same way `chart-core-loader.ts`/`map-loader.ts` cache their load promise so every `<lr-markdown>`
+independently on first connect and cached per page, so every `<lr-markdown>`
 instance on a page shares one load. `heading`/`code`/`blockquote`/`table`/`link`/`image` tokens are
 rendered through a `marked` renderer override that injects `part="..."` attributes directly into the
 produced HTML in a single pass (no second DOM walk after insertion).
@@ -254,8 +253,7 @@ defers highlighting until completion; progressive streaming highlights settled b
   light-DOM `MutationObserver` on that container can never see a property-driven update rendered
   entirely inside this element's own shadow root. See `<lr-thinking-panel>`'s own reference at `llms/components/lr-thinking-panel.md`.
 - `lr-copy` and `lr-copy-error` — the fulfilled and failed clipboard outcomes from the optional
-  code-block copy chrome. Both bubble and are composed. A failed write emits `lr-error` with null
-  detail before `lr-copy-error`. If an outcome listener disconnects the
+  code-block copy chrome. Both bubble and are composed. If an outcome listener disconnects the
   element, disables the header, or starts another copy, superseded feedback is canceled.
 **Slots:** none — content comes from the `content` property, not light-DOM children.
 
@@ -389,8 +387,8 @@ width inside a rendered fenced or indented `code-block`), plus shared tokens
 `--lr-color-border-subtle` (blockquote bar and table cell rules), `--lr-color-text-quiet`,
 `--lr-radius`.
 
-**Optional peer deps:** `marked`, `dompurify` (both lazy-loaded via `markdown-loader.ts`'s
-`loadMarkdownDeps()`). Each half
+**Optional peer deps:** `marked`, `dompurify` (both lazy-loaded on first
+connect, or earlier with `preloadMarkdown()`). Each half
 is loaded and caught independently — a consumer who installs only `marked` and explicitly sets
 `html-mode="trusted"` (so `dompurify` is never needed) is a valid, supported combination. Also `shiki`,
 the same optional peer `<lr-code-block>` uses, for the fenced-block syntax

@@ -219,7 +219,7 @@ describe('rubric owned control events', () => {
     const field = wrapper.querySelector('lr-rubric-form')!;
     await field.updateComplete;
     const types = ['lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-invalid',
-      'lr-checkbox-group-toggle-request', 'lr-input-settled'];
+      'lr-input-settled'];
     const leaked: string[] = [];
     for (const type of types) wrapper.addEventListener(type, () => leaked.push(type));
     const select = field.shadowRoot!.querySelector<LyraSelect>('lr-select')!;

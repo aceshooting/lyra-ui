@@ -76,14 +76,14 @@ for (const tagName of ['lr-code-block', 'lr-code-block-core'] as const) {
       expect(pre().scrollWidth).to.be.at.most(el.getBoundingClientRect().width + 1);
     });
 
-    it('maps the without-copy and label aliases onto the existing members', async () => {
+    it('honors without-copy and the label alias', async () => {
       const el = await make(
         tagName === 'lr-code-block'
           ? html`<lr-code-block code="a" without-copy label="Sample"></lr-code-block>`
           : html`<lr-code-block-core code="a" without-copy label="Sample"></lr-code-block-core>`,
       );
       await el.updateComplete;
-      expect(el.withoutCopyButton).to.equal(true);
+      expect(el.withoutCopy).to.equal(true);
       expect(el.shadowRoot!.querySelector('[part~="copy-button"]') === null).to.equal(true);
       expect(el.shadowRoot!.querySelector('[part="body"]')?.getAttribute('aria-label')).to.equal('Sample');
       el.setAttribute('aria-label', 'Host wins');

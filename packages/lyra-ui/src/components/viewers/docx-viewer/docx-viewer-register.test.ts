@@ -33,6 +33,12 @@ describe('docx registry', () => {
     });
   });
 
+  it('matches the binary format by its own type and extension', () => {
+    const src = 'https://example.test/file';
+    expect(findDocumentRenderer({ name: 'file', mimeType: 'application/msword', src })).to.exist;
+    expect(findDocumentRenderer({ name: 'FILE.DOC', mimeType: '', src })!.capabilities).to.deep.equal(findDocumentRenderer(docx)!.capabilities);
+  });
+
   it('loads (fetching the class module lazily) and renders the tag, registering it', async () => {
     const definition = await loadDocumentRenderer(findDocumentRenderer(docx)!);
     expect(fetchedModule('/docx-viewer.class.ts')).to.equal(true);

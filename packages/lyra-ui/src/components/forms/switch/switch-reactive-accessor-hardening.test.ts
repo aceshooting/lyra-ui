@@ -803,7 +803,7 @@ function recordCheckedWrites(control: LyraSwitch): {
   };
 }
 
-describe('lr-switch-toggle-request', () => {
+describe('switch lr-change-request', () => {
   it('proposes the next checked state before anything is written, then commits in the shipped event order', async () => {
     const el = (await fixture(
       html`<lr-switch>Label</lr-switch>`
@@ -816,7 +816,7 @@ describe('lr-switch-toggle-request', () => {
       cancelable: boolean;
     }> = [];
     const order: string[] = [];
-    el.addEventListener('lr-switch-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       seen.push({
         proposed: (event as CustomEvent<{ checked: boolean }>).detail.checked,
         liveChecked: el.checked,
@@ -835,7 +835,7 @@ describe('lr-switch-toggle-request', () => {
       { proposed: true, liveChecked: false, liveAria: 'false', cancelable: true },
     ]);
     expect(order).to.deep.equal([
-      'lr-switch-toggle-request',
+      'lr-change-request',
       'input',
       'lr-input',
       'change',
@@ -844,13 +844,13 @@ describe('lr-switch-toggle-request', () => {
     expect(el.checked).to.be.true;
   });
 
-  it('carries the current value in lr-switch-toggle-request, lr-input and lr-change detail, including a custom value', async () => {
+  it('carries the current value in lr-change-request, lr-input and lr-change detail, including a custom value', async () => {
     const el = (await fixture(
       html`<lr-switch value="custom-value">Label</lr-switch>`
     )) as LyraSwitch;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     const seen: Record<string, string> = {};
-    for (const name of ['lr-switch-toggle-request', 'lr-input', 'lr-change'] as const) {
+    for (const name of ['lr-change-request', 'lr-input', 'lr-change'] as const) {
       el.addEventListener(name, (event) => {
         seen[name] = (event as CustomEvent<{ checked: boolean; value: string }>).detail.value;
       });
@@ -859,7 +859,7 @@ describe('lr-switch-toggle-request', () => {
     base.click();
     await el.updateComplete;
 
-    expect(seen['lr-switch-toggle-request']).to.equal('custom-value');
+    expect(seen['lr-change-request']).to.equal('custom-value');
     expect(seen['lr-input']).to.equal('custom-value');
     expect(seen['lr-change']).to.equal('custom-value');
     expect(el.value).to.equal('custom-value');
@@ -873,7 +873,7 @@ describe('lr-switch-toggle-request', () => {
     const spy = recordCheckedWrites(el);
     let requests = 0;
     const changes: string[] = [];
-    el.addEventListener('lr-switch-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       requests += 1;
       event.preventDefault();
     });
@@ -909,7 +909,7 @@ describe('lr-switch-toggle-request', () => {
 
     const spy = recordCheckedWrites(el);
     const proposals: boolean[] = [];
-    el.addEventListener('lr-switch-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       proposals.push((event as CustomEvent<{ checked: boolean }>).detail.checked);
       event.preventDefault();
     });
@@ -935,7 +935,7 @@ describe('lr-switch-toggle-request', () => {
     )) as LyraSwitch;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     let requests = 0;
-    el.addEventListener('lr-switch-toggle-request', () => (requests += 1));
+    el.addEventListener('lr-change-request', () => (requests += 1));
 
     base.click();
     base.dispatchEvent(
@@ -953,7 +953,7 @@ describe('lr-switch-toggle-request', () => {
     )) as LyraSwitch;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     const changes: string[] = [];
-    el.addEventListener('lr-switch-toggle-request', () => {
+    el.addEventListener('lr-change-request', () => {
       // No preventDefault(): the listener answers by writing the value it wants, which is the
       // value the control already holds. A before/after value compare cannot see this write.
       el.checked = false;
@@ -991,7 +991,7 @@ describe('lr-switch-toggle-request', () => {
       html`<lr-switch required>Notifications</lr-switch>`
     )) as LyraSwitch;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    el.addEventListener('lr-switch-toggle-request', (event) =>
+    el.addEventListener('lr-change-request', (event) =>
       event.preventDefault()
     );
     await el.updateComplete;
@@ -1019,7 +1019,7 @@ describe('lr-switch-toggle-request', () => {
     )) as LyraSwitch;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     let requests = 0;
-    el.addEventListener('lr-switch-toggle-request', () => (requests += 1));
+    el.addEventListener('lr-change-request', () => (requests += 1));
     await el.updateComplete;
 
     base.click();

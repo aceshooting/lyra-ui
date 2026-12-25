@@ -14,19 +14,19 @@ const mime = {
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json',
 };
 
-export function buildFixture(outDir, { manifest = false, sourcemap = false } = {}) {
+export function buildFixture(outDir, { manifest = false, sourcemap = false, page = index } = {}) {
   return build({
     root, configFile: false, publicDir: false, base: '/', logLevel: 'warn',
-    build: { outDir, emptyOutDir: true, manifest, sourcemap, rollupOptions: { input: join(root, index) } },
+    build: { outDir, emptyOutDir: true, manifest, sourcemap, rollupOptions: { input: join(root, page) } },
   });
 }
 
-export async function serveFixture(output, use) {
-  const server = serveStatic(output, { index, mime });
+export async function serveFixture(output, use, page = index) {
+  const server = serveStatic(output, { index: page, mime });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    return await use(`http://127.0.0.1:${server.address().port}${index}`);
+    return await use(`http://127.0.0.1:${server.address().port}${page}`);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

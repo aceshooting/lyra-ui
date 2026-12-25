@@ -423,17 +423,17 @@ it('reuses the rendered diff rows when only copy chrome changes', async () => {
   expect(el.shadowRoot!.textContent).to.include('changed');
 });
 
-it('stops reporting an obsolete clipboard failure after its error listener removes the viewer', async () => {
+it('reports a clipboard failure once, as lr-copy-error', async () => {
   const el = await fixture<LyraDiffView>(html`<lr-diff-view copyable .newText=${'new'}></lr-diff-view>`);
   const restore = stubClipboard(navigator, undefined);
   try {
     const events: string[] = [];
-    el.addEventListener('lr-error', () => { events.push('error'); el.remove(); });
+    el.addEventListener('lr-error', () => events.push('error'));
     el.addEventListener('lr-copy-error', () => events.push('copy-error'));
-    const failed = oneEvent(el, 'lr-error');
+    const failed = oneEvent(el, 'lr-copy-error');
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part=copy-button]')!.click();
     await failed;
-    expect(events).to.deep.equal(['error']);
+    expect(events).to.deep.equal(['copy-error']);
   } finally {
     restore();
   }

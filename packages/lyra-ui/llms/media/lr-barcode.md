@@ -29,9 +29,9 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 - `label: string = ''` (attribute `label`) — accessible-name fallback when host `aria-label` is
   absent; falls back to the canonical encoded value (or uppercase format name for whitespace-only
   Code 128 payloads). Caller-supplied data, not routed through `localize()`.
-- `displayValue: boolean = true` (attribute `display-value`, reflected) — displays the canonical
-  human-readable encoded value below the bars. Pass `display-value="false"` in markup or
-  `.displayValue=${false}` to hide it.
+- `withoutValueText: boolean = false` (attribute `without-value-text`, reflected) — hides the canonical
+  human-readable encoded value below the bars. The inverse `displayValue: boolean = true` (attribute
+  `display-value`) is deprecated; it shares the same state, so the last write wins.
 - `width: number = 2` (attribute `width`) — single narrow module width in SVG user units (px),
   clamped to `1`–`20`. Blank attributes keep the default `2`.
 - `height: number = 80` (attribute `height`) — standard bar height in SVG user units (px), clamped

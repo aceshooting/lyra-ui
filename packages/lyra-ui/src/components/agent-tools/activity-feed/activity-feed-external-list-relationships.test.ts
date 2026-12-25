@@ -1,4 +1,5 @@
 import { twoFrames } from '../../../../test/frames.js';
+import { holdLayoutPass, layoutPassDone } from '../../../../test/layout-pass.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-activity-feed.js';
@@ -567,6 +568,9 @@ describe('follow contract (non-virtualized)', () => {
     const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
     const frameDocument = iframe.contentDocument!;
     const frameWindow = iframe.contentWindow!;
+    // Scroll regions share one measuring frame per document; only the component's own frames count here.
+    await layoutPassDone();
+    const releasePasses = [document, frameDocument].map(holdLayoutPass);
     const originalMainRequest = window.requestAnimationFrame;
     const originalMainCancel = window.cancelAnimationFrame;
     const originalFrameRequest = frameWindow.requestAnimationFrame;
@@ -639,6 +643,7 @@ describe('follow contract (non-virtualized)', () => {
       window.cancelAnimationFrame = originalMainCancel;
       frameWindow.requestAnimationFrame = originalFrameRequest;
       frameWindow.cancelAnimationFrame = originalFrameCancel;
+      for (const release of releasePasses) release();
       iframe.remove();
     }
   });

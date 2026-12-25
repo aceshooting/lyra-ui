@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { animateRegistered, type RegisteredAnimationSpec } from './registered-animation.js';
+import { animateRegistered, animateRegisteredTogether, type RegisteredAnimationSpec } from './registered-animation.js';
 import { setAnimation } from '../utilities/animation-registry.js';
 
 function stubReducedMotion(reduce: boolean): () => void {
@@ -208,6 +208,36 @@ describe('animateRegistered()', () => {
       const timing = timingOf(animation);
       expect([timing.duration, timing.easing]).to.deep.equal([240, 'ease-in']);
       animation.cancel();
+    }
+  });
+
+  it('reads the timing of every surface before it starts the first one', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <span style="--show-duration: 110ms"></span><span style="--show-duration: 220ms"></span>
+    </div>`);
+    const targets = [...host.querySelectorAll<HTMLElement>('span')];
+    const log: string[] = [];
+    const nativeComputed = window.getComputedStyle;
+    window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      if (targets.includes(element as HTMLElement)) log.push('read');
+      return nativeComputed.call(window, element, pseudo);
+    }) as typeof window.getComputedStyle;
+    for (const target of targets) {
+      const animate = target.animate.bind(target);
+      target.animate = (...args) => { log.push('start'); return animate(...args); };
+    }
+    const restoreMotion = stubReducedMotion(false);
+    let animations: Animation[] = [];
+    try {
+      animations = animateRegisteredTogether(host, 'ltr', targets.map((target, index) => (
+        { target, animationName: `test.together.${index}`, spec: showSpec() }
+      )));
+      expect(log).to.deep.equal(['read', 'read', 'start', 'start']);
+      expect(animations.map((animation) => timingOf(animation).duration)).to.deep.equal([110, 220]);
+    } finally {
+      for (const animation of animations) animation.cancel();
+      restoreMotion();
+      window.getComputedStyle = nativeComputed;
     }
   });
 });

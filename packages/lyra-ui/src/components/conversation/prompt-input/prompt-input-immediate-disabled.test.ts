@@ -29,13 +29,13 @@ it('ignores a composer commit when made read-only during capture and restores ed
   const composer = host.shadowRoot!.querySelector('lr-chat-composer')!;
   const changes: unknown[] = [];
   host.addEventListener('lr-change', event => changes.push((event as CustomEvent).detail));
-  host.addEventListener('lr-change', () => { host.readOnly = true; }, { capture: true, once: true });
+  host.addEventListener('lr-change', () => { host.readonly = true; }, { capture: true, once: true });
   const commit = (): void => { composer.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'edited' } })); };
   commit();
   expect(host.value).to.equal('draft');
   expect(changes).to.deep.equal([]);
   await host.updateComplete;
-  host.readOnly = false;
+  host.readonly = false;
   await host.updateComplete;
   commit();
   expect(host.value).to.equal('edited');

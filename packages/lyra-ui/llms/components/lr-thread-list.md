@@ -287,8 +287,9 @@ including its retry button, while `error` is set.
 (`detail: { conversationId, pinned }` — the requested new state), `lr-thread-archive`
 (`detail: { conversationId, archived }`), `lr-thread-delete` (`detail: { conversationId }`, no
 built-in confirmation), `lr-thread-rename` (`detail: { conversationId, label }`, correlated and
-re-emitted from the owned row), `lr-filter-change` (`detail: { text, matchCount }`). Slotted mode
-instead emits `lr-query-change` (`detail: { text }`) and never claims a match count it cannot own.
+re-emitted from the owned row), `lr-filter-change` (`detail: { query, matchCount }`). Slotted mode
+instead emits `lr-query-change` (`detail: { query }`) and never claims a match count it cannot own. Both
+details also carry `text`, a deprecated copy of `query`.
 `lr-group-toggle-request` (`detail: { groupId, expanded }`, cancelable) — proposed before a
 custom/date group's collapse state changes; calling `preventDefault()` skips the built-in
 `collapsedGroupIds` write and suppresses the following `lr-group-toggle`, leaving the group's

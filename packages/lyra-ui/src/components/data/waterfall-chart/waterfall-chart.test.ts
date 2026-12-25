@@ -218,32 +218,32 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
     expect(el.orientation).to.equal('vertical');
   });
 
-  it('supports show-connectors, show-values, and show-table attributes and removal', async () => {
+  it('supports without-connectors, without-values, and with-data-table attributes and removal', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
       <lr-waterfall-chart
-        show-connectors="false"
-        show-values="false"
-        show-table
+        without-connectors
+        without-values
+        with-data-table
         .steps=${PNL_STEPS}
       ></lr-waterfall-chart>
     `);
 
-    expect(el.showConnectors).to.equal(false);
-    expect(el.showValues).to.equal(false);
-    expect(el.showTable).to.equal(true);
+    expect(el.withoutConnectors).to.equal(true);
+    expect(el.withoutValues).to.equal(true);
+    expect(el.withDataTable).to.equal(true);
     expect(el.shadowRoot!.querySelectorAll('[part="connector"]').length).to.equal(0);
     expect(el.shadowRoot!.querySelectorAll('[part="bar-value"]').length).to.equal(0);
     expect(el.shadowRoot!.querySelector('[part="table-wrap"]')?.classList.contains('sr-only')).to.equal(false);
     await expect(el).to.be.accessible();
 
-    el.removeAttribute('show-connectors');
-    el.removeAttribute('show-values');
-    el.removeAttribute('show-table');
+    el.removeAttribute('without-connectors');
+    el.removeAttribute('without-values');
+    el.removeAttribute('with-data-table');
     await el.updateComplete;
 
-    expect(el.showConnectors).to.equal(true);
-    expect(el.showValues).to.equal(true);
-    expect(el.showTable).to.equal(false);
+    expect(el.withoutConnectors).to.equal(false);
+    expect(el.withoutValues).to.equal(false);
+    expect(el.withDataTable).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part="connector"]').length).to.equal(5);
     expect(el.shadowRoot!.querySelectorAll('[part="bar-value"]').length).to.equal(6);
     expect(el.shadowRoot!.querySelector('[part="table-wrap"]')?.classList.contains('sr-only')).to.equal(true);
@@ -362,7 +362,7 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
     expect(bars[3]?.getAttribute('aria-label')?.startsWith('DELTA:Flat|CUSTOM_FLAT|')).to.equal(true);
     expect(bars[4]?.getAttribute('aria-label')?.startsWith('TOTAL:End|CUSTOM_TOTAL|')).to.equal(true);
 
-    el.showTable = true;
+    el.withDataTable = true;
     await el.updateComplete;
     expect(toggle?.textContent?.trim()).to.equal('CUSTOM_HIDE_TABLE');
   });
@@ -544,7 +544,7 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
         data-lr-theme="dark"
         dir="rtl"
         locale="ar"
-        show-table
+        with-data-table
         selected-id="new"
         label="جسر الإيرادات"
         .steps=${PNL_STEPS}

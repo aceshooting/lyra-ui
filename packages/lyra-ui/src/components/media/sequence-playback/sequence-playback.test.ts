@@ -8,11 +8,15 @@ import { LyraSequencePlayback } from '../../lr-sequence-playback.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 
 // Removed-attribute regression tests below deliberately author these; see the helper.
 expectStaleAttribute('lr-sequence-playback', 'index');
 expectStaleAttribute('lr-sequence-playback', 'length');
+
+// `autoplayInterval` is the deprecated second spelling of `intervalMs`.
+expectDeprecatedUsage('lr-sequence-playback', 'property', 'autoplayInterval');
 
 expectLocaleFallback('ar-EG', ['play', 'playbackPosition', 'playbackStepPosition']);
 
@@ -1128,6 +1132,28 @@ describe('lr-sequence-playback remediation', () => {
     expect(el.autoplayInterval).to.equal(40);
     el.autoplayInterval = 70;
     expect(el.intervalMs).to.equal(70);
+    el.removeAttribute('autoplay-interval');
+    expect(el.intervalMs, 'the documented default').to.equal(900);
+  });
+
+  it('shares one delay between both spellings, so the last write wins', async () => {
+    const el = await fixture<LyraSequencePlayback>(html`
+      <lr-sequence-playback item-count="3" autoplay-interval="40" interval-ms="60"></lr-sequence-playback>
+    `);
+    expect([el.intervalMs, el.autoplayInterval]).to.deep.equal([60, 60]);
+    el.intervalMs = 80;
+    expect(el.autoplayInterval).to.equal(80);
+  });
+
+  it('warns once for autoplay-interval and never for interval-ms', async () => {
+    const usage = [{ tag: 'lr-sequence-playback', kind: 'property', name: 'autoplayInterval' }] as const;
+    expect(await captureDeprecationWarnings(usage, async () => {
+      await fixture(html`<lr-sequence-playback interval-ms="40"></lr-sequence-playback>`);
+    })).to.have.length(0);
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback autoplay-interval="40"></lr-sequence-playback>`);
+      el.autoplayInterval = 50;
+    })).to.have.length(1);
   });
 });
 

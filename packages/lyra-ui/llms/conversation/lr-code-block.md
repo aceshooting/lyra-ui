@@ -53,10 +53,10 @@ through an activatable gutter reuses the source lines and updates the previous a
   dedented, and edits are followed. `withoutDedent: boolean = false` (attribute `without-dedent`,
   reflected) keeps it as written except the newline right after the opening tag. A non-empty `code`
   wins and is never dedented.
-- Aliases: `label` (accessible name; host `aria-label` wins) and `without-copy`
-  (= `without-copy-button`; `withoutCopy: boolean = false`, reflected whichever spelling set it).
-- `withoutCopyButton: boolean = false` (attribute `without-copy-button`, reflected) — hides the
-  copy-to-clipboard button, which is shown by default.
+- Alias: `label` (accessible name; host `aria-label` wins).
+- `withoutCopy: boolean = false` (attribute `without-copy`, reflected) — hides the
+  copy-to-clipboard button, which is shown by default. `withoutCopyButton` / `without-copy-button` is
+  its deprecated alias.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set, the
   code scrolls internally past this height instead of growing the page
 - `lineNumbers: boolean = false` (attribute `line-numbers`, reflected) — displays one-based line
@@ -303,8 +303,8 @@ one deliberate exception to every other color being a `--lr-*` token.
 - The default JavaScript highlighting engine needs no extra Content-Security-Policy source. The opt-in
   `createShikiOnigurumaEngine()` fetches `onig.wasm` from the package's own location (add that
   origin to `connect-src`) and compiles it, which needs `'wasm-unsafe-eval'` in `script-src`.
-- The copy button is on by default; hide it with the `without-copy-button` presence attribute
-  (`?without-copy-button=${hidden}` works in a Lit template).
+- The copy button is on by default; hide it with the `without-copy` presence attribute
+  (`?without-copy=${hidden}` works in a Lit template).
 - if `code` or `language` changes while highlighting is loading, only the result matching the
   current values is rendered.
 - a malformed `code`/`language` combination that makes shiki's `codeToHtml()` throw falls back to

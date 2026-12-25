@@ -896,7 +896,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
                 ?disabled=${this.readonly}
                 .checked=${live(selectAllState === 'true')}
                 .indeterminate=${live(selectAllState === 'mixed')}
-                @lr-checkbox-toggle-request=${(event: Event) => {
+                @lr-change-request=${(event: Event) => {
                   event.stopPropagation();
                   if (this.readonly) event.preventDefault();
                 }}

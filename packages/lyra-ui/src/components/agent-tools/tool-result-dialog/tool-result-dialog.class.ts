@@ -48,7 +48,7 @@ export interface LyraToolResultDialogCloseDetail {
 }
 
 export interface LyraToolResultDialogEventMap {
-  'lr-request-close': CustomEvent<{ source: 'escape' | 'backdrop' | 'close-button' }>;
+  'lr-close-request': CustomEvent<{ reason: 'escape' | 'backdrop' | 'close-button' }>;
   'lr-close': CustomEvent<LyraToolResultDialogCloseDetail>;
   /** Non-cancelable notification fired after a maximize or restore toggle commits. */
   'lr-after-maximize-change': CustomEvent<{ readonly maximized: boolean }>;
@@ -116,7 +116,8 @@ const TOOL_RESULT_DIALOG_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STAT
  * @slot body - The dialog's main content — typically a `<lr-tab-group>` with
  * Input/Preview/JSON/Raw panels, entirely consumer-assembled.
  * @slot footer - Optional action buttons, rendered in a bottom row.
- * @event lr-request-close - Cancelable before user dismissal. detail.source identifies the trigger.
+ * @event lr-close-request - Cancelable before user dismissal; `detail: { reason: 'escape' | 'backdrop' | 'close-button' }`.
+ * Not fired by `close()` or `hide()`.
  * @event lr-close - `detail: { reason: ToolResultDialogCloseReason }`. Fired
  * exactly once per dismissal, via Escape, an opted-in backdrop click, the built-in
  * close button, or a `close()` call. The name is not dialog-scoped in this library: nesting this
@@ -339,11 +340,11 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
     this.close(reason);
   }
 
-  private requestClose(source: 'escape' | 'backdrop' | 'close-button'): void {
+  private requestClose(reason: 'escape' | 'backdrop' | 'close-button'): void {
     requestThenCommit({
-      requestDetail: { source },
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-request-close', detail, init),
-      commit: () => this.close(source),
+      requestDetail: { reason },
+      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-close-request', detail, init),
+      commit: () => this.close(reason),
     });
   }
 

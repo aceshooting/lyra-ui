@@ -115,7 +115,7 @@ describe('form interaction drivers', () => {
     box.addEventListener('lr-change', () => { changes++; });
     await setChecked(box, false);
     expect(box.indeterminate).to.be.true;
-    box.addEventListener('lr-checkbox-toggle-request', event => event.preventDefault(), { once: true });
+    box.addEventListener('lr-change-request', event => event.preventDefault(), { once: true });
     await setChecked(box, true);
     expect(box.checked).to.be.false;
     await setChecked(box, true);
@@ -123,7 +123,7 @@ describe('form interaction drivers', () => {
     expect(box.indeterminate).to.be.false;
     expect(new FormData(form).get('agreed')).to.equal('yes');
     expect(changes).to.equal(1);
-    box.addEventListener('lr-checkbox-toggle-request', () => { box.checked = true; }, { once: true });
+    box.addEventListener('lr-change-request', () => { box.checked = true; }, { once: true });
     await setChecked(box, false);
     expect(box.checked).to.be.true;
     box.disabled = true;

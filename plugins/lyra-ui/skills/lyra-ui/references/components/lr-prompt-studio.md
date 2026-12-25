@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `7.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — The native autocorrect property is a boolean, and other controls use it.
 - **Optional peers** none
 - **Themeable via** 20 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -46,7 +46,8 @@ level (`none`, the default, keeps the visual heading text without heading semant
 emits a cancelable request, so a host can veto it while persisting the proposed order and later
 assign the accepted `messages` array. Native prose-editing assistance is forwarded to every message
 textarea and variable input through `spellcheck: boolean = true`, `autocapitalize: string = ''`,
-and `autoCorrect: string = ''` (attribute `autocorrect`); `wrap: PromptStudioWrap = 'soft'` applies
+and `autocorrect: boolean = true` (`null` or no attribute leaves it to the browser and reads as
+`true`; the string property `autoCorrect` is deprecated); `wrap: PromptStudioWrap = 'soft'` applies
 to message textareas only.
 
 **Exported types:** `PromptStudioRole = ChatMessageRole | 'tool'`, where the shared

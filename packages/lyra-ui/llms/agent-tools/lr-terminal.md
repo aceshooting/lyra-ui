@@ -25,7 +25,8 @@ codes. `replace(content: string): void` synchronously replaces the parsed buffer
 `maxScrollback: number = 5000` (attribute `max-scrollback`), `follow: boolean = true`
 (reflected) — stick-to-bottom, `withoutWrap: boolean = false` (attribute `without-wrap`, reflected)
 — keeps each line on one horizontally scrollable row instead of soft-wrapping it,
-`withoutCopyButton: boolean = false` (attribute `without-copy-button`, reflected) and
+`withoutCopy: boolean = false` (attribute `without-copy`, reflected; `withoutCopyButton` /
+`without-copy-button` is its deprecated alias) and
 `downloadable: boolean = false` (reflected) toggle the toolbar buttons, `filename:
 string = 'terminal.log'`, `announceOutput: boolean = false` (attribute `announce-output`),
 `accessibleLabel: string = ''` (attribute `aria-label`), `highlights: readonly LyraHighlight[] = []` (attribute:
@@ -57,7 +58,7 @@ stops climbing on a pathologically repetitive buffer. `getPlainText()` returns t
 plain text of the whole buffer.
 
 **Events:** `lr-copy` (`detail: { ok: true, text }`, emitted only after a successful clipboard write),
-`lr-error` (no detail) and `lr-copy-error` (`detail: { ok: false, text, reason, error }`) on clipboard failure,
+`lr-copy-error` (`detail: { ok: false, text, reason, error }`) on clipboard failure,
 `lr-download-request` (`detail: { filename }`, cancelable — by
 default the component creates a plain-text `Blob`/object URL and activates a synthetic
 `<a download>`; `preventDefault()` suppresses that built-in download so the host can substitute

@@ -10,6 +10,7 @@ import {
   repairReflectedNumber,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -25,7 +26,8 @@ import {
   togglePointerGesture,
 } from '../../../internal/pointer-capture.js';
 import {
-  animateRegistered,
+  animateRegisteredTogether,
+  type RegisteredAnimationRequest,
   type RegisteredAnimationSpec,
 } from '../../../internal/registered-animation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -67,7 +69,7 @@ export interface LyraSheetEventMap {
   'lr-after-show': CustomEvent<null>;
   'lr-hide': CustomEvent<null>;
   'lr-after-hide': CustomEvent<null>;
-  'lr-request-close': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-close-request': CustomEvent<LyraSheetRequestCloseDetail>;
   'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
 }
 
@@ -119,7 +121,7 @@ function safeText(value: unknown): string {
  * @event lr-after-show - Fired after the sheet finishes opening.
  * @event lr-hide - Fired before the sheet closes. Cancelable (`preventDefault()` keeps it open), except when an open sheet is removed from the document, where it is non-cancelable.
  * @event lr-after-hide - Fired after the sheet finishes closing.
- * @event lr-request-close - Cancelable dismissal request from a built-in affordance (`{ source: 'close-button' | 'keyboard' | 'overlay' | 'drag' }`).
+ * @event lr-close-request - Cancelable dismissal request from a built-in affordance (`{ reason: 'escape' | 'backdrop' | 'close-button' | 'drag' }`), before `lr-hide`. `preventDefault()` keeps the sheet open. Not fired by `hide()` or by setting `open`.
  * @event lr-snap-change - Fired when the active detent changes via drag, keyboard, or `snapTo()` (`{ index, detent }`).
  * @csspart base - Native `<dialog>` container (`showModal()` when modal, `show()` when non-modal).
  * @csspart backdrop - Full-viewport scrim rendered behind the panel in modal mode.
@@ -170,6 +172,11 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showHandle: ['withoutHandle', (value) => !value, (value) => !value],
+  };
 
   private _open = false;
   private _placement: LyraSheetPlacement = 'bottom';
@@ -306,7 +313,14 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   @property({ type: Boolean, attribute: 'without-header', reflect: true })
   withoutHeader = false;
 
-  /** Displays the draggable, keyboard-accessible detent handle along the sheet's open edge. */
+  /** Hides the draggable, keyboard-accessible detent handle along the sheet's open edge. */
+  @property({ type: Boolean, attribute: 'without-handle', reflect: true })
+  withoutHandle = false;
+
+  /**
+   * Displays the detent handle.
+   * @deprecated Use `without-handle` (`withoutHandle`), which has the opposite meaning.
+   */
   @property({
     type: Boolean,
     attribute: 'show-handle',
@@ -598,10 +612,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       host: this,
       panel: () => this.panelEl,
       onEscape: () => {
-        if (this.dismissible) this.requestClose('keyboard');
+        if (this.dismissible) this.requestClose('escape');
       },
       onBackdrop: () => {
-        if (this.modal && this.dismissible) this.requestClose('overlay');
+        if (this.modal && this.dismissible) this.requestClose('backdrop');
       },
       modal: this.modal,
       trapFocus: this.modal,
@@ -626,8 +640,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return overlay?.deactivate(options);
   }
 
-  private requestClose(source: LyraSheetCloseSource): boolean {
-    if (this.emit('lr-request-close', { source }, { cancelable: true }).defaultPrevented) {
+  private requestClose(reason: LyraSheetCloseSource): boolean {
+    if (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
       return false;
     }
     void this.hide();
@@ -689,27 +703,16 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       const direction = this.effectiveDirection;
       const panel = this.panelEl;
       const backdrop = this.modal ? this.backdropEl : null;
-      const animations: Animation[] = [];
-      if (panel) {
-        const anim = animateRegistered(
-          this,
-          panel,
-          this.panelAnimationName(showing),
-          direction,
-          this.panelAnimationSpec(showing),
-        );
-        if (anim) animations.push(anim);
-      }
+      const requests: RegisteredAnimationRequest[] = [];
+      if (panel) requests.push({ target: panel, animationName: this.panelAnimationName(showing), spec: this.panelAnimationSpec(showing) });
       if (backdrop) {
-        const anim = animateRegistered(
-          this,
-          backdrop,
-          showing ? 'sheet.overlay.show' : 'sheet.overlay.hide',
-          direction,
-          this.backdropAnimationSpec(showing),
-        );
-        if (anim) animations.push(anim);
+        requests.push({
+          target: backdrop,
+          animationName: showing ? 'sheet.overlay.show' : 'sheet.overlay.hide',
+          spec: this.backdropAnimationSpec(showing),
+        });
       }
+      const animations = animateRegisteredTogether(this, direction, requests);
       this.transitionAnimations = animations;
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
       if (this.transitionToken !== token) return;
@@ -727,7 +730,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     event.preventDefault();
     if (!this._open || !this.dismissible) return;
     if (this.overlay && !this.overlay.isTopmost()) return;
-    this.requestClose('keyboard');
+    this.requestClose('escape');
   };
 
   private onNativeClose = (): void => {
@@ -964,7 +967,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       part="panel"
       tabindex="-1"
       style=${styleMap(sizeStyle)}
-    >${this.showHandle && handleBeforeContent ? this.renderHandle() : nothing}<div class="sheet-content">${showHeader
+    >${!this.withoutHandle && handleBeforeContent ? this.renderHandle() : nothing}<div class="sheet-content">${showHeader
       ? html`<div part="header">${hasTitle
           ? html`<div id=${this.titleId} part="title" role="heading" aria-level="2"><slot name="label">${this._label}</slot></div>`
           : nothing}${hasHeaderActions
@@ -977,7 +980,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
               @click=${this.onCloseButtonClick}
             >${closeIcon()}</button>`
           : nothing}</div>`
-      : nothing}<div part="body" tabindex="-1"><slot></slot></div><div part="footer" ?hidden=${!hasFooter}><slot name="footer"></slot></div></div>${this.showHandle && !handleBeforeContent ? this.renderHandle() : nothing}<slot name=${this.helperSlot}></slot></div></dialog>`;
+      : nothing}<div part="body" tabindex="-1"><slot></slot></div><div part="footer" ?hidden=${!hasFooter}><slot name="footer"></slot></div></div>${!this.withoutHandle && !handleBeforeContent ? this.renderHandle() : nothing}<slot name=${this.helperSlot}></slot></div></dialog>`;
   }
 }
 

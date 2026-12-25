@@ -1,40 +1,28 @@
 # Native document editing
 
-Status: public experimental editor package with broader qualification in progress. No document editor
-is shipped in `@aceshooting/lyra-ui`. All existing file viewers, including the lightweight,
-read-only `lr-docx-viewer`, stay in `@aceshooting/lyra-ui`. Editing belongs in the optional
-`@aceshooting/lyra-docs` companion. The current component is `<lr-docx-editor>` and the exact
-internal runtime engine derives from `@docx-editor.dev/core@2.45.1`. General DOCX support
-and the roadmap phases still require qualification.
+Status: `<lr-docx-editor>` is a public experimental editor in the optional `@aceshooting/lyra-docs`
+companion, built on an engine derived from `@docx-editor.dev/core@2.45.1`. `1.0.0`, with full DOCX
+qualification, comes after Lyra UI `39.0.0`. An experimental spreadsheet editor for the same package is
+planned with [39.0.0](v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation).
+All file viewers, including the lightweight, read-only `lr-docx-viewer`, stay in `@aceshooting/lyra-ui`.
 
-The [implementation and qualification record](document-editing-feasibility.md) records verified
-browser behavior, the bounded admission policy, asset measurements, and remaining qualification.
-Passing browser checks establish only the specific behaviors and corpus cases they exercise.
+The [package README](../../packages/lyra-docs/README.md) describes what the editor does today and its limits;
+the [qualification record](document-editing-feasibility.md) holds the engine decision, measurements and
+remaining qualification. Passing checks establish only the behaviors and corpus cases they exercise.
 
-The 0.7.x–0.10.x releases added bounded URL loading (`openUrl`/`fetchDocxBytes`), `exportBytes()`,
-agent fragment reads (`readFragment()`) and atomic edit batches (`applyEdits()` with formatting
-and `move-blocks`), `selectionBlock()`, `lr-paint`/`data-lr-block-index` CSS Highlight annotations,
-responsive `toolbar-placement="layout"` / `file-actions`, and the 81-locale `docx-editor`
-translation family; full `1.0.0` qualification remains in progress.
-
-## Current state (lyra-docs 0.10.x)
-
-`packages/lyra-docs` wraps the pinned `@docx-editor.dev/core@2.45.1` engine with colocated Node
-suites, per-area three-engine browser scripts (`scripts/*-browser.mjs`), synthetic fixtures in
-`test/corpus.ts`, Storybook stories, and the package README. Passing checks qualify only the cases
-they exercise.
+## Current state (lyra-docs 0.11.0)
 
 | Phase | State |
 |---|---|
 | 0 Feasibility | Engine selected. Expand real-document, IME and memory coverage |
 | 1 Lifecycle contract | Chromium lifecycle probe in place. Investigate residual heap growth and measure other engines |
 | 2 Basic rich text | Implemented and tested for exercised cases; broader keyboard shortcuts, clipboard, IME and assistive-technology qualification open |
-| 3 DOCX load/edit/save | Local open, bounded `openUrl`/`fetchDocxBytes`, `exportBytes()`, save receipts, simple tables/table formatting, narrow image tools and Word cached-value charts done; broad image/table fidelity, native gesture policy alignment and Word/LibreOffice round trips open |
+| 3 DOCX load/edit/save | Local and bounded URL loading, byte export, save receipts, tables, narrow image tools and Word cached-value charts done; broad image/table fidelity, native gesture policy alignment and Word/LibreOffice round trips open |
 | 4 Pagination, fidelity | Engine paginates and supports page-break, embedded fonts and cached-value charts; page-setup API (size/margins/orientation), headers/footers and qualification open |
-| 5 Agent operations | Outline, document checks, revision-scoped queries, `readFragment()`, `selectionBlock()`, `lr-paint` annotations and atomic `applyEdits()` (formatting + `move-blocks`) shipped; prose insert/replace edit steps and agent workflow benchmarks open |
+| 5 Agent operations | Outline, document checks, revision-scoped queries, fragment reads, annotations, atomic `applyEdits()` (formatting and `move-blocks`) and `previewEdits()` with review and confirmation controls shipped; prose insert/replace edit steps and agent workflow benchmarks open |
 | 6 Review | Comments, replies, resolve/delete, tracking mode and bounded accept/reject shipped; accepted/original/markup view toggles and Word interoperability qualification open |
 | 7 Collaboration | Post-1.0 (not implemented) |
-| 8 Export, final qualification | Post-1.0 for server PDF/HTML/Markdown export; `1.0.0` release focuses on qualified single-user + agent DOCX editing |
+| 8 Export, final qualification | Post-1.0 for server PDF/HTML/Markdown export; `1.0.0` focuses on qualified single-user and agent DOCX editing |
 
 ## Objective and boundaries
 
@@ -50,20 +38,15 @@ the optional-package model of `@aceshooting/lyra-flags`. It is for editors; it d
 replace or add dependencies to the file viewers in `@aceshooting/lyra-ui`. Applications that only
 view files continue to install and import Lyra UI as before.
 
-A later breaking migration is planned to consolidate all document editors and viewers in
-`@aceshooting/lyra-docs`. That package will continue to depend on `@aceshooting/lyra-ui` for shared
-controls and utilities. The migration must move viewer entry points and guide consumers to the new
-imports without adding a Lyra UI dependency on Docs or a re-export cycle. No viewer has moved.
+Moving read-only viewers into this package is
+[conditional](v39-major.md#conditional-read-only-document-viewer-consolidation) on size, dependency and
+parity gates; no viewer has moved.
 
-DOCX is the first editing format under investigation. The package name leaves room for other
-formats through separate entry points and separately qualified engines. Spreadsheet, presentation
-and PDF editing are not implied by the initial DOCX work. Importing one format must not load engines
-for other formats, and the DOCX engine itself must load only when needed.
+Each format gets its own entry point and separately qualified engine: DOCX today, spreadsheets as an
+experimental second format. Presentation and PDF editing are not implied. Importing one format must not
+load engines for other formats, and an engine must load only when needed.
 
 The companion reuses Lyra's public controls, tokens, localization and accessibility utilities.
-Its first release exposes the bounded experimental editor described in the package README;
-broader format fidelity and interoperability qualification remain open.
-
 The companion builds the Apache-2.0 framework-independent core from a pinned source
 archive, without importing its React/Vue application. The derivative of
 `@docx-editor.dev/core@2.45.1` is included in the package and loaded when a document
@@ -131,22 +114,8 @@ Exit: lifecycle and public API tests pass, with no engine import or initializati
 
 ### 2. Basic rich-text editing
 
-Since this text was written the toolbar also gained strikethrough, superscript, subscript, clear
-formatting, highlight, indent/outdent, line spacing and page break, plus Ctrl/Command+K command search
-and Ctrl/Command+F find (see the package README). The check counts below record the earlier increment;
-the current per-area browser scripts supersede them.
-
-The experimental implementation includes paragraph text entry and selection, the original five string
-commands (bold, italic, underline, undo and redo), and a parameterized `DocxAction` API for
-paragraph styles, four alignments, bullet/numbered lists, font family and size, text color, links,
-find, match navigation and replace-one. The current increment passes 51 focused checks in each
-of Chromium, Firefox and WebKit, including the listed actions through undo/redo and save/reopen,
-and checks preservation of protected synthetic OPC parts. This qualifies those exercised cases;
-the phase remains open for broader inputs, interoperability and user qualification.
-
 - [ ] (Implemented; qualification partial, synthetic cases only.) Expand qualification of paragraph styles, headings, bold/italic/underline, links, lists,
-  alignment and selections through editing, undo/redo, save/reopen and browser interaction. The
-  current 51-check-per-engine increment covers focused synthetic cases. The API validates style
+  alignment and selections through editing, undo/redo, save/reopen and browser interaction. The API validates style
   membership and safe links; links allow HTTPS, `mailto:` and fragment-only targets, and refuse
   HTTP. Replace-one is a single undoable edit; replace-all is not supported.
 - [ ] (Implemented and tested for the exercised cases; mixed-value, stale-match and typing-does-not-search checks exist in `scripts/browser-test.mjs`. Left open pending broader input.) Verify formatting-value semantics and on-demand catalogs/search, including mixed or
@@ -164,7 +133,6 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
 
 ### 3. DOCX loading, editing and saving
 
-- [x] (Implemented: `openUrl()` and `fetchDocxBytes()`, only on an explicit call.) Optional bounded URL loading with the same external-resource and cancellation rules.
 - [ ] (Partial: styles, links, lists, narrow image tools and table formatting such as header row, shading, borders and width are implemented and tested; bookmarks, broad images and broad tables are not.) Support and qualify common paragraph/run styles, hyperlinks/bookmarks, numbered lists, and
   embedded images for rendering and editing, along with broader table behavior. Paragraph style,
   alignment/list, font, color and link actions plus bounded find/replace-one have focused browser
@@ -173,8 +141,10 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
   contextual dialogs, keyboard-accessible Previous/Next image navigation, original selection
   intent, and unchanged-request no-ops. Hidden content, enabled locks, transforms, other stories and ambiguous structures are refused; neither
   snapshot context nor enabled availability proves eligibility. Broad image rendering/editing,
-  native image handles/insertion/paste, broad table rendering, and external round-trip
-  qualification remain open. See the [exact image action scope](../../packages/lyra-docs/README.md#selected-existing-image-actions).
+  native image handles and paste, broad table rendering, and external round-trip
+  qualification remain open. One local PNG, JPEG or single-frame GIF can be inserted or replaced through a
+  bounded picker; insertion into broader imported documents, floating images, clipboard/drop and remote
+  sources remain open. See the [exact image action scope](../../packages/lyra-docs/README.md#selected-existing-image-actions).
 - [ ] (Partial: `inspectDocument()` reports counts per capability with preserve/render/edit marked unverified; no matrix.) Establish a preservation/rendering/editing capability matrix for relationships, media,
   extensions and unknown OOXML parts. Selected opaque parts survive the current synthetic edit,
   save and reopen fixture; this does not prove general part preservation or usability.
@@ -202,9 +172,12 @@ Exit: corpus-backed fidelity results and bounded layout work, including large-do
 
 - [ ] (Partial: `outline()`, `inspectDocument()` and revision-scoped identifiers with `expectedRevision` guards exist, with bounded `readFragment()` reads and `selectionBlock()`.) Expose compact outlines, selected ranges and requested document fragments with stable
   addresses and revisions; avoid requiring complete document XML or engine snapshots in prompts.
-- [ ] (Partial: `applyEdits()` runs atomic formatting batches and block moves with one undo; prose insert/replace steps and a preview do not exist.) Add typed, bounded edit batches with validation, revision/conflict checks, preview and grouped
-  undo. Report unsupported or partial operations explicitly and avoid duplicate application on retry.
-- [ ] (Not implemented.) Compose existing evidence, citation, comparison and approval controls for proposed edits.
+- [ ] (Partial: `applyEdits()` runs atomic formatting batches and block moves with one undo, and `previewEdits()` returns the
+  changes without applying them; prose insert/replace steps do not exist.) Add typed, bounded prose edits with validation
+  and revision/conflict checks. Report unsupported or partial operations explicitly and avoid duplicate
+  application on retry.
+- [ ] (Partial: previews feed `lr-change-review` and `lr-confirm-bar`; evidence and citation controls are not connected.)
+  Compose existing evidence and citation controls for proposed edits.
   Keep model calls, credentials, business policy and approval authority in the host application.
 - [ ] (Not implemented.) Measure task-context tokens and operation payloads for representative agent workflows;
   publish granular references, examples and error contracts without exposing private engine types.
@@ -252,20 +225,3 @@ Exit: documented convergence/recovery guarantees and limits; collaboration remai
 Exit: each released increment satisfies the library's
 [release gates](../agents/ci-and-gates.md#release-integrity). Unfinished capabilities stay explicitly
 planned; completing one phase does not imply completion of the entire editor program.
-
-### Bounded local image insertion
-
-The experimental companion includes a separate local image picker and
-`canInsertImage()` / `insertImage()` facade. One PNG, JPEG (its APP1 camera metadata is
-removed) or single-frame GIF can be inserted at its original caret in a body paragraph or a
-plain table cell after bounded package validation; documents outside the finite profile refuse
-unchanged. Width and height use explicit point dimensions, with optional bounded
-title and description. The picker retains the original intent across reading and
-draft editing, discards canceled or stale reads, and closes on dispatch while
-insertion activity gates other operations. `canReplaceImage()` / `replaceImage()` swap the raster of
-a selected eligible picture and keep its size, title and description. Broader imported-document
-insertion, floating images, clipboard/drop and remote sources remain open.
-
-Native keyboard, narrow RTL, zoomed dialog accessibility, cancellation and
-round-trip qualification accompany this increment; those checks do not establish
-full document, assistive-technology or native input-method compatibility.

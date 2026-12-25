@@ -230,7 +230,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     expect(el.shadowRoot!.activeElement === null).to.equal(true);
   });
 
-  it('toggles accessible data table via the header button and syncs show-table attribute', async () => {
+  it('toggles accessible data table via the header button and syncs with-data-table attribute', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
       <lr-waterfall-chart label="Toggle table" .steps=${STEPS}></lr-waterfall-chart>
     `);
@@ -246,8 +246,8 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     toggle.click();
     await el.updateComplete;
 
-    expect(el.showTable).to.equal(true);
-    expect(el.hasAttribute('show-table')).to.equal(true);
+    expect(el.withDataTable).to.equal(true);
+    expect(el.hasAttribute('with-data-table')).to.equal(true);
     expect(toggle.getAttribute('aria-expanded')).to.equal('true');
     expect(tableWrap.classList.contains('sr-only')).to.equal(false);
 
@@ -261,8 +261,8 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
 
     toggle.click();
     await el.updateComplete;
-    expect(el.showTable).to.equal(false);
-    expect(el.hasAttribute('show-table')).to.equal(false);
+    expect(el.withDataTable).to.equal(false);
+    expect(el.hasAttribute('with-data-table')).to.equal(false);
     expect(tableWrap.classList.contains('sr-only')).to.equal(true);
   });
 
@@ -271,7 +271,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
       <div style="inline-size: 320px; max-inline-size: 320px;">
         <lr-waterfall-chart
           label="320px layout test"
-          show-table
+          with-data-table
           .steps=${[
             { id: 'a', label: 'UnbreakableSuperLongEnterpriseCategoryNameOne', value: 1200, kind: 'total' },
             { id: 'b', label: 'UnbreakableSuperLongEnterpriseCategoryNameTwo', value: -450 },
@@ -309,7 +309,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
 
   it('activates full-contrast pattern overlays and system-color fills under forced-colors: active', async () => {
     const el = await fixture<LyraWaterfallChart>(html`
-      <lr-waterfall-chart show-table selected-id="growth" .steps=${STEPS}></lr-waterfall-chart>
+      <lr-waterfall-chart with-data-table selected-id="growth" .steps=${STEPS}></lr-waterfall-chart>
     `);
     const patternRect = el.shadowRoot!.querySelector<SVGRectElement>('.bar-pattern')!;
     const totalFill = el.shadowRoot!.querySelector<SVGRectElement>('.bar-fill-total')!;

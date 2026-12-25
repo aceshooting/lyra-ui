@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
@@ -64,7 +65,12 @@ export type LyraBarListValueFormatter = (value: number) => string;
 
 export interface LyraBarListEventMap {
   'lr-row-activate': CustomEvent<{ key: string }>;
-  'lr-selection-change': CustomEvent<{ selected: string }>;
+  'lr-selection-change': CustomEvent<{
+    /** The selected key, or an empty string after the selection was cleared. */
+    selectedKey: string;
+    /** @deprecated Use `selectedKey`. */
+    selected: string;
+  }>;
 }
 
 const SORT_VALUES: readonly LyraBarListSort[] = ['descending', 'ascending', 'none'];
@@ -170,7 +176,7 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @slot label-<key> - Rich label for the row with that unique key; falls back to the row label and names the toggle.
  * @slot secondary-<key> - Rich secondary content for the row with that unique key; falls back to secondary text.
  * @event lr-row-activate - A user activated a keyed row. Detail contains its key.
- * @event lr-selection-change - The resulting selected key changed through user activation. An empty key clears selection.
+ * @event lr-selection-change - The selected key changed through user activation (`detail: { selectedKey }`). An empty key clears selection.
  * @csspart toggle - The row's native toggle button when selection is enabled.
  * @csspart link - The row's stretched anchor when the item provides a safe `href` (and does not render a `toggle`).
  * @csspart secondary - The secondary line, independent of the row button.
@@ -205,6 +211,11 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
 
   static override styles = [LyraElement.styles, styles, srOnly];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    selected: 'selectedKey',
+  };
 
   /** The rows to rank. Assigned arrays are detached; assign a new array to publish a change. */
   @property({ attribute: false }) items: readonly LyraBarListItem[] = [];
@@ -244,6 +255,9 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   hintMode: LyraBarListHintMode = 'disclosure';
 
   /** Selected key, or an empty string for no selection. Programmatic writes emit no event. */
+  @property({ reflect: true, attribute: 'selected-key', converter: declaredDefaultConverter('') }) selectedKey = '';
+
+  /** Selected key. @deprecated Use `selected-key` (`selectedKey`). */
   @property({ reflect: true, converter: declaredDefaultConverter('') }) selected = '';
 
   /** Optional display formatter for row values. Host-only (no attribute); unset uses the locale's
@@ -269,10 +283,9 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   }
 
   private activateRow(key: string): void {
-    const selected = this.selected === key ? '' : key;
-    this.selected = selected;
+    this.selectedKey = this.selectedKey === key ? '' : key;
     this.emit('lr-row-activate', { key });
-    this.emit('lr-selection-change', { selected: this.selected });
+    this.emit('lr-selection-change', { selectedKey: this.selectedKey, selected: this.selectedKey });
   }
 
   private hints?: BarListHints;
@@ -371,7 +384,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
       <span part="value" id=${id + '-value'}>${value}</span>
       ${this.selectable && row.key
         ? html`<button part="toggle" type="button"
-            aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selected === row.key)}
+            aria-labelledby=${id + '-label ' + id + '-value'} aria-pressed=${String(this.selectedKey === row.key)}
             @click=${() => this.activateRow(row.key)}></button>`
         : row.href
           ? html`<a part="link" href=${row.href} target=${row.target ?? nothing} rel=${row.rel ?? nothing}

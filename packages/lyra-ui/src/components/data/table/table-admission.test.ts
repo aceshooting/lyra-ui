@@ -12,7 +12,7 @@ it('raises row and controlled-key admission together within a hard bound', async
   el.selectedRowKeys = new Set(el.rows);
   await el.updateComplete;
   expect(el.rows.length).to.equal(10_001);
-  expect(el.selectedRowKeys.size).to.equal(10_001);
+  expect(el.selectedRowKeys.length).to.equal(10_001);
   expect(el.rowsTruncated).to.equal(false);
   el.maxRows = 1_000_000;
   expect(el.maxRows).to.equal(100_000);
@@ -64,10 +64,10 @@ it('allows the prior controlled selection to be rebound after an internal toggle
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('tbody tr')!.click();
   await el.updateComplete;
-  expect(el.selectedRowKeys.size).to.equal(1);
+  expect(el.selectedRowKeys.length).to.equal(1);
   el.selectedRowKeys = controlled;
   await el.updateComplete;
-  expect(el.selectedRowKeys.size).to.equal(0);
+  expect(el.selectedRowKeys.length).to.equal(0);
 });
 
 it('keeps admission loss disclosed when the original weak source is no longer available', async () => {

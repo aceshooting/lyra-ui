@@ -72,18 +72,18 @@ describe('lr-stack-trace', () => {
       'Copy',
     );
   });
-  it('defaults to expandInternal=false and withoutCopyButton=false', async () => {
+  it('defaults to expandInternal=false and withoutCopy=false', async () => {
     const el = (await fixture(html`<lr-stack-trace></lr-stack-trace>`)) as LyraStackTrace;
     expect(el.expandInternal).to.be.false;
-    expect(el.withoutCopyButton).to.be.false;
+    expect(el.withoutCopy).to.be.false;
   });
 
-  it('sets expandInternal/withoutCopyButton from plain HTML attributes (not just a property binding)', async () => {
+  it('sets expandInternal/withoutCopy from plain HTML attributes (not just a property binding)', async () => {
     const el = (await fixture(
-      html`<lr-stack-trace expand-internal without-copy-button></lr-stack-trace>`,
+      html`<lr-stack-trace expand-internal without-copy></lr-stack-trace>`,
     )) as LyraStackTrace;
     expect(el.expandInternal).to.be.true;
-    expect(el.withoutCopyButton).to.be.true;
+    expect(el.withoutCopy).to.be.true;
   });
 
   it('renders the message and one frame button per parsed frame when internal frames are expanded', async () => {
@@ -320,14 +320,13 @@ describe('lr-stack-trace', () => {
     try {
       const el = (await fixture(html`<lr-stack-trace .trace=${trace}></lr-stack-trace>`)) as LyraStackTrace;
       const button = el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement;
-      const genericError = oneEvent(el, 'lr-error');
+      let genericErrors = 0;
+      el.addEventListener('lr-error', () => { genericErrors += 1; });
       const detailedError = oneEvent(el, 'lr-copy-error');
       button.click();
-      const [, detailedEvent] = await Promise.all([genericError, detailedError]) as [
-        CustomEvent<null>,
-        CustomEvent<{ ok: false; text: string; reason: string; error: unknown }>,
-      ];
+      const detailedEvent = await detailedError as CustomEvent<{ ok: false; text: string; reason: string; error: unknown }>;
       await el.updateComplete;
+      expect(genericErrors).to.equal(0);
       expect(detailedEvent.detail).to.deep.equal({ ok: false, text: trace, reason: 'failed', error: failure });
       expect(button.textContent!.trim()).to.equal('Copy failed');
     } finally {
@@ -825,7 +824,7 @@ describe('capped scroll region', () => {
   it('makes a capped raw trace with no copy button keyboard-scrollable only while it overflows', async () => {
     const raw = Array.from({ length: 40 }, (_, i) => `unparseable line ${i}`).join('\n');
     const el = await fixture<LyraStackTrace>(
-      html`<lr-stack-trace max-height="4rem" without-copy-button .trace=${raw}></lr-stack-trace>`,
+      html`<lr-stack-trace max-height="4rem" without-copy .trace=${raw}></lr-stack-trace>`,
     );
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
     await waitUntil(() => base.getAttribute('tabindex') === '0', 'overflowing trace takes a tab stop');

@@ -81,6 +81,49 @@ function clampReducedMotion(
   return { ...options, duration: 0, delay: 0, endDelay: 0, iterations: 1 };
 }
 
+/** One surface of a transition started by {@linkcode animateRegisteredTogether}. */
+export interface RegisteredAnimationRequest {
+  target: HTMLElement;
+  animationName: string;
+  spec: RegisteredAnimationSpec;
+}
+
+/** Reads everything one animation needs and returns the step that starts it. */
+function prepareRegistered(
+  registryHost: Element,
+  { target, animationName, spec }: RegisteredAnimationRequest,
+  direction: 'ltr' | 'rtl',
+): () => Animation | undefined {
+  const fallback = fallbackAnimation(target, spec);
+  const resolved = getAnimation(registryHost, animationName, {
+    dir: direction,
+    fallback,
+  });
+  if (resolved.keyframes.length === 0) return () => undefined;
+  const resolvedKeyframes = resolved.keyframes.map((keyframe) => ({ ...keyframe }));
+  const options = clampReducedMotion(target, {
+    ...resolved.options,
+    id: resolved.options.id ?? animationName,
+  });
+  return () => {
+    try {
+      return target.animate(resolvedKeyframes, options);
+    } catch {
+      const keyframes = direction === 'rtl' && fallback.rtlKeyframes
+        ? fallback.rtlKeyframes
+        : fallback.keyframes;
+      try {
+        return target.animate(
+          keyframes.map((keyframe) => ({ ...keyframe })),
+          clampReducedMotion(target, fallback.options ?? {}),
+        );
+      } catch {
+        return undefined;
+      }
+    }
+  };
+}
+
 /**
  * Starts one registry-resolved animation with a component-owned, token-derived fallback.
  * A `null` override returns no native `Animation`, so callers can complete their normal lifecycle
@@ -94,30 +137,20 @@ export function animateRegistered(
   direction: 'ltr' | 'rtl',
   spec: RegisteredAnimationSpec,
 ): Animation | undefined {
-  const fallback = fallbackAnimation(target, spec);
-  const resolved = getAnimation(registryHost, animationName, {
-    dir: direction,
-    fallback,
-  });
-  if (resolved.keyframes.length === 0) return undefined;
-  const resolvedKeyframes = resolved.keyframes.map((keyframe) => ({ ...keyframe }));
-  const options = clampReducedMotion(target, {
-    ...resolved.options,
-    id: resolved.options.id ?? animationName,
-  });
-  try {
-    return target.animate(resolvedKeyframes, options);
-  } catch {
-    const keyframes = direction === 'rtl' && fallback.rtlKeyframes
-      ? fallback.rtlKeyframes
-      : fallback.keyframes;
-    try {
-      return target.animate(
-        keyframes.map((keyframe) => ({ ...keyframe })),
-        clampReducedMotion(target, fallback.options ?? {}),
-      );
-    } catch {
-      return undefined;
-    }
-  }
+  return prepareRegistered(registryHost, { target, animationName, spec }, direction)();
+}
+
+/**
+ * Starts the animations of several surfaces that move together, such as a panel and its backdrop.
+ * All timing is read before the first one starts: an animation changes its target's style, so
+ * reading the next surface's tokens after it would force another style recalculation.
+ */
+export function animateRegisteredTogether(
+  registryHost: Element,
+  direction: 'ltr' | 'rtl',
+  requests: readonly RegisteredAnimationRequest[],
+): Animation[] {
+  return requests
+    .map((request) => prepareRegistered(registryHost, request, direction))
+    .flatMap((start) => start() ?? []);
 }

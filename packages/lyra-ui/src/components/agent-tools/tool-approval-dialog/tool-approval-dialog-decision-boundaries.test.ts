@@ -147,7 +147,7 @@ describe('tool approval decision boundaries', () => {
     element.args = undefined;
     element.autocomplete = '';
     element.autocapitalize = '';
-    element.autoCorrect = '';
+    element.autocorrect = null;
     element.show();
     await element.updateComplete;
     control(element, 'edit').click();

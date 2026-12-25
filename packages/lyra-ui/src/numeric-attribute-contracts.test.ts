@@ -1,4 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { expectDeprecatedUsage } from '../test/expected-deprecations.js';
 import './all.js';
 import './components/media/flag/flag-peer.js';
 import { LyraElement } from './internal/lyra-element.js';
@@ -48,6 +49,8 @@ describe('numeric attributes recover from non-finite input', () => {
     for (const [property, declaration] of constructor.elementProperties) {
       if (typeof property !== 'string' || !isNumericAttributeDeclaration(declaration)) continue;
       const attribute = typeof declaration.attribute === 'string' ? declaration.attribute : property.toLowerCase();
+      // Every public property is exercised, the deprecated ones included, so their warning is expected here.
+      expectDeprecatedUsage(name, 'property', property);
       numericProperties.push({ name, property, attribute });
     }
   }

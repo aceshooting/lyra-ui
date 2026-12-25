@@ -3,7 +3,7 @@ import { expect } from '@open-wc/testing';
 import type { LyraBarList } from '../../src/components/lr-bar-list.js';
 
 it('serves selected rows, marker geometry, secondary text and hints, then hydrates selection', async () => {
-  const template = html`<lr-bar-list selectable selected="alpha" .items=${[
+  const template = html`<lr-bar-list selectable selected-key="alpha" .items=${[
     { key: 'alpha', label: 'Alpha', value: 10, color: '#247', markerValue: 2, secondary: 'Two provisional', hint: 'Reviewed monthly' },
   ]}></lr-bar-list>`;
   const served = await ssrStaticDocument(template);
@@ -15,7 +15,7 @@ it('serves selected rows, marker geometry, secondary text and hints, then hydrat
   const list = await ssrFixture<LyraBarList>(template);
   list.shadowRoot!.querySelector('button')!.click();
   await list.updateComplete;
-  expect(list.selected).to.equal('');
+  expect(list.selectedKey).to.equal('');
   expect(list.shadowRoot!.querySelector('button')?.getAttribute('aria-pressed')).to.equal('false');
 });
 
@@ -31,7 +31,7 @@ it('serves a keyed label and tooltip hint and preserves independent controls aft
   const label = list.querySelector('button')!;
   expect(label.assignedSlot?.name).to.equal('label-alpha');
   label.click();
-  expect(list.selected).to.equal('');
+  expect(list.selectedKey).to.equal('');
   list.shadowRoot!.querySelector('button')!.click();
-  expect(list.selected).to.equal('alpha');
+  expect(list.selectedKey).to.equal('alpha');
 });

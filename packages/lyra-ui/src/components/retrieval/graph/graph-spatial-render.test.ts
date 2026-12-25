@@ -1,6 +1,8 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { LyraGraph } from '../../lr-graph.js';
+import '../../../translations/de/retrieval.js';
+import '../../../translations/de/shared.js';
 
 interface ColorFootprint {
   readonly pixels: number;
@@ -191,5 +193,109 @@ describe('3D graph canvas rendering', () => {
     const canvasBounds = canvas.getBoundingClientRect();
     expect(point.x).to.be.closeTo(canvasBounds.left - hostBounds.left + canvas.clientWidth / 2, 1);
     expect(point.y).to.be.closeTo(canvasBounds.top - hostBounds.top + canvas.clientHeight / 2, 1);
+  });
+});
+
+describe('3D graph in a small host', () => {
+  const redNode = [{ id: 'a', position: { x: 0, y: 0, z: 0 }, color: '#ff0000' }];
+  const frontCamera = { yaw: 0, pitch: 0, distance: 300, target: { x: 0, y: 0, z: 0 } };
+  const longLabels = {
+    graphView3d: 'Three-dimensional view of every relationship',
+    graphOrbitLeft: 'Orbit the camera toward the left side of this graph',
+    graphOrbitRight: 'Orbit the camera toward the right side of this graph',
+    graphSpatialInstructions: 'Long camera instructions for this drawing surface. '.repeat(12),
+  };
+  const partOf = <T extends HTMLElement>(el: LyraGraph, name: string): T => el.shadowRoot!.querySelector<T>(`[part="${name}"]`)!;
+
+  function expectVisibleCanvas(el: LyraGraph): void {
+    // A point below the window hits nothing.
+    el.scrollIntoView({ block: 'end', behavior: 'instant' });
+    const host = el.getBoundingClientRect();
+    const canvas = partOf(el, 'spatial-canvas');
+    const box = canvas.getBoundingClientRect();
+    expect(box.width, 'the canvas spans the host').to.be.closeTo(host.width, 1);
+    expect(box.height, 'the canvas has at least half the height').to.be.at.least(host.height / 2 - 1);
+    expect(box.top, 'top edge').to.be.at.least(host.top - 0.5);
+    expect(box.bottom, 'bottom edge').to.be.at.most(host.bottom + 0.5);
+    expect(box.top, 'below the toolbar').to.be.at.least(partOf(el, 'spatial-toolbar').getBoundingClientRect().bottom - 0.5);
+    for (const y of [box.top + 2, box.top + box.height / 2, box.bottom - 2]) {
+      const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, y);
+      expect(hit?.getAttribute('part'), 'nothing covers the canvas').to.equal('spatial-canvas');
+    }
+  }
+
+  const cases = [
+    { name: 'default labels', dir: 'ltr', lang: 'en', strings: {} },
+    { name: 'long labels', dir: 'ltr', lang: 'en', strings: longLabels },
+    { name: 'a German locale', dir: 'ltr', lang: 'de', strings: {} },
+    { name: 'RTL', dir: 'rtl', lang: 'en', strings: {} },
+    { name: 'RTL with long labels', dir: 'rtl', lang: 'en', strings: longLabels },
+  ] as const;
+  for (const { name, dir, lang, strings } of cases) {
+    it(`keeps the canvas visible and every control reachable at 320 by 240 px with ${name}`, async () => {
+      const wrapper = await fixture<HTMLDivElement>(html`<div dir=${dir} lang=${lang}><lr-graph view="3d" node-labels="none"
+        style="inline-size:320px;block-size:240px" .nodes=${redNode} .camera=${frontCamera} .strings=${strings}></lr-graph></div>`);
+      const el = wrapper.querySelector('lr-graph')!;
+      await waitUntil(() => partOf(el, 'spatial-canvas') !== null, 'the 3D surface renders');
+      await el.updateComplete;
+      expectVisibleCanvas(el);
+      await waitUntil(() => colorFootprint(partOf<HTMLCanvasElement>(el, 'spatial-canvas'), 'red').pixels > 0, 'the node is painted');
+
+      const toolbar = partOf(el, 'spatial-toolbar');
+      const controls = [...toolbar.querySelectorAll<HTMLButtonElement>('[part="spatial-control"]')];
+      expect(controls.length).to.equal(9);
+      for (const control of controls) {
+        await focusByKeyboard(control);
+        control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const action = control.dataset['spatialAction'];
+        const box = control.getBoundingClientRect(), port = toolbar.getBoundingClientRect();
+        const minimum = parseFloat(getComputedStyle(control).minBlockSize);
+        expect(minimum, `${action} has a minimum target`).to.be.greaterThan(0);
+        expect(Math.min(box.width, box.height), `${action} target size`).to.be.at.least(minimum - 0.5);
+        expect(box.left, `${action} left edge`).to.be.at.least(port.left - 0.5);
+        expect(box.right, `${action} right edge`).to.be.at.most(port.right + 0.5);
+        expect(Math.min(box.bottom, port.bottom) - Math.max(box.top, port.top), `${action} visible height`).to.be.at.least(minimum - 0.5);
+        const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, (Math.max(box.top, port.top) + Math.min(box.bottom, port.bottom)) / 2);
+        expect(hit === control, `${action} receives the pointer`).to.equal(true);
+      }
+      expectVisibleCanvas(el);
+      await expect(el).to.be.accessible();
+    });
+  }
+
+  it('keeps the instructions scrollable by keyboard only while they overflow', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="3d" style="inline-size:320px;block-size:240px"
+      .nodes=${redNode} .strings=${longLabels}></lr-graph>`);
+    await waitUntil(() => partOf(el, 'spatial-instructions') !== null, 'the instructions render');
+    const notes = partOf(el, 'spatial-instructions').parentElement!;
+    await waitUntil(() => notes.getAttribute('tabindex') === '0', 'the overflowing text is a scroll stop');
+    expect(notes.clientHeight).to.be.greaterThan(0);
+    expect(notes.scrollHeight).to.be.greaterThan(notes.clientHeight);
+    expect(partOf(el, 'spatial-canvas').getAttribute('aria-describedby')).to.equal(partOf(el, 'spatial-instructions').id);
+    el.style.inlineSize = '640px';
+    el.style.blockSize = '1200px';
+    await waitUntil(() => !notes.hasAttribute('tabindex'), 'the text fits again');
+    el.remove();
+    expect(notes.hasAttribute('tabindex')).to.equal(false);
+  });
+
+  it('keeps the drawing visible with several notices, at the default height and in a shrink-to-fit parent', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display:grid;place-items:center;inline-size:640px">
+      <lr-graph view="3d" glow .nodes=${redNode} .nodeRenderer=${() => null} .strings=${longLabels}></lr-graph></div>`);
+    const el = wrapper.querySelector('lr-graph')!;
+    await waitUntil(() => partOf(el, 'glow-notice') !== null && partOf(el, 'spatial-canvas') !== null, 'the notices render');
+    expect(el.getBoundingClientRect().width).to.be.greaterThan(200);
+    expectVisibleCanvas(el);
+    el.style.inlineSize = '320px';
+    el.style.blockSize = '240px';
+    await waitUntil(() => el.getBoundingClientRect().height < 241);
+    expectVisibleCanvas(el);
+  });
+
+  it('leaves the list view to size its own toolbar and rows', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="list" style="inline-size:320px;block-size:240px" .nodes=${redNode}></lr-graph>`);
+    await waitUntil(() => partOf(el, 'spatial-list') !== null, 'the list renders');
+    expect(getComputedStyle(partOf(el, 'base')).containerType).to.equal('normal');
+    expect(partOf(el, 'spatial-list').getBoundingClientRect().height).to.be.greaterThan(0);
   });
 });

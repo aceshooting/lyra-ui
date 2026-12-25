@@ -14,7 +14,7 @@ export interface ChartPluginCapability {
   [key: string]: unknown;
 }
 
-export type ZoomPlugin = ChartPluginCapability;
+type ZoomPlugin = ChartPluginCapability;
 export type DataLabelsPlugin = ChartPluginCapability;
 export type AnnotationPlugin = ChartPluginCapability;
 
@@ -170,38 +170,4 @@ export function loadChartJsWithAnnotationResult(
   importAnnotation?: () => Promise<unknown>,
 ): Promise<ChartFeatureLoadResult<AnnotationPlugin>> {
   return annotation.cached(importAnnotation);
-}
-
-function projectCachedFeature<Result>(
-  load: (importer?: ImportPeer) => Promise<ChartFeatureLoadResult<ChartPluginCapability>>,
-  project: (result: ChartFeatureLoadResult<ChartPluginCapability>) => Result,
-): (importer?: ImportPeer) => Promise<Result> {
-  let projection: { source: Promise<ChartFeatureLoadResult<ChartPluginCapability>>; value: Promise<Result> } | undefined;
-  return (importer) => {
-    const source = load(importer);
-    if (projection?.source !== source) projection = { source, value: source.then(project) };
-    return projection.value;
-  };
-}
-
-const chartWithZoom = /* @__PURE__ */ projectCachedFeature(loadChartJsWithZoomResult, (result) =>
-  result.kind === 'core-unavailable' ? null : result.mod,
-);
-const chartWithDataLabels = /* @__PURE__ */ projectCachedFeature(loadChartJsWithDataLabelsResult, (result) =>
-  result.kind === 'core-unavailable' ? null : {
-    mod: result.mod,
-    plugin: result.kind === 'available' ? result.plugin : undefined,
-  },
-);
-
-/** Returns the usable core module even when the optional zoom plugin is unavailable. */
-export function loadChartJsWithZoom(importZoom?: () => Promise<unknown>): Promise<ChartJsModule | null> {
-  return chartWithZoom(importZoom);
-}
-
-/** Returns the per-chart data-labels plugin alongside the core module when available. */
-export function loadChartJsWithDataLabels(
-  importDataLabels?: () => Promise<unknown>,
-): Promise<{ mod: ChartJsModule; plugin: DataLabelsPlugin | undefined } | null> {
-  return chartWithDataLabels(importDataLabels);
 }

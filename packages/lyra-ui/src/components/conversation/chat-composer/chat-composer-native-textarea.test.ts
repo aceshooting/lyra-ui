@@ -262,7 +262,7 @@ describe("native textarea surface", () => {
     expect(textareaOf(el).hasAttribute("autocorrect")).to.be.false;
   });
 
-  it("forwards readOnly/minLength/maxLength and mirrors intrinsic length validity", async () => {
+  it("forwards readonly/minlength/maxlength and mirrors intrinsic length validity", async () => {
     const el = (await fixture(html`
       <lr-chat-composer
         value="four"
@@ -272,14 +272,14 @@ describe("native textarea surface", () => {
       ></lr-chat-composer>
     `)) as LyraChatComposer;
     const textarea = textareaOf(el);
-    expect(el.readOnly).to.be.true;
+    expect(el.readonly).to.be.true;
     expect(textarea.readOnly).to.be.true;
     expect(textarea.minLength).to.equal(5);
     expect(textarea.maxLength).to.equal(8);
     expect(el.checkValidity(), "read-only bars intrinsic validation").to.be
       .true;
 
-    el.readOnly = false;
+    el.readonly = false;
     await el.updateComplete;
     expect(el.checkValidity()).to.be.false;
     expect(el.validity.tooShort).to.be.true;
@@ -288,21 +288,21 @@ describe("native textarea surface", () => {
     await el.updateComplete;
     expect(el.validity.tooLong).to.be.true;
 
-    el.minLength = undefined;
-    el.maxLength = undefined;
+    el.minlength = undefined;
+    el.maxlength = undefined;
     await el.updateComplete;
     expect(textarea.hasAttribute("minlength")).to.be.false;
     expect(textarea.hasAttribute("maxlength")).to.be.false;
     expect(el.checkValidity()).to.be.true;
 
-    el.minLength = Number.NaN;
-    el.maxLength = Number.POSITIVE_INFINITY;
+    el.minlength = Number.NaN;
+    el.maxlength = Number.POSITIVE_INFINITY;
     await el.updateComplete;
     expect(textarea.hasAttribute("minlength")).to.be.false;
     expect(textarea.hasAttribute("maxlength")).to.be.false;
 
-    el.minLength = -1;
-    el.maxLength = 7.9;
+    el.minlength = -1;
+    el.maxlength = 7.9;
     await el.updateComplete;
     expect(textarea.hasAttribute("minlength")).to.be.false;
     expect(textarea.maxLength).to.equal(7);
@@ -320,7 +320,7 @@ describe("native textarea surface", () => {
     el.addEventListener(
       "input",
       () => {
-        el.readOnly = true;
+        el.readonly = true;
       },
       { capture: true }
     );

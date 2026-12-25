@@ -66,7 +66,7 @@ lines) or both side-by-side panes, resolving whether any found the target. `sear
 `search()` resolves `0`.
 
 **Events:** `lr-copy` fires only after clipboard fulfillment (`detail: { ok: true, text }`). A
-clipboard failure bubbles `lr-error` plus `lr-copy-error`
+clipboard failure bubbles `lr-copy-error`
 (`detail: { ok: false, text, reason, error }`) unchanged from `lr-diff-view`. Also emits
 `lr-download` (`detail: { src, filename }`), `lr-highlight-activate` (`detail: { highlightId }`), and
 `lr-render-error` (`detail: { error }`). In diff mode, `lr-search-change` and `lr-anchor-result`

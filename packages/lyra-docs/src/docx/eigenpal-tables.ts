@@ -2,7 +2,7 @@ import type { DocxEditorInstance, EditorCommand } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode } from '@docx-editor.dev/core/store';
 import type { DocxCommandAvailability, DocxResult, DocxTableAction, DocxTableContext } from './types.js';
 import { DOCX_LIMITS } from './commands.js';
-import { OOXML_TREE_LIMITS, WORD_NS as WORD } from './ooxml.js';
+import { OOXML_TREE_LIMITS, WORD_NS as WORD } from '../shared/ooxml.js';
 import { qualifyTableFormatting } from './eigenpal-table-formatting.js';
 import type { TableFormatting } from './eigenpal-table-formatting.js';
 

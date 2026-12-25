@@ -7,7 +7,7 @@ import {
   imageResizeUnchanged,
 } from './image-tools.js';
 import { inspectDocxImageForInsertion } from './image-bytes.js';
-import { isArrayBuffer } from './realm-brands.js';
+import { isArrayBuffer } from '../shared/realm-brands.js';
 import type { DocxRefusalCode, DocxRevision, DocxSession, DocxSnapshot, DocxImageAction, DocxImageDirection } from './types.js';
 import { type EditorTools, type CommandIntent, toolState, settleCommand, isToolActivationKey, refused } from './editor-tools.js';
 import { type EditorImageInsertion, maxImageBytes } from './editor-image-insertion.js';

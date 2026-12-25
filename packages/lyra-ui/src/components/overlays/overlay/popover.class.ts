@@ -6,6 +6,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { property, query, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -457,9 +458,19 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   protected set openedByInteraction(value: boolean) {
     this.interactions.openedByInteraction = value;
   }
-  @state() private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'bottom';
+  /** Only the arrow shows the side, so only an arrow renders when it changes. */
+  private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
   private _resolvedPlacement: Placement | null = null;
-  @state() private anchorPositioned = false;
+  private _anchorPositioned = false;
+  /** Applied to the popup directly: placing it needs no render of the host. */
+  private get anchorPositioned(): boolean { return this._anchorPositioned; }
+  private set anchorPositioned(next: boolean) {
+    if (this._anchorPositioned === next) return;
+    this._anchorPositioned = next;
+    const popup = this.renderRoot?.querySelector('[part~="popup"]');
+    popup?.toggleAttribute('inert', this.popupHidden || !this.open || !next);
+    popup?.toggleAttribute('data-hidden', !this.open || !next);
+  }
   @state() private popupHidden = true;
   private disconnecting = false;
   private reconnectedWhileDisconnecting = false;
@@ -1031,7 +1042,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
           sizeProperty: '--arrow-size',
           fallbackSizeProperty: '--lr-overlay-arrow-size',
         });
-        if (side !== this.resolvedSide) this.resolvedSide = side;
+        const previousSide = this.resolvedSide;
+        this.resolvedSide = side;
+        if (this.rendersArrow && side !== previousSide) this.requestUpdate('resolvedSide', previousSide);
         void this.updateComplete.then(() => {
           if (
             generation !== this.positioningGeneration ||
@@ -1217,8 +1230,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         : nothing}<div id=${this.popupId} part=${this.popupPartNames} role=${popupRole ?? nothing}
         aria-label=${popupRole ? this.effectivePopupLabel : nothing}
         ?hidden=${this.popupHidden}
-        ?inert=${this.popupHidden || !this.open || !this.anchorPositioned}
-        ?data-hidden=${!this.open || !this.anchorPositioned} ?data-has-arrow=${this.rendersArrow}
+        ?inert=${live(this.popupHidden || !this.open || !this.anchorPositioned)}
+        ?data-hidden=${live(!this.open || !this.anchorPositioned)} ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.interactions.onPopupPointerEnter} @mouseleave=${this.interactions.onPopupPointerLeave}
         ?data-closable=${this.closable} @click=${this.interactions.onPopupClick}
         ><span class="glass-scroll-layer" aria-hidden="true"></span

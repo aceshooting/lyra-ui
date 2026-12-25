@@ -119,7 +119,7 @@ const ACTIVE_FILTERS_DISPLAY = literalSetConverter<LyraFilterBarActiveFiltersDis
 const CONTAINED_CONTROL_EVENTS = [
   ...BUILDER_CHILD_EVENTS.filter(type => type.startsWith('lr-')),
   'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-option-change',
-  'lr-select', 'lr-menu-item-change-request', 'lr-chip-toggle-request', 'lr-chip-change', 'lr-overflow-toggle',
+  'lr-select', 'lr-menu-item-change-request', 'lr-chip-change', 'lr-overflow-toggle',
 ];
 
 /**

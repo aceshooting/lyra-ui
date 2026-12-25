@@ -41,7 +41,8 @@ expectedOutput?: string; tags?: readonly string[]; metadata?: Record<string, unk
 - `searchable: boolean = false` (reflected) — built-in free-text search over `input`,
   `expectedOutput`, and `tags` (case-insensitive substring)
 - `autocomplete: string = ''`, `spellcheck: boolean = true`, `autocapitalize: string = ''`,
-  `autoCorrect: string = ''` (attribute `autocorrect`), `inputMode: string = ''` (attribute
+  `autocorrect: boolean = true` (`null` or no attribute leaves it to the browser and reads as `true`;
+  the string property `autoCorrect` is deprecated), `inputMode: string = ''` (attribute
   `inputmode`), and `enterKeyHint: string = ''` (attribute `enterkeyhint`) — native
   editing-assistance and virtual-keyboard hints forwarded only to the internal search input while
   `searchable`; empty string leaves the corresponding browser default in effect

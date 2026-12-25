@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-svg-viewer.js';
+import { emfExample, visioExample, wmfExample } from '../../../../test/fixtures/legacy-office-examples.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = { title: 'DocumentViewer/SvgViewer', component: 'lr-svg-viewer', tags: ['autodocs'] };
@@ -83,4 +84,17 @@ export const CappedTallSvg: Story = {
     const markup = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="1000"><rect width="200" height="1000" fill="LinkText"/><text x="24" y="36" fill="Canvas">Start</text><text x="24" y="972" fill="Canvas">End</text></svg>';
     return html`<lr-svg-viewer style="inline-size:320px" max-height="160px" src=${`data:image/svg+xml,${encodeURIComponent(markup)}`} name="Tall diagram"></lr-svg-viewer>`;
   },
+};
+
+export const WindowsMetafiles: Story = {
+  parameters: { docs: { description: { story: 'EMF and WMF files are drawn by a built-in reader that needs no peer: shapes and text become SVG, bitmaps become embedded raster images.' } } },
+  render: () => html`
+    <lr-svg-viewer style="max-inline-size:24rem" src=${emfExample()} name="shapes.emf"></lr-svg-viewer>
+    <lr-svg-viewer style="max-inline-size:24rem" src=${wmfExample()} name="shapes.wmf"></lr-svg-viewer>
+  `,
+};
+
+export const VisioDrawing: Story = {
+  parameters: { docs: { description: { story: 'Visio `.vsdx` and `.vsdm` drawings are drawn the same way, with their pages stacked in one image.' } } },
+  render: () => html`<lr-svg-viewer style="max-inline-size:32rem" src=${visioExample()} name="process.vsdx"></lr-svg-viewer>`,
 };

@@ -1020,7 +1020,7 @@ for (const [topic] of SHARED_TOPICS) {
   // states; companion-package tags are named with their package instead of inflating the total.
   const ownTags = JSON.parse(readFileSync(new URL('../custom-elements.json', import.meta.url), 'utf8')).modules
     .flatMap((mod) => mod.declarations ?? []).filter((decl) => decl.customElement && decl.tagName).length;
-  assert.match(index, new RegExp(`^${ownTags} lyra-ui custom elements plus 4 companion-package elements \\(\`lr-docx-editor\` from \`@aceshooting/lyra-docs\`, \`lr-gen-view\` from \`@aceshooting/lyra-gen\`, \`lr-gen-devtools\` from \`@aceshooting/lyra-gen\`, \`lr-live-chat\` from \`@aceshooting/lyra-live\`\\)`, 'mu'));
+  assert.match(index, new RegExp(`^${ownTags} lyra-ui custom elements plus 5 companion-package elements \\(\`lr-docx-editor\` from \`@aceshooting/lyra-docs\`, \`lr-xlsx-editor\` from \`@aceshooting/lyra-docs\`, \`lr-gen-view\` from \`@aceshooting/lyra-gen\`, \`lr-gen-devtools\` from \`@aceshooting/lyra-gen\`, \`lr-live-chat\` from \`@aceshooting/lyra-live\`\\)`, 'mu'));
   const familyCounts = [...shortIndex.matchAll(/^- \*\*[^*]+\*\* \(`components\/[a-z-]+\/`, (\d+)\)/gmu)].map((match) => Number(match[1]));
   assert.equal(familyCounts.reduce((sum, count) => sum + count, 0), ownTags, 'llms.txt family counts must add up to the lyra-ui tag count');
   assert.match(shortIndex, /`lr-docx-editor` \(`@aceshooting\/lyra-docs`\)/u);
@@ -1122,6 +1122,7 @@ assert.doesNotMatch(index, /path is NOT `components\/<tag>\/`/);
 // Companion entries list their full companion package import path, never a fake lyra-ui alias.
 for (const [tag, importPath] of [
   ['lr-docx-editor', '@aceshooting/lyra-docs/docx/editor'],
+  ['lr-xlsx-editor', '@aceshooting/lyra-docs/xlsx/editor'],
   ['lr-gen-view', '@aceshooting/lyra-gen/gen-view.js'],
   ['lr-gen-devtools', '@aceshooting/lyra-gen/devtools.js'],
   ['lr-live-chat', '@aceshooting/lyra-live/live-chat.js'],
@@ -1129,7 +1130,7 @@ for (const [tag, importPath] of [
   assert.ok(index.includes(`- \`${tag}\` · ${importPath} ·`), `index must list ${tag} with ${importPath}`);
   assert.ok(!index.includes(`- \`${tag}\` · ${tag}.js`), `index must not emit fake ${tag}.js alias`);
 }
-assert.match(index, /^## Document & file viewers — `components\/viewers\/` \(\d+ \+ 1 companion\)$/mu);
+assert.match(index, /^## Document & file viewers — `components\/viewers\/` \(\d+ \+ 2 companions\)$/mu);
 assert.match(index, /^## Agent tooling, tool calls & evaluation — `components\/agent-tools\/` \(\d+ \+ 3 companions\)$/mu);
 // No generated index summary may be corrupted by mid-tag strips, stray `--` hyphens, or `e.g.` cuts.
 for (const line of index.split('\n').filter((entry) => entry.startsWith('- `lr-'))) {

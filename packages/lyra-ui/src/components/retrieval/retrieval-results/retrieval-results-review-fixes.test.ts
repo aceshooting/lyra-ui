@@ -26,7 +26,7 @@ expectLocaleFallback('ar-u-nu-arab', [
 ]);
 
 describe('row checkbox containment', () => {
-  const CHECKBOX_EVENTS = ['lr-checkbox-toggle-request', 'input', 'change', 'lr-input', 'lr-change'];
+  const CHECKBOX_EVENTS = ['lr-change-request', 'input', 'change', 'lr-input', 'lr-change'];
 
   function trackLeaks(el: HTMLElement): { leaked: string[]; stop: () => void } {
     const leaked: string[] = [];
@@ -71,8 +71,8 @@ describe('row checkbox containment', () => {
     const onSelect = (event: Event): void => {
       selections.push([...(event as CustomEvent<SelectionDetail>).detail.selectedChunkIds]);
     };
-    first.addEventListener('lr-checkbox-toggle-request', onProposal);
-    second.addEventListener('lr-checkbox-toggle-request', onProposal);
+    first.addEventListener('lr-change-request', onProposal);
+    second.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onSelect);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -91,8 +91,8 @@ describe('row checkbox containment', () => {
     } finally {
       await resetMouse();
       stop();
-      first.removeEventListener('lr-checkbox-toggle-request', onProposal);
-      second.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      first.removeEventListener('lr-change-request', onProposal);
+      second.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onSelect);
     }
 
@@ -121,7 +121,7 @@ describe('row checkbox containment', () => {
     const onSelect = (): void => {
       selects += 1;
     };
-    checkbox.addEventListener('lr-checkbox-toggle-request', onProposal);
+    checkbox.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onSelect);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -132,7 +132,7 @@ describe('row checkbox containment', () => {
       await el.updateComplete;
     } finally {
       stop();
-      checkbox.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      checkbox.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onSelect);
     }
 

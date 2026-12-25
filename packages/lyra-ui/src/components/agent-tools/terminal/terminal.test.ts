@@ -35,24 +35,24 @@ function recordVirtualListOffsetRebuilds(list: LyraVirtualList): {
 }
 
 describe('lr-terminal', () => {
-  it('defaults to follow=true, withoutWrap=false, withoutCopyButton=false, maxScrollback=5000', async () => {
+  it('defaults to follow=true, withoutWrap=false, withoutCopy=false, maxScrollback=5000', async () => {
     const el = (await fixture(html`<lr-terminal></lr-terminal>`)) as LyraTerminal;
     expect(el.follow).to.be.true;
     expect(el.withoutWrap).to.be.false;
-    expect(el.withoutCopyButton).to.be.false;
+    expect(el.withoutCopy).to.be.false;
     expect(el.maxScrollback).to.equal(5000);
   });
 
-  it('accepts follow="false", without-wrap, and without-copy-button as plain-HTML attributes', async () => {
+  it('accepts follow="false", without-wrap, and without-copy as plain-HTML attributes', async () => {
     const el = (await fixture(
-      html`<lr-terminal follow="false" without-wrap without-copy-button></lr-terminal>`,
+      html`<lr-terminal follow="false" without-wrap without-copy></lr-terminal>`,
     )) as LyraTerminal;
     expect(el.follow).to.be.false;
     expect(el.withoutWrap).to.be.true;
-    expect(el.withoutCopyButton).to.be.true;
+    expect(el.withoutCopy).to.be.true;
     expect(el.hasAttribute('follow')).to.be.false;
     expect(el.hasAttribute('without-wrap')).to.be.true;
-    expect(el.hasAttribute('without-copy-button')).to.be.true;
+    expect(el.hasAttribute('without-copy')).to.be.true;
   });
 
   it('renders content as plain lines and getPlainText() returns the SGR-stripped text', async () => {
@@ -99,7 +99,7 @@ describe('lr-terminal', () => {
     const keyFunction = list.keyFunction;
     const renderItem = list.renderItem;
 
-    el.withoutCopyButton = true;
+    el.withoutCopy = true;
     await el.updateComplete;
     await list.updateComplete;
 
@@ -117,7 +117,7 @@ describe('lr-terminal', () => {
     const items = list.source;
     const rebuilds = recordVirtualListOffsetRebuilds(list);
     try {
-      el.withoutCopyButton = true;
+      el.withoutCopy = true;
       await el.updateComplete;
       await list.updateComplete;
       expect(rebuilds.count(), JSON.stringify(rebuilds.updates())).to.equal(0);

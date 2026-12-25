@@ -38,5 +38,34 @@
       "lr-popup"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-action-bar",
+      "kind": "property",
+      "name": "escapeClears",
+      "attribute": "escape-clears",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutEscapeClears",
+        "usage": "without-escape-clears"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "showHandle",
+      "attribute": "show-handle",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutHandle",
+        "usage": "without-handle"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    }
+  ]
 }

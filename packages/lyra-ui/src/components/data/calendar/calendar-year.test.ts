@@ -14,7 +14,7 @@ const tabStops = (calendar: LyraCalendar) =>
 it('renders every leap-year day once, supplies day callbacks and provides the shared legend', async () => {
   const leapEvent: CalendarEvent = { date: '2024-02-29', title: 'Training' };
   const calendar = await fixture<LyraCalendar>(html`
-    <lr-calendar view="year" year="2024" first-day-of-week="mon" show-week-numbers
+    <lr-calendar view="year" year="2024" first-day-of-week="mon" with-week-numbers
       .events=${[leapEvent]} .dayParts=${(_date: Date, context: { date: string }) =>
         context.date === '2024-02-29' ? ['day-training'] : []}
       .dayContent=${(_date: Date, context: { events: readonly CalendarEvent[] }) =>

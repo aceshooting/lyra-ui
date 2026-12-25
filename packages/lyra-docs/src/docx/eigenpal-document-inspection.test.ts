@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { DocxEditorInstance } from '@docx-editor.dev/core';
 import type { OoxmlElement, OoxmlNode } from '@docx-editor.dev/core/store';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
-import { WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from './ooxml.js';
+import { WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from '../shared/ooxml.js';
 
 let sequence = 0;
 function el(localName: string, children: OoxmlNode[] = [], attrs: Record<string, string> = {}, namespaceUri = W): OoxmlElement {

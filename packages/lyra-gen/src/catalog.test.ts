@@ -145,6 +145,25 @@ test('host-only properties stay out of prompts, artifacts and exported schemas a
   ]) assert.throws(() => createCatalog({ id: 'bad', version: '1', components: { metric: component } }), TypeError);
 });
 
+test('element property names stay out of prompts, artifacts and schemas and are checked', () => {
+  const base = { tag: 'lr-bar-list', properties: { label: { type: 'string' as const, maxLength: 64 }, selected: { type: 'string' as const, maxLength: 64 } } };
+  const create = (component: object) => createCatalog({ id: 'host', version: '1', components: { bars: { ...base, ...component } } });
+  const catalog = create({ elementProperties: { selected: 'selectedKey' } });
+  for (const output of [buildCatalogPrompt(catalog), JSON.stringify(exportCatalogArtifact(catalog)), JSON.stringify(exportCatalogJsonSchema(catalog))]) {
+    assert.ok(output.includes('selected'));
+    assert.ok(!output.includes('selectedKey') && !output.includes('elementProperties'));
+  }
+  const view = (props: Record<string, string>) => validateView({ version: '1' as const, surfaceId: 's', revision: 0, catalog: { id: 'host', version: '1' }, root: { id: 'r', type: 'bars', props } }, catalog);
+  assert.equal(view({ selected: 'a' }).ok, true);
+  assert.equal(view({ selectedKey: 'a' }).ok, false);
+  for (const elementProperties of [null, 'selected', ['selected'], { missing: 'selectedKey' }, { selected: 'label' }, { selected: 'selected' }, { label: 'same', selected: 'same' },
+    { selected: 'onclick' }, { selected: 'innerHTML' }, { selected: '__proto__' }, { selected: 'href' }, { selected: 'imageUrl' }, { selected: 'selected-key' }, { selected: '' }, { selected: 1 }]) {
+    assert.throws(() => create({ elementProperties }), TypeError, JSON.stringify(elementProperties));
+  }
+  assert.throws(() => create({ elementProperties: { selected: 'format' }, hostProperties: ['format'], prepareProperties: (props: Record<string, unknown>) => props }), TypeError);
+  assert.doesNotThrow(() => create({ elementProperties: { format: 'formatter' }, hostProperties: ['format'], prepareProperties: (props: Record<string, unknown>) => props }));
+});
+
 test('a host reservation takes a property out of the generated schema of the role it spreads', () => {
   const packaged = { tag: 'lr-stat', properties: { label: { type: 'string' as const, maxLength: 64 }, legendDisplay: { type: 'string' as const, enum: ['auto', 'label'] } } };
   const catalog = createCatalog({ id: 'host', version: '1', components: { metric: {

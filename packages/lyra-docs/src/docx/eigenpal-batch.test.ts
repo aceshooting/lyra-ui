@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { DocxEditorInstance, EditorCommand } from '@docx-editor.dev/core';
 import { runEigenpalBatch, type DocxBatchPlanStep } from './eigenpal-batch.js';
 import { DOCX_BATCH_LIMITS } from './document-operations.js';
-import { WORD_NS as W } from './ooxml.js';
+import { WORD_NS as W } from '../shared/ooxml.js';
 import type { DocxResult } from './types.js';
 
 let sequence = 0;

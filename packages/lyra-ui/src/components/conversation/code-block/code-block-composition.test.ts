@@ -208,7 +208,7 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
 
     it('brings the header into existence for a child appended after first render', async () => {
       const wrapper = await fixture(
-        html`<div>${unsafeTemplate(`<${tag} code="const a = 1;" without-copy-button></${tag}>`)}</div>`
+        html`<div>${unsafeTemplate(`<${tag} code="const a = 1;" without-copy></${tag}>`)}</div>`
       );
       const el = wrapper.querySelector(tag)! as Element & {
         updateComplete: Promise<unknown>;

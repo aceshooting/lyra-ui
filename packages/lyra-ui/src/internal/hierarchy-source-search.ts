@@ -190,7 +190,8 @@ export interface HierarchySourceCopySinks {
   /** Localized outcome text, announced only while the copy is still current. */
   message(ok: boolean): string;
   announce(text: string): void;
-  emit(name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: CopyOutcome): void;
+  /** Dispatches `lr-copy` for a success and `lr-copy-error` for a failure. */
+  emit(outcome: CopyOutcome): void;
 }
 
 export interface HierarchySourceCopyOptions {
@@ -220,7 +221,7 @@ export function hasHierarchySourceCopy(source: () => { readonly copy?: unknown }
 
 /**
  * Provider-backed copy for a hierarchy host: one intent at a time, owner-window clipboard writes,
- * and feedback, announcements and `lr-copy`/`lr-error`/`lr-copy-error` only while the copy is still
+ * and feedback, announcements and `lr-copy`/`lr-copy-error` only while the copy is still
  * current for the same provider, epoch, owner document and connection.
  */
 export class HierarchySourceCopyController {
@@ -260,7 +261,7 @@ export class HierarchySourceCopyController {
         const text = sinks.message(ok);
         if (accepted()) sinks.announce(text);
       },
-      emit: (name, detail) => sinks.emit(name, detail),
+      emit: (_name, detail) => { if (detail) sinks.emit(detail); },
     }, outcome, accepted);
   }
 }

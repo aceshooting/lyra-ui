@@ -483,7 +483,9 @@ it('admits a document above the default on request and enforces the absolute max
     el.setAttribute('max-events', '251');
     await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="event"]').length === 251, 'raised limit admits 251 records');
     count = 2501;
+    // A changed limit reuses the loaded file; the longer one needs its own address.
     el.setAttribute('max-events', '99999');
+    el.src = '/longer-directory';
     await waitUntil(error);
     expect(el.shadowRoot!.querySelectorAll('[part="event"]').length).to.equal(0);
   } finally { window.fetch = originalFetch; }

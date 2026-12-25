@@ -186,7 +186,7 @@ export const DeferredToolApproval: Story = {
         ${ref(workspaceRef)}
         label="Deferred tool approval"
         .tools=${[entry]}
-        @lr-tool-approval-decide-request=${decide}
+        @lr-approval-decision-request=${decide}
       ></lr-agent-workspace>
     </div>`;
   },

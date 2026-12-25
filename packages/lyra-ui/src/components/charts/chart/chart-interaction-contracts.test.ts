@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
@@ -8,6 +9,9 @@ import '../../lr-lite-chart.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+
+// `scale` is the deprecated second spelling of `scaleType`.
+expectDeprecatedUsage('lr-lite-chart', 'property', 'scale');
 
 function press(target: Element, repeat: boolean): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true, composed: true });
@@ -246,6 +250,7 @@ it('names the legend independently of the chart and data table', async () => {
 
 it('shares the scale-type spelling on lite charts and preserves the scale property', async () => {
   const el = await settledLite(html`<lr-lite-chart scale-type="logarithmic" .datasets=${[{ label: 'Sales', data: [1, 10] }]}></lr-lite-chart>`);
+  expect(el.scaleType).to.equal('logarithmic');
   expect(el.scale).to.equal('logarithmic');
   el.scale = 'sqrt';
   expect(el.scaleType).to.equal('sqrt');

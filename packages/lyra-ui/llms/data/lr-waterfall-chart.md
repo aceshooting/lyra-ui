@@ -10,7 +10,7 @@ Positive, negative, subtotal, neutral, and total bars pair semantic colors with 
 `@media (forced-colors: active)`. Every bar participates in RTL-aware roving-tabindex keyboard
 navigation, updates the live inspection readout, and mirrors into an accessible `Step` / `Delta` /
 `Running Total` table that screen readers can always inspect and sighted users can reveal via the
-`show-table` toggle.
+table toggle.
 
 `steps` is an owned collection: each assignment is detached into a frozen snapshot bounded to
 10,000 source entries; up to 200 valid steps render, with a localized `limit` notice when truncated
@@ -23,12 +23,16 @@ or when the admission bound is exceeded.
 - `orientation: LyraWaterfallOrientation = 'vertical'` (attribute `orientation`, reflected) —
   `'vertical'` (columns along the inline axis) or `'horizontal'` (rows stacked top-to-bottom).
   Invalid values normalize to `'vertical'`.
-- `showConnectors: boolean = true` (attribute `show-connectors`, reflected) — draws dashed bridge
-  connectors from each bar's ending total to the next bar. Pass `show-connectors="false"` to hide.
-- `showValues: boolean = true` (attribute `show-values`, reflected) — renders formatted value labels
-  beside each bar. Pass `show-values="false"` to hide.
-- `showTable: boolean = false` (attribute `show-table`, reflected) — toggles visual presentation of
-  the accessible `Step` / `Delta` / `Running Total` data table below the chart.
+- `withoutConnectors: boolean = false` (attribute `without-connectors`, reflected) — leaves out the
+  dashed bridge connectors from each bar's ending total to the next bar.
+- `withoutValues: boolean = false` (attribute `without-values`, reflected) — leaves out the formatted
+  value labels beside each bar.
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — toggles visual presentation of
+  the accessible `Step` / `Delta` / `Running Total` data table below the chart. The table button
+  switches it too.
+- `showConnectors: boolean = true` (attribute `show-connectors`), `showValues: boolean = true` (attribute
+  `show-values`) and `showTable: boolean = false` (attribute `show-table`) — deprecated; use the three
+  properties above, the first two with the opposite meaning.
 - `formatValue?: (value: number, step?: LyraWaterfallStep) => string` (property only) — custom value
   formatter. Unset, throwing, or nullish results fall back to `Intl.NumberFormat(effectiveLocale)`
   with explicit signs (`+`/`-`) for non-zero deltas.
@@ -129,6 +133,6 @@ or when the admission bound is exceeded.
   `Enter`/`Space` select the focused bar, and `Escape` clears active hover/focus inspection.
 - **Zero-value deltas stay visible and focusable.** A `delta` of `0` draws a 2px hairline bar at the
   running total so keyboard users and pointer users can still inspect and select it.
-- **Accessible table is always available to assistive technology.** When `show-table` is false, the
+- **Accessible table is always available to assistive technology.** When `with-data-table` is not set, the
   `<table>` stays in the DOM visually hidden so screen readers can browse exact numbers; toggling
-  `show-table` reveals it visually with horizontal scroll containment for 320px viewports.
+  `with-data-table` reveals it visually with horizontal scroll containment for 320px viewports.

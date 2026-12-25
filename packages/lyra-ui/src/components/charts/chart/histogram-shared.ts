@@ -522,7 +522,7 @@ export function renderHistogramPlot(o: HistogramPlotOptions): TemplateResult {
       .labels=${o.labels} .datasets=${o.series} .label=${o.label}
       .locale=${o.locale} .strings=${o.strings} .height=${o.height}
       .description=${o.description} .formatter=${o.formatter} .roundedBars=${o.roundedBars}
-      .withoutZeroBaseline=${o.withoutZeroBaseline} .scale=${o.scaleType === 'logarithmic' ? 'logarithmic' : 'linear'}
+      .withoutZeroBaseline=${o.withoutZeroBaseline} .scaleType=${o.scaleType === 'logarithmic' ? 'logarithmic' : 'linear'}
       .maxRecords=${normalizeChartRecordLimit(o.maxRecords)} .stacked=${o.stacked} .withLegend=${o.withLegend}
       .legendPosition=${placement === 'inline-start' ? 'start' : placement === 'inline-end' ? 'end' : placement}
       .hiddenDatasets=${o.hiddenDatasets}

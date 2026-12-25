@@ -4,6 +4,8 @@ import { validateSchema } from './schema.js';
 import { assertSchemaPatterns } from './schema-pattern.js';
 import { markCreatedCatalog } from './catalog-trust.js';
 
+const unsafeProperty = /^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i;
+
 /**
  * Deep-freeze a trusted definition. An object that is already frozen is still descended into, so a
  * shallowly frozen shell cannot keep a mutable policy below it; the visited set ends cycles.
@@ -78,6 +80,20 @@ function admitChildBounds(role: string, component: LyraGenComponent): void {
   }
 }
 
+/** Element names replace schema names only one to one, and never reach a member the schema itself could not name. */
+function admitElementProperties(role: string, component: LyraGenComponent): void {
+  const names: unknown = component.elementProperties;
+  if (names === undefined) return;
+  const declared = (key: string): boolean => Object.hasOwn(component.properties, key) || component.hostProperties?.includes(key) === true;
+  if (names === null || typeof names !== 'object' || Array.isArray(names)) throw new TypeError(`Invalid element properties for ${role}`);
+  const targets = new Set<unknown>();
+  for (const [key, target] of Object.entries(names)) {
+    if (!declared(key) || typeof target !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,127}$/.test(target) || unsafeProperty.test(target)
+      || declared(target) || targets.has(target) || isContentUrlProperty(target, component)) throw new TypeError(`Invalid element property ${role}.${key}`);
+    targets.add(target);
+  }
+}
+
 /**
  * A host that spreads a packaged role and reserves one of its properties keeps that property to
  * itself: it leaves the generated schema, so a role that later gains the property does not break the
@@ -105,7 +121,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     if (!/^[a-z][a-z0-9-]*$/.test(role)) throw new TypeError(`Invalid catalog role: ${role}`);
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(component.tag)) throw new TypeError(`Invalid trusted tag: ${component.tag}`);
     for (const key of Object.keys(component.properties)) {
-      if (/^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe catalog property: ${key}`);
+      if (unsafeProperty.test(key)) throw new TypeError(`Unsafe catalog property: ${key}`);
     }
     if (component.accessibleName?.required && !(component.accessibleName.text && component.text) && !component.accessibleName.properties?.some(key => Object.hasOwn(component.properties, key))) throw new TypeError(`Missing accessible name source for ${role}`);
     for (const key of component.required ?? []) if (!Object.hasOwn(component.properties, key)) throw new TypeError(`Unknown required property ${role}.${key}`);
@@ -113,10 +129,11 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
       const host = component.hostProperties;
       if (!Array.isArray(host) || host.length > 64 || new Set(host).size !== host.length || !component.prepareProperties) throw new TypeError(`Invalid host properties for ${role}`);
       for (const key of host) {
-        if (typeof key !== 'string' || !/^[A-Za-z_$][\w$]{0,127}$/.test(key) || /^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe host property: ${key}`);
+        if (typeof key !== 'string' || !/^[A-Za-z_$][\w$]{0,127}$/.test(key) || unsafeProperty.test(key)) throw new TypeError(`Unsafe host property: ${key}`);
         if (Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || (isContentUrlProperty(key, component) && !(component.urlSinks && Object.hasOwn(component.urlSinks, key) && component.urlSinks[key]?.urls))) throw new TypeError(`Host property ${role}.${key} must not be a generated, bound or URL property`);
       }
     }
+    admitElementProperties(role, component);
     admitDefaults(role, component);
     admitHostState(role, component);
     admitIndexText(role, component);

@@ -27,8 +27,8 @@ const missingToggleValue: LyraToggleGroupEventMap['lr-change']['detail'] = {};
 // @ts-expect-error A toggle change requires previousValue and option.
 const missingTogglePreviousAndOption: LyraToggleGroupEventMap['lr-change']['detail'] = { value: ['a'] };
 // @ts-expect-error A checkbox proposal also requires previousValue and option.
-const incompleteCheckboxRequest: LyraCheckboxGroupEventMap['lr-checkbox-group-toggle-request']['detail'] = { value: [] };
+const incompleteCheckboxRequest: LyraCheckboxGroupEventMap['lr-change-request']['detail'] = { value: [] };
 // @ts-expect-error A toggle proposal also requires previousValue and option.
-const incompleteToggleRequest: LyraToggleGroupEventMap['lr-toggle-group-toggle-request']['detail'] = { value: [] };
+const incompleteToggleRequest: LyraToggleGroupEventMap['lr-change-request']['detail'] = { value: [] };
 
 void [missingRadio, missingOption, missingCheckboxValue, missingToggleValue, missingTogglePreviousAndOption, incompleteCheckboxRequest, incompleteToggleRequest];

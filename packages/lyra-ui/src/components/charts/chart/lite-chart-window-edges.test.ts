@@ -52,7 +52,7 @@ describe('lr-lite-chart window edges', () => {
   });
 
   it('plots negative square-root bars below zero and all-positive ones above it', async () => {
-    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" scale="sqrt" style="width: 400px"
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" scale-type="sqrt" style="width: 400px"
       .labels=${['A', 'B']} .datasets=${[{ label: 'Change', data: [-16, -4] }]}></lr-lite-chart>`);
     await chart.updateComplete;
     const heights = (): number[] => [...chart.shadowRoot!.querySelectorAll('[part="bar"]')].map((bar) => bar.getBoundingClientRect().height);

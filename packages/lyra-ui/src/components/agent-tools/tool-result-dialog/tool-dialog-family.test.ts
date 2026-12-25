@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-approval-queue.js';
 import '../../lr-tool-approval-dialog.js';
@@ -65,13 +66,13 @@ describe('tool dialog surfaces', () => {
 
   it('lets a listener veto a result close button and a catalog backdrop dismissal', async () => {
     const result = await fixture<HTMLElementTagNameMap['lr-tool-result-dialog']>(html`<lr-tool-result-dialog open></lr-tool-result-dialog>`);
-    result.addEventListener('lr-request-close', e => e.preventDefault(), {once: true});
+    result.addEventListener('lr-close-request', e => e.preventDefault(), {once: true});
     part(result, 'close-button').click();
     expect(result.open).to.equal(true);
     part(result, 'close-button').click();
     expect(result.open).to.equal(false);
     const select = await fixture<HTMLElementTagNameMap['lr-tool-select-dialog']>(html`<lr-tool-select-dialog open light-dismiss></lr-tool-select-dialog>`);
-    select.addEventListener('lr-request-close', e => e.preventDefault(), {once: true});
+    select.addEventListener('lr-close-request', e => e.preventDefault(), {once: true});
     part(select, 'backdrop').click();
     expect(select.open).to.equal(true);
     part(select, 'backdrop').click();
@@ -81,8 +82,8 @@ describe('tool dialog surfaces', () => {
   it('can veto the approval dialog backdrop without resolving the proposal', async () => {
     const approval = await fixture<HTMLElementTagNameMap['lr-tool-approval-dialog']>(html`<lr-tool-approval-dialog open light-dismiss></lr-tool-approval-dialog>`);
     const requests: string[] = [];
-    approval.addEventListener('lr-request-close', e => {
-      requests.push((e as CustomEvent).detail.source);
+    approval.addEventListener('lr-close-request', e => {
+      requests.push((e as CustomEvent).detail.reason);
       e.preventDefault();
     }, {once:true});
     part(approval, 'backdrop').click();
@@ -179,14 +180,14 @@ for (const tagName of ['lr-tool-result-dialog', 'lr-tool-approval-dialog', 'lr-t
       host.show();
       await host.updateComplete;
       const carrier = host.shadowRoot!.querySelector('dialog')!;
-      const sources: string[] = [];
-      host.addEventListener('lr-request-close', event => {
-        sources.push((event as CustomEvent).detail.source);
+      const reasons: string[] = [];
+      host.addEventListener('lr-close-request', event => {
+        reasons.push((event as CustomEvent).detail.reason);
         event.preventDefault();
       }, { once: true });
       carrier.dispatchEvent(new Event('cancel', { cancelable: true }));
       expect(host.open).to.equal(true);
-      expect(sources).to.deep.equal(['escape']);
+      expect(reasons).to.deep.equal(['escape']);
       carrier.dispatchEvent(new Event('cancel', { cancelable: true }));
       expect(host.open).to.equal(false);
     } finally {
@@ -194,5 +195,31 @@ for (const tagName of ['lr-tool-result-dialog', 'lr-tool-approval-dialog', 'lr-t
       await host.updateComplete;
       outer.close();
     }
+  });
+}
+
+for (const tagName of ['lr-tool-result-dialog', 'lr-tool-approval-dialog', 'lr-tool-select-dialog'] as const) {
+  it(`sends only lr-close-request with a reason from ${tagName}, and none for a programmatic close`, async () => {
+    const host = await fixture<HTMLElement & { open: boolean; updateComplete: Promise<boolean>; close(reason: string): void }>(
+      `<${tagName} open light-dismiss></${tagName}>`,
+    );
+    await host.updateComplete;
+    const events: string[] = [];
+    host.addEventListener('lr-request-close', () => events.push('retired'));
+    host.addEventListener('lr-close', (event) => events.push(`close:${(event as CustomEvent).detail.reason}`));
+    host.addEventListener('lr-close-request', (event) => {
+      expect((event as CustomEvent).detail).to.deep.equal({ reason: events.length === 0 ? 'escape' : 'backdrop' });
+      events.push('request');
+      event.preventDefault();
+    });
+    const focused = host.shadowRoot!.activeElement;
+    await sendKeys({ press: 'Escape' });
+    part(host, 'backdrop').click();
+    await host.updateComplete;
+    expect(events).to.deep.equal(['request', 'request']);
+    expect(host.open).to.equal(true);
+    expect(host.shadowRoot!.activeElement === focused, 'a refused dismissal keeps focus').to.equal(true);
+    host.close('done');
+    expect(events).to.deep.equal(['request', 'request', 'close:done']);
   });
 }

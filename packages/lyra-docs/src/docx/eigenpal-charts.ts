@@ -1,6 +1,6 @@
 import type { OoxmlElement, OoxmlNode, OoxmlPackage } from '@docx-editor.dev/core/store';
 import { parseDocxChart, type DocxChartModel } from './chart-model.js';
-import { CHART_NS as C, OFFICE_REL_NS as R, resolveOoxmlPart, WORD_NS as W } from './ooxml.js';
+import { CHART_NS as C, OFFICE_REL_NS as R, resolveOoxmlPart, WORD_NS as W } from '../shared/ooxml.js';
 
 const CHART_RELATIONSHIP = `${R}/chart`;
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';

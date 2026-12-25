@@ -81,6 +81,8 @@ export interface ChartFeatureHost {
   discardChart(announceZoomReset: boolean, preserveZoom?: boolean): void;
   discardForPlugin(): void;
   drawIfVisible(): void;
+  /** Reads the width the first draw needs, before a resize delivery reports it. */
+  measureWidth(): void;
 }
 
 /** Coordinates optional Chart.js core and plugin peer loading for `<lr-chart>`. */
@@ -94,6 +96,7 @@ export class ChartFeatureController {
   #zoomLoadGeneration = 0;
   #dataLabelsLoadGeneration = 0;
   #annotationLoadGeneration = 0;
+  #zoomReady?: Promise<void>;
   #dataLabelsReady?: Promise<void>;
   #annotationReady?: Promise<void>;
   #stopAnnotationRegistrationWatch?: () => void;
@@ -160,6 +163,17 @@ export class ChartFeatureController {
       }
       await new Promise<void>((resolve) => host.updateBrowserDerivedState(resolve));
       if (generation !== this.#loadGeneration || !host.isConnected) return;
+      if (mod) {
+        // A plugin attaches only to a new chart instance, so the first draw waits for the ones in use.
+        this.#requestFeaturesAssignedWhileLoading();
+        await Promise.allSettled([
+          host.zoomable && this.#zoomReady,
+          this.paint.needsDataLabels && this.#dataLabelsReady,
+          this.paint.needsAnnotations && this.#annotationReady,
+        ]);
+        if (generation !== this.#loadGeneration || !host.isConnected) return;
+        host.measureWidth();
+      }
       host.setLoading(false);
       if (!mod) {
         host.setLoadFailed(true);
@@ -203,7 +217,7 @@ export class ChartFeatureController {
       return;
     }
     this.zoomFeatureState = 'loading';
-    void host.loadZoomFeature().then((result) => {
+    this.#zoomReady = host.loadZoomFeature().then((result) => {
       if (generation !== this.#zoomLoadGeneration || !host.isConnected) return;
       if (!host.zoomable) {
         this.zoomFeatureState = 'idle';

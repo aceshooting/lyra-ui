@@ -32,6 +32,8 @@ import {
   falseDefaultSpellcheckConverter,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
@@ -80,7 +82,7 @@ export interface LyraToolApprovalDialogCloseDetail {
 export type ToolApprovalDialogWaitUntil = ApprovalWaitUntil;
 
 export interface LyraToolApprovalDialogEventMap {
-  'lr-request-close': CustomEvent<{ source: 'escape' | 'backdrop' }>;
+  'lr-close-request': CustomEvent<{ reason: 'escape' | 'backdrop' }>;
   'lr-approve-request': CustomEvent<{ args: unknown; waitUntil: ToolApprovalDialogWaitUntil }>;
   'lr-deny-request': CustomEvent<{ waitUntil: ToolApprovalDialogWaitUntil }>;
   'lr-decision-settled': CustomEvent<{ decision: ApprovalDecision }>;
@@ -184,7 +186,8 @@ export interface LyraToolApprovalDialogEventMap {
  * always followed by `lr-close` with reason `'deny'`.
  * @event lr-decision-settled - `detail: { decision }` (`'approved'` or `'denied'`). Emitted right after
  * the `lr-close` whose reason is `'approve'` or `'deny'`, on every path that reaches a decision.
- * @event lr-request-close - Cancelable before Escape or backdrop dismissal. detail.source identifies the trigger.
+ * @event lr-close-request - Cancelable before Escape or backdrop dismissal; `detail: { reason: 'escape' | 'backdrop' }`.
+ * Not fired by a decision, `close()` or `hide()`.
  * @event lr-close - `detail: { reason: ToolApprovalDialogCloseReason }`. Fired exactly
  * once per dismissal — via Escape, an opted-in backdrop click, the Approve/Deny
  * buttons, or a `close()` call — so there is one consistent "this dialog is
@@ -259,6 +262,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   static override styles = [LyraElement.styles, sizes, nativeModalCarrierStyles, styles];
 
+  private readonly autocorrectHint = new AutocorrectHint(this, 'off');
   private _open = false;
   private _pendingAction: ToolApprovalDialogPending = null;
 
@@ -329,7 +333,19 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   /** Native editing-assistance attributes forwarded to the raw-JSON textarea. */
   @property({ converter: falseDefaultSpellcheckConverter }) override spellcheck = false;
   @property({ converter: declaredDefaultConverter('off') }) override autocapitalize = 'off';
-  @property({ attribute: 'autocorrect', converter: declaredDefaultConverter('off') }) autoCorrect = 'off';
+  /** Native autocorrection of the raw-JSON textarea. Off by default; assign `null` to leave it to the
+   *  browser, which reads back as `true`. Removing the attribute restores off.
+   *  @default false */
+  @property({ converter: declaredDefaultConverter('off') })
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged. */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
   @property({ converter: declaredDefaultConverter('off') }) autocomplete = 'off';
   /** Native `wrap` mode of the arguments editor textarea: `soft` (default), `hard` or `off`. */
   @property({ converter: declaredDefaultConverter<ToolApprovalDialogWrap>('soft') }) wrap: ToolApprovalDialogWrap = 'soft';
@@ -545,11 +561,11 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     this.close(reason);
   }
 
-  private requestClose(source: 'escape' | 'backdrop'): void {
+  private requestClose(reason: 'escape' | 'backdrop'): void {
     requestThenCommit({
-      requestDetail: { source },
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-request-close', detail, init),
-      commit: () => this.close(source),
+      requestDetail: { reason },
+      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-close-request', detail, init),
+      commit: () => this.close(reason),
     });
   }
 
@@ -653,7 +669,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
                   spellcheck=${this.spellcheck}
                   autocomplete=${this.autocomplete || nothing}
                   autocapitalize=${this.autocapitalize || nothing}
-                  autocorrect=${this.autoCorrect || nothing}
+                  autocorrect=${this.autocorrectHint.text || nothing}
                   wrap=${this.wrap || 'soft'}
                   inputmode=${this.inputMode || nothing}
                   enterkeyhint=${this.enterKeyHint || nothing}

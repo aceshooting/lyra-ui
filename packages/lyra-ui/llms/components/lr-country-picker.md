@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `25.5.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `flags` / `flags` since `unreleased`; use property `without-flags`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 16 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -46,8 +46,9 @@ and their settled `lr-after-show` and `lr-after-hide` events. Cancel an ordinary
 with `preventDefault()`. `lr-activate` carries the activated country code in `detail.value`,
 including a repeated pick. `lr-clear` fires when the clear button empties the selection.
 
-`flags` defaults to `true`; set `.flags = false` or `flags="false"` to hide flags in both the
-trigger and offered rows. Emoji need no optional peer, assets or network request. Platform fonts
+`withoutFlags: boolean = false` (attribute `without-flags`) hides flags in both the trigger and
+offered rows. The inverse `flags` (default `true`) is deprecated: replace `flags="false"` with
+`without-flags`. When both are set, the last write wins. Emoji need no optional peer, assets or network request. Platform fonts
 may display regional-indicator letters; the visible country name remains the identifying text.
 The `flag` CSS part styles decorative flags in both locations.
 

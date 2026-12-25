@@ -589,7 +589,11 @@ function validatePlaceNumericOptions(opts: PlaceOptions): void {
   });
 }
 
-function validateAnchorBeforeSetup(anchor: Element | VirtualAnchor): void {
+/** Rejects hostile JS inputs before a run claims placement ownership, touches inline styles, adds
+ *  observers, or schedules a callback. A valid virtual anchor can later become invalid, so each
+ *  update repeats the rect preflight and disposes without committing partial coordinates. */
+function validatePlaceInput(anchor: Element | VirtualAnchor, opts: PlaceOptions): void {
+  validatePlaceNumericOptions(opts);
   try {
     validatedClientRect(anchor.getBoundingClientRect(), 'place() anchor rect');
   } catch (error) {
@@ -613,6 +617,7 @@ export function place(
   popup: HTMLElement,
   opts: PlaceOptions = {},
 ): () => void {
+  validatePlaceInput(anchor, opts);
   return placeImpl(anchor, popup, opts);
 }
 
@@ -650,11 +655,6 @@ function placeImpl(
   opts: PlaceOptions,
   hooks?: PlacementEscapeHooks,
 ): AnchoredSurfaceSession {
-  // Reject hostile JS inputs before claiming placement ownership, touching inline styles, adding
-  // observers, or scheduling a callback. A valid virtual anchor can later become invalid, so each
-  // update repeats the rect preflight below and disposes without committing partial coordinates.
-  validatePlaceNumericOptions(opts);
-  validateAnchorBeforeSetup(anchor);
   // A placement computation may finish out of order after a visual-viewport or observer update,
   // and an older `place()` call can likewise still be settling while its replacement starts.
   // Style generations keep those computations from overwriting each other; placement/update
@@ -680,6 +680,7 @@ function placeImpl(
   let stopScroll: (() => void) | undefined;
   let scrollFrame: number | undefined;
   let updateGeneration = 0;
+  let placedSizes: PlacedSizes | undefined;
   const openStyleTransactions = new Set<PlacementStyleTransaction>();
   const view = popup.ownerDocument.defaultView ?? window;
   const visualViewport = view.visualViewport;
@@ -718,6 +719,7 @@ function placeImpl(
     invalidate(): void {
       if (disposed || suspended) return;
       suspended = true;
+      placedSizes = undefined;
       updateGeneration++;
       cancelScrollFrame();
       for (const transaction of [...openStyleTransactions].reverse()) transaction.rollback();
@@ -895,6 +897,7 @@ function placeImpl(
     };
     let inlineCoordinates: ReturnType<typeof fixedInlineCoordinates>;
     let inlineOffsetParent: HTMLElement | undefined;
+    let measuredSizes: PlacedSizes | undefined;
     const placementPlatform: typeof platform = {
       ...platform,
       getOffsetParent: recordingGetOffsetParent,
@@ -943,7 +946,11 @@ function placeImpl(
     void computePosition(anchor, popup, {
       strategy,
       placement: opts.placement ?? 'bottom-start',
-      middleware: middlewareFor(styleTransaction, isCurrent),
+      middleware: [
+        ...middlewareFor(styleTransaction, isCurrent),
+        // Last, so a size() reset has already remeasured the popup.
+        { name: 'placedSizes', fn: ({ rects }) => { measuredSizes = rects; return {}; } },
+      ],
       // Use the same containing-block coordinates for middleware and the eventual inset writes.
       platform: placementPlatform,
     }).then(
@@ -1022,6 +1029,7 @@ function placeImpl(
               ownedSyncDimensions ?? {},
             );
           }
+          placedSizes = measuredSizes;
           try {
             hooks?.commitResolved?.(middlewareData);
           } catch {
@@ -1078,7 +1086,7 @@ function placeImpl(
     return session;
   }
   stopAutoUpdate = stop;
-  stopResize = observeElementResize(anchor, popup, update);
+  stopResize = observeElementResize(anchor, popup, update, () => placedSizes);
   // The visual viewport changes independently of the layout viewport when a
   // mobile on-screen keyboard opens or closes. Floating UI's normal window
   // resize listener does not receive those events, so keep the available-size
@@ -1135,8 +1143,7 @@ export function placeAnchoredSurfaceSession(
   opts: AnchoredSurfaceOptions = {},
 ): AnchoredSurfaceSession {
   // Validate before any escape write, exactly like place() itself.
-  validatePlaceNumericOptions(opts);
-  validateAnchorBeforeSetup(anchor);
+  validatePlaceInput(anchor, opts);
   const bridge = opts.hoverBridge;
   const fixed = (opts.strategy ?? 'fixed') === 'fixed';
   const escape = (element: HTMLElement, eligible: boolean): void => {
@@ -1235,16 +1242,40 @@ export function trackRect(target: HTMLElement, onUpdate: (rect: DOMRect) => void
   };
 }
 
+/** Border-box sizes a committed placement was computed from. */
+interface PlacedSizes {
+  reference: { width: number; height: number };
+  floating: { width: number; height: number };
+}
+
+/** Whether an observed box still has the size a placement used. Floating UI rounds some sizes to
+ *  whole pixels, so the rounded value counts too. */
+function hasPlacedSize(entry: ResizeObserverEntry, size: { width: number; height: number }): boolean {
+  const box = entry.borderBoxSize?.[0];
+  if (!box) return false;
+  const vertical = !(entry.target.ownerDocument.defaultView?.getComputedStyle(entry.target).writingMode ?? 'horizontal-tb').startsWith('horizontal');
+  const same = (observed: number, placed: number): boolean =>
+    Math.abs(observed - placed) < 0.05 || Math.round(observed) === placed;
+  return same(vertical ? box.blockSize : box.inlineSize, size.width) &&
+    same(vertical ? box.inlineSize : box.blockSize, size.height);
+}
+
+/** Runs `update` in the next frame after the anchor or popup changed size. A new observer always
+ *  delivers once; a delivery that only repeats the sizes of the last placement needs no new one. */
 function observeElementResize(
   anchor: Element | VirtualAnchor,
   popup: HTMLElement,
   update: () => void,
+  placedSizes: () => PlacedSizes | undefined,
 ): () => void {
   const view = popup.ownerDocument.defaultView;
   let active = true;
   let frame: number | undefined;
-  const observer = view?.ResizeObserver ? new view.ResizeObserver(() => {
+  const observer = view?.ResizeObserver ? new view.ResizeObserver((entries) => {
     if (!active || frame !== undefined) return;
+    const placed = placedSizes();
+    if (placed && entries.length > 0 && entries.every((entry) =>
+      hasPlacedSize(entry, entry.target === popup ? placed.floating : placed.reference))) return;
     frame = view.requestAnimationFrame(() => {
       frame = undefined;
       if (active) update();

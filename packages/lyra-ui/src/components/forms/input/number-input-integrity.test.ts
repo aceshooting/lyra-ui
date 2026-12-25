@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../../translations/de/forms.js';
@@ -7,6 +8,9 @@ import '../../lr-number-input.js';
 import '../../lr-native-time-input.js';
 import type { LyraNumberInput } from './number-input.class.js';
 import type { LyraNativeTimeInput } from './native-time-input.class.js';
+
+// An authored type (or password attribute) on a fixed-type field stays inert since 39.0.0.
+for (const tag of ['lr-number-input', 'lr-native-time-input']) expectStaleAttribute(tag, 'type');
 
 const part = (el: Element, name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
 const key = (el: LyraNumberInput, text: string) => Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="keypad-key"]'))
@@ -145,8 +149,8 @@ describe('lr-number-input localized drafts', () => {
   });
 });
 
-describe('forced native types on reconnect', () => {
-  it('restores the forced type before validity is recomputed on connect', async () => {
+describe('fixed native types on reconnect', () => {
+  it('keeps validity on the fixed type across a reconnect', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <lr-number-input label="Count" minlength="3" value="1"></lr-number-input>
       <lr-native-time-input label="Start" maxlength="2" value="09:00"></lr-native-time-input>
@@ -155,7 +159,7 @@ describe('forced native types on reconnect', () => {
     const time = wrapper.querySelector<LyraNativeTimeInput>('lr-native-time-input')!;
     for (const el of [number, time]) {
       el.remove();
-      el.type = 'text';
+      el.setAttribute('type', 'text');
       wrapper.append(el);
       expect(el.validity.valid, el.localName).to.equal(true);
     }

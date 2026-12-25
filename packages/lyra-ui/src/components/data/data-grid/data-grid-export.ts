@@ -41,7 +41,10 @@ export async function finalizeClipboardCopy<Row>(
   }
   reportCopyOutcome(
     {
-      emit: (name, detail) => context.services.emit(name, detail),
+      emit: (_name, detail) => {
+        if (detail?.ok) context.services.emit('lr-copy', detail);
+        else if (detail) context.services.emit('lr-copy-error', detail);
+      },
       announce: (ok) => {
         if (!context.isMounting()) {
           context.announce(context.services.localize(ok ? 'copied' : 'copyFailed'));

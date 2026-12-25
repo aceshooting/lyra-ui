@@ -1261,7 +1261,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
               total: context.numberFormat.format(total),
               label: rowLabel,
             })}
-            @lr-checkbox-toggle-request=${this.stopOwnedEvent}
+            @lr-change-request=${this.stopOwnedEvent}
             @input=${this.stopOwnedEvent}
             @lr-input=${this.stopOwnedEvent}
             @change=${this.stopOwnedEvent}

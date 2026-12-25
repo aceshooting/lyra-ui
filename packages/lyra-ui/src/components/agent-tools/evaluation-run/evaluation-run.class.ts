@@ -6,7 +6,9 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
+import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { forwardApprovalRequests } from '../../../internal/approval-request-scope.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -100,9 +102,8 @@ export interface EvalCitationSelectDetail {
   citation: Citation;
 }
 
-/** `detail` for `lr-example-tool-approval-decide-request` -- the nested per-example `<lr-tool-timeline>`'s
- *  own `lr-tool-approval-decide-request` detail (`ToolTimelineApprovalDetail`), correlated with the
- *  example it came from. */
+/** `detail` for `lr-approval-decision-request` -- the decision of the nested per-example
+ *  `<lr-tool-timeline>` (`ToolTimelineApprovalDetail`), correlated with the example it came from. */
 export interface EvalToolApprovalDetail extends ToolTimelineApprovalDetail {
   exampleId: string;
 }
@@ -126,7 +127,7 @@ export interface LyraEvalRunEventMap {
   'lr-example-citation-select': CustomEvent<LyraEventDetailSnapshot<EvalCitationSelectDetail>>;
   'lr-example-citation-open': CustomEvent<LyraEventDetailSnapshot<EvalCitationSelectDetail>>;
   'lr-example-claim-select': CustomEvent<LyraEventDetailSnapshot<EvalClaimSelectDetail>>;
-  'lr-example-tool-approval-decide-request': CustomEvent<EvalToolApprovalDetail>;
+  'lr-approval-decision-request': CustomEvent<EvalToolApprovalDetail>;
   'lr-example-tool-activate': CustomEvent<EvalToolActivateDetail>;
   'lr-example-tool-render-error': CustomEvent<EvalToolRenderErrorDetail>;
 }
@@ -260,7 +261,9 @@ const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(exa
  * `<lr-tool-timeline>`'s own precedent of extending a shared `*EventDetail` type from
  * `src/ai/types.ts` rather than inventing a divergent shape) -- a host listening at this
  * component's boundary never needs to walk the DOM to find out which example a nested selection
- * or approval decision came from.
+ * or approval decision came from. `lr-approval-decision-request` keeps the name every approval
+ * surface uses and adds `exampleId`; the nested timeline's own request never leaves this component,
+ * so one decision is one request at every ancestor.
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
@@ -281,7 +284,7 @@ const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(exa
  *   was activated. `detail: { exampleId, citation }`.
  * @event lr-example-citation-open - A nested evidence citation's full-preview affordance was
  *   triggered. `detail: { exampleId, citation }`.
- * @event lr-example-tool-approval-decide-request - A pending tool call in a nested `<lr-tool-timeline>`
+ * @event lr-approval-decision-request - A pending tool call in a nested `<lr-tool-timeline>`
  *   was approved or denied. `detail: { exampleId, invocationId, sourceKey?, approved, args?, waitUntil? }`. Cancelable:
  *   preventing this correlated event vetoes the nested decision and preserves its pending dialog.
  * @event lr-example-claim-select - A grounded claim was activated. `detail: { exampleId, claim }`.
@@ -360,8 +363,8 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  private emitExampleToolApprovalDecideRequest(detail: LyraEvalRunEventMap['lr-example-tool-approval-decide-request']['detail']): CustomEvent {
-    const request = this.emit('lr-example-tool-approval-decide-request', Object.freeze(detail), { cancelable: true });
+  private emitApprovalDecisionRequest(detail: LyraEvalRunEventMap['lr-approval-decision-request']['detail']): CustomEvent {
+    const request = this.emit('lr-approval-decision-request', Object.freeze(detail), { cancelable: true });
     return request;
   }
   protected static override collectionSupport = collectionSupport;
@@ -645,7 +648,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   }
 
   private decisionDispatching = false;
-  private onToolApprovalDecide(exampleId: string, event: CustomEvent<LyraToolTimelineEventMap['lr-tool-approval-decide-request']['detail']>): void {
+  private onToolApprovalDecide(exampleId: string, event: CustomEvent<LyraToolTimelineEventMap['lr-approval-decision-request']['detail']>): void {
     event.stopPropagation();
     if (this.decisionDispatching) {
       event.preventDefault();
@@ -653,7 +656,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     }
     this.decisionDispatching = true;
     try {
-      const correlatedEvent = this.emitExampleToolApprovalDecideRequest({ exampleId, ...event.detail });
+      const correlatedEvent = this.emitApprovalDecisionRequest({ exampleId, ...event.detail });
       if (correlatedEvent.defaultPrevented) event.preventDefault();
     } finally {
       this.decisionDispatching = false;
@@ -738,10 +741,11 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
       <section part="tool-trace-section">
         ${this.sectionHeading(this.localize('evaluationRunToolTraceHeading'))}
         <lr-tool-timeline .strings=${this.strings}
+          ${ref(forwardApprovalRequests)}
           part="tool-trace"
           data-example-id=${id}
           .entries=${toolTrace}
-          @lr-tool-approval-decide-request=${(e: CustomEvent<LyraToolTimelineEventMap['lr-tool-approval-decide-request']['detail']>) =>
+          @lr-approval-decision-request=${(e: CustomEvent<LyraToolTimelineEventMap['lr-approval-decision-request']['detail']>) =>
             this.onToolApprovalDecide(id, e)}
           @lr-tool-activate=${(e: CustomEvent<ToolTimelineActivateDetail>) => this.onToolActivate(id, e)}
           @lr-tool-render-error=${(e: CustomEvent<ToolTimelineRenderErrorDetail>) =>

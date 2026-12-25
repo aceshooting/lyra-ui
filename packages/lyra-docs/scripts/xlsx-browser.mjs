@@ -1,0 +1,583 @@
+import assert from 'node:assert/strict';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { strFromU8 } from 'fflate';
+import { chromium, firefox, webkit } from 'playwright';
+import { buildFixture, serveFixture } from './lib/browser-fixture.mjs';
+import { prepareBrowserOutputPaths } from './lib/browser-output.mjs';
+import { assertNoAxeViolations, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
+for (const name of names) assert.ok(['chromium', 'firefox', 'webkit'].includes(name), `Unknown browser ${name}`);
+const only = process.env.XLSX_ONLY;
+const id = 'sheet', requests = ['lr-cell-edit-request', 'lr-before-open', 'lr-open-request'];
+
+/** Mounts a fresh editor, records its events and announcements, and opens a fixture. */
+async function mount(page, { fixture = 'editor', attributes = {}, dir = 'ltr', width = null, before = '' } = {}) {
+  await page.evaluate(async ({ id, fixture, attributes, dir, width, before, requests }) => {
+    window.__off?.();
+    const host = document.querySelector('#fixture'), editor = document.createElement('lr-xlsx-editor');
+    host.replaceChildren();
+    document.documentElement.dir = dir;
+    host.style.inlineSize = width ?? '';
+    host.insertAdjacentHTML('beforeend', before);
+    editor.id = id;
+    for (const [name, value] of Object.entries(attributes)) editor.setAttribute(name, value);
+    const log = window.__log = [], spoken = window.__spoken = [], leaked = window.__leaked = [];
+    for (const type of [...requests, 'lr-cell-edit', 'lr-sheet-change', 'lr-selection-change', 'lr-ready', 'lr-change', 'lr-error', 'lr-save']) {
+      editor.addEventListener(type, event => {
+        if (event.composedPath()[0] !== editor) leaked.push(type);
+        const { receipt, snapshot, ...detail } = event.detail;
+        log.push({ type, detail: JSON.parse(JSON.stringify(detail)), cancelable: event.cancelable });
+        if (window.__veto === type) event.preventDefault();
+      });
+    }
+    for (const type of ['input', 'change', 'lr-tab-show', 'lr-input', 'lr-cell-range-change', 'lr-cell-click', 'lr-editing-error', 'lr-copy'])
+      editor.addEventListener(type, () => { leaked.push(type); });
+    window.__veto = null;
+    const observer = new MutationObserver(records => {
+      for (const { addedNodes } of records) for (const node of addedNodes) {
+        const region = node.parentElement?.closest('[data-lr-live-region]');
+        if (region && node.textContent) spoken.push(`${region.getAttribute('data-lr-live-region')}: ${node.textContent}`);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.__off = () => observer.disconnect();
+    host.append(editor);
+    await editor.updateComplete;
+    if (fixture) {
+      const result = await editor.open(window.__xlsxTest.fixture(fixture), { name: 'book.xlsx' });
+      if (!result.ok) throw new Error(`open refused: ${result.code}`);
+      await editor.updateComplete;
+    }
+  }, { id, fixture, attributes, dir, width, before, requests });
+  if (fixture) await page.locator(`#${id} [role="gridcell"]`).first().waitFor();
+  await paints(page);
+}
+
+/** A picture for review. WebKit puts a style into the page for it, which the page's own policy refuses. */
+const picture = async (page, name) => { if (page.context().browser().browserType().name() !== 'webkit') await screenshot(page, name); };
+
+const editor = page => page.locator(`#${id}`);
+const part = (page, name) => page.locator(`#${id} [part~="${name}"]`).first();
+/** The text of a part, or an empty one while it is not rendered. */
+const textOf = async (page, name) => (await page.locator(`#${id} [part~="${name}"]`).allInnerTexts())[0]?.trim() ?? '';
+const field = page => part(page, 'formula-input').locator('textarea');
+const position = name => {
+  const [, letters, digits] = /^([A-Z]+)(\d+)$/u.exec(name);
+  return { row: Number(digits) - 1, column: [...letters].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) - 1 };
+};
+/** The rendered cell. The first fixture sheet hides row 4 and column G. */
+const cell = (page, name, { plain = false } = {}) => {
+  const { row, column } = position(name);
+  return page.locator(`#${id} [role="row"][aria-rowindex="${row + 2 - (!plain && row > 3 ? 1 : 0)}"] [role="gridcell"][aria-colindex="${column + 2 - (!plain && column > 6 ? 1 : 0)}"]`);
+};
+const select = async (page, name, options) => {
+  const { row, column } = position(name);
+  await editor(page).evaluate((element, { row, column }) => {
+    const result = element.selectRange({ sheet: element.activeSheet, startRow: row, startColumn: column, endRow: row, endColumn: column });
+    if (!result.ok) throw new Error(result.code);
+    element.focusEditor();
+  }, { row, column });
+  await focusedCell(page, cell(page, name, options), name);
+};
+async function focusedCell(page, locator, label) {
+  await until(page, () => locator.evaluate(element => element.getRootNode().activeElement === element || element.contains(element.getRootNode().activeElement)).catch(() => false), `focus on ${label}`);
+}
+async function until(page, read, label, expected = true, tries = 100) {
+  let last;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    last = await read();
+    if (JSON.stringify(last) === JSON.stringify(expected)) return;
+    await page.waitForTimeout(50);
+  }
+  assert.deepEqual(last, expected, label);
+}
+const value = (page, name, sheet = 0) => editor(page).evaluate((element, { row, column, sheet }) => {
+  const found = element.readCells({ sheet, startRow: row, startColumn: column, endRow: row, endColumn: column });
+  return found.ok ? found.value.cells[0]?.value ?? null : found.code;
+}, { ...position(name), sheet });
+const log = (page, type) => page.evaluate(type => window.__log.filter(entry => entry.type === type).map(({ detail }) => detail), type);
+async function heard(page, text) {
+  const spoken = () => page.evaluate(() => window.__spoken);
+  await until(page, async () => (await spoken()).some(entry => entry.includes(text)), `announcement “${text}”`).catch(async () => { assert.fail(`“${text}” was not announced, only ${JSON.stringify(await spoken())}`); });
+}
+const text = async (page, name) => (await cell(page, name).innerText()).trim().replaceAll('\u00a0', ' ').replaceAll('\u202f', ' ');
+const paste = (page, content) => page.evaluate(content => {
+  let target = document.activeElement;
+  while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+  const data = new DataTransfer();
+  data.setData('text/plain', content);
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data });
+  // Firefox does not keep data that a script puts into a synthetic paste.
+  if (event.clipboardData?.getData('text/plain') !== content) Object.defineProperty(event, 'clipboardData', { value: data });
+  target.dispatchEvent(event);
+}, content);
+
+const suites = {
+  async formats(page, check) {
+    await check('numbers and dates look the same in every engine, with halves rounded away from zero', async () => {
+      await mount(page);
+      const shown = Object.fromEntries(await Promise.all(['B2', 'C2', 'D2', 'E2', 'B3', 'D3', 'E3', 'B5', 'C5', 'D5'].map(async name => [name, await text(page, name)])));
+      assert.deepEqual(shown, { B2: '1,234,567.89', C2: '1/1/2024', D2: '12.35%', E2: '1234569.00', B3: '1.01', D3: '3', E3: '-1', B5: '1,234.50 EUR', C5: '1.23E-05', D5: '0.1' });
+      assert.match(await text(page, 'C3'), /^1\/1\/2024,? 6:00 PM$/u);
+      assert.equal(await text(page, 'A5'), 'two\nlines'.replace('\n', (await text(page, 'A5')).includes('\n') ? '\n' : ' '));
+      await editor(page).evaluate(element => { element.setAttribute('locale', 'de'); return element.updateComplete; });
+      await until(page, () => text(page, 'B2'), 'German number', '1.234.567,89');
+      assert.equal(await text(page, 'C2'), '1.1.2024');
+      // A number may break into two lines, but no part of it may be cut off.
+      assert.equal(await cell(page, 'B2').evaluate(node => node.scrollWidth <= node.clientWidth), true, 'the whole number is visible');
+      await select(page, 'D5');
+      await page.keyboard.type('2,75');
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'D5'), 'German input', 2.75);
+    });
+  },
+
+  async editing(page, check) {
+    await check('cells are moved through, typed into, cleared, undone and redone with the keyboard', async () => {
+      await mount(page);
+      await select(page, 'B2');
+      await page.keyboard.press('ArrowDown');
+      await focusedCell(page, cell(page, 'B3'), 'B3');
+      await until(page, () => textOf(page, 'cell-address'), 'address', 'B3');
+      await until(page, () => field(page).inputValue(), 'contents', '1.005');
+      await heard(page, 'B3: 1.01');
+      await page.keyboard.press('ArrowDown');
+      await focusedCell(page, cell(page, 'B5'), 'B5, after the hidden row');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.type('42');
+      await assertNoAxeViolations(page, id);
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'B3'), 'typed number', 42);
+      await until(page, () => text(page, 'B3'), 'typed number on screen', '42.00');
+      assert.deepEqual(await log(page, 'lr-cell-edit'), [{ source: 'editor', sheet: 0, changes: [{ row: 2, column: 1, previousValue: 1.005, value: 42 }] }]);
+      await until(page, () => textOf(page, 'state'), 'state', 'Unsaved changes');
+      await select(page, 'E2');
+      await until(page, () => textOf(page, 'note'), 'formula with an older result', await page.evaluate(() => window.__xlsxTest.strings.xlsxEditorStale));
+      await select(page, 'B3');
+      await page.keyboard.press('Delete');
+      await until(page, () => value(page, 'B3'), 'cleared', null);
+      await page.keyboard.press('ControlOrMeta+Z');
+      await until(page, () => value(page, 'B3'), 'undone', 42);
+      await page.keyboard.press('ControlOrMeta+Z');
+      await until(page, () => value(page, 'B3'), 'undone twice', 1.005);
+      await page.keyboard.press('ControlOrMeta+Shift+Z');
+      await until(page, () => value(page, 'B3'), 'redone', 42);
+      await until(page, () => text(page, 'B3'), 'redone on screen', '42.00');
+      await part(page, 'undo-button').click();
+      await until(page, () => value(page, 'B3'), 'undone with the button', 1.005);
+    });
+    await check('Escape keeps the old value, a formula can be typed, and a refused formula says why', async () => {
+      await mount(page);
+      await select(page, 'B3');
+      await page.keyboard.press('F2');
+      await cell(page, 'B3').locator('input').fill('7');
+      await page.keyboard.press('Escape');
+      assert.equal(await value(page, 'B3'), 1.005);
+      await focusedCell(page, cell(page, 'B3'), 'B3 after Escape');
+      await page.keyboard.type('=SUM(B2');
+      await page.keyboard.press('Enter');
+      await heard(page, 'This formula is not complete.');
+      assert.equal(await value(page, 'B3'), 1.005);
+      await assertNoAxeViolations(page, id);
+      await cell(page, 'B3').locator('input').fill('=SUM(B2,1)');
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'B3'), 'formula', { formula: 'SUM(B2,1)' });
+    });
+    await check('an application can refuse a change', async () => {
+      await mount(page);
+      await page.evaluate(() => { window.__veto = 'lr-cell-edit-request'; });
+      await select(page, 'B3');
+      await page.keyboard.type('9');
+      await page.keyboard.press('Enter');
+      await until(page, async () => (await log(page, 'lr-cell-edit-request')).length, 'request', 1);
+      await paints(page);
+      assert.equal(await value(page, 'B3'), 1.005);
+      assert.equal(await text(page, 'B3'), '1.01');
+      assert.deepEqual(await log(page, 'lr-cell-edit'), []);
+    });
+  },
+
+  async refusals(page, check) {
+    await check('a cell that cannot be edited shows and tells the reason', async () => {
+      await mount(page);
+      const merged = await page.evaluate(() => window.__xlsxTest.strings.xlsxEditorMergedCell);
+      await select(page, 'B9');
+      await until(page, () => textOf(page, 'note'), 'visible reason', merged);
+      await page.keyboard.press('ArrowDown');
+      await heard(page, `polite: ${merged}`);
+      await page.keyboard.press('Enter');
+      await heard(page, `assertive: ${merged}`);
+      assert.equal(await textOf(page, 'edit-error'), merged);
+      assert.equal(await field(page).evaluate(input => input.readOnly), true);
+      await assertNoAxeViolations(page, id);
+      await select(page, 'A9');
+      assert.equal(await part(page, 'edit-error').count(), 0);
+      await page.keyboard.type('new');
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'A9'), 'first cell of the area', 'new');
+    });
+    await check('a protected sheet allows only its unlocked cells, and read-only refuses all at once', async () => {
+      await mount(page, { attributes: { 'active-sheet': '2' } });
+      await select(page, 'A1', { plain: true });
+      await page.keyboard.press('F2');
+      await heard(page, 'This cell is locked by sheet protection.');
+      await select(page, 'B1', { plain: true });
+      await page.keyboard.type('open');
+      await page.keyboard.press('Enter');
+      await until(page, () => value(page, 'B1', 2), 'unlocked cell', 'open');
+      await editor(page).evaluate(element => { element.readOnly = true; return element.updateComplete; });
+      await select(page, 'B1', { plain: true });
+      await page.keyboard.type('x');
+      await heard(page, 'This workbook is read-only.');
+      assert.equal(await value(page, 'B1', 2), 'open');
+      assert.equal((await editor(page).evaluate(element => element.setCells([{ sheet: 2, row: 0, column: 1, value: 1 }]))).code, 'read-only');
+    });
+    await check('a paste is one step to undo, and cells that it cannot change are counted with the reason', async () => {
+      await mount(page);
+      await select(page, 'B20');
+      await paste(page, '1\t2\n3\t4');
+      await until(page, () => value(page, 'C21'), 'pasted', 4);
+      assert.deepEqual((await log(page, 'lr-cell-edit')).map(({ source, changes }) => [source, changes.length]), [['paste', 4]]);
+      await heard(page, 'Cells changed: 4');
+      await page.keyboard.press('ControlOrMeta+Z');
+      await until(page, () => value(page, 'B20'), 'one undo', null);
+      assert.equal(await value(page, 'C21'), null);
+      await select(page, 'A9');
+      await paste(page, 'p\tq\nr\ts');
+      await until(page, () => textOf(page, 'edit-error'), 'count and reason', 'Cells not changed: 3. This cell is part of a merged area. Edit the first cell of the area.');
+      assert.equal(await value(page, 'A9'), 'p');
+      await select(page, 'B9');
+      await page.keyboard.press('Delete');
+      await until(page, () => textOf(page, 'edit-error'), 'reason for one cell', await page.evaluate(() => window.__xlsxTest.strings.xlsxEditorMergedCell));
+    });
+  },
+
+  async formulaBar(page, check) {
+    await check('the formula bar shows the active cell and commits, restores and keeps line breaks', async () => {
+      await mount(page);
+      await select(page, 'E2');
+      assert.equal(await textOf(page, 'cell-address'), 'E2');
+      assert.equal(await field(page).inputValue(), '=SUM(B2:B3)');
+      await select(page, 'D5');
+      await field(page).fill('5');
+      await field(page).press('Escape');
+      await focusedCell(page, cell(page, 'D5'), 'D5 after Escape');
+      assert.equal(await field(page).inputValue(), '0.1');
+      await field(page).fill('5');
+      await field(page).press('Enter');
+      await until(page, () => value(page, 'D5'), 'committed', 5);
+      await focusedCell(page, cell(page, 'D5'), 'D5 after Enter');
+      await select(page, 'A5');
+      await page.keyboard.press('Enter');
+      await until(page, () => field(page).evaluate(input => input.getRootNode().activeElement === input), 'text with a line break opens in the formula bar');
+      await field(page).press('End');
+      await field(page).press('ControlOrMeta+End');
+      await field(page).press('Alt+Enter');
+      await page.keyboard.type('three');
+      await field(page).press('Enter');
+      await until(page, () => value(page, 'A5'), 'line breaks', 'two\nlines\nthree');
+      assert.deepEqual((await log(page, 'lr-cell-edit')).map(({ source }) => source), ['formula-bar', 'formula-bar']);
+      await field(page).fill('left');
+      await cell(page, 'B2').click();
+      await until(page, () => value(page, 'A5'), 'commit when focus leaves', 'left');
+    });
+    await check('an input method keeps Enter for its own text', async () => {
+      await mount(page);
+      await select(page, 'D5');
+      await field(page).fill('かな');
+      await field(page).evaluate(input => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true, isComposing: true })); });
+      await paints(page);
+      assert.equal(await value(page, 'D5'), 0.1);
+      await field(page).press('Enter');
+      await until(page, () => value(page, 'D5'), 'text of the input method', 'かな');
+    });
+  },
+
+  async sheets(page, check) {
+    await check('tabs and keys change the sheet, and each sheet keeps its active cell', async () => {
+      await mount(page);
+assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(name => name.trim()), ['Data', 'Totals', 'Locked']);
+      await select(page, 'B3');
+      await page.keyboard.press('ControlOrMeta+PageDown');
+      await until(page, () => log(page, 'lr-sheet-change'), 'event', [{ sheet: 1, name: 'Totals' }]);
+      await focusedCell(page, cell(page, 'A1', { plain: true }), 'A1 of the second sheet');
+      await heard(page, 'Sheet Totals');
+      await page.keyboard.press('ControlOrMeta+PageUp');
+      await focusedCell(page, cell(page, 'B3'), 'B3 again');
+      await page.locator(`#${id} [role="tab"]`).nth(1).click();
+      await until(page, () => editor(page).evaluate(element => element.activeSheet), 'pointer', 1);
+      assert.equal(await cell(page, 'B1', { plain: true }).innerText().then(all => all.trim()), 'twice');
+      await editor(page).evaluate(element => { element.setCells([{ sheet: 0, row: 0, column: 0, value: 'x' }]); });
+      await select(page, 'A1', { plain: true });
+      await page.keyboard.press('ControlOrMeta+Z');
+      await until(page, () => editor(page).evaluate(element => element.activeSheet), 'undo shows the changed sheet', 0);
+    });
+  },
+
+  async pointer(page, check) {
+    await check('the pointer selects cells, ranges and rows, and a double click edits', async () => {
+      await mount(page);
+      await cell(page, 'B2').click();
+      await cell(page, 'C3').click({ modifiers: ['Shift'] });
+      const last = async () => (await log(page, 'lr-selection-change')).at(-1)?.range;
+      await until(page, last, 'range', { sheet: 0, startRow: 1, startColumn: 1, endRow: 2, endColumn: 2 });
+      await page.locator(`#${id} [role="row"][aria-rowindex="4"] [role="gridcell"][aria-colindex="1"]`).click();
+      await until(page, async () => { const range = await last(); return [range?.startRow, range?.endRow, range?.startColumn, range?.endColumn > 20]; }, 'whole row', [2, 2, 0, true]);
+      await cell(page, 'D5').dblclick();
+      await cell(page, 'D5').locator('input').fill('8');
+      await cell(page, 'B2').click();
+      await until(page, () => value(page, 'D5'), 'commit when focus leaves', 8);
+    });
+  },
+
+  async files(page, check) {
+    await check('open, edit, save, confirm and download', async () => {
+      await mount(page, { fixture: null, attributes: { 'file-actions': 'open save download' } });
+      assert.match(await textOf(page, 'empty'), /^Open a workbook/u);
+      await assertNoAxeViolations(page, id);
+      const input = part(page, 'file-input');
+      const bytes = await page.evaluate(() => [...window.__xlsxTest.fixture('editor')]);
+      const file = { name: 'plan.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) };
+      await (await openFileChooser(page, input, () => part(page, 'open-button').click())).setFiles(file);
+      await until(page, () => textOf(page, 'filename'), 'file name', 'plan.xlsx');
+      await heard(page, 'Workbook ready');
+      await select(page, 'B3');
+      await page.keyboard.type('12');
+      // Saving applies the text of the open cell.
+      const saved = await editor(page).evaluate(async element => { const result = await element.save(); window.__receipt = result.value; return result.ok ? [...result.value.bytes] : result.code; });
+      assert.ok(Array.isArray(saved), String(saved));
+      const before = zipParts(bytes), after = zipParts(saved), sheet = 'xl/worksheets/sheet1.xml';
+      assert.match(strFromU8(Uint8Array.from(after[sheet])), /<c r="B3" s="4"><v>12<\/v><\/c>/u);
+      assert.deepEqual(Object.keys(before).filter(name => JSON.stringify(before[name]) !== JSON.stringify(after[name])).filter(name => ![sheet, 'xl/workbook.xml'].includes(name)), ['xl/worksheets/sheet2.xml'], 'only the sheet with a formula that uses the edited cell changes too');
+      assert.equal(await editor(page).evaluate(element => element.snapshot().dirty), true);
+      const pending = page.waitForEvent('download');
+      await part(page, 'download-button').click();
+      assert.equal((await pending).suggestedFilename(), 'plan.xlsx');
+      await part(page, 'open-button').click();
+      await until(page, () => part(page, 'keep-button').evaluate(button => button.getRootNode().activeElement === button).catch(() => false), 'question has focus');
+      await assertNoAxeViolations(page, id);
+      await page.keyboard.press('Escape');
+      await focusedCell(page, cell(page, 'B3'), 'B3 after the question');
+      assert.equal(await part(page, 'confirm').count(), 0);
+      assert.equal(await editor(page).evaluate(element => element.acknowledgeSaved(window.__receipt).ok && !element.snapshot().dirty), true);
+      const reopened = await editor(page).evaluate(async (element, bytes) => (await element.open(new Uint8Array(bytes))).ok, saved);
+      assert.equal(reopened, true);
+      assert.equal(await value(page, 'B3'), 12);
+    });
+    await check('a refused file keeps the workbook and shows why; macros and URLs are told', async () => {
+      await mount(page);
+      const codes = await editor(page).evaluate(async element => [
+        (await element.open(new TextEncoder().encode('not a workbook'))).code,
+        (await element.open(window.__xlsxTest.fixture('editor'), { unknown: 1 })).code,
+        (await element.openUrl('ftp://example.test/a.xlsx')).code,
+      ]);
+      assert.equal(codes[1], 'invalid-option');
+      assert.equal(await part(page, 'error').count(), 1);
+      await assertNoAxeViolations(page, id);
+      assert.equal(await value(page, 'B3'), 1.005);
+      const opened = await editor(page).evaluate(async element => {
+        const url = URL.createObjectURL(new Blob([window.__xlsxTest.fixture('macros')]));
+        try { return await element.openUrl(url, { name: 'macros.xlsm' }); } finally { URL.revokeObjectURL(url); }
+      });
+      assert.equal(opened.ok, true, opened.code);
+      assert.deepEqual((await log(page, 'lr-before-open')).at(-1).hasMacros, true);
+      await until(page, () => textOf(page, 'status').then(all => all.includes('Macros are kept and never run.')), 'macro note');
+      await page.evaluate(() => { window.__veto = 'lr-before-open'; });
+      assert.equal(await editor(page).evaluate(async element => (await element.open(window.__xlsxTest.fixture('editor'))).code), 'aborted');
+      assert.equal(await editor(page).evaluate(element => element.snapshot().kind), 'xlsm');
+    });
+    await check('a source, limit, save or download that fails has a code and shows it', async () => {
+      await mount(page, { attributes: { 'file-actions': 'open download' } });
+      const codes = await editor(page).evaluate(async element => {
+        const bytes = () => window.__xlsxTest.fixture('editor'), code = async run => (await run).code;
+        const seen = {
+          unreadable: await code(element.open({ get size() { throw new Error('gone'); } })),
+          interrupted: await code(element.open({ size: 4, name: 'a.xlsx', arrayBuffer: () => Promise.reject(new Error('gone')) })),
+          canceled: await code(element.save({ signal: AbortSignal.abort() })),
+        };
+        element.maxRows = -1;
+        seen.limit = await code(element.open(bytes()));
+        seen.kept = element.snapshot().status;
+        element.maxRows = undefined;
+        return seen;
+      });
+      assert.deepEqual(codes, { unreadable: 'invalid-option', interrupted: 'open-failed', canceled: 'aborted', limit: 'invalid-option', kept: 'ready' });
+      await page.evaluate(() => { window.__create = URL.createObjectURL; URL.createObjectURL = () => { throw new Error('refused'); }; });
+      try {
+        await part(page, 'download-button').click();
+        await until(page, async () => (await log(page, 'lr-error')).at(-1)?.code, 'download error', 'save-failed');
+      } finally { await page.evaluate(() => { URL.createObjectURL = window.__create; }); }
+      const after = await editor(page).evaluate(async element => {
+        element.maxRows = 1;
+        const { code } = await element.open(window.__xlsxTest.fixture('editor'));
+        await element.updateComplete;
+        const focus = element.focusEditor().code;
+        return { code, focus, part: element.shadowRoot.activeElement?.getAttribute('part'), cells: element.sheets().ok };
+      });
+      assert.deepEqual({ ...after, part: after.part?.split(' ').includes('tool') }, { code: 'resource-limit', focus: 'not-ready', part: true, cells: false });
+      assert.match(await textOf(page, 'error'), /1 rows per sheet/u);
+    });
+    await check('ten mounts, edits, saves and removals leave no workbook behind', async () => {
+      for (let turn = 0; turn < 10; turn++) {
+        await mount(page);
+        const state = await editor(page).evaluate(async (element, turn) => {
+          element.setCells([{ sheet: 0, row: 0, column: 0, value: turn }]);
+          const result = await element.save();
+          element.remove();
+          const removed = [element.snapshot(), element.sheets().code];
+          document.querySelector('#fixture').append(element);
+          await element.updateComplete;
+          return [result.ok, ...removed, element.shadowRoot.querySelector('[part="state"]').textContent.trim()];
+        }, turn);
+        assert.deepEqual(state, [true, null, 'not-ready', 'The workbook was closed. Open it again to continue.']);
+      }
+    });
+  },
+
+  async scrolling(page, check) {
+    await check('only cells near the visible area are rendered and read while a large sheet scrolls', async () => {
+      await mount(page, { fixture: 'large' });
+      const rendered = () => page.locator(`#${id} [role="gridcell"]`).count();
+      assert.ok(await rendered() < 1500, `${await rendered()} cells rendered`);
+      const heights = await editor(page).evaluate(async element => {
+        const body = () => Math.round(element.shadowRoot.querySelector('[part="grid"]').shadowRoot.querySelector('[part~="body"]').getBoundingClientRect().height), before = body();
+        element.style.setProperty('--lr-xlsx-editor-grid-max-block-size', '15rem');
+        const lower = body();
+        element.style.removeProperty('--lr-xlsx-editor-grid-max-block-size');
+        return [before, lower];
+      });
+      assert.deepEqual(heights, [480, 240], 'the height of the cells can be set');
+      const [upper, lower] = await Promise.all([10, 11].map(row => page.locator(`#${id} [role="row"][aria-rowindex="${row}"]`).boundingBox()));
+      assert.ok(upper.y + upper.height <= lower.y + 0.5, 'a row does not cover the line of the one before');
+      await editor(page).evaluate(element => { window.__changes = window.__log.length; element.selectRange({ sheet: 0, startRow: 2500, startColumn: 50, endRow: 2500, endColumn: 50 }); });
+      const far = cell(page, 'AY2501', { plain: true });
+      await far.waitFor();
+      assert.equal((await far.innerText()).trim(), '250050');
+      assert.ok(await rendered() < 1500, `${await rendered()} cells rendered after scrolling`);
+      const box = await part(page, 'grid').boundingBox(), inner = await far.boundingBox();
+      assert.ok(inner.x >= box.x && inner.x + inner.width <= box.x + box.width + 1 && inner.y >= box.y && inner.y + inner.height <= box.y + box.height + 1, 'the cell is inside the visible area');
+    });
+  },
+
+  async layout(page, check) {
+    await check('320 pixels: nothing overflows and frozen columns leave room to scroll', async () => {
+      await mount(page, { width: '320px' });
+      const sizes = await editor(page).evaluate(element => ({ host: element.getBoundingClientRect().width, over: [...element.shadowRoot.querySelectorAll('[part~="toolbar"],[part~="formula-bar"],[part~="grid"],[part~="sheets"],[part~="status"]')].filter(node => node.getBoundingClientRect().width > element.getBoundingClientRect().width).map(node => node.getAttribute('part')) }));
+      assert.deepEqual(sizes, { host: 320, over: [] });
+      await select(page, 'E2');
+      await assertNoAxeViolations(page, id);
+      await picture(page, 'xlsx-narrow');
+    });
+    await check('right-to-left: columns run from the right, arrows follow the layout and undo is mirrored', async () => {
+      await mount(page, { dir: 'rtl' });
+      const [first, second] = await Promise.all([cell(page, 'B2').boundingBox(), cell(page, 'C2').boundingBox()]);
+      assert.ok(second.x < first.x);
+      await select(page, 'B2');
+      await page.keyboard.press('ArrowLeft');
+      await focusedCell(page, cell(page, 'C2'), 'C2');
+      assert.match(await page.locator(`#${id} .directional`).first().evaluate(node => getComputedStyle(node).transform), /^matrix\(-1,/u);
+      const order = await cell(page, 'E3').evaluate(node => {
+        const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        let found;
+        while (walk.nextNode()) if (walk.currentNode.data.includes('-1')) found = walk.currentNode;
+        const at = found.data.indexOf('-1'), left = offset => { const range = document.createRange(); range.setStart(found, at + offset); range.setEnd(found, at + offset + 1); return range.getBoundingClientRect().left; };
+        return left(0) < left(1);
+      });
+      assert.equal(order, true, 'the minus sign stays before the number');
+      await assertNoAxeViolations(page, id);
+      await picture(page, 'xlsx-rtl');
+    });
+    await check('forced colors keep borders and focus visible; dark colors pass the contrast check', async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mount(page);
+      await select(page, 'B2');
+      await picture(page, 'xlsx-default');
+      await page.emulateMedia({ forcedColors: 'active' });
+      try {
+        await paints(page);
+        const look = await cell(page, 'B2').evaluate(node => { const { outlineStyle, outlineWidth, boxShadow } = getComputedStyle(node); return [outlineStyle, Number.parseFloat(outlineWidth), boxShadow]; });
+        if (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) assert.ok(look[0] !== 'none' && look[1] > 0, `focus in forced colors: ${look}`);
+      } finally { await page.emulateMedia({ forcedColors: 'none' }); }
+      await page.evaluate(() => { document.documentElement.dataset.lrTheme = 'dark'; });
+      await paints(page);
+      await assertNoAxeViolations(page, id);
+      await page.evaluate(() => { delete document.documentElement.dataset.lrTheme; });
+    });
+    await check('reduced motion leaves no running animation', async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mount(page);
+      await editor(page).evaluate(element => { element.shadowRoot.querySelector('lr-tab:nth-of-type(2)').click(); });
+      await paints(page);
+      assert.equal(await page.evaluate(() => document.getAnimations().filter(({ playState, effect }) => playState === 'running' && Number(effect?.getComputedTiming().duration) > 50).length), 0);
+    });
+    await check('names, translations and focus order', async () => {
+      await mount(page, { attributes: { label: 'Budget' }, before: '<button id="before">before</button>' });
+      const name = () => part(page, 'base').getAttribute('aria-label');
+      assert.equal(await name(), 'Budget');
+      await editor(page).evaluate(element => { element.setAttribute('aria-label', 'Host name'); element.requestUpdate(); return element.updateComplete; });
+      assert.equal(await name(), 'Host name');
+      await editor(page).evaluate(element => { element.strings = { xlsxEditorEmpty: 'Leer', xlsxEditorOpen: 'Öffnen' }; element.close(); return element.updateComplete; });
+      assert.equal(await textOf(page, 'empty'), 'Leer');
+      assert.equal(await part(page, 'open-button').getAttribute('aria-label'), 'Öffnen');
+      await mount(page);
+      await select(page, 'B2');
+      await page.keyboard.press('Alt+F10');
+      assert.equal(await editor(page).evaluate(element => element.shadowRoot.activeElement?.getAttribute('part')), 'tool open-button');
+      assert.deepEqual(await page.evaluate(() => window.__leaked), []);
+      assert.deepEqual(await page.evaluate(() => window.__xlsxTest.violations), [], 'content security policy');
+    });
+  },
+};
+
+/** Adds this page to the measurements of the DOCX suite, under the folder this bundle is written to. */
+async function addCoverage(entries) {
+  const file = resolve(root, 'coverage/browser-v8.json');
+  const moved = entries.filter(({ url }) => url.startsWith('http:')).map(entry => {
+    const url = new URL(entry.url);
+    url.pathname = `/xlsx${url.pathname}`;
+    return { ...entry, url: url.href };
+  });
+  await writeFile(file, `${JSON.stringify([...JSON.parse(await readFile(file, 'utf8')), ...moved])}\n`);
+}
+
+async function runBrowser(name, url) {
+  const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true });
+  const failures = [], errors = [];
+  let passed = 0;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', bypassCSP: false });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
+    // Before the page's own policy applies to it.
+    await context.addInitScript({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
+    const measured = process.env.DOCX_COVERAGE === '1' && name === 'chromium';
+    if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__xlsxTest !== undefined);
+    const check = async (label, work) => {
+      try { await work(); passed++; console.log(`PASS ${name}: ${label}`); }
+      catch (error) { failures.push(label); console.error(`FAIL ${name}: ${label}\n${error.stack ?? error}\nLast events: ${JSON.stringify(await page.evaluate(() => window.__log?.slice(-5)).catch(() => null))}`); await picture(page, `xlsx-failure-${failures.length}`); }
+    };
+    for (const [suite, run] of Object.entries(suites)) if (!only || only.split(',').includes(suite)) await run(page, check);
+    if (measured) await addCoverage(await page.coverage.stopJSCoverage());
+  } finally { await browser.close(); }
+  if (errors.length) { failures.push('page errors'); console.error(`FAIL ${name}: page errors\n${[...new Set(errors)].join('\n')}`); }
+  console.log(`${name}: ${passed} passed, ${failures.length} failed`);
+  return failures.length;
+}
+
+const { outputDirectory } = await prepareBrowserOutputPaths({ packageRoot: root, repositoryRoot: resolve(root, '../..') });
+const output = join(outputDirectory, 'xlsx');
+await rm(output, { recursive: true, force: true });
+const page = '/test/xlsx-browser.html';
+await buildFixture(output, { page, sourcemap: process.env.DOCX_COVERAGE === '1' });
+let failed = 0;
+await serveFixture(output, async url => { for (const name of names) failed += await runBrowser(name, url); }, page);
+if (failed) process.exitCode = 1;

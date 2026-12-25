@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes';
-import { CHART_NS as C, DRAWING_MAIN_NS as A } from './ooxml.js';
+import { CHART_NS as C, DRAWING_MAIN_NS as A } from '../shared/ooxml.js';
 import { clipText } from './text-clip.js';
 
 const LIMITS = { bytes: 2 * 1024 * 1024, nodes: 50_000, depth: 64, series: 16, points: 500, text: 256 };

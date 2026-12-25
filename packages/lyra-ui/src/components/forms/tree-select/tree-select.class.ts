@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -282,7 +283,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   @state() private _searchQuery = '';
   @state() private _activeIndex = -1;
   @state() private _popupHidden = true;
-  @state() private _popupPositioned = false;
+  @placedAttribute('[part="popup"]', 'data-positioned') private _popupPositioned = false;
   @state() private _loadErrorNodeId: string | null = null;
   @state() private _treeRevision = 0;
 

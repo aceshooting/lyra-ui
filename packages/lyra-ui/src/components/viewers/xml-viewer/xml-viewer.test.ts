@@ -29,7 +29,7 @@ it('validates maxHeight before assigning the base custom property', async () => 
 });
 
 describe('clipboard failures', () => {
-  it('localizes failure and emits lr-error/lr-copy-error, never lr-copy, after a synchronous throw', async () => {
+  it('localizes failure and emits lr-copy-error, never lr-copy or lr-error, after a synchronous throw', async () => {
     const error = new Error('denied');
     const restore = stubClipboard(navigator, { writeText: () => { throw error; } });
     try {
@@ -39,10 +39,9 @@ describe('clipboard failures', () => {
       const button = el.shadowRoot!.querySelector('[part="toolbar"] [part="copy-button"]') as HTMLButtonElement;
       let copies = 0;
       el.addEventListener('lr-copy', () => copies++);
-      const genericError = oneEvent(el, 'lr-error');
+      el.addEventListener('lr-error', () => copies++);
       const detailedError = oneEvent(el, 'lr-copy-error');
       button.click();
-      await genericError;
       const event = await detailedError;
       expect(copies).to.equal(0);
       expect(event.detail).to.deep.include({ ok: false, reason: 'failed', error });
@@ -520,17 +519,19 @@ it('outlines a highlighted XML node in forced colors', async () => {
   } finally { await setForcedColors('none'); }
 });
 
-it('stops reporting a clipboard failure when the first listener disconnects the viewer', async () => {
+it('reports a clipboard failure once when its listener disconnects the viewer', async () => {
   const restore = stubClipboard(navigator, { writeText: async () => { throw new Error('denied'); } });
   try {
     const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${SIMPLE_XML} copyable></lr-xml-viewer>`);
-    const first = oneEvent(el, 'lr-error');
+    const first = oneEvent(el, 'lr-copy-error');
+    let generic = 0;
     let details = 0;
-    el.addEventListener('lr-error', () => el.remove());
-    el.addEventListener('lr-copy-error', () => details++);
+    el.addEventListener('lr-error', () => generic++);
+    el.addEventListener('lr-copy-error', () => { details++; el.remove(); });
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] button')!.click();
     await first;
-    expect(details).to.equal(0);
+    expect(details).to.equal(1);
+    expect(generic).to.equal(0);
   } finally { restore(); }
 });
 

@@ -784,6 +784,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.typeNames.clear();
     if (!isServer) {
       const active = shadowFocusTarget(this);
       const live = this.classifyShadowFocus(active);
@@ -904,10 +905,19 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     return formatGanttTaskLabel(this.effectiveLocale, this.localizeKey, node, placement);
   }
 
+  /** The dependency type names repeat for every edge end; they are looked up once per render. */
+  private readonly typeNames = new Map<string, string>();
+  private readonly localizeDependency: GanttLocalizeFn = (key, values) => {
+    if (values) return this.localizeKey(key, values);
+    let name = this.typeNames.get(key);
+    if (name === undefined) this.typeNames.set(key, (name = this.localizeKey(key)));
+    return name;
+  };
+
   private dependencyText(id: string): string {
     return formatGanttDependencyText(
       this.effectiveLocale,
-      this.localizeKey,
+      this.localizeDependency,
       this.model,
       this.edges.byTask,
       id,

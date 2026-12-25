@@ -90,7 +90,7 @@ describe('<lr-toggle>', () => {
     let request: CustomEvent<LyraToggleChangeDetail> | undefined;
     let pressedDuringRequest: boolean | undefined;
     let change: CustomEvent<LyraToggleChangeDetail> | undefined;
-    el.addEventListener('lr-toggle-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       order.push('request');
       request = event;
       pressedDuringRequest = el.pressed;
@@ -125,7 +125,7 @@ describe('<lr-toggle>', () => {
   it('keeps its state when the request is vetoed', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
     let changes = 0;
-    el.addEventListener('lr-toggle-toggle-request', (event) => event.preventDefault());
+    el.addEventListener('lr-change-request', (event) => event.preventDefault());
     el.addEventListener('lr-change', () => {
       changes += 1;
     });
@@ -139,7 +139,7 @@ describe('<lr-toggle>', () => {
   it('suppresses the commit when a listener writes pressed back to the value it already held', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
     let changes = 0;
-    el.addEventListener('lr-toggle-toggle-request', () => {
+    el.addEventListener('lr-change-request', () => {
       el.pressed = false;
     });
     el.addEventListener('lr-change', () => {
@@ -154,7 +154,7 @@ describe('<lr-toggle>', () => {
   it('drops the commit when a request listener removes the toggle', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
     let changes = 0;
-    el.addEventListener('lr-toggle-toggle-request', () => el.remove());
+    el.addEventListener('lr-change-request', () => el.remove());
     el.addEventListener('lr-change', () => {
       changes += 1;
     });
@@ -184,7 +184,7 @@ describe('<lr-toggle>', () => {
   it('keeps programmatic pressed and value writes silent', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
     let events = 0;
-    for (const name of ['lr-toggle-toggle-request', 'lr-change'] as const) {
+    for (const name of ['lr-change-request', 'lr-change'] as const) {
       el.addEventListener(name, () => {
         events += 1;
       });
@@ -229,7 +229,7 @@ describe('<lr-toggle>', () => {
     );
     const button = control(el);
     let events = 0;
-    for (const name of ['lr-toggle-toggle-request', 'lr-change'] as const) {
+    for (const name of ['lr-change-request', 'lr-change'] as const) {
       el.addEventListener(name, () => {
         events += 1;
       });
@@ -813,7 +813,7 @@ it('publishes live pressed state for silent writes and leaves a vetoed activatio
   await el.updateComplete;
   expect(el.matches(':state(pressed)')).to.equal(true);
   expect(changes).to.equal(0);
-  el.addEventListener('lr-toggle-toggle-request', event => event.preventDefault());
+  el.addEventListener('lr-change-request', event => event.preventDefault());
   control(el).click();
   await el.updateComplete;
   expect(el.matches(':state(pressed)')).to.equal(true);
@@ -846,7 +846,7 @@ describe('<lr-toggle> value and request lifecycle hardening', () => {
     await el.updateComplete;
     let changes = 0;
     el.addEventListener('lr-change', () => { changes += 1; });
-    el.addEventListener('lr-toggle-toggle-request', () => {
+    el.addEventListener('lr-change-request', () => {
       foreignDocument.body.append(foreignDocument.adoptNode(el));
     }, { once: true });
     control(el).click();

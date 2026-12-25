@@ -139,7 +139,7 @@ export class DataGridEditingBridge<Row> {
       () => {
         // Suppress stale failures and raw import errors. Another load may already have installed editing.
         if (this.pendingLoad === load && !this.controller && this.host.isConnected && this.enabled) {
-          this.services.emit('lr-error', null);
+          this.services.emit('lr-editing-error', null);
         }
       },
     ).finally(() => {

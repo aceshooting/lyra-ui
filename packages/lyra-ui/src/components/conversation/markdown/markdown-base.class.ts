@@ -165,7 +165,6 @@ export interface MarkdownRuntimeEventMap extends LyraAnchorTargetEventMap {
   'lr-link-activate': CustomEvent<{ href: string }>;
   'lr-content-settled': CustomEvent<null>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 
@@ -461,7 +460,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       localize: this.boundLocalize,
       formatIndex: (index) => getNumberFormat(this.effectiveLocale).format(index),
       buildHeader: (frame, language) => renderMarkdownCodeHeader(frame, language),
-      emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail) => this.emit(name, detail ?? null),
+      emit: (name, detail) => {
+        if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
+        else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
+      },
     });
     this.fences = new MarkdownFenceController(this, {
       nonce: () => this.codeHeader.nonce,

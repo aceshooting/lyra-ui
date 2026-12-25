@@ -463,7 +463,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
               .strings=${this.strings}
               @lr-approve-request=${(event: CustomEvent<{ args: unknown; waitUntil: ApprovalWaitUntil }>) => this.onDecision(request, event)}
               @lr-deny-request=${(event: CustomEvent<{ waitUntil: ApprovalWaitUntil }>) => this.onDecision(request, event)}
-              @lr-request-close=${this.stopOwnedEvent}
+              @lr-close-request=${this.stopOwnedEvent}
               @lr-close=${(event: CustomEvent<{ reason: ToolApprovalDialogCloseReason }>) => this.onClose(request, event)}
               @lr-decision-settled=${this.stopOwnedEvent}
             ></lr-tool-approval-dialog>`,

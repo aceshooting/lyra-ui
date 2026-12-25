@@ -743,25 +743,23 @@ describe('vetoed toggles never flip the composed control', () => {
     }
   });
 
-  it('contains the composed controls own toggle-request events at the dialog boundary', async () => {
+  it('contains the composed controls own change requests at the dialog boundary', async () => {
     const el = (await fixture(
       html`<lr-tool-select-dialog use-defaults .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as LyraSwitch;
-    const leaked: string[] = [];
-    for (const name of [
-      'lr-checkbox-toggle-request',
-      'lr-switch-toggle-request',
-    ] as const) {
-      el.addEventListener(name, (event) => leaked.push(event.type));
-    }
+    const requests: unknown[] = [];
+    el.addEventListener('lr-change-request', (event) => requests.push(event.detail));
 
     (toggle.shadowRoot!.querySelector('[part~="base"]') as HTMLElement).click();
     await el.updateComplete;
     clickCheckbox(checkboxFor(el, 'web_search'));
     await el.updateComplete;
 
-    expect(leaked).to.deep.equal([]);
+    expect(requests, 'one aggregate request for each toggle').to.deep.equal([
+      { selectedToolIds: [], useDefaults: false },
+      { selectedToolIds: ['web_search'], useDefaults: false },
+    ]);
   });
 });
 

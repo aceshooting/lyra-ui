@@ -108,7 +108,7 @@ describe('controlled generated dashboard composition', () => {
       tableView.requestUpdate(); chartView.requestUpdate();
       await Promise.all([tableView.updateComplete, chartView.updateComplete]);
       await waitUntil(() => tableView.status === 'ready' && chartView.status === 'ready');
-      currentTable.dispatchEvent(new CustomEvent('lr-selection-change', { detail: { selectedRowKeys: new Set(['North']) } }));
+      currentTable.dispatchEvent(new CustomEvent('lr-selection-change', { detail: { selectedRowKeys: ['North'] } }));
       replacement.dispatchEvent(new CustomEvent('lr-datum-activate', { detail: { index: 0 } }));
       expect([...dashboard.shared.snapshot('records').selection]).to.deep.equal([]);
       expect(authorizations).to.equal(1);
@@ -399,7 +399,7 @@ describe('controlled generated dashboard composition', () => {
       expect(await dashboard.binding.setPinned(dashboard.binding.state.panels[0]!.id, pinned)).to.equal(true);
       expect(saved.length).to.equal(0);
       expect(dashboard.binding.state.revision).to.equal(0);
-      const fire = (keys: string[]): void => { table(dashboard).dispatchEvent(new CustomEvent('lr-selection-change', { detail: { selectedRowKeys: new Set(keys) } })); };
+      const fire = (keys: string[]): void => { table(dashboard).dispatchEvent(new CustomEvent('lr-selection-change', { detail: { selectedRowKeys: keys } })); };
       fire(['North']);
       fire(['North']);
       table(dashboard).dispatchEvent(new CustomEvent('lr-selection-change', { detail: null }));

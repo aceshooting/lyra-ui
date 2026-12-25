@@ -77,9 +77,10 @@ describe('generated view after a reader changed a component', () => {
       const subject = (value: JsonValue): LyraGenNode => ({ id: 'subject', type: role, props: { ...props, [property]: value }, ...extra });
       const element = await mounted(dashboard, around(subject(first)));
       const control = node(element, 'subject');
-      const shown = (): string => JSON.stringify(node(element, 'subject')[property]);
+      const member = dashboard.components[role]!.elementProperties?.[property] ?? property;
+      const shown = (): string => JSON.stringify(node(element, 'subject')[member]);
       expect(shown()).to.equal(JSON.stringify(first));
-      if (property === 'valueAsNumber') control['value'] = String(reader); else control[property] = reader;
+      if (property === 'valueAsNumber') control['value'] = String(reader); else control[member] = reader;
       if (event) control.dispatchEvent(new CustomEvent(event, { bubbles: true, composed: true, detail: {} }));
       await control.updateComplete;
       await renderAgain(element, subject(first), after => expect(shown(), after).to.equal(JSON.stringify(reader)));

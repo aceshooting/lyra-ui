@@ -24,9 +24,9 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`"). Attribute `hint-display` (`hintDisplay`, `'visible'` default, or `'hidden'`) hides the hint visually while preserving its `aria-describedby` association. Attribute `input-dir` (`inputDir`, `'ltr' | 'rtl' | 'auto' | 'plaintext'`, reflected, default unset) overrides the inline text direction of the internal native `<input>`.
 
-A numeric field with the complete `lr-input` form, validation and native-editing contract, plus its
-own increment/decrement stepper pair. Its constructor and `connectedCallback()` both force
-`type = 'number'`; all inherited `lr-input` form and editing APIs remain available.
+A numeric field with the `lr-input` form, validation and native-editing contract, plus its own
+increment/decrement stepper pair. `type` is always `'number'`: an assigned value is ignored,
+with one development warning when it differs, and a `type` attribute has no effect.
 
 `stepUp()` and `stepDown()` use the current `value`, `step`, `min`, and `max` properties in the same
 synchronous call, including changes made immediately beforehand. They preserve native step alignment
@@ -85,17 +85,21 @@ the native editing control effectively disabled. The enabled first-legend except
 own-disabled state retain their native meaning; validity and form submission follow the effective
 disabled state.
 
-**Inherits:** all public surface from `lr-input`.
+**Shared input surface:** the form, label, validation and editing members come from the
+implementation shared with `lr-input`. `LyraNumberInput` does not extend `LyraInput`, so
+`numberInput instanceof LyraInput` is false. The password reveal members, slots and parts, a settable
+`type`, `keypadCommit`, `mask`, `formatValue` and `parseValue` exist on `lr-input` only.
+`noSpinButtons` (attribute `no-spin-buttons`, default `false`) stays as the Shoelace alias of
+`withoutSpinButtons`.
 
 **Additional inherited attributes:** `filled`, `help-text`, `match`, `title`, `with-hint`, and
 `with-label` retain their `lr-input` meanings.
 
-**Additional inherited slots:** `clear-icon`, `help-text`, `hide-password-icon`, `prefix`,
-`show-password-icon`, and `suffix`. Clear/password icon slots have no visible effect while their
-corresponding actions are absent.
+**Additional inherited slots:** `clear-icon`, `help-text`, `prefix`, and `suffix`. The `clear-icon`
+slot has no visible effect, because a number field renders no clear action.
 
 **Additional inherited CSS parts:** `form-control-help-text`, `form-control-input`,
-`password-toggle-button`, `prefix`, and `suffix`; conditional parts exist only when their input
+`prefix`, and `suffix`; conditional parts exist only when their input
 content or action is rendered.
 
 **Additional inherited theme properties:** `--lr-form-control-focus-shadow`,
@@ -122,8 +126,8 @@ action-height ladder as `lr-input` instead of remaining at the default tier for 
 (`inputmode`), `enterKeyHint` (`enterkeyhint`), and
 `min`/`max`/`step` (the native numeric constraint validation), all inherited from `lr-input` with
 identical meaning. This component changes the mapped defaults to `appearance='outlined'`,
-`inputMode='numeric'`, and `step=1`. `clearable` (and its `with-clear` spelling),
-`passwordVisible` (`password-visible`), and `minlength`/`maxlength`/`pattern` are inherited but
+`inputMode='numeric'`, and `step=1`. `clearable` (and its `with-clear` spelling)
+and `minlength`/`maxlength`/`pattern` are inherited but
 inert — see gotchas. Also inherited from `lr-input`, with identical meaning:
 `defaultValue: string = ''` (attribute `value`, reflected) — the reset value; and
 `customError: string | null = null` (attribute `custom-error`, reflected) — a consumer-supplied
@@ -180,17 +184,16 @@ control row; use `number-input`), `number-input` (the numeric control row; it is
 `base` and the inherited `input-wrapper` part), `input-wrapper`, `input`, shared `stepper`, mapped
 `stepper-decrement` / `stepper-increment`, and compatibility `stepper-down` / `stepper-up` (the two
 stepper buttons, rendered only while both switches permit them; they sit side by side
-between the built-in clear/password actions and the `end` adornment, and each one rotates the shared
+between the native input and the `end` adornment, and each one rotates the shared
 chevron glyph inside its icon slot — a quarter turn one way in `stepper-up`, the other way in
 `stepper-down`; a replacement `increment-icon`/`decrement-icon` is not rotated — so a consumer
 replacing the button chrome keeps the same up/down orientation), `start`, `end`,
-`hint`, `error`, plus the inherited `clear-button` and `password-toggle`, neither of which this
-component ever renders.
+`hint`, `error`, plus the inherited `clear-button`, which this component never renders.
 
 `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`) themes the resting border while the field matches `:state(user-invalid)`; a component-specific invalid border, where one exists, overrides it.
 
 **Themeable custom properties:** inherited from `lr-input`, identical in meaning —
-`--lr-input-control-min-height`, `--lr-input-control-height`, `--lr-input-padding-block`,
+`--lr-form-control-height`, `--lr-input-control-min-height`, `--lr-input-control-height`, `--lr-input-padding-block`,
 `--lr-input-padding-inline`, `--lr-input-font-family`, `--lr-input-font-size`, `--lr-input-gap`, `--lr-input-radius`,
 `--lr-input-fill`, and `--lr-input-border-color` (all
 but `--lr-input-control-height`, `--lr-input-font-family` (default `inherit`) and `--lr-input-gap` follow the active `size` tier;
@@ -231,13 +234,12 @@ The exact-320px RTL story keeps long label/hint copy and both fixed-size stepper
   binding. It reflects as an empty attribute while `true` and is absent while `false`; assert the
   rendered result, not the attribute's presence.
 - `clearable`/`clear-button`/`lr-clear` are inert: the clear action only renders for
-  `type="text"`/`"search"`. `password-visible`/`password-toggle` are likewise inert, since the
-  toggle only renders for `type="password"`. `minlength`/`maxlength`/`pattern` are inert too — the
+  `type="text"`/`"search"`. `minlength`/`maxlength`/`pattern` are inert too — the
   platform ignores all three on `type="number"`; use `min`/`max`/`step` instead. With `localized`,
   the internal input is a text field, so `maxlength` does limit typing there; validity still ignores
   all three.
-- `type` is re-forced to `number` on every connect, but a later `el.type = 'text'` on a connected
-  element is not reverted — use `lr-input` when the type has to change.
+- `type` cannot be changed, and no `type` attribute is reflected — use `lr-input` when the type has
+  to change, and select the element by its tag name in CSS.
 
 <a id="date-and-time-controls"></a>
 

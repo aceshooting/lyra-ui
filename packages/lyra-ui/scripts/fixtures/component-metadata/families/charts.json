@@ -25,5 +25,20 @@
     "compatibility-stable": [],
     "introduced-stable": []
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-lite-chart",
+      "kind": "property",
+      "name": "scale",
+      "attribute": "scale",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "scaleType",
+        "usage": "scale-type"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+    }
+  ]
 }

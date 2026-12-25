@@ -6,6 +6,7 @@ import type { PropertyValues, TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -14,6 +15,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import type { LyraHighlight, LyraAnchor, TextSelectRect } from '../../../internal/document-anchors.js';
 import { SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighter } from './shiki-types.js';
@@ -94,6 +96,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { withoutCopyButton: 'withoutCopy' };
+
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze(['lr-text-select']);
 
@@ -121,6 +126,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   @property({ type: Boolean, reflect: true }) collapsible = false;
 
   /** Hides the copy-to-clipboard button in the header. */
+  @property({ type: Boolean, attribute: 'without-copy', reflect: true })
+  withoutCopy = false;
+  /** Leaves out the copy button. @deprecated Use `without-copy`. */
   @property({ type: Boolean, attribute: 'without-copy-button', reflect: true })
   withoutCopyButton = false;
 
@@ -162,17 +170,18 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   @property({ type: Boolean, attribute: 'activatable-lines' })
   activatableLines = false;
 
-  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
+  private readonly highlightSnapshot = new SnapshotProperty<readonly LyraHighlight[]>(
+    snapshotLyraHighlights([]),
+    (value) => snapshotLyraHighlights(value as readonly LyraHighlight[]),
+  );
   /** Host-supplied highlights to paint over the code. Only `line-range` anchors are meaningful
    *  here — every other `LyraAnchor` kind, and a highlight with a missing, malformed, or
    *  non-discriminated anchor, is ignored (`snapshotLyraHighlights`).
    * @default [] */
   @property({ attribute: false })
-  get highlights(): readonly LyraHighlight[] { return this._highlights; }
+  get highlights(): readonly LyraHighlight[] { return this.highlightSnapshot.read(); }
   set highlights(value: readonly LyraHighlight[]) {
-    const previous = this._highlights;
-    this._highlights = snapshotLyraHighlights(value);
-    this.requestUpdate('highlights', previous);
+    this.highlightSnapshot.assign(this, 'highlights', value);
   }
 
   /** The `highlights` entry, if any, currently treated as active (`data-active` on its lines). */
@@ -229,13 +238,6 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.labelValue = value ?? '';
     this.requestUpdate('label', previous);
   }
-
-  /** Alias of `withoutCopyButton`, accepted as the `without-copy` attribute. Reads and writes
-   *  that same state, and the attribute reflects it whichever spelling set it.
-   *  @default false */
-  @property({ type: Boolean, attribute: 'without-copy', reflect: true })
-  get withoutCopy(): boolean { return this.withoutCopyButton; }
-  set withoutCopy(value: boolean) { this.withoutCopyButton = value; }
 
   /** The text every rendering and copy action works from: `code` while it is non-empty, otherwise
    *  the light-DOM content (dedented unless `without-dedent`). @internal */
@@ -347,6 +349,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     setDarkTheme: (value) => { this.isDarkTheme = value; },
     emitLineActivate: (line) => this.emit('lr-line-activate', { line }),
     reportCopy: outcome => reportCopyOutcome({
+      genericError: true,
       emit: (name, detail) => this.emit(name, detail ?? null),
       announce: ok => this.announcements.announcePolite(ok ? this.localize('copiedToClipboard') : this.localize('copyFailed')),
     }, outcome, () => this.isConnected && (this.sourceCode) === outcome.text),
@@ -438,10 +441,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.announcements.setExclusiveChannel(this.withoutCopyButton ? undefined : 'polite');
-    // `without-copy` mirrors `without-copy-button`; requesting it here lets Lit reflect the alias
-    // in this same update whichever spelling changed.
-    if (changed.has('withoutCopyButton')) this.requestUpdate('withoutCopy', changed.get('withoutCopyButton'));
+    this.announcements.setExclusiveChannel(this.withoutCopy ? undefined : 'polite');
     this.seedFirstRenderState(() => this.refreshTheme());
     this.restoreFocusedLineAfterUpdate = codeBlockLineHasFocus(this);
     const usesSlottedCode = (this.code ?? '') === '';
@@ -654,7 +654,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     return renderCodeBlockShell({
       filename: this.filename,
       language: this.language,
-      copyable: !this.withoutCopyButton,
+      copyable: !this.withoutCopy,
       copyAppearance: this.copyAppearance,
       hasHeaderActions: this.hasHeaderActions,
       collapsible: this.collapsible,

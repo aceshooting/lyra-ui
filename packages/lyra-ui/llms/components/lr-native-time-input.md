@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -28,7 +28,7 @@ Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-lab
 Attribute `label-display` (`'visible'` default, or `'hidden'`) removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`").
 
 The Lyra 7 browser-native time field preserved under an explicit tag. It shares the input
-implementation with `lr-input`, forces its internal native input to `type="time"` on construction and reconnect, and retypes
+implementation with `lr-input`, always edits a native `type="time"` input (assigning `type` is ignored), and retypes
 `min`/`max` so time-shaped attributes such as `09:00:30` are forwarded verbatim instead of parsed
 as numbers. Use it when the browser/OS picker is preferred; new `wa-time-input` migrations should
 use the segmented `lr-time-input` above.
@@ -49,30 +49,30 @@ disabled state.
 
 **Shared input surface:** the properties and methods below are inherited from the shared input
 implementation. `LyraNativeTimeInput` is not a subclass of the public `LyraInput` constructor, so
-`nativeTime instanceof LyraInput` is false. `LyraNumberInput` remains a `LyraInput` subclass.
+`nativeTime instanceof LyraInput` is false. The password reveal members, slots and parts and a settable
+`type` exist on `lr-input` only.
 
 **Inherited attributes:** `appearance`, `aria-label`, `autocapitalize`, `autocomplete`,
 `autocorrect`, `autofocus`, `clearable`, `debounce`, `enterkeyhint`, `error-text`, `filled`,
 `help-text`, `hint-display`, `input-dir`, `inputmode`, `label`, `label-display`, `label-placement`, `match`, `maxlength`,
-`minlength`, `password-toggle`, `password-visible`, `pattern`, `pill`, `placeholder`, `readonly`,
+`minlength`, `pattern`, `pill`, `placeholder`, `readonly`,
 `size`, `spellcheck`, `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`.
-They keep their `lr-input` meanings where applicable to a native time field; text constraints and
-password controls do not change its forced `type="time"` behavior. One default differs:
+They keep their `lr-input` meanings where applicable to a native time field; text constraints
+do not change its fixed `type="time"` behavior. One default differs:
 `appearance` is `'filled-outlined'` here (the Lyra 7 look), not `lr-input`'s `'outlined'`.
 
-**Inherited slots:** `clear-icon`, `help-text`, `hide-password-icon`, `prefix`,
-`show-password-icon`, and `suffix`, alongside the label/hint/error/start/end slots.
-Password icon slots do not render a password action on a time field.
+**Inherited slots:** `clear-icon`, `help-text`, `prefix`, and `suffix`, alongside the
+label/hint/error/start/end slots.
 
 **Inherited CSS parts:** `clear-button`, `form-control`, `form-control-help-text`,
-`form-control-input`, `form-control-label`, `label`, `password-toggle`, `password-toggle-button`,
+`form-control-input`, `form-control-label`, `label`,
 `prefix`, and `suffix`. Conditional parts appear only when their associated content or action is rendered.
 
 **Inherited theme properties:** `--lr-form-control-focus-shadow`,
 `--lr-form-control-required-color`, `--lr-form-control-required-content`,
 `--lr-form-control-required-offset`, `--lr-input-action-active-bg`,
 `--lr-input-action-active-color`, `--lr-input-action-color`, `--lr-input-action-hover-color`,
-`--lr-input-border-color`, `--lr-input-control-height`, `--lr-input-control-min-height`,
+`--lr-input-border-color`, `--lr-input-control-height`, `--lr-form-control-height`, `--lr-input-control-min-height`,
 `--lr-input-fill`, `--lr-input-focus-border-color`, `--lr-input-font-family`, `--lr-input-font-size`, `--lr-input-gap`,
 `--lr-input-padding-block`, `--lr-input-padding-inline`, `--lr-input-placeholder-color`,
 `--lr-input-radius`, `--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
@@ -101,7 +101,8 @@ native-style `input` and `change`; bubbling, composed `focus` and `blur` bridges
 `debounce` ms after the last keystroke when `debounce` is set; see `lr-input`'s own `debounce`
 entry for the flush and cancellation rules.
 
-**CSS parts:** all inherited `lr-input` parts, plus `time-input` on the same control-row node as
+**CSS parts:** the inherited parts listed above, `base`, `input-wrapper`, `input`, `start`, `end`,
+`hint` and `error`, plus `time-input` on the same control-row node as
 `base` and `input-wrapper`.
 
 `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`) themes the resting border while the field matches `:state(user-invalid)`; a component-specific invalid border, where one exists, overrides it.

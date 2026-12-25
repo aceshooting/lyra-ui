@@ -15,6 +15,8 @@ export function formatLocaleNumber(
 
 /** Smallest share printed as a number; anything nonzero below it prints as `<0.1%` (or `>-0.1%` when negative). */
 const SHARE_FLOOR = 0.001;
+const SHARE_WHOLE = Object.freeze({ style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 0 } as const);
+const SHARE_ONE_DIGIT = Object.freeze({ style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const);
 
 /**
  * Formats a fraction (`0.25` is 25%) as a percentage whose precision adapts to its size, so a
@@ -27,19 +29,10 @@ export function formatAdaptiveShare(locale: string, fraction: number): string {
   const magnitude = Math.abs(value);
   if (magnitude > 0 && magnitude < SHARE_FLOOR) {
     const bound = value < 0 ? -SHARE_FLOOR : SHARE_FLOOR;
-    const floor = getNumberFormat(locale, {
-      style: 'percent',
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(bound);
+    const floor = getNumberFormat(locale, SHARE_ONE_DIGIT).format(bound);
     return `${value < 0 ? '>' : '<'}${floor}`;
   }
-  const digits = magnitude < 0.01 && magnitude > 0 ? 1 : 0;
-  return getNumberFormat(locale, {
-    style: 'percent',
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
+  return getNumberFormat(locale, magnitude < 0.01 && magnitude > 0 ? SHARE_ONE_DIGIT : SHARE_WHOLE).format(value);
 }
 
 /** The CLDR plural category of `n` in `locale`; a non-finite `n` is treated as 0 (`other`-safe). */

@@ -439,8 +439,7 @@ describe("category option icon", () => {
 
 describe("lr-rubric-form contains the composed lr-checkbox-group's toggle proposal", () => {
   const LEAK_EVENTS = [
-    'lr-checkbox-group-toggle-request',
-    'lr-checkbox-toggle-request',
+    'lr-change-request',
     'input',
     'change',
     'lr-change',
@@ -515,7 +514,7 @@ describe("lr-rubric-form contains the composed lr-checkbox-group's toggle propos
       const value = (event as CustomEvent<{ value: Record<string, unknown> }>).detail.value;
       reported.push([...(value['tags'] as string[])]);
     };
-    group.addEventListener('lr-checkbox-group-toggle-request', onProposal);
+    group.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-input', onInput);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -534,7 +533,7 @@ describe("lr-rubric-form contains the composed lr-checkbox-group's toggle propos
     } finally {
       await resetMouse();
       stop();
-      group.removeEventListener('lr-checkbox-group-toggle-request', onProposal);
+      group.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-input', onInput);
     }
 
@@ -558,7 +557,7 @@ describe("lr-rubric-form contains the composed lr-checkbox-group's toggle propos
     const onInput = (): void => {
       inputs += 1;
     };
-    group.addEventListener('lr-checkbox-group-toggle-request', onProposal);
+    group.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-input', onInput);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -569,7 +568,7 @@ describe("lr-rubric-form contains the composed lr-checkbox-group's toggle propos
       await el.updateComplete;
     } finally {
       stop();
-      group.removeEventListener('lr-checkbox-group-toggle-request', onProposal);
+      group.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-input', onInput);
     }
 

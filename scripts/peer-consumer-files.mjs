@@ -9,45 +9,30 @@ function consumerTypeContractSource() {
   type LyraChartPreloadOptions,
   type LyraChartPreloadResult,
 } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';
-import {
-  loadChartJsWithAnnotationResult,
-  loadChartJsWithDataLabelsResult,
-  loadChartJsWithZoomResult,
-  type ChartFeatureLoadResult,
-  type ChartPluginCapability,
-} from '@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js';
-import {
-  loadMarkdownAndSanitizer,
-  type MarkdownDeps,
-} from '@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js';
+import { preloadMarkdown, type MarkdownDeps } from '@aceshooting/lyra-ui/components/lr-markdown.js';
 import { LyraMarkdown } from '@aceshooting/lyra-ui/components/conversation/markdown/markdown.class.js';
 import { LyraDocxViewer } from '@aceshooting/lyra-ui/components/viewers/docx-viewer/docx-viewer.class.js';
 
 const options = {
+  annotations: true,
   boxPlot: true,
   dataLabels: true,
   zoom: true,
 } satisfies LyraChartPreloadOptions;
 const preload: Promise<LyraChartPreloadResult> = preloadCharts(options);
-const features: Array<Promise<ChartFeatureLoadResult<ChartPluginCapability>>> = [
-  loadChartJsWithAnnotationResult(),
-  loadChartJsWithDataLabelsResult(),
-  loadChartJsWithZoomResult(),
-];
-const markdown: Promise<MarkdownDeps> = loadMarkdownAndSanitizer();
+const markdown: Promise<MarkdownDeps> = preloadMarkdown();
 const markdownElement = new LyraMarkdown();
 markdownElement.content = '$x^2$';
 markdownElement.math = true;
 const docxElement = new LyraDocxViewer();
 docxElement.src = 'https://example.test/minimal.docx';
-void [preload, features, markdown, markdownElement, docxElement];
+void [preload, markdown, markdownElement, docxElement];
 `;
 }
 
 function consumerNodeContractSource() {
   return `import { Buffer } from 'node:buffer';
 import { MINIMAL_DOCX_BASE64 } from './fixtures.mjs';
-import { loadChartModule } from '@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js';
 import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';
 
 function requireCapability(condition, message) {
@@ -58,14 +43,10 @@ function unwrapDefault(module) {
   return module && typeof module === 'object' && 'default' in module ? module.default : module;
 }
 
-const chartModule = await loadChartModule();
-requireCapability(chartModule && typeof chartModule.Chart === 'function', 'Lyra did not resolve Chart.js in Node.');
 const boxPlotPreload = await preloadCharts({ boxPlot: true });
 requireCapability(boxPlotPreload.core && boxPlotPreload.boxPlot, 'Public box-plot preload failed in Node.');
-const featureLoader = await import('@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js');
-requireCapability(typeof featureLoader.loadChartJsWithZoomResult === 'function', 'Chart feature loader is not server-importable.');
-const markdownLoader = await import('@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js');
-requireCapability(typeof markdownLoader.loadMarkdownAndSanitizer === 'function', 'Markdown loader is not server-importable.');
+const markdownEntry = await import('@aceshooting/lyra-ui/components/lr-markdown.js');
+requireCapability(typeof markdownEntry.preloadMarkdown === 'function', 'Markdown preload is not server-importable.');
 const docxClass = await import('@aceshooting/lyra-ui/components/viewers/docx-viewer/docx-viewer.class.js');
 requireCapability(typeof docxClass.LyraDocxViewer === 'function', 'DOCX class route is not server-importable.');
 
@@ -94,14 +75,12 @@ console.log('Node peer capabilities passed.');
 
 function consumerBrowserSource() {
   return `import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';
-import { loadChartJs } from '@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js';
+import * as core from 'chart.js';
+import annotationPlugin from 'chartjs-plugin-annotation';
+import dataLabelsPlugin from 'chartjs-plugin-datalabels';
+import zoomPlugin from 'chartjs-plugin-zoom';
 import { BoxPlotController, BoxAndWiskers } from '@sgratzl/chartjs-chart-boxplot';
-import {
-  loadChartJsWithAnnotationResult,
-  loadChartJsWithDataLabelsResult,
-  loadChartJsWithZoomResult,
-} from '@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js';
-import { loadMarkdownAndSanitizer } from '@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js';
+import { preloadMarkdown } from '@aceshooting/lyra-ui/components/lr-markdown.js';
 import '@aceshooting/lyra-ui/components/lr-markdown.js';
 import '@aceshooting/lyra-ui/components/lr-docx-viewer.js';
 import { MINIMAL_DOCX_BASE64 } from './fixtures.mjs';
@@ -134,6 +113,7 @@ function base64Bytes(base64: string): Uint8Array {
 
 async function checkCharts(): Promise<void> {
   const preload = await preloadCharts({
+    annotations: true,
     boxPlot: true,
     dataLabels: true,
     zoom: true,
@@ -142,19 +122,13 @@ async function checkCharts(): Promise<void> {
   requireCapability(preload.boxPlot, 'Box-plot preload failed.');
   requireCapability(preload.dataLabels, 'Data-label preload failed.');
   requireCapability(preload.zoom, 'Zoom preload failed.');
+  requireCapability(preload.annotations, 'Annotation preload failed.');
 
-  const [core, annotation, dataLabels, zoom] = await Promise.all([
-    loadChartJs(),
-    loadChartJsWithAnnotationResult(),
-    loadChartJsWithDataLabelsResult(),
-    loadChartJsWithZoomResult(),
-  ]);
-  requireCapability(core, 'Chart.js core loader returned null.');
-  requireCapability(annotation.kind === 'available' && annotation.plugin.id === 'annotation', 'Annotation capability has the wrong plugin identity.');
-  requireCapability(dataLabels.kind === 'available' && dataLabels.plugin.id === 'datalabels', 'Data-label capability has the wrong plugin identity.');
-  requireCapability(zoom.kind === 'available' && zoom.plugin.id === 'zoom', 'Zoom capability has the wrong plugin identity.');
-  requireCapability(core.Chart.registry.getPlugin(annotation.plugin.id) === annotation.plugin, 'Annotation registration did not retain the exact loaded plugin.');
-  requireCapability(core.Chart.registry.getPlugin(zoom.plugin.id) === zoom.plugin, 'Zoom registration did not retain the exact loaded plugin.');
+  requireCapability(annotationPlugin.id === 'annotation', 'Annotation capability has the wrong plugin identity.');
+  requireCapability(dataLabelsPlugin.id === 'datalabels', 'Data-label capability has the wrong plugin identity.');
+  requireCapability(zoomPlugin.id === 'zoom', 'Zoom capability has the wrong plugin identity.');
+  requireCapability(core.Chart.registry.getPlugin(annotationPlugin.id) === annotationPlugin, 'Annotation registration did not retain the exact loaded plugin.');
+  requireCapability(core.Chart.registry.getPlugin(zoomPlugin.id) === zoomPlugin, 'Zoom registration did not retain the exact loaded plugin.');
 
   const canvas = document.createElement('canvas');
   canvas.width = 320;
@@ -168,7 +142,7 @@ async function checkCharts(): Promise<void> {
       labels: ['A', 'B'],
       datasets: [{ label: 'Values', data: [1, 3] }],
     },
-    plugins: [dataLabels.plugin],
+    plugins: [dataLabelsPlugin],
     options: {
       animation: false,
       responsive: false,
@@ -202,7 +176,7 @@ async function checkCharts(): Promise<void> {
     requireCapability(
       Array.isArray(chart.config.plugins) &&
         chart.config.plugins.length === 1 &&
-        chart.config.plugins[0] === dataLabels.plugin,
+        chart.config.plugins[0] === dataLabelsPlugin,
       'Chart config did not retain the exact per-instance data-label plugin.',
     );
     requireCapability(chart.isPluginEnabled('datalabels'), 'Data-label plugin is not enabled on the live chart.');
@@ -314,7 +288,7 @@ async function checkCharts(): Promise<void> {
 }
 
 async function checkMarkdownMathAndSanitization(): Promise<void> {
-  const dependencies = await loadMarkdownAndSanitizer();
+  const dependencies = await preloadMarkdown();
   requireCapability(dependencies.marked, 'Lyra did not resolve Marked in Chromium.');
   requireCapability(dependencies.DOMPurify, 'Lyra did not resolve DOMPurify in Chromium.');
   const parser = new dependencies.marked.Marked();

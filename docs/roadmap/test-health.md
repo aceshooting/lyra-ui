@@ -7,18 +7,15 @@ for the UI result. README badges publish the Codecov flag percentage through the
 retain a previous figure when a report is unavailable, so a badge alone is not exact-commit evidence.
 See [coverage gates](../agents/ci-and-gates.md#release-integrity). The stored raw line and statement
 floors remain 99.75%; they are unchanged and separate from the Codecov goal. New candidates need
-complete, exact-commit reports before claiming progress. The published UI flag is about 99.3%;
-earlier baselines and the 30.1.0 and 30.2.0 qualification records are
-[archived](../archive/roadmap/test-health.md).
+complete, exact-commit reports before claiming progress. The published UI flag is about 99.3%, and
+[39.0.0](v39-major.md#pre-release-verification-checklist-for-3900) requires 99.5%.
 
 ## Tasks
 
 ### Coverage (target: Codecov full-hit coverage of at least 99.80%)
 
-- [ ] Reach 99.80% Codecov full-hit coverage with behavioural tests. At the complete `415b37039`
-  report's fixed denominators, the UI needs 3,238 more fully hit lines and the repository 3,228;
-  later source changes can change those denominators. Do not substitute a raw line report or a
-  partial upload for this result.
+- [ ] Reach 99.80% Codecov full-hit coverage with behavioural tests. Do not substitute a raw
+  line report or a partial upload for this result.
 - [ ] Cover the most-missed modules with behavioural tests (no forged internals). Refresh the
   ranking from a complete exact-commit Codecov report before choosing the next cases, counting both
   misses and partials.

@@ -1115,7 +1115,7 @@ it('applies the shared button radius and external resume part to the operable co
   expect([style.borderTopLeftRadius, style.borderTopColor]).to.deep.equal(['13px', 'rgb(12, 34, 56)']);
 });
 
-it("names each part-level retry by its own failure text and keeps generic copy errors inside", async () => {
+it("names each part-level retry by its own failure text", async () => {
   const el = (await fixture(
     html`<lr-message-parts
       .parts=${[
@@ -1127,10 +1127,6 @@ it("names each part-level retry by its own failure text and keeps generic copy e
   )) as LyraMessageParts;
   const labels = [...el.shadowRoot!.querySelectorAll('lr-button[part="retry"]')].map(b => b.getAttribute("aria-label"));
   expect(labels).to.deep.equal(["Retry this part: First failed", "Retry this part: Second failed"]);
-  let escaped = 0;
-  el.addEventListener("lr-error", () => escaped++);
-  el.shadowRoot!.querySelector("lr-markdown")!.dispatchEvent(new CustomEvent("lr-error", { bubbles: true, composed: true, detail: null }));
-  expect(escaped).to.equal(0);
 });
 
 it("reloads the audio resource when the src of the same part id changes", async () => {

@@ -183,7 +183,26 @@ function isCacheableOptionValue(value: unknown): boolean {
 /** Capture values once so both the key and constructor see the same options. Descriptor checks
  * only choose the native accessor path; descriptors are never a substitute for property reads,
  * since a proxy may expose a different value. Coercible values are handed to Intl without caching. */
+/** What a frozen option bag was found to hold: it cannot change, so it is inspected once. */
+const frozenOptions = /* @__PURE__ */ new WeakMap<object, WeakMap<OptionVocabulary, readonly unknown[]>>();
+
 function captureFormatterOptions(
+  locale: string,
+  options: object,
+  vocabulary: OptionVocabulary,
+): CapturedFormatterOptions {
+  const known = frozenOptions.get(options)?.get(vocabulary);
+  if (known) return { options: undefined, entries: [locale, ...known] };
+  const captured = inspectFormatterOptions(locale, options, vocabulary);
+  if (captured.entries && Object.isFrozen(options) && Object.getPrototypeOf(options) === Object.prototype) {
+    let byVocabulary = frozenOptions.get(options);
+    if (!byVocabulary) frozenOptions.set(options, (byVocabulary = new WeakMap()));
+    byVocabulary.set(vocabulary, captured.entries.slice(1));
+  }
+  return captured;
+}
+
+function inspectFormatterOptions(
   locale: string,
   options: object,
   vocabulary: OptionVocabulary,

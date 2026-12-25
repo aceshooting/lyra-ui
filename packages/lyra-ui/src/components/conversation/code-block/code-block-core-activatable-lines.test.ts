@@ -61,17 +61,17 @@ describe("lr-code-block-core", () => {
     expect(computed.scrollbarGutter).to.equal("stable");
   });
 
-  it("reflects without-copy-button and hides the copy control", async () => {
+  it("reflects without-copy and hides the copy control", async () => {
     const el = (await fixture(
       html`<lr-code-block-core></lr-code-block-core>`
     )) as LyraCodeBlockCore;
-    expect(el.withoutCopyButton).to.be.false;
-    expect(el.hasAttribute("without-copy-button")).to.be.false;
+    expect(el.withoutCopy).to.be.false;
+    expect(el.hasAttribute("without-copy")).to.be.false;
     expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]')).to.have.lengthOf(1);
 
-    el.withoutCopyButton = true;
+    el.withoutCopy = true;
     await el.updateComplete;
-    expect(el.hasAttribute("without-copy-button")).to.be.true;
+    expect(el.hasAttribute("without-copy")).to.be.true;
     expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]')).to.have.lengthOf(0);
   });
 
@@ -131,7 +131,7 @@ describe("lr-code-block-core", () => {
     const source = "first\n\nthird\n";
     const el = (await fixture(
       html`<lr-code-block-core
-        without-copy-button
+        without-copy
         .code=${source}
       ></lr-code-block-core>`
     )) as LyraCodeBlockCore;

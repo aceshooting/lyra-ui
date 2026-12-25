@@ -51,7 +51,7 @@ export interface LyraCheckboxEventMap {
   // The proposal, not the outcome: `checked` still holds the old value while this dispatches, so
   // `detail.checked` is what the control would become. Same request/commit shape `<lr-details>`
   // uses, with the direction in the detail rather than in two direction-named events.
-  'lr-checkbox-toggle-request': CustomEvent<{ checked: boolean; value: string }>;
+  'lr-change-request': CustomEvent<{ checked: boolean; value: string }>;
 }
 class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
 
@@ -106,8 +106,8 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * @event change - Fired immediately after `input` for the same user toggle.
  * @event lr-change - Compatibility alias fired after `input` and `change` (click or Space).
  * `detail: { checked, value }`. Not fired for a programmatic `.checked` assignment, nor for a user
- * toggle a listener refused through `lr-checkbox-toggle-request`.
- * @event lr-checkbox-toggle-request - A user toggle (click or Space) is about to change `checked`;
+ * toggle a listener refused through `lr-change-request`.
+ * @event lr-change-request - A user toggle (click or Space) is about to change `checked`;
  * `detail: { checked, value }` carries the state the control *would* take (`value` is the current
  * `.value`, unaffected by the toggle), and `checked` itself still holds the old value while this
  * dispatches. Cancelable: calling `preventDefault()` keeps the current state, so the control never
@@ -115,9 +115,9 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request
  * by assigning `checked` itself during the dispatch, which suppresses the built-in write the same
  * way. A listener that disables, detaches or adopts the checkbox into another document cancels
- * the toggle too. Not fired for a programmatic `.checked` assignment, nor while the control is disabled. An
- * `<lr-checkbox-group>` owner consumes this event and republishes it as its own
- * `lr-checkbox-group-toggle-request`, the same way it already translates `input`/`change`.
+ * the toggle too. Not fired for a programmatic `.checked` assignment, nor while the control is disabled. A
+ * checkbox owned by an `<lr-checkbox-group>` does not dispatch it: the group dispatches its own
+ * `lr-change-request` instead, so one user toggle raises one request.
  * @event focus - Re-dispatched from the internal control as a bubbling, composed event.
  * @event blur - Re-dispatched from the internal control as a bubbling, composed event.
  * @event lr-invalid - The checkbox failed a validity check. Cancelable: calling
@@ -131,7 +131,7 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * touched anything.
  * @cssstate user-valid - `valid`, but only after the user has interacted: a toggle the host
  * allowed, a blur, `reportValidity()`, or a submission attempt. Not after a silent
- * `checkValidity()` alone. A toggle refused through `lr-checkbox-toggle-request` is deliberately
+ * `checkValidity()` alone. A toggle refused through `lr-change-request` is deliberately
  * not one of them -- nothing changed, so nothing is revealed until the user interacts again.
  * @cssstate user-invalid - `invalid` after that same interaction. Style validation errors with this
  * rather than `invalid`: a pristine required checkbox is genuinely invalid, but colouring it red
@@ -260,7 +260,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   private _groupDisabled = false;
   private _indeterminate = false;
   // Shared with every other veto point in this library: `emit()` is synchronous, so a listener
-  // that answers `lr-checkbox-toggle-request` by writing `checked` itself finishes before the
+  // that answers `lr-change-request` by writing `checked` itself finishes before the
   // built-in commit runs, and a before/after value compare reads "unchanged" whenever it wrote
   // back the value the control already held. The guard records that a write happened.
   private toggleGuard = new VetoWriteGuard();
@@ -346,6 +346,14 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     group?.notifyCheckboxStateChange?.(this);
   }
 
+  /** Lets an owning group raise the one request for this toggle. `undefined` means no group owns it. */
+  private requestFromOwningGroup(proposed: boolean): boolean | undefined {
+    const group = this.closest?.(tag('checkbox-group')) as (HTMLElement & {
+      requestCheckboxToggle?: (checkbox: LyraCheckbox, proposed: boolean) => boolean | undefined;
+    }) | null;
+    return group?.requestCheckboxToggle?.(this, proposed);
+  }
+
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
     return this.renderRoot?.querySelector('.checkbox-owner') ?? null;
@@ -401,29 +409,38 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     // cleared) leaves the control exactly as the user found it, instead of letting it flip and
     // snapping it back a frame later. `requestThenCommit()` also suppresses the commit when a
     // listener resolved the request by writing `checked` itself.
+    const commit = (): void => {
+      // A listener that disabled, detached or adopted the box withdrew the toggle it was asked about.
+      if (
+        this.liveDisabled ||
+        this.isConnected !== wasConnected ||
+        this.ownerDocument !== initialDocument
+      ) return;
+      // Set inside the commit, not before the veto: a REFUSED first toggle must not start
+      // matching `:state(user-invalid)` for a change that never happened. A listener that resolves
+      // the request by writing `checked` itself suppresses the commit, so that write counts as
+      // programmatic, exactly like any other `.checked =`.
+      this.setInteracted(true);
+      this.checked = proposed;
+      this.indeterminate = false;
+      const detail = { checked: this.checked, value: this.value };
+      emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
+      emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
+    };
+    // An owning group raises the request itself: dispatching here too would give a capture-phase
+    // listener outside the group two requests with one name for one toggle.
+    const mark = this.toggleGuard.open();
+    const groupAnswer = this.requestFromOwningGroup(proposed);
+    if (groupAnswer !== undefined) {
+      if (groupAnswer && !this.toggleGuard.touchedSince(mark)) commit();
+      return;
+    }
     requestThenCommit({
       requestDetail: { checked: proposed, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-checkbox-toggle-request', detail, init),
+        this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
-      commit: () => {
-        // A listener that disabled, detached or adopted the box withdrew the toggle it was asked about.
-        if (
-          this.liveDisabled ||
-          this.isConnected !== wasConnected ||
-          this.ownerDocument !== initialDocument
-        ) return;
-        // Set inside the commit, not before the veto: a REFUSED first toggle must not start
-        // matching `:state(user-invalid)` for a change that never happened. A listener that resolves
-        // the request by writing `checked` itself suppresses the commit, so that write counts as
-        // programmatic, exactly like any other `.checked =`.
-        this.setInteracted(true);
-        this.checked = proposed;
-        this.indeterminate = false;
-        const detail = { checked: this.checked, value: this.value };
-        emitValueEvents(this, 'input', detail, captured => this.emit('lr-input', captured));
-        emitValueEvents(this, 'change', detail, captured => this.emit('lr-change', captured));
-      },
+      commit,
     });
   }
 

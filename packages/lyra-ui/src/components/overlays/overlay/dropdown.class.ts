@@ -15,7 +15,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import type { Placement } from '@floating-ui/dom';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import { tag } from '../../../internal/prefix.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { MenuFocusTarget } from '../../layout/menu/menu-shared.js';
@@ -403,6 +403,16 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   /** Return the active generated or consumer-supplied menu engine. */
   getMenu(): LyraMenu | null {
     return this.menuEngine ?? null;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    this.seedFirstRenderState(() => {
+      const menu = futureSlotElements(this).find((element) => element.localName === tag('menu')) as LyraMenu | undefined;
+      if (!menu || this.consumerMenu) return;
+      this.consumerMenu = menu;
+      this.configureMenu(menu);
+    });
+    super.willUpdate(changed);
   }
 
   protected override updated(changed: PropertyValues): void {

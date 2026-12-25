@@ -6,6 +6,8 @@ import type { LyraDateInput } from '../components/forms/date-picker/date-input.c
 import type { LyraTimeInput } from '../components/forms/input/time-input.class.js';
 import type { LyraInput } from '../components/forms/input/input.class.js';
 import type { LyraNativeTimeInput } from '../components/forms/input/native-time-input.class.js';
+import type { LyraNumberInput } from '../components/forms/input/number-input.class.js';
+import type { LyraRecurrenceInput } from '../components/forms/input/recurrence-input.class.js';
 import type { LyraTextarea } from '../components/forms/textarea/textarea.class.js';
 import type { LyraRadioGroup } from '../components/forms/radio/radio-group.class.js';
 import type { LyraCheckbox } from '../components/forms/checkbox/checkbox.class.js';
@@ -207,7 +209,7 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
 /**
  * Replaces the native editor's entire value and commits the edit. The control handles its own
  * native input/change events, validation, form value and notifications. A canceled beforeinput
- * or a listener replacing the edit is respected. Supports number inputs through LyraInput.
+ * or a listener replacing the edit is respected.
  *
  * For `<lr-date-time-input>` pass the whole value, `"YYYY-MM-DDTHH:mm"` (seconds optional), or
  * `""` to clear it: the date and time editors are each edited through their own native entry
@@ -215,11 +217,11 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
  * @throws {Error} if the control is not mounted, enabled and writable, or the date-time text is malformed.
  */
 export async function typeIntoControl(
-  control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput,
+  control: LyraInput | LyraNumberInput | LyraNativeTimeInput | LyraRecurrenceInput | LyraTextarea | LyraDateTimeInput,
   text: string,
 ): Promise<void> {
   if (control.localName === tag('date-time-input')) return replaceDateTime(control as LyraDateTimeInput, text);
-  return replaceNativeText(control as LyraInput | LyraNativeTimeInput | LyraTextarea, text);
+  return replaceNativeText(control as Exclude<typeof control, LyraDateTimeInput>, text);
 }
 
 /**
@@ -369,7 +371,7 @@ export async function submitConfirmDecision(
 /**
  * Calls `switchEl.click()` -- `<lr-switch>`'s own documented programmatic activation path, which
  * it forwards onto its internal `role="switch"` control -- toggling `checked` through the same
- * `lr-switch-toggle-request` -> `input`/`lr-input`/`change`/`lr-change` sequence a real pointer
+ * `lr-change-request` -> `input`/`lr-input`/`change`/`lr-change` sequence a real pointer
  * click runs, rather than assigning `.checked` directly (which fires none of those events).
  *
  * @throws {Error} if `switchEl` is disconnected or disabled, directly or through an ancestor `<fieldset disabled>`.

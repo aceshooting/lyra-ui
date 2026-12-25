@@ -5,6 +5,9 @@ import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 import type { LyraCodeBlockCore } from '../../lr-code-block-core.js';
 import { loadShikiHighlighter } from './code-loader.js';
+import { expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
+
+for (const tag of ['lr-code-block', 'lr-code-block-core']) expectDeprecatedUsage(tag, 'property', 'withoutCopyButton');
 
 type AnyCodeBlock = LyraCodeBlock | LyraCodeBlockCore;
 

@@ -190,4 +190,17 @@ describe('<lr-log-viewer> timestamps and detail limits', () => {
     const rowsOf = (items: number) => extractFieldRows({ list: Array.from({ length: items }, () => 1) }, '', 10, 6, 5);
     expect([rowsOf(4), rowsOf(5)].map(({ rows, truncated }) => [rows.length, truncated])).to.deep.equal([[5, false], [5, true]]);
   });
+
+  it('keeps the time and the source of a hovered row readable', async () => {
+    const entry = { message: 'Stored', source: 'upload', level: 'info', timestamp: MOMENT } as const;
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer data-lr-theme-scope style="--lr-transition-fast: 0s" .entries=${[entry]}></lr-log-viewer>`);
+    try {
+      await hoverUntilMatched(part(el, 'row'), 'the row is hovered');
+      const text = getComputedStyle(part(el, 'message')).color;
+      expect([getComputedStyle(part(el, 'timestamp')).color, getComputedStyle(part(el, 'source')).color]).to.deep.equal([text, text]);
+      await expect(el).to.be.accessible();
+    } finally {
+      await resetMouse();
+    }
+  });
 });

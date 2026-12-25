@@ -195,7 +195,7 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
   exactly one canonical record per id, so a host needn't re-look-up ids against its own copy on every
   toggle. This derived detail is always canonicalized nonblank/first-wins regardless of the legacy
   `without-dedupe` switch. It is the only host-level report of a row toggle: the row checkbox's
-  `lr-checkbox-toggle-request`, native `input`/`change`, and `lr-input`/`lr-change` stay inside the
+  `lr-change-request`, native `input`/`change`, and `lr-input`/`lr-change` stay inside the
   component.
 - `lr-load-more` (`detail: null`) — from the virtual list's scroll-near-bottom detection while
   virtualized, or the `[part="load-more"]` button otherwise. Only fires while `hasMore` is true and

@@ -115,7 +115,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
     await sendKeys({ press: 'Enter' });
     await expanded;
     await el.updateComplete;
-    expect(el.expandedRowKeys.has('0')).to.equal(true);
+    expect(el.expandedRowKeys.includes('0')).to.equal(true);
     expect(toggle.getAttribute('aria-label')).to.equal('Collapse Record 0');
     expect(el.shadowRoot!.querySelectorAll('[part="expanded-row"]').length).to.equal(1);
     await expect(el).to.be.accessible();

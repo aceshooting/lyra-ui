@@ -77,7 +77,7 @@ radio emits none of those child value events; its group emits the sole aggregate
 below, so capture and bubble listeners cannot observe two differently shaped event sets. A
 standalone radio also emits `lr-activate` (`{ value }`) on every activation, including a click on
 the radio that is already checked, after the value events when the selection moved. Before a
-standalone radio checks itself, it dispatches the cancelable `lr-radio-select-request`
+standalone radio checks itself, it dispatches the cancelable `lr-change-request`
 (`{ checked: true, value }`, while `checked` still reads `false`): `preventDefault()` leaves it
 unchecked with no value events, and a listener that writes `checked` itself suppresses the built-in
 commit; a request that leaves it unchecked emits no `lr-activate`. Nothing commits either when a

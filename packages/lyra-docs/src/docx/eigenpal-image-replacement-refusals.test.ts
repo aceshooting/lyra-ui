@@ -5,7 +5,7 @@ const store = await import('@docx-editor.dev/core/store');
 import { docxFixture, relationship } from '../../test/admission-fixtures.js';
 import { decodePort, engine, replacementFixture as fixture, replacementSource as input, valid } from '../../test/image-preflight-harness.js';
 import { preflightImageReplacement } from './eigenpal-image-replacement.js';
-import { WORD_NS } from './ooxml.js';
+import { WORD_NS } from '../shared/ooxml.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 type Fixture = ReturnType<typeof fixture>;

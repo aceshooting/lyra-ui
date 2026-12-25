@@ -81,8 +81,7 @@ export interface LyraCodeBlockEventMap extends LyraCodeBlockBaseEventMap {}
  * or a `<template>`; children with a `slot` attribute are excluded). It is dedented, and
  * `without-dedent` keeps it as written apart from the newline right after the opening tag. A
  * non-empty `code` property wins and is never dedented. `wrap` wraps long lines instead of
- * scrolling; both plain and highlighted rendering honor it. `label` aliases the host `aria-label`
- * and `without-copy` aliases `without-copy-button`.
+ * scrolling; both plain and highlighted rendering honor it. `label` aliases the host `aria-label`.
  *
  * Adopts the `line-range` slice of this library's shared anchor-target contract:
  * `highlights`/`activeHighlightId` paint (and `highlight-lines` additionally marks) per-line
@@ -130,7 +129,7 @@ export interface LyraCodeBlockEventMap extends LyraCodeBlockBaseEventMap {}
  * @csspart language - The `language` badge, when set, so the language is
  *   exposed to assistive tech as visible text rather than only a `language`
  *   attribute a screen reader would never announce.
- * @csspart copy-button - The copy-to-clipboard control, unless `without-copy-button`. A composed
+ * @csspart copy-button - The copy-to-clipboard control, unless `without-copy`. A composed
  *   `<lr-icon-button>` as of 16.0.0: it still owns the accessible name, the activation and the part
  *   names, while its background, radius, hover/press mixes, focus ring and hit-area floor now come
  *   from `--lr-icon-button-*`. Also carries `copy-button-text` or `copy-button-icon` for the active

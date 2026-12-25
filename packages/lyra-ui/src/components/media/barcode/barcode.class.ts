@@ -3,9 +3,11 @@ import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import {
   blankNumberConverter,
   literalSetConverter,
+  reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -110,7 +112,7 @@ function validColorOverride(value: unknown): string | undefined {
  * @csspart base - Outer container wrapping the SVG barcode, empty state, or error state.
  * @csspart svg - The inline `<svg>` barcode graphic.
  * @csspart bars - The `<g>` element containing all dark barcode bar `<rect>`s (and optional ITF-14 bearer bars).
- * @csspart text - The `<text>` element displaying the human-readable encoded value when `display-value` is enabled.
+ * @csspart text - The `<text>` element displaying the human-readable encoded value, omitted with `without-value-text`.
  * @csspart error - Localized visible error message shown when `value` is invalid for the active `format`.
  * @csspart empty - Localized empty state shown when `value` is empty.
  * @cssprop [--lr-barcode-fill=var(--lr-color-text)] - Foreground color of bars and human-readable text.
@@ -176,15 +178,32 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     this.requestUpdate('label', oldValue);
   }
 
-  /** Renders the human-readable encoded value below the bars. Pass `display-value="false"` in
-   *  markup or `.displayValue=${false}` to hide it. */
+  /** Hides the human-readable encoded value below the bars. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-value-text' }) withoutValueText = false;
+
+  /** Whether the deprecated name was written, which alone puts its attribute into the markup. */
+  private displayValueWritten = false;
+
+  /** Renders the human-readable encoded value below the bars. A written value is reflected.
+   * @default true
+   * @deprecated Use `withoutValueText` (`without-value-text`), which has the opposite meaning. */
   @property({
     type: Boolean,
-    reflect: true,
     attribute: 'display-value',
     converter: trueDefaultBooleanConverter,
+    noAccessor: true,
   })
-  displayValue = true;
+  get displayValue(): boolean {
+    return !this.withoutValueText;
+  }
+
+  set displayValue(value: boolean) {
+    warnDeprecatedUsage(this, 'property', 'displayValue', 'without-value-text');
+    this.displayValueWritten = true;
+    const old = this.displayValue;
+    this.withoutValueText = !value;
+    this.requestUpdate('displayValue', old);
+  }
 
   private _width = DEFAULT_MODULE_WIDTH;
 
@@ -284,6 +303,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.displayValueWritten) reflectTrueDefaultBoolean(this, 'display-value', this.displayValue);
     const isInitialUpdate = !this.hasCompletedInitialUpdate;
     this.hasCompletedInitialUpdate = true;
 
@@ -374,17 +394,17 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     const isGs1Guarded =
       encoded.format === 'ean13' || encoded.format === 'ean8' || encoded.format === 'upca';
     const useSplitGs1Text =
-      this.displayValue &&
+      !this.withoutValueText &&
       isGs1Guarded &&
       (encoded.format === 'ean8' || marginModules >= MIN_OUTSIDE_DIGIT_MARGIN);
     const guardExtension =
-      this.displayValue && isGs1Guarded
+      !this.withoutValueText && isGs1Guarded
         ? Math.round(textFontSize * (useSplitGs1Text ? 0.55 : 0.35))
         : 0;
 
     let totalHeight = frameBottomY;
     let textY = 0;
-    if (this.displayValue) {
+    if (!this.withoutValueText) {
       const textGap = Math.max(3, Math.round(textFontSize * 0.25));
       const textTopY = useSplitGs1Text ? frameBottomY : frameBottomY + guardExtension;
       textY = textTopY + textGap + Math.round(textFontSize * 0.85);
@@ -416,7 +436,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
         : nothing}${encoded.bars.map(
         (bar) =>
           svg`<rect x=${barsStartX + bar.x * moduleWidth} y=${barsTopY} width=${bar.width * moduleWidth} height=${bar.guard ? barHeight + guardExtension : barHeight}></rect>`,
-      )}</g>${this.displayValue
+      )}</g>${!this.withoutValueText
         ? this.renderText(encoded, barsStartX, totalWidth, textY, textFontSize, useSplitGs1Text)
         : nothing}</svg>`;
   }

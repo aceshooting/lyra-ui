@@ -11,7 +11,7 @@ function points(chart: LyraLiteChart): SVGCircleElement[] {
 }
 
 it('keeps nonpositive observations individually accessible at the log baseline and restores decade spacing after replacement', async () => {
-  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale="logarithmic"
+  const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale-type="logarithmic"
     style="inline-size:420px;block-size:240px" .labels=${['Loss', 'Even', 'Gain']}
     .datasets=${[{ label: 'Balance', data: [-8, -4, 0] }]}></lr-lite-chart>`);
   await waitUntil(() => points(chart).length === 3);

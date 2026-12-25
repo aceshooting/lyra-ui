@@ -2,7 +2,7 @@ import { DOCX_ZIP_LIMITS } from '@aceshooting/lyra-ui/utils/docx-zip-admission.j
 import type { DocxAction, DocxCommand, DocxHighlight, DocxResult, DocxTableAction, DocxImageAction } from './types.js';
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
 import { isDocxXmlText } from './xml-text.js';
-import { ownDataRecord } from './own-data-record.js';
+import { ownDataRecord } from '../shared/own-data-record.js';
 import { normalizeDocxReviewAction } from './review-types.js';
 
 export const DOCX_LIMITS = Object.freeze({

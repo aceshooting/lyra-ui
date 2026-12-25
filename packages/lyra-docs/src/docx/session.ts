@@ -7,8 +7,8 @@ import type { DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageOperation, DocxMountOwnership, DocxSessionPort, DocxTableLabels } from './engine-port.js';
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
 import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
-import { ownDataRecord } from './own-data-record.js';
-import { isAbortSignal, isUint8Array } from './realm-brands.js';
+import { ownDataRecord } from '../shared/own-data-record.js';
+import { isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
   DocxSaveReceipt, DocxSerializationOptions, DocxSelection, DocxSelectionLease, DocxSession,

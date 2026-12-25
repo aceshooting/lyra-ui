@@ -312,6 +312,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
 
   @state() private fetchState: CsvState = { kind: 'idle' };
   private readonly transport = new ViewerSourceController(this, {
+    keepSource: true,
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.src !== this.table.lastLoadSrc) return;
@@ -330,7 +331,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     locale: () => this.effectiveLocale,
     pageScroll: () => this.scrollMode === 'page',
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
-    load: () => this.load(),
+    load: (limitsOnly) => this.load(limitsOnly),
     // A re-search scheduled for the legacy document must not query a source assigned since.
     research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
     jump: (match) => this.jumpToCell(match.row, match.col),
@@ -396,7 +397,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     this.virtualListInputsCache = undefined;
   }
 
-  private async load(): Promise<void> {
+  private async load(limitsOnly = false): Promise<void> {
     if (this.dataSource !== undefined) {
       // The source owns the display, so a previous document is released rather than retained.
       this.releaseDocument();
@@ -421,7 +422,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       return;
     }
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await this.transport.begin(this.src);
+    await (limitsOnly ? this.transport.reload(this.src) : this.transport.begin(this.src));
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {

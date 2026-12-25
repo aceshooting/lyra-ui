@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openEigenpalDocument } from './eigenpal-adapter.js';
-import { WORD_NS as W } from './ooxml.js';
+import { WORD_NS as W } from '../shared/ooxml.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort } from './engine-port.js';
 import type { DocxBatchEdit, DocxResult } from './types.js';
 import { deferred, harness, reached, sessionStates, settled, type SessionControl } from '../../test/eigenpal-adapter-harness.js';

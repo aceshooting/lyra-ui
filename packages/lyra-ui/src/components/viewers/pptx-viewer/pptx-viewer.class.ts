@@ -24,7 +24,9 @@ import {
   type PptxViewerAdapter,
   type PptxViewerAdapterEvent,
 } from './pptx-loader.js';
-import { assertPptxArchiveWithinLimits } from './pptx-resource-guard.js';
+import { assertPptxArchiveWithinLimits, pptxMetafileEntries } from './pptx-resource-guard.js';
+import { PPT_EXTENSIONS, PPT_MIME_TYPE } from './ppt-format.js';
+import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { styles } from './pptx-viewer.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
@@ -112,6 +114,11 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * objects, and several advanced effects.
  * Remote bytes and measured ZIP expansion are bounded before renderer parsing. Peers lacking
  * complete, safely bounded ZIP limits fail closed.
+ * PowerPoint 97 to 2003 files (`.ppt`, `.pps`, `.pot`) open in a built-in reader that loads only for
+ * that format and needs no peer. It shows one slide at a time with text boxes and pictures
+ * at their position; master artwork, headers, footers, fills, lines, animation and speaker notes are
+ * left out. Encrypted and older files show the load error.
+ * EMF and WMF pictures of either format are drawn by a built-in reader, loaded only when there are any.
  * Slides and thumbnails block external images, picture fills, audio, video, and posters linked
  * by the presentation. Embedded package media remains; linked media is omitted or gets a placeholder.
  * Hyperlinks require host handling by default. Thumbnails are passive.
@@ -1252,6 +1259,13 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   private async openPresentation(response: Response, token: ViewerSourceToken): Promise<void> {
     if (this.isLoadStale(token)) return;
+    // A binary presentation needs no peer, so a likely one is read before the renderer is requested.
+    let buffer: ArrayBuffer | undefined;
+    if (this.data != null || hasFormatHint(response, this.src, this.name, PPT_EXTENSIONS, [PPT_MIME_TYPE])) {
+      buffer = await this.source.readArrayBuffer(response);
+      if (this.isLoadStale(token)) return;
+      if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);
+    }
     const module = await this.loadRenderer();
     if (this.isLoadStale(token)) return;
     if (!module) {
@@ -1259,20 +1273,25 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       this.reportLoadError(new LyraUserFacingError(message()), message, token);
       return;
     }
-    const buffer = await this.source.readArrayBuffer(response);
+    if (!buffer) {
+      buffer = await this.source.readArrayBuffer(response);
+      if (this.isLoadStale(token)) return;
+      if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);
+    }
+    const source = buffer;
+    await assertPptxArchiveWithinLimits(source, { signal: token.signal });
     if (this.isLoadStale(token)) return;
-    await assertPptxArchiveWithinLimits(buffer, { signal: token.signal });
-    if (this.isLoadStale(token)) return;
-    // The renderer needs a laid-out container, so mount it now but stay busy until open settles.
-    this.phase = 'mounted';
-    this.opening = true;
-    await this.updateComplete;
-    if (this.isLoadStale(token)) return;
-    if (!this.containerEl) { this.opening = false; return; }
-    // The renderer's own defaults (width fit, 100%) are left implicit.
-    const view = this.resolvedView();
-    try {
-      const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {
+    const metafiles = pptxMetafileEntries(source);
+    let shown = source;
+    if (metafiles) {
+      const { drawPptxMetafiles } = await import('./pptx-metafiles.js');
+      shown = await drawPptxMetafiles(
+        source, metafiles, this.ownerDocument, module.RECOMMENDED_ZIP_LIMITS, () => this.isLoadStale(token), token.signal,
+      );
+      if (this.isLoadStale(token)) return;
+    }
+    await this.mountPresentation(source, token, async (container, view) => {
+      const openedViewer = await module.PptxViewer.open(shown, container, {
         externalMedia: 'block',
         lazyMedia: true,
         zipLimits: module.RECOMMENDED_ZIP_LIMITS,
@@ -1285,13 +1304,51 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         if (typeof destroy !== 'function') return;
         try { destroy.call(openedViewer); } catch { /* Retiring a malformed or superseded peer must not mask the outcome. */ }
       };
-      if (this.isLoadStale(token)) { destroyOpened(); return; }
+      if (this.isLoadStale(token)) { destroyOpened(); return null; }
       const viewer = adaptPptxViewer(openedViewer);
       if (!viewer) {
         destroyOpened();
         throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
       }
       this.documentLinks.guardPresentation(openedViewer, index => { void this.goToSlide(index); });
+      return viewer;
+    });
+  }
+
+  /** Opens a PowerPoint 97 to 2003 file with the built-in reader, loaded for this format only. */
+  private async openBinaryPresentation(buffer: ArrayBuffer, token: ViewerSourceToken): Promise<void> {
+    const [{ parsePpt }, { mountPptDeck }] = await Promise.all([import('./ppt-parser.js'), import('./ppt-presentation.js')]);
+    if (this.isLoadStale(token)) return;
+    const deck = parsePpt(buffer);
+    if (deck.storedPictures.length > 0) {
+      const { drawStoredPictures } = await import('../../../internal/metafile/office-pictures.js');
+      await drawStoredPictures(deck.storedPictures, this.ownerDocument, () => this.isLoadStale(token));
+      if (this.isLoadStale(token)) return;
+    }
+    await this.mountPresentation(buffer, token, (container, view) => mountPptDeck(deck, container, view));
+  }
+
+  /** Opens a presentation into the container; `open` resolves `null` when its load went stale. */
+  private async mountPresentation(
+    buffer: ArrayBuffer,
+    token: ViewerSourceToken,
+    open: (
+      container: HTMLElement,
+      view: { fit: PptxFitMode; zoomPercent: number },
+    ) => PptxViewerAdapter | Promise<PptxViewerAdapter | null>,
+  ): Promise<void> {
+    // The renderer needs a laid-out container, so mount it now but stay busy until open settles.
+    this.phase = 'mounted';
+    this.opening = true;
+    await this.updateComplete;
+    if (this.isLoadStale(token)) return;
+    if (!this.containerEl) { this.opening = false; return; }
+    // The renderer's own defaults (width fit, 100%) are left implicit.
+    const view = this.resolvedView();
+    try {
+      const viewer = await open(this.containerEl, view);
+      if (!viewer) return;
+      if (this.isLoadStale(token)) { viewer.destroy(); return; }
       this.viewer = viewer;
       this.notesSource = buffer;
       this.appliedView = view;

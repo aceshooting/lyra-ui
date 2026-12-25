@@ -1,4 +1,5 @@
 export type {} from '../combobox/option.class.js';
+import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
@@ -12,6 +13,7 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { property, query, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import {
@@ -63,7 +65,8 @@ import {
 } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { sameNodes } from '../../../internal/composed-tree.js';
+import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import { styles } from './select.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
@@ -83,7 +86,6 @@ import {
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
 import {
-  literalSetConverter,
   optionalLiteralSetConverter,
   omittedEmptyStringConverter,
   blankNumberConverter,
@@ -129,7 +131,9 @@ import {
   handleSelectTriggerKeyDown,
   measureSelectAdornmentInsets,
   measureVirtualListboxGeometry,
+  observeSelectAdornments,
   revealSelectActiveOption,
+  SELECT_PLACEMENT,
 } from './select-overlay.js';
 import {
   renderSelectBuiltInTag,
@@ -166,10 +170,6 @@ const NO_CUSTOM_TAG = Symbol('no-custom-tag');
 
 // Invalid writes resolve to the declared default or unset for `sync`.
 const SELECT_APPEARANCE = appearanceConverter('outlined');
-const SELECT_PLACEMENT = literalSetConverter<Placement>([
-  'top', 'top-start', 'top-end', 'right', 'right-start', 'right-end',
-  'bottom', 'bottom-start', 'bottom-end', 'left', 'left-start', 'left-end',
-], 'bottom');
 const SELECT_SYNC = optionalLiteralSetConverter<PlaceSync>(['width', 'height', 'both']);
 
 export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
@@ -1013,7 +1013,7 @@ export class LyraSelect<
   @state() private listboxHidden = true;
   /** Rows mount on first open, so a closed picker with hundreds of options stays cheap. */
   @state() private listboxRendered = false;
-  @state() private listboxPositioned = false;
+  @placedAttribute('[part="listbox"]', 'data-positioned') private listboxPositioned = false;
 
   private _isFirstUpdate = true;
   private openVetoed = false;
@@ -1058,7 +1058,7 @@ export class LyraSelect<
   private readonly typeAheadMemo: TypeAheadMemo = new WeakMap();
   /** Watches the trigger's start/end adornments while `multiple`, so the overlaid chip row is inset
    *  past them instead of painting over them. Idle (and unobserved) in single mode. */
-  private readonly adornmentObserver = new OwnedResizeObserver(this, () => this.measureAdornmentInsets());
+  private readonly adornmentObserver = new OwnedResizeObserver(this, () => measureSelectAdornmentInsets(this.renderRoot));
 
   /** Focus the internal select trigger. */
   override focus(options?: FocusOptions): void {
@@ -1143,7 +1143,7 @@ export class LyraSelect<
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Capture mount state before hasUpdated becomes true in updated().
+    // Read before hasUpdated becomes true.
     this._isFirstUpdate = !this.hasUpdated;
     // Re-apply initial values once `multiple` has settled. Occurrence-based selectedOptions
     // requests wait for the first collected slot catalog, after its reset defaults are captured.
@@ -1168,6 +1168,10 @@ export class LyraSelect<
         this._resolvingPendingInitialSelection = false;
       }
     }
+    this.seedFirstRenderState(() => {
+      const options = futureSlotElements(this).filter(isLyraOptionElement);
+      if (options.length && !this.optionsObserved) this.applyOptions(options);
+    });
     this.announceOpenTransition(changed);
     if (changed.has('open') && !this.openVetoed) this.listboxPositioned = false;
     if (this.open) {
@@ -1739,16 +1743,19 @@ export class LyraSelect<
    * to seed and falls through to the harmless `reflectSelected()` re-sync at the end.
    */
   private collectOptionsFromSlot(slot: HTMLSlotElement): void {
+    this.applyOptions(slot.assignedElements({ flatten: true }).filter(isLyraOptionElement));
+  }
+
+  private applyOptions(options: LyraOption[]): void {
+    this.optionsObserved = true;
+    this.adornments.clear();
+    if (this._defaultCaptured && sameNodes(options, this.options)) return this.reflectSelected();
     const previous = new Set(this.options);
     const previousActive = this.activeOption;
     const previousActiveRawIndex = previousActive
       ? this.options.indexOf(previousActive)
       : this.activeIndex;
-    this.options = slot
-      .assignedElements({ flatten: true })
-      .filter(isLyraOptionElement);
-    this.optionsObserved = true;
-    this.adornments.clear();
+    this.options = options;
     this.reconcileActiveOption(previousActive, previousActiveRawIndex);
     if (!this._defaultCaptured) {
       this._defaultCaptured = true;
@@ -2256,11 +2263,10 @@ export class LyraSelect<
       this.restoreFocusOnClose = true;
       if (shouldRefreshPosition) this.positionListbox();
     } else if (shouldRefreshPosition) {
-      // Live positioning-option changes update the existing overlay entry in place. Re-registering
-      // it would incorrectly promote the select to the top of the stack and refire lifecycle.
+      // Updated in place: registering again would promote the select and refire lifecycle.
       this.positionListbox();
     }
-    if (changed.has('activeIndex') || changed.has('options') || changed.has('listboxPositioned')) {
+    if (changed.has('activeIndex') || changed.has('options')) {
       this.revealActiveOption();
     }
     this.toggleAttribute(
@@ -2278,15 +2284,7 @@ export class LyraSelect<
       this.adornmentObserver.clear();
       return;
     }
-    for (const name of ['start', 'end']) {
-      const node = this.renderRoot.querySelector(`[part="${name}"]`);
-      // The initial observation delivers once, which performs the first measurement.
-      if (node) this.adornmentObserver.observe(node);
-    }
-  }
-
-  private measureAdornmentInsets(): void {
-    measureSelectAdornmentInsets(this.renderRoot);
+    observeSelectAdornments(this.renderRoot, this.adornmentObserver);
   }
 
   private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
@@ -2711,7 +2709,7 @@ export class LyraSelect<
         <div
           part="listbox"
           ?hidden=${this.listboxHidden}
-          ?data-positioned=${this.listboxPositioned}
+          ?data-positioned=${live(this.listboxPositioned)}
           id=${this.listId}
           role="listbox"
           aria-multiselectable=${this.multiple ? 'true' : 'false'}

@@ -18,8 +18,9 @@ number` (attribute: false, epoch milliseconds), `files: CommitFileChange[] = []`
 `deletions` across `files`. Counts are normalized to finite non-negative integers before per-file
 display, total arithmetic, localization, and accessible summaries. `path` is the file identity;
 empty/blank paths and later duplicates are omitted before both diffstat arithmetic and row events. `filesExpanded:
-boolean = false` (attribute `files-expanded`, reflected), and `withoutCopyButton: boolean = false` (attribute
-`without-copy-button`, reflected) — hides the hash copy button.
+boolean = false` (attribute `files-expanded`, reflected), and `withoutCopy: boolean = false` (attribute
+`without-copy`, reflected) — hides the hash copy button. `withoutCopyButton` / `without-copy-button` is
+its deprecated alias.
 `size: LyraSize = 'm'` (reflected) — density on the shared size scale: `s` (and the smaller
 `xs`/`2xs`) tightens `[part="base"]` padding for a commit rendered as a row in a list or PR
 timeline, same convention as `<lr-agent-run>`'s own `size`; the border stays, so pair it with
@@ -33,8 +34,8 @@ exported alias `CommitCardAppearance` is retained as a name for the same union.
 **Slots:** `actions` — trailing header controls (e.g. an "open PR" button).
 
 **Events:** `lr-file-select` (`detail: { filePath: string }`), cancelable `lr-toggle-request` (`detail: { expanded: boolean }`), `lr-toggle` (`detail: { expanded: boolean; collapsed: boolean }`), and `lr-copy` (`detail: { ok: true; text: string }`, fired only after the full-hash clipboard write
-resolves successfully). A failed or unavailable write emits the compatibility `lr-error` event
-(no detail) and `lr-copy-error` (`detail: { ok: false; text: string; reason:
+resolves successfully). A failed or unavailable write emits
+`lr-copy-error` (`detail: { ok: false; text: string; reason:
 'unsupported'|'denied'|'failed'; error: unknown }`) instead; failure never emits `lr-copy`.
 
 **Toggle request and colours:** `lr-toggle-request` (`detail: { expanded }`) is a cancelable proposal dispatched before the file list folds; preventing it keeps the list as is. File rows, the copy button and the per-file counts follow `--lr-color-text`, `--lr-color-success` and `--lr-color-danger`.
@@ -42,7 +43,7 @@ resolves successfully). A failed or unavailable write emits the compatibility `l
 **CSS parts:** `base`, `subject`, `body`, `hash`, `meta`, `author`, `time`, `diffstat`, `additions`,
 `deletions`, `files-toggle` (its visible name is the constant `commitCardChangedFiles` count,
 `{count} changed files`, while `aria-expanded` reports the state), `file` (carries `data-status`), `file-path`, `file-status`,
-`file-additions`, `file-deletions`, `copy-button` (not rendered while `without-copy-button`),
+`file-additions`, `file-deletions`, `copy-button` (not rendered while `without-copy`),
 `limit` (shown when the expanded file list exceeds the render cap), and `actions`.
 
 `file-status` is the one-letter git-status badge (`A`/`M`/`D`/`R`/`U`/`C`/`!`) rendered inside

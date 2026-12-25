@@ -29,5 +29,6 @@
 - [content-security-policy.md](./viewers/content-security-policy.md) — Content Security Policy
 - [exported-typescript-contracts.md](./viewers/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-docx-editor.md](./viewers/lr-docx-editor.md) — `lr-docx-editor`
+- [lr-xlsx-editor.md](./viewers/lr-xlsx-editor.md) — `lr-xlsx-editor`
 - [lr-openapi-viewer.md](./viewers/lr-openapi-viewer.md) — `lr-openapi-viewer`
 - [lr-diagram-viewer.md](./viewers/lr-diagram-viewer.md) — `lr-diagram-viewer`

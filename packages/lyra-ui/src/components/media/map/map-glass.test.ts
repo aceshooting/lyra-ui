@@ -171,6 +171,8 @@ describe('map floating chrome material', () => {
       legend.scrollLeft = 0;
       await waitUntil(() => parseFloat(getComputedStyle(layer, '::before').height) === legend.clientHeight);
       await waitUntil(() => getComputedStyle(legend).direction === direction);
+      // The layer follows the reset scroll position in the next scroll event or layout pass.
+      await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-scroll-offset') === `${legend.scrollLeft}px`);
       const initial = layer.getBoundingClientRect();
       legend.scrollTop = 120;
       legend.scrollLeft = direction === 'rtl' ? -50 : 50;

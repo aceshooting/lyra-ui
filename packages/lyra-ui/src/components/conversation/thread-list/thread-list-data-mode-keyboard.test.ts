@@ -351,7 +351,7 @@ describe('data mode: arrow, row', () => {
       input.value = "today";
       input.dispatchEvent(new Event("input"));
       const ev = await eventPromise;
-      expect(ev.detail).to.deep.equal({ text: "today", matchCount: 1 });
+      expect(ev.detail).to.deep.equal({ query: "today", text: "today", matchCount: 1 });
     });
 
     it("drops records without a string title before filtering", async () => {
@@ -745,6 +745,7 @@ describe('data mode: arrow, row', () => {
         )!;
         clearButton.click();
         expect((await filterPromise).detail).to.deep.equal({
+          query: "",
           text: "",
           matchCount: 3, // the three non-archived fixture threads; withArchived defaults to false
         });
@@ -781,7 +782,7 @@ describe('data mode: arrow, row', () => {
         el.shadowRoot!
           .querySelector<HTMLButtonElement>('[part="clear-button"]')!
           .click();
-        expect((await queryPromise).detail).to.deep.equal({ text: "" });
+        expect((await queryPromise).detail).to.deep.equal({ query: "", text: "" });
       });
     });
   });

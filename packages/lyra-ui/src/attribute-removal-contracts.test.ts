@@ -1,4 +1,5 @@
 import { outcomeOf, prepareDefaultElement, runInBatches, type Outcome } from '../test/element-contracts.js';
+import { expectDeprecatedUsage } from '../test/expected-deprecations.js';
 import { expect, waitUntil } from '@open-wc/testing';
 import { nextFrame } from '../test/frames.js';
 import './all.js';
@@ -81,6 +82,8 @@ describe('removing authored text attributes from connected components', () => {
       if (typeof defaultValue !== 'string' && !optionalCopy) continue;
       const attribute = typeof declaration.attribute === 'string' ? declaration.attribute : property.toLowerCase();
       const title = `${name}.${attribute} can be removed and restored after rendering`;
+      // Every public property is exercised, the deprecated ones included, so their warning is expected here.
+      expectDeprecatedUsage(name, 'property', property);
       const test = { title, name, property, attribute, optionalCopy };
       (rounds[index++] ??= []).push(test);
       let reported = false;

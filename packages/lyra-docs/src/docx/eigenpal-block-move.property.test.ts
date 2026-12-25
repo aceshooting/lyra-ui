@@ -4,7 +4,7 @@ import test from 'node:test';
 import { docxFixture } from '../../test/admission-fixtures.js';
 import { normalizeDocxBatch } from './document-operations.js';
 import { prepareBlockMove } from './eigenpal-block-move.js';
-import { WORD_NS } from './ooxml.js';
+import { WORD_NS } from '../shared/ooxml.js';
 
 const engine = await import('@docx-editor.dev/core/store');
 const require = createRequire(import.meta.url);

@@ -14,9 +14,9 @@ component when migrated markup has named `start` and `end` panes. The separate `
 Lyra's multi-panel layout: its direct default-slot children, responsive collapse modes, and
 multi-divider events are intentionally a different API.
 
-Both `lr-resize-request` and `lr-reposition-request` detail fields `position` and `positionInPixels` measure from the
+The `lr-resize-request` detail fields `position` and `positionInPixels` measure from the
 selected primary edge and agree with accepted public property readback, including `primary="end"`.
-Both events describe one proposal. Canceling either preserves both prior values. Direct property writes remain silent.
+Canceling the event preserves both prior values. Direct property writes remain silent.
 
 **Properties:**
 
@@ -89,7 +89,7 @@ render; read `stacked` for the initial layout:
 </script>
 ```
 
-**Events:** `lr-resize-request` and the mirrored `lr-reposition-request` (both cancelable and
+**Events:** `lr-resize-request` (cancelable and
 fired before each pointer or keyboard resize step; `detail: LyraSplitPanelRepositionDetail`, where
 `{ position, positionInPixels }` is the final snapped and constrained proposed position measured
 from the selected `primary` pane's edge. Call `preventDefault()` to leave both position properties

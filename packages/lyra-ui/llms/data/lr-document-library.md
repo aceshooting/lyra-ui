@@ -112,7 +112,7 @@ forward instance `strings` to the composed table.
 counted `dataSource`: setting both fails visibly without invoking either provider or falling back
 to `documents`. With both unset, the legacy array route keeps its existing behavior.
 `DocumentLibraryCursorSource = LyraCursorSource<LibraryDocument, DocumentLibrarySourceQuery>` and
-`DocumentLibraryQueryChangeDetail { readonly searchTerm: string;
+`DocumentLibraryQueryChangeDetail { readonly query: string; readonly searchTerm: string;
 readonly tags: readonly string[]; }` are exported by the component class entry. The generic cursor types
 come from `@aceshooting/lyra-ui/data-sources.js`; see the [provider guide](../shared/events-and-types.md#large-collection-sources).
 
@@ -189,10 +189,11 @@ newer requests wait instead of overlapping it. The host owns callback cost and b
 **Events:**
 
 - `lr-filter-change` — array/counted routes only; non-cancelable, with fresh frozen readonly
-  `{ searchTerm, tags, matchCount }` and the exact admitted/global match count.
+  `{ query, tags, matchCount }` and the exact admitted/global match count.
 - `lr-query-change` — cursor route only; non-cancelable, with fresh frozen readonly
-  `{ searchTerm, tags }` after a user search edit. It is an immediate input notification, not a
+  `{ query, tags }` after a user search edit. It is an immediate input notification, not a
   result/total notification; programmatic assignments are silent and no `matchCount` is fabricated.
+  In both events `searchTerm` is a deprecated copy of `query`.
 - `lr-sort-request` — cancelable; proposes frozen readonly `{ phase: 'request', sortKey, sortDir }`.
 - `lr-sort` — non-cancelable; an accepted sort commits the same fields with `phase: 'commit'`.
 - `lr-selection-change` — non-cancelable; fresh frozen readonly `{ documentIds, selectedRowKeys }`, with both keys referencing the same array.
@@ -219,7 +220,7 @@ element).
 assignments stay silent; each selection change the user makes (row or select-all checkbox, "Clear
 selection") appends the localized selected count to the document's shared light-DOM polite sink.
 Internal search, tag-filter, and checkbox native `input`/`change` plus prefixed `lr-input`/
-`lr-change` aliases, the checkboxes' `lr-checkbox-toggle-request` proposals, the tag combobox's
+`lr-change` aliases, the checkboxes' `lr-change-request` proposals, the tag combobox's
 lifecycle/filter/clear/invalid events, table pagination and priority-column visibility events, and
 the table's click-anywhere selection event stop at the component's translation boundary. The table is still in multiple-selection semantics so
 `selectedDocumentIds` reaches row `aria-selected`; document selection itself remains checkbox-owned, while

@@ -140,7 +140,8 @@ export interface TableViewerHooks<M> {
   localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
   locale(): string;
   schedule(callback: () => void, key?: string): void;
-  load(): Promise<void>;
+  /** `limitsOnly`: the source is the same and only an admission limit changed. */
+  load(limitsOnly?: boolean): Promise<void>;
   /** Runs the viewer's own `search()` again (locale change). */
   research(query: string): Promise<number>;
   /** Scrolls one match into view. */
@@ -277,6 +278,12 @@ export class TableViewerController<M extends { row: number; col: number }> {
     this.pageRtl = undefined;
   }
 
+  /** Everything a render reads from {@link ensureGeometry}; undefined while nothing is measured. */
+  private geometryKey(): string | undefined {
+    if (this.geometryWidth === undefined || this.rowHeightPx === undefined) return undefined;
+    return [this.geometryWidth, this.rowHeightPx, this.geometryAllocation, this.pageOffset, this.pageRtl].join();
+  }
+
   private syncPageListeners(): void {
     const active = Boolean(this.hooks.pageScroll?.()) && this.host.isConnected;
     const view = active ? (this.host.ownerDocument?.defaultView ?? undefined) : undefined;
@@ -304,7 +311,14 @@ export class TableViewerController<M extends { row: number; col: number }> {
     this.invalidateGeometry();
     const Resize = this.host.ownerDocument.defaultView?.ResizeObserver;
     if (Resize && !this.resize) {
-      this.resize = new Resize(() => { this.invalidateGeometry(); this.hooks.repaint(); });
+      this.resize = new Resize(() => {
+        const rendered = this.geometryKey();
+        this.invalidateGeometry();
+        // Without a geometry no render depends on the size.
+        if (rendered === undefined) return;
+        this.ensureGeometry();
+        if (this.geometryKey() !== rendered) this.hooks.repaint();
+      });
       this.resize.observe(this.host);
     }
     this.syncPageListeners();
@@ -376,7 +390,10 @@ export class TableViewerController<M extends { row: number; col: number }> {
       state.kind,
       state.message?.() ?? this.hooks.localize('loadingDocument'),
     );
-    if (['dataSource', 'src', 'rows', 'table', 'workbook', 'maxRows', 'maxColumns', 'maxBytes'].some(key => this.reloads(changed, key))) this.hooks.schedule(() => { void this.hooks.load(); });
+    const sourceChanged = ['dataSource', 'src', 'rows', 'table', 'workbook'].some(key => this.reloads(changed, key));
+    if (sourceChanged || ['maxRows', 'maxColumns', 'maxBytes'].some(key => changed.has(key))) {
+      this.hooks.schedule(() => { void this.hooks.load(!sourceChanged); });
+    }
     if (this.pendingResetEvent) {
       this.pendingResetEvent = false;
       this.search.emit();

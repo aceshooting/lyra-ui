@@ -94,14 +94,15 @@ normalizes to `'sources'`, emits `lr-tab-change`, and moves focus to the Sources
 An invalid runtime or authored `activeTab` value follows the same fallback instead of leaving every
 tab and panel inactive.
 
-**Events:** `lr-tab-change` (`{ activeTab }`, emitted only for a distinct accepted selection),
+**Events:** `lr-tab-change` (`{ value }`, emitted only for a distinct accepted selection; the detail
+also has `activeTab`, a deprecated second spelling of `value`),
 `lr-source-create`, `lr-source-sync`, `lr-source-pause`,
 `lr-source-delete`, `lr-ingestion-retry`, and `lr-ingestion-cancel` (the latter four preserve the
 correlated ids/details from their composed primitives).
 `lr-activate` (`detail: { value: 'sources' | 'ingestion' }`, bubbling, composed, non-cancelable)
 fires on **every** user activation of an available tab — a click, or an Arrow/Home/End key —
-whether or not `activeTab` actually moved. `value` is the activated tab, the same identity
-`lr-tab-change` reports under the key `activeTab`. It reports that the user picked a tab and gates
+whether or not `activeTab` actually moved. `value` is the activated tab, the same field and
+identity `lr-tab-change` reports. It reports that the user picked a tab and gates
 nothing. Use it for the repeat pick `lr-tab-change` deliberately stays silent for — "refresh that
 queue" is a real intent — which from the keyboard is otherwise unobservable, because Home on an
 already-first active tab (or End on an already-last one) activates a tab and produces no click at

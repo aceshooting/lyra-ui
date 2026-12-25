@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from "../../../../test/layout-pass.js";
 import '../../lr-selection-toolbar.js';
 import type { LyraSelectionToolbar, SelectionActionDetail } from './selection-toolbar.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -229,13 +230,13 @@ it("shows a localized failure and emits the full denied clipboard outcome withou
     let copies = 0;
     el.addEventListener("lr-selection-action", () => actions++);
     el.addEventListener("lr-copy", () => copies++);
-    const genericError = oneEvent(el, "lr-error");
+    let genericErrors = 0;
+    el.addEventListener("lr-error", () => genericErrors++);
     const detailedError = oneEvent(el, "lr-copy-error");
     (
       el.shadowRoot!.querySelector('[data-action="copy"]') as HTMLElement
     ).click();
 
-    await genericError;
     const event = await detailedError;
     await el.updateComplete;
     expect(event.detail).to.deep.equal({
@@ -247,6 +248,7 @@ it("shows a localized failure and emits the full denied clipboard outcome withou
     expect(Object.isFrozen(event.detail)).to.be.true;
     expect(actions).to.equal(0);
     expect(copies).to.equal(0);
+    expect(genericErrors).to.equal(0);
     expect(
       el.shadowRoot!.querySelector('[data-action="copy"]')!.textContent?.trim()
     ).to.equal("Échec de la copie");
@@ -425,6 +427,8 @@ it("uses owner-window geometry and observers, and retires an adopted positioning
     // destination document (constructed stylesheets intentionally remain document-scoped).
     el.requestUpdate();
     await el.updateComplete;
+    // The stationary glass layer attaches its observer in the layout pass.
+    await layoutPassDone(frameDocument);
     const toolbar = el.shadowRoot!.querySelector(
       '[part="toolbar"]'
     ) as HTMLElement;
@@ -450,6 +454,7 @@ it("uses owner-window geometry and observers, and retires an adopted positioning
 
     document.body.append(document.adoptNode(el));
     await el.updateComplete;
+    await layoutPassDone();
     expect(frameToolbarRecords.every(record => record.disconnects === 1)).to.equal(true);
     const mainToolbarRecords = ownToolbarRecords(mainRecords);
     expect(mainToolbarRecords.length).to.equal(2);

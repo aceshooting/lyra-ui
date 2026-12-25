@@ -128,7 +128,7 @@ describe('lite-chart-canvas-fast lines, streaming, and dash patterns', () => {
     const el = await mountChart((chart) => {
       chart.type = 'line';
       chart.renderer = 'canvas';
-      chart.scale = 'logarithmic';
+      chart.scaleType = 'logarithmic';
       chart.reverseCategories = true;
       chart.categoryAlignment = 'band';
       chart.labels = ['t0', 't1', 't2', 't3', 't4'];
@@ -235,14 +235,14 @@ describe('lite-chart-canvas-fast bar edge cases', () => {
     el.roundedBars = false;
     el.minBarHeight = 10;
     await el.updateComplete;
-    el.scale = 'logarithmic';
+    el.scaleType = 'logarithmic';
     el.datasets = [{ label: 'S', data: [1, 10_000] }];
     await el.updateComplete;
 
     // Stacked sqrt with skipZero=false, zeros, nulls, positives, and negatives exercises naturalH = 0 branch.
     el.stacked = true;
     el.skipZero = false;
-    el.scale = 'sqrt';
+    el.scaleType = 'sqrt';
     el.labels = ['A', 'B', 'C'];
     el.datasets = [
       { label: 'P', data: [0, null, 20] },
@@ -251,7 +251,7 @@ describe('lite-chart-canvas-fast bar edge cases', () => {
     await el.updateComplete;
 
     // Stacked logarithmic with non-positive and null values.
-    el.scale = 'logarithmic';
+    el.scaleType = 'logarithmic';
     el.datasets = [
       { label: 'P', data: [0, null, 50] },
       { label: 'N', data: [-2, 10, 0] },
@@ -287,7 +287,7 @@ describe('lite-chart-canvas-fast bar edge cases', () => {
       chart.skipZero = true;
       chart.reverseCategories = true;
       chart.minBarHeight = 4;
-      chart.scale = 'sqrt';
+      chart.scaleType = 'sqrt';
       chart.labels = labels;
       chart.datasets = [
         { label: 'One', data: s0, color: '#225588' },
@@ -296,11 +296,11 @@ describe('lite-chart-canvas-fast bar edge cases', () => {
     }, 300, 180);
 
     // Repaint ultra-dense bars in logarithmic scale (reusing #barMinY buffers).
-    el.scale = 'logarithmic';
+    el.scaleType = 'logarithmic';
     await el.updateComplete;
 
     // Switch back to linear and stream into the ultra-dense bar chart (exercises stream buffer fast path).
-    el.scale = 'linear';
+    el.scaleType = 'linear';
     await el.updateComplete;
     el.appendData('bNext', [15, 25], n);
     await el.updateComplete;

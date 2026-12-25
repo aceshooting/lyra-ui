@@ -3,6 +3,7 @@ import { validateView } from './runtime.js';
 import { safeKey } from './json-admission.js';
 import { utf8Bytes } from './json-bytes.js';
 import { isLiteralAdapter } from './literal-adapter.js';
+import { elementProperty } from './rendered-node.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
 import { formatDateProperties } from './catalogs/answers.js';
 import { formatAdapters, statFormatProperties } from './catalogs/number-format.js';
@@ -235,13 +236,14 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       const added = !Object.hasOwn(effectiveProps, name);
       if (added && !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'The component always sets this property, so the public mapping has to list it.');
       const declared = Object.hasOwn(component.properties, name) || (added && component.hostProperties?.includes(name));
-      if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name) || forbiddenProperty.test(name) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
+      const member = elementProperty(component, name);
+      if (![name, member].every(key => /^[a-zA-Z][a-zA-Z0-9]*$/.test(key) && !forbiddenProperty.test(key)) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
       if (referenceOrSecret(value) || !policy.allowProperty(node, name, value)) {
         if (added) return error(`${path}/props/${name}`, 'The component always sets this property, so the export policy has to allow it.');
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });
         continue;
       }
-      if (/(?:href|src|url)$/i.test(name) && typeof value === 'string' && !/^(?:https?:\/\/|\/[^/]|#|\.\.?\/)/i.test(value)) return error(`${path}/props/${name}`, 'Unsafe URL value.');
+      if ((/(?:href|src|url)$/i.test(name) || /(?:href|src|url)$/i.test(member)) && typeof value === 'string' && !/^(?:https?:\/\/|\/[^/]|#|\.\.?\/)/i.test(value)) return error(`${path}/props/${name}`, 'Unsafe URL value.');
       if (node.type === 'panel' && approved.tag === 'lr-widget' && name === 'span') {
         const spanText = String(value);
         panelSpanAttr = format === 'lit'
@@ -252,7 +254,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       }
       const literal = preparesTable && name === 'columns' ? `dashboardTableColumns(${expression(value)})` : expression(value);
       if (preparesTable && name === 'columns') tableAdapter = true;
-      propEntries.push({ name, literal });
+      propEntries.push({ name: member, literal });
       exportedProperties.add(name);
     }
     if (preparesDate) {

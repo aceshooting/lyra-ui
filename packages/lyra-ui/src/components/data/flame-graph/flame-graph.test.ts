@@ -350,7 +350,7 @@ describe('<lr-flame-graph>', () => {
 
     toggle.click();
     await el.updateComplete;
-    expect(el.showTable).to.equal(true);
+    expect(el.withDataTable).to.equal(true);
     expect(toggle.getAttribute('aria-expanded')).to.equal('true');
     const rows = el.shadowRoot!.querySelectorAll('[part="table"] tbody tr');
     expect(rows.length).to.equal(6);
@@ -366,7 +366,7 @@ describe('<lr-flame-graph>', () => {
     const bigData = makeLargeProfile(10_500);
     const wrap = await fixture<HTMLDivElement>(html`
       <div style="width: 640px">
-        <lr-flame-graph label="Large trace" show-table .data=${bigData}></lr-flame-graph>
+        <lr-flame-graph label="Large trace" with-data-table .data=${bigData}></lr-flame-graph>
       </div>
     `);
     const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
@@ -393,7 +393,7 @@ describe('<lr-flame-graph>', () => {
         search="query"
         focused-id="query"
         label="Custom label"
-        show-table
+        with-data-table
         .data=${PROFILE}
       ></lr-flame-graph>
     `);
@@ -496,7 +496,7 @@ describe('<lr-flame-graph>', () => {
           label="Narrow dark trace"
           focused-id="scan"
           search="db"
-          show-table
+          with-data-table
           .data=${PROFILE}
         ></lr-flame-graph>
       </div>
@@ -571,7 +571,7 @@ describe('<lr-flame-graph>', () => {
           mode="icicle"
           unit=""
           differential
-          show-table
+          with-data-table
           .data=${detailedProfile}
         ></lr-flame-graph>
       </div>

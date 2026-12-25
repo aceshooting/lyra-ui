@@ -1371,7 +1371,7 @@ These public interfaces and helpers are grouped by capability.
   See "jsdom: `installJsdomShims()`" above for the full contract.
 
 - **`testing-interaction-drivers-contracts`**
-  `typeIntoControl(control: LyraInput | LyraNativeTimeInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
+  `typeIntoControl(control: LyraInput | LyraNumberInput | LyraNativeTimeInput | LyraRecurrenceInput | LyraTextarea | LyraDateTimeInput, text: string): Promise<void>`
   `typeIntoSearch(host: HTMLElement & { updateComplete: Promise<unknown>; renderRoot?: ParentNode; effectiveDisabled?: boolean }, text: string): Promise<void>`
   `chooseFiles(control: LyraFileInput, files: readonly File[]): Promise<void>`
   `chooseRadio(group: LyraRadioGroup, value: string): Promise<void>`

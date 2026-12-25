@@ -51,7 +51,7 @@ it('replaces rounded-bar native titles with category synchronization and restore
 });
 
 it('keeps a square-root zero endpoint finite beside a negative bar and activates its original zero value', async () => {
-  const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" scale="sqrt"
+  const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="bar" scale-type="sqrt"
     style="inline-size:500px;block-size:240px" .labels=${['Negative', 'Zero']}
     .datasets=${[{ label: 'Signed', data: [-4, 0] }]}></lr-lite-chart>`);
   const bars = await marks(element, 2, 1);
@@ -71,7 +71,7 @@ it('keeps a square-root zero endpoint finite beside a negative bar and activates
 
 it('renders logarithmic subnormal values with bounded finite ticks and preserves exact exported values', async () => {
   const values = [Number.MIN_VALUE, Number.MIN_VALUE * 2, Number.MIN_VALUE * 3];
-  const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale="logarithmic" without-zero-baseline
+  const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" scale-type="logarithmic" without-zero-baseline
     style="inline-size:500px;block-size:240px" .labels=${['First', 'Middle', 'Last']}
     .datasets=${[{ label: 'Subnormal', data: values }]}></lr-lite-chart>`);
   const points = await marks(element, 3);
@@ -93,7 +93,7 @@ for (const scale of ['linear', 'logarithmic'] as const) {
   for (const type of ['line', 'bar'] as const) {
     it(`keeps distinct small normal values separated on a ${scale} ${type} chart`, async () => {
       const values = [1e-200, 2e-200, 3e-200];
-      const element = await fixture<LyraLiteChart>(html`<lr-lite-chart .type=${type} .scale=${scale} without-zero-baseline
+      const element = await fixture<LyraLiteChart>(html`<lr-lite-chart .type=${type} .scaleType=${scale} without-zero-baseline
         style="inline-size:500px;block-size:240px" .labels=${['First', 'Middle', 'Last']}
         .datasets=${[{ label: 'Small', data: values }]}></lr-lite-chart>`);
       const nodes = await marks(element, 3, type === 'line' ? 3 : 0);
@@ -115,7 +115,7 @@ for (const base of [1e-50, 1, 1e50, 1e79, 1e200]) {
       const values = [base, base * (1 + Number.EPSILON), base * (1 + 2 * Number.EPSILON)];
       expect(values[0]).to.be.lessThan(values[1]!);
       expect(values[1]).to.be.lessThan(values[2]!);
-      const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" .scale=${scale} without-zero-baseline
+      const element = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" .scaleType=${scale} without-zero-baseline
         style="inline-size:500px;block-size:240px" .labels=${['First', 'Middle', 'Last']}
         .datasets=${[{ label: 'Neighbors', data: values }]}></lr-lite-chart>`);
       const points = await marks(element, 3);

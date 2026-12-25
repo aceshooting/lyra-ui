@@ -749,7 +749,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.fullscreen) {
-      this.overlayHandle?.resume();
+      // Resuming checks that the panel is rendered; reconnecting and a panel that reappears resume
+      // on their own, so only the transition needs it.
+      if (changed.has('fullscreen')) this.overlayHandle?.resume();
       this.modalSurface.show();
     }
     // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference

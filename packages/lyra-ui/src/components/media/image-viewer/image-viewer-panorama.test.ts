@@ -3,6 +3,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { sendKeys } from '@web/test-runner-commands';
+import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-image-viewer.js';
 import type { LyraImageViewer } from './image-viewer.class.js';
@@ -215,6 +216,18 @@ describe('lr-image-viewer panorama', () => {
       });
     }
   }
+
+  it('keeps the hotspots usable with the builtin renderer once a new image has loaded', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${PNG} projection="equirectangular"
+      .hotspots=${[{ id: 'a', yaw: 0, pitch: 0 }, { id: 'b', yaw: 1, pitch: 0 }]}></lr-image-viewer>`);
+    const loaded = oneEvent(el, 'lr-load');
+    el.src = `${PNG}#next`;
+    await loaded;
+    await twoFrames();
+    const hotspot = (index: number) => el.shadowRoot!.querySelector<HTMLElement>(`[data-panorama-index="${index}"]`)!;
+    hotspot(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await waitUntil(() => hotspot(1).tabIndex === 0, 'End moves to the last hotspot');
+  });
 
   it('keeps every admitted hotspot reachable through bounded text pages and omits invalid duplicate IDs', async () => {
     const hotspots = Array.from({ length: 205 }, (_, index) => ({ id: `spot-${index}`, yaw: index / 100, pitch: 0 }));

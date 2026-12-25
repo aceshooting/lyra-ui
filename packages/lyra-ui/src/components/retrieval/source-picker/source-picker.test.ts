@@ -805,7 +805,7 @@ it('collapses an expanded folder from its pointer disclosure without toggling se
 });
 
 describe('select-all checkbox containment', () => {
-  const CHECKBOX_EVENTS = ['lr-checkbox-toggle-request', 'input', 'change', 'lr-input', 'lr-change'];
+  const CHECKBOX_EVENTS = ['lr-change-request', 'input', 'change', 'lr-input', 'lr-change'];
 
   function trackLeaks(el: HTMLElement): { leaked: string[]; stop: () => void } {
     const leaked: string[] = [];
@@ -846,7 +846,7 @@ describe('select-all checkbox containment', () => {
         ...(event as CustomEvent<{ selectedSourceIds: string[] }>).detail.selectedSourceIds,
       ]);
     };
-    selectAll.addEventListener('lr-checkbox-toggle-request', onProposal);
+    selectAll.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onChange);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -866,7 +866,7 @@ describe('select-all checkbox containment', () => {
     } finally {
       await resetMouse();
       stop();
-      selectAll.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      selectAll.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onChange);
     }
 
@@ -895,7 +895,7 @@ describe('select-all checkbox containment', () => {
     const onChange = (): void => {
       changes += 1;
     };
-    selectAll.addEventListener('lr-checkbox-toggle-request', onProposal);
+    selectAll.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onChange);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -906,7 +906,7 @@ describe('select-all checkbox containment', () => {
       await el.updateComplete;
     } finally {
       stop();
-      selectAll.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      selectAll.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onChange);
     }
 

@@ -8,14 +8,14 @@ describe('calendar week numbers', () => {
   it('leaves the default grid and the agenda without week buttons', async () => {
     const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2021-01-01"></lr-calendar>`);
     expect(el.shadowRoot!.querySelectorAll('[role="rowheader"]').length).to.equal(0);
-    el.showWeekNumbers = true;
+    el.withWeekNumbers = true;
     el.view = 'agenda';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="week-number"]').length).to.equal(0);
   });
 
   it('labels each ISO week and activates the complete row without selecting a day', async () => {
-    const el = await fixture<LyraCalendar>(html`<lr-calendar lang="en-GB" show-week-numbers first-day-of-week="mon"
+    const el = await fixture<LyraCalendar>(html`<lr-calendar lang="en-GB" with-week-numbers first-day-of-week="mon"
       view-date="2021-01-01" value="2021-01-15"></lr-calendar>`);
     const buttons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="rowheader"] button');
     expect(Array.from(buttons, button => button.textContent!.trim())).to.deep.equal(['53', '1', '2', '3', '4', '5']);
@@ -39,7 +39,7 @@ describe('calendar week numbers', () => {
       Intl.DateTimeFormat.prototype.formatRange = function (start, end) {
         return formatRange.call(this, start, end).replace(/\p{Zs}/gu, '\u2009');
       };
-      el.showWeekNumbers = true;
+      el.withWeekNumbers = true;
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('[part="week-number"]')!.getAttribute('aria-label')).to.equal(expected);
     } finally {
@@ -48,7 +48,7 @@ describe('calendar week numbers', () => {
   });
 
   it('keeps boundary rows aligned and exposes buttons only for complete supported ranges', async () => {
-    const el = await fixture<LyraCalendar>(html`<lr-calendar show-week-numbers first-day-of-week="mon"
+    const el = await fixture<LyraCalendar>(html`<lr-calendar with-week-numbers first-day-of-week="mon"
       view-date="0000-01-01"></lr-calendar>`);
     for (const month of ['0000-01-01', '9999-12-01']) {
       el.viewDate = month;
@@ -64,7 +64,7 @@ describe('calendar week numbers', () => {
   });
 
   it('aligns week one to the row containing January 4 and honors label overrides', async () => {
-    const el = await fixture<LyraCalendar>(html`<lr-calendar lang="en-GB" dir="rtl" show-week-numbers
+    const el = await fixture<LyraCalendar>(html`<lr-calendar lang="en-GB" dir="rtl" with-week-numbers
       first-day-of-week="sun" view-date="2026-01-01"
       .strings=${{ calendarWeekLabel: '{range} (#{number})' }}></lr-calendar>`);
     const buttons = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="week-number"]');

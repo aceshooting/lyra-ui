@@ -115,25 +115,25 @@ describe('<lr-log-viewer>', () => {
     const el = await fixture<LyraLogViewer>(html`
       <lr-log-viewer
         .entries=${BASE_ENTRIES}
-        show-timestamps="false"
-        show-sources="false"
+        without-timestamps
+        without-sources
         wrap
         max-entries=""
       ></lr-log-viewer>
     `);
-    expect(el.showTimestamps).to.equal(false);
-    expect(el.showSources).to.equal(false);
+    expect(el.withoutTimestamps).to.equal(true);
+    expect(el.withoutSources).to.equal(true);
     expect(el.wrap).to.equal(true);
     expect(el.maxEntries).to.equal(10_000);
     expect(el.shadowRoot!.querySelectorAll('[part="timestamp"]').length).to.equal(0);
     expect(el.shadowRoot!.querySelectorAll('[part="source"]').length).to.equal(0);
 
-    el.removeAttribute('show-timestamps');
-    el.removeAttribute('show-sources');
+    el.removeAttribute('without-timestamps');
+    el.removeAttribute('without-sources');
     el.removeAttribute('wrap');
     await elementUpdated(el);
-    expect(el.showTimestamps).to.equal(true);
-    expect(el.showSources).to.equal(true);
+    expect(el.withoutTimestamps).to.equal(false);
+    expect(el.withoutSources).to.equal(false);
     expect(el.wrap).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part="timestamp"]').length).to.equal(4);
     expect(el.shadowRoot!.querySelectorAll('[part="source"]').length).to.equal(5);

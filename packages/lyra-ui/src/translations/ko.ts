@@ -15,4 +15,5 @@ import './ko/overlays.js';
 import './ko/retrieval.js';
 import './ko/utility.js';
 import './ko/viewers.js';
+import './ko/xlsx-editor.js';
 import './ko/shared.js';

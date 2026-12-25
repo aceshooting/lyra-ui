@@ -242,6 +242,8 @@ interface FocusTraversalContext {
   browserTabOrder: boolean;
   elementStates: Map<Element, RenderedElementState>;
   imageMapImages: Map<Element, HTMLImageElement | null>;
+  /** Elements that passed `checkVisibility()`, including its `content-visibility: auto` test. */
+  renderedElements: Set<Element>;
   maxDepth: number;
   maxNodes: number;
   reasons: Set<FocusTraversalTruncationReason>;
@@ -260,6 +262,7 @@ function createFocusTraversalContext(
     browserTabOrder: options.browserTabOrder === true,
     elementStates: new Map<Element, RenderedElementState>(),
     imageMapImages: new Map<Element, HTMLImageElement | null>(),
+    renderedElements: new Set<Element>(),
     maxDepth: finiteFocusLimit(options.maxDepth, DEFAULT_FOCUS_MAX_DEPTH),
     maxNodes: finiteFocusLimit(options.maxNodes, DEFAULT_FOCUS_MAX_NODES),
     reasons: new Set<FocusTraversalTruncationReason>(),
@@ -308,17 +311,32 @@ function cachedImageMapImage(context: FocusTraversalContext, element: Element): 
   return cachedImageMapImageFor(context.imageMapImages, element, () => consumeFocusWork(context));
 }
 
-function hasRenderedBoxViaCheckVisibility(element: Element): boolean {
+function hasRenderedBoxViaCheckVisibility(context: FocusTraversalContext, element: Element): boolean {
+  if (context.renderedElements.has(element)) return true;
   if (!element.isConnected || element.localName === 'area' || element.localName === 'map') return false;
   const candidate = element as Element & {
     checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
   };
   if (typeof candidate.checkVisibility !== 'function') return false;
   try {
-    return candidate.checkVisibility({ contentVisibilityAuto: true });
+    const rendered = candidate.checkVisibility({ contentVisibilityAuto: true });
+    if (rendered) context.renderedElements.add(element);
+    return rendered;
   } catch {
     return false;
   }
+}
+
+/** `rendersAsFocusTarget()` without repeating a `checkVisibility()` this traversal already passed. */
+function rendersInTraversal(
+  context: FocusTraversalContext,
+  element: Element,
+  visibility: string | undefined,
+): boolean {
+  if (!context.renderedElements.has(element)) {
+    return rendersAsFocusTarget(element, visibility, !context.browserTabOrder);
+  }
+  return visibility !== 'hidden' && visibility !== 'collapse';
 }
 
 function composedAncestorsAvailable(
@@ -328,7 +346,7 @@ function composedAncestorsAvailable(
   // When the element itself passes checkVisibility(), no composed ancestor can have
   // `display: none` or `content-visibility: hidden`, so only authored DOM attributes
   // and closed `<details>` branches need checking (zero ancestor getComputedStyle calls).
-  const styleGuaranteedByCheckVisibility = hasRenderedBoxViaCheckVisibility(element);
+  const styleGuaranteedByCheckVisibility = hasRenderedBoxViaCheckVisibility(context, element);
   let branch: Element | null = element;
   let ancestor = composedParentElement(element);
   let depth = 0;
@@ -368,7 +386,7 @@ function isRenderedFocusCandidate(
       isRenderedFocusCandidate(context, imageMapImage, imageState);
   }
   if (!element.isConnected) return false;
-  return rendersAsFocusTarget(element, state.visibility, !context.browserTabOrder);
+  return rendersInTraversal(context, element, state.visibility);
 }
 
 function hasAriaWidgetRole(element: Element): boolean {
@@ -407,7 +425,7 @@ function isRenderedComposedBox(
   const state = cachedRenderedElementState(context, element);
   if (state.visibility === 'hidden' || state.visibility === 'collapse') return false;
   if (state.display !== 'contents') {
-    return rendersAsFocusTarget(element, state.visibility, !context.browserTabOrder);
+    return rendersInTraversal(context, element, state.visibility);
   }
   let branch: Element = element;
   let depth = 0;
@@ -429,7 +447,7 @@ function isRenderedComposedBox(
       return false;
     }
     if (ancestorState.display !== 'contents') {
-      return rendersAsFocusTarget(ancestor, undefined, !context.browserTabOrder);
+      return rendersInTraversal(context, ancestor, undefined);
     }
     branch = ancestor;
   }

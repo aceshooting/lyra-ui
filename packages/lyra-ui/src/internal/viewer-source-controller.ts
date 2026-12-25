@@ -85,6 +85,8 @@ export interface ViewerSourceOptions {
   onError(error: unknown, token: ViewerSourceToken): void;
   /** Byte ceiling for {@link ViewerSourceController.readArrayBuffer}/`readText`. */
   readonly maxBytes?: number;
+  /** Keeps the bytes of the loaded source so that `reload()` needs no second request. */
+  readonly keepSource?: boolean;
   /** Read at disconnect: when true, the in-flight load survives a same-task re-insertion in the same
    * window and is cancelled a microtask later only if the host stayed detached. */
   readonly retainAcrossMove?: () => boolean;
@@ -101,6 +103,8 @@ export class ViewerSourceController implements ReactiveController {
   private abortController: AbortController | undefined;
   private loadView: Window | null | undefined;
   private pendingDetach: object | undefined;
+  private kept: { src: unknown; view: Window; body: Blob } | undefined;
+  private loadingSrc: unknown;
 
   constructor(
     private readonly host: ViewerSourceHost,
@@ -136,6 +140,11 @@ export class ViewerSourceController implements ReactiveController {
 
   /** Invalidates and aborts any in-flight load without starting another. */
   cancel(): void {
+    this.kept = undefined;
+    this.supersede();
+  }
+
+  private supersede(): void {
     this.current += 1;
     this.abortController?.abort();
     this.abortController = undefined;
@@ -153,13 +162,28 @@ export class ViewerSourceController implements ReactiveController {
   }
 
   /** Reads the body under the byte ceiling; never uses the raw `arrayBuffer()`. */
-  readArrayBuffer(response: Response, maxBytes = this.options.maxBytes): Promise<ArrayBuffer> {
-    return readResponseArrayBuffer(response, maxBytes);
+  async readArrayBuffer(response: Response, maxBytes = this.options.maxBytes): Promise<ArrayBuffer> {
+    const generation = this.current;
+    const buffer = await readResponseArrayBuffer(response, maxBytes);
+    if (this.options.keepSource && generation === this.current && this.loadView) {
+      const type = response.headers?.get('content-type') ?? '';
+      this.kept = { src: this.loadingSrc, view: this.loadView, body: new Blob([buffer], { type }) };
+    }
+    return buffer;
   }
 
   /** Reads the body as text under the byte ceiling. */
-  readText(response: Response, maxBytes = this.options.maxBytes): Promise<string> {
-    return readResponseText(response, maxBytes);
+  async readText(response: Response, maxBytes = this.options.maxBytes): Promise<string> {
+    if (!this.options.keepSource) return readResponseText(response, maxBytes);
+    return new TextDecoder().decode(await this.readArrayBuffer(response, maxBytes));
+  }
+
+  /** Runs `load` again for `src`, from the kept bytes when that source was read completely. */
+  reload(src: unknown): Promise<void> {
+    const { kept } = this;
+    if (!kept || kept.src !== src || kept.view !== this.host.ownerDocument.defaultView) return this.begin(src);
+    this.supersede();
+    return this.run(src, null, kept.body);
   }
 
   /**
@@ -170,11 +194,16 @@ export class ViewerSourceController implements ReactiveController {
   async begin(src: unknown, data?: Blob | ArrayBuffer | null): Promise<void> {
     this.cancel();
     if (data == null && (src === undefined || src === null || src === '')) return;
+    await this.run(src, data);
+  }
+
+  private async run(src: unknown, data?: Blob | ArrayBuffer | null, kept?: Blob): Promise<void> {
     const view = this.host.ownerDocument.defaultView;
     const generation = this.current;
     const controller = typeof view?.AbortController === 'function' ? new view.AbortController() : undefined;
     this.abortController = controller;
     this.loadView = view;
+    this.loadingSrc = src;
     const token: ViewerSourceToken = {
       generation,
       signal: controller?.signal,
@@ -187,6 +216,8 @@ export class ViewerSourceController implements ReactiveController {
         if (!view) throw new ViewerSourceUrlNotAllowedError();
         const blob = getLocalSourceBlob(data, this.options.maxBytes);
         response = new view.Response(blob, { headers: { 'content-length': String(blob.size) } });
+      } else if (kept) {
+        response = new view!.Response(kept, { headers: { 'content-length': String(kept.size), 'content-type': kept.type } });
       } else {
         response = readDocumentObjectUrl(this.host.isConnected ? view : null, src);
         if (!response) {

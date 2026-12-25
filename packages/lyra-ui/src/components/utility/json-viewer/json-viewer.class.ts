@@ -367,7 +367,6 @@ function formatPrimitive(value: JsonSnapshotValue, type: JsonValueType): string 
 
 export interface LyraJsonViewerEventMap {
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
 }
@@ -402,7 +401,6 @@ export interface LyraJsonViewerEventMap {
  * @customElement lr-json-viewer
  * @event lr-copy - Clipboard writing from the top-level or per-node action fulfilled. The frozen
  *   shared outcome detail is `{ ok: true, text }`.
- * @event lr-error - Clipboard writing failed. Bubbling, composed, and carries no detail.
  * @event lr-copy-error - Clipboard writing failed. The frozen shared outcome detail is
  *   `{ ok: false, text, reason, error }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active-match cursor
@@ -547,7 +545,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         feedback: (key, ok) => this.copyFeedback.show(key, ok),
         message: (ok) => this.localize(ok ? 'copied' : 'copyFailed'),
         announce: (message) => this.searchAnnouncementSink.announcePolite(message),
-        emit: (name, detail) => this.emitCopyEvent(name, detail),
+        emit: (outcome) => this.emitCopyEvent(outcome),
       },
     })) : undefined;
   }
@@ -947,10 +945,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.expandedOverrides = next;
   }
 
-  private emitCopyEvent(name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: LyraClipboardWriteOutcome): void {
-    if (name === 'lr-copy' && detail?.ok) this.emit('lr-copy', detail);
-    else if (name === 'lr-copy-error' && detail && !detail.ok) this.emit('lr-copy-error', detail);
-    else if (name === 'lr-error') this.emit('lr-error', null);
+  private emitCopyEvent(outcome: LyraClipboardWriteOutcome): void {
+    if (outcome.ok) this.emit('lr-copy', outcome);
+    else this.emit('lr-copy-error', outcome);
   }
 
   private reportCopyOutcome(key: string, outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
@@ -960,7 +957,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         const message = this.localize(ok ? 'copied' : 'copyFailed');
         if (current()) this.searchAnnouncementSink.announcePolite(message);
       },
-      emit: (name, detail) => this.emitCopyEvent(name, detail),
+      emit: (_name, detail) => { if (detail) this.emitCopyEvent(detail); },
     }, outcome, current);
   }
 

@@ -1,0 +1,63 @@
+import { expect } from '@open-wc/testing';
+import { buildEmf, buildWmf, emfRecord, emfText, longs, wmfRecord } from '../../../test/legacy-office-fixtures.js';
+import { COLOR_DIB, emfStretch, metafileBlip, pngRows } from '../../../test/metafile-fixtures.js';
+import { BinaryReader } from '../binary-reader.js';
+import { officeRecordAt, pictureDataUrl, readFileBlock, shownPicture, type StoredPicture } from '../office-art.js';
+import { MetafileBudget } from './metafile-budget.js';
+import { drawStoredPictures } from './office-pictures.js';
+
+const EMF = buildEmf([emfRecord(43, longs(0, 0, 50, 25)), emfText('a\uffff<b>', 5, 5), emfStretch(COLOR_DIB, [0, 0, 9, 9], [0, 0, 2, 2])]);
+const WMF = buildWmf([wmfRecord(0x041b, 20, 30, 10, 5)]);
+const live = (): boolean => false;
+const stored = (entry: Uint8Array): StoredPicture => {
+  const reader = new BinaryReader(entry);
+  const picture = readFileBlock(reader, officeRecordAt(reader, 0), null);
+  if (!picture || !('format' in picture)) throw new Error('not a stored picture');
+  return picture;
+};
+const svgOf = (picture: StoredPicture): Document => {
+  expect(picture.drawn?.mimeType).to.equal('image/svg+xml');
+  return new DOMParser().parseFromString(new TextDecoder().decode(picture.drawn!.bytes), 'image/svg+xml');
+};
+
+it('draws compressed metafiles as stand-alone SVG files that fill their box', async () => {
+  const pictures = [stored(metafileBlip(0xf01a, EMF)), stored(metafileBlip(0xf01b, WMF))];
+  expect(pictures.map(shownPicture)).to.deep.equal([null, null]);
+  await drawStoredPictures(pictures, document, live);
+  const [emf, wmf] = pictures.map(svgOf);
+  expect(emf!.documentElement.getAttribute('preserveAspectRatio')).to.equal('none');
+  expect(emf!.querySelector('text')?.textContent).to.equal('a <b>');
+  expect(await pngRows(emf!.querySelector('image')?.getAttribute('href'))).to.deep.equal(['ff0000 00ff00', '0000ff ffffff']);
+  expect(wmf!.querySelectorAll('path').length).to.equal(1);
+  expect(pictureDataUrl(shownPicture(pictures[0]!)!).startsWith('data:image/svg+xml;base64,')).to.equal(true);
+});
+
+it('loses only the damaged picture, and never inflates past the declared length', async () => {
+  const short = stored(metafileBlip(0xf01a, EMF, EMF.length - 40));
+  const long = stored(metafileBlip(0xf01a, EMF, EMF.length + 40));
+  const plain: StoredPicture = { format: 'emf', bytes: EMF, size: 0, drawn: null };
+  const garbage: StoredPicture = { format: 'emf', bytes: new Uint8Array(50), size: 5_000, drawn: null };
+  const dib: StoredPicture = { format: 'dib', bytes: COLOR_DIB, size: 0, drawn: null };
+  await drawStoredPictures([short, long, garbage, plain, dib], document, live);
+  expect([short, long, garbage, plain, dib].map(({ drawn }) => drawn?.mimeType ?? null))
+    .to.deep.equal([null, null, null, 'image/svg+xml', 'image/png']);
+  const reader = new BinaryReader(metafileBlip(0xf01a, EMF, 0x7fffffff));
+  expect(readFileBlock(reader, officeRecordAt(reader, 0), null), 'huge length').to.equal(null);
+});
+
+it('shares one budget between the pictures and stops when nobody waits', async () => {
+  const pictures = (): StoredPicture[] => Array.from({ length: 3 }, () => ({ format: 'emf', bytes: EMF, size: 0, drawn: null }));
+  const drawn = async (budget: MetafileBudget, stale = live): Promise<number> => {
+    const list = pictures();
+    await drawStoredPictures(list, document, stale, budget);
+    return list.filter((picture) => picture.drawn).length;
+  };
+  const pixels = new MetafileBudget();
+  pixels.pixels.spend(64 * 1024 * 1024 - 9);
+  expect(await drawn(pixels), 'pixels').to.equal(2);
+  const output = new MetafileBudget();
+  output.output.spend(64 * 1024 * 1024 - 100);
+  expect(await drawn(output), 'output').to.equal(0);
+  expect(await drawn(new MetafileBudget(-1)), 'time').to.equal(0);
+  expect(await drawn(new MetafileBudget(), () => true), 'stale').to.equal(0);
+});

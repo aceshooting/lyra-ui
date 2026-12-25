@@ -429,18 +429,13 @@ assert(
     ] !== undefined,
   'the document-viewer kinds helper must stay curated and packaged'
 );
-for (const loader of [
-  'src/components/charts/chart/chart-core-loader.ts',
-  'src/components/charts/chart/chart-feature-loader.ts',
-  'src/components/conversation/code-block/code-loader.ts',
-  'src/components/conversation/markdown/markdown-loader.ts',
+for (const publicHelper of [
+  'src/components/charts/chart/chart-preload.ts',
   'src/components/media/map/map-empty-style.ts',
-  'src/components/media/map/map-loader.ts',
-  'src/components/retrieval/graph/graph-loader.ts',
 ]) {
   assert(
-    CURATED_COMPONENT_HELPER_MODULES.includes(loader),
-    `${loader} is a packed-consumer public route`
+    CURATED_COMPONENT_HELPER_MODULES.includes(publicHelper),
+    `${publicHelper} is a documented public route`
   );
 }
 assert(
@@ -452,16 +447,29 @@ assert(
   'the documented public css-length helper must retain its granular package route'
 );
 
-// Defect 1: llms/viewers.md:823 documents PptxViewerAdapter et al. as exported from the granular
-// PPTX loader module -- the route must exist, or the documented import does not resolve.
-assert(
-  CURATED_COMPONENT_HELPER_MODULES.includes(
-    'src/components/viewers/pptx-viewer/pptx-loader.ts'
-  ),
-  'the documented granular PPTX loader route must exist (llms/viewers.md:823)'
-);
+// The optional-peer loaders behind the components are implementation details: a consumer preloads
+// through `preloadCharts()` or `preloadMarkdown()`, or imports the peer itself.
+const internalPeerLoaders = [
+  'src/components/charts/chart/chart-core-loader.ts',
+  'src/components/charts/chart/chart-feature-loader.ts',
+  'src/components/conversation/code-block/code-loader.ts',
+  'src/components/conversation/markdown/markdown-loader.ts',
+  'src/components/media/map/map-loader.ts',
+  'src/components/retrieval/graph/graph-loader.ts',
+  'src/components/viewers/pptx-viewer/pptx-loader.ts',
+];
+for (const loader of internalPeerLoaders) {
+  assert(
+    !CURATED_COMPONENT_HELPER_MODULES.includes(loader),
+    `${loader} must not have a public package route`
+  );
+  assert(
+    ACKNOWLEDGED_INTERNAL_HELPER_MODULES.includes(loader),
+    `${loader} must be recorded as deliberately internal`
+  );
+}
 
-// Defect 2: every module matching the public-helper naming convention must be classified as
+// Every module matching the public-helper naming convention must be classified as
 // either curated public or acknowledged internal, never left unclassified.
 assert.equal(
   new Set([...CURATED_COMPONENT_HELPER_MODULES].filter((module) =>
@@ -548,6 +556,19 @@ const historicalInventory = JSON.parse(readFileSync(join(packageDir, 'scripts/fi
 const historicalExports = deriveExplicitComponentExports(historicalInventory);
 for (const component of historicalInventory.components) {
   assert.ok(historicalExports[`./components/${component.tag}.js`], `tag-shaped registration route must be available: ${component.tag}`);
+}
+const loaderRoutes = internalPeerLoaders.map((loader) => loader.replace(/^src\//, './').replace(/\.ts$/, '.js'));
+const closedLoaderExports = closeWildcardPackageExports(
+  {
+    '.': './dist/lyra.js',
+    ...Object.fromEntries(loaderRoutes.map((route) => [route, route.replace('./', './dist/')])),
+    './components/*': './dist/components/*',
+  },
+  historicalExports,
+);
+for (const route of loaderRoutes) {
+  assert.equal(historicalExports[route], undefined, `${route} must not be derived as a public route`);
+  assert.equal(closedLoaderExports[route], undefined, `${route} must be dropped from an existing exports map`);
 }
 
 const derived = deriveExplicitComponentExports(inventory, { helperModules });

@@ -7,7 +7,8 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `groupHeaders` / `group-headers` since `unreleased`; use property `without-group-headers`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 66 parts, 96 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`
@@ -373,13 +374,15 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   whole count. Adding a key at the cap replaces the oldest key. Bulk assignments keep the newest
   admitted keys in insertion order, including off-page keys. Zero allows no selection. Omission
   leaves the existing `maxRows` admission limit in place.
-- `selectedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false) — the single selection
+- `selectedRowKeys: readonly (string | number)[] = []` (attribute: false; `readonly K[]` on a
+  parameterized element) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
   toggles membership. Malformed and whitespace-only string keys are omitted, while valid
   unmatched/off-page keys remain controlled state for server pagination. Reading the assigned
   iterable stops after a bounded number of entries even when they are all duplicates or invalid,
-  and an assignment made while it is being read (from its own iterator) wins. Reads return immutable detached `ReadonlySet`
-  facades; reassign a new set to update
+  and an assignment made while it is being read (from its own iterator) wins. Assign an array, a `Set` or any
+  other iterable; reads return a frozen detached array without duplicates, the same type as
+  `lr-selection-change` carries. Reassign to update
 - `recycleRows: boolean = false` (`recycle-rows`, reflected) — lets rows entering the page reuse the DOM
   of rows leaving it, so sorting, filtering and paging large tables create far fewer elements. Rows that
   stay, a focused row and rows in another selected state keep their own DOM. Turn it on only when every
@@ -400,12 +403,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (attribute `filter-placeholder`) — omission localizes `tableFilterLabel`/
   `tableFilterPlaceholder`; any supplied string, including the built-in English text or `''`, is
   an explicit verbatim override
-- `spellcheck: boolean = true`, `autocapitalize: string = ''`, `autoCorrect: string = ''`
-  (attribute `autocorrect`) — forwarded to the filter input and, for a `'text'` (the default)
+- `spellcheck: boolean = true`, `autocapitalize: string = ''`, `autocorrect: boolean = true`
+  (attribute `autocorrect`, `on` or `off`; unset by default, which leaves autocorrection to the browser and
+  reads as `true`; assign `null` to unset it again) — forwarded to the filter input and, for a `'text'` (the default)
   `editType`, the inline cell editor; no effect on a `'number'` or `'select'` cell editor. `spellcheck="false"`
   is parsed as `false` via a string-aware converter (Lit's default presence-based boolean
   converter would otherwise treat any attribute value, including the literal string `"false"`, as
-  `true`).
+  `true`). The string property `autoCorrect` is deprecated.
 - `loading: boolean = false` (attribute `loading`, reflected) and `loadingLabel?: string`
   (attribute `loading-label`) — controls the busy appearance while loading;
   omission localizes `tableLoading`, while a supplied string (including `''`) renders verbatim
@@ -466,19 +470,20 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group, so the **groups** are ordered by that value instead. To force another group order,
   pre-sort `rows` or use `sort-mode="server"`.
 - `groupLabel?: (key: string | number, rows: readonly T[]) => unknown` (attribute: false) — custom group
-  header content; without it, the group key is rendered as text. Unused while `groupHeaders` is `false`
-- `groupHeaders: boolean = true` (`group-headers`; only the literal `"false"` turns it off) — whether
-  `groupBy` inserts the header row before each group. `false` renders no header rows (and never calls
+  header content; without it, the group key is rendered as text. Unused while `withoutGroupHeaders` is set
+- `withoutGroupHeaders: boolean = false` (attribute `without-group-headers`) — leaves out the header row
+  `groupBy` inserts before each group. Set, it renders no header rows (and never calls
   `groupLabel`) while rows keep their group order, client sorting still applies within each group,
   and each `groupFooter` row still renders after its group, with the `<tfoot>` after the last group.
   Groups never collapse, so no control is lost. The table sets no `aria-rowcount`/`aria-rowindex`,
   so the grid's rows are exactly those rendered; subtotal rows stay out of `viewRows`, `pageRows`,
   selection, pagination and roving focus. With no header naming a group, name it in its subtotal
-  cells. Ignored without `groupBy`.
+  cells. Ignored without `groupBy`. `groupHeaders` (attribute `group-headers`, default `true`) is the
+  deprecated opposite.
 
   ```js
   table.groupBy = (day) => day.week;
-  table.groupHeaders = false;
+  table.withoutGroupHeaders = true;
   table.groupFooter = (week, days) => ({ date: `Week ${week} subtotal`, pay: fmt.format(sum(days)) });
   ```
 - `groupFooter?: boolean | ((groupKey: string | number, rows: readonly T[]) => Record<string, unknown> | null | undefined)`
@@ -493,7 +498,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   group end. The row (`group-footer` / `group-footer-cell`) is `role="row"` with the localized
   `tableRowTotal` role description, never selectable, focusable or counted, and — like the
   `<tfoot>` — not in `viewRows`/`pageRows`, so not exported. Groups do not collapse. Pair with
-  `groupHeaders = false` for subtotal rows with no group header row.
+  `withoutGroupHeaders` for subtotal rows with no group header row.
 
   ```js
   table.groupBy = (r) => r.region;
@@ -521,7 +526,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   value reads (and reflects) as `'none'`, the controlled behaviour. A request listener that removes
   the table, switches `expansionMode` or replaces `expandedContent`, `rows`, `rowKey` or
   `canExpand` cancels that activation
-- `expandedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false; `ReadonlySet<K>` on a
+- `expandedRowKeys: readonly (string | number)[] = []` (attribute: false; `readonly K[]` on a
   parameterized element) — expanded state bounded to `maxRows` keys. Who writes it depends on
   `expansionMode`: under the default `'none'` the table never mutates it and consumers reassign it
   after `lr-row-expand-toggle`; under `'single'`/`'multiple'` the table writes it on each accepted
@@ -529,8 +534,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   Malformed and whitespace-only string keys are omitted while valid off-view keys remain controlled
   in every mode — filtering, sorting and pagination never clear them, so a row paged or filtered out
   of view comes back expanded and a key matching no current row simply renders nothing until one
-  exists again (the same convention `selectedRowKeys` follows for server pagination). Reads return
-  immutable detached `ReadonlySet` facades; reassign a new set to update
+  exists again (the same convention `selectedRowKeys` follows for server pagination). Assign any
+  iterable; reads return a frozen detached array, so reassign to update
 - `hasMore: boolean = false` (attribute `has-more`, reflected) — when `hasMore` transitions from
   `true` to `false` while `[part='more-button']` owns focus, focus relocates cleanly to
   `moreFocusTarget` (or defaults to the first newly appended row, the last rendered row, or the
@@ -666,7 +671,7 @@ an existing multi-row selection down to one key (skipped on the very first rende
 already-inconsistent initial `selectionMode`/`selectedRowKeys` pairing is a starting state, not a
 live transition), and from a `maxSelected` or `selectionMode` change trimming the selection to the
 multiple-mode limit, `lr-filter-change`
-(frozen readonly `detail: { filterText }`), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
+(frozen readonly `detail: { query }`; `filterText` is a deprecated copy), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
 filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
 value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
 rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {

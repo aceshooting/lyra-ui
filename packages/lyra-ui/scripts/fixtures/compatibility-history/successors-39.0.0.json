@@ -1,0 +1,392 @@
+{
+ "$comment": "Published, undeprecated member names removed outright in 39.0.0, with the member that replaces each. Retired names whose published replacement is one of these resolve through this list to a current member.",
+ "schemaVersion": 1,
+ "removedIn": "39.0.0",
+ "successors": [
+  {
+   "key": {
+    "tag": "lr-agent-workspace",
+    "kind": "event",
+    "name": "lr-tool-approval-decide-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-approval-decision-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-artifact-panel",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-checkbox",
+    "kind": "event",
+    "name": "lr-checkbox-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-checkbox-group",
+    "kind": "event",
+    "name": "lr-checkbox-group-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-chip",
+    "kind": "event",
+    "name": "lr-chip-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-commit-card",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-context-inspector",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-data-grid",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-diagram-viewer",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-diff-view",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-dock-panel",
+    "kind": "event",
+    "name": "lr-resize-input"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-resize"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-document-compare",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-env-list",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-eval-run",
+    "kind": "event",
+    "name": "lr-example-tool-approval-decide-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-approval-decision-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-json-viewer",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-markdown",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-markdown-core",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-message-actions",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-pivot-table",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-radio",
+    "kind": "event",
+    "name": "lr-radio-select-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-radio-button",
+    "kind": "event",
+    "name": "lr-radio-select-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-selection-toolbar",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-sheet",
+    "kind": "event",
+    "name": "lr-request-close"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-close-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-split-panel",
+    "kind": "event",
+    "name": "lr-reposition-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-resize-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-stack-trace",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-switch",
+    "kind": "event",
+    "name": "lr-switch-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-terminal",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-toggle",
+    "kind": "event",
+    "name": "lr-toggle-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-toggle-group",
+    "kind": "event",
+    "name": "lr-toggle-group-toggle-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-change-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-approval-dialog",
+    "kind": "event",
+    "name": "lr-request-close"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-close-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-call-block",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-result-dialog",
+    "kind": "event",
+    "name": "lr-request-close"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-close-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-select-dialog",
+    "kind": "event",
+    "name": "lr-request-close"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-close-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-tool-timeline",
+    "kind": "event",
+    "name": "lr-tool-approval-decide-request"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-approval-decision-request"
+   }
+  },
+  {
+   "key": {
+    "tag": "lr-xml-viewer",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  }
+ ]
+}

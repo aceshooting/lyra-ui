@@ -40,5 +40,34 @@
       "lr-sequence-playback"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-barcode",
+      "kind": "property",
+      "name": "displayValue",
+      "attribute": "display-value",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutValueText",
+        "usage": "without-value-text"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-sequence-playback",
+      "kind": "property",
+      "name": "autoplayInterval",
+      "attribute": "autoplay-interval",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "intervalMs",
+        "usage": "interval-ms"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "intervalMs names its unit, like the other time properties of the component."
+    }
+  ]
 }

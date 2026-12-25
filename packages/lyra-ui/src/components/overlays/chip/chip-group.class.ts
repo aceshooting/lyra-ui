@@ -19,7 +19,7 @@ import {
   isComposedFocusAvailable,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { composedContains } from '../../../internal/composed-tree.js';
+import { composedContains, sameNodes } from '../../../internal/composed-tree.js';
 import { styles } from './chip-group.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -336,6 +336,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   @state() private expanded = false;
   private readonly authorHidden = new Map<Element, boolean>();
   private readonly observedChildren = new Set<Element>();
+  private renderedChildren: readonly Element[] = [];
   private readonly pendingHiddenWrites = new Map<Element, { values: boolean[]; cursor: number }>();
   private visibilityObserver?: MutationObserver;
   private visibilityObserverDocument?: Document;
@@ -422,6 +423,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     // change their markup before they hydrate; they take it on the corrective update instead.
     this.updateBrowserDerivedState(() => {
       const children = this.assignedChildren();
+      this.renderedChildren = children;
       this.observeChipValues(children);
       this.syncSelectedChips(children);
     });
@@ -661,7 +663,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     const slot = e.target as HTMLSlotElement;
     this.updateBrowserDerivedState(() => {
       if (!this.isConnected) return;
-      this.childCount = slot.assignedElements({ flatten: true }).length;
+      const children = slot.assignedElements({ flatten: true });
+      if (sameNodes(children, this.renderedChildren)) return;
+      this.childCount = children.length;
       this.requestUpdate();
     });
   };
@@ -812,7 +816,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
       aria-label=${label || nothing}
       @focusin=${this.onFocusIn}
       @focusout=${this.onFocusOut}
-      @lr-chip-toggle-request=${this.onChipToggleRequest}
+      @lr-change-request=${this.onChipToggleRequest}
       @lr-chip-change=${this.onChipChange}
       ><slot @slotchange=${this.onSlotChange}></slot>${overflowing
         ? html`<button

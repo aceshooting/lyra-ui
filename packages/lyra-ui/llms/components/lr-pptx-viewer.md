@@ -24,6 +24,24 @@ Best-effort client-side PPTX viewer backed by the optional `@aiden0z/pptx-render
 localized fidelity notice is always visible because animations, equations, embedded objects,
 and several advanced effects are not rendered.
 
+PowerPoint 97 to 2003 binary files (`.ppt`, `.pps`, `.pot`, `application/vnd.ms-powerpoint`) open in
+the same viewer through a built-in reader that loads only for that format and needs no peer. It shows
+one slide at a time: text boxes with basic formatting and pictures, at their position.
+PNG, JPEG, BMP, EMF and WMF pictures are shown, including the EMF or WMF preview of charts, equations and
+embedded objects; TIFF and PICT pictures are not. Everything on the slide master is missing too: its artwork and text,
+headers, footers, dates and slide numbers. Backgrounds, fills, lines, table borders, text colors,
+shape rotation, animation and hyperlinks are not shown, and speaker notes report the `notes-unavailable` state. Paging, `fit`, `zoom`, search,
+thumbnails and presenter mode work as for `.pptx`. A search match outlines its text box. Encrypted files, files saved only for PowerPoint 95 or
+earlier, and malformed files show the error state. A file is capped at 2,000 slides, 2,000 shapes per slide (50,000 in total), 2,000,000
+characters and 40 MiB of pictures. When neither the type, the name nor the URL announces a binary file, the viewer requests
+the `.pptx` peer first and recognizes the format from its bytes afterwards.
+
+EMF and WMF pictures in both formats are drawn by a built-in reader that loads only for a presentation
+that holds one, with the limits that `<lr-svg-viewer>` documents for metafiles. In a
+`.pptx` file the drawing replaces the picture before the peer opens the presentation; one that cannot be
+drawn keeps the placeholder of the peer. The pictures of a presentation share 67,108,864 bitmap
+pixels, 64 MiB of output and five seconds; those past a limit are left out.
+
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
 ArrayBuffer up to `maxBytes` (default 25 MiB, configurable up to 250 MiB via `max-bytes`). A
 supplied value takes precedence over `src` and uses the same validation and parsing as a URL source. Clear it with `null` to resume the current URL.
@@ -229,19 +247,13 @@ Initial rendering, slide navigation, and thumbnails block presentation-linked ex
 background and shape/text picture fills, audio, video, and posters. Embedded package media remains
 available; linked media is omitted or replaced by a placeholder.
 
-The peer instance is immediately wrapped in a validated `PptxViewerAdapter`; the component observes
+The peer instance is immediately wrapped in a validated internal adapter; the component observes
 only readonly slide metadata, complete-model search/navigation/highlight/thumbnail capabilities and
 normalized correlated events. Raw renderer DOM windowing and event payloads do not become component
 state.
-`PptxViewerAdapter`, `PptxViewerAdapterEvent`, `PptxTextSearchResult`, `PptxFitMode`
-(`'contain' | 'none'`), and `PptxSearchHighlightHandle`/`PptxThumbnailHandle` are exported from the
-granular PPTX loader module. The adapter's optional `setFitMode()`/`setZoom()` resolve `false` when
-the renderer lacks view support. `goToSlide(index, scrollOptions?)` forwards `scrollOptions` to the
-renderer's list scrolling; the component passes `{ behavior, block: 'center' }` with an instant
-`behavior` under reduced motion. The optional `slidePaths()` returns each slide's archive part path
-in index order (read from the renderer instance's `presentationData.slides[].slidePath`), or `null`
-when the renderer exposes no such model; speaker notes align by those paths and otherwise by
-presentation order.
+The adapter and the peer loader are not exported: install `@aiden0z/pptx-renderer` and let the viewer
+load it. Speaker notes align with slides by the archive part path the renderer reports, and otherwise
+by presentation order. Slide scrolling uses an instant `behavior` under reduced motion.
 The shared diagnostic
 types are `LyraViewerDiagnostic`, `LyraViewerDiagnosticCode`, `LyraViewerDiagnosticSeverity`, and
 `LyraViewerDiagnosticEventDetail`.

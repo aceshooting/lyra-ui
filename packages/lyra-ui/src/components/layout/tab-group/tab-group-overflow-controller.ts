@@ -278,7 +278,10 @@ export class TabGroupOverflowController {
   }
 
   private syncOverflowNow(): void {
-    this.scrollOverflow.hostUpdated();
+    // At once, not in the shared layout pass: the attribute this writes shows or hides the scroll
+    // controls, and the reveal that follows needs the width they leave.
+    this.scrollOverflow.syncObserver();
+    this.scrollOverflow.measure();
     this.scrollOverflowActive = true;
     // Observe visible and measurement-only buttons with the tablist's existing observer.
     // Their border boxes also catch padding changes when the label and tablist stay the same size.

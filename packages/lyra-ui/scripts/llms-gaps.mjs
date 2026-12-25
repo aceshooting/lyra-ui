@@ -234,22 +234,6 @@ export function contractBlockMentionsName(text, label, name, tag = '') {
   return mentionsName(block, name);
 }
 
-/**
- * True only for the authored whole-surface inheritance declaration. Ordinary prose saying that a
- * component "inherits from" another one is intentionally insufficient: the exact marker is a
- * reviewable promise that every public inherited attribute, slot, part, event, and theme property
- * remains available without duplicating a long base-component table.
- */
-export function inheritsAllPublicSurface(text, baseTag) {
-  const escaped = escapePattern(baseTag);
-  return new RegExp('^\\*\\*Inherits:\\*\\* all public surface from `' + escaped + '`\\.$', 'm').test(text);
-}
-
-function inheritedSurfaceIsDocumented(item, text, tagByDeclaration) {
-  const baseTag = tagByDeclaration.get(item?.inheritedFrom?.name);
-  return Boolean(baseTag && inheritsAllPublicSurface(text, baseTag));
-}
-
 /** Custom properties read by styles the class actually adopts, including composed fragments. */
 function stylesheetTokens(modulePath) {
   const sheets = collectStyleSources(modulePath, file => {
@@ -301,9 +285,6 @@ export function collectGaps(
   }
 
   const allTags = [...declFor.keys()];
-  const tagByDeclaration = new Map(
-    [...declFor].map(([tag, { decl }]) => [decl.name, tag]),
-  );
   const gaps = [];
   for (const family of families) {
     if (!hasFamilyDocs(packageDir, family)) continue;
@@ -335,7 +316,6 @@ export function collectGaps(
         miss(
           'attribute',
           (decl.attributes ?? [])
-            .filter((attribute) => !inheritedSurfaceIsDocumented(attribute, section.text, tagByDeclaration))
             .map((a) => a.name)
             .filter(
               (n) =>
@@ -347,19 +327,15 @@ export function collectGaps(
         miss(
           'event',
           (decl.events ?? [])
-            .filter((event) => !inheritedSurfaceIsDocumented(event, section.text, tagByDeclaration))
             .map((event) => event.name),
         );
         miss(
           'slot',
           (decl.slots ?? [])
-            .filter((slot) => !inheritedSurfaceIsDocumented(slot, section.text, tagByDeclaration))
             .map((slot) => slot.name)
             .filter(Boolean),
         );
-        const cssParts = (decl.cssParts ?? []).filter(
-          (part) => !inheritedSurfaceIsDocumented(part, section.text, tagByDeclaration),
-        );
+        const cssParts = decl.cssParts ?? [];
         miss(
           'csspart',
           cssParts.filter((part) => !part.inheritedFrom).map((part) => part.name),
@@ -373,7 +349,6 @@ export function collectGaps(
         miss(
           'cssprop (manifest)',
           (decl.cssProperties ?? [])
-            .filter((property) => !inheritedSurfaceIsDocumented(property, section.text, tagByDeclaration))
             .map((property) => property.name),
         );
         // Component-scoped tokens only — the shared --lr-color-*/--lr-space-* layer lives in

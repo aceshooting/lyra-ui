@@ -2,15 +2,10 @@ import { normalizeShikiLanguage, type ShikiHighlighter } from '../../../internal
 import { loadShikiLanguage as loadLanguage } from '../../../internal/shiki/full.js';
 
 export {
-  SHIKI_DARK_THEME,
-  SHIKI_LIGHT_THEME,
-  SHIKI_THEMES,
   normalizeShikiLanguage,
   type ShikiHighlighter,
   type ShikiHighlighterCore,
-  type ShikiLanguageInput,
 } from '../../../internal/shiki/core.js';
-export { loadShikiHighlighterCore } from '../../../internal/shiki/core.js';
 
 export {
   loadShikiHighlighter,

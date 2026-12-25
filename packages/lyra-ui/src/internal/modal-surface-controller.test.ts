@@ -252,3 +252,25 @@ describe('ModalSurfaceController host presentation', () => {
     }
   });
 });
+
+describe('ModalSurfaceController.show', () => {
+  for (const [name, content, expected] of [
+    ['leaves the host visible when nothing in it asks for autofocus', '', ''],
+    ['hides the host while it is presented when its content asks for autofocus', '<button autofocus>Apply</button>', 'hidden'],
+  ] as const) {
+    it(name, async function () {
+      const host = await fixture<ModalHost>(fixtureHtml`<h3c-modal-host></h3c-modal-host>`);
+      if (typeof host.showPopover !== 'function') this.skip();
+      host.innerHTML = content;
+      const during: string[] = [];
+      const showPopover = host.showPopover.bind(host);
+      host.showPopover = () => { during.push(host.style.visibility); showPopover(); };
+      host.open = true;
+      await host.updateComplete;
+      expect(during).to.deep.equal([expected]);
+      expect([presented(host), focusedId(host), host.style.visibility]).to.deep.equal([true, 'first', '']);
+      host.open = false;
+      await host.updateComplete;
+    });
+  }
+});

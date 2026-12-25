@@ -27,7 +27,7 @@ for (const [name, template] of options) {
     const control = host.shadowRoot!.querySelector<HTMLElement>(`[${aria}]`)!;
     const events = observeCommits(host);
     let requests = 0;
-    host.addEventListener(`lr-${name}-toggle-request`, () => {
+    host.addEventListener('lr-change-request', () => {
       requests++;
       host.disabled = true;
     }, { once: true });
@@ -69,7 +69,7 @@ for (const [name, option, aria, template] of groups) {
     const childState = () => 'checked' in second ? second.checked : second.pressed;
     const events = observeCommits(host);
     let requests = 0;
-    host.addEventListener(`lr-${name}-toggle-request`, () => {
+    host.addEventListener('lr-change-request', () => {
       requests++;
       host.disabled = true;
     }, { once: true });

@@ -56,7 +56,7 @@ it('falls back to the visible selected day when the focused day left the grid', 
 });
 
 it('keeps month-view day cells inside their columns at 320px with week numbers', async () => {
-  const el = await fixture<LyraCalendar>(html`<lr-calendar show-week-numbers view-date="2026-07-01" style="inline-size: 320px"></lr-calendar>`);
+  const el = await fixture<LyraCalendar>(html`<lr-calendar with-week-numbers view-date="2026-07-01" style="inline-size: 320px"></lr-calendar>`);
   const grid = el.shadowRoot!.querySelector('[part="grid"]')!.getBoundingClientRect();
   const cells = [...el.shadowRoot!.querySelectorAll('[part="week"]')[0]!.querySelectorAll('[part~="day"]')]
     .map(cell => cell.getBoundingClientRect());
@@ -112,7 +112,7 @@ it('outlines hovered week-number and event buttons in forced colors', async func
   try {
     await setForcedColors('active');
     if (!matchMedia('(forced-colors: active)').matches) this.skip();
-    const el = await fixture<LyraCalendar>(html`<lr-calendar show-week-numbers view-date="2026-07-01"
+    const el = await fixture<LyraCalendar>(html`<lr-calendar with-week-numbers view-date="2026-07-01"
       .events=${[{ date: '2026-07-15', title: 'Meeting' }]}></lr-calendar>`);
     const styles: string[] = [];
     for (const selector of ['[part="week-number"]', '[part="event"]']) {

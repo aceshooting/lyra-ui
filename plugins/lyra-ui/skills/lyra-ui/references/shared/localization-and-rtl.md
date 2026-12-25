@@ -374,11 +374,12 @@ set a user can switch between.
 
 ### Smaller catalogs: `@aceshooting/lyra-translations/<locale>/<family>.js`
 
-Each locale above is also published as fourteen smaller, side-effect-only **family slices** — one per
+Each locale above is also published as fifteen smaller, side-effect-only **family slices** — one per
 component family (`agent-tools`, `charts`, `conversation`, `data`, `forms`, `layout`, `media`,
 `overlays`, `retrieval`, `utility`, `viewers`), plus `shared` for the handful of messages more than
 one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`),
-`docx-editor` for `lr-docx-editor` from `@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
+`docx-editor` for `lr-docx-editor` and `xlsx-editor` for `lr-xlsx-editor`, both from
+`@aceshooting/lyra-docs`, and `live-chat` for `lr-live-chat`
 from `@aceshooting/lyra-live`. Import only
 the families the application actually renders instead of the whole-locale aggregate above:
 

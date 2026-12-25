@@ -46,6 +46,7 @@ import { loadDocxDeps, type DocxDeps } from './docx-loader.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { hasCfbfMagic } from '../../../internal/file-signatures.js';
 import { DOCX_ZIP_LIMITS } from '../../../internal/docx-zip-admission.js';
 import { assertDocxArchiveWithinLimits } from './docx-resource-guard.js';
 import { styles } from './docx-viewer.styles.js';
@@ -155,6 +156,12 @@ class LyraDocxViewerBase extends LyraElement<LyraDocxViewerEventMap> {}
  * custom elements are unwrapped to ordinary text/children where safe, remote navigation/resource
  * attributes are removed, and an `<a>` itself never remains. Images render only inline base64 GIF,
  * JPEG, PNG, or WebP data; same-document SVG fragment references may remain.
+ *
+ * Also opens Word 97 to 2003 binary documents (`.doc`) with a built-in reader that loads only for
+ * that format and needs neither peer. It shows the main text: headings, paragraphs, lists as bullets,
+ * simple tables, bold, italic, underline, strikethrough, super- and subscript, and inline
+ * pictures, including EMF and WMF drawings. Headers, footers, notes, comments, floating shapes, fonts, colours and hyperlink targets
+ * are left out. Encrypted and older files show the load error.
  *
  * Every rendered heading's slug (computed via the shared GitHub-slugger-style `Slugger` -- the same
  * algorithm and shared class `<lr-markdown>` uses, so identical heading text slugs identically
@@ -541,6 +548,22 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (isStale()) return;
     const arrayBuffer = await this.source.readArrayBuffer(response);
     if (isStale()) return;
+    if (hasCfbfMagic(new Uint8Array(arrayBuffer))) {
+      const [{ parseDoc }, { buildDocContent }] = await Promise.all([import('./doc-parser.js'), import('./doc-content.js')]);
+      if (isStale()) return;
+      const { blocks, storedPictures } = parseDoc(arrayBuffer);
+      if (storedPictures.length > 0) {
+        const { drawStoredPictures } = await import('../../../internal/metafile/office-pictures.js');
+        await drawStoredPictures(storedPictures, this.ownerDocument, isStale);
+        if (isStale()) return;
+      }
+      this.pendingTransport = undefined;
+      const content = buildDocContent(this.ownerDocument, blocks);
+      // The reader keeps no links, so a later `links` change has nothing to reload.
+      this.loadedCaptureLinks = true;
+      this.fetchState = { kind: 'loaded', content: this.stampHeadings(content) };
+      return;
+    }
     await assertDocxArchiveWithinLimits(arrayBuffer, undefined, undefined, { signal: token.signal, strictAdmission: true });
     if (isStale()) return;
     const { mammoth, DOMPurify } = await this.loadLibrary();

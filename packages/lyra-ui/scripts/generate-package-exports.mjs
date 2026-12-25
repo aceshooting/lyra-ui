@@ -23,23 +23,19 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/agent-tools/tool-result-view/registry.ts',
   'src/components/agent-tools/trace-tree/span.ts',
   'src/components/charts/chart/chart-colors.ts',
-  'src/components/charts/chart/chart-core-loader.ts',
-  'src/components/charts/chart/chart-feature-loader.ts',
   'src/components/charts/chart/chart-preload.ts',
   'src/components/conversation/agent-workspace/agent-workspace-core-register.ts',
   'src/components/conversation/agent-workspace/agent-workspace-register.ts',
   // Short-path alternative registration entry for `<lr-agent-workspace>` backed by Markdown Core;
   // defines the same `lr-agent-workspace` tag as `lr-agent-workspace.ts` rather than a second tag.
   'src/components/lr-agent-workspace-core.ts',
-  'src/components/conversation/code-block/code-loader.ts',
   'src/components/conversation/code-block/shiki-oniguruma.ts',
-  'src/components/conversation/markdown/markdown-loader.ts',
   'src/components/conversation/message-actions/toolbar-actions.ts',
   'src/components/conversation/prompt-input/prompt-input-register.ts',
   'src/components/conversation/widget-renderer/default-registry.ts',
   'src/components/conversation/widget-renderer/resolve.ts',
   'src/components/conversation/widget-renderer/registry.ts',
-  // Curated for the same reason `pptx-loader.ts` below is: the docs already PROMISE this exact
+  // `flow-types.ts` is curated because the docs already PROMISE this exact
   // specifier. `llms/data.md` and the generated `llms/components/lr-flow-canvas.md` both show
   // `import { ... } from '@aceshooting/lyra-ui/components/data/flow-canvas/flow-types.js'`, and an
   // exports map blocks everything it does not list, so following the documented example was a hard
@@ -74,11 +70,9 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/media/flag/flag-peer-bulk-compact.ts',
   'src/components/media/flag/language-map.ts',
   'src/components/media/map/map-empty-style.ts',
-  'src/components/media/map/map-loader.ts',
   'src/components/overlays/dialog/confirm.ts',
   'src/components/overlays/dialog/prompt.ts',
   'src/components/overlays/toast/toaster.ts',
-  'src/components/retrieval/graph/graph-loader.ts',
   'src/components/utility/export-button/csv.ts',
   'src/components/utility/icon/icon-library.ts',
   // The opt-in Bootstrap Icons resolver preset (Shoelace's default vocabulary); same as below.
@@ -109,12 +103,6 @@ export const CURATED_COMPONENT_HELPER_MODULES = Object.freeze([
   'src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.ts',
   'src/components/viewers/svg-viewer/svg-viewer-register.ts',
   'src/components/viewers/xml-viewer/xml-viewer-register.ts',
-  // `PptxViewerAdapter`/`PptxViewerAdapterEvent`/`PptxTextSearchResult`/`PptxSearchHighlightHandle`/
-  // `PptxThumbnailHandle` are imported (type-only) by pptx-viewer.class.ts but never re-exported --
-  // neither by pptx-viewer.ts's registration barrel nor by the `./components/viewers` family
-  // barrel -- so, exactly like the other granular loaders above, this is the only route that
-  // reaches them. llms/viewers.md:823 documents this module as their public source.
-  'src/components/viewers/pptx-viewer/pptx-loader.ts',
 ]);
 
 // Deliberately internal despite matching the naming convention `findUnclassifiedHelperModules`
@@ -127,6 +115,18 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   // Shared constructor check and import warning for the chart loaders; it installs nothing and has
   // no consumer API, so it stays internal.
   'src/components/charts/chart/chart-peer.ts',
+  // The optional-peer loaders behind the charts, code, Markdown, map, graph and PPTX components.
+  // Their functions import, validate and cache a peer for the component that owns it. Consumers
+  // preload with `preloadCharts()` / `preloadMarkdown()` or import the peer package itself. The few
+  // types here that a public property or function names are exported by the module that owns it.
+  'src/components/charts/chart/chart-core-loader.ts',
+  'src/components/charts/chart/chart-feature-loader.ts',
+  'src/components/conversation/code-block/code-loader.ts',
+  'src/components/conversation/markdown/markdown-loader.ts',
+  'src/components/media/map/map-loader.ts',
+  'src/components/retrieval/graph/graph-loader.ts',
+  'src/components/viewers/pptx-viewer/pptx-loader.ts',
+
   // Already reachable without a dedicated route: each viewer's registration module (which already
   // has its own package export via the component inventory, and is re-exported again by the
   // `./components/viewers` family barrel) does `export * from './<name>-loader.js'` wholesale, so
@@ -138,10 +138,7 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
 
   // Simple internal optional-peer loaders: a load()/get()/clear-cache() trio plus at most one
   // structural "Api" type, consumed only inside their own component file. Nothing re-exports them,
-  // no llms/ text promises a granular import path for them, and `check-packed-consumer.mjs` does
-  // not smoke-test them -- unlike the curated loaders above (chart-core/-feature, code, markdown,
-  // map, graph, pptx), which the docs and that smoke test both name explicitly. There is no public
-  // contract here today.
+  // and no llms/ text promises a granular import path for them, so there is no public contract here.
   'src/components/conversation/markdown/katex-loader.ts',
   'src/components/forms/emoji-picker/emoji-data-loader.ts',
   // Private internal reactive controller managing async `localeLoader` requests, retry state, and
@@ -160,22 +157,11 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   // Private image/style loader leaf shared by the map class and owned-resource runtime.
   'src/components/media/map/map-resource-feature-loaders.ts',
 
-  // Structurally these two look like the pptx-loader.ts case above: a real adapter-shaped "Api"
-  // type surface (PdfJsApi/PdfDocumentApi/PdfPageApi/... and EpubBook/EpubRendition/...) imported
-  // type-only by their viewer class and never re-exported by anything that already has a package
-  // route, so the types are equally unreachable.
-  //
-  // DECIDED 2026-08-19: internal, deliberately -- this is the settled answer, not a deferral.
-  // The distinction from pptx-loader.ts is the whole point. pptx was curated because
-  // `llms/viewers.md` already PROMISED those types were "exported from the granular PPTX loader
-  // module", so the export fixed a broken promise a consumer could act on. Nothing promises these
-  // two, and no consumer has asked: this repo's intake shows consumers do file when a granular
-  // type is genuinely unreachable (LyraNodeTypeStyle, the filter-bar parts, pptx itself), so
-  // silence here is evidence, not oversight.
-  // Curating them speculatively would add a permanent public route with no JSDoc, test, story or
-  // llms entry behind it -- the exact over-widening this list exists to prevent, and irreversible
-  // in a way the opposite mistake is not: internal -> public is a minor, public -> internal is a
-  // major. If a consumer ever needs them, export them THEN, together with the docs that justify it.
+  // These two carry a real adapter-shaped "Api" type surface (PdfJsApi/PdfDocumentApi/... and
+  // EpubBook/EpubRendition/...) imported type-only by their viewer class. They are internal
+  // deliberately: no doc promises the types and no public property names them. Making a module
+  // public later is a minor; making it internal again is a major. If a consumer ever needs one of
+  // these types, export it THEN, together with the docs that justify it.
   'src/components/viewers/pdf-viewer/pdf-loader.ts',
   'src/components/viewers/ebook-viewer/ebook-loader.ts',
 ]);
@@ -297,8 +283,7 @@ function walkFiles(directory) {
 /**
  * Derives every helper-module *candidate* from the file tree (not from either hand-maintained
  * list), so a newly added file matching the naming convention cannot silently avoid
- * classification -- the failure mode that stranded `pptx-loader.ts` outside
- * `CURATED_COMPONENT_HELPER_MODULES` with no route and no warning. This function does NOT decide
+ * classification and end up with no route and no warning. This function does NOT decide
  * public vs. internal: no automatic rule reliably distinguishes a module whose real API is
  * reachable only through it (curated) from one that is a private implementation detail or already
  * reachable transitively through an already-exported sibling (acknowledged internal) -- see the

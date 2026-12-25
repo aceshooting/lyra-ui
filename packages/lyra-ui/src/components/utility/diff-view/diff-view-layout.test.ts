@@ -373,7 +373,7 @@ describe("lr-diff-view", () => {
       );
 
       expect(events).to.equal(0);
-      expect(errors).to.equal(1);
+      expect(errors).to.equal(0);
       expect(failure).to.include({
         ok: false,
         text: "- a\n+ b",

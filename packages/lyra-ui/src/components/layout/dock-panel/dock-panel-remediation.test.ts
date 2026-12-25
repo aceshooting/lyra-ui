@@ -104,7 +104,7 @@ describe('dock-panel pointer capture', () => {
     down(99);
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 99 }));
     let inputs = 0;
-    panel.addEventListener('lr-resize-input', () => { inputs += 1; });
+    panel.addEventListener('lr-resize', () => { inputs += 1; });
     down(100);
     window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 100, clientX: 150 }));
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 100 }));

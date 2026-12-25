@@ -30,7 +30,8 @@ level (`none`, the default, keeps the visual heading text without heading semant
 emits a cancelable request, so a host can veto it while persisting the proposed order and later
 assign the accepted `messages` array. Native prose-editing assistance is forwarded to every message
 textarea and variable input through `spellcheck: boolean = true`, `autocapitalize: string = ''`,
-and `autoCorrect: string = ''` (attribute `autocorrect`); `wrap: PromptStudioWrap = 'soft'` applies
+and `autocorrect: boolean = true` (`null` or no attribute leaves it to the browser and reads as
+`true`; the string property `autoCorrect` is deprecated); `wrap: PromptStudioWrap = 'soft'` applies
 to message textareas only.
 
 **Exported types:** `PromptStudioRole = ChatMessageRole | 'tool'`, where the shared

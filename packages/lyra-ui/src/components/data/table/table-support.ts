@@ -229,36 +229,18 @@ export function keySet(values: Iterable<string | number>, limit = MAX_TABLE_COLL
   return snapshot;
 }
 
-function readonlyKeySet(snapshot: ReadonlySet<string | number>): ReadonlySet<string | number> {
-  let facade: ReadonlySet<string | number>;
-  facade = {
-    get size() {
-      return snapshot.size;
-    },
-    has: (value) => snapshot.has(value),
-    entries: () => snapshot.entries(),
-    keys: () => snapshot.keys(),
-    values: () => snapshot.values(),
-    [Symbol.iterator]: () => snapshot[Symbol.iterator](),
-    forEach(callback, thisArg) {
-      snapshot.forEach((value) => callback.call(thisArg, value, value, facade));
-    },
-  };
-  return Object.freeze(facade);
-}
-
-/** One read facade per stored key set. The stored sets are replaced, never mutated, so a facade
- *  stays a correct snapshot for as long as its set is current; reading the same facade back keeps
+/** One frozen key list per stored key set. The stored sets are replaced, never mutated, so a list
+ *  stays a correct snapshot for as long as its set is current; reading the same list back keeps
  *  Lit from treating every rebind of an unchanged selection as a change. */
-const keySetFacades = new WeakMap<ReadonlySet<string | number>, ReadonlySet<string | number>>();
+const keyLists = new WeakMap<ReadonlySet<string | number>, readonly (string | number)[]>();
 
-export function storedKeySetFacade(values: ReadonlySet<string | number>): ReadonlySet<string | number> {
-  let facade = keySetFacades.get(values);
-  if (!facade) {
-    facade = readonlyKeySet(values);
-    keySetFacades.set(values, facade);
+export function storedKeyList(values: ReadonlySet<string | number>): readonly (string | number)[] {
+  let list = keyLists.get(values);
+  if (!list) {
+    list = Object.freeze([...values]);
+    keyLists.set(values, list);
   }
-  return facade;
+  return list;
 }
 
 export interface OwnedAnimationFrame {
@@ -1049,7 +1031,11 @@ export interface LyraTableEventMap<T = unknown, K extends string | number = stri
   'lr-load-more': CustomEvent<null>;
   'lr-retry-request': CustomEvent<null>;
   'lr-selection-change': CustomEvent<Readonly<{ selectedRowKeys: readonly K[] }>>;
-  'lr-filter-change': CustomEvent<Readonly<{ filterText: string }>>;
+  'lr-filter-change': CustomEvent<Readonly<{
+    query: string;
+    /** @deprecated Use `query`. */
+    filterText: string;
+  }>>;
   /** One-based `page`; `offset` is `(page - 1) * pageSize`. */
   'lr-before-page-change': CustomEvent<Readonly<{ page: number; pageSize: number; offset: number }>>;
   /** Same shape as `lr-before-page-change`: one-based `page`; `offset` is `(page - 1) * pageSize`. */

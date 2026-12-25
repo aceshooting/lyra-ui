@@ -88,7 +88,7 @@ export type LyraLiteChartCategoryAlignment = 'band' | 'edge';
 
 /** `'linear'` (default) maps a value via the standard `niceDomain`-based fraction; `'sqrt'`
  *  (`type="bar"` only) compresses bar heights via `Math.sqrt(value / domainMax)`; `'logarithmic'`
- *  maps bars, line points and gridlines onto a base-10 axis. See the `scale` property's own doc
+ *  maps bars, line points and gridlines onto a base-10 axis. See the `scaleType` property's own doc
  *  comment below for the full rationale. */
 export type LyraLiteChartScale = 'linear' | 'sqrt' | 'logarithmic';
 
@@ -189,7 +189,7 @@ export interface LiteChartHost extends LyraElement<LyraLiteChartEventMap> {
   skipZero: boolean;
   timeAxis?: LyraChartTimeUnit;
   timeZone: string;
-  scale: LyraLiteChartScale;
+  scaleType: LyraLiteChartScale;
   xScale: LyraLiteChartAxisScale;
   yScale?: LyraLiteChartScale;
   maxBarWidth?: number;

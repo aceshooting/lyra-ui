@@ -43,7 +43,7 @@ it('exposes a vetoed approval at the timeline boundary and lets a host revert it
   editor.value = editedArgs;
   editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   await approvalDialog.updateComplete;
-  el.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
   approvalDialog.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
   await el.updateComplete;
   await approvalDialog.updateComplete;
@@ -59,7 +59,7 @@ it('exposes a vetoed approval at the timeline boundary and lets a host revert it
   expect(approvalDialog.pendingAction).to.equal(null);
   expect(editor.value).to.equal(editedArgs);
 
-  const retry = oneEvent(el, 'lr-tool-approval-decide-request');
+  const retry = oneEvent(el, 'lr-approval-decision-request');
   approvalDialog.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
   const event = (await retry) as CustomEvent<ToolTimelineApprovalDetail>;
   expect(typeof event.detail.waitUntil).to.equal('function');
@@ -76,7 +76,7 @@ it('lets a host finalize a vetoed denial through the timeline boundary', async (
   );
   await el.updateComplete;
   const approvalDialog = dialog(el);
-  el.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
   approvalDialog.shadowRoot!.querySelector<HTMLElement>('[part="deny-button"]')!.click();
   await el.updateComplete;
   await approvalDialog.updateComplete;
@@ -104,7 +104,7 @@ it('a host that approves synchronously through entries (instead of finalizePendi
   // reassigning the public `entries` data rather than calling finalizePendingApproval(), must win --
   // the built-in "awaiting the host" pending bookkeeping must never land on an already-resolved entry.
   el.addEventListener(
-    'lr-tool-approval-decide-request',
+    'lr-approval-decision-request',
     (event) => {
       event.preventDefault();
       el.entries = [{ ...entry, approved: true }];
@@ -136,7 +136,7 @@ it('a host that denies synchronously through entries (instead of finalizePending
   const approvalDialog = dialog(el);
 
   el.addEventListener(
-    'lr-tool-approval-decide-request',
+    'lr-approval-decision-request',
     (event) => {
       event.preventDefault();
       el.entries = [{ ...entry, approved: false }];
@@ -191,13 +191,13 @@ it('opens the shared approval dialog for a pending-approval entry when its chip 
   expect(dialog(el).args).to.deep.equal({ path: '/tmp/x' });
 });
 
-it('emits lr-tool-approval-decide-request with approved:true and the dialog args on approve, then closes the dialog', async () => {
+it('emits lr-approval-decision-request with approved:true and the dialog args on approve, then closes the dialog', async () => {
   const entries: ToolTimelineEntry[] = [makeEntry({ id: 'call-approve', args: { path: '/tmp/x' }, needsApproval: true })];
   const el = (await fixture(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`)) as LyraToolTimeline;
   chipIn(entriesEl(el)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await el.updateComplete;
 
-  const listener = oneEvent(el, 'lr-tool-approval-decide-request');
+  const listener = oneEvent(el, 'lr-approval-decision-request');
   dialog(el).shadowRoot!.querySelector<HTMLButtonElement>('[part="approve-button"]')!.click();
   const event = (await listener) as CustomEvent<ToolTimelineApprovalDetail>;
   expect(typeof event.detail.waitUntil).to.equal('function');
@@ -206,30 +206,30 @@ it('emits lr-tool-approval-decide-request with approved:true and the dialog args
   expect(dialog(el).open).to.be.false;
 });
 
-it('emits lr-tool-approval-decide-request with approved:false (no args) on deny', async () => {
+it('emits lr-approval-decision-request with approved:false (no args) on deny', async () => {
   const entries: ToolTimelineEntry[] = [makeEntry({ id: 'call-deny', needsApproval: true })];
   const el = (await fixture(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`)) as LyraToolTimeline;
   chipIn(entriesEl(el)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await el.updateComplete;
 
-  const listener = oneEvent(el, 'lr-tool-approval-decide-request');
+  const listener = oneEvent(el, 'lr-approval-decision-request');
   dialog(el).shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
   const event = (await listener) as CustomEvent<ToolTimelineApprovalDetail>;
   expect(typeof event.detail.waitUntil).to.equal('function');
   expect(event.detail).to.deep.equal({ invocationId: 'call-deny', approved: false, waitUntil: event.detail.waitUntil });
 });
 
-it('lr-tool-approval-decide-request reports cancelable:true, and only a prevented listener keeps the dialog open', async () => {
+it('lr-approval-decision-request reports cancelable:true, and only a prevented listener keeps the dialog open', async () => {
   const approveEntries: ToolTimelineEntry[] = [makeEntry({ id: 'call-approve', needsApproval: true })];
   const approveEl = (await fixture(
     html`<lr-tool-timeline .entries=${approveEntries}></lr-tool-timeline>`,
   )) as LyraToolTimeline;
   chipIn(entriesEl(approveEl)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await approveEl.updateComplete;
-  const approvePromise = oneEvent(approveEl, 'lr-tool-approval-decide-request');
+  const approvePromise = oneEvent(approveEl, 'lr-approval-decision-request');
   dialog(approveEl).shadowRoot!.querySelector<HTMLButtonElement>('[part="approve-button"]')!.click();
   const approveEvent = await approvePromise;
-  expect(approveEvent.cancelable, 'lr-tool-approval-decide-request must be cancelable').to.equal(true);
+  expect(approveEvent.cancelable, 'lr-approval-decision-request must be cancelable').to.equal(true);
   expect(approveEvent.defaultPrevented, 'not prevented here').to.equal(false);
   await approveEl.updateComplete;
   expect(dialog(approveEl).open, 'not-prevented path closes the dialog').to.be.false;
@@ -241,11 +241,11 @@ it('lr-tool-approval-decide-request reports cancelable:true, and only a prevente
   )) as LyraToolTimeline;
   chipIn(entriesEl(preventedApproveEl)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await preventedApproveEl.updateComplete;
-  const preventedApprovePromise = oneEvent(preventedApproveEl, 'lr-tool-approval-decide-request');
-  preventedApproveEl.addEventListener('lr-tool-approval-decide-request', (e) => e.preventDefault(), { once: true });
+  const preventedApprovePromise = oneEvent(preventedApproveEl, 'lr-approval-decision-request');
+  preventedApproveEl.addEventListener('lr-approval-decision-request', (e) => e.preventDefault(), { once: true });
   dialog(preventedApproveEl).shadowRoot!.querySelector<HTMLButtonElement>('[part="approve-button"]')!.click();
   const preventedApproveEvent = await preventedApprovePromise;
-  expect(preventedApproveEvent.cancelable, 'lr-tool-approval-decide-request must be cancelable').to.equal(true);
+  expect(preventedApproveEvent.cancelable, 'lr-approval-decision-request must be cancelable').to.equal(true);
   expect(preventedApproveEvent.defaultPrevented, 'prevented here').to.equal(true);
   await preventedApproveEl.updateComplete;
   expect(dialog(preventedApproveEl).open, 'prevented path keeps the dialog open').to.be.true;
@@ -255,10 +255,10 @@ it('lr-tool-approval-decide-request reports cancelable:true, and only a prevente
   const denyEl = (await fixture(html`<lr-tool-timeline .entries=${denyEntries}></lr-tool-timeline>`)) as LyraToolTimeline;
   chipIn(entriesEl(denyEl)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await denyEl.updateComplete;
-  const denyPromise = oneEvent(denyEl, 'lr-tool-approval-decide-request');
+  const denyPromise = oneEvent(denyEl, 'lr-approval-decision-request');
   dialog(denyEl).shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
   const denyEvent = await denyPromise;
-  expect(denyEvent.cancelable, 'lr-tool-approval-decide-request must be cancelable').to.equal(true);
+  expect(denyEvent.cancelable, 'lr-approval-decision-request must be cancelable').to.equal(true);
   expect(denyEvent.defaultPrevented).to.equal(false);
   await denyEl.updateComplete;
   expect(dialog(denyEl).open).to.be.false;
@@ -269,11 +269,11 @@ it('lr-tool-approval-decide-request reports cancelable:true, and only a prevente
   )) as LyraToolTimeline;
   chipIn(entriesEl(preventedDenyEl)[0]).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
   await preventedDenyEl.updateComplete;
-  const preventedDenyPromise = oneEvent(preventedDenyEl, 'lr-tool-approval-decide-request');
-  preventedDenyEl.addEventListener('lr-tool-approval-decide-request', (e) => e.preventDefault(), { once: true });
+  const preventedDenyPromise = oneEvent(preventedDenyEl, 'lr-approval-decision-request');
+  preventedDenyEl.addEventListener('lr-approval-decision-request', (e) => e.preventDefault(), { once: true });
   dialog(preventedDenyEl).shadowRoot!.querySelector<HTMLButtonElement>('[part="deny-button"]')!.click();
   const preventedDenyEvent = await preventedDenyPromise;
-  expect(preventedDenyEvent.cancelable, 'lr-tool-approval-decide-request must be cancelable').to.equal(true);
+  expect(preventedDenyEvent.cancelable, 'lr-approval-decision-request must be cancelable').to.equal(true);
   expect(preventedDenyEvent.defaultPrevented).to.equal(true);
   await preventedDenyEl.updateComplete;
   expect(dialog(preventedDenyEl).open).to.be.true;
@@ -287,7 +287,7 @@ it('dismissing the dialog via escape/backdrop closes it without emitting a decis
   await el.updateComplete;
 
   let fired = false;
-  el.addEventListener('lr-tool-approval-decide-request', () => (fired = true));
+  el.addEventListener('lr-approval-decision-request', () => (fired = true));
   dialog(el).close('escape');
   await el.updateComplete;
   expect(dialog(el).open).to.be.false;
@@ -348,7 +348,7 @@ it('clears a held approval and closes the review dialog if its entry disappears 
   await el.updateComplete;
   expect(dialog(el).open).to.be.true;
 
-  el.addEventListener('lr-tool-approval-decide-request', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
   dialog(el).shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
   await el.updateComplete;
   expect(el.pendingApproval).to.equal('approve');

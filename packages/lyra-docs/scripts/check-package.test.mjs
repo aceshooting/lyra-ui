@@ -37,6 +37,8 @@ async function repository(context) {
   cpSync(resolve(packageRoot, 'THIRD_PARTY_LICENSES'), resolve(docs, 'THIRD_PARTY_LICENSES'), { recursive: true });
   mkdirSync(resolve(docs, 'src/docx'), { recursive: true });
   for (const file of ['strings.ts', 'docx-editor.class.ts', 'editor-tags.ts', 'editor.ts']) cpSync(resolve(packageRoot, 'src/docx', file), resolve(docs, 'src/docx', file));
+  mkdirSync(resolve(docs, 'src/xlsx'));
+  for (const file of ['strings.ts', 'editor-tags.ts', 'editor.ts']) cpSync(resolve(packageRoot, 'src/xlsx', file), resolve(docs, 'src/xlsx', file));
   for (const file of ['docx-editor.styles.ts', 'extra.ts']) writeFileSync(resolve(docs, 'src/docx', file), 'export {};\n');
   await symlink(resolve(packageRoot, 'node_modules'), resolve(docs, 'node_modules'));
   const core = resolve(root, 'packages/lyra-ui');
@@ -67,11 +69,13 @@ test('without a build, the package contract is checked up to the emitted files a
 });
 
 test('a control used by a sibling editor template also requires registration', async context => {
-  const repo = await repository(context);
-  writeFileSync(resolve(repo.root, 'packages/lyra-docs/src/docx/extra.ts'), "const example = unsafeStatic(tag('example'));\n");
-  const result = check(repo);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Editor entry must register exactly its rendered Lyra controls/u);
+  for (const format of ['docx', 'xlsx']) {
+    const repo = await repository(context);
+    writeFileSync(resolve(repo.root, `packages/lyra-docs/src/${format}/extra.ts`), "const example = unsafeStatic(tag('example'));\n");
+    const result = check(repo);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Editor entry must register exactly its rendered Lyra controls/u);
+  }
 });
 
 test('under CI a missing build is a failure, not a warning', async context => {
@@ -82,7 +86,10 @@ test('under CI a missing build is a failure, not a warning', async context => {
 });
 
 test('findings that stay within the reviewed baseline pass silently', async context => {
-  const result = check(await repository(context), { policy: { [BASELINED]: Array.from({ length: 9 }, () => finding(BASELINED)) } });
+  const repo = await repository(context), xlsx = resolve(repo.root, 'packages/lyra-docs/src/xlsx');
+  writeFileSync(resolve(xlsx, 'number-display.ts'), 'export {};\n');
+  const result = check(repo, { policy: { [BASELINED]: Array.from({ length: 9 }, () => finding(BASELINED)),
+    'number-display.ts': Array.from({ length: 2 }, () => finding('number-display.ts', 'intl-outside-cache')) } });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stderr, /baseline can be lowered/u);
 });
@@ -93,6 +100,17 @@ test('findings below the reviewed baseline are reported so the baseline can be l
     const result = check(repo, { policy: { [BASELINED]: Array.from({ length: count }, () => finding(BASELINED)) } });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, new RegExp(`Source policy baseline can be lowered: src/docx/docx-editor\\.styles\\.ts \\[physical-css\\] ${expected}`, 'u'));
+  }
+});
+
+test('a format that imports the other one, or a shared module that imports a format, fails the check', async context => {
+  for (const [folder, source] of [['docx', "import '../xlsx/a.js';\n"], ['xlsx', "import '../docx/a.js';\n"], ['shared', "import '../xlsx/a.js';\n"], ['xlsx', "await import('#lyra-docx-engine/core');\n"]]) {
+    const repo = await repository(context), directory = resolve(repo.root, 'packages/lyra-docs/src', folder);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(resolve(directory, 'across.ts'), source);
+    const result = check(repo);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Import across formats|Document engine import|Shared module depends on a format/u);
   }
 });
 

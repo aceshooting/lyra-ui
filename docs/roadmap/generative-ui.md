@@ -5,11 +5,10 @@ Status: **`@aceshooting/lyra-gen` 2.x is the current stable runtime** (see its
 the `dashboardCatalog` overlay (over 80 added roles), opt-in region error isolation (`recovery: 'isolate'`), progressive
 streaming, `dataQuery`/`liveData`/`repeat`/`visible`/`checks`/`computes`, cross-filtering,
 `planDashboard`/`dryRunDashboard`, `lr-gen-devtools`, A2UI v0.9.1 and v1.0 candidate adapters,
-AG-UI, AI SDK, MCP Apps, and `scripted-conversation`. The website already publishes the live
-`lyra-gen` demo and interactive generation experience; the highest-priority open work is
-**adoption evidence and ecosystem tooling**: live-LLM evaluation campaigns across frontier models
-and graduating A2UI v1.0 once upstream stabilizes. Versioned JSON prompt, schema and catalog
-artifacts with a standard-library Python agent host now ship in the package.
+AG-UI, AI SDK, MCP Apps, `scripted-conversation`, and versioned JSON prompt, schema and catalog
+artifacts with a standard-library Python agent host. The website runs a public demo. The
+highest-priority open work is **adoption evidence and ecosystem tooling**: live-LLM evaluation
+campaigns across frontier models and graduating A2UI v1.0 once upstream stabilizes.
 
 The objective is to make Lyra a leading foundation for interactive generated answers and persistent
 application dashboards: useful earlier in a stream, responsive during interaction, reliable under
@@ -20,23 +19,19 @@ UI systems and conventional dashboard interactions where their capabilities over
 
 ## Reading and status
 
-- [Detailed capability backlog](generative-ui-backlog.md): every item in the 132-item initial
-  inventory, with revised contracts, dependencies and acceptance evidence, plus dashboard additions.
+- [Backlog](generative-ui-backlog.md): open, conditional, deferred and dropped items, and the limits
+  of the delivered work.
 - [Evaluation and performance](generative-ui-evaluation.md): comparison cohorts, source evidence,
-  functional equivalence, measurement methods, qualification and sizing assumptions.
-- [Website, showcases and live generation](generative-ui-website.md): launch marketing, the demo
-  gallery, chat experience, source playground, live service and comparison pages.
+  functional equivalence, measurement methods and qualification.
+- [Website and demonstrations](generative-ui-website.md): the public demo, playground and
+  comparison pages.
 - [Main roadmap](../roadmap.md): ordering against the existing library and companion programs.
 
-The [implementation snapshot](generative-ui-backlog.md#current-implementation-snapshot) links
-current source, scoped tests and limitations. The
-[evaluation inventory](generative-ui-evaluation.md#current-implementation-and-evidence) separates
+The [evaluation inventory](generative-ui-evaluation.md#current-implementation-and-evidence) separates
 executed experiments from missing campaigns. A capability is accepted only when its own
 implementation and qualification evidence are recorded.
 An investigation result does not mark its eventual feature delivered. Existing component tests do
 not qualify a new generated composition, and a demo does not qualify a complete protocol profile.
-Backlog identifiers are stable references; merged approaches retain their identifiers and explain
-the replacement. Conditional and deferred work remains visible instead of disappearing from scope.
 
 ## Product outcomes
 
@@ -47,17 +42,8 @@ Markdown, charts, tables, citations, forms and actions. Users can interact while
 editing a form or filtering existing data should not require a model call. Follow-up requests alter
 the intended portion of the answer while preserving user input, focus and unrelated content.
 
-The first qualified catalog covers common chat outcomes, with roughly 25 component roles as a
-planning guide rather than a fixed tag count. Composite controls may require several registered
-tags. Catalog qualification, safe property contracts and useful scenarios determine inclusion.
-
-Initial candidates to evaluate, grouped by role and not a commitment: key figures (`lr-stat`);
-bar and line charts (`lr-lite-chart`); tables (`lr-table`); grouping (`lr-card`, `lr-details`,
-`lr-tab-group`); status and emphasis (`lr-callout`, `lr-alert`, `lr-badge`, `lr-chip`,
-`lr-progress-bar`, `lr-rating`); sequences (`lr-timeline`, `lr-stepper`); media and sources
-(`lr-media-card`, `lr-source-card`, `lr-citation-badge`, `lr-code-block`); follow-ups
-(`lr-suggestion-chips`); and form controls (`lr-button`, `lr-input`, `lr-textarea`, `lr-select`
-with `lr-option`, `lr-checkbox`, `lr-radio-group`, `lr-switch`, `lr-slider`, `lr-date-input`).
+The catalog holds reviewed roles; composite controls may need several registered tags. Catalog
+qualification, safe property contracts and useful scenarios determine inclusion.
 Higher-level components matter for cost as well as quality: one labelled, validated input or one
 key-figure tile replaces several primitive elements in the generated output.
 
@@ -76,12 +62,12 @@ must receive an explicit conflict instead of silently losing one person's work.
 Lyra Gen owns the portable document contract, renderer and integration APIs. The application owns
 durable storage, identity, permissions, tenant boundaries, data access and publication policy.
 An in-memory or browser-storage example is not evidence of multiuser persistence or authorization.
-Real-time collaborative editing is a later investigation; saved sharing, revision conflicts and
+Real-time collaborative editing is not planned; saved sharing, revision conflicts and
 authorized multiuser editing are part of the persistent-dashboard delivery.
 
 ### Competitive dashboard behavior
 
-Go beyond generating a collection of charts. Planned dashboard capabilities include linked filters,
+Go beyond generating a collection of charts: linked filters,
 cross-widget selection, drill-down, query reuse, live data with cancellation and backpressure,
 large-data views, layout editing and pinning, freshness and provenance indicators, revisions, undo
 and export. Benchmark generation, subsequent edits, and direct interactions independently.
@@ -102,36 +88,6 @@ announcements and documentation; verify current behavior before relying on a det
 | [assistant-ui](https://www.assistant-ui.com/docs/tools/generative-ui) and [LangGraph generative UI](https://docs.langchain.com/langgraph-platform/generative-ui-react) | Tool-specific renderers by tool name; allowlisted JSON-spec message parts; components loaded by name on demand | Keep tool-specific result renderers first-class beside composition; load component code by name as it appears |
 | [Flutter GenUI](https://docs.flutter.dev/ai/genui/components) | Catalog items defined by name, schema and builder; an A2UI connector | A minimal catalog-item contract for overlays |
 
-## Starting point and current implementation
-
-The table records the Lyra UI 30.2.0 starting point and the work it motivated. The companion now
-implements restricted Markup/JSON input, reviewed catalogs, keyed generated views, native forms,
-state/actions, chat composition and saved dashboard contracts. See the linked implementation
-snapshot for the current boundaries; the original gaps below are not all still open.
-
-| Area | Existing foundation | Required extension |
-|---|---|---|
-| Declarative rendering | `lr-widget-renderer` v2, immutable allowlisted registries, stable keys, controlled bindings and action events | Model-facing catalogs, validated structured properties and a generated-UI runtime |
-| Chat | Markdown streaming, ordered message parts, tool results, interruption state and `renderPart` customization | Qualified generated islands, convenient registry/state integration and retained widget identity during sibling text updates |
-| Stream state | Provider-neutral reducer, generation/sequence cursors, resource limits and snapshots | Avoid rescanning retained payloads for each text delta while preserving ownership and limit semantics |
-| A2UI | An explicitly structural `A2UiLikeSurface` adapter | Versioned wire-protocol processing, surfaces, catalogs, data models, templates, functions and outbound actions |
-| MCP App-style hosting | A bounded, isolated host using a library-specific bridge | Official MCP Apps negotiation, resources, host bridge, sandbox policy and lifecycle |
-| Components | Existing form, data, chart, layout, retrieval and agent families | Safe generative catalog definitions and populated composition qualification |
-| Dashboards | Layout and data components | Persistent documents, live bindings, sharing, application integration and collaborative revision semantics |
-| Website | Existing component and feature pages | Live generation service, qualified demo surfaces and reproducible comparative evidence |
-
-The structural adapter now supplies `bindingState`.
-`lr-message-parts` now forwards widget registry/state and memoizes unchanged widget documents;
-the provider-neutral reducer has an incremental text-delta path. These changes have dedicated
-regression fixtures. Structured generated properties live in the separately validated companion;
-stable widget-v2 rejection and primitive-property boundaries remain compatible.
-
-Source entry points: [AI adapters](../../packages/lyra-ui/src/ai/adapters/a2ui.ts),
-[stream reducer](../../packages/lyra-ui/src/ai/runtime.ts),
-[widget renderer](../../packages/lyra-ui/src/components/conversation/widget-renderer/widget-renderer.class.ts),
-[registry](../../packages/lyra-ui/src/components/conversation/widget-renderer/registry.ts), and
-[message parts](../../packages/lyra-ui/src/components/conversation/message-parts/message-parts.class.ts).
-
 ## Architecture
 
 ### Package boundary
@@ -148,9 +104,8 @@ Any necessary reusable library helper receives an intentional public contract an
 | Host application | Model/provider requests, transport, authentication, authorized data/tool access, storage, publication, permissions and side effects |
 | Public website | Version-pinned examples, bounded demonstration service, inspectable output, marketing and measured evidence |
 
-The implemented experimental `<lr-gen-view>` belongs in the companion. A later decision
-about its permanent home requires API and ownership evidence; promotion into Lyra UI is not a
-prerequisite for 1.0. Independent versioning does not waive quality, compatibility communication,
+`<lr-gen-view>` belongs in the companion; moving it into Lyra UI would require API and
+ownership evidence. Independent versioning does not waive quality, compatibility communication,
 release checks, or explicit migration of stored documents.
 
 ### Inputs and one runtime contract
@@ -276,7 +231,7 @@ Stored documents require migrations, supported-version checks and useful missing
 Test save/reopen without a model request, published/draft isolation, viewer versus editor roles,
 cross-tenant denial, permission revocation, stale writes, fork independence, and migration across
 supported package versions. Conflict handling must preserve both edits for deliberate resolution;
-real-time collaboration can be added later without weakening this baseline.
+real-time collaborative editing is [dropped](generative-ui-backlog.md#dropped).
 
 ## Compatibility and safety
 
@@ -292,17 +247,15 @@ real-time collaboration can be added later without weakening this baseline.
 | Stored definitions | Validate again on restore/import; catalog/schema version, ownership and permission changes cannot be bypassed by replay |
 | Deprecation | Publish a qualified replacement before deprecating; use `since: 'unreleased'` in new source records and honor the complete later-major retention contract |
 
-A2UI work initially targets stable v0.9.1, with candidate v1.0 isolated by an explicit versioned
+A2UI work targets stable v0.9.1, with candidate v1.0 isolated by an explicit versioned
 profile. Readiness is determined by the pinned specification, applicable conformance and actual
 renderer behavior, not a stale status table. Test examples and schemas within their own versions;
 v1 examples are not a substitute for v0.9.1 conformance. A Lyra extended catalog must use its own
 identity; claiming a standard catalog requires its complete applicable contract.
 
-Build a Lyra-owned A2UI protocol processor rather than depend on the upstream processor at runtime.
+The A2UI protocol processor is Lyra-owned, without an upstream processor at runtime.
 Use pinned official schemas, examples and reference behavior to qualify its surfaces, data models,
-templates, functions and actions; a small structural converter is not a substitute. Stage 0 sizes
-the conformance and maintenance work, measures bundle/runtime costs and establishes the upstream
-version-tracking process. This ownership decision does not remove dependency/license review for
+templates, functions and actions; a small structural converter is not a substitute. This ownership decision does not remove dependency/license review for
 supporting utilities or adopted fixtures. The completed
 [OpenUI import experiment](../../packages/lyra-gen/docs/openui-experiment.md) records a pinned
 published parser, ten classified fixtures, bundle/license costs and a guarded no-fetch observation
@@ -315,7 +268,7 @@ unless an environment variable disables it.
 API argument order in an adapter is a separate schema concern, not permission to rename component
 members. Respect upstream licenses for any dependencies or adopted test fixtures.
 
-Initial mapping hypothesis for the A2UI basic catalog, to be confirmed against the pinned v0.9.1
+The full A2UI basic catalog is not supported yet. Mapping hypothesis, to be confirmed against the pinned v0.9.1
 schemas and reference behavior before any conformance claim:
 
 | A2UI component | Candidate Lyra rendering | Note |
@@ -346,24 +299,18 @@ on that tier succeeding.
 
 ## Delivery sequence
 
-Generative UI takes priority over new lyra-3d and lyra-docs features. After outstanding correctness,
-security and release maintenance, assign new-feature capacity to Lyra Gen's foundations and chat
-delivery first. Existing map, 3D and document commitments remain visible in the main roadmap;
-their deferred feature work is neither delivered nor cancelled. Revisit their schedule after the
-qualified Lyra Gen chat milestone, without delaying required fixes in those packages.
+Correctness and security work comes first; generative UI then takes priority over new
+lyra-3d and lyra-docs features.
 
-| Stage | Proposed target | Deliverables | Exit evidence |
-|---|---|---|---|
-| 0: foundations and evidence | Lyra Gen 0.1 experimental; library prerequisites in the next additive minor | Package boundary, format/runtime/document contracts, source corrections, catalog prototype, recorded generation traces, performance baselines, Lyra-owned A2UI processor design and OpenUI import experiment | End-to-end representative scenarios in three engines; documented decisions and measured prototype; no unsupported performance claim |
-| 1: useful interactive chat | Lyra Gen 0.2; Lyra UI 30.3 target for required additive hooks | Qualified chat catalog, structured values, forms, references, source diagnostics, bounded recovery, basic identity/patch semantics, local persistence contract, examples and launch website | Populated interaction and failure cases; model evaluation and equivalent-build comparison; published package and version-matched live/recorded demo |
-| 2: interoperability | Lyra Gen 0.3; later Lyra UI minor where needed | Stable A2UI client/catalog, official MCP Apps, transport mappings, qualified structured JSON streaming, protocol documentation | Version-specific conformance, outbound action round trips, real SDK example interoperability and preserved existing behavior |
-| 3: persistent dashboards | Lyra Gen 0.4 toward 1.0; additive library/companion changes | Live and linked data, large-data interaction, app embedding, storage adapters, sharing, draft/publish, permissions integration, revisions/conflicts, undo and export | Multiuser host example, saved reopen without generation, viewer-authorized data, responsive dashboard workloads and migration tests |
-| 4: advanced and demand-gated | Independent targets after feasibility | Remote DOM, expanded importer/exporter, real-time collaboration, voice, document widgets and additional output targets | Separate feasibility, security, adoption and maintenance decisions before release commitments |
+| Stage | State |
+|---|---|
+| 0: foundations and evidence | Shipped. Provider-backed evidence is open. |
+| 1: useful interactive chat | Shipped. Model evaluation and equivalent-build comparison are open. |
+| 2: interoperability | Shipped for A2UI v0.9.1, MCP Apps, AG-UI and the AI SDK. A2UI v1.0 stays a candidate. |
+| 3: persistent dashboards | Shipped, with storage, identity and permissions owned by the host. |
+| 4: advanced and demand-gated | Remote DOM, more import and export formats, document widgets and additional output targets, each after its own feasibility, security and maintenance decision. |
 
-Version targets express ordering and compatibility intent, not dates. A 31.x release is justified by
-an actual approved breaking change, not by dashboard feature breadth. Lyra Gen 1.0 requires a stable
-document/catalog/API contract, migration support, repeatable qualification and usable documentation;
-shipping a component under an experimental version alone does not qualify these requirements.
+The remaining items are in the [backlog](generative-ui-backlog.md).
 
 ## Qualification and release evidence
 
@@ -394,14 +341,14 @@ previews carry explicit status and do not become production capability claims.
 | Risk | Mitigation |
 |---|---|
 | Limited demand: many products are well served by tool-specific result renderers | Keep tool-result renderers first-class; gate later stages on qualified scenarios and adoption evidence |
-| Format fragmentation: one more model-facing syntax | Use a restricted HTML-like syntax instead of a new language; interoperate through A2UI and MCP Apps; keep the OpenUI import experiment |
-| The hand-authored token advantage does not reproduce in model output | Treat it as a hypothesis; the stage 0 go/no-go uses model-generated results; publish mixed outcomes |
+| Format fragmentation: one more model-facing syntax | Use a restricted HTML-like syntax instead of a new language; interoperate through A2UI and MCP Apps |
+| The hand-authored token advantage does not reproduce in model output | Treat it as a hypothesis until model-generated results exist; publish mixed outcomes |
 | Model and provider drift | Pin each campaign; keep recorded replays for regressions; never substitute a model silently |
 | Competing projects iterate quickly, including A2UI's compact inference-format proposals | Compete on catalog quality, accessibility, safety and integration; re-run comparisons against current pinned versions |
 | Prompt-injected phishing or deceptive UI | Host-controlled field and action policies, provenance marking, confirmation for consequential actions and threat-model fixtures |
 | A2UI candidate-specification churn | Qualify stable v0.9.1 first; isolate candidate versions behind separate entry points |
-| Maintenance load of a specification, parsers, catalogs and evaluations | Independent 0.x companion, staged scope and named owners for fixtures and evidence |
-| Scope creep into expressions, querying or visual builders | Named functions only; data querying waits for dashboards; builders and real-time collaboration stay demand-gated |
+| Maintenance load of a specification, parsers, catalogs and evaluations | Independent companion, staged scope and named owners for fixtures and evidence |
+| Scope creep into expressions, querying or visual builders | Named functions and host-allowlisted queries only; builders stay demand-gated and real-time collaboration is dropped |
 
 ## Decisions and open questions
 
@@ -409,10 +356,9 @@ previews carry explicit status and do not become production capability claims.
 |---|---|
 | Primary format and package | Lyra Markup in independent `@aceshooting/lyra-gen`; chat-first, then shared application dashboards |
 | Product priority | Lyra Gen precedes new lyra-3d and lyra-docs features; correctness/security maintenance remains active |
-| First renderer | Experimental `<lr-gen-view>` implemented in the companion, with stable widget-v2 compatibility retained |
-| Widget error isolation | Recommend opt-in independent-region recovery first; no approved change to the strict default in 31.0. Any future default change requires an explicit compatibility decision and the evidence below |
+| Widget error isolation | Opt-in independent-region recovery in the generated view (`recovery: 'isolate'`); the strict default stays. A default change needs an explicit compatibility decision and the evidence below |
 | Canonical contract | Views plus surfaces, data, state, actions, revision and diagnostics; no lossy protocol flattening |
-| Saved sharing | Required for stage 3; host storage/authentication/authorization, versioned publishable definitions and optimistic concurrency |
+| Saved sharing | Host storage/authentication/authorization, versioned publishable definitions and optimistic concurrency |
 | Catalog scope | Reviewed overlays and extensible subsets; no automatic exposure of every library component |
 | A2UI processor | Lyra-owned implementation, qualified against pinned official protocol profiles; no upstream processor runtime dependency |
 | Markup parser | Decided: a Lyra-owned restricted parser (`packages/lyra-gen/src/parser.ts`), chosen over reuse for dependency and maintenance cost |
@@ -420,24 +366,13 @@ previews carry explicit status and do not become production capability claims.
 | Open-ended execution | Independent conditional research; not a blocker for chat, A2UI or saved dashboards |
 | Public claims | Workload-specific, reproducible and versioned; comparative ambitions remain goals until measured |
 | Hosted demo operations | Provider/model, access policy, spending budget, retention and translation review selected before live service launch |
-| Exact scheduling | Re-estimate after the qualified vertical slice; preserve the Lyra Gen priority and explicit prerequisite work |
 
-The recommended error-isolation rollout preserves current widget-v2 rejection behavior while
-qualifying an explicit opt-in in the generated-view runtime. Isolate an ordinary component failure
-only after validating its independent boundary; show a localized fallback and keep unaffected state,
-focus and actions intact. Security, authority, resource-budget and ambiguous-identity violations
-still reject the affected boundary, including the whole document when independence cannot be proved.
+Isolate an ordinary component failure only after validating its independent boundary; show a
+localized fallback and keep unaffected state, focus and actions intact. Security, authority,
+resource-budget and ambiguous-identity violations still reject the affected boundary, including the
+whole document when independence cannot be proved.
 Before considering a default change in a later major, require fault-injection and composed
 accessibility evidence, action/state consistency, migration guidance and a usable strict mode.
-The 31.0 number alone is not a reason to switch behavior, and this recommendation does not approve
-such a switch.
-
-The broad program is provisionally sized at roughly 65–100 conventional engineer-weeks for the
-original full capability set, not a calendar forecast or a minimal-chat estimate. Added multiuser
-host integration, expanded dashboard requirements and website operations require explicit sizing;
-they are not assumed to fit invisibly inside that envelope. The website has a separate conditional
-estimate in its chapter. Re-estimate from actual prototype and qualification work before setting
-release capacity. Claims about automatic staffing or AI speedup multipliers are not planning facts.
 
 Public starting references: [OpenUI](https://github.com/thesysdev/openui),
 [A2UI](https://github.com/a2ui-project/a2ui),

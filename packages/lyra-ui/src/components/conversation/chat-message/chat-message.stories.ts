@@ -318,12 +318,12 @@ export const SilentStatus: Story = {
     docs: {
       description: {
         story:
-          "`announce-status=\"false\"` silences the built-in failure and streaming-complete live-region announcements while keeping the visible status text, for applications that announce each reply themselves.",
+          "`without-announcements` silences the built-in failure and streaming-complete live-region announcements while keeping the visible status text, for applications that announce each reply themselves.",
       },
     },
   },
   render: () => html`
-    <lr-chat-message message-role="assistant" status="streaming" announce-status="false">
+    <lr-chat-message message-role="assistant" status="streaming" without-announcements>
       Streaming without a built-in completion announcement.
     </lr-chat-message>
   `,

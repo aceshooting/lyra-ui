@@ -138,20 +138,30 @@ export function installNativeInputModeAliases(
 
 /**
  * Backing state for a normalizing `autocorrect` accessor: the boolean the property reads, written
- * through {@linkcode normalizeAutocorrect}, requesting an update on every write (attribute presence
- * decides whether the native hint renders, so removing an `on` attribute must re-render).
+ * through {@linkcode normalizeAutocorrect}. A write that changes neither the boolean nor the
+ * presence of the attribute requests no update; presence decides whether the native hint renders,
+ * so removing an `on` attribute must re-render.
  */
 export class AutocorrectState {
   private current: boolean;
+  private present = false;
 
-  constructor(private readonly host: { requestUpdate(): void }, initial: boolean) {
+  constructor(
+    private readonly host: Element & { requestUpdate(): void },
+    initial: boolean,
+    private readonly attribute = 'autocorrect',
+  ) {
     this.current = initial;
   }
 
   get value(): boolean { return this.current; }
 
   set(next: boolean | string | null): void {
-    this.current = normalizeAutocorrect(next);
+    const value = normalizeAutocorrect(next);
+    const present = this.host.hasAttribute(this.attribute);
+    if (value === this.current && present === this.present) return;
+    this.current = value;
+    this.present = present;
     this.host.requestUpdate();
   }
 }

@@ -92,8 +92,8 @@ Copy controls require `copyable` and callable provider `copy`. Requests include 
 signal, `maxBytes`, and `key`/`scope`: document uses `null`/`'document'`, containers `'subtree'`,
 leaves `'node'`. Complete text must fit normalized `maxBytes` in UTF-8; loaded rows are never
 serialized as a substitute. Provider/byte rejection gives localized feedback without clipboard
-error events; current platform writes retain `lr-copy`, `lr-copy-error` and clipboard-only
-`lr-error` outcomes. Source failures also use the guarded `lr-render-error` contract.
+error events; current platform writes retain `lr-copy` and `lr-copy-error`
+outcomes. Source failures also use the guarded `lr-render-error` contract.
 
 Reassign even the same source, or call a keyless `requestUpdate()`, after revision/state changes.
 Locale, reconnect and adoption refresh provider authority; replacement, query changes and lifecycle
@@ -175,7 +175,7 @@ anywhere in the bounded 10,000-record host snapshot is placed first inside both 
 **Events:** `lr-load` carries a `null` detail and bubbles across shadow roots after the parsed document renders;
 `lr-copy` — emitted only after the owning realm's clipboard write fulfills, with
 `detail: { ok: true, text }`. Clipboard absence, synchronous throws, and rejected writes instead
-show the localized `copyFailed` label and emit generic `lr-error` plus `lr-copy-error` with
+show the localized `copyFailed` label and emit `lr-copy-error` with
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported'`, `'denied'`, or `'failed'`.
 Both outcomes are also announced through the shared document-level polite sink in every mode.
 Fetched markup the bounded preflight rejects reports the same localized `xmlViewerParseError` as

@@ -141,7 +141,7 @@ revision, locale, abort signal, `key`, `scope` and `maxBytes`: scalar rows use `
 `'subtree'`, and the toolbar uses `'document'` with `key: null`. The provider must return complete
 text within 25 MiB UTF-8; the component never serializes loaded rows as a substitute. Provider or
 byte-budget failures show localized copy failure without clipboard events. A current platform
-write retains the frozen `lr-copy`/`lr-copy-error` outcome and clipboard-only `lr-error` contract.
+write retains the frozen `lr-copy`/`lr-copy-error` outcome.
 Source-only parts are `source-list`, `source-row`, `source-toggle`, `source-label`, `source-status`,
 `source-error`, and `search-status`; `base`, `tree`, `toolbar`, `key`, `value`, and `copy-button`
 also apply. The flat source rows own logical treeitem semantics.
@@ -195,7 +195,7 @@ matches and the cursor.
 
 **Events:** With `treeSource` unset, `lr-copy` (`detail: LyraClipboardWriteSuccess`, `{ ok: true; text: string }`) — fired by
 the top-level copy button or a per-node one only after the owning browsing context's clipboard write
-fulfills. `lr-error` (no detail) and `lr-copy-error` (`detail: LyraClipboardWriteFailure`) fire when
+fulfills. `lr-copy-error` (`detail: LyraClipboardWriteFailure`) fires when
 serialization or clipboard writing fails; the detailed frozen outcome carries `ok: false`, the
 attempted text, a reason of `'unsupported' | 'denied' | 'failed'`, and the original error. Failures
 announce localized `copyFailed`; the raw platform error is never rendered. The activated button also

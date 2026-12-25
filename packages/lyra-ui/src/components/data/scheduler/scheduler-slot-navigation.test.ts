@@ -1,7 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import type { SchedulerCreateDetail } from './scheduler.class.js';
+import type { LyraSchedulerEventMap, SchedulerCreateDetail } from './scheduler.class.js';
 import '../../lr-scheduler.js';
 
 async function mount(view: 'day' | 'work-week', date: string, dir = 'ltr') {
@@ -54,8 +54,8 @@ describe('<lr-scheduler> editable slot navigation', () => {
   }
 
   for (const item of [
-    { view: 'day', date: '2024-03-01', previous: ['2024-02-29', '2024-02-29', '2024-02-29'], next: ['2024-03-01', '2024-03-01', '2024-03-01'] },
-    { view: 'work-week', date: '2027-01-04', previous: ['2026-12-28', '2026-12-28', '2027-01-01'], next: ['2027-01-04', '2027-01-04', '2027-01-08'] },
+    { view: 'day', date: '2024-03-01', previous: ['2024-02-29', '2024-02-29', '2024-03-01'], next: ['2024-03-01', '2024-03-01', '2024-03-02'] },
+    { view: 'work-week', date: '2027-01-04', previous: ['2026-12-28', '2026-12-28', '2027-01-02'], next: ['2027-01-04', '2027-01-04', '2027-01-09'] },
   ] as const) {
     it(`pages an empty editable ${item.view} across the period boundary while retaining a focused slot`, async () => {
       const el = await mount(item.view, item.date);
@@ -64,8 +64,9 @@ describe('<lr-scheduler> editable slot navigation', () => {
       for (const [press, expected] of [['PageUp', item.previous], ['PageDown', item.next]] as const) {
         const changed = oneEvent(el, 'lr-range-change');
         await sendKeys({ press });
-        const { detail } = await changed as CustomEvent<{ viewDate: string; start: string; end: string }>;
-        expect([detail.viewDate, detail.start, detail.end]).to.deep.equal(expected);
+        const { detail } = await changed as LyraSchedulerEventMap['lr-range-change'];
+        expect([detail.viewDate, detail.startDay, detail.endDay]).to.deep.equal(expected);
+        expect([detail.start.getTime(), detail.end.getTime()]).to.deep.equal([Date.parse(expected[1]), Date.parse(expected[2])]);
         expect(el.viewDate).to.equal(expected[0]);
         await waitUntil(() => root.activeElement?.matches('[role="gridcell"][tabindex="0"]'));
         expect((root.activeElement as HTMLElement).dataset['day']).to.equal(String(Date.parse(expected[0]) / 86_400_000));

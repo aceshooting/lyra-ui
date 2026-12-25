@@ -338,7 +338,7 @@ describe('lr-pivot-table', () => {
     expect(Math.abs(rowHeader.left - (box.left + scroller.clientLeft))).to.be.at.most(1);
   });
 
-  it('reports a failed copy with lr-error then lr-copy-error and announces it', async () => {
+  it('reports a failed copy with lr-copy-error alone and announces it', async () => {
     const el = await pivot();
     const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     const failure = new DOMException('blocked', 'NotAllowedError');
@@ -349,7 +349,7 @@ describe('lr-pivot-table', () => {
       el.addEventListener('lr-copy-error', (event) => order.push(`lr-copy-error:${(event as CustomEvent).detail.reason}`));
       const outcome = await el.copy();
       expect(outcome.ok).to.equal(false);
-      expect(order).to.deep.equal(['lr-error', 'lr-copy-error:denied']);
+      expect(order).to.deep.equal(['lr-copy-error:denied']);
       await waitUntil(() => lastAnnouncement() === 'Copy failed');
     } finally {
       if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);

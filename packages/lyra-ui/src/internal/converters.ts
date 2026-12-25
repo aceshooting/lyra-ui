@@ -241,6 +241,17 @@ export const trueDefaultBooleanConverter: ComplexAttributeConverter<boolean> = {
   toAttribute: (value): string | null => (value ? null : 'false'),
 };
 
+/**
+ * Reflects a true-defaulting property by hand, as {@link trueDefaultBooleanConverter} would. For a
+ * deprecated name that shares its state with an inverted new one: Lit's own reflection would also
+ * write the old attribute for a state the new name set, so the caller reflects written values only.
+ */
+export function reflectTrueDefaultBoolean(host: Element, attribute: string, value: boolean): void {
+  if (trueUnlessLiteralFalse(host.getAttribute(attribute)) === value) return;
+  if (value) host.removeAttribute(attribute);
+  else host.setAttribute(attribute, 'false');
+}
+
 /** Parse-only variant for a true-defaulting property that is not reflected. */
 export const trueDefaultBooleanFromAttributeConverter: ComplexAttributeConverter<boolean> = {
   fromAttribute: trueUnlessLiteralFalse,

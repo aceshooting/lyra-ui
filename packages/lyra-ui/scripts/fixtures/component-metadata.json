@@ -428,7 +428,565 @@
       "lr-visually-hidden"
     ]
   },
-  "deprecations": [],
+  "deprecations": [
+    {
+      "tag": "lr-action-bar",
+      "kind": "property",
+      "name": "escapeClears",
+      "attribute": "escape-clears",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutEscapeClears",
+        "usage": "without-escape-clears"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerMaxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerMaxlength",
+        "usage": "composerMaxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerMinLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerMinlength",
+        "usage": "composerMinlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-agent-workspace",
+      "kind": "property",
+      "name": "composerReadOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "composerReadonly",
+        "usage": "composerReadonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-artifact-panel",
+      "kind": "property",
+      "name": "hideRestore",
+      "attribute": "hide-restore",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutRestore",
+        "usage": "without-restore"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Optional parts are removed with the without- prefix, not hide-."
+    },
+    {
+      "tag": "lr-bar-list",
+      "kind": "property",
+      "name": "selected",
+      "attribute": "selected",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The value is a row key, and other collections name such a value a key."
+    },
+    {
+      "tag": "lr-barcode",
+      "kind": "property",
+      "name": "displayValue",
+      "attribute": "display-value",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutValueText",
+        "usage": "without-value-text"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-calendar",
+      "kind": "property",
+      "name": "showWeekNumbers",
+      "attribute": "show-week-numbers",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withWeekNumbers",
+        "usage": "with-week-numbers"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "maxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "maxlength",
+        "usage": "maxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "minLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "minlength",
+        "usage": "minlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-composer",
+      "kind": "property",
+      "name": "readOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "readonly",
+        "usage": "readonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-chat-message",
+      "kind": "property",
+      "name": "announceStatus",
+      "attribute": "announce-status",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutAnnouncements",
+        "usage": "without-announcements"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Parts that are on by default are turned off with a without- member."
+    },
+    {
+      "tag": "lr-code-block-core",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-code-block",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-comment-thread",
+      "kind": "property",
+      "name": "allowReply",
+      "attribute": "allow-reply",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutReply",
+        "usage": "without-reply"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Parts that are on by default are turned off with a without- member."
+    },
+    {
+      "tag": "lr-commit-card",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-country-picker",
+      "kind": "property",
+      "name": "flags",
+      "attribute": "flags",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFlags",
+        "usage": "without-flags"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-data-grid",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-diagram-viewer",
+      "kind": "property",
+      "name": "showToolbar",
+      "attribute": "show-toolbar",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutToolbar",
+        "usage": "without-toolbar"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-env-list",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Components with a copy action share the name without-copy."
+    },
+    {
+      "tag": "lr-eval-dataset",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean, and other controls use it."
+    },
+    {
+      "tag": "lr-flame-graph",
+      "kind": "property",
+      "name": "showTable",
+      "attribute": "show-table",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withDataTable",
+        "usage": "with-data-table"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Charts share the name with-data-table for the visible data table."
+    },
+    {
+      "tag": "lr-lite-chart",
+      "kind": "property",
+      "name": "scale",
+      "attribute": "scale",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "scaleType",
+        "usage": "scale-type"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+    },
+    {
+      "tag": "lr-log-viewer",
+      "kind": "property",
+      "name": "showSources",
+      "attribute": "show-sources",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutSources",
+        "usage": "without-sources"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-log-viewer",
+      "kind": "property",
+      "name": "showTimestamps",
+      "attribute": "show-timestamps",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutTimestamps",
+        "usage": "without-timestamps"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "maxLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "maxlength",
+        "usage": "maxlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "minLength",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "minlength",
+        "usage": "minlength"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-prompt-input",
+      "kind": "property",
+      "name": "readOnly",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "readonly",
+        "usage": "readonly"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Form controls spell this property in lower case, as their attribute does."
+    },
+    {
+      "tag": "lr-prompt-studio",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean, and other controls use it."
+    },
+    {
+      "tag": "lr-sequence-playback",
+      "kind": "property",
+      "name": "autoplayInterval",
+      "attribute": "autoplay-interval",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "intervalMs",
+        "usage": "interval-ms"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "intervalMs names its unit, like the other time properties of the component."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "showHandle",
+      "attribute": "show-handle",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutHandle",
+        "usage": "without-handle"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-stack-trace",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-table",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-table",
+      "kind": "property",
+      "name": "groupHeaders",
+      "attribute": "group-headers",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutGroupHeaders",
+        "usage": "without-group-headers"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-terminal",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-tool-approval-dialog",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+    },
+    {
+      "tag": "lr-tool-select-dialog",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "property",
+      "name": "showCounts",
+      "attribute": "show-counts",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCounts",
+        "usage": "without-counts"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-waterfall-chart",
+      "kind": "property",
+      "name": "showConnectors",
+      "attribute": "show-connectors",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutConnectors",
+        "usage": "without-connectors"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-waterfall-chart",
+      "kind": "property",
+      "name": "showTable",
+      "attribute": "show-table",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withDataTable",
+        "usage": "with-data-table"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Charts share the name with-data-table for the visible data table."
+    },
+    {
+      "tag": "lr-waterfall-chart",
+      "kind": "property",
+      "name": "showValues",
+      "attribute": "show-values",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutValues",
+        "usage": "without-values"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    }
+  ],
   "exportDeprecations": [],
   "history": {
     "source": "git-release-manifests",
@@ -48633,7 +49191,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "def8d1d73a90ea7a47ed1752d63b04162dabefca31b17ea81f80c790e3a8f440",
+      "manifestSha256": "7c8e391769508b04077348f06ba25a636e7313fef842d0e42f51cf87305666fc",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

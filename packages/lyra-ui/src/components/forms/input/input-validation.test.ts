@@ -6,11 +6,12 @@ import '../../lr-input.js';
 import '../../lr-native-time-input.js';
 import '../../lr-number-input.js';
 import '../../lr-recurrence-input.js';
+import type { LyraInput } from './input.class.js';
 import type { LyraInputShared } from './input-shared.js';
 
 describe('shared input validation messages', () => {
   it('prioritizes missing values and type over pattern and length without dropping flags', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input type="email" required pattern="z+" minlength="7"></lr-input>`);
+    const el = await fixture<LyraInput>(html`<lr-input type="email" required pattern="z+" minlength="7"></lr-input>`);
     expect(el.validationMessage).to.equal('This field is required.');
     el.value = 'oops';
     expect(el.validity.patternMismatch && el.validity.tooShort && el.validity.typeMismatch).to.equal(true);
@@ -24,7 +25,7 @@ describe('shared input validation messages', () => {
   });
 
   it('keeps title hints literal and inline errors independent of the current validation message', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input label="Code" pattern="[0-9]+" title="Digits only"
+    const el = await fixture<LyraInput>(html`<lr-input label="Code" pattern="[0-9]+" title="Digits only"
       value="abc" error-text="Try the printed code"></lr-input>`);
     expect(el.validationMessage).to.equal('Use the requested format: Digits only');
     el.setCustomValidity('Server error');
@@ -51,7 +52,7 @@ describe('shared input validation messages', () => {
   });
 
   it('handles user edits, tightened limits and script values with the same normalized lengths', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input label="Code" minlength="5"></lr-input>`);
+    const el = await fixture<LyraInput>(html`<lr-input label="Code" minlength="5"></lr-input>`);
     await focusByKeyboard(el.input!);
     await sendKeys({ type: 'abc' });
     await el.updateComplete;
@@ -70,7 +71,7 @@ describe('shared input validation messages', () => {
   });
 
   it('reports the effective step, including invalid or omitted step and fractional increments', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input type="number" value="0.5"></lr-input>`);
+    const el = await fixture<LyraInput>(html`<lr-input type="number" value="0.5"></lr-input>`);
     for (const step of [undefined, -2, 0, Number.NaN, Infinity]) {
       el.step = step;
       await el.updateComplete;
@@ -121,7 +122,7 @@ describe('shared input validation messages', () => {
   });
 
   it('formats date and local date-time bounds without shifting time zones', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input type="date" max="2026-01-01" value="2026-01-03"></lr-input>`);
+    const el = await fixture<LyraInput>(html`<lr-input type="date" max="2026-01-01" value="2026-01-03"></lr-input>`);
     expect(el.validationMessage).to.equal('Maximum value: 1/1/2026.');
     el.max = 'invalid';
     el.min = '2026-01-02';
@@ -138,7 +139,7 @@ describe('shared input validation messages', () => {
   });
 
   it('ignores malformed bounds and unrelated constraints, preserving the bad-input fallback', async () => {
-    const el = await fixture<LyraInputShared>(html`<lr-input type="number" value="2" min="invalid" max="NaN"
+    const el = await fixture<LyraInput>(html`<lr-input type="number" value="2" min="invalid" max="NaN"
       pattern="abc" minlength="5" step="any"></lr-input>`);
     expect(el.validationMessage).to.equal('');
     el.strings = { valueInvalid: 'Check the number' };
@@ -164,7 +165,7 @@ describe('shared input validation messages', () => {
 
 describe('intrinsic validation message safety', () => {
   it('clears a custom error safely over an empty per-field message', async () => {
-    const field = await fixture<LyraInputShared>(html`<lr-input type="email" label="Address"></lr-input>`);
+    const field = await fixture<LyraInput>(html`<lr-input type="email" label="Address"></lr-input>`);
     field.setCustomValidity('Server error');
     field.strings = { inputEmailMismatch: '', valueInvalid: 'Check the address' };
     field.value = 'oops';
@@ -178,14 +179,14 @@ describe('intrinsic validation message safety', () => {
 
   it('uses the localized fallback when both per-field strings are blank', async () => {
     registerLyraLocale('fr-CA', { ...LYRA_DEFAULT_STRINGS, valueInvalid: 'Valeur incorrecte' });
-    const field = await fixture<LyraInputShared>(html`<lr-input type="url" lang="fr-CA" label="Site"
+    const field = await fixture<LyraInput>(html`<lr-input type="url" lang="fr-CA" label="Site"
       .strings=${{ inputUrlMismatch: ' ', valueInvalid: '' }} value="oops"></lr-input>`);
     expect(field.validationMessage).to.equal('Valeur incorrecte');
   });
 
   it('retains a nonempty message when both registered strings are blank', async () => {
     registerLyraLocale('x-blank-input', { ...LYRA_DEFAULT_STRINGS, inputEmailMismatch: '', valueInvalid: ' ' });
-    const field = await fixture<LyraInputShared>(html`<lr-input type="email" locale="x-blank-input"
+    const field = await fixture<LyraInput>(html`<lr-input type="email" locale="x-blank-input"
       label="Address" value="oops"></lr-input>`);
     expect(field.validationMessage).to.equal('The value is invalid.');
     expect(field.checkValidity()).to.equal(false);

@@ -192,8 +192,8 @@ describe("lr-document-library contains the composed lr-combobox's lr-activate", 
   });
 });
 
-describe("lr-document-library contains the composed lr-checkbox's lr-checkbox-toggle-request", () => {
-  const CHECKBOX_EVENTS = ['lr-checkbox-toggle-request', 'input', 'change', 'lr-input', 'lr-change'];
+describe("lr-document-library contains the composed lr-checkbox's lr-change-request", () => {
+  const CHECKBOX_EVENTS = ['lr-change-request', 'input', 'change', 'lr-input', 'lr-change'];
 
   type ToggleProposal = CustomEvent<{ checked: boolean }>;
   type CheckboxEl = HTMLElement & {
@@ -254,8 +254,8 @@ describe("lr-document-library contains the composed lr-checkbox's lr-checkbox-to
     const onSelection = (event: Event): void => {
       selections.push([...(event as CustomEvent<{ documentIds: string[] }>).detail.documentIds]);
     };
-    rowCheckbox.addEventListener('lr-checkbox-toggle-request', onProposal);
-    headerCheckbox.addEventListener('lr-checkbox-toggle-request', onProposal);
+    rowCheckbox.addEventListener('lr-change-request', onProposal);
+    headerCheckbox.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onSelection);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -274,8 +274,8 @@ describe("lr-document-library contains the composed lr-checkbox's lr-checkbox-to
     } finally {
       await resetMouse();
       stop();
-      rowCheckbox.removeEventListener('lr-checkbox-toggle-request', onProposal);
-      headerCheckbox.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      rowCheckbox.removeEventListener('lr-change-request', onProposal);
+      headerCheckbox.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onSelection);
     }
 
@@ -300,7 +300,7 @@ describe("lr-document-library contains the composed lr-checkbox's lr-checkbox-to
     const onSelection = (): void => {
       selectionChanges += 1;
     };
-    rowCheckbox.addEventListener('lr-checkbox-toggle-request', onProposal);
+    rowCheckbox.addEventListener('lr-change-request', onProposal);
     el.addEventListener('lr-selection-change', onSelection);
     const { leaked, stop } = trackLeaks(el);
     try {
@@ -311,7 +311,7 @@ describe("lr-document-library contains the composed lr-checkbox's lr-checkbox-to
       await el.updateComplete;
     } finally {
       stop();
-      rowCheckbox.removeEventListener('lr-checkbox-toggle-request', onProposal);
+      rowCheckbox.removeEventListener('lr-change-request', onProposal);
       el.removeEventListener('lr-selection-change', onSelection);
     }
 

@@ -6,7 +6,7 @@ import { isDocxXmlText } from './xml-text.js';
 import {
   CONTENT_TYPE_NS as CT, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC, OFFICE_REL_NS as R, PACKAGE_REL_NS as REL,
   WORD_DRAWING_NS as WP, WORD_ML_2010_NS as W14, WORD_NS as W, XML_NS as XML,
-} from './ooxml.js';
+} from '../shared/ooxml.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 
 export interface ImageInsertionProfileDependencies {

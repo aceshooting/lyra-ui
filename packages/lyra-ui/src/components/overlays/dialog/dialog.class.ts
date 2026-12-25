@@ -38,11 +38,13 @@ import {
   type AccessibleTextReferences,
   isAccessibilitySubtreeExcluded,
 } from '../../../internal/accessibility-visibility.js';
+import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { registerDeclarativeOverlay } from '../../../internal/declarative-overlay-action.js';
 import {
-  animateRegistered,
+  animateRegisteredTogether,
+  type RegisteredAnimationRequest,
   type RegisteredAnimationSpec,
 } from '../../../internal/registered-animation.js';
 import { styles } from './dialog.styles.js';
@@ -562,6 +564,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private headingObserverChildren?: Element[];
   private readonly bodyOverflowObserver = new OwnedResizeObserver(this, () => this.syncBodyTabIndex());
   private bodyOverflowObservedBody?: HTMLElement;
+  private readonly bodyPassKey = {};
   /** Invalidates any in-flight `lr-after-show`/`lr-after-hide` wait, so a lifecycle interrupted by
    *  the opposite transition (or by a disconnect) never announces a completion that never
    *  happened. */
@@ -722,7 +725,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.syncHostDescription();
     const opening = changed.has('open') && this.open && this.isConnected;
     const native = opening && this.modalSurface && this.nativeModal.requested;
-    if (!native && (this.open || this.bodyFocusable)) this.syncBodyTabIndex();
+    // Initial focus depends on the body's tab stop, so an opening measures it at once. A later update
+    // only affects the next Tab press: it shares one measurement before the next paint.
+    if (opening || changed.has('contained') || !this.open) {
+      if (!native && (this.open || this.bodyFocusable)) this.syncBodyTabIndex();
+    } else this.requestBodyTabIndex();
     if (opening && this.modalSurface) {
       const fresh = !this.overlay?.isActive();
       if (fresh) this.activateOverlay();
@@ -887,7 +894,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   private headingChanged(): void {
     this.detectLightDomChrome();
-    if (this.open || this.bodyFocusable) this.syncBodyTabIndex();
+    if (this.open) this.requestBodyTabIndex();
+    else if (this.bodyFocusable) this.syncBodyTabIndex();
     // A closed dialog observing only its own child list needs no rebuild until opened.
     if (!this.open && this.headingObserver.active && !this.headingObserverChildren) return;
     this.resetHeadingObserver();
@@ -968,15 +976,32 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       return;
     }
     const body = this.bodyEl;
-    if (!body) return;
+    if (body) this.applyBodyTabIndex(body, this.bodyOverflows(body));
+  }
+
+  /** {@link syncBodyTabIndex} before the next paint, with one layout for every element that asks. */
+  private requestBodyTabIndex(): void {
+    const doc = this.ownerDocument;
+    requestLayoutPass(doc, this.bodyPassKey, () => {
+      const body = this.bodyEl;
+      const current = (): boolean =>
+        this.open && this.isConnected && this.ownerDocument === doc && this.bodyEl === body;
+      if (!body || !current()) return undefined;
+      const overflowing = this.bodyOverflows(body);
+      return () => { if (current()) this.applyBodyTabIndex(body, overflowing); };
+    });
+  }
+
+  private bodyOverflows(body: HTMLElement): boolean {
     const vOverflow = body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0;
     const hOverflow = body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0;
-    let overflowing = false;
-    if (vOverflow || hOverflow) {
-      const style = this.ownerDocument?.defaultView?.getComputedStyle(body);
-      const scrolls = (v: string | undefined): boolean => v === 'auto' || v === 'scroll';
-      overflowing = (vOverflow && scrolls(style?.overflowY)) || (hOverflow && scrolls(style?.overflowX));
-    }
+    if (!vOverflow && !hOverflow) return false;
+    const style = this.ownerDocument?.defaultView?.getComputedStyle(body);
+    const scrolls = (v: string | undefined): boolean => v === 'auto' || v === 'scroll';
+    return (vOverflow && scrolls(style?.overflowY)) || (hOverflow && scrolls(style?.overflowX));
+  }
+
+  private applyBodyTabIndex(body: HTMLElement, overflowing: boolean): void {
     this.bodyFocusable = overflowing;
     const next = overflowing ? 0 : -1;
     if (body.tabIndex !== next) body.tabIndex = next;
@@ -1264,12 +1289,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       const backdrop = this.backdropEl;
       const showing = event === 'lr-after-show';
       const direction = this.effectiveDirection;
-      const run = (el: HTMLElement | null, name: string, spec: RegisteredAnimationSpec) =>
-        el ? animateRegistered(this, el, name, direction, spec) : undefined;
-      const animations = [
-        run(panel, this.panelAnimationName(showing), this.panelAnimationSpec(showing)),
-        this.modalSurface ? run(backdrop, this.overlayAnimationName(showing), this.overlayAnimationSpec(showing)) : undefined,
-      ].filter((animation): animation is Animation => animation !== undefined);
+      const requests: RegisteredAnimationRequest[] = [];
+      if (panel) requests.push({ target: panel, animationName: this.panelAnimationName(showing), spec: this.panelAnimationSpec(showing) });
+      if (backdrop && this.modalSurface) {
+        requests.push({ target: backdrop, animationName: this.overlayAnimationName(showing), spec: this.overlayAnimationSpec(showing) });
+      }
+      const animations = animateRegisteredTogether(this, direction, requests);
       this.transitionAnimations = animations;
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
       if (this.transitionToken !== token) return;

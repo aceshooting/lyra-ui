@@ -212,7 +212,7 @@ await activateStep(stepper, 'review'); // clicks the [part="step"] button for th
 ```
 
 `typeIntoControl(control, text)` replaces the entire native editor contents in an input,
-textarea, number input, native time input or date-time input. For `lr-date-time-input` pass the
+textarea, number input, native time input, recurrence input or date-time input. For `lr-date-time-input` pass the
 whole value (`"2026-03-04T13:45"`, seconds optional, or `""` to clear): the date and time editors
 are driven through their own native entry paths and the combined control emits its own events.
 A malformed date-time string throws. It dispatches a cancelable `beforeinput`, an

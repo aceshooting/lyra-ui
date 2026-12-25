@@ -5,7 +5,7 @@ import { inspectDocxImage } from './image-bytes.js';
 import {
   DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC, OFFICE_REL_NS as R, OOXML_TREE_LIMITS, resolveOoxmlPart,
   WORD_DRAWING_2010_NS as WP14, WORD_DRAWING_NS as WP, WORD_NS as W,
-} from './ooxml.js';
+} from '../shared/ooxml.js';
 import { isDocxXmlText } from './xml-text.js';
 import type { DocxImageAction, DocxImageContext, DocxImageDescription, DocxResult } from './types.js';
 

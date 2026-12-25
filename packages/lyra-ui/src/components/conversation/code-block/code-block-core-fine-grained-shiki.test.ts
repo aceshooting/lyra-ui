@@ -190,10 +190,10 @@ describe("copy button", () => {
     }
   });
 
-  it("does not render a copy button while without-copy-button is set", async () => {
+  it("does not render a copy button while without-copy is set", async () => {
     const el = (await fixture(
       html`<lr-code-block-core
-        without-copy-button
+        without-copy
         .code=${"x"}
         filename="x.ts"
       ></lr-code-block-core>`
@@ -283,7 +283,7 @@ describe("header content", () => {
   it("renders no header at all when there is nothing to put in it", async () => {
     const el = (await fixture(
       html`<lr-code-block-core
-        without-copy-button
+        without-copy
         .code=${"x"}
       ></lr-code-block-core>`
     )) as LyraCodeBlockCore;
@@ -307,7 +307,7 @@ describe("header content", () => {
     const el = (await fixture(
       html`<lr-code-block-core
         style="--lr-code-block-max-height: 43px"
-        without-copy-button
+        without-copy
         .code=${"a\nb\nc\nd"}
       ></lr-code-block-core>`
     )) as LyraCodeBlockCore;
@@ -637,7 +637,7 @@ describe("fill chain (block-size)", () => {
       <div style="block-size: 240px; inline-size: 320px">
         <lr-code-block-core
           style="block-size: 100%"
-          without-copy-button
+          without-copy
           .code=${"const answer = 42;"}
         ></lr-code-block-core>
       </div>
@@ -701,7 +701,7 @@ describe("fill chain (block-size)", () => {
   it("leaves an ordinary auto-height host content-sized, so the fill chain is a no-op by default", async () => {
     const el = (await fixture(
       html`<lr-code-block-core
-        without-copy-button
+        without-copy
         .code=${"const answer = 42;"}
       ></lr-code-block-core>`
     )) as LyraCodeBlockCore;
@@ -717,7 +717,7 @@ describe("fill chain (block-size)", () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div style="block-size: 400px; inline-size: 320px">
         <lr-code-block-core
-          without-copy-button
+          without-copy
           max-height="3rem"
           style="block-size: 100%"
           .code=${Array.from({ length: 20 }, (_, index) => `line ${index}`).join(

@@ -20,7 +20,7 @@ export async function generateCompanionManifest(directory) {
     for (const declaration of module.declarations ?? []) {
       if (declaration.customElement && companion?.tags.includes(declaration.tagName)) {
         declaration.status = companion.status;
-        declaration.since = companion.since;
+        declaration.since = companion.tagImports?.[declaration.tagName]?.since ?? companion.since;
       }
     }
   }

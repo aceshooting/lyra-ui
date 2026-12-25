@@ -450,11 +450,14 @@ export const styles = css`
   [part~='row-level-fatal'] [part='timestamp'],
   [part~='row-level-fatal'] [part='source'],
   [part~='row-selected'] [part='timestamp'],
-  [part~='row-selected'] [part='source'] {
+  [part~='row-selected'] [part='source'],
+  [part~='row']:hover [part='timestamp'],
+  [part~='row']:hover [part='source'] {
     color: var(--lr-color-text);
   }
 
   [part~='row']:hover {
+    ${tintedQuietText}
     background: var(--_lr-lv-row-hover-bg);
   }
 

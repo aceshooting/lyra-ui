@@ -462,25 +462,22 @@ describe('original component collection ownership contracts', () => {
   }
 
   for (const property of ['selectedRowKeys', 'expandedRowKeys'] as const) {
-    it(`lr-table.${property} returns a bounded frozen readonly-set facade`, () => {
+    it(`lr-table.${property} returns a bounded frozen array for any iterable`, () => {
       const element = createDynamicElement('lr-table');
       const source = new Set<string>(['first']);
 
       element[property] = source;
       source.add('later');
 
-      const snapshot = element[property] as ReadonlySet<string>;
-      expect([...snapshot]).to.deep.equal(['first']);
-      expect([...snapshot.entries()]).to.deep.equal([['first', 'first']]);
-      expect([...snapshot.keys()]).to.deep.equal(['first']);
-      expect([...snapshot.values()]).to.deep.equal(['first']);
+      const snapshot = element[property] as readonly string[];
+      expect(Array.isArray(snapshot)).to.equal(true);
+      expect(snapshot).to.deep.equal(['first']);
       expect(Object.isFrozen(snapshot)).to.equal(true);
-      expect('add' in snapshot).to.equal(false);
 
       element[property] = new Set(
         Array.from({ length: COLLECTION_LIMIT + 5 }, (_, index) => String(index)),
       );
-      expect((element[property] as ReadonlySet<string>).size).to.equal(COLLECTION_LIMIT);
+      expect((element[property] as readonly string[]).length).to.equal(COLLECTION_LIMIT);
     });
   }
 
@@ -696,7 +693,7 @@ describe('original component collection ownership contracts', () => {
     (element.shadowRoot!.querySelector('[part="down-button"]') as HTMLButtonElement).click();
     await element.updateComplete;
     (element.shadowRoot!.querySelector('[part="reasons"] lr-chip') as HTMLElement).dispatchEvent(
-      new CustomEvent('lr-chip-toggle-request', {
+      new CustomEvent('lr-change-request', {
         detail: { selected: true },
         bubbles: true,
         composed: true,

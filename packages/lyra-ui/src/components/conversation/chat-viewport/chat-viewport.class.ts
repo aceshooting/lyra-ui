@@ -479,6 +479,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         ? captureComposedFocusRepair(pill, this.transcriptFocusOwner())
         : null;
     }
+    // Read before the render below adds the jump pill (`position: absolute`, outside the scroller),
+    // while the layout is still clean; reading after it would force one layout and the
+    // `overflow-anchor` write would then need another.
+    if (this.hasUpdated && changed.has('follow') && !this.follow) this.trackReadingAnchor();
     // Measure *before* render, not after. Measuring here
     // folds it into the same pass: Lit picks a `willUpdate()` write up in the render that is
     // already in flight, so no second update is ever scheduled. The measurement is valid this
@@ -521,7 +525,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         this.pendingScrollBehavior = undefined;
         if (!wasMounting) this.landing = false;
         this.performScrollToEnd(behavior);
-      } else {
+      } else if (wasMounting) {
         this.trackReadingAnchor();
       }
       if (!wasMounting && this.userFollowChange && changed.get('follow') !== this.follow) {
@@ -598,6 +602,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.landed = true;
       if (this.effectiveUnreadStartIndex === null) this.landing = false;
       else if (this.unreadDividerTop !== null) {
+        // The style write comes before the scroll and every read, so one layout covers them all.
         this.setReadingAnchor(undefined);
         el.scrollTo({ top: this.unreadDividerTop, behavior: 'auto' });
         this.landingPosition = { top: el.scrollTop, height: el.scrollHeight };

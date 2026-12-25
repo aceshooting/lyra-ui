@@ -9,7 +9,6 @@ import {
 } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, query, state } from 'lit/decorators.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/a11y.js';
 import {
   composedAccessibilityText,
 } from '../../../internal/accessibility-visibility.js';
@@ -819,13 +818,13 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     );
   }
 
-  private isLabelSubtreeExcluded(element: Element): boolean {
+  private isLabelSubtreeExcluded(element: Element, excluded: boolean): boolean {
     const presentationFence =
       element.getRootNode() === this.renderRoot &&
       element.matches(
         '[part~="label"][aria-hidden="true"][inert]:not([hidden])'
       );
-    return !presentationFence && isAccessibilitySubtreeExcluded(element);
+    return !presentationFence && excluded;
   }
 
   private readSlottedLabel(
@@ -837,7 +836,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       : Array.from(this.childNodes).filter(isDefaultLabelNode);
     return composedAccessibilityText(nodes, {
       ancestorBoundary: this,
-      isSubtreeExcluded: (element) => this.isLabelSubtreeExcluded(element),
+      isSubtreeExcluded: (element, excluded) => this.isLabelSubtreeExcluded(element, excluded),
       requireRendered,
       // A row's name comes from its own label, not from whether the menu is currently displayed.
       // An overlay popup is `visibility: hidden` while closed, which otherwise zeroes every name

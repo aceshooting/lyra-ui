@@ -11,7 +11,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount, finiteDuration, finiteRange, isSliderKey, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
@@ -185,13 +185,15 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
    *  `scheduleTick()`. */
   @property({ converter: blankNumberConverter(DEFAULT_INTERVAL_MS), attribute: 'interval-ms' }) intervalMs = DEFAULT_INTERVAL_MS;
 
-  /** Second spelling of `intervalMs`, matching `lr-carousel`'s `autoplay-interval`. */
+  /** Second spelling of `intervalMs`.
+   * @deprecated Use `intervalMs` (`interval-ms`). */
   // numeric-guard-exempt: alias accessor over intervalMs, which scheduleTick() normalizes with finiteDuration()
   @property({ converter: blankNumberConverter(DEFAULT_INTERVAL_MS), attribute: 'autoplay-interval', noAccessor: true })
   get autoplayInterval(): number {
     return this.intervalMs;
   }
   set autoplayInterval(value: number) {
+    warnDeprecatedUsage(this, 'property', 'autoplayInterval', 'interval-ms');
     this.intervalMs = value;
   }
 

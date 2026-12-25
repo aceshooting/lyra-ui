@@ -1,37 +1,20 @@
 # WebGL 3D views (`@aceshooting/lyra-3d`)
 
-Status (2026-10-25): the shared foundation, four companion engines and component integrations
-are implemented, including graph and point views, 360° image/video modes, the model viewer and
-its document-viewer integration. Integrated browser, package and fallback checks have passed on
-previous candidates. Real-GPU measurements on an integrated candidate met the 10k-node/30k-edge,
-100k-point and 1M-point rendering targets. Additional initial-render, graph-convergence,
-input-to-draw and retained main-isolate heap observations are recorded for the 10k-node/30k-edge
-and 100k-point workloads. These results describe the measured hardware and scenes; the heap
-measurements exclude worker, native and GPU allocations. Version 1.0.0 was published with
-[Lyra UI 30.0.0](https://github.com/aceshooting/lyra-ui/releases/tag/lyra-ui%4030.0.0) from commit
-`578919f6a61a31612a0382c02cbae84202466837`, following versioned release qualification. Later
-changes need their own qualification. The optional WebGL views retain their documented built-in
-or text alternatives.
+The companion, its engines and the component integrations have shipped; the
+[package README](../../packages/lyra-3d/README.md) documents the entry points and the engine contract.
+This page keeps the boundaries, the targets and the open work.
 
-Curved edges, DAG layouts, custom node bodies, optional glow, map placement and initial
-`@aceshooting/lyra-3d/xr` support (`prepareXrPresentation()`) shipped in `lyra-3d` 1.2.x; earlier
-1.0.0–1.1.0 delivery records are [archived](../archive/roadmap/lyra-3d.md).
+Real-GPU measurements met the 10k-node/30k-edge, 100k-point and 1M-point rendering targets on the
+measured hardware and scenes. The recorded heap figures exclude worker, native and GPU allocations.
 
 ## Objective and boundaries
 
 Add GPU-rendered views in an optional companion that only the applications using them install. The
 model is `lr-map`: the tag stays in Lyra UI and its engine loads on demand from an optional companion.
 
-- `@aceshooting/lyra-3d` holds WebGL engines only, one entry point per engine, so an application
-  loads only what it uses:
-
-  | Entry point | Used by |
-  |---|---|
-  | `@aceshooting/lyra-3d/graph` | `lr-graph`, `lr-knowledge-graph-explorer` (3D force graph) |
-  | `@aceshooting/lyra-3d/points` | `lr-embedding-explorer`, the 3D scatter chart, point-cloud files |
-  | `@aceshooting/lyra-3d/panorama` | `lr-image-viewer` (360° photos), `lr-video` (360° video) |
-  | `@aceshooting/lyra-3d/model` | `lr-model-viewer` (glTF/GLB, STL, OBJ, PLY, XYZ, PCD) |
-
+- `@aceshooting/lyra-3d` holds WebGL engines only, one
+  [entry point](../../packages/lyra-3d/README.md#entry-points) per engine, so an application loads only
+  what it uses.
   Three.js and all 3D code live there and are never reachable from any Lyra UI entry point.
 - Components stay Lyra UI tags. An application opts in per element; the component then loads the
   engine on demand. Without the opt-in nothing changes and nothing new is downloaded.
@@ -52,56 +35,23 @@ Not in scope:
   reduce any application's download, while every graph, flow and mind-map user would face a
   migration.
 - 3D bar and pie charts (perspective distorts the values they encode), volume rendering, and AR/VR beyond the optional immersive 3D points presentation.
-- Maps: `lr-map` already renders with WebGL through `@aceshooting/lyra-map`; see
-  [map-adoption.md](map-adoption.md).
+- Maps: `lr-map` already renders with WebGL through `@aceshooting/lyra-map`. Only
+  [georeferenced models](geospatial-scenes.md#p1) use this package.
 
-## Engine contract
+## Decisions the components rely on
 
-One small interface shared by every entry point; per-engine data and camera types:
-
-- `mount(container, host)`: the engine owns its own canvas inside a container the component owns
-  (a canvas cannot switch between WebGL and 2D contexts, so a fallback renders a fresh canvas).
-- `setData(data, revision)`, `setStyle(style)`, `setCamera(camera)`, `resize(w, h)`, `dispose()`;
-  optional `setState` (selected, dimmed, hover, focus), `fit`, `focus`, `pick`, `project`,
-  `positionOf`.
-- The engine reports back through the host: `hover`, `pick`, `camera` (at most once per frame),
-  `progress` (file loads) and `lost` (context loss or error, which moves down the fallback chain).
-  The component turns these into its existing events.
-- Items are indices into component-owned order; the component maps ids once per model.
-- The component resolves tokens through computed style and passes plain values (colors, palette,
-  sizes, font, device pixel ratio, reduced motion, forced colors), so engines never read Lyra UI
-  styles or internals.
-- The component validates the loaded module (a `contract` version and required methods) before use,
-  as `lr-map` does, through the shared optional-peer loader, which allows a retry after a failed load.
-- Mount lazily on first visibility; dispose on disconnect (WebGL context budget).
-- Camera values keep the existing `lr-graph` convention, so a camera round-trips when the chain
-  falls back from WebGL to Canvas 3D.
-
-## Opt-in
-
-A new `engine` property (`'builtin' | 'webgl'`, default `'builtin'`) on each component that gains a
-WebGL engine, normalized like `view` and switchable while connected. `renderer` keeps its 2D meaning.
-`lr-model-viewer` has no built-in renderer, so it always loads its engine and falls back to its text
-alternative and download link. `lr-map`'s `engine` stays a strict choice; these components treat
-`webgl` as a preference with a fallback, and the docs say so.
-
-## Large data input
-
-The shared public-collection snapshot admits at most 10,000 array entries and 50,000 nested values,
-which cannot carry 30k edges or 100k points. Phase 0 adds a documented large-data input for the
-WebGL views: typed columns (ids, coordinates, sizes, categories, edge index pairs) admitted without
-per-item object snapshots, with an explicit ceiling, validation and the same events reporting ids.
-The existing `nodes`, `edges` and `points` properties and their limits stay unchanged.
-
-## Versioning
-
-- `@aceshooting/lyra-3d` versions independently of the fixed `lyra-ui`/`lyra-ide`/
-  `lyra-translations` group, like `@aceshooting/lyra-map`, and declares the Lyra UI range it
-  supports. Lyra UI lists it as an optional peer.
-- Every opt-in and the new `lr-model-viewer` are additive; they ship in 30.0.0 together with the
-  release's breaking changes.
-- A new npm package uses the protected first-publication bootstrap. After it exists on npm,
-  configure its trusted publisher for subsequent releases.
+- A canvas cannot switch between WebGL and 2D contexts, so a fallback renders a fresh canvas. Camera
+  values keep the `lr-graph` convention, so a camera survives the fall back to Canvas 3D.
+- Items are indices into component-owned order; the component maps ids, resolves tokens and passes
+  plain values, so engines never read Lyra UI styles or internals.
+- Engines mount on first visibility and are disposed on disconnect (WebGL context budget).
+- The `engine` property (`'builtin' | 'webgl'`, default `'builtin'`) is the opt-in; `renderer` keeps its
+  2D meaning.
+- `lr-model-viewer` has no built-in renderer, so it always loads its engine and falls back to its text
+  alternative and download link. `lr-map`'s `engine` stays a strict choice; these components treat
+  `webgl` as a preference with a fallback.
+- Large graphs and point sets use the typed-column input, which has its own ceiling; the limits of
+  `nodes`, `edges` and `points` stay unchanged.
 
 ## Targets and budgets
 
@@ -114,15 +64,7 @@ The existing `nodes`, `edges` and `points` properties and their limits stay unch
   roadmap's performance gates, with raw results and variability kept. Headless CI renders WebGL in
   software unless a GPU configuration is proven, so frame-rate targets also need real-GPU runs.
 
-## Delivery sequence
-
-Each phase requires its own public contract, JSDoc, `llms/` documentation, stories, manifest and
-editor data, and three-engine tests (Chromium, Firefox, WebKit). Accessibility, localization and RTL
-apply from the first interactive increment. Phases 0 to 6 ship together as lyra-ui 30.0.0 with
-lyra-3d 1.0.0.
-
-Phases 0 to 6 (specification, foundation, graph, points, panorama, model viewer and release
-qualification) are complete; their checklists are [archived](../archive/roadmap/lyra-3d.md#delivery-phases-100).
+## Open work
 
 ### Later (lyra-3d 2.x)
 

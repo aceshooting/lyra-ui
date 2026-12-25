@@ -97,14 +97,16 @@ export function copyOutcome(
 }
 
 /**
- * Announces and emits one copy outcome: `lr-copy` with the outcome on success, otherwise a
- * detail-less `lr-error` followed by `lr-copy-error` with the outcome. Every step re-checks
+ * Announces and emits one copy outcome: `lr-copy` with the outcome on success, otherwise
+ * `lr-copy-error` with it. A component that mirrors an upstream copy control sets
+ * `genericError` to emit that control's detail-less `lr-error` first. Every step re-checks
  * `current()` because a listener may disconnect or retarget the host between steps.
  */
 export function reportCopyOutcome(
   host: {
     emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: CopyOutcome) => unknown;
     announce: (ok: boolean) => void;
+    readonly genericError?: boolean;
   },
   outcome: CopyOutcome,
   current: () => boolean = () => true,
@@ -116,8 +118,11 @@ export function reportCopyOutcome(
     host.emit('lr-copy', outcome);
     return;
   }
-  host.emit('lr-error');
-  if (current()) host.emit('lr-copy-error', outcome);
+  if (host.genericError) {
+    host.emit('lr-error');
+    if (!current()) return;
+  }
+  host.emit('lr-copy-error', outcome);
 }
 
 export interface KeyedCopyFeedbackOptions {

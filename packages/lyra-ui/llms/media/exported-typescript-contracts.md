@@ -227,29 +227,14 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 - **`components-media-map-map-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `loadMaplibre(): Promise<MaplibreModule | null>` — explicit canonical-engine loader.
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `loadModularMap(): Promise<ModularMapModule | null>` — default modular-engine loader.
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-map.js`.
   `LyraMapFeatureRequirements {
     readonly sources?: Readonly<Record<string, unknown>>;
     readonly layers?: readonly unknown[];
     readonly projection?: unknown;
     readonly terrain?: unknown;
   }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `ModularMapModule {
-    Map: new (options: Record<string, unknown>) => MapLibreMapCapability & { prepareFeatures(requirements: LyraMapFeatureRequirements, options?: { signal?: AbortSignal }): Promise<void>; };
-    Map: new (options: Record<string, unknown>) => MapLibreMapCapability;
-    Marker: new (options?: { color?: string }) => MapLibreMarkerCapability;
-    Popup: new (options?: { offset?: number }) => MapLibrePopupCapability;
-    NavigationControl?: MapLibreControlConstructor;
-    ScaleControl?: MapLibreControlConstructor;
-    GeolocateControl?: MapLibreControlConstructor;
-    AttributionControl?: MapLibreControlConstructor;
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-map.js`.
   `MapLibreSourceDataDiff {
     readonly removeAll?: boolean;
     readonly remove?: readonly (string | number)[];
@@ -265,7 +250,7 @@ These named interfaces and helper signatures are available to typed integrations
       }[];
     }[];
   }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-map.js`.
   `MapLibreGeoJsonDiff {
     readonly remove?: readonly (string | number)[];
     readonly add?: readonly Feature[];
@@ -277,113 +262,6 @@ These named interfaces and helper signatures are available to typed integrations
       }[];
       readonly removeProperties: readonly string[];
     }[];
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `MapLibreGeoJsonSource {
-    setData(data: unknown): void;
-    updateData?(diff: MapLibreSourceDataDiff): void;
-    getClusterExpansionZoom?(clusterId: number, callback?: (error: unknown, zoom?: number) => void): Promise<number> | void;
-    getClusterLeaves?(clusterId: number, limit: number, offset: number, callback?: (error: unknown, leaves?: Feature[]) => void): Promise<Feature[]> | void;
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `MapLibreMapCapability {
-    prepareFeatures?(requirements: LyraMapFeatureRequirements, options?: { signal?: AbortSignal }): Promise<void>;
-    getCanvas(): HTMLCanvasElement;
-    getContainer?(): HTMLElement;
-    getPixelRatio?(): number;
-    getPadding?(): { top: number; right: number; bottom: number; left: number };
-    getCenter(): { lng: number; lat: number };
-    getZoom(): number;
-    getBearing?(): number;
-    getPitch?(): number;
-    stop?(): unknown;
-    setCenter(center: [number, number]): unknown;
-    setZoom(zoom: number): unknown;
-    resize(): unknown;
-    setMinZoom?(zoom: number): unknown;
-    setMaxZoom?(zoom: number): unknown;
-    getMaxZoom?(): number;
-    setMaxBounds?(bounds: readonly [readonly [number, number], readonly [number, number]] | null): unknown;
-    fitBounds?( bounds: [[number, number], [number, number]], options: Record<string, unknown>, eventData: Record<string, unknown>, ): unknown;
-    isMoving?(): boolean;
-    isStyleLoaded?(): boolean;
-    loaded?(): boolean;
-    off?(type: string, listener: () => void): this;
-    flyTo?(options: Record<string, unknown>, eventData?: Record<string, unknown>): unknown;
-    easeTo?(options: Record<string, unknown>, eventData?: Record<string, unknown>): unknown;
-    jumpTo?(options: Record<string, unknown>, eventData?: Record<string, unknown>): unknown;
-    setPadding?(padding: { top: number; right: number; bottom: number; left: number }): unknown;
-    project?(lngLat: [number, number]): { x: number; y: number };
-    unproject?(point: [number, number]): { lng: number; lat: number };
-    addControl?(control: unknown, position?: string): unknown;
-    removeControl?(control: unknown): unknown;
-    getBounds?(): { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number };
-    remove(): void;
-    on(type: 'error', listener: (event: { error?: unknown }) => void): this;
-    on(type: 'render' | 'load' | 'style.load' | 'idle' | 'dataloading' | 'sourcedata' | 'movestart' | 'move' | 'error', listener: () => void): this;
-    on(type: 'moveend', listener: (event: Readonly<Record<string, unknown>> | undefined) => void): this;
-    on(type: 'move', listener: () => void): this;
-    on(type: 'boxzoomend', listener: () => void): this;
-    on(type: 'movestart' | 'boxzoomstart', listener: (event: Readonly<Record<string, unknown>> | undefined) => void): this;
-    on(type: 'click', listener: (event: { point: unknown; lngLat: { lng: number; lat: number }; }) => void): this;
-    once(type: 'style.load', listener: () => void): this;
-    setStyle(style: unknown, options?: { diff?: boolean }): this;
-    getStyle?(): { readonly layers?: readonly { readonly id: string }[] };
-    getProjection?(): unknown;
-    getTerrain?(): unknown;
-    setProjection?(value: unknown): unknown;
-    setTerrain?(value: unknown): unknown;
-    moveLayer?(id: string, before?: string): unknown;
-    getPaintProperty?(id: string, property: string): unknown;
-    getLayoutProperty?(id: string, property: string): unknown;
-    setLayoutProperty?(id: string, property: string, value: unknown): unknown;
-    setFilter?(id: string, filter: unknown): unknown;
-    setLayerZoomRange?(id: string, min: number, max: number): unknown;
-    setFeatureState?(target: import('./map-feature-state.js').LyraMapFeatureIdentifier, state: import('./map-feature-state.js').LyraMapFeatureState): unknown;
-    removeFeatureState?(target: import('./map-feature-state.js').LyraMapFeatureIdentifier, key: string): unknown;
-    triggerRepaint?(): unknown;
-    getSource(id: string): MapLibreGeoJsonSource | undefined;
-    addSource(id: string, source: unknown): this;
-    removeSource(id: string): this;
-    getLayer(id: string): unknown;
-    addLayer(layer: unknown, before?: string): this;
-    removeLayer(id: string): this;
-    setPaintProperty(layerId: string, name: string, value: unknown): this;
-    hasImage?(id: string): boolean;
-    addImage?(id: string, image: ImageData, options: { pixelRatio: number; sdf?: boolean }): unknown;
-    setMissingStyleImageResolver?(resolver: ((id: string) => void | Promise<void>) | null): unknown;
-    updateImage?(id: string, image: ImageData): unknown;
-    removeImage?(id: string): unknown;
-    queryRenderedFeatures(point: unknown, options?: { layers?: string[] }): unknown[];
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `MapLibreMarkerCapability {
-    setLngLat(lngLat: [number, number]): this;
-    setPopup(popup?: MapLibrePopupCapability): this;
-    getPopup(): MapLibrePopupCapability | undefined;
-    addTo(map: MapLibreMapCapability): this;
-    remove(): void;
-    getElement?(): HTMLElement;
-    togglePopup?(): this;
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `MaplibreModule {
-    Map: new (options: Record<string, unknown>) => MapLibreMapCapability;
-    Marker: new (options?: { color?: string }) => MapLibreMarkerCapability;
-    Popup: new (options?: { offset?: number }) => MapLibrePopupCapability;
-    NavigationControl?: MapLibreControlConstructor;
-    ScaleControl?: MapLibreControlConstructor;
-    GeolocateControl?: MapLibreControlConstructor;
-    AttributionControl?: MapLibreControlConstructor;
-  }`
-  Import: `@aceshooting/lyra-ui/components/media/map/map-loader.js`.
-  `MapLibrePopupCapability {
-    setHTML(html: string): this;
-    setText(text: string): this;
-    on?(type: 'open' | 'close', listener: () => void): this;
-    isOpen?(): boolean;
-    getElement?(): HTMLElement | undefined;
-    options?: { focusAfterOpen?: boolean };
   }`
 
 - **`components-media-map-scene-configuration-contracts`** — Declarative projection and terrain overrides.

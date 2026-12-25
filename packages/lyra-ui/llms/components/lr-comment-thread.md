@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `allowReply` / `allow-reply` since `unreleased`; use property `without-reply`; removal not before `40.0.0` — Parts that are on by default are turned off with a without- member.
 - **Optional peers** none
 - **Themeable via** 16 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -31,8 +31,9 @@ viewports.
   back to initials on invalid or failing images.
 - `resolved: boolean = false` (reflected) — displays `[part="resolved-banner"]` with a localized
   summary, a collapse/expand toggle, and a Reopen button (when not `readonly`).
-- `allowReply: boolean = true` (attribute `allow-reply`, reflected; pass `allow-reply="false"` in
-  markup to turn off) — enables Reply buttons on comments and the bottom composer.
+- `withoutReply: boolean = false` (attribute `without-reply`, reflected) — removes the Reply buttons
+  on comments and the bottom composer. `allowReply: boolean = true` (`allow-reply`) is its deprecated
+  alias with the opposite meaning.
 - `allowResolve: boolean = false` (attribute `allow-resolve`, reflected) — renders a Resolve button
   in `[part="header"]` while the thread is unresolved and not `readonly`.
 - `maxDepth: number = 3` (attribute `max-depth`) — maximum visual nesting depth (`0..10`; defaults

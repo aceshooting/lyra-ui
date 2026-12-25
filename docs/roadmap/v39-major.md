@@ -1,12 +1,10 @@
 # Lyra UI 39.0.0 major release roadmap
 
-Status: **Planned** (target: next major after the `38.x` minor series).
+Status: **in progress**, the next major after `38.4.0`.
 
-This document captures the detailed scope, architecture, migration contracts, and release gates for
-`39.0.0`. Every item below either changes a documented compatibility contract (requiring a major
-version bump and an executable migration profile) or depends on a companion reaching `1.0.0`
-qualification. All non-breaking performance, size, viewer, and component additions ship in `38.x`
-minors first.
+This document holds the scope, decisions, migration contracts and release gates of `39.0.0`.
+`@aceshooting/lyra-docs` `1.0.0` is a separate, later release; see
+[document-editing.md](document-editing.md).
 
 ---
 
@@ -15,8 +13,7 @@ minors first.
 > **Decided 2026-12-25:** components keep falling back to built-in tokens, so no application has to load a
 > stylesheet. The design study expects only 1.5 to 2.5 KB (gzip) less initial JavaScript, too little for a change
 > every application must react to. Preference `@media` arms stay in each component, because an unlayered `:root`
-> rule in the document could override a user's contrast or motion setting. Only the compatible reductions of this
-> section are in scope; the breaking items below are not.
+> rule in the document could override a user's contrast or motion setting. Only compatible reductions are in scope.
 
 ### Motivation and measured baseline
 
@@ -30,67 +27,18 @@ JavaScript and shadow-CSS floor to preserve zero-stylesheet compatibility on uns
 | `packages/lyra-ui/src/internal/document-token-css.generated.ts` | Full fallback document token stylesheet injected into `document.adoptedStyleSheets` on first connect | ~25 KiB | Guarantees styled rendering when consumers omit `theme-core.css` / `theme.css` |
 | `packages/lyra-ui/src/internal/document-tokens.ts` | Document & shadow-root token adoption, scope detection, and recovery | ~36 KiB | Tracks dynamic theme scopes and adopts fallback sheets across realms |
 | `packages/lyra-ui/src/internal/document-tokens.generated.ts` (`HOST_TOKEN_CSS`) | Host-local tokens plus `@media` preference arms (`forced-colors`, `prefers-contrast`, `prefers-reduced-motion`) | ~15 KiB | Re-declares preference arms inside every shadow root so unlayered `:root` app styles cannot defeat user preferences |
-| `packages/lyra-ui/src/internal/lyra-element.ts` | Shared base class (`LyraElement`) | ~72 KiB | Bundles localization, prefix, events, direction, document-token bootstrap, and theme-scope observation |
+| `packages/lyra-ui/src/internal/lyra-element.ts` | Shared base class (`LyraElement`) | ~73 KiB | Bundles localization, prefix, events, direction, document-token bootstrap, and theme-scope observation |
 | `packages/lyra-ui/src/internal/aria-controls.ts` | Host-to-shadow ARIA description/control bridging | ~36 KiB | Imported eagerly by base form/overlay utilities |
-| `packages/lyra-ui/src/internal/inherited-context-observer.ts` | Ancestor attribute/style mutation observation for nested scopes | ~29 KiB | Observes `<html>` / ancestor scope changes even when apps rely purely on CSS cascade |
+| `packages/lyra-ui/src/internal/inherited-context-observer.ts` | Ancestor attribute/style mutation observation for nested scopes | ~27 KiB | Observes `<html>` / ancestor scope changes even when apps rely purely on CSS cascade |
 
-Any non-breaking reductions (lazy-loading optional observers, stripping dev diagnostics in
-production builds, tightening `HOST_TOKEN_CSS` duplication) land in `38.x` minors. The remaining
-structural cuts below change consumer CSS/bootstrap assumptions and therefore belong in `39.0.0`.
+Compatible reductions, none of which changes a public API or the rendering without a stylesheet:
 
-### Breaking architectural changes for `39.0.0`
+- load optional observers and dynamic scope recovery only where they are used;
+- strip development diagnostics from production builds;
+- remove duplication inside `HOST_TOKEN_CSS`, keeping its preference arms.
 
-1. **Explicit stylesheet or opt-in runtime token contract (removes automatic fallback CSS from every component):**
-   - Require applications to load `@aceshooting/lyra-ui/theme-core.css` (or `theme.css`) OR call an
-     explicit runtime helper (`adoptLyraDocumentTokens()`) at startup.
-   - Remove the static import of `document-token-css.generated.ts` from `LyraElement` and individual
-     component entry points (`lr-button.js`, `lr-input.js`, `lr-dialog.js`, etc.).
-   - Keep `theme-core.css` (`~9.9 KiB` gzip) and `theme.css` (`~12.8 KiB` gzip) self-contained,
-     including the full `:root`, mode, surface, accent, density, and preference rules, and preserve
-     the pre-paint bootstrap script (`theme-bootstrap.js`) contract.
-   - **Expected impact:** Removes ~25 KiB raw JS (plus fallback sheet adoption code) from every
-     standalone component entry point, driving single-component and 5-component kit bundles toward
-     the bare Lit runtime floor.
-
-2. **Move preference `@media` arms out of per-element shadow `HOST_TOKEN_CSS`:**
-   - Keep only genuinely per-element declarations on `:host` inside `host-tokens.styles.ts`:
-     `--lr-icon-button-size` (coarse-pointer floor per element), logical safe-area aliases,
-     `--lr-radius-button`, `:host([hidden])`, inherited text defaults, and `box-sizing`.
-   - Move the `forced-colors: active`, `prefers-contrast: more`, and `prefers-reduced-motion: reduce`
-     token re-derivation arms to document-level `@layer`/unlayered preference rules in
-     `theme-core.css`, `theme.css`, and `adoptLyraDocumentTokens()`.
-   - Document the cascade contract clearly: consumer theme overrides belong on `--lr-theme-*` inputs
-     or inside consumer cascade layers rather than unlayered `:root` rules overriding forced-colors
-     system colors.
-   - **Expected impact:** Eliminates ~14–15 KiB raw CSS/JS from every component shadow stylesheet,
-     reduces shadow-root style recalculation cost across hundreds of mounted primitives, and shrinks
-     SSR declarative shadow DOM HTML further.
-
-3. **Modularize `LyraElement` into lean core + opt-in controllers:**
-   - Split `LyraElement` into a minimal base (tag prefixing, event dispatch, locale/direction
-     reading, reactive base lifecycle) while moving dynamic runtime scope recovery and cross-realm
-     token adoption into opt-in controllers loaded only when dynamic JS theme switching or nested
-     imperative scopes are used.
-   - Avoid attaching `MutationObserver` instances on `<html>` when a page uses static CSS theme
-     classes/attributes without dynamic JS theme APIs.
-   - Keep all public component APIs, attributes, slots, parts, CSS custom properties, ARIA
-     semantics, RTL behavior, and localization catalogs unchanged.
-
-4. **RFC, codemod, and qualification gates:**
-   - Author **RFC 0007** detailing every behavioral difference (unstyled mount without stylesheet,
-     unlayered `:root` forced-colors override cascade, shadow-root adoption inside host custom
-     elements).
-   - Ship structural migration rules inside `lyra-ui-migrate --origin=lyra-v38`:
-     - Detect applications importing `@aceshooting/lyra-ui/components/*` without importing
-       `theme-core.css`, `theme.css`, or `adoptLyraDocumentTokens()`.
-     - Report unlayered `:root` rules that override system-color / reduced-motion tokens.
-   - Gate `39.0.0` release on:
-     - 3-engine visual + forced-colors + increased-contrast + reduced-motion parity across Chromium,
-       Firefox, and WebKit (including nested theme scopes and application shadow roots).
-     - SSR / Declarative Shadow DOM hydration parity across all static-safe and hydration-required
-       tags.
-     - Idle-host tachometer A/B benchmark confirming zero regression and measurable startup, bundle,
-       style-recalc, and memory wins across single-tag, 5-kit, and 1,000-element workloads.
+Not in scope: requiring a theme stylesheet or an explicit token-adoption call, moving the preference arms to
+document-level rules, and splitting `LyraElement` in a way that changes its public behaviour.
 
 ---
 
@@ -100,80 +48,51 @@ structural cuts below change consumer CSS/bootstrap assumptions and therefore be
 > headings, simple tables and pictures, without claiming the exact Office layout. A server conversion adapter is
 > not in scope.
 
-Client-side parsing of legacy binary Office 97–2003 formats (`.doc`, `.ppt`), Windows Enhanced
-Metafiles (`.emf`), and Visio diagrams (`.vsdx`) carries large parser footprints and complex binary
-security surfaces that must not enter the default `@aceshooting/lyra-ui` bundle.
+- **Legacy Word and PowerPoint (`.doc`, `.ppt`):** the bounded reader described above.
+- **Visio (`.vsdx`):** pages and shapes rendered into sanitized SVG, with strict ZIP entry,
+  inflation-ratio and byte ceilings.
+- **Windows metafiles (`.emf`, `.wmf`):** a lazy viewer for the metafile format; `@aceshooting/lyra-docs`
+  already qualifies a browser decoder for metafiles embedded in DOCX.
 
-### Planned `39.0.0` architecture
-
-- **Opt-in peer / adapter registry model:** Keep `lr-document-viewer`'s safe download preview as
-  the zero-bloat default for unclaimed binary formats while providing documented, optional-peer or
-  host-adapter hooks for:
-  - Legacy binary Word (`.doc`) and PowerPoint (`.ppt`) — evaluate either a vetted, permissively
-    licensed WASM/worker parser peer or a standardized host-conversion adapter contract (converting
-    legacy binary streams to PDF/OOXML server-side and handing off to `lr-pdf-viewer` /
-    `lr-docx-viewer` / `lr-pptx-viewer`).
-  - Windows Enhanced Metafiles (`.emf` / `.wmf`) — evaluate exposing the browser metafile decoder
-    already qualified inside `@aceshooting/lyra-docs` as a shared, lazy, zero-core-cost viewer
-    adapter.
-  - Visio (`.vsdx`) — evaluate an opt-in OOXML package viewer rendering pages/shapes into sanitized
-    SVG with strict ZIP entry, inflation-ratio, and byte ceilings.
-- **Non-negotiable security & UX requirements:** Every binary decoder must enforce `safeFetchUrlFor`
-  origin checks, hard byte/entry/pixel ceilings, worker-offloaded decoding where possible,
-  unconditional `DOMPurify.sanitize()` on any emitted HTML/SVG, localized failure/empty states,
-  and zero bytes added to `dist/all.js` unless explicitly opted in.
+`lr-document-viewer` keeps its safe download preview for formats no viewer claims. Every decoder must
+enforce `safeFetchUrlFor` origin checks, hard byte, entry and pixel ceilings, decoding in a worker where
+possible, unconditional `DOMPurify.sanitize()` on any emitted HTML or SVG, and localized failure and empty
+states. It loads on demand and adds nothing to the default import graph.
 
 ---
 
 ## 3. Interactive spreadsheet editing and conditional viewer consolidation
 
 > **Decided 2026-12-25:** the spreadsheet editor is part of `39.0.0` and ships in `@aceshooting/lyra-docs`, labeled
-> experimental. It does not wait for the Phase A `1.0.0` gates. The engine license and round-trip gate of Phase B
-> still applies.
+> experimental. It does not wait for that package's `1.0.0` gates. Its first version patches changed cells in the
+> original workbook and does not calculate formulas.
 
-This track builds directly on [`docs/roadmap/document-editing.md`](document-editing.md) and keeps
-strict separation between heavy editing engines (`@aceshooting/lyra-docs`) and lightweight read-only
-viewers until parity is proven.
+Editing engines stay in `@aceshooting/lyra-docs`; `@aceshooting/lyra-ui` keeps the lightweight read-only viewers.
 
-### Phase A — Prerequisite: `@aceshooting/lyra-docs` DOCX `1.0.0`
+### First version (experimental, `<lr-xlsx-editor>`)
 
-Before expanding `@aceshooting/lyra-docs` to spreadsheets or considering viewer consolidation,
-`<lr-docx-editor>` must finish all open `1.0.0` exit gates in
-[`document-editing.md`](document-editing.md):
+- Change cell values and write only the changed cells back into the original file, so that parts the editor
+  does not understand survive the round trip: sheets, formulas, shared strings, data types, styles, merges and
+  frozen panes.
+- Follow the `<lr-docx-editor>` security and persistence model: host-owned fetch and storage, explicit byte, row
+  and cell ceilings, and the revision-receipt save flow.
+- Use only permissively licensed code, and prove the round trip on real multi-sheet workbooks before release.
 
-- Real-world DOCX corpus and Word / LibreOffice round-trip verification matrix (preserving styles,
-  tables, numbering, footnotes, headers/footers, and protected OOXML parts).
-- Retained-memory zero-leak proof across repeated open → edit → save → destroy cycles.
-- Full input & accessibility qualification: keyboard-only editing, IME/composition, Unicode/RTL,
-  mixed-direction runs, 320px narrow layout, 200% text zoom, touch selection, and screen-reader
-  announcements.
-- Page-setup API (paper size, margins, orientation, headers/footers) and complete tracked-changes
-  views (`accepted`, `original`, `markup`) plus prose insert/replace steps in `applyEdits()`.
+### Later increments
 
-### Phase B — Interactive spreadsheet editor (`@aceshooting/lyra-docs/xlsx`, `<lr-xlsx-editor>`)
+- **Formula calculation** waits for a **permissively licensed** (MIT, Apache-2.0 or BSD) engine. GPLv3 and AGPL
+  formula engines, and community-edition writers that drop formulas, number formats, merges, conditional
+  formatting or column widths, are excluded.
+- **Scale and editing features:** a virtualized 2D cell pool for 100k+ rows by 50+ columns at 60 fps with bounded
+  DOM and heap; formula bar, range selection, copy and paste (TSV, CSV, HTML), undo and redo, sheet switching,
+  renaming and reordering, column and row resize, number and date formatting, and localized formula and
+  validation announcements.
 
-1. **Engine licensing & fidelity gate (hard blocker):**
-   - Select or build only a **permissively licensed** (MIT / Apache-2.0 / BSD) formula calculation
-     and OOXML workbook engine. Explicitly exclude GPLv3/AGPL formula engines and style-stripping
-     community-edition writers that corrupt formulas, number formats, merged cells, conditional
-     formatting, or column widths on round-trip.
-   - Verify round-trip preservation of multi-sheet workbooks (`.xlsx`, `.xlsm`), formulas, shared
-     strings, data types (dates, numbers, booleans, errors), cell styles, merges, and frozen panes.
-2. **High-scale editing surface & UX:**
-   - Reuse the `DataGridFastPool` virtualized 2D cell-pool architecture so editing 100k+ rows × 50+
-     columns stays locked at 60 fps with bounded DOM nodes and heap.
-   - Ship formula bar, range selection (mouse + Shift/Arrow keyboard), copy/paste (TSV/CSV/HTML),
-     undo/redo stack, sheet tab switching/renaming/reordering, column/row resize, number/date
-     formatting, and localized formula/validation announcements across all 81 locales.
-   - Follow the exact `<lr-docx-editor>` security and persistence model: host-owned fetch/storage,
-     explicit byte/row/cell admission ceilings, revision-receipt save flow, and shadow-DOM-safe
-     light-DOM mount checks.
+### Conditional read-only document viewer consolidation
 
-### Phase C — Conditional read-only document viewer consolidation
-
-[`document-editing.md`](document-editing.md) defers moving read-only viewers (`lr-docx-viewer`,
-`lr-pptx-viewer`, `lr-spreadsheet-viewer`, `lr-pdf-viewer`, etc.) out of `@aceshooting/lyra-ui`
-until a breaking major **and only if** size and dependency gates pass:
+The read-only viewers (`lr-docx-viewer`, `lr-pptx-viewer`, `lr-spreadsheet-viewer`, `lr-pdf-viewer` and
+others) stay in `@aceshooting/lyra-ui` in `39.0.0`. A later major may move them, **only if** size and dependency
+gates pass:
 
 - **Hard qualification criteria before moving any viewer:**
   1. `@aceshooting/lyra-docs` `1.0.0` exposes read-only viewer subpaths whose bundled gzip size is
@@ -184,13 +103,12 @@ until a breaking major **and only if** size and dependency gates pass:
   3. Full anchor (`page`, `text-quote`, `cell-range`, `region`), highlight, search, RTL, a11y, SSR,
      and `lr-document-viewer` registry parity.
 - **Staged migration timeline (if criteria pass):**
-  - **First:** Deprecate the old `@aceshooting/lyra-ui` viewer entry points in a `38.x` minor (or
-    `39.x` minor if `lyra-docs` `1.0.0` lands later) with `exportDeprecations` records and
+  - **First:** Deprecate the old `@aceshooting/lyra-ui` viewer entry points in a minor after
+    `lyra-docs` `1.0.0`, with `exportDeprecations` records and
     `lyra-renames.json` `module` specifier rewrites (`@aceshooting/lyra-ui/components/lr-docx-viewer.js`
     → `@aceshooting/lyra-docs/viewers/lr-docx-viewer.js`).
   - **Removal:** Remove the old entry points only after one full later major completes, per the
-    standing deprecation contract. If criteria are not met by `39.0.0`, read-only viewers remain in
-    `@aceshooting/lyra-ui` unchanged.
+    standing deprecation contract. If the criteria are not met, the viewers stay where they are.
 
 ---
 
@@ -198,25 +116,19 @@ until a breaking major **and only if** size and dependency gates pass:
 
 ### Current deprecation baseline
 
-As of `38.2.0`, the canonical inventory in
-`packages/lyra-ui/scripts/fixtures/component-metadata.json` is completely clean:
-
-- **Open member deprecations:** `0`
-- **Open export deprecations:** `0`
-
-That gives `38.x` → `39.0.0` a clean slate where every new deprecation or breaking removal can be
-staged deliberately under [RFC 0003](../rfcs/0003-lyra-v21-migration-profile.md) and the standing
-policy in [`docs/roadmap.md`](../roadmap.md#deprecation-rename-and-removal).
+`38.4.0` has no open member or export deprecation in
+`packages/lyra-ui/scripts/fixtures/component-metadata.json`, so `39.0.0` has no older deprecation to
+remove. Its own changes follow [RFC 0003](../rfcs/0003-lyra-v21-migration-profile.md) and the
+[standing policy](../roadmap.md#deprecation-rename-and-removal).
 
 ### Two-path contract for `39.0.0` removals
 
-1. **Coexisting renames / removals (staged in `38.x`, removed in `40.0.0`):**
-   - Any aliasable rename or soft deprecation added during `38.x` lands with:
+1. **Coexisting renames / removals (added by `39.0.0`, removed in `40.0.0`):**
+   - Any aliasable rename or soft deprecation lands with:
      - `@deprecated` JSDoc pointing to the replacement (without naming an unreleased version).
      - An authored record in `packages/lyra-ui/scripts/fixtures/component-metadata/families/<family>.json`
        (member/slot-content) or `exports.json` (entry points/types), with `since: 'unreleased'`
-       stamped on version bump and `removalNotBefore` clearing one complete later major (`40.0.0`
-       for anything first deprecated in `38.x`).
+       stamped on version bump and `removalNotBefore` `40.0.0`.
      - A cheap runtime warning via `warnDeprecatedUsage()` (`src/internal/dev-mode-attribute-warning.ts`)
        for property/attribute/tag/alias usage (never for slotted content or CSS hooks), covered by
        `test/expected-deprecations.ts`.
@@ -224,14 +136,13 @@ policy in [`docs/roadmap.md`](../roadmap.md#deprecation-rename-and-removal).
        where a rewrite preserves exact reach; otherwise report-only `reviews`, `moduleReviews`, or
        `globals`).
 2. **Non-coexisting breaking changes (direct in `39.0.0`, migrated via `--origin=lyra-v38`):**
-   - Reserved strictly for changes that cannot coexist cleanly (e.g., Section 1's stylesheet/token
-     adoption requirement and preference-layer cascade, or any event-detail shape / default /
-     name-collision correction).
-   - Recorded in the new `lyra-v38` profile inside `packages/lyra-ui/scripts/fixtures/lyra-renames.json`
+   - Reserved strictly for changes that cannot coexist cleanly (an event-detail shape, a default or a
+     name-collision correction), plus the exceptions named in [section 6](#6-public-api-consistency).
+   - Recorded in the `lyra-v38` profile inside `packages/lyra-ui/scripts/fixtures/lyra-renames.json`
      using `propertyChanges`, `detailChanges`, `retiredEvents` (`direct: true` when no prior
-     deprecation record existed), `globals`, and structural `rules` (`theme-stylesheet-required`,
-     `unlayered-preference-override`).
-   - All earlier profiles (`lyra-v21`, `lyra-v22`, `lyra-v25`, `lyra-v26`, `lyra-v31`) remain
+     deprecation record existed), and `globals`. No structural rules: the theme
+     stylesheet stays optional.
+   - All earlier profiles (`lyra-v21`, `lyra-v22`, `lyra-v25`, `lyra-v26`, `lyra-v31`, `lyra-v32`) remain
      intact so multi-major upgraders run them sequentially without losing rewrites.
 
 ### Pre-release verification checklist for `39.0.0`
@@ -278,8 +189,8 @@ in the public stress suite.
    `lr-markdown`. The current `plain` default lays out the complete pending text again for every chunk.
    Breaking because parts, headings and code blocks then appear during streaming, not at its end.
 3. **Lean first load.** The five-component kit (button, input, dialog, checkbox, badge) loads about
-   109 KiB of gzipped JavaScript, and about 42% of that code does not run in ordinary use. Section 1
-   removes the token fallback from it. The next candidates are the accessible-text engine, the ARIA
+   109 KiB of gzipped JavaScript, and about 42% of that code does not run in ordinary use. The token
+   fallback stays ([section 1](#1-base-layer-token-sheet-and-runtime-restructuring)). The candidates are the accessible-text engine, the ARIA
    relationship bridge and cross-document stylesheet adoption, each loaded only by the components
    and documents that need it. Accessible names and relationships must stay available in the first
    render, so none of them may become a deferred correction.
@@ -298,13 +209,8 @@ in the public stress suite.
    data table in the chart, are candidates for separately registered features. Breaking because a
    single import no longer enables everything; the `lyra-v38` profile must add the feature imports.
 
-7. **A small 3D `lr-graph` keeps its drawing visible.** At 320 by 240 px the wrapped toolbar can fill the
-   host and push the canvas out of view, so nothing is drawn. The canvas needs a guaranteed share of
-   the height, with the toolbar scrolling or collapsing instead.
-
-Each default ships first as an opt-in in a `38.x` minor where both behaviours can coexist. It becomes
-the default only with a `lyra-v38` review entry, unchanged keyboard, selection, find and screen-reader
-behaviour, and before/after measurements on the workloads above.
+Each changed default needs a `lyra-v38` review entry, unchanged keyboard, selection, find and
+screen-reader behaviour, and before/after measurements on the workloads above.
 
 ---
 
@@ -340,8 +246,8 @@ cycle as an exception to the standing policy, recorded with `direct: true`.
 - `autocorrect: boolean` on the six components with `autoCorrect: string`, keeping "unset" as a state.
 - `query` in every search event detail, and one tab identifier in the entity dossier and knowledge-base admin.
 - `with-week-numbers`, `with-data-table`, `without-restore` and `without-copy` everywhere.
-- Bar list `selectedKey`; lite chart `scaleType` only; sequence playback `intervalMs` only;
-  `lr-maximize-change` on the tool result dialog.
+- Bar list `selectedKey`; lite chart `scaleType` only; sequence playback `intervalMs` only.
 
-Left as they are because the gain is small: `null` for "nothing selected", the `follow` default of the log
+Left as they are because the gain is small: `lr-after-maximize-change` (the shorter name once meant the request),
+`null` for "nothing selected", the `follow` default of the log
 viewer, and class subpaths that differ from the tag.

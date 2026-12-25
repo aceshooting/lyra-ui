@@ -8,6 +8,7 @@ import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import {
   FormAssociated,
@@ -347,14 +348,28 @@ export class LyraTransferList extends FormAssociated(
   /** Custom heading text for the selected pane (defaults to localized `'Selected'`). */
   @property({ attribute: 'selected-label' }) selectedLabel = '';
 
-  /** Displays item/checked counts inside each pane header. */
+  /** Hides the item/checked counts inside each pane header. */
+  @property({ type: Boolean, attribute: 'without-counts', reflect: true }) withoutCounts = false;
+
+  /** Displays item/checked counts inside each pane header.
+   * @default true
+   * @deprecated Use `withoutCounts` (`without-counts`), which has the opposite meaning. */
   @property({
     type: Boolean,
     attribute: 'show-counts',
     reflect: true,
     converter: trueDefaultBooleanConverter,
+    noAccessor: true,
   })
-  showCounts = true;
+  get showCounts(): boolean {
+    return !this.withoutCounts;
+  }
+  set showCounts(value: boolean) {
+    warnDeprecatedUsage(this, 'property', 'showCounts', 'without-counts');
+    const old = this.showCounts;
+    this.withoutCounts = !value;
+    this.requestUpdate('showCounts', old);
+  }
 
   /** Prevents interactive transfers and reordering while keeping panes browsable and focusable. */
   @property({ type: Boolean, reflect: true })
@@ -1074,7 +1089,7 @@ export class LyraTransferList extends FormAssociated(
           rowIdPrefix: this.availableRowPrefix,
           heading: availableHeading,
           countText: this.formatPaneCount(availSelectAll.checkedCount, visibleAvailable.length),
-          showCounts: this.showCounts,
+          withoutCounts: this.withoutCounts,
           searchable: this.searchable,
           searchQuery: this._availableQuery,
           searchPlaceholder: this.localize('transferListSearchPlaceholder'),
@@ -1141,7 +1156,7 @@ export class LyraTransferList extends FormAssociated(
           rowIdPrefix: this.selectedRowPrefix,
           heading: selectedHeading,
           countText: this.formatPaneCount(selSelectAll.checkedCount, visibleSelected.length),
-          showCounts: this.showCounts,
+          withoutCounts: this.withoutCounts,
           searchable: this.searchable,
           searchQuery: this._selectedQuery,
           searchPlaceholder: this.localize('transferListSearchPlaceholder'),

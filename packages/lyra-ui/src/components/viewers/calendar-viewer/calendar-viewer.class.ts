@@ -368,6 +368,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   @property({ attribute: 'max-height' }) maxHeight = '';
   @state() private fetchState: CalendarFetchState = { kind: 'idle' };
   private readonly transport = new ViewerSourceController(this, {
+    keepSource: true,
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       if (this.sourceSuperseded()) return;
@@ -421,12 +422,13 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
     if (srcChanged || changed.has('maxEvents') || changed.has('events')) {
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
       if (srcChanged || this.events != null) this.transport.cancel();
-      this.scheduleAfterUpdate(() => { void this.load(); });
+      const limitOnly = !srcChanged && !changed.has('events');
+      this.scheduleAfterUpdate(() => { void this.load(limitOnly); });
     }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private load(): Promise<void> {
+  private load(limitOnly = false): Promise<void> {
     this.lastLoadSrc = this.src;
     if (this.eventsSnapshot !== null) {
       this.transport.cancel();
@@ -444,7 +446,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
       return Promise.resolve();
     }
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    return this.transport.begin(this.src);
+    return limitOnly ? this.transport.reload(this.src) : this.transport.begin(this.src);
   }
 
   /** True once `events` took over or `src` changed after the current fetch began. */

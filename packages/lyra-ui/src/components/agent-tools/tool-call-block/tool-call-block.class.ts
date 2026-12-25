@@ -124,7 +124,6 @@ function argsPresent(args: unknown): boolean {
  * `detail: { toolName, error, callId, invocationId }`.
  * @event lr-copy - Passthrough from the composed arguments JSON viewer.
  * @event lr-copy-error - Passthrough from the composed arguments JSON viewer.
- * @event lr-error - Passthrough from the composed arguments JSON viewer.
  * @event lr-search-change - Passthrough from the composed arguments JSON viewer.
  * @csspart base - The card.
  * @csspart header - The disclosure button.

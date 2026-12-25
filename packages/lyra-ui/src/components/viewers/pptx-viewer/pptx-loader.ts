@@ -90,7 +90,7 @@ export interface PptxSearchHighlightHandle {
 }
 
 /** Renderer-owned external slide preview; its asynchronous resources settle through `ready`. */
-export interface PptxThumbnailHandle {
+interface PptxThumbnailHandle {
   readonly ready: Promise<void>;
   dispose(): void;
 }
@@ -106,7 +106,7 @@ export interface PptxRendererModule {
   RECOMMENDED_ZIP_LIMITS: Readonly<PptxZipLimits>;
 }
 
-export interface PptxZipLimits {
+interface PptxZipLimits {
   maxEntries: number;
   maxEntryUncompressedBytes: number;
   maxTotalUncompressedBytes: number;

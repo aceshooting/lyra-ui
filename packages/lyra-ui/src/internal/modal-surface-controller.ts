@@ -214,10 +214,13 @@ export class ModalSurfaceController {
     this.previousHostPopover = this.host.getAttribute('popover');
     this.host.setAttribute('popover', 'manual');
     // The popover focusing steps would focus an [autofocus] descendant during showPopover(), even
-    // when the owner vetoed automatic initial focus; a hidden element cannot take focus.
+    // when the owner vetoed automatic initial focus; a hidden element cannot take focus. Without
+    // such a target the steps do nothing, and hiding would only restyle the whole panel twice.
+    const mayAutofocus = this.host.hasAttribute('autofocus') || this.host.querySelector('[autofocus]') !== null ||
+      this.host.shadowRoot?.querySelector('[autofocus]') != null;
     const visibility = this.host.style.getPropertyValue('visibility');
     const priority = this.host.style.getPropertyPriority('visibility');
-    this.host.style.setProperty('visibility', 'hidden', 'important');
+    if (mayAutofocus) this.host.style.setProperty('visibility', 'hidden', 'important');
     try {
       this.host.showPopover();
       this.presentedSurface = this.host;
@@ -225,8 +228,10 @@ export class ModalSurfaceController {
     } catch {
       this.restoreHostPopover();
     } finally {
-      this.host.style.removeProperty('visibility');
-      if (visibility) this.host.style.setProperty('visibility', visibility, priority);
+      if (mayAutofocus) {
+        this.host.style.removeProperty('visibility');
+        if (visibility) this.host.style.setProperty('visibility', visibility, priority);
+      }
     }
   }
 

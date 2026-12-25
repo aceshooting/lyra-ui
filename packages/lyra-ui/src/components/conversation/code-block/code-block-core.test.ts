@@ -93,16 +93,16 @@ describe('unsized host in a stretched grid row', () => {
         <div style="display: grid">
           <div class="row">
             <div style="block-size: 40px"></div>
-            <lr-code-block-core class="subject" without-copy-button></lr-code-block-core>
+            <lr-code-block-core class="subject" without-copy></lr-code-block-core>
             <div style="block-size: 40px"></div>
           </div>
         </div>
-        <lr-code-block-core class="reference" without-copy-button></lr-code-block-core>
+        <lr-code-block-core class="reference" without-copy></lr-code-block-core>
         <div class="bounded" style="block-size: 480px">
           <lr-code-block-core
             class="filled"
             style="block-size: 100%"
-            without-copy-button
+            without-copy
           ></lr-code-block-core>
         </div>
       </div>

@@ -73,7 +73,7 @@ export const WithDataTable: StoryObj = {
   render: () => html`
     <lr-waterfall-chart
       label="ARR bridge with visible table"
-      show-table
+      with-data-table
       selected-id="expansion"
       .steps=${PNL_STEPS}
       style="max-inline-size: 46rem"
@@ -105,8 +105,8 @@ export const MinimalBarsOnly: StoryObj = {
   render: () => html`
     <lr-waterfall-chart
       label="Minimal waterfall without connectors or value labels"
-      show-connectors="false"
-      show-values="false"
+      without-connectors
+      without-values
       .steps=${PNL_STEPS}
       style="max-inline-size: 42rem"
     ></lr-waterfall-chart>

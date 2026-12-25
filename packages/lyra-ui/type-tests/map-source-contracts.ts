@@ -1,9 +1,11 @@
+import type { MapLibreGeoJsonSource } from '../src/components/media/map/map-loader.js';
 import type {
+  LyraMap,
+  LyraMapFeatureRequirements,
   MapLibreGeoJsonDiff,
-  MapLibreGeoJsonSource,
   MapLibreSourceDataDiff,
-} from '../src/components/media/map/map-loader.js';
-import type { LyraMap } from '../src/components/media/map/map.class.js';
+} from '../src/components/media/map/map.class.js';
+import type { MapLibreGeoJsonDiff as EntryGeoJsonDiff } from '../src/components/lr-map.js';
 
 declare const source: MapLibreGeoJsonSource;
 declare const automaticDiff: MapLibreGeoJsonDiff;
@@ -23,4 +25,8 @@ declare const map: LyraMap;
 map.updateSourceData('features', authoredDiff);
 map.updateSourceData('features', { removeAll: true });
 
-void retainedDiff;
+// The diff types stay nameable from the class and registration entries.
+const entryDiff: EntryGeoJsonDiff = automaticDiff;
+declare const requirements: LyraMapFeatureRequirements;
+
+void [retainedDiff, entryDiff, requirements];

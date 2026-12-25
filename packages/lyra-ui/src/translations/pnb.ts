@@ -15,4 +15,5 @@ import './pnb/overlays.js';
 import './pnb/retrieval.js';
 import './pnb/utility.js';
 import './pnb/viewers.js';
+import './pnb/xlsx-editor.js';
 import './pnb/shared.js';

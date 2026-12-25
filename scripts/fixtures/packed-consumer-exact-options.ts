@@ -21,7 +21,6 @@ import { lyraStyleAttributes, selectLyraStyle, setLyraStyle, type LyraStyleCooki
 import type { LyraTreeItem } from '@aceshooting/lyra-ui/components/lr-tree-item.js';
 import type { LyraTextarea } from '@aceshooting/lyra-ui/components/lr-textarea.js';
 import type { LyraCodeEditor } from '@aceshooting/lyra-ui/components/lr-code-editor.js';
-import type { MaplibreModule } from '@aceshooting/lyra-ui/components/media/map/map-loader.js';
 import { formatNumber, formatScaledUnit, type LyraFormatNumberOptions, type LyraScaledUnitOptions } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraFormatNumberOptions as UtilityFormatNumberOptions } from '@aceshooting/lyra-ui/utilities';
 import { layeredLayout } from '@aceshooting/lyra-ui/utilities/layered-layout.js';
@@ -183,8 +182,6 @@ if ('contextElement' in anchor) {
 }
 layeredLayout({ nodes: [], edges: [], options: undefined });
 lyraStyleAttributes({ density: undefined });
-declare const markerConstructor: new (options?: { color?: string }) => InstanceType<MaplibreModule['Marker']>;
-export const compatibleMarkerConstructor: MaplibreModule['Marker'] = markerConstructor;
 
 declare const imageEditor: LyraImageEditor;
 const previewOptions: Pick<LyraImageEditor, 'previewCanvas'> = {};

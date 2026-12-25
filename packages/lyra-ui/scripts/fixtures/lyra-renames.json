@@ -8906,15 +8906,815 @@
       "fromMajor": 38,
       "toMajor": 39,
       "aliasRemovalMajor": 40,
-      "renames": [],
+      "renames": [
+        {
+          "tag": "lr-action-bar",
+          "kind": "attribute",
+          "from": "escape-clears",
+          "to": "without-escape-clears",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-action-bar",
+          "kind": "property",
+          "from": "escapeClears",
+          "to": "withoutEscapeClears",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-agent-workspace",
+          "kind": "property",
+          "from": "composerMaxLength",
+          "to": "composerMaxlength"
+        },
+        {
+          "tag": "lr-agent-workspace",
+          "kind": "property",
+          "from": "composerMinLength",
+          "to": "composerMinlength"
+        },
+        {
+          "tag": "lr-agent-workspace",
+          "kind": "property",
+          "from": "composerReadOnly",
+          "to": "composerReadonly"
+        },
+        {
+          "tag": "lr-artifact-panel",
+          "kind": "attribute",
+          "from": "hide-restore",
+          "to": "without-restore"
+        },
+        {
+          "tag": "lr-artifact-panel",
+          "kind": "property",
+          "from": "hideRestore",
+          "to": "withoutRestore"
+        },
+        {
+          "tag": "lr-bar-list",
+          "kind": "attribute",
+          "from": "selected",
+          "to": "selected-key"
+        },
+        {
+          "tag": "lr-bar-list",
+          "kind": "property",
+          "from": "selected",
+          "to": "selectedKey"
+        },
+        {
+          "tag": "lr-barcode",
+          "kind": "attribute",
+          "from": "display-value",
+          "to": "without-value-text",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-barcode",
+          "kind": "property",
+          "from": "displayValue",
+          "to": "withoutValueText",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-calendar",
+          "kind": "attribute",
+          "from": "show-week-numbers",
+          "to": "with-week-numbers"
+        },
+        {
+          "tag": "lr-calendar",
+          "kind": "property",
+          "from": "showWeekNumbers",
+          "to": "withWeekNumbers"
+        },
+        {
+          "tag": "lr-chat-composer",
+          "kind": "property",
+          "from": "maxLength",
+          "to": "maxlength"
+        },
+        {
+          "tag": "lr-chat-composer",
+          "kind": "property",
+          "from": "minLength",
+          "to": "minlength"
+        },
+        {
+          "tag": "lr-chat-composer",
+          "kind": "property",
+          "from": "readOnly",
+          "to": "readonly"
+        },
+        {
+          "tag": "lr-chat-message",
+          "kind": "attribute",
+          "from": "announce-status",
+          "to": "without-announcements",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-chat-message",
+          "kind": "property",
+          "from": "announceStatus",
+          "to": "withoutAnnouncements",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-code-block",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-code-block",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-code-block-core",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-code-block-core",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-comment-thread",
+          "kind": "attribute",
+          "from": "allow-reply",
+          "to": "without-reply",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-comment-thread",
+          "kind": "property",
+          "from": "allowReply",
+          "to": "withoutReply",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-commit-card",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-commit-card",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-country-picker",
+          "kind": "attribute",
+          "from": "flags",
+          "to": "without-flags",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-country-picker",
+          "kind": "property",
+          "from": "flags",
+          "to": "withoutFlags",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-diagram-viewer",
+          "kind": "attribute",
+          "from": "show-toolbar",
+          "to": "without-toolbar",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-diagram-viewer",
+          "kind": "property",
+          "from": "showToolbar",
+          "to": "withoutToolbar",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-env-list",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-env-list",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-flame-graph",
+          "kind": "attribute",
+          "from": "show-table",
+          "to": "with-data-table"
+        },
+        {
+          "tag": "lr-flame-graph",
+          "kind": "property",
+          "from": "showTable",
+          "to": "withDataTable"
+        },
+        {
+          "tag": "lr-lite-chart",
+          "kind": "attribute",
+          "from": "scale",
+          "to": "scale-type"
+        },
+        {
+          "tag": "lr-lite-chart",
+          "kind": "property",
+          "from": "scale",
+          "to": "scaleType"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "attribute",
+          "from": "show-sources",
+          "to": "without-sources",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "attribute",
+          "from": "show-timestamps",
+          "to": "without-timestamps",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "property",
+          "from": "showSources",
+          "to": "withoutSources",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-log-viewer",
+          "kind": "property",
+          "from": "showTimestamps",
+          "to": "withoutTimestamps",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-prompt-input",
+          "kind": "property",
+          "from": "maxLength",
+          "to": "maxlength"
+        },
+        {
+          "tag": "lr-prompt-input",
+          "kind": "property",
+          "from": "minLength",
+          "to": "minlength"
+        },
+        {
+          "tag": "lr-prompt-input",
+          "kind": "property",
+          "from": "readOnly",
+          "to": "readonly"
+        },
+        {
+          "tag": "lr-sequence-playback",
+          "kind": "attribute",
+          "from": "autoplay-interval",
+          "to": "interval-ms"
+        },
+        {
+          "tag": "lr-sequence-playback",
+          "kind": "property",
+          "from": "autoplayInterval",
+          "to": "intervalMs"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "attribute",
+          "from": "show-handle",
+          "to": "without-handle",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "property",
+          "from": "showHandle",
+          "to": "withoutHandle",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-stack-trace",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-stack-trace",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-table",
+          "kind": "attribute",
+          "from": "group-headers",
+          "to": "without-group-headers",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-table",
+          "kind": "property",
+          "from": "groupHeaders",
+          "to": "withoutGroupHeaders",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-terminal",
+          "kind": "attribute",
+          "from": "without-copy-button",
+          "to": "without-copy"
+        },
+        {
+          "tag": "lr-terminal",
+          "kind": "property",
+          "from": "withoutCopyButton",
+          "to": "withoutCopy"
+        },
+        {
+          "tag": "lr-transfer-list",
+          "kind": "attribute",
+          "from": "show-counts",
+          "to": "without-counts",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-transfer-list",
+          "kind": "property",
+          "from": "showCounts",
+          "to": "withoutCounts",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "attribute",
+          "from": "show-connectors",
+          "to": "without-connectors",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "attribute",
+          "from": "show-table",
+          "to": "with-data-table"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "attribute",
+          "from": "show-values",
+          "to": "without-values",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "property",
+          "from": "showConnectors",
+          "to": "withoutConnectors",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "property",
+          "from": "showTable",
+          "to": "withDataTable"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "property",
+          "from": "showValues",
+          "to": "withoutValues",
+          "polarity": "inverted"
+        }
+      ],
       "defaults": [],
-      "detailChanges": [],
-      "reviews": [],
+      "detailChanges": [
+        {
+          "tag": "lr-bar-list",
+          "event": "lr-selection-change",
+          "summary": "Read detail.selectedKey; detail.selected is deprecated."
+        },
+        {
+          "tag": "lr-document-library",
+          "event": "lr-filter-change",
+          "summary": "Read detail.query; detail.searchTerm is deprecated."
+        },
+        {
+          "tag": "lr-document-library",
+          "event": "lr-query-change",
+          "summary": "Read detail.query; detail.searchTerm is deprecated."
+        },
+        {
+          "tag": "lr-entity-dossier",
+          "event": "lr-tab-show",
+          "summary": "Read detail.name; detail.tabId is deprecated and carries the same tab."
+        },
+        {
+          "tag": "lr-knowledge-base-admin",
+          "event": "lr-tab-change",
+          "summary": "Read detail.value; detail.activeTab is deprecated and carries the same tab."
+        },
+        {
+          "tag": "lr-scheduler",
+          "event": "lr-range-change",
+          "summary": "start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one."
+        },
+        {
+          "tag": "lr-table",
+          "event": "lr-filter-change",
+          "summary": "Read detail.query; detail.filterText is deprecated."
+        },
+        {
+          "tag": "lr-thread-list",
+          "event": "lr-filter-change",
+          "summary": "Read detail.query; detail.text is deprecated."
+        },
+        {
+          "tag": "lr-thread-list",
+          "event": "lr-query-change",
+          "summary": "Read detail.query; detail.text is deprecated."
+        }
+      ],
+      "reviews": [
+        {
+          "tag": "lr-data-grid",
+          "kind": "property",
+          "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-eval-dataset",
+          "kind": "property",
+          "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-prompt-studio",
+          "kind": "property",
+          "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-table",
+          "kind": "property",
+          "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-tool-approval-dialog",
+          "kind": "property",
+          "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-tool-select-dialog",
+          "kind": "property",
+          "name": "autoCorrect"
+        }
+      ],
       "slotContent": [],
       "moduleReviews": [],
-      "propertyChanges": [],
-      "retiredEvents": [],
-      "globals": []
+      "propertyChanges": [
+        {
+          "tag": "lr-native-time-input",
+          "property": "type",
+          "summary": "type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only."
+        },
+        {
+          "tag": "lr-number-input",
+          "property": "type",
+          "summary": "type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone."
+        },
+        {
+          "tag": "lr-recurrence-input",
+          "property": "type",
+          "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone."
+        },
+        {
+          "tag": "lr-table",
+          "property": "expandedRowKeys",
+          "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
+        },
+        {
+          "tag": "lr-table",
+          "property": "selectedRowKeys",
+          "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
+        }
+      ],
+      "retiredEvents": [
+        {
+          "tag": "lr-agent-workspace",
+          "event": "lr-tool-approval-decide-request",
+          "replacement": "lr-approval-decision-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "Every approve or deny proposal is one cancelable lr-approval-decision-request."
+        },
+        {
+          "tag": "lr-artifact-panel",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-checkbox",
+          "event": "lr-checkbox-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-checkbox-group",
+          "event": "lr-checkbox-group-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The boxes inside the group no longer dispatch a request of their own."
+        },
+        {
+          "tag": "lr-chip",
+          "event": "lr-chip-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-commit-card",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-context-inspector",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error. A failure to load the editing module fires lr-editing-error."
+        },
+        {
+          "tag": "lr-diagram-viewer",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-diff-view",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-dock-panel",
+          "event": "lr-resize-input",
+          "replacement": "lr-resize",
+          "direct": true,
+          "summary": "Both events fired for each accepted step with the same detail; listen to lr-resize only."
+        },
+        {
+          "tag": "lr-document-compare",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-env-list",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-eval-run",
+          "event": "lr-example-tool-approval-decide-request",
+          "replacement": "lr-approval-decision-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example."
+        },
+        {
+          "tag": "lr-json-viewer",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-markdown",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-markdown-core",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-message-actions",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-pivot-table",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-radio",
+          "event": "lr-radio-select-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-radio-button",
+          "event": "lr-radio-select-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-selection-toolbar",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-sheet",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-split-panel",
+          "event": "lr-reposition-request",
+          "replacement": "lr-resize-request",
+          "direct": true,
+          "summary": "Both events fired for each proposed step with the same detail. Move preventDefault() to the lr-resize-request listener."
+        },
+        {
+          "tag": "lr-stack-trace",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-switch",
+          "event": "lr-switch-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-terminal",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-toggle",
+          "event": "lr-toggle-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-toggle-group",
+          "event": "lr-toggle-group-toggle-request",
+          "replacement": "lr-change-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. The toggles inside the group no longer dispatch a request of their own."
+        },
+        {
+          "tag": "lr-tool-approval-dialog",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-tool-call-block",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
+          "tag": "lr-tool-result-dialog",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-tool-select-dialog",
+          "event": "lr-request-close",
+          "replacement": "lr-close-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener."
+        },
+        {
+          "tag": "lr-tool-timeline",
+          "event": "lr-tool-approval-decide-request",
+          "replacement": "lr-approval-decision-request",
+          "direct": true,
+          "reportGained": true,
+          "summary": "Every approve or deny proposal is one cancelable lr-approval-decision-request."
+        },
+        {
+          "tag": "lr-xml-viewer",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        }
+      ],
+      "globals": [
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js",
+          "summary": "The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js",
+          "summary": "The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js",
+          "summary": "The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js",
+          "summary": "The loader is internal; call preloadMarkdown() from components/lr-markdown.js, which also exports MarkdownDeps, MarkedModule and the Marked types.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/media/map/map-loader.js",
+          "summary": "The loader is internal; set engine on lr-map, or import maplibre-gl or @aceshooting/lyra-map itself. Import MapLibreSourceDataDiff, MapLibreGeoJsonDiff and LyraMapFeatureRequirements from components/lr-map.js.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js",
+          "summary": "The loader and its D3 types are internal; install the d3 peers and let lr-graph load them, or import the d3 packages directly.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "module",
+          "from": "@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js",
+          "summary": "The loader and its Pptx adapter types are internal; install @aiden0z/pptx-renderer and let lr-pptx-viewer load it, or import that package itself.",
+          "since": "39.0.0"
+        }
+      ]
     }
   ]
 }

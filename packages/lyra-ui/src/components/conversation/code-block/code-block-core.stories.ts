@@ -225,7 +225,7 @@ export const ActivatableLines: Story = {
 export const NotCopyable: Story = {
   render: () => html`
     <lr-code-block-core
-      without-copy-button
+      without-copy
       language="typescript"
       .languages=${{ typescript: tsGrammar }}
       filename="readonly.ts"

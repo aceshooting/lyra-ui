@@ -747,7 +747,8 @@ describe('bounded chart surface regressions', () => {
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     el.labels = Array.from({ length: 2_000 }, (_, index) => `L${index}`);
     el.datasets = [{ label: 'series', data: el.labels.map((_, index) => index) }];
-    expect((el as unknown as { buildConfig(): any }).buildConfig().data.labels).to.have.length(1_000);
+    // The plot width can lower the bound further.
+    expect((el as unknown as { buildConfig(): any }).buildConfig().data.labels.length).to.be.within(100, 1_000);
 
     const rawLabels = Array.from({ length: 1_500 }, (_, index) => `R${index}`);
     el.config = { data: { labels: rawLabels, datasets: [{ label: 'raw', data: rawLabels }] } };

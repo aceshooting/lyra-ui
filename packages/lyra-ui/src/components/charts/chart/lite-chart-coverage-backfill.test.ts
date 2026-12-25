@@ -45,7 +45,7 @@ describe('lr-lite-chart coverage backfill', () => {
     // Log scale with narrow positive domain (without-zero-baseline -> relativeSpan <= 1, log1p path).
     const narrow = await mount(html`<lr-lite-chart
       style="width: 420px"
-      scale="log"
+      scale-type="log"
       without-zero-baseline
       .labels=${['A', 'B', 'C']}
       .datasets=${[{ label: 'Narrow', data: [100, 110, 120] }]}
@@ -55,7 +55,7 @@ describe('lr-lite-chart coverage backfill', () => {
     // Log scale with zero lower bound (bottom = top / 10) and equal/non-positive degenerate bounds.
     const zeroFloor = await mount(html`<lr-lite-chart
       style="width: 420px"
-      scale="log"
+      scale-type="log"
       .labels=${['A', 'B', 'C']}
       .datasets=${[{ label: 'Zero', data: [0, 25, 100] }]}
     ></lr-lite-chart>`);
@@ -84,7 +84,7 @@ describe('lr-lite-chart coverage backfill', () => {
     // Non-stacked sqrt with positive and negative values.
     const sqrtBar = await mount(html`<lr-lite-chart
       style="width: 420px"
-      scale="sqrt"
+      scale-type="sqrt"
       .labels=${['Pos', 'Neg', 'Zero']}
       .datasets=${[{ label: 'S', data: [25, -16, 0] }]}
     ></lr-lite-chart>`);
@@ -93,7 +93,7 @@ describe('lr-lite-chart coverage backfill', () => {
     // Stacked sqrt with mixed positive/negative segments, skipZero, and zoomed xRange.
     const stackedSqrt = await mount(html`<lr-lite-chart
       style="width: 480px"
-      scale="sqrt"
+      scale-type="sqrt"
       stacked
       skip-zero
       zoomable
@@ -120,7 +120,7 @@ describe('lr-lite-chart coverage backfill', () => {
     // Stacked log bar chart.
     const stackedLog = await mount(html`<lr-lite-chart
       style="width: 420px"
-      scale="log"
+      scale-type="log"
       stacked
       .labels=${['A', 'B']}
       .datasets=${[

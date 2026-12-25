@@ -241,13 +241,13 @@ it("disables reason chips and ignores their events while the whole control is di
       .disabled
   ).to.be.true;
   chip.dispatchEvent(
-    new CustomEvent("lr-chip-toggle-request", { bubbles: true, composed: true })
+    new CustomEvent("lr-change-request", { bubbles: true, composed: true })
   );
   await el.updateComplete;
   expect(chip.selected).to.be.false;
 });
 
-it("stops the internal lr-chip-toggle-request from leaking past the host", async () => {
+it("stops the internal lr-change-request from leaking past the host", async () => {
   const el = (await fixture(
     html`<lr-message-feedback .detail=${{ reasons }}></lr-message-feedback>`
   )) as LyraMessageFeedback;
@@ -258,7 +258,7 @@ it("stops the internal lr-chip-toggle-request from leaking past the host", async
   await el.updateComplete;
 
   const leaked: string[] = [];
-  el.addEventListener("lr-chip-toggle-request", () => leaked.push("lr-chip-toggle-request"));
+  el.addEventListener("lr-change-request", () => leaked.push("lr-change-request"));
   const chip = el.shadowRoot!.querySelector(
     '[part="reasons"] lr-chip'
   ) as LyraChip;
@@ -869,7 +869,7 @@ it('keeps reason chip state authoritative without leaking lr-chip-change events'
   await chip.updateComplete;
 
   const leaked: string[] = [];
-  el.addEventListener('lr-chip-toggle-request', () => leaked.push('lr-chip-toggle-request'));
+  el.addEventListener('lr-change-request', () => leaked.push('lr-change-request'));
   el.addEventListener('lr-chip-change', () => leaked.push('lr-chip-change'));
 
   chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();

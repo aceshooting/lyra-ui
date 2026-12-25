@@ -3,7 +3,7 @@ import { expect, oneEvent } from '@open-wc/testing';
 import type { LyraCalendar } from '../../src/components/lr-calendar.js';
 
 it('hydrates the year-boundary week header and dispatches its current range', async () => {
-  const el = await ssrFixture<LyraCalendar>(html`<lr-calendar show-week-numbers first-day-of-week="mon"
+  const el = await ssrFixture<LyraCalendar>(html`<lr-calendar with-week-numbers first-day-of-week="mon"
     view-date="2021-01-01"></lr-calendar>`);
   const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="week-number"]')!;
   expect(button.textContent!.trim()).to.equal('53');

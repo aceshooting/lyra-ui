@@ -32,34 +32,32 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
-| **[39.0.0](roadmap/v39-major.md)** | major | Breaking [base-layer and token-sheet decoupling](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring) with a `lyra-v38` migration profile, [legacy binary Office and vector/diagram](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths) optional-peer viewer paths, [interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation), [scheduled deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile), and [windowed large-data defaults](roadmap/v39-major.md#5-large-data-rendering-defaults). |
+| **Minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
+| **[39.0.0](roadmap/v39-major.md)** | major | Public API consistency, large-data defaults, readers for old Office, Visio and metafile formats, and an experimental spreadsheet editor in `lyra-docs`; see [below](#planned-for-3900-next-major). |
+| **`lyra-docs` 1.0.0** | companion major | After `39.0.0`: the [DOCX qualification](roadmap/document-editing.md). |
 
 ### Open library work (prioritized)
-
-Work below is sequenced for the 38.x minors.
 
 1. **`@aceshooting/lyra-docs` → `1.0.0` qualification** ([document-editing.md](roadmap/document-editing.md)):
    complete the real-world DOCX corpus and Word/LibreOffice round-trip matrix, retained-memory
    verification across open/save/destroy cycles, IME/touch/screen-reader audit, native gesture
    policy alignment, page-setup API (size/margins/orientation + headers/footers), accepted/original/
-   markup tracked-changes views, and prose insert/replace steps in `applyEdits()`. Keep Phase 7
-   real-time collaboration and read-only viewer consolidation post-`1.0.0`.
+   markup tracked-changes views, and prose insert/replace steps in `applyEdits()`. It follows
+   `39.0.0`; real-time collaboration and read-only viewer consolidation come after `1.0.0`.
 2. **`@aceshooting/lyra-gen` adoption proof** ([generative-ui.md](roadmap/generative-ui.md)):
    run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
    Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
    A2UI v1.0 once upstream stabilizes.
-3. **[Georeferenced models](roadmap/geospatial-scenes.md#p1)** need an on-demand renderer
-   for `lr-map.scene`, a fallback when rendering is unavailable and real-GPU qualification.
+3. **[Georeferenced models](roadmap/geospatial-scenes.md#p1)** need `lr-map.scene` to draw
+   models on demand, a fallback when rendering is unavailable and real-GPU qualification.
 4. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
 
 #### Explicitly demand-gated / deferred items
 
-- **Full formula XLSX editor (`lyra-docs/xlsx`):** deferred until after `lyra-docs` DOCX reaches
-  `1.0.0` and explicit enterprise demand plus a permissively licensed formula engine are
-  validated (avoiding GPLv3 formula engines and style-stripping CE writers).
+- **Formula calculation in the spreadsheet editor:** not in its first version. It waits for a permissively
+  licensed formula engine (GPLv3 engines and writers that strip styles are excluded).
 - **Full PPTX slide editor:** out of scope absent a clean permissively licensed OOXML engine;
   revisit only as bounded template-placeholder patching if concrete consumer demand emerges.
 - **Demand-gated additions:** a restrained Fluent-informed look, `lyra-3d` 100k-node progressive
@@ -69,42 +67,28 @@ Work below is sequenced for the 38.x minors.
 
 ### Planned for 39.0.0 (next major)
 
-Detailed architecture, measured module baselines, migration profiles (`--origin=lyra-v38`), and
-release exit gates live in **[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)**:
+Scope, decisions, migration contract and release gates are in
+**[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)**:
 
-1. **[Base-layer, token-sheet, and runtime restructuring](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring):**
-   require explicit `theme-core.css` / `theme.css` or `adoptLyraDocumentTokens()` instead of
-   bundling `document-token-css.generated.ts` (~25 KiB raw) into every component, move preference
-   `@media` arms out of per-element shadow `HOST_TOKEN_CSS` (~15 KiB raw) into document-level
-   preference rules, and split `LyraElement` into a lean core + opt-in scope/observer controllers,
-   shipped with RFC 0007 and executable `--origin=lyra-v38` rules.
-2. **[Legacy binary Office and vector/diagram viewers](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths):**
-   optional-peer or host-converter adapter paths for `.doc`, `.ppt`, `.emf`, and `.vsdx` with
-   strict byte/entry ceilings and unconditional sanitization, adding zero bytes to the default
-   bundle.
-3. **[Interactive spreadsheet editing and conditional viewer consolidation](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation):**
-   finish `@aceshooting/lyra-docs` DOCX `1.0.0`, qualify a permissively licensed OOXML formula
-   engine for `<lr-xlsx-editor>` built on the virtualized 2D pool architecture, and consolidate
-   read-only viewers only if size, dependency, and feature-parity gates hold.
-4. **[Scheduled `39.0.0` deprecation removals](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile):**
-   starting from `0` open deprecations in `38.2.0`, enforce the RFC 0003 two-path lifecycle
-   (additive `38.x` deprecations removing in `40.0.0`; non-coexisting `39.0.0` changes under
-   `--origin=lyra-v38`), full codemod fixture rehearsals, atomic dead-code removal, and persisted
-   preference safety.
-
-5. **[Large-data rendering defaults](roadmap/v39-major.md#5-large-data-rendering-defaults):**
-   windowed rows by default for data-driven trees, row reuse in every table, progressive Markdown
-   while streaming, and leaner first-load, grid and chart entries, each offered as an opt-in minor
-   first where both behaviours can coexist.
+1. **[Compatible size reductions](roadmap/v39-major.md#1-base-layer-token-sheet-and-runtime-restructuring):**
+   components keep their built-in tokens, and no application has to load a stylesheet.
+2. **[Legacy Office, Visio and metafile viewers](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths):**
+   bounded readers in the browser that add nothing to the default bundle.
+3. **[Experimental spreadsheet editor](roadmap/v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation)**
+   in `@aceshooting/lyra-docs`: patches changed cells, without formula calculation.
+4. **[`lyra-v38` migration profile](roadmap/v39-major.md#4-scheduled-3900-deprecation-removals-and-lyra-v38-migration-profile)**
+   and the pre-release checklist.
+5. **[Large-data rendering defaults](roadmap/v39-major.md#5-large-data-rendering-defaults).**
+6. **[Public API consistency](roadmap/v39-major.md#6-public-api-consistency)** across all components.
 
 ### Independent companion programs
 
 | Program | Open plan |
 |---|---|
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
-| [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
-| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and [georeferenced models](roadmap/geospatial-scenes.md#p1). |
-| [Lyra Live](roadmap/lyra-live.md) | Chat layout, hosted-provider qualification and a Rust reference server; then opening saved dashboards, and freezing `lyra-live/1` toward 1.0.0. |
+| [lyra-docs](roadmap/document-editing.md) | The experimental spreadsheet editor, then the rest of phases 4 to 8 (pagination and Word fidelity API, prose edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
+| [lyra-map](roadmap/geospatial-scenes.md) | [Georeferenced models](roadmap/geospatial-scenes.md#p1). |
+| [Lyra Live](roadmap/lyra-live.md) | Hosted-provider qualification, opening saved dashboards, and freezing `lyra-live/1` toward 1.0.0. |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and

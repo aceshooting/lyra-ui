@@ -4,9 +4,7 @@ import {
   loadChartAndZoom,
   loadChartAndRegisterZoom,
   loadChartAndDataLabels,
-  loadChartJsWithZoom,
   loadChartJsWithZoomResult,
-  loadChartJsWithDataLabels,
   loadChartJsWithDataLabelsResult,
   loadDataLabelsPlugin,
   loadAnnotationPlugin,
@@ -369,7 +367,7 @@ describe('loadChartJsWithZoomResult (memoized page-wide zoom-plugin load)', () =
   it('serializes two concurrent callers behind the same in-flight promise, then exposes the matching tagged result', async () => {
     // No `await` between these two calls — this is the exact race the fix
     // closes: two callers (e.g. two `<lr-chart zoomable>` elements connecting
-    // close together) both hitting `loadChartJsWithZoom()` before either has
+    // close together) both hitting `loadChartJsWithZoomResult()` before either has
     // had a chance to observe a completed load.
     const p1 = loadChartJsWithZoomResult();
     const p2 = loadChartJsWithZoomResult();
@@ -417,7 +415,7 @@ describe('loadChartJsWithDataLabelsResult (memoized page-wide data-labels plugin
 
   it('resolves undefined and warns (naming the component + package) when the data-labels plugin fails to load — a partial install must not break charts', async () => {
     // Tested via the un-memoized `loadDataLabelsPlugin` so the rejected import
-    // actually runs (the memoized `loadChartJsWithDataLabels` would return a
+    // actually runs (the memoized `loadChartJsWithDataLabelsResult` would return a
     // cached success from the test above) — mirrors how the zoom failure path
     // is tested through `loadChartAndZoom` rather than the memoized wrapper.
     const warn = console.warn;
@@ -589,19 +587,4 @@ describe('annotation feature loading', () => {
     expect(first).to.equal(second);
     expect((await first).kind).to.equal('available');
   });
-});
-
-it('preserves the published chart feature adapters and shares each in-flight result', async () => {
-  const zoom = loadChartJsWithZoom();
-  expect(zoom).to.equal(loadChartJsWithZoom());
-  const labels = loadChartJsWithDataLabels();
-  expect(labels).to.equal(loadChartJsWithDataLabels());
-
-  const zoomResult = await loadChartJsWithZoomResult();
-  const labelsResult = await loadChartJsWithDataLabelsResult();
-  expect(zoomResult.kind).to.equal('available');
-  expect(labelsResult.kind).to.equal('available');
-  if (zoomResult.kind !== 'available' || labelsResult.kind !== 'available') return;
-  expect(await zoom).to.equal(zoomResult.mod);
-  expect(await labels).to.deep.equal({ mod: labelsResult.mod, plugin: labelsResult.plugin });
 });

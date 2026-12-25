@@ -197,12 +197,12 @@ it('keeps native per-point titles when ordered series replace category synchroni
 
 it('uses the same rendered logarithmic axis ticks for prepared full domains and legacy values', async () => {
   const values = [1,10,100,1000];
-  const legacy = await fixture<LyraLiteChart>(html`<lr-lite-chart scale="logarithmic" without-zero-baseline style="width:600px" .datasets=${[{ label: 'Values', data: values }]}></lr-lite-chart>`);
+  const legacy = await fixture<LyraLiteChart>(html`<lr-lite-chart scale-type="logarithmic" without-zero-baseline style="width:600px" .datasets=${[{ label: 'Values', data: values }]}></lr-lite-chart>`);
   const original = source();
   const prepared: LyraPreparedSeriesData = { ...original, series: [{ ...original.series[0]!, yDomain: { min: 1, max: 1000 },
     samples: values.map((y,i) => ({ x: i * 333, y, sourceIndex: i * 333, breakBefore: i === 0 })),
   }] };
-  const element = await fixture<PreparedLite>(html`<lr-lite-chart scale="logarithmic" without-zero-baseline style="width:600px" .preparedData=${prepared}></lr-lite-chart>`);
+  const element = await fixture<PreparedLite>(html`<lr-lite-chart scale-type="logarithmic" without-zero-baseline style="width:600px" .preparedData=${prepared}></lr-lite-chart>`);
   await waitUntil(() => legacy.shadowRoot!.querySelectorAll('[part="bar"]').length === 4 && element.shadowRoot!.querySelectorAll('[part="bar"]').length === 4);
   const ticks = (chart: LyraLiteChart) => [...chart.shadowRoot!.querySelectorAll('[part="axis-label"]')].map(label => label.textContent!.trim()).filter(Boolean);
   expect(ticks(element)).to.deep.equal(ticks(legacy));

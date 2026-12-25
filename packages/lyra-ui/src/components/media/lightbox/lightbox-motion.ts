@@ -1,4 +1,9 @@
-import { animateRegistered, type RegisteredAnimationSpec } from '../../../internal/registered-animation.js';
+import {
+  animateRegistered,
+  animateRegisteredTogether,
+  type RegisteredAnimationRequest,
+  type RegisteredAnimationSpec,
+} from '../../../internal/registered-animation.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { isElement } from '../../../internal/rendered-tree-traversal.js';
@@ -219,10 +224,10 @@ export class LightboxMotionController {
     const panel = this.host.renderRoot.querySelector<HTMLElement>('[part~="panel"]');
     const backdrop = this.host.renderRoot.querySelector<HTMLElement>('[part="backdrop"]');
     const direction = this.callbacks.getDirection();
-    return [
-      panel && animateRegistered(this.host, panel, showing ? 'lightbox.show' : 'lightbox.hide', direction, this.surfaceSpec(showing, true)),
-      backdrop && animateRegistered(this.host, backdrop, showing ? 'lightbox.overlay.show' : 'lightbox.overlay.hide', direction, this.surfaceSpec(showing, false)),
-    ].filter((animation): animation is Animation => animation !== undefined && animation !== null);
+    const requests: RegisteredAnimationRequest[] = [];
+    if (panel) requests.push({ target: panel, animationName: showing ? 'lightbox.show' : 'lightbox.hide', spec: this.surfaceSpec(showing, true) });
+    if (backdrop) requests.push({ target: backdrop, animationName: showing ? 'lightbox.overlay.show' : 'lightbox.overlay.hide', spec: this.surfaceSpec(showing, false) });
+    return animateRegisteredTogether(this.host, direction, requests);
   }
 
   private markMorphing(item: LyraLightboxItem | undefined, animations: readonly Animation[]): void {

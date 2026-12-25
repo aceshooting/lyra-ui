@@ -23,7 +23,7 @@ export function bindDashboardSelection<T>(options: DashboardSelectionBindingOpti
   // Only the bound table's and chart's own events select; a nested component's bubbling events do not.
   const table = (event: Event) => {
     if (event.target !== options.table || disposed) return;
-    const selected = (event as CustomEvent<{ readonly selectedRowKeys?: ReadonlySet<string> } | null>).detail?.selectedRowKeys;
+    const selected = (event as CustomEvent<{ readonly selectedRowKeys?: Iterable<string> } | null>).detail?.selectedRowKeys;
     if (selected === null || typeof selected !== 'object' || typeof (selected as Partial<Iterable<string>>)[Symbol.iterator] !== 'function') return;
     // Only a selection that changed shared state is reported to the host.
     if (options.shared.update(options.scope, 'table', { selection: [...selected] })) options.onSelection?.(options.shared.snapshot(options.scope));

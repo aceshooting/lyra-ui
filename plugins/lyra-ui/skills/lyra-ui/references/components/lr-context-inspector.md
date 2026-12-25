@@ -59,8 +59,8 @@ number; href?: string }`, the "full preview" signal), `lr-copy` (`detail: { ok: 
 embedded `lr-copy-button`), cancelable `lr-export-request` (`detail: { format: string }`, surfaced by
 the embedded `lr-export-button`; call `preventDefault()` to handle the request without its built-in
 download), `lr-export-complete` (`detail: { format: 'csv' | 'json' }`, after a non-cancelled export
-finishes), `lr-error` (the embedded clipboard write failed), `lr-copy-error` (`detail: { ok: false;
-text: string; reason: string; error: unknown }`, the detailed clipboard failure),
+finishes), `lr-copy-error` (`detail: { ok: false;
+text: string; reason: string; error: unknown }`, the embedded clipboard write failed),
 `lr-toolbar-actions-change` (no detail, surfaced unchanged when the embedded copy button's logical
 toolbar action changes availability or backing trigger),
 `lr-export-error` (`detail: { format: ExportFormat; error: unknown }`, the embedded export could not

@@ -16,6 +16,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { checkIcon, closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraAliasMapping, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -66,6 +67,8 @@ function isModEnter(event: KeyboardEvent): boolean {
     event.keyCode !== 229
   );
 }
+
+const invert: LyraAliasMapping = (value) => !value;
 
 /**
  * `<lr-comment-thread>` — a peer-free collaboration and review comment thread for pull requests,
@@ -188,6 +191,9 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['comments']);
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = { allowReply: ['withoutReply', invert, invert] };
+
   static override styles = [LyraElement.styles, styles];
 
   /** Flat list of comments to display as a cycle-safe reply hierarchy. */
@@ -216,7 +222,11 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     this.requestUpdate('resolved', old);
   }
 
-  /** Enables inline reply buttons and the comment composer. Defaults to `true`. */
+  /** Removes the inline reply buttons and the comment composer. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-reply' })
+  withoutReply = false;
+
+  /** Whether readers can reply. @deprecated Use `without-reply`, which has the opposite meaning. */
   @property({
     type: Boolean,
     reflect: true,
@@ -331,7 +341,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     }
     if (
       this.replyToCommentId !== null &&
-      (!this.allowReply || this.disabled || this.readonly || this.resolved || !byId.has(this.replyToCommentId))
+      (this.withoutReply || this.disabled || this.readonly || this.resolved || !byId.has(this.replyToCommentId))
     ) {
       this.replyToCommentId = null;
     }
@@ -622,7 +632,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   ): TemplateResult {
     const { comment, depth, flattened, parentAuthor } = entry;
     const isEditing = this.editingCommentId === comment.id;
-    const showReply = this.allowReply && !this.readonly;
+    const showReply = !this.withoutReply && !this.readonly;
     const showEdit = comment.editable && !this.readonly;
     const showDelete = comment.deletable && !this.readonly;
     const showActions = !isEditing && (showReply || showEdit || showDelete);
@@ -724,7 +734,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const hasHeaderActions = this.slots.has('header-actions');
     const showHeader = hasAnchor || hasHeaderActions || showResolveInHeader;
     const isCollapsed = this.resolved && this.resolvedCollapsed;
-    const showComposer = this.allowReply && !this.readonly;
+    const showComposer = !this.withoutReply && !this.readonly;
     const replyTarget = this.replyToCommentId ? byId.get(this.replyToCommentId) : undefined;
     const effectivePlaceholder =
       normalizeLabel(this.placeholder) ?? this.localize('commentThreadComposerPlaceholder');

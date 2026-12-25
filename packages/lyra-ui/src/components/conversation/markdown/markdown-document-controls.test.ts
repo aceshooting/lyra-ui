@@ -13,7 +13,7 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
     expect(el.shadowRoot!.querySelector('[part="content"]')!.getAttribute('data-dark-theme')).to.equal('true');
   });
 
-  it(`${name} exposes copy failure to a container in generic and detailed events`, async () => {
+  it(`${name} reports a copy failure to a container as lr-copy-error only`, async () => {
     const host = await fixture<HTMLElement>(`<div><${name} code-block-header without-syntax-highlighting></${name}></div>`);
     const el = host.firstElementChild as LyraMarkdown;
     el.content = '\x60\x60\x60\nsource\n\x60\x60\x60';
@@ -22,15 +22,12 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
     try {
       const delivered: string[] = [];
-      host.addEventListener('lr-error', (event) => {
-        expect((event as CustomEvent).detail).to.equal(null);
-        delivered.push(event.type);
-      });
+      host.addEventListener('lr-error', (event) => delivered.push(event.type));
       host.addEventListener('lr-copy-error', (event) => delivered.push(event.type));
       const done = oneEvent(host, 'lr-copy-error');
       el.shadowRoot!.querySelector('button')!.click();
       await done;
-      expect(delivered).to.deep.equal(['lr-error', 'lr-copy-error']);
+      expect(delivered).to.deep.equal(['lr-copy-error']);
     } finally {
       if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
       else Reflect.deleteProperty(navigator, 'clipboard');

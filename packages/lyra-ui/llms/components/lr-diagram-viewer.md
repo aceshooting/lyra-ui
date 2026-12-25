@@ -7,7 +7,7 @@
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `showToolbar` / `show-toolbar` since `unreleased`; use property `without-toolbar`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** `dompurify` — see `llms/peers.md`
 - **Themeable via** 13 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `source-toggle`: `--lr-diagram-viewer-toggle-active-bg`; `viewport`: `--lr-diagram-viewer-max-height`, `--lr-diagram-viewer-min-height`
@@ -29,7 +29,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `format: LyraDiagramFormat = 'auto'` (attribute `format`, reflected) — `'auto' | 'mermaid' | 'flowchart' | 'sequence'`. Unsupported attribute values normalize to `'auto'`.
 - `zoom: number = 1` (attribute `zoom`) — Current zoom multiplier, clamped to `0.25..4`. Blank attributes restore `1`.
 - `showSource: boolean = false` (attribute `show-source`, reflected) — Switches between the rendered SVG canvas and the raw monospace source view.
-- `showToolbar: boolean = true` (attribute `show-toolbar`, reflected) — Shows the zoom, source-toggle, and copy toolbar. Set `show-toolbar="false"` in markup to hide it.
+- `withoutToolbar: boolean = false` (attribute `without-toolbar`, reflected) — Hides the zoom, source-toggle, and copy toolbar. The inverse `showToolbar: boolean = true` (attribute `show-toolbar`) is deprecated; it shares the same state, so the last write wins.
 - `label?: string` (attribute `label`) — Accessible label for the diagram region. A host `aria-label` attribute takes precedence.
 
 **Methods:**
@@ -39,7 +39,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `zoomOut(): void` — Decreases `zoom` by `0.25` down to `0.25` and emits `lr-zoom-change`.
 - `resetZoom(): void` — Resets `zoom` to `1` (`100%`), returns the viewport scroll position to the origin (respecting reduced motion), and emits `lr-zoom-change`.
 - `toggleSource(): void` — Toggles `showSource`.
-- `copySource(): Promise<LyraClipboardWriteOutcome | undefined>` — Copies the active diagram source to the owner window's clipboard and reports the outcome via `lr-copy` / `lr-error` + `lr-copy-error`.
+- `copySource(): Promise<LyraClipboardWriteOutcome | undefined>` — Copies the active diagram source to the owner window's clipboard and reports the outcome via `lr-copy` / `lr-copy-error`.
 
 **Events:**
 
@@ -47,7 +47,6 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `lr-render-error` — `CustomEvent<{ readonly error: unknown }>`. Fired when parsing, rendering, or sanitization fails.
 - `lr-zoom-change` — `CustomEvent<{ readonly zoom: number }>`. Fired when zoom changes via controls, Ctrl/Meta+wheel, keyboard (`+`/`=`/`-`/`_`/`0`), or zoom methods.
 - `lr-copy` — `CustomEvent<LyraClipboardWriteSuccess>`. Fired when copying diagram source succeeds (`{ ok: true, text }`).
-- `lr-error` — `CustomEvent<null>`. Generic notification when copying diagram source fails.
 - `lr-copy-error` — `CustomEvent<LyraClipboardWriteFailure>`. Fired when copying diagram source fails (`{ ok: false, text, reason, error }`).
 
 **Slots:**
@@ -122,7 +121,6 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
   'lr-render-error': CustomEvent<{ readonly error: unknown }>;
   'lr-zoom-change': CustomEvent<{ readonly zoom: number }>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }`
 

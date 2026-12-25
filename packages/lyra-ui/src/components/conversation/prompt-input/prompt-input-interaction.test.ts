@@ -162,7 +162,7 @@ it('locks the built-in prompt controls while preserving attachment previews in r
     el.addEventListener(name, () => events.push(name));
   }
   for (const locked of [false, true]) {
-    el.readOnly = locked;
+    el.readonly = locked;
     await el.updateComplete;
     expect([model.readonly, voice.readonly, queue.readonly, source.readonly, trigger.disabled, chip.withoutRemoveButton])
       .to.deep.equal(Array(6).fill(locked));
@@ -186,7 +186,7 @@ it('keeps readonly queue pagination available and hides unavailable row and retr
   const retry = chip.shadowRoot!.querySelector('[part="retry-button"]')!;
   expect(getComputedStyle(actions()).display).not.to.equal('none');
   expect(getComputedStyle(retry).display).not.to.equal('none');
-  el.readOnly = true;
+  el.readonly = true;
   await el.updateComplete;
   expect(getComputedStyle(actions()).display).to.equal('none');
   expect(getComputedStyle(retry).display).to.equal('none');

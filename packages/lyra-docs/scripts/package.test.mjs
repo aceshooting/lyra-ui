@@ -26,6 +26,18 @@ test('root and session entries resolve without a DOM, engine, fetch or styleshee
   await assert.rejects(import('@aceshooting/lyra-docs/docx/engine-port'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 });
 
+test('the spreadsheet entry works without a DOM, an engine or a fetch', () => {
+  const source = `globalThis.window = undefined; globalThis.document = undefined; globalThis.HTMLElement = undefined;
+    globalThis.fetch = () => { throw new Error('Unexpected fetch'); };
+    const entry = await import('@aceshooting/lyra-docs/xlsx');
+    const expected = ['XLSX_LIMITS', 'XLSX_MEDIA_TYPES', 'XLSX_REMOTE_LIMITS', 'createXlsxSession', 'fetchXlsxBytes', 'inspectXlsxPackage', 'parseXlsxCellName', 'xlsxCellName', 'xlsxColumnName'];
+    if (JSON.stringify(Object.keys(entry).sort()) !== JSON.stringify(expected)) throw new Error('Unexpected runtime export');
+    const session = entry.createXlsxSession().value;
+    const opened = await session.open(new Uint8Array(4));
+    if (opened.ok || opened.code !== 'invalid-document') throw new Error('Expected a refusal');`;
+  execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
+});
+
 test('the root, session and editor-class entries never resolve the document engine', () => {
   // The engine is installed here, so only a resolution record can show an eager import.
   const directory = mkdtempSync(join(tmpdir(), 'lyra-docs-resolutions-'));
@@ -48,7 +60,8 @@ test('the root, session and editor-class entries never resolve the document engi
       globalThis.fetch = () => { throw new Error('Unexpected fetch'); };
       await import('@aceshooting/lyra-docs');
       await import('@aceshooting/lyra-docs/docx');
-      await import('@aceshooting/lyra-docs/docx/editor.class');`;
+      await import('@aceshooting/lyra-docs/docx/editor.class');
+      await import('@aceshooting/lyra-docs/xlsx/editor.class');`;
     execFileSync(process.execPath, ['--input-type=module', '-e', source], {
       env: { ...process.env, LYRA_DOCS_RESOLUTIONS: record },
       stdio: 'pipe',
@@ -67,14 +80,15 @@ test('the root, session and editor-class entries never resolve the document engi
   }
 });
 
-test('the class entry does not register the editor or its controls', () => {
+test('the class entries do not register an editor or its controls', () => {
   const source = `globalThis.customElements = {
     get: () => undefined,
     define: () => { throw new Error('Unexpected component registration'); }
   };
   globalThis.fetch = () => { throw new Error('Unexpected fetch'); };
   const { LyraDocxEditor } = await import('@aceshooting/lyra-docs/docx/editor.class');
-  if (typeof LyraDocxEditor !== 'function') throw new Error('Missing editor class');`;
+  const { LyraXlsxEditor } = await import('@aceshooting/lyra-docs/xlsx/editor.class');
+  if (typeof LyraDocxEditor !== 'function' || typeof LyraXlsxEditor !== 'function') throw new Error('Missing editor class');`;
   execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
 });
 
@@ -106,6 +120,19 @@ test('the registration entry defines the editor and every rendered Lyra control'
     const { LyraDocxEditor } = await import('@aceshooting/lyra-docs/docx/editor.class');
     if (definitions.get('lr-docx-editor') !== LyraDocxEditor)
       throw new Error('Editor registration does not use the public class');`;
+  execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
+});
+
+test('the spreadsheet entry defines its editor and every rendered control, and no document control', () => {
+  const controls = renderedControlTags(readFileSync(new URL('../src/xlsx/editor-tags.ts', import.meta.url), 'utf8')).map((name) => `lr-${name}`);
+  assert(controls.length > 0);
+  const source = `const definitions = new Map();
+    globalThis.customElements = { get: name => definitions.get(name), define: (name, ctor) => { definitions.set(name, ctor); } };
+    await import('@aceshooting/lyra-docs/xlsx/editor');
+    const { LyraXlsxEditor } = await import('@aceshooting/lyra-docs/xlsx/editor.class');
+    if (definitions.get('lr-xlsx-editor') !== LyraXlsxEditor) throw new Error('Editor registration does not use the public class');
+    const missing = ${JSON.stringify(controls)}.filter(name => !definitions.has(name));
+    if (missing.length || definitions.has('lr-docx-editor')) throw new Error('Wrong registrations: ' + missing.join(', '));`;
   execFileSync(process.execPath, ['--input-type=module', '-e', source], { stdio: 'pipe' });
 });
 

@@ -279,8 +279,8 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
       deepActiveElementIn(document) === el.shadowRoot!.querySelector('[part="composer-input"]'),
     ).to.equal(true);
 
-    // Deleting beside a non-interactive neighbor (allow-reply="false", no actions) falls back to the neighbor comment itself.
-    el.allowReply = false;
+    // Deleting beside a non-interactive neighbor (without-reply, no actions) falls back to the neighbor comment itself.
+    el.withoutReply = true;
     el.comments = [
       { id: 'del-me', author: 'Ada', body: 'Remove me', deletable: true },
       { id: 'plain-neighbor', author: 'Grace', body: 'No buttons here' },
@@ -390,18 +390,18 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     ).to.equal(true);
   });
 
-  it('enforces allow-reply="false", disabled, readonly, and clears stale edit/reply when comments change', async () => {
+  it('enforces without-reply, disabled, readonly, and clears stale edit/reply when comments change', async () => {
     const el = await fixture<LyraCommentThread>(html`
-      <lr-comment-thread allow-reply="false" allow-resolve .comments=${THREAD_COMMENTS}></lr-comment-thread>
+      <lr-comment-thread without-reply allow-resolve .comments=${THREAD_COMMENTS}></lr-comment-thread>
     `);
-    expect(el.allowReply).to.equal(false);
+    expect(el.withoutReply).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="composer"]') === null).to.equal(true);
     expect(el.shadowRoot!.querySelector('[data-action="reply"]') === null).to.equal(true);
 
-    // Removing allow-reply attribute restores default true.
-    el.removeAttribute('allow-reply');
+    // Removing the attribute restores the replies.
+    el.removeAttribute('without-reply');
     await el.updateComplete;
-    expect(el.allowReply).to.equal(true);
+    expect(el.withoutReply).to.equal(false);
     expect(Boolean(el.shadowRoot!.querySelector('[part="composer"]'))).to.equal(true);
 
     // Open edit and reply, then remove the target comment -> transient state clears cleanly.

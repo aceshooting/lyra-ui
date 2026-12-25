@@ -58,7 +58,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape
 - `lr-node-expand` carries `{ nodeId }` from a neighbor row.
 - `lr-chunk-open` carries `{ chunkId, sourceId, anchor? }` from the Retrieved chunks inspector or
   the Grounding panel's chunks.
-- `lr-tab-show` carries `{ tabId }`, where `tabId` is `relationships`, `chunks` or `provenance`.
+- `lr-tab-show` carries `{ name }`, where `name` is `relationships`, `chunks` or `provenance`. The
+  detail also has `tabId`, a deprecated second spelling of `name`.
 - `lr-tab-hide` carries `{ name }` for the outgoing tab, immediately before `lr-tab-show`.
 - `lr-entity-open` carries `{ entityId }` when a provenance chip opens.
 - `lr-drill` carries `{ communityId }` from a provenance community card.

@@ -1,4 +1,5 @@
 import { DATE_INPUT_DRAFT } from '../../../internal/date-time-value.js';
+import { placedAttribute } from '../../../internal/placed-attribute.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { calendarDayOf, zonedDateToInstant } from '../../../internal/zoned-calendar-day.js';
 import {
@@ -782,7 +783,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * Start the transition after placement, one render after unhiding, so opacity and transform
    * have a painted starting state.
    */
-  @state() private popupPositioned = false;
+  @placedAttribute('[part="popup"]', 'data-positioned') private popupPositioned = false;
   private interactionListeners = new Map<string, EventListener>();
   private daySlotObserver?: MutationObserver;
   private disabledDateKeysCache?: [unknown, ReadonlySet<string>];

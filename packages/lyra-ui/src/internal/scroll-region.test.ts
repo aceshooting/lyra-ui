@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../test/layout-pass.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import {
   ScrollRegionController,
@@ -11,6 +12,7 @@ describe('scroll region', () => {
     const body = await fixture<HTMLElement>(html`
       <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
     const dispose = makeScrollRegionFocusable(body, '  Result  ');
+    await layoutPassDone();
     expect(body.getAttribute('tabindex')).to.equal('0');
     expect(body.getAttribute('role')).to.equal('region');
     expect(body.getAttribute('aria-label')).to.equal('Result');
@@ -26,6 +28,7 @@ describe('scroll region', () => {
       <div><div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div><button>after</button></div>`);
     const body = wrapper.firstElementChild as HTMLElement;
     const dispose = makeScrollRegionFocusable(body, 'Result');
+    await layoutPassDone();
     body.focus();
     body.style.blockSize = '400px';
     await waitUntil(() => body.getAttribute('tabindex') === '-1', 'focused body keeps a programmatic stop');
@@ -38,11 +41,13 @@ describe('scroll region', () => {
   it('adds no tab stop to a non-overflowing body, omits a blank name and cleans up', async () => {
     const short = await fixture<HTMLElement>(html`<div style="overflow:auto"><p>short</p></div>`);
     const stop = makeScrollRegionFocusable(short, 'Name');
+    await layoutPassDone();
     expect(short.hasAttribute('tabindex')).to.equal(false);
     stop();
     const tall = await fixture<HTMLElement>(html`
       <div style="block-size:40px;overflow:auto" tabindex="-1"><div style="block-size:200px"></div></div>`);
     const dispose = makeScrollRegionFocusable(tall, '   ');
+    await layoutPassDone();
     expect(tall.getAttribute('tabindex')).to.equal('-1');
     expect(tall.hasAttribute('aria-label')).to.equal(false);
     dispose();
@@ -53,6 +58,7 @@ describe('scroll region', () => {
       const clipped = await fixture<HTMLElement>(html`
         <div style="block-size:40px;overflow:${overflow}"><div style="block-size:200px"></div></div>`);
       const dispose = makeScrollRegionFocusable(clipped, 'Clipped');
+      await layoutPassDone();
       expect(clipped.hasAttribute('tabindex'), `overflow:${overflow} must not become tabbable`).to.equal(false);
       expect(clipped.hasAttribute('role'), `overflow:${overflow} must not gain region role`).to.equal(false);
       dispose();
@@ -64,6 +70,7 @@ describe('scroll region', () => {
         <div style="inline-size:100px;block-size:200px"></div>
       </div>`);
     const stopMismatch = makeScrollRegionFocusable(mismatchedAxis, 'Mismatch');
+    await layoutPassDone();
     expect(mismatchedAxis.hasAttribute('tabindex')).to.equal(false);
     stopMismatch();
 
@@ -73,6 +80,7 @@ describe('scroll region', () => {
         <div style="inline-size:300px;block-size:20px"></div>
       </div>`);
     const stopHorizontal = makeScrollRegionFocusable(horizontalScroll, 'Wide');
+    await layoutPassDone();
     expect(horizontalScroll.getAttribute('tabindex')).to.equal('0');
     expect(horizontalScroll.getAttribute('role')).to.equal('region');
     stopHorizontal();
@@ -87,6 +95,7 @@ describe('scroll region', () => {
     };
     try {
       const stopFit = makeScrollRegionFocusable(fitting, 'Fits');
+      await layoutPassDone();
       expect(fitting.hasAttribute('tabindex')).to.equal(false);
       expect(styleReads).to.equal(0);
       stopFit();
@@ -129,6 +138,7 @@ describe('scroll region slotted content', () => {
     root.innerHTML = '<aside style="display:block;block-size:40px;overflow:auto"><slot></slot></aside>';
     const aside = root.querySelector('aside')!;
     const dispose = makeScrollRegionFocusable(aside, 'Pane', { role: false });
+    await layoutPassDone();
     expect(aside.hasAttribute('tabindex')).to.equal(false);
     host.querySelector('p')!.style.blockSize = '200px';
     await waitUntil(() => aside.getAttribute('tabindex') === '0', 'slotted growth is observed');
@@ -163,6 +173,7 @@ describe('scroll region ownership and scrollport', () => {
     const body = await fixture<HTMLElement>(html`
       <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
     const dispose = makeScrollRegionFocusable(body, 'Result');
+    await layoutPassDone();
     body.setAttribute('aria-label', 'Author label');
     dispose();
     expect([body.getAttribute('aria-label'), body.hasAttribute('tabindex')]).to.deep.equal(['Author label', false]);
@@ -212,12 +223,15 @@ describe('scroll region ownership and scrollport', () => {
     let dispose: ReturnType<typeof makeScrollRegionFocusable> | undefined;
     try {
       dispose = makeScrollRegionFocusable(body, 'Result');
+      await layoutPassDone();
       expect(styleReads).to.equal(1);
       const initialObserves = observeCalls;
 
       // Repeated refreshes without style or child-list changes skip getComputedStyle and observe().
       dispose.refresh();
+      await layoutPassDone();
       dispose.refresh();
+      await layoutPassDone();
       expect(styleReads, 'unchanged overflow style reuses cached result').to.equal(1);
       expect(observeCalls, 'unchanged children are not re-observed').to.equal(initialObserves);
 
@@ -227,6 +241,7 @@ describe('scroll region ownership and scrollport', () => {
       body.append(extra);
       body.style.overflow = 'hidden';
       dispose.refresh();
+      await layoutPassDone();
       expect(observeCalls).to.equal(initialObserves + 1);
       expect(styleReads).to.equal(2);
       expect(body.hasAttribute('tabindex')).to.equal(false);
@@ -262,6 +277,7 @@ describe('scroll region ownership and scrollport', () => {
     const controller = new ScrollRegionController(host, () => [{ el: body, name: regionName, role: includeRole }]);
     try {
       for (const c of controllers) c.hostUpdated?.();
+      await layoutPassDone();
       expect(createdObservers).to.equal(1);
       expect(body.getAttribute('tabindex')).to.equal('0');
       expect(body.getAttribute('role')).to.equal('region');
@@ -271,6 +287,7 @@ describe('scroll region ownership and scrollport', () => {
       regionName = 'Renamed';
       includeRole = false;
       for (const c of controllers) c.hostUpdated?.();
+      await layoutPassDone();
       expect(createdObservers).to.equal(1);
       expect(body.getAttribute('aria-label')).to.equal('Renamed');
       expect(body.hasAttribute('role')).to.equal(false);
@@ -279,6 +296,7 @@ describe('scroll region ownership and scrollport', () => {
       regionName = '';
       includeRole = true;
       for (const c of controllers) c.hostUpdated?.();
+      await layoutPassDone();
       expect(body.hasAttribute('aria-label')).to.equal(false);
       expect(body.getAttribute('role')).to.equal('region');
       expect(controller.elements().length).to.equal(1);
@@ -312,6 +330,7 @@ describe('scroll region ownership and scrollport', () => {
     const controller = new ScrollRegionController(host, () => (includeBody ? [{ el: body, name: label }] : []));
     try {
       for (const c of controllers) c.hostConnected?.();
+      await layoutPassDone();
       expect(body.getAttribute('aria-label')).to.equal('Shadow body');
 
       hostEl.setAttribute('data-variant', 'compact');
@@ -320,21 +339,26 @@ describe('scroll region ownership and scrollport', () => {
       body.replaceChildren(childB);
       label = 'Updated via sync';
       controller.sync();
+      await layoutPassDone();
       expect(body.getAttribute('aria-label')).to.equal('Updated via sync');
 
       includeBody = false;
       controller.sync();
+      await layoutPassDone();
       expect(body.hasAttribute('tabindex')).to.equal(false);
 
       includeBody = true;
       for (const c of controllers) c.hostUpdated?.();
+      await layoutPassDone();
       expect(body.getAttribute('tabindex')).to.equal('0');
 
       // Detached hostUpdated() and sync() release regions instead of observing detached DOM.
       hostEl.remove();
       for (const c of controllers) c.hostUpdated?.();
+      await layoutPassDone();
       expect(body.hasAttribute('tabindex')).to.equal(false);
       controller.sync();
+      await layoutPassDone();
       expect(controller.elements().length).to.equal(0);
     } finally {
       for (const c of controllers) c.hostDisconnected?.();

@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `40.0.0` — Every component with a copy control uses the same name to remove it.
 - **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 21 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-code-block-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `code`: `--lr-code-block-font`; `header`: `--lr-code-block-language-bg`; `language`: `--lr-code-block-language-bg`, `--lr-code-block-language-color`; `pre`: `--lr-code-block-font`, `--lr-code-block-tab-size`
@@ -70,10 +70,10 @@ through an activatable gutter reuses the source lines and updates the previous a
   dedented, and edits are followed. `withoutDedent: boolean = false` (attribute `without-dedent`,
   reflected) keeps it as written except the newline right after the opening tag. A non-empty `code`
   wins and is never dedented.
-- Aliases: `label` (accessible name; host `aria-label` wins) and `without-copy`
-  (= `without-copy-button`; `withoutCopy: boolean = false`, reflected whichever spelling set it).
-- `withoutCopyButton: boolean = false` (attribute `without-copy-button`, reflected) — hides the
-  copy-to-clipboard button, which is shown by default.
+- Alias: `label` (accessible name; host `aria-label` wins).
+- `withoutCopy: boolean = false` (attribute `without-copy`, reflected) — hides the
+  copy-to-clipboard button, which is shown by default. `withoutCopyButton` / `without-copy-button` is
+  its deprecated alias.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set, the
   code scrolls internally past this height instead of growing the page
 - `lineNumbers: boolean = false` (attribute `line-numbers`, reflected) — displays one-based line
@@ -320,8 +320,8 @@ one deliberate exception to every other color being a `--lr-*` token.
 - The default JavaScript highlighting engine needs no extra Content-Security-Policy source. The opt-in
   `createShikiOnigurumaEngine()` fetches `onig.wasm` from the package's own location (add that
   origin to `connect-src`) and compiles it, which needs `'wasm-unsafe-eval'` in `script-src`.
-- The copy button is on by default; hide it with the `without-copy-button` presence attribute
-  (`?without-copy-button=${hidden}` works in a Lit template).
+- The copy button is on by default; hide it with the `without-copy` presence attribute
+  (`?without-copy=${hidden}` works in a Lit template).
 - if `code` or `language` changes while highlighting is loading, only the result matching the
   current values is rendered.
 - a malformed `code`/`language` combination that makes shiki's `codeToHtml()` throw falls back to

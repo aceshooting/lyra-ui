@@ -1,6 +1,7 @@
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
+import { approvalRequestsAreForwarded } from '../../../internal/approval-request-scope.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -79,7 +80,7 @@ export interface ToolTimelineEntry extends ToolInvocation {
 }
 
 /**
- * `detail` for `lr-tool-approval-decide-request` -- extends the shared `ToolApprovalEventDetail`
+ * `detail` for `lr-approval-decision-request` -- extends the shared `ToolApprovalEventDetail`
  * (`src/ai/types.ts`) with the (possibly host-edited) `args` the approval dialog produced,
  * present only when `approved` is `true`. A listener that only cares about the shared
  * `{ invocationId, approved }` shape can ignore `args` entirely; one driving actual tool
@@ -102,11 +103,11 @@ export interface ToolTimelineRenderErrorDetail extends ToolTimelineActivateDetai
   error: unknown;
 }
 
-/** Which approval action is waiting for a host that vetoed `lr-tool-approval-decide-request` to settle it. */
+/** Which approval action is waiting for a host that vetoed `lr-approval-decision-request` to settle it. */
 export type ToolTimelineApprovalPending = ApprovalAction | null;
 
 export interface LyraToolTimelineEventMap {
-  'lr-tool-approval-decide-request': CustomEvent<ToolTimelineApprovalDetail>;
+  'lr-approval-decision-request': CustomEvent<ToolTimelineApprovalDetail>;
   'lr-tool-approval-open': CustomEvent<ToolTimelineActivateDetail>;
   'lr-tool-approval-close': CustomEvent<ToolTimelineActivateDetail & {reason: string}>;
   'lr-tool-activate': CustomEvent<ToolTimelineActivateDetail>;
@@ -270,11 +271,11 @@ function entryCorrelation(entry: CanonicalToolTimelineEntry): ToolTimelineActiva
  *
  * Approval: activating the chip (`lr-tool-call-chip-select`) of an entry with `needsApproval` and
  * an undecided `approved` opens the shared dialog for that entry; approving or denying emits this
- * component's own `lr-tool-approval-decide-request` and closes the dialog. This component never mutates
+ * component's own `lr-approval-decision-request` and closes the dialog. This component never mutates
  * `entries` itself — a host applies the decision (and any resulting status change) and assigns a
  * new `entries` array; if the entry currently under review disappears or no longer qualifies as pending
  * (its `approved` was resolved some other way) by the time `entries` changes, the dialog closes on
- * its own rather than staying open over stale data. If a host cancels `lr-tool-approval-decide-request` to
+ * its own rather than staying open over stale data. If a host cancels `lr-approval-decision-request` to
  * persist it asynchronously, `pendingApproval` identifies the held action. After success, update
  * the controlled entries and call `finalizePendingApproval()`; after failure, call
  * `revertPendingApproval()` to restore the same open dialog and its draft for retry. A host that
@@ -292,7 +293,7 @@ function entryCorrelation(entry: CanonicalToolTimelineEntry): ToolTimelineActiva
  * array does not update the view.
  *
  * @customElement lr-tool-timeline
- * @event lr-tool-approval-decide-request - A pending entry's approval dialog was resolved.
+ * @event lr-approval-decision-request - A pending entry's approval dialog was resolved.
  *   `detail: { invocationId, sourceKey?, approved, args?, waitUntil? }` — `args` (the dialog's current, possibly
  *   host-edited arguments) is present only when `approved` is `true`. Cancelable; preventing it
  *   preserves the pending dialog and its current argument edits, sets `pendingApproval`, and
@@ -386,8 +387,15 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  private emitToolApprovalDecideRequest(detail: LyraToolTimelineEventMap['lr-tool-approval-decide-request']['detail']): CustomEvent {
-    const request = this.emit('lr-tool-approval-decide-request', Object.freeze(detail), { cancelable: true });
+  private emitApprovalDecisionRequest(detail: LyraToolTimelineEventMap['lr-approval-decision-request']['detail']): CustomEvent {
+    if (approvalRequestsAreForwarded(this)) {
+      const inner = new CustomEvent('lr-approval-decision-request', {
+        bubbles: true, cancelable: true, detail: Object.freeze(detail),
+      });
+      this.dispatchEvent(inner);
+      return inner;
+    }
+    const request = this.emit('lr-approval-decision-request', Object.freeze(detail), { cancelable: true });
     return request;
   }
   protected static override collectionSupport = collectionSupport;
@@ -494,7 +502,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.announcements.adopted();
   }
 
-  /** The approval/denial action held after a listener vetoes `lr-tool-approval-decide-request`, or `null`
+  /** The approval/denial action held after a listener vetoes `lr-approval-decision-request`, or `null`
    *  otherwise. Read-only: call `finalizePendingApproval()` after persisting the controlled entry,
    *  or `revertPendingApproval()` to release the same dialog and draft for another attempt. */
   get pendingApproval(): ToolTimelineApprovalPending {
@@ -663,7 +671,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   }
 
   /** Re-derives, directly from the live `entries` prop, whether the entry identified by `key` still
-   *  needs a decision. Used right after dispatching `lr-tool-approval-decide-request`, whose listener runs
+   *  needs a decision. Used right after dispatching `lr-approval-decision-request`, whose listener runs
    *  synchronously inside `emit()` -- a host resolving the decision by reassigning `entries` (rather
    *  than calling `finalizePendingApproval()`/`revertPendingApproval()`) has already done so by the
    *  time control returns, and `this.projectedEntriesCache` is not rebuilt until the next `willUpdate`
@@ -699,7 +707,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.decisionDispatching = true;
     try {
       const approved = event.type === 'lr-approve-request';
-      const wrapper = this.emitToolApprovalDecideRequest({
+      const wrapper = this.emitApprovalDecisionRequest({
         ...entryCorrelation(entry), approved, ...(approved ? {args: event.detail.args} : {}),
         ...(event.detail?.waitUntil ? {waitUntil: event.detail.waitUntil} : {}),
       });
@@ -917,7 +925,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         @blur=${this.stopOwnedEvent}
         @lr-approve-request=${this.onDialogDecision}
         @lr-deny-request=${this.onDialogDecision}
-        @lr-request-close=${this.stopOwnedEvent}
+        @lr-close-request=${this.stopOwnedEvent}
         @lr-close=${this.onDialogClose}
         @lr-decision-settled=${this.stopOwnedEvent}
       ></lr-tool-approval-dialog>

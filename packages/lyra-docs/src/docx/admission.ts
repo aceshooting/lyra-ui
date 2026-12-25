@@ -1,10 +1,11 @@
 import { Inflate } from 'fflate';
 import { SaxesParser } from 'saxes';
 import { DOCX_ZIP_LIMITS, DocxZipAdmissionError, inspectDocxZip, validDocxZipName, type DocxZipEntry } from '@aceshooting/lyra-ui/utils/docx-zip-admission.js';
-import { CRC32_TABLE, inspectDocxImage, isDocxMetafileSignature, isDocxRasterSignature } from './image-bytes.js';
+import { CRC32_TABLE } from '../shared/crc32.js';
+import { inspectDocxImage, isDocxMetafileSignature, isDocxRasterSignature } from './image-bytes.js';
 import { isSafeDocxHyperlink } from './hyperlink-policy.js';
-import { isUint8Array } from './realm-brands.js';
-import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from './ooxml.js';
+import { isUint8Array } from '../shared/realm-brands.js';
+import { CONTENT_TYPE_NS as TYPE_NS, OFFICE_REL_NS, PACKAGE_REL_NS as REL_NS, resolveOoxmlSegments, WORD_NS } from '../shared/ooxml.js';
 import { extractSvgStyleFragmentIds, recordSvgElement, withinSvgReferenceLimits, type SvgNodeRecord } from './svg-reference-limits.js';
 import type { DocxRefusalCode, DocxResult } from './types.js';
 

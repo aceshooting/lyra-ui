@@ -406,7 +406,14 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   @state() private draft = '';
   @state() private popupOpen = false;
-  @state() private popupPositioned = false;
+  private _popupPositioned = false;
+  /** Applied to the popup directly: placing it needs no render of the host. */
+  private get popupPositioned(): boolean { return this._popupPositioned; }
+  private set popupPositioned(next: boolean) {
+    if (this._popupPositioned === next) return;
+    this._popupPositioned = next;
+    this.listboxEl?.toggleAttribute('data-positioned', next && this.popupOpen);
+  }
   @state() private activeIndex = -1;
 
   @query('#search-query-input') private inputEl?: HTMLInputElement;

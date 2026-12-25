@@ -222,6 +222,7 @@ it("filters by search text (name/owner/tag substring) and emits lr-filter-change
   );
   const event = await listener;
   expect((event as CustomEvent).detail).to.deep.equal({
+    query: "priya",
     searchTerm: "priya",
     tags: [],
     matchCount: 1,

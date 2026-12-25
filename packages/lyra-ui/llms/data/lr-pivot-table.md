@@ -44,7 +44,7 @@ line-ending options.
 **Events:** `lr-pivot-config-request` (cancelable, `{ rows, columns, measures, field }`) and
 `lr-pivot-config-change`; `lr-pivot-sort-request` (cancelable, `{ sort }`) and `lr-pivot-sort-change`;
 `lr-pivot-toggle-request` (cancelable, `{ key, path, expanded }`) and `lr-pivot-toggle`; `lr-copy`
-(`{ ok: true, text }`), or `lr-error` then `lr-copy-error` (`{ ok: false, text, reason, error }`).
+(`{ ok: true, text }`), or `lr-copy-error` (`{ ok: false, text, reason, error }`).
 
 **CSS parts:** `base`, `builder`, `zone`, `zone-drop-target`, `zone-label`, `zone-list`,
 `zone-empty`, `chip`, `chip-dragging`, `chip-label`, `aggregations`, `aggregation-field`,

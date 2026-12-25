@@ -328,7 +328,7 @@ export const VetoedToggle: Story = {
     docs: {
       description: {
         story:
-          '`lr-checkbox-toggle-request` is cancelable and fires *before* `checked` moves, carrying the state the control would take. Calling `preventDefault()` leaves the box exactly as it was — it never flips and snaps back — and no `input`/`change`/`lr-change` follows. This checkbox refuses to be unchecked.',
+          '`lr-change-request` is cancelable and fires *before* `checked` moves, carrying the state the control would take. Calling `preventDefault()` leaves the box exactly as it was — it never flips and snaps back — and no `input`/`change`/`lr-change` follows. This checkbox refuses to be unchecked.',
       },
     },
   },
@@ -336,7 +336,7 @@ export const VetoedToggle: Story = {
     <lr-checkbox
       checked
       hint="Try unchecking it — the request is refused, so nothing moves."
-      @lr-checkbox-toggle-request=${(event: CustomEvent<{ checked: boolean }>) => {
+      @lr-change-request=${(event: CustomEvent<{ checked: boolean }>) => {
         if (!event.detail.checked) event.preventDefault();
       }}
       >Accept the terms</lr-checkbox

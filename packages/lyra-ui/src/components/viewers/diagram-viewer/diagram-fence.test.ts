@@ -22,7 +22,7 @@ describe('createDiagramFenceRenderer', () => {
     await waitUntil(() => viewers(el)[0]?.getSanitizedSvg());
     const [viewer] = viewers(el);
     expect(viewer!.code).to.equal('flowchart TD\n  A[Start] --> B(End)');
-    expect([viewer!.label, viewer!.showToolbar]).to.deep.equal(['Flow', false]);
+    expect([viewer!.label, viewer!.withoutToolbar]).to.deep.equal(['Flow', true]);
     expect(leaked).to.deep.equal([]);
     await expect(el).to.be.accessible();
   });

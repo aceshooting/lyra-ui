@@ -122,8 +122,17 @@ export interface LyraThreadListEventMap {
   }>;
   'lr-thread-delete': CustomEvent<{ conversationId: string }>;
   'lr-thread-rename': CustomEvent<{ conversationId: string; label: string }>;
-  'lr-filter-change': CustomEvent<{ text: string; matchCount: number }>;
-  'lr-query-change': CustomEvent<{ text: string }>;
+  'lr-filter-change': CustomEvent<{
+    query: string;
+    /** @deprecated Read `query`, which has the same value. */
+    text: string;
+    matchCount: number;
+  }>;
+  'lr-query-change': CustomEvent<{
+    query: string;
+    /** @deprecated Read `query`, which has the same value. */
+    text: string;
+  }>;
   'lr-group-toggle-request': CustomEvent<ThreadGroupToggleDetail>;
   'lr-group-toggle': CustomEvent<ThreadGroupToggleDetail>;
   /** The built-in `[part='retry-button']` was activated, only rendered while `error` is set or a `dataSource` page fails.
@@ -206,8 +215,10 @@ export interface LyraThreadListEventMap {
  * @event lr-thread-delete - `detail: { conversationId }` -- no built-in confirmation.
  * @event lr-thread-rename - `detail: { conversationId, label }`, re-emitted from the row's
  *   correlated `lr-rename` request (data mode only).
- * @event lr-filter-change - `detail: { text, matchCount }` -- data-mode query plus owned results.
- * @event lr-query-change - `detail: { text }` -- slotted-mode query request; the host owns results.
+ * @event lr-filter-change - `detail: { query, matchCount }` -- data-mode query plus owned results. The
+ *   deprecated `text` repeats `query`.
+ * @event lr-query-change - `detail: { query }` -- slotted-mode query request; the host owns results. The
+ *   deprecated `text` repeats `query`.
  * @event lr-group-toggle-request - `detail: { groupId, expanded }` is a cancelable proposal before a
  *   custom/date group's collapse state changes. Calling `preventDefault()` skips the built-in
  *   `collapsedGroupIds` write below and suppresses the following `lr-group-toggle`, leaving the
@@ -953,7 +964,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       const epoch = this.sourceEpoch;
       const state = this.sourcePages.state;
       const owner = this.ownerDocument;
-      this.emit('lr-filter-change', { text: intent.text, matchCount: result.total });
+      this.emit('lr-filter-change', { query: intent.text, text: intent.text, matchCount: result.total });
       if (
         !this.isConnected ||
         this.ownerDocument !== owner ||
@@ -1156,11 +1167,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       return;
     }
     if (!this.dataMode) {
-      this.emit('lr-query-change', { text });
+      this.emit('lr-query-change', { query: text, text });
       return;
     }
     const count = this.model().visible.length;
-    this.emit('lr-filter-change', { text, matchCount: count });
+    this.emit('lr-filter-change', { query: text, text, matchCount: count });
     if (this.isConnected && this.dataMode && !this.sourceMode) {
       this.announceMatchCount(this.model().visible.length);
     }

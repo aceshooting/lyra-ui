@@ -3,6 +3,7 @@ import { dashboardCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenStateChange } from '../../src/gen-view.class.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
+import { captureDeprecationWarnings } from '../../../lyra-ui/test/expected-deprecations.js';
 
 void LyraGenViewElement;
 interface Updating extends HTMLElement { readonly updateComplete: Promise<boolean> }
@@ -29,10 +30,34 @@ describe('generated selection bindings', () => {
   it('writes a bar-list pick to owned state that another node shows by', async () => {
     const element = await mounted({ id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, items: [{ key: 'eu', label: 'Europe', value: 3 }, { key: 'us', label: 'Americas', value: 2 }] }, bindings: { selected: '/picked' } });
     expect(node(element, 'echo').hidden).to.equal(true);
-    const bars = node<Updating & { selected: string }>(element, 'bars');
-    bars.selected = 'eu';
+    const bars = node<Updating & { selectedKey: string }>(element, 'bars');
+    bars.selectedKey = 'eu';
     expect(await picked(element, () => fire(bars, 'lr-selection-change', { selected: 'eu' }))).to.equal('eu');
     expect(node(element, 'echo').hidden).to.equal(false);
+  });
+
+  it('drives renamed element properties by their current names, without deprecation warnings', async () => {
+    const renamed = [['lr-bar-list', 'selected'], ['lr-chat-composer', 'readOnly'], ['lr-chat-composer', 'maxLength']] as const;
+    const warnings = await captureDeprecationWarnings(renamed.map(([tag, name]) => ({ tag, kind: 'property', name })), async () => {
+      const picker: LyraGenNode = { id: 'bars', type: 'bar-list', props: { label: 'Regions', selectable: true, selected: 'us', items: [{ key: 'eu', label: 'Europe', value: 3 }, { key: 'us', label: 'Americas', value: 2 }] }, bindings: { selected: '/picked' } };
+      const composer = (props: Record<string, JsonValue>): LyraGenNode => ({ id: 'ask', type: 'chat-composer', props: { accessibleLabel: 'Ask', ...props } });
+      const shown = (props: Record<string, JsonValue>): LyraGenNode => ({ id: 'root', type: 'stack', children: [picker, echo, composer(props)] });
+      const element = await mounted({ id: 'inner', type: 'stack', children: [picker, composer({ readOnly: true, maxLength: 80 })] });
+      const bars = node<Updating & { selectedKey: string }>(element, 'bars');
+      const ask = node<Updating & { readonly: boolean; maxlength?: number }>(element, 'ask');
+      expect(bars.selectedKey).to.equal('us');
+      expect(ask.readonly).to.equal(true);
+      expect(ask.maxlength).to.equal(80);
+      await bars.updateComplete;
+      expect(await picked(element, () => bars.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!.click())).to.equal('eu');
+      expect(bars.selectedKey).to.equal('eu');
+      element.document = { ...view(shown({})), revision: 1 };
+      await element.whenSettled();
+      const later = node<Updating & { readonly: boolean; maxlength?: number }>(element, 'ask');
+      expect(later.readonly, 'a dropped property returns to its default').to.equal(false);
+      expect(later.maxlength).to.equal(undefined);
+    });
+    expect(warnings.map(({ message }) => message)).to.deep.equal([]);
   });
 
   it('turns a controlled heatmap cell activation into its selected cell, toggling it off again', async () => {

@@ -37,11 +37,17 @@ export type DocumentLibrarySource = LyraPageSource<LibraryDocument, DocumentLibr
 /** Unknown-total document batches; the provider owns the complete query. */
 export type DocumentLibraryCursorSource = LyraCursorSource<LibraryDocument, DocumentLibrarySourceQuery>;
 export interface DocumentLibraryQueryChangeDetail {
+  /** The search text. */
+  readonly query: string;
+  /** @deprecated Use `query`. */
   readonly searchTerm: string;
   readonly tags: readonly string[];
 }
 
 export interface DocumentLibraryFilterChangeDetail {
+  /** The search text. */
+  readonly query: string;
+  /** @deprecated Use `query`. */
   readonly searchTerm: string;
   readonly tags: readonly string[];
   readonly matchCount: number;

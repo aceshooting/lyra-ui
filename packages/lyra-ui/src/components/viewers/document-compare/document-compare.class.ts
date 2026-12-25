@@ -62,8 +62,6 @@ export interface LyraDocumentCompareEventMap
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   /** Bubbles unchanged from the internal `<lr-diff-view>` after the clipboard write fulfills. */
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  /** Bubbles unchanged from the internal `<lr-diff-view>` when clipboard writing fails. */
-  'lr-error': CustomEvent<null>;
   /** Detailed clipboard failure bubbled unchanged from the internal `<lr-diff-view>`. */
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   /** Bubbles unchanged from whichever pane's `<lr-document-preview>` it originated in, while `view="side-by-side"`. `detail: { highlightId }`. Activating a highlight that shares its `id` with a highlight on the *other* version also scrolls that pane to the matching highlight -- see the class doc's "Synchronized anchors" section. */
@@ -243,7 +241,6 @@ function versionSourceIdentity(version: DocumentCompareVersion | undefined): str
  *
  * @customElement lr-document-compare
  * @event lr-copy - See `LyraDocumentCompareEventMap`.
- * @event lr-error - See `LyraDocumentCompareEventMap`.
  * @event lr-copy-error - See `LyraDocumentCompareEventMap`.
  * @event lr-highlight-activate - See `LyraDocumentCompareEventMap`.
  * @event lr-download - See `LyraDocumentCompareEventMap`.

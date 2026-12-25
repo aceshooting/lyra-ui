@@ -1603,10 +1603,10 @@ it('keeps refreshing rows painted and inert while exposing grid busy state', asy
   expect(parseFloat(getComputedStyle(grid.querySelector('tbody')!).opacity)).to.be.lessThan(1);
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('filter');
   row.click();
-  expect(el.selectedRowKeys.size).to.equal(0);
+  expect(el.selectedRowKeys.length).to.equal(0);
   el.loading = false;
   await el.updateComplete;
   expect(grid.querySelector('tbody')!.inert).to.equal(false);
   row.click();
-  expect(el.selectedRowKeys.has('a')).to.equal(true);
+  expect(el.selectedRowKeys.includes('a')).to.equal(true);
 });

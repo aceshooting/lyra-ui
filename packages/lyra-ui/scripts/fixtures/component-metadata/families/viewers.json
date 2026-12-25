@@ -37,5 +37,20 @@
       "lr-geojson-viewer"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-diagram-viewer",
+      "kind": "property",
+      "name": "showToolbar",
+      "attribute": "show-toolbar",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutToolbar",
+        "usage": "without-toolbar"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    }
+  ]
 }

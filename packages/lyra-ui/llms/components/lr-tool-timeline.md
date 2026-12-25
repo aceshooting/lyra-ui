@@ -69,7 +69,7 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
   `hour:minute` rendering of each entry's `startedAt`; a formatter that throws, or returns
   `null`/`undefined`, falls back to the default
 - `pendingApproval: ToolTimelineApprovalPending = null` (read-only) — `'approve'` or `'deny'` while
-  a listener has vetoed `lr-tool-approval-decide-request` and the timeline is holding the shared dialog for
+  a listener has vetoed `lr-approval-decision-request` and the timeline is holding the shared dialog for
   host persistence; otherwise `null`
 
 **Methods:** `finalizePendingApproval(): void` closes a held dialog after the host has persisted and
@@ -101,7 +101,7 @@ review closes: the review dialog's own close reason (`'approve'`, `'deny'`, `'es
 `'backdrop'`, `'api'`), or `'superseded'` when another pending entry is selected for review,
 `'request-invalidated'` when an `entries` update removes the reviewed entry or settles its
 approval, and `'load-error'` when the approval surface fails to load. The timeline contains the raw child chip-selection, renderer-error, details, and
-dialog events. `lr-tool-approval-decide-request` (`detail: ToolTimelineApprovalDetail` =
+dialog events. `lr-approval-decision-request` (`detail: ToolTimelineApprovalDetail` =
 `ToolApprovalEventDetail & { args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }` =
 `{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }`,
 extending the shared detail from `@aceshooting/lyra-ui/ai`). `args` is present only when
@@ -118,7 +118,7 @@ A host may instead resolve the decision synchronously by reassigning `entries` (
 an entry that no longer needs a decision.
 
 ```ts
-timeline.addEventListener("lr-tool-approval-decide-request", async (event) => {
+timeline.addEventListener("lr-approval-decision-request", async (event) => {
   event.preventDefault();
   try {
     await persistDecision(event.detail);

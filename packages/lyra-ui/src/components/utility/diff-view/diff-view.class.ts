@@ -207,7 +207,6 @@ function projectLanguages<Value extends ShikiLanguageSource = ShikiLanguageSourc
 
 export interface LyraDiffViewEventMap {
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
-  'lr-error': CustomEvent<null>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
   /** Fired whenever the search query, match count, or active match index changes, from
    *  `search()`/`searchNext()`/`searchPrevious()`/`clearSearch()`. */
@@ -253,8 +252,6 @@ class LyraDiffViewBase extends LyraElement<LyraDiffViewEventMap> {}
  * @customElement lr-diff-view
  * @event lr-copy - Fired after clipboard writing fulfills. The frozen shared outcome detail is
  *   `{ ok: true, text }`, where `text` is the full unified diff.
- * @event lr-error - A delegated listener can identify this viewer through the event origin.  The clipboard write failed. A bubbling, composed, non-cancelable event with
- *   no detail.
  * @event lr-copy-error - The clipboard write failed. The frozen shared outcome detail is
  *   `{ ok: false, text, reason, error }`, where
  *   `reason` is `'unsupported' | 'denied' | 'failed'`.
@@ -1121,7 +1118,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
         this.copyFeedback.show('diff', ok);
         this.searchAnnouncements.announcePolite(this.localize(ok ? 'copied' : 'copyFailed'));
       },
-      emit: (name, detail) => this.emit(name, detail ?? null),
+      emit: (_name, detail) => {
+        if (detail?.ok) this.emit('lr-copy', detail);
+        else if (detail) this.emit('lr-copy-error', detail);
+      },
     }, outcome, () => this.isCurrentCopy(generation, owner));
   }
 

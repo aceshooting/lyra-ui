@@ -197,7 +197,7 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   return html`
     <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id} .strings=${o.strings}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt, o.strings)}</lr-chat-message>
     ${turn.reply || turn.steps.length || running
-      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" announce-status="false" status=${running ? 'streaming' : 'sent'} data-turn=${turn.id} .strings=${o.strings}>
+      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" without-announcements status=${running ? 'streaming' : 'sent'} data-turn=${turn.id} .strings=${o.strings}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
           ${turn.cut ? html`<p class="status" data-cut>${o.t('liveReplyCut')}</p>` : nothing}

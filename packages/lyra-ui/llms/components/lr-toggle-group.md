@@ -36,7 +36,7 @@ neither exclusivity nor position ("2 of 3") to assistive technology, and un-pres
 announced. So a choice that must never be empty is a radio choice and belongs on `lr-radio-group` with
 `lr-radio-button`; when exclusivity matters in a zero-or-one group, say so in the group's name
 (`label="Highlight colour (optional, pick one)"`). To refuse clearing **temporarily** — while a
-dependent request is in flight, say — call `preventDefault()` on `lr-toggle-group-toggle-request`
+dependent request is in flight, say — call `preventDefault()` on `lr-change-request`
 when `detail.value.length === 0`.
 
 **Properties:**
@@ -64,7 +64,7 @@ when `detail.value.length === 0`.
 
 **Events:**
 
-- `lr-toggle-group-toggle-request` — cancelable; an owned toggle is about to flip.
+- `lr-change-request` — cancelable; an owned toggle is about to flip.
 - `lr-change` is the sole value notification after a committed user change, with single-mode exclusivity applied.
 
 The request's `detail: { value, previousValue, option }` (`LyraToggleGroupToggleRequestDetail`) is
@@ -72,10 +72,9 @@ the group value that **would** result, the value as it stands, and the toggle th
 by identity). `preventDefault()` keeps every toggle unchanged and no `lr-change` follows; assigning the
 group's `value` from a listener resolves the request the same way, and a listener that disables,
 detaches or adopts the group, or moves the option out of it or makes it unavailable, drops the change. `lr-change` carries
-`{ value, previousValue, option }`. Both details are detached, frozen snapshots. The group **consumes each owned
-toggle's `lr-toggle-toggle-request` and `lr-change`** and republishes them as these two events, so an
-ancestor never receives two differently shaped sequences for one interaction, and a listener on an
-individual grouped toggle receives neither. Programmatic `value`, `pressed` and `selection-mode`
+`{ value, previousValue, option }`. Both details are detached, frozen snapshots. **Both events come from the
+group only**: one user activation raises one request, so an ancestor never hears two for one
+interaction, and a listener on an individual grouped toggle receives neither. Programmatic `value`, `pressed` and `selection-mode`
 changes are silent.
 
 **Types:**

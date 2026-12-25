@@ -2659,7 +2659,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-action-bar",
+            "kind": "property",
+            "name": "escapeClears",
+            "attribute": "escape-clears",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutEscapeClears",
+              "usage": "without-escape-clears"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -2704,7 +2719,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-action-bar",
+              "kind": "property",
+              "name": "escapeClears",
+              "attribute": "escape-clears",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutEscapeClears",
+                "usage": "without-escape-clears"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -2756,6 +2784,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "without-escape-clears",
+            "property": "withoutEscapeClears",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -2785,7 +2823,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-action-bar",
+              "kind": "property",
+              "name": "escapeClears",
+              "attribute": "escape-clears",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutEscapeClears",
+                "usage": "without-escape-clears"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -2831,6 +2882,16 @@
           {
             "name": "sticky",
             "attribute": "sticky",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutEscapeClears",
+            "attribute": "without-escape-clears",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -4955,7 +5016,47 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-agent-workspace",
+            "kind": "property",
+            "name": "composerMaxLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "composerMaxlength",
+              "usage": "composerMaxlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-agent-workspace",
+            "kind": "property",
+            "name": "composerMinLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "composerMinlength",
+              "usage": "composerMinlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-agent-workspace",
+            "kind": "property",
+            "name": "composerReadOnly",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "composerReadonly",
+              "usage": "composerReadonly"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -5103,7 +5204,7 @@
           },
           {
             "name": "composer-maxlength",
-            "property": "composerMaxLength",
+            "property": "composerMaxlength",
             "type": "number | undefined",
             "reflects": false,
             "inferred": false,
@@ -5122,7 +5223,7 @@
           },
           {
             "name": "composer-minlength",
-            "property": "composerMinLength",
+            "property": "composerMinlength",
             "type": "number | undefined",
             "reflects": false,
             "inferred": false,
@@ -5140,7 +5241,7 @@
           },
           {
             "name": "composer-readonly",
-            "property": "composerReadOnly",
+            "property": "composerReadonly",
             "type": "boolean",
             "reflects": false,
             "inferred": false,
@@ -5440,12 +5541,33 @@
             "default": ""
           },
           {
-            "name": "composerMaxLength",
+            "name": "composerMaxlength",
             "attribute": "composer-maxlength",
             "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "composerMaxLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-agent-workspace",
+              "kind": "property",
+              "name": "composerMaxLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "composerMaxlength",
+                "usage": "composerMaxlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -5459,12 +5581,33 @@
             "default": 8
           },
           {
-            "name": "composerMinLength",
+            "name": "composerMinlength",
             "attribute": "composer-minlength",
             "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "composerMinLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-agent-workspace",
+              "kind": "property",
+              "name": "composerMinLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "composerMinlength",
+                "usage": "composerMinlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -5487,12 +5630,34 @@
             "hasDefault": false
           },
           {
-            "name": "composerReadOnly",
+            "name": "composerReadonly",
             "attribute": "composer-readonly",
             "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "composerReadOnly",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-agent-workspace",
+              "kind": "property",
+              "name": "composerReadOnly",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "composerReadonly",
+                "usage": "composerReadonly"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -5806,6 +5971,12 @@
         ],
         "events": [
           {
+            "name": "lr-approval-decision-request",
+            "type": "CustomEvent<ToolTimelineApprovalDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-citation-select",
             "type": "CustomEvent<LyraEventDetailSnapshot<CitationSelectEventDetail>>",
             "cancelable": "never",
@@ -5856,12 +6027,6 @@
           {
             "name": "lr-submit",
             "type": "CustomEvent<{ value: string }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-tool-approval-decide-request",
-            "type": "CustomEvent<ToolTimelineApprovalDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -10344,7 +10509,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-artifact-panel",
+            "kind": "property",
+            "name": "hideRestore",
+            "attribute": "hide-restore",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutRestore",
+              "usage": "without-restore"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Optional parts are removed with the without- prefix, not hide-."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -10421,7 +10601,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-artifact-panel",
+              "kind": "property",
+              "name": "hideRestore",
+              "attribute": "hide-restore",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutRestore",
+                "usage": "without-restore"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Optional parts are removed with the without- prefix, not hide-."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -10473,6 +10666,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "preview"
+          },
+          {
+            "name": "without-restore",
+            "property": "withoutRestore",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -10532,7 +10735,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-artifact-panel",
+              "kind": "property",
+              "name": "hideRestore",
+              "attribute": "hide-restore",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutRestore",
+                "usage": "without-restore"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Optional parts are removed with the without- prefix, not hide-."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -10594,6 +10810,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "preview"
+          },
+          {
+            "name": "withoutRestore",
+            "attribute": "without-restore",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -10638,12 +10864,6 @@
           {
             "name": "lr-download",
             "type": "CustomEvent<{ filename: string; src: string }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -16273,7 +16493,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-bar-list",
+            "kind": "property",
+            "name": "selected",
+            "attribute": "selected",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "selectedKey",
+              "usage": "selected-key"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "The value is a row key, and other collections name such a value a key."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -16354,6 +16589,29 @@
           {
             "name": "selected",
             "property": "selected",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": {
+              "tag": "lr-bar-list",
+              "kind": "property",
+              "name": "selected",
+              "attribute": "selected",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "selectedKey",
+                "usage": "selected-key"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The value is a row key, and other collections name such a value a key."
+            },
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "selected-key",
+            "property": "selectedKey",
             "type": "string",
             "reflects": true,
             "inferred": false,
@@ -16448,6 +16706,29 @@
             "type": "string",
             "readonly": false,
             "reflects": true,
+            "deprecated": {
+              "tag": "lr-bar-list",
+              "kind": "property",
+              "name": "selected",
+              "attribute": "selected",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "selectedKey",
+                "usage": "selected-key"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The value is a row key, and other collections name such a value a key."
+            },
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "selectedKey",
+            "attribute": "selected-key",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
             "deprecated": null,
             "hasDefault": true,
             "default": ""
@@ -16491,7 +16772,7 @@
           },
           {
             "name": "lr-selection-change",
-            "type": "CustomEvent<{ selected: string }>",
+            "type": "CustomEvent<{ /** The selected key, or an empty string after the selection was cleared. */ selectedKey: string; /** @deprecated Use `selectedKey`. */ selected: string; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -16619,7 +16900,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-barcode",
+            "kind": "property",
+            "name": "displayValue",
+            "attribute": "display-value",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutValueText",
+              "usage": "without-value-text"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -16682,9 +16978,22 @@
             "name": "display-value",
             "property": "displayValue",
             "type": "boolean",
-            "reflects": true,
+            "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-barcode",
+              "kind": "property",
+              "name": "displayValue",
+              "attribute": "display-value",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutValueText",
+                "usage": "without-value-text"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -16767,6 +17076,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 2
+          },
+          {
+            "name": "without-value-text",
+            "property": "withoutValueText",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -16815,8 +17134,21 @@
             "attribute": "display-value",
             "type": "boolean",
             "readonly": false,
-            "reflects": true,
-            "deprecated": null,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-barcode",
+              "kind": "property",
+              "name": "displayValue",
+              "attribute": "display-value",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutValueText",
+                "usage": "without-value-text"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -16899,6 +17231,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 2
+          },
+          {
+            "name": "withoutValueText",
+            "attribute": "without-value-text",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -22277,7 +22619,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-calendar",
+            "kind": "property",
+            "name": "showWeekNumbers",
+            "attribute": "show-week-numbers",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withWeekNumbers",
+              "usage": "with-week-numbers"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Optional parts that are off by default use the with- prefix."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -22351,7 +22708,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-calendar",
+              "kind": "property",
+              "name": "showWeekNumbers",
+              "attribute": "show-week-numbers",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withWeekNumbers",
+                "usage": "with-week-numbers"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Optional parts that are off by default use the with- prefix."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -22383,6 +22753,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "with-week-numbers",
+            "property": "withWeekNumbers",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "without-day-number",
@@ -22528,7 +22908,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-calendar",
+              "kind": "property",
+              "name": "showWeekNumbers",
+              "attribute": "show-week-numbers",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withWeekNumbers",
+                "usage": "with-week-numbers"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Optional parts that are off by default use the with- prefix."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -22584,6 +22977,16 @@
           {
             "name": "withoutNavigation",
             "attribute": "without-navigation",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withWeekNumbers",
+            "attribute": "with-week-numbers",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -27625,7 +28028,47 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-chat-composer",
+            "kind": "property",
+            "name": "maxLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "maxlength",
+              "usage": "maxlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-chat-composer",
+            "kind": "property",
+            "name": "minLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "minlength",
+              "usage": "minlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-chat-composer",
+            "kind": "property",
+            "name": "readOnly",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "readonly",
+              "usage": "readonly"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -27776,7 +28219,7 @@
           },
           {
             "name": "maxlength",
-            "property": "maxLength",
+            "property": "maxlength",
             "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
@@ -27795,7 +28238,7 @@
           },
           {
             "name": "minlength",
-            "property": "minLength",
+            "property": "minlength",
             "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
@@ -27824,7 +28267,7 @@
           },
           {
             "name": "readonly",
-            "property": "readOnly",
+            "property": "readonly",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
@@ -28083,12 +28526,33 @@
             "default": ""
           },
           {
-            "name": "maxLength",
+            "name": "maxlength",
             "attribute": "maxlength",
             "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "maxLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-chat-composer",
+              "kind": "property",
+              "name": "maxLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "maxlength",
+                "usage": "maxlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -28102,12 +28566,33 @@
             "default": 8
           },
           {
-            "name": "minLength",
+            "name": "minlength",
             "attribute": "minlength",
             "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "minLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-chat-composer",
+              "kind": "property",
+              "name": "minLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "minlength",
+                "usage": "minlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -28141,12 +28626,34 @@
             "default": ""
           },
           {
-            "name": "readOnly",
+            "name": "readonly",
             "attribute": "readonly",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "readOnly",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-chat-composer",
+              "kind": "property",
+              "name": "readOnly",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "readonly",
+                "usage": "readonly"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -28884,7 +29391,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-chat-message",
+            "kind": "property",
+            "name": "announceStatus",
+            "attribute": "announce-status",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutAnnouncements",
+              "usage": "without-announcements"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Parts that are on by default are turned off with a without- member."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -28919,7 +29441,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-chat-message",
+              "kind": "property",
+              "name": "announceStatus",
+              "attribute": "announce-status",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutAnnouncements",
+                "usage": "without-announcements"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Parts that are on by default are turned off with a without- member."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -29001,6 +29536,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "without-announcements",
+            "property": "withoutAnnouncements",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -29020,7 +29565,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-chat-message",
+              "kind": "property",
+              "name": "announceStatus",
+              "attribute": "announce-status",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutAnnouncements",
+                "usage": "without-announcements"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Parts that are on by default are turned off with a without- member."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -29120,6 +29678,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutAnnouncements",
+            "attribute": "without-announcements",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -30313,7 +30881,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-checkbox-toggle-request",
+            "name": "lr-change-request",
             "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -31188,7 +31756,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-checkbox-group-toggle-request",
+            "name": "lr-change-request",
             "type": "CustomEvent< LyraEventDetailSnapshot<LyraCheckboxGroupToggleRequestDetail> >",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -32241,15 +32809,15 @@
         ],
         "events": [
           {
-            "name": "lr-chip-change",
+            "name": "lr-change-request",
             "type": "CustomEvent<ChipSelectDetail>",
-            "cancelable": "never",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-chip-toggle-request",
+            "name": "lr-chip-change",
             "type": "CustomEvent<ChipSelectDetail>",
-            "cancelable": "always",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -34337,7 +34905,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-code-block",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every component with a copy control uses the same name to remove it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -34522,7 +35105,7 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": "Use `without-copy`.",
             "hasDefault": true,
             "default": false
           },
@@ -34722,7 +35305,7 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": "Use `without-copy`.",
             "hasDefault": true,
             "default": false
           },
@@ -35187,7 +35770,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-code-block-core",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every component with a copy control uses the same name to remove it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -35365,7 +35963,7 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": "Use `without-copy`.",
             "hasDefault": true,
             "default": false
           },
@@ -35557,7 +36155,7 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": "Use `without-copy`.",
             "hasDefault": true,
             "default": false
           },
@@ -41998,7 +42596,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-comment-thread",
+            "kind": "property",
+            "name": "allowReply",
+            "attribute": "allow-reply",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutReply",
+              "usage": "without-reply"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Parts that are on by default are turned off with a without- member."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -42023,7 +42636,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-comment-thread",
+              "kind": "property",
+              "name": "allowReply",
+              "attribute": "allow-reply",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutReply",
+                "usage": "without-reply"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Parts that are on by default are turned off with a without- member."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -42104,6 +42730,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "without-reply",
+            "property": "withoutReply",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -42113,7 +42749,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-comment-thread",
+              "kind": "property",
+              "name": "allowReply",
+              "attribute": "allow-reply",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutReply",
+                "usage": "without-reply"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Parts that are on by default are turned off with a without- member."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -42198,6 +42847,16 @@
           {
             "name": "resolved",
             "attribute": "resolved",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutReply",
+            "attribute": "without-reply",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -42585,7 +43244,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-commit-card",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every component with a copy control uses the same name to remove it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -42675,12 +43349,35 @@
             "default": "m"
           },
           {
+            "name": "without-copy",
+            "property": "withoutCopy",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-copy-button",
             "property": "withoutCopyButton",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-commit-card",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -42776,12 +43473,35 @@
             "hasDefault": false
           },
           {
+            "name": "withoutCopy",
+            "attribute": "without-copy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-commit-card",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -42802,12 +43522,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -45363,12 +46077,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -47968,7 +48676,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-country-picker",
+            "kind": "property",
+            "name": "flags",
+            "attribute": "flags",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutFlags",
+              "usage": "without-flags"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -48089,7 +48812,20 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-country-picker",
+              "kind": "property",
+              "name": "flags",
+              "attribute": "flags",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutFlags",
+                "usage": "without-flags"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -48250,6 +48986,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "without-flags",
+            "property": "withoutFlags",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -48368,7 +49114,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-country-picker",
+              "kind": "property",
+              "name": "flags",
+              "attribute": "flags",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutFlags",
+                "usage": "without-flags"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -48564,6 +49323,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutFlags",
+            "attribute": "without-flags",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -50946,7 +51715,21 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-data-grid",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect",
+              "usage": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "The native autocorrect property is a boolean."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -51004,13 +51787,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
           },
           {
             "name": "cell-selection",
@@ -51414,12 +52197,34 @@
             "default": ""
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-data-grid",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect",
+                "usage": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The native autocorrect property is a boolean."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -52157,7 +52962,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
+            "name": "lr-editing-error",
             "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
@@ -59731,7 +60536,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-diagram-viewer",
+            "kind": "property",
+            "name": "showToolbar",
+            "attribute": "show-toolbar",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutToolbar",
+              "usage": "without-toolbar"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -59803,11 +60623,34 @@
             "name": "show-toolbar",
             "property": "showToolbar",
             "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": {
+              "tag": "lr-diagram-viewer",
+              "kind": "property",
+              "name": "showToolbar",
+              "attribute": "show-toolbar",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutToolbar",
+                "usage": "without-toolbar"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "without-toolbar",
+            "property": "withoutToolbar",
+            "type": "boolean",
             "reflects": true,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": true
+            "default": false
           },
           {
             "name": "zoom",
@@ -59875,10 +60718,33 @@
             "attribute": "show-toolbar",
             "type": "boolean",
             "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-diagram-viewer",
+              "kind": "property",
+              "name": "showToolbar",
+              "attribute": "show-toolbar",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutToolbar",
+                "usage": "without-toolbar"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "withoutToolbar",
+            "attribute": "without-toolbar",
+            "type": "boolean",
+            "readonly": false,
             "reflects": true,
             "deprecated": null,
             "hasDefault": true,
-            "default": true
+            "default": false
           },
           {
             "name": "zoom",
@@ -59907,12 +60773,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -61217,14 +62077,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent",
-            "bubbles": true,
-            "composed": true
-          },
-          {
             "name": "lr-highlight-activate",
             "type": "CustomEvent<HighlightActivateDetail>",
             "cancelable": "never",
@@ -61977,12 +62829,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-resize-input",
-            "type": "CustomEvent<LyraDockPanelResizeDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-resize-request",
             "type": "CustomEvent<LyraDockPanelResizeDetail>",
             "cancelable": "always",
@@ -62433,12 +63279,6 @@
           {
             "name": "lr-download",
             "type": "CustomEvent<{ src: string; filename: string }>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -75462,7 +76302,7 @@
           },
           {
             "name": "lr-tab-show",
-            "type": "CustomEvent<{ tabId: LyraEntityDossierTab }>",
+            "type": "CustomEvent<{ name: LyraEntityDossierTab; /** @deprecated Use `name`. */ tabId: LyraEntityDossierTab; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -75537,7 +76377,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-env-list",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Components with a copy action share the name without-copy."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -75578,12 +76433,35 @@
             "default": ""
           },
           {
+            "name": "without-copy",
+            "property": "withoutCopy",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-copy-button",
             "property": "withoutCopyButton",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-env-list",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Components with a copy action share the name without-copy."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -75628,12 +76506,35 @@
             "default": ""
           },
           {
+            "name": "withoutCopy",
+            "attribute": "without-copy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-env-list",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Components with a copy action share the name without-copy."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -75659,12 +76560,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -75761,7 +76656,21 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-eval-dataset",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect",
+              "usage": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "The native autocorrect property is a boolean, and other controls use it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -75825,13 +76734,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
           },
           {
             "name": "disabled",
@@ -75955,14 +76864,35 @@
             "default": ""
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-eval-dataset",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect",
+                "usage": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The native autocorrect property is a boolean, and other controls use it."
+            },
+            "hasDefault": false
           },
           {
             "name": "dataSource",
@@ -76764,6 +77694,12 @@
         "slots": [],
         "events": [
           {
+            "name": "lr-approval-decision-request",
+            "type": "CustomEvent<EvalToolApprovalDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-example-citation-open",
             "type": "CustomEvent<LyraEventDetailSnapshot<EvalCitationSelectDetail>>",
             "cancelable": "never",
@@ -76791,12 +77727,6 @@
             "name": "lr-example-tool-activate",
             "type": "CustomEvent<EvalToolActivateDetail>",
             "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-example-tool-approval-decide-request",
-            "type": "CustomEvent<EvalToolApprovalDetail>",
-            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -80338,7 +81268,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-flame-graph",
+            "kind": "property",
+            "name": "showTable",
+            "attribute": "show-table",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withDataTable",
+              "usage": "with-data-table"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Charts share the name with-data-table for the visible data table."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -80422,7 +81367,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-flame-graph",
+              "kind": "property",
+              "name": "showTable",
+              "attribute": "show-table",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withDataTable",
+                "usage": "with-data-table"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Charts share the name with-data-table for the visible data table."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -80435,6 +81393,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "ms"
+          },
+          {
+            "name": "with-data-table",
+            "property": "withDataTable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -80521,7 +81489,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-flame-graph",
+              "kind": "property",
+              "name": "showTable",
+              "attribute": "show-table",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withDataTable",
+                "usage": "with-data-table"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Charts share the name with-data-table for the visible data table."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -80534,6 +81515,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "ms"
+          },
+          {
+            "name": "withDataTable",
+            "attribute": "with-data-table",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -98744,6 +99735,11 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-form-control-height",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-form-control-invalid-border-color",
             "deprecated": null,
             "hasDefault": true,
@@ -100044,14 +101040,6 @@
             "type": "CustomEvent<LyraClipboardWriteFailure>",
             "cancelable": "never",
             "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent",
-            "bubbles": true,
-            "composed": true
           },
           {
             "name": "lr-search-change",
@@ -102948,7 +103936,7 @@
           },
           {
             "name": "lr-tab-change",
-            "type": "CustomEvent<{ activeTab: KnowledgeBaseAdminTab }>",
+            "type": "CustomEvent<{ value: KnowledgeBaseAdminTab; /** @deprecated Use `value`. */ activeTab: KnowledgeBaseAdminTab; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -107430,7 +108418,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-lite-chart",
+            "kind": "property",
+            "name": "scale",
+            "attribute": "scale",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "scaleType",
+              "usage": "scale-type"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -107721,7 +108724,20 @@
             "type": "LyraLiteChartScale",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-lite-chart",
+              "kind": "property",
+              "name": "scale",
+              "attribute": "scale",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "scaleType",
+                "usage": "scale-type"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+            },
             "hasDefault": true,
             "default": "linear"
           },
@@ -108316,7 +109332,20 @@
             "type": "LyraLiteChartScale",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-lite-chart",
+              "kind": "property",
+              "name": "scale",
+              "attribute": "scale",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "scaleType",
+                "usage": "scale-type"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
+            },
             "hasDefault": true,
             "default": "linear"
           },
@@ -110721,7 +111750,36 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-log-viewer",
+            "kind": "property",
+            "name": "showSources",
+            "attribute": "show-sources",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutSources",
+              "usage": "without-sources"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          },
+          {
+            "tag": "lr-log-viewer",
+            "kind": "property",
+            "name": "showTimestamps",
+            "attribute": "show-timestamps",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutTimestamps",
+              "usage": "without-timestamps"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -110844,7 +111902,20 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "showSources",
+              "attribute": "show-sources",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutSources",
+                "usage": "without-sources"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -110854,7 +111925,20 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "showTimestamps",
+              "attribute": "show-timestamps",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutTimestamps",
+                "usage": "without-timestamps"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -110881,6 +111965,26 @@
           {
             "name": "without-export",
             "property": "withoutExport",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-sources",
+            "property": "withoutSources",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-timestamps",
+            "property": "withoutTimestamps",
             "type": "boolean",
             "reflects": false,
             "inferred": false,
@@ -111033,7 +112137,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "showSources",
+              "attribute": "show-sources",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutSources",
+                "usage": "without-sources"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -111043,7 +112160,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-log-viewer",
+              "kind": "property",
+              "name": "showTimestamps",
+              "attribute": "show-timestamps",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutTimestamps",
+                "usage": "without-timestamps"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -111070,6 +112200,26 @@
           {
             "name": "withoutExport",
             "attribute": "without-export",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutSources",
+            "attribute": "without-sources",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutTimestamps",
+            "attribute": "without-timestamps",
             "type": "boolean",
             "readonly": false,
             "reflects": false,
@@ -116249,12 +117399,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-highlight-activate",
             "type": "CustomEvent<HighlightActivateDetail>",
             "cancelable": "never",
@@ -117330,12 +118474,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -123264,12 +124402,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-feedback-change",
             "type": "CustomEvent<{ rating: MessageFeedbackValue }>",
             "cancelable": "never",
@@ -128529,26 +129661,6 @@
             "default": ""
           },
           {
-            "name": "password-toggle",
-            "property": "passwordToggle",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "password-visible",
-            "property": "passwordVisible",
-            "type": "boolean",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
             "name": "pattern",
             "property": "pattern",
             "type": "string | undefined",
@@ -128635,16 +129747,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "type",
-            "property": "type",
-            "type": "LyraInputType",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "time"
           },
           {
             "name": "value",
@@ -129020,26 +130122,6 @@
             "default": ""
           },
           {
-            "name": "passwordToggle",
-            "attribute": "password-toggle",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "passwordVisible",
-            "attribute": "password-visible",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
             "name": "pattern",
             "attribute": "pattern",
             "type": "string | undefined",
@@ -129129,13 +130211,12 @@
           },
           {
             "name": "type",
-            "attribute": "type",
-            "type": "LyraInputType",
+            "attribute": null,
+            "type": "'time'",
             "readonly": false,
-            "reflects": true,
+            "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": "time"
+            "hasDefault": false
           },
           {
             "name": "validationMessage",
@@ -129250,10 +130331,6 @@
             "deprecated": null
           },
           {
-            "name": "hide-password-icon",
-            "deprecated": null
-          },
-          {
             "name": "hint",
             "deprecated": null
           },
@@ -129263,10 +130340,6 @@
           },
           {
             "name": "prefix",
-            "deprecated": null
-          },
-          {
-            "name": "show-password-icon",
             "deprecated": null
           },
           {
@@ -129394,14 +130467,6 @@
             "deprecated": null
           },
           {
-            "name": "password-toggle",
-            "deprecated": null
-          },
-          {
-            "name": "password-toggle-button",
-            "deprecated": null
-          },
-          {
             "name": "prefix",
             "deprecated": null
           },
@@ -129427,6 +130492,11 @@
           },
           {
             "name": "--lr-form-control-font-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-form-control-height",
             "deprecated": null,
             "hasDefault": false
           },
@@ -132792,16 +133862,6 @@
             "default": false
           },
           {
-            "name": "keypad-commit",
-            "property": "keypadCommit",
-            "type": "LyraInputKeypadCommit",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "immediate"
-          },
-          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -132850,15 +133910,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
-          },
-          {
-            "name": "mask",
-            "property": "mask",
-            "type": "string | undefined",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": false
           },
           {
             "name": "match",
@@ -132929,26 +133980,6 @@
           {
             "name": "no-spin-buttons",
             "property": "noSpinButtons",
-            "type": "boolean",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "password-toggle",
-            "property": "passwordToggle",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "password-visible",
-            "property": "passwordVisible",
             "type": "boolean",
             "reflects": false,
             "inferred": false,
@@ -133044,16 +134075,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "type",
-            "property": "type",
-            "type": "LyraInputType",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "number"
           },
           {
             "name": "value",
@@ -133364,16 +134385,6 @@
             "default": false
           },
           {
-            "name": "keypadCommit",
-            "attribute": "keypad-commit",
-            "type": "LyraInputKeypadCommit",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "immediate"
-          },
-          {
             "name": "label",
             "attribute": "label",
             "type": "string",
@@ -133431,15 +134442,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
-          },
-          {
-            "name": "mask",
-            "attribute": "mask",
-            "type": "string | undefined",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": false
           },
           {
             "name": "match",
@@ -133510,26 +134512,6 @@
           {
             "name": "noSpinButtons",
             "attribute": "no-spin-buttons",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "passwordToggle",
-            "attribute": "password-toggle",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "passwordVisible",
-            "attribute": "password-visible",
             "type": "boolean",
             "readonly": false,
             "reflects": false,
@@ -133628,10 +134610,10 @@
           },
           {
             "name": "type",
-            "attribute": "type",
-            "type": "LyraInputType",
+            "attribute": null,
+            "type": "'number'",
             "readonly": false,
-            "reflects": true,
+            "reflects": false,
             "deprecated": null,
             "hasDefault": true,
             "default": "number"
@@ -133763,10 +134745,6 @@
             "deprecated": null
           },
           {
-            "name": "hide-password-icon",
-            "deprecated": null
-          },
-          {
             "name": "hint",
             "deprecated": null
           },
@@ -133780,10 +134758,6 @@
           },
           {
             "name": "prefix",
-            "deprecated": null
-          },
-          {
-            "name": "show-password-icon",
             "deprecated": null
           },
           {
@@ -133934,14 +134908,6 @@
             "deprecated": null
           },
           {
-            "name": "password-toggle",
-            "deprecated": null
-          },
-          {
-            "name": "password-toggle-button",
-            "deprecated": null
-          },
-          {
             "name": "prefix",
             "deprecated": null
           },
@@ -133983,6 +134949,11 @@
           },
           {
             "name": "--lr-form-control-font-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-form-control-height",
             "deprecated": null,
             "hasDefault": false
           },
@@ -134217,12 +135188,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand-quiet)"
-          },
-          {
-            "name": "--lr-keypad-key-min-size",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-icon-button-size)"
           }
         ],
         "cssStates": [
@@ -134492,7 +135457,7 @@
         "staticProperties": [
           {
             "name": "validators",
-            "type": "LyraFormValidator<LyraInput>[]",
+            "type": "LyraFormValidator<LyraNumberInput>[]",
             "readonly": true,
             "deprecated": null
           }
@@ -145041,12 +146006,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-pivot-config-change",
             "type": "CustomEvent<LyraPivotConfigDetail>",
             "cancelable": "never",
@@ -150048,7 +151007,47 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-prompt-input",
+            "kind": "property",
+            "name": "maxLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "maxlength",
+              "usage": "maxlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-prompt-input",
+            "kind": "property",
+            "name": "minLength",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "minlength",
+              "usage": "minlength"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          },
+          {
+            "tag": "lr-prompt-input",
+            "kind": "property",
+            "name": "readOnly",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "readonly",
+              "usage": "readonly"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Form controls spell this property in lower case, as their attribute does."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -150208,7 +151207,7 @@
           },
           {
             "name": "maxlength",
-            "property": "maxLength",
+            "property": "maxlength",
             "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
@@ -150227,7 +151226,7 @@
           },
           {
             "name": "minlength",
-            "property": "minLength",
+            "property": "minlength",
             "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
@@ -150256,7 +151255,7 @@
           },
           {
             "name": "readonly",
-            "property": "readOnly",
+            "property": "readonly",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
@@ -150515,12 +151514,33 @@
             "default": ""
           },
           {
-            "name": "maxLength",
+            "name": "maxlength",
             "attribute": "maxlength",
             "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "maxLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-prompt-input",
+              "kind": "property",
+              "name": "maxLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "maxlength",
+                "usage": "maxlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -150544,12 +151564,33 @@
             "default": "[]"
           },
           {
-            "name": "minLength",
+            "name": "minlength",
             "attribute": "minlength",
             "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "minLength",
+            "attribute": null,
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-prompt-input",
+              "kind": "property",
+              "name": "minLength",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "minlength",
+                "usage": "minlength"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": false
           },
           {
@@ -150602,12 +151643,34 @@
             "default": "[]"
           },
           {
-            "name": "readOnly",
+            "name": "readonly",
             "attribute": "readonly",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "readOnly",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-prompt-input",
+              "kind": "property",
+              "name": "readOnly",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "readonly",
+                "usage": "readonly"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Form controls spell this property in lower case, as their attribute does."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -151457,7 +152520,21 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-prompt-studio",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect",
+              "usage": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "The native autocorrect property is a boolean, and other controls use it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -151488,13 +152565,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
           },
           {
             "name": "disabled",
@@ -151607,14 +152684,35 @@
             "default": ""
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-prompt-studio",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect",
+                "usage": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The native autocorrect property is a boolean, and other controls use it."
+            },
+            "hasDefault": false
           },
           {
             "name": "disabled",
@@ -154944,6 +156042,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-change-request",
+            "type": "CustomEvent<{ checked: boolean; value: string }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-input",
             "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "never",
@@ -154952,12 +156056,6 @@
           {
             "name": "lr-invalid",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-radio-select-request",
-            "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -155840,6 +156938,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-change-request",
+            "type": "CustomEvent<{ checked: boolean; value: string }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-input",
             "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "never",
@@ -155848,12 +156952,6 @@
           {
             "name": "lr-invalid",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-radio-select-request",
-            "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -159803,26 +160901,6 @@
             "default": ""
           },
           {
-            "name": "keypad",
-            "property": "keypad",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "keypad-commit",
-            "property": "keypadCommit",
-            "type": "LyraInputKeypadCommit",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "immediate"
-          },
-          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -159861,15 +160939,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "mask",
-            "property": "mask",
-            "type": "string | undefined",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": false
           },
           {
             "name": "match",
@@ -159926,36 +160995,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "no-spin-buttons",
-            "property": "noSpinButtons",
-            "type": "boolean",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "password-toggle",
-            "property": "passwordToggle",
-            "type": "boolean",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "password-visible",
-            "property": "passwordVisible",
-            "type": "boolean",
-            "reflects": false,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           },
           {
             "name": "pattern",
@@ -160064,16 +161103,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "type",
-            "property": "type",
-            "type": "LyraInputType",
-            "reflects": true,
-            "inferred": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "text"
           },
           {
             "name": "value",
@@ -160354,26 +161383,6 @@
             "default": ""
           },
           {
-            "name": "keypad",
-            "attribute": "keypad",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "keypadCommit",
-            "attribute": "keypad-commit",
-            "type": "LyraInputKeypadCommit",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "immediate"
-          },
-          {
             "name": "label",
             "attribute": "label",
             "type": "string",
@@ -160421,15 +161430,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "mask",
-            "attribute": "mask",
-            "type": "string | undefined",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": false
           },
           {
             "name": "match",
@@ -160486,36 +161486,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
-          },
-          {
-            "name": "noSpinButtons",
-            "attribute": "no-spin-buttons",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "passwordToggle",
-            "attribute": "password-toggle",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": true,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
-          },
-          {
-            "name": "passwordVisible",
-            "attribute": "password-visible",
-            "type": "boolean",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": false
           },
           {
             "name": "pattern",
@@ -160627,13 +161597,12 @@
           },
           {
             "name": "type",
-            "attribute": "type",
-            "type": "LyraInputType",
+            "attribute": null,
+            "type": "'text'",
             "readonly": false,
-            "reflects": true,
+            "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": "text"
+            "hasDefault": false
           },
           {
             "name": "validationMessage",
@@ -160758,10 +161727,6 @@
             "deprecated": null
           },
           {
-            "name": "hide-password-icon",
-            "deprecated": null
-          },
-          {
             "name": "hint",
             "deprecated": null
           },
@@ -160771,10 +161736,6 @@
           },
           {
             "name": "prefix",
-            "deprecated": null
-          },
-          {
-            "name": "show-password-icon",
             "deprecated": null
           },
           {
@@ -160902,27 +161863,7 @@
             "deprecated": null
           },
           {
-            "name": "keypad",
-            "deprecated": null
-          },
-          {
-            "name": "keypad-key",
-            "deprecated": null
-          },
-          {
-            "name": "keypad-output",
-            "deprecated": null
-          },
-          {
             "name": "label",
-            "deprecated": null
-          },
-          {
-            "name": "password-toggle",
-            "deprecated": null
-          },
-          {
-            "name": "password-toggle-button",
             "deprecated": null
           },
           {
@@ -160955,6 +161896,11 @@
           },
           {
             "name": "--lr-form-control-font-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-form-control-height",
             "deprecated": null,
             "hasDefault": false
           },
@@ -161189,12 +162135,6 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand-quiet)"
-          },
-          {
-            "name": "--lr-keypad-key-min-size",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-icon-button-size)"
           }
         ],
         "cssStates": [
@@ -161460,7 +162400,7 @@
         "staticProperties": [
           {
             "name": "validators",
-            "type": "LyraFormValidator<LyraInput>[]",
+            "type": "LyraFormValidator<LyraRecurrenceInput>[]",
             "readonly": true,
             "deprecated": null
           }
@@ -169676,7 +170616,7 @@
           },
           {
             "name": "lr-range-change",
-            "type": "CustomEvent<{ viewDate: string; start: string; end: string }>",
+            "type": "CustomEvent<{ viewDate: string; start: Date; end: Date; startDay: string; endDay: string }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -174716,12 +175656,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-selection-action",
             "type": "CustomEvent<LyraEventDetailSnapshot<SelectionActionDetail>>",
             "cancelable": "never",
@@ -174817,7 +175751,22 @@
         "profile": "introduced-stable",
         "rationale": "This tag entered Lyra as a stable public API with documented behavior, accessibility, and cross-browser support.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-sequence-playback",
+            "kind": "property",
+            "name": "autoplayInterval",
+            "attribute": "autoplay-interval",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "intervalMs",
+              "usage": "interval-ms"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "intervalMs names its unit, like the other time properties of the component."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -174842,7 +175791,20 @@
             "type": "number",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-sequence-playback",
+              "kind": "property",
+              "name": "autoplayInterval",
+              "attribute": "autoplay-interval",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "intervalMs",
+                "usage": "interval-ms"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "intervalMs names its unit, like the other time properties of the component."
+            },
             "hasDefault": true,
             "default": 900
           },
@@ -175004,7 +175966,20 @@
             "type": "number",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-sequence-playback",
+              "kind": "property",
+              "name": "autoplayInterval",
+              "attribute": "autoplay-interval",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "intervalMs",
+                "usage": "interval-ms"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "intervalMs names its unit, like the other time properties of the component."
+            },
             "hasDefault": true,
             "default": 900
           },
@@ -175834,7 +176809,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-sheet",
+            "kind": "property",
+            "name": "showHandle",
+            "attribute": "show-handle",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutHandle",
+              "usage": "without-handle"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -175939,9 +176929,32 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-sheet",
+              "kind": "property",
+              "name": "showHandle",
+              "attribute": "show-handle",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutHandle",
+                "usage": "without-handle"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "without-handle",
+            "property": "withoutHandle",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "without-header",
@@ -176041,9 +177054,32 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-sheet",
+              "kind": "property",
+              "name": "showHandle",
+              "attribute": "show-handle",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutHandle",
+                "usage": "without-handle"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "withoutHandle",
+            "attribute": "without-handle",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "withoutHeader",
@@ -176088,15 +177124,15 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-hide",
-            "type": "CustomEvent<null>",
-            "cancelable": "conditional",
+            "name": "lr-close-request",
+            "type": "CustomEvent<LyraSheetRequestCloseDetail>",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-request-close",
-            "type": "CustomEvent<LyraSheetRequestCloseDetail>",
-            "cancelable": "always",
+            "name": "lr-hide",
+            "type": "CustomEvent<null>",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -181190,12 +182226,6 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-reposition-request",
-            "type": "CustomEvent<LyraSplitPanelRepositionDetail>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
             "name": "lr-reset",
             "type": "CustomEvent<LyraSplitPanelRepositionDetail>",
             "cancelable": "never",
@@ -181919,7 +182949,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-stack-trace",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every component with a copy control uses the same name to remove it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -181999,12 +183044,35 @@
             "default": ""
           },
           {
+            "name": "without-copy",
+            "property": "withoutCopy",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-copy-button",
             "property": "withoutCopyButton",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-stack-trace",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -182080,12 +183148,35 @@
             "default": ""
           },
           {
+            "name": "withoutCopy",
+            "attribute": "without-copy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-stack-trace",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -182101,12 +183192,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -188281,6 +189366,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-change-request",
+            "type": "CustomEvent<{ checked: boolean; value: string }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-input",
             "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "never",
@@ -188289,12 +189380,6 @@
           {
             "name": "lr-invalid",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-switch-toggle-request",
-            "type": "CustomEvent<{ checked: boolean; value: string }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -189895,7 +190980,35 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-table",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect",
+              "usage": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "The native autocorrect property is a boolean."
+          },
+          {
+            "tag": "lr-table",
+            "kind": "property",
+            "name": "groupHeaders",
+            "attribute": "group-headers",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutGroupHeaders",
+              "usage": "without-group-headers"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -189952,13 +191065,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
           },
           {
             "name": "caption",
@@ -190129,7 +191242,20 @@
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-table",
+              "kind": "property",
+              "name": "groupHeaders",
+              "attribute": "group-headers",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutGroupHeaders",
+                "usage": "without-group-headers"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -190488,6 +191614,16 @@
             "default": false
           },
           {
+            "name": "without-group-headers",
+            "property": "withoutGroupHeaders",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-header-row",
             "property": "withoutHeaderRow",
             "type": "boolean",
@@ -190520,12 +191656,34 @@
             "default": ""
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-table",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect",
+                "usage": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "The native autocorrect property is a boolean."
+            },
             "hasDefault": true,
             "default": ""
           },
@@ -190674,7 +191832,7 @@
           {
             "name": "expandedRowKeys",
             "attribute": null,
-            "type": "ReadonlySet<K>",
+            "type": "readonly K[]",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -190770,7 +191928,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-table",
+              "kind": "property",
+              "name": "groupHeaders",
+              "attribute": "group-headers",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutGroupHeaders",
+                "usage": "without-group-headers"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -191120,7 +192291,7 @@
           {
             "name": "selectedRowKeys",
             "attribute": null,
-            "type": "ReadonlySet<K>",
+            "type": "readonly K[]",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -191265,6 +192436,16 @@
             "hasDefault": false
           },
           {
+            "name": "withoutGroupHeaders",
+            "attribute": "without-group-headers",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutHeaderRow",
             "attribute": "without-header-row",
             "type": "boolean",
@@ -191330,7 +192511,7 @@
           },
           {
             "name": "lr-filter-change",
-            "type": "CustomEvent<Readonly<{ filterText: string }>>",
+            "type": "CustomEvent<Readonly<{ query: string; /** @deprecated Use `query`. */ filterText: string; }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -193534,7 +194715,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-terminal",
+            "kind": "property",
+            "name": "withoutCopyButton",
+            "attribute": "without-copy-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCopy",
+              "usage": "without-copy"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every component with a copy control uses the same name to remove it."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -193656,12 +194852,35 @@
             "default": "m"
           },
           {
+            "name": "without-copy",
+            "property": "withoutCopy",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-copy-button",
             "property": "withoutCopyButton",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-terminal",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -193808,12 +195027,35 @@
             "default": "m"
           },
           {
+            "name": "withoutCopy",
+            "attribute": "without-copy",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-terminal",
+              "kind": "property",
+              "name": "withoutCopyButton",
+              "attribute": "without-copy-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCopy",
+                "usage": "without-copy"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every component with a copy control uses the same name to remove it."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -193846,12 +195088,6 @@
             "name": "lr-download-request",
             "type": "CustomEvent<{ filename: string }>",
             "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
-            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -197102,7 +198338,7 @@
           },
           {
             "name": "lr-filter-change",
-            "type": "CustomEvent<{ text: string; matchCount: number }>",
+            "type": "CustomEvent<{ query: string; /** @deprecated Read `query`, which has the same value. */ text: string; matchCount: number; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -197120,7 +198356,7 @@
           },
           {
             "name": "lr-query-change",
-            "type": "CustomEvent<{ text: string }>",
+            "type": "CustomEvent<{ query: string; /** @deprecated Read `query`, which has the same value. */ text: string; }>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -203904,7 +205140,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-toggle-toggle-request",
+            "name": "lr-change-request",
             "type": "CustomEvent<LyraToggleChangeDetail>",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -204282,7 +205518,7 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-toggle-group-toggle-request",
+            "name": "lr-change-request",
             "type": "CustomEvent< LyraEventDetailSnapshot<LyraToggleGroupToggleRequestDetail> >",
             "cancelable": "always",
             "constructor": "CustomEvent"
@@ -205937,7 +207173,20 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-tool-approval-dialog",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -205993,13 +207242,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "off"
+            "default": false
           },
           {
             "name": "disabled",
@@ -206174,14 +207423,34 @@
             "default": "off"
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "off"
+            "default": false
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-tool-approval-dialog",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+            },
+            "hasDefault": false
           },
           {
             "name": "disabled",
@@ -206346,6 +207615,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-close-request",
+            "type": "CustomEvent<{ reason: 'escape' | 'backdrop' }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-decision-settled",
             "type": "CustomEvent<{ decision: ApprovalDecision }>",
             "cancelable": "never",
@@ -206354,12 +207629,6 @@
           {
             "name": "lr-deny-request",
             "type": "CustomEvent<{ waitUntil: ToolApprovalDialogWaitUntil }>",
-            "cancelable": "always",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-request-close",
-            "type": "CustomEvent<{ source: 'escape' | 'backdrop' }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -206826,13 +208095,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent",
-            "composed": true
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent",
             "composed": true
@@ -208245,14 +209507,14 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-maximize-change-request",
-            "type": "CustomEvent<{ readonly maximized: boolean }>",
+            "name": "lr-close-request",
+            "type": "CustomEvent<{ reason: 'escape' | 'backdrop' | 'close-button' }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-request-close",
-            "type": "CustomEvent<{ source: 'escape' | 'backdrop' | 'close-button' }>",
+            "name": "lr-maximize-change-request",
+            "type": "CustomEvent<{ readonly maximized: boolean }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -208767,7 +210029,20 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-tool-select-dialog",
+            "kind": "property",
+            "name": "autoCorrect",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "autocorrect"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -208821,13 +210096,13 @@
           },
           {
             "name": "autocorrect",
-            "property": "autoCorrect",
-            "type": "string",
+            "property": "autocorrect",
+            "type": "boolean",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
           },
           {
             "name": "enterkeyhint",
@@ -208960,14 +210235,34 @@
             "default": ""
           },
           {
-            "name": "autoCorrect",
+            "name": "autocorrect",
             "attribute": "autocorrect",
-            "type": "string",
+            "type": "boolean",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": true
+          },
+          {
+            "name": "autoCorrect",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": {
+              "tag": "lr-tool-select-dialog",
+              "kind": "property",
+              "name": "autoCorrect",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "autocorrect"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+            },
+            "hasDefault": false
           },
           {
             "name": "enterKeyHint",
@@ -209136,8 +210431,8 @@
             "constructor": "CustomEvent"
           },
           {
-            "name": "lr-request-close",
-            "type": "CustomEvent<{ source: 'escape' | 'backdrop' }>",
+            "name": "lr-close-request",
+            "type": "CustomEvent<{ reason: 'escape' | 'backdrop' }>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           }
@@ -209629,6 +210924,12 @@
         ],
         "events": [
           {
+            "name": "lr-approval-decision-request",
+            "type": "CustomEvent<ToolTimelineApprovalDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-tool-activate",
             "type": "CustomEvent<ToolTimelineActivateDetail>",
             "cancelable": "never",
@@ -209638,12 +210939,6 @@
             "name": "lr-tool-approval-close",
             "type": "CustomEvent<ToolTimelineActivateDetail & {reason: string}>",
             "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-tool-approval-decide-request",
-            "type": "CustomEvent<ToolTimelineApprovalDetail>",
-            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -211951,7 +213246,22 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-transfer-list",
+            "kind": "property",
+            "name": "showCounts",
+            "attribute": "show-counts",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutCounts",
+              "usage": "without-counts"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -212136,7 +213446,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-transfer-list",
+              "kind": "property",
+              "name": "showCounts",
+              "attribute": "show-counts",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCounts",
+                "usage": "without-counts"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -212149,6 +213472,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "without-counts",
+            "property": "withoutCounts",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -212346,7 +213679,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-transfer-list",
+              "kind": "property",
+              "name": "showCounts",
+              "attribute": "show-counts",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutCounts",
+                "usage": "without-counts"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -212385,6 +213731,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "withoutCounts",
+            "attribute": "without-counts",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -221316,7 +222672,50 @@
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
         "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-waterfall-chart",
+            "kind": "property",
+            "name": "showConnectors",
+            "attribute": "show-connectors",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutConnectors",
+              "usage": "without-connectors"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          },
+          {
+            "tag": "lr-waterfall-chart",
+            "kind": "property",
+            "name": "showTable",
+            "attribute": "show-table",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withDataTable",
+              "usage": "with-data-table"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "Charts share the name with-data-table for the visible data table."
+          },
+          {
+            "tag": "lr-waterfall-chart",
+            "kind": "property",
+            "name": "showValues",
+            "attribute": "show-values",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutValues",
+              "usage": "without-values"
+            },
+            "removalNotBefore": "40.0.0",
+            "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -221388,7 +222787,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showConnectors",
+              "attribute": "show-connectors",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutConnectors",
+                "usage": "without-connectors"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -221398,7 +222810,20 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showTable",
+              "attribute": "show-table",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withDataTable",
+                "usage": "with-data-table"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Charts share the name with-data-table for the visible data table."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -221408,9 +222833,52 @@
             "type": "boolean",
             "reflects": true,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showValues",
+              "attribute": "show-values",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutValues",
+                "usage": "without-values"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "with-data-table",
+            "property": "withDataTable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-connectors",
+            "property": "withoutConnectors",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-values",
+            "property": "withoutValues",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -221476,7 +222944,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showConnectors",
+              "attribute": "show-connectors",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutConnectors",
+                "usage": "without-connectors"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -221486,7 +222967,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showTable",
+              "attribute": "show-table",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withDataTable",
+                "usage": "with-data-table"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "Charts share the name with-data-table for the visible data table."
+            },
             "hasDefault": true,
             "default": false
           },
@@ -221496,7 +222990,20 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-waterfall-chart",
+              "kind": "property",
+              "name": "showValues",
+              "attribute": "show-values",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutValues",
+                "usage": "without-values"
+              },
+              "removalNotBefore": "40.0.0",
+              "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+            },
             "hasDefault": true,
             "default": true
           },
@@ -221509,6 +223016,36 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "withDataTable",
+            "attribute": "with-data-table",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutConnectors",
+            "attribute": "without-connectors",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutValues",
+            "attribute": "without-values",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -223227,12 +224764,6 @@
           {
             "name": "lr-copy-error",
             "type": "CustomEvent<LyraClipboardWriteFailure>",
-            "cancelable": "never",
-            "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-error",
-            "type": "CustomEvent<null>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },

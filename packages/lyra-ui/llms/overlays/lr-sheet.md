@@ -31,8 +31,10 @@ scroll locking.
 - `label: string = ''` (attribute `label`) — visible header title when the `label` slot is empty.
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) — suppresses the header
   row completely.
-- `showHandle: boolean = true` (attribute `show-handle`, reflected; set `show-handle="false"` to
-  hide) — displays the draggable, keyboard-accessible detent handle (`role="slider"`).
+- `withoutHandle: boolean = false` (attribute `without-handle`, reflected) — hides the draggable,
+  keyboard-accessible detent handle (`role="slider"`).
+- `showHandle: boolean = true` (attribute `show-handle`, reflected) — deprecated; use
+  `without-handle`, which has the opposite meaning. When both are written, the later one wins.
 
 ### Methods
 
@@ -56,8 +58,9 @@ scroll locking.
 - `lr-after-show` — fired after the open transition completes.
 - `lr-hide` — cancelable event fired before closing (`preventDefault()` keeps the sheet open), except when an open sheet is removed from the document, where it is non-cancelable.
 - `lr-after-hide` — fired after the close transition completes.
-- `lr-request-close` — cancelable event fired by built-in dismissal affordances with detail
-  `{ source: 'close-button' | 'keyboard' | 'overlay' | 'drag' }`.
+- `lr-close-request` — cancelable event fired by built-in dismissal affordances, before `lr-hide`,
+  with detail `{ reason: 'escape' | 'backdrop' | 'close-button' | 'drag' }`. `preventDefault()` keeps
+  the sheet open. `hide()` and setting `open` do not fire it.
 - `lr-snap-change` — fired when the active detent changes via drag, keyboard navigation, or
   `snapTo()` with detail `{ index: number; detent: number }`.
 
@@ -83,10 +86,10 @@ scroll locking.
 
 `type LyraSheetPlacement = 'bottom' | 'top' | 'start' | 'end';`
 
-`type LyraSheetCloseSource = 'close-button' | 'keyboard' | 'overlay' | 'drag';`
+`type LyraSheetCloseSource = 'escape' | 'backdrop' | 'close-button' | 'drag';`
 
 `LyraSheetRequestCloseDetail {
-  readonly source: LyraSheetCloseSource;
+  readonly reason: LyraSheetCloseSource;
 }`
 
 `LyraSheetSnapChangeDetail {
@@ -99,7 +102,7 @@ scroll locking.
   'lr-after-show': CustomEvent<null>;
   'lr-hide': CustomEvent<null>;
   'lr-after-hide': CustomEvent<null>;
-  'lr-request-close': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-close-request': CustomEvent<LyraSheetRequestCloseDetail>;
   'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
 }`
 

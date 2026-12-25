@@ -197,7 +197,7 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
       <div
         part="listbox"
         ?hidden=${p.listboxHidden}
-        ?data-positioned=${p.listboxPositioned}
+        ?data-positioned=${live(p.listboxPositioned)}
         id=${listId}
         role=${p.sourceErrorShown ? 'dialog' : 'listbox'}
         aria-busy=${String(p.hidesStaleSourceResults && p.pending)}

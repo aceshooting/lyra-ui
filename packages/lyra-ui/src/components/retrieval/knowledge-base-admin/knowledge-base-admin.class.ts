@@ -37,7 +37,11 @@ const KNOWLEDGE_BASE_ADMIN_TAB = literalSetConverter<KnowledgeBaseAdminTab>(
 const EMPTY_ROWS = Object.freeze([]);
 
 export interface LyraKnowledgeBaseAdminEventMap {
-  'lr-tab-change': CustomEvent<{ activeTab: KnowledgeBaseAdminTab }>;
+  'lr-tab-change': CustomEvent<{
+    value: KnowledgeBaseAdminTab;
+    /** @deprecated Use `value`. */
+    activeTab: KnowledgeBaseAdminTab;
+  }>;
   'lr-activate': CustomEvent<{ value: KnowledgeBaseAdminTab }>;
   'lr-source-create': CustomEvent<null>;
   'lr-source-sync': CustomEvent<{ sourceId: string }>;
@@ -66,7 +70,8 @@ export interface LyraKnowledgeBaseAdminEventMap {
  *
  * @customElement lr-knowledge-base-admin
  * @slot settings - Optional host-owned ingestion, chunking, embedding, or permissions controls.
- * @event lr-tab-change - The active operations tab changed. `detail: { activeTab }`.
+ * @event lr-tab-change - The active operations tab changed. `detail: { value, activeTab }`,
+ *   where `activeTab` is a deprecated second spelling of `value`.
  * @event lr-activate - Fired on every user activation of an available tab -- a click, or an
  *   Arrow/Home/End key -- whether or not `activeTab` actually moved. `detail: { value }` carries
  *   the activated tab, the same identity `lr-tab-change` reports. Bubbling and composed, so a host
@@ -222,7 +227,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     if (tab === 'ingestion' && this.withoutIngestion) return;
     if (tab !== this.activeTab) {
       this.activeTab = tab;
-      this.emit('lr-tab-change', { activeTab: tab });
+      this.emit('lr-tab-change', { value: tab, activeTab: tab });
     }
     // Every activation of an available tab reports, including the re-pick of the active tab that
     // `lr-tab-change` is defined to stay silent for. See the class doc's `lr-activate` entry.
@@ -249,7 +254,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
       shadowFocusTarget(this)?.matches('[role="tab"]') ?? false;
     this.activeTab = 'sources';
     this.scheduleAfterUpdate(() => {
-      if (this.activeTab === 'sources') this.emit('lr-tab-change', { activeTab: 'sources' });
+      if (this.activeTab === 'sources') this.emit('lr-tab-change', { value: 'sources', activeTab: 'sources' });
     }, 'tab-correction');
   }
 

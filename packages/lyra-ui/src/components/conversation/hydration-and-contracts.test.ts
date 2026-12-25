@@ -89,10 +89,10 @@ describe('composer validity while barred', () => {
     composer.requestUpdate();
     await composer.updateComplete;
     expect(input.getAttribute('aria-invalid')).to.equal('true');
-    composer.readOnly = true;
+    composer.readonly = true;
     await composer.updateComplete;
     expect(input.getAttribute('aria-invalid')).to.equal('false');
-    composer.readOnly = false;
+    composer.readonly = false;
     await composer.updateComplete;
     expect(input.getAttribute('aria-invalid')).to.equal('true');
   });

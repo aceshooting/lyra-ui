@@ -1,0 +1,134 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-chat-viewport.js';
+import type { LyraChatViewport } from '../../lr-chat-viewport.js';
+import { twoFrames } from '../../../../test/frames.js';
+
+const scrollOf = (el: LyraChatViewport) => el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+const hasPill = (el: LyraChatViewport) => el.shadowRoot!.querySelector('[part="jump-pill"]') !== null;
+
+async function mount(): Promise<LyraChatViewport> {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:300px"
+    >${Array.from({ length: 30 }, (_, index) => html`<div style="block-size:40px">Row ${index}</div>`)}</lr-chat-viewport>`);
+  for (let i = 0; i < 4; i++) await twoFrames();
+  return el;
+}
+
+type Step = 'read' | 'style' | 'scroll' | 'render';
+
+/**
+ * Records, in order, the component's geometry reads, its style writes on the scroller, its programmatic
+ * scrolls, and the moment the jump button enters or leaves the shadow tree. A read after a write of
+ * another kind forces a layout, so the number of write-to-read changes is the number of forced layouts.
+ */
+function traceLayout(el: LyraChatViewport): { steps: Step[]; stop: () => void } {
+  const scroll = scrollOf(el);
+  const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  const steps: Step[] = [];
+  let pill = hasPill(el);
+  const add = (step: Step): void => {
+    const now = hasPill(el);
+    if (now !== pill) steps.push('render');
+    pill = now;
+    steps.push(step);
+  };
+  const spied: [HTMLElement | CSSStyleDeclaration, string][] = [];
+  const own = (target: HTMLElement | CSSStyleDeclaration, key: string, descriptor: PropertyDescriptor): void => {
+    Object.defineProperty(target, key, { configurable: true, ...descriptor });
+    spied.push([target, key]);
+  };
+  const reads = (target: HTMLElement, key: string, proto: object): void => {
+    const native = Object.getOwnPropertyDescriptor(proto, key)!;
+    own(target, key, {
+      get() { add('read'); return native.get!.call(target); },
+      ...(native.set ? { set(value: unknown) { add('scroll'); native.set!.call(target, value); } } : {}),
+    });
+  };
+  for (const key of ['scrollTop', 'scrollHeight', 'clientHeight']) reads(scroll, key, Element.prototype);
+  reads(content, 'offsetHeight', HTMLElement.prototype);
+  for (const target of [scroll, ...Array.from(el.children) as HTMLElement[]]) {
+    own(target, 'getBoundingClientRect', { value: () => {
+      add('read');
+      return Element.prototype.getBoundingClientRect.call(target);
+    } });
+  }
+  own(scroll, 'scrollTo', { value: (options: ScrollToOptions) => {
+    add('scroll');
+    Reflect.apply(Element.prototype.scrollTo, scroll, [options]);
+  } });
+  const { style } = scroll;
+  own(style, 'setProperty', { value: (name: string, value: string) => {
+    add('style');
+    CSSStyleDeclaration.prototype.setProperty.call(style, name, value);
+  } });
+  return {
+    steps,
+    stop: () => { for (const [target, key] of spied) Reflect.deleteProperty(target, key); },
+  };
+}
+
+/** Reads that follow a render or a style write, which is where the browser has to lay out again. */
+const forcedLayouts = (steps: readonly Step[]): number => {
+  let dirty = false;
+  let forced = 0;
+  for (const step of steps) {
+    if (step === 'style' || step === 'render') dirty = true;
+    else if (dirty) { forced++; dirty = false; }
+  }
+  return forced;
+};
+
+describe('forced layouts of a follow switch', () => {
+  it('reads the reading position before the release writes anything', async () => {
+    const el = await mount();
+    // At the very start the component owns the anchor and writes `overflow-anchor`.
+    scrollOf(el).scrollTop = 0;
+    el.follow = true;
+    const trace = traceLayout(el);
+    try {
+      el.follow = false;
+      await el.updateComplete;
+    } finally {
+      trace.stop();
+    }
+    expect(hasPill(el)).to.equal(true);
+    expect(trace.steps.includes('read')).to.equal(true);
+    expect(forcedLayouts(trace.steps)).to.equal(0);
+  });
+
+  it('forces at most one layout when following again', async () => {
+    const el = await mount();
+    el.follow = false;
+    await el.updateComplete;
+    scrollOf(el).scrollTop = 0;
+    for (let i = 0; i < 2; i++) await twoFrames();
+    const trace = traceLayout(el);
+    try {
+      el.follow = true;
+      await el.updateComplete;
+    } finally {
+      trace.stop();
+    }
+    expect(hasPill(el)).to.equal(false);
+    expect(forcedLayouts(trace.steps)).to.equal(1);
+    // Following again scrolls smoothly, so the end is reached a little later.
+    await waitUntil(() => {
+      const { scrollTop, scrollHeight, clientHeight } = scrollOf(el);
+      return scrollHeight - scrollTop - clientHeight <= 1;
+    }, 'the transcript arrives at the end', { timeout: 4000 });
+  });
+
+  it('keeps the released message in place when history is prepended in the same task', async () => {
+    const el = await mount();
+    const scroll = scrollOf(el);
+    const first = el.children[Math.floor(scroll.scrollTop / 40) + 1] as HTMLElement;
+    const offset = () => first.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+    const before = offset();
+    el.follow = false;
+    await el.updateComplete;
+    const history = document.createElement('div');
+    history.style.blockSize = '200px';
+    el.prepend(history);
+    for (let i = 0; i < 4; i++) await twoFrames();
+    expect(offset()).to.be.closeTo(before, 1);
+  });
+});

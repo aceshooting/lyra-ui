@@ -10,18 +10,26 @@ const packagesDir = path.dirname(path.dirname(path.dirname(fileURLToPath(import.
 /**
  * `status` and `since` are the maturity the companion's own package declares for the tag (the
  * centralized lyra-ui metadata does not cover other packages). `family` places a companion tag in the `llms/<family>.md` that documents it; `importPath` is the
- * module a consumer imports to register it; `classImportPath` exports the class without registering it. `sourceRoot` is where its class module and stylesheet live.
+ * module a consumer imports to register it; `classImportPath` exports the class without registering it. `tagImports`
+ * holds the paths and `since` of a tag that differ from the package's first one. `sourceRoot` is where its class module and stylesheet live.
  */
 export const COMPANION_MANIFESTS = Object.freeze([
   Object.freeze({
     directory: 'lyra-docs',
     package: '@aceshooting/lyra-docs',
-    tags: Object.freeze(['lr-docx-editor']),
+    tags: Object.freeze(['lr-docx-editor', 'lr-xlsx-editor']),
     family: 'viewers',
     status: 'experimental',
     since: '0.1.0',
     importPath: '@aceshooting/lyra-docs/docx/editor',
     classImportPath: '@aceshooting/lyra-docs/docx/editor.class',
+    tagImports: Object.freeze({
+      'lr-xlsx-editor': Object.freeze({
+        importPath: '@aceshooting/lyra-docs/xlsx/editor',
+        classImportPath: '@aceshooting/lyra-docs/xlsx/editor.class',
+        since: 'unreleased',
+      }),
+    }),
   }),
   Object.freeze({
     directory: 'lyra-gen',

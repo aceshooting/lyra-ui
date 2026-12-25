@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `announceStatus` / `announce-status` since `unreleased`; use property `without-announcements`; removal not before `40.0.0` — Parts that are on by default are turned off with a without- member.
 - **Optional peers** none
 - **Themeable via** 14 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `collapse-button`: `--lr-chat-message-bubble-radius`; `retry-button`: `--lr-chat-message-bubble-radius`
@@ -77,11 +77,12 @@ after the write fulfills.
   start/end (mirrored under RTL). When the message has both an avatar and a visible header, the
   badges and collapse toggle align to the avatar's block midpoint. Any other value behaves as
   `'top'`.
-- `announceStatus: boolean = true` (attribute `announce-status`, reflected; `announce-status="false"`
-  in markup turns it off) — whether status transitions are announced through the shared live region
-  (see "Accessibility of `status`" below). Off, neither the failure nor the streaming-complete
+- `withoutAnnouncements: boolean = false` (attribute `without-announcements`, reflected) — stops
+  announcing status transitions through the shared live region (see "Accessibility of `status`"
+  below). While set, neither the failure nor the streaming-complete
   announcement fires; the visible `[part="status-text"]` is unchanged. Use it when the application
-  announces each finished reply with its own text.
+  announces each finished reply with its own text. `announceStatus: boolean = true`
+  (`announce-status`) is its deprecated alias with the opposite meaning.
 
 **Events:** `lr-message-retry` (`detail: { messageId?: string }`; fired by the built-in retry button,
 only rendered when `status="failed"`). `lr-toggle-request` is cancelable and carries
@@ -215,7 +216,7 @@ Accessibility of `status`: the current status is always available as plain visib
 politely (`"Message complete."`) — so a screen-reader user not currently focused on this message
 still learns about it. No other status transition is announced (e.g. `streaming`→`sending`, or
 `sending`→`sent` without having passed through `streaming`, produce no announcement).
-`announce-status="false"` (`announceStatus = false`) turns off both announcements.
+`without-announcements` turns off both announcements.
 
 **Known gotchas:**
 

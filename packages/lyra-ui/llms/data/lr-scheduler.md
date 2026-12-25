@@ -67,8 +67,9 @@ token change (theme attribute and colour-scheme changes are picked up automatica
 
 - `lr-event-select` — `{ event }`, the caller's record (same name and detail as `lr-calendar`).
 - `lr-date-select` — `{ date }`: a day header was activated.
-- `lr-range-change` — `{ viewDate, start, end }` (ISO days, `end` inclusive): navigation changed
-  the visible days; fetch that range here.
+- `lr-range-change` — `{ viewDate, start: Date, end: Date, startDay, endDay }`: navigation changed
+  the visible days; fetch that range here. `start` and `end` are midnight in `timeZone`, `startDay`
+  and `endDay` the same bounds as ISO days. The end is exclusive: a one-day view ends on the next day.
 - `lr-event-create` — cancelable, `{ start: Date, end: Date, allDay, startDay?, endDay? }`.
 - `lr-event-move` — cancelable, `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
 - `lr-event-resize` — cancelable, same detail; only a timed event's end changes.

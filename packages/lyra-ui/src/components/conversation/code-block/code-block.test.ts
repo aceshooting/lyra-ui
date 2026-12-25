@@ -27,7 +27,7 @@ function internalsOf(el: LyraCodeBlock): Internals {
 
 const jsSample = "const x = 1;";
 
-it("defaults to no language/filename, collapsible=false, collapsed=false, withoutCopyButton=false, no max-height", async () => {
+it("defaults to no language/filename, collapsible=false, collapsed=false, withoutCopy=false, no max-height", async () => {
   const el = (await fixture(
     html`<lr-code-block></lr-code-block>`
   )) as LyraCodeBlock;
@@ -36,7 +36,7 @@ it("defaults to no language/filename, collapsible=false, collapsed=false, withou
   expect(el.filename).to.equal("");
   expect(el.collapsible).to.be.false;
   expect(el.collapsed).to.be.false;
-  expect(el.withoutCopyButton).to.be.false;
+  expect(el.withoutCopy).to.be.false;
   expect(el.maxHeight).to.equal("");
   expect(el.lineNumbers).to.be.false;
 });
@@ -57,21 +57,21 @@ it("reads the theme-level scrollbar hook on the body scrollport, defaulting to a
   expect(computed.scrollbarGutter).to.equal("stable");
 });
 
-it("reflects without-copy-button and hides the copy control", async () => {
+it("reflects without-copy and hides the copy control", async () => {
   const el = (await fixture(
     html`<lr-code-block .code=${jsSample}></lr-code-block>`
   )) as LyraCodeBlock;
-  expect(el.hasAttribute("without-copy-button")).to.be.false;
+  expect(el.hasAttribute("without-copy")).to.be.false;
   expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]')).to.have.lengthOf(1);
 
-  el.withoutCopyButton = true;
+  el.withoutCopy = true;
   await el.updateComplete;
-  expect(el.hasAttribute("without-copy-button")).to.be.true;
+  expect(el.hasAttribute("without-copy")).to.be.true;
   expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]')).to.have.lengthOf(0);
 
-  el.removeAttribute("without-copy-button");
+  el.removeAttribute("without-copy");
   await el.updateComplete;
-  expect(el.withoutCopyButton).to.be.false;
+  expect(el.withoutCopy).to.be.false;
   expect(el.shadowRoot!.querySelectorAll('[part~="copy-button"]')).to.have.lengthOf(1);
 });
 
@@ -96,7 +96,7 @@ it("renders optional line numbers for plain code without changing the copied sou
 it("preserves every ordinary multiline source character when line numbers are off", async () => {
   const source = "first\n\nthird\n";
   const el = (await fixture(
-    html`<lr-code-block without-copy-button .code=${source}></lr-code-block>`
+    html`<lr-code-block without-copy .code=${source}></lr-code-block>`
   )) as LyraCodeBlock;
   const code = el.shadowRoot!.querySelector('[part="code"]')!;
   expect(code.textContent).to.equal(source);
@@ -205,7 +205,7 @@ it("retints the language badge from --lr-code-block-language-bg/-color", async (
 
 it("renders no header at all when there is nothing to put in it", async () => {
   const el = (await fixture(
-    html`<lr-code-block without-copy-button .code=${jsSample}></lr-code-block>`
+    html`<lr-code-block without-copy .code=${jsSample}></lr-code-block>`
   )) as LyraCodeBlock;
   expect(el.shadowRoot!.querySelector('[part="header"]') == null).to.be.true;
 });
@@ -258,7 +258,7 @@ it("applies max-height as a CSS custom property on the body", async () => {
 it("honors an inherited max-height hook without the max-height attribute", async () => {
   const wrapper = (await fixture(html`
     <div style="--lr-code-block-max-height: 41px">
-      <lr-code-block without-copy-button .code=${"a\nb\nc\nd"}></lr-code-block>
+      <lr-code-block without-copy .code=${"a\nb\nc\nd"}></lr-code-block>
     </div>
   `)) as HTMLElement;
   const el = wrapper.querySelector("lr-code-block") as LyraCodeBlock;

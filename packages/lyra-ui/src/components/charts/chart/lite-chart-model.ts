@@ -232,9 +232,9 @@ export class LiteChartModel {
     return { x, y };
   }
 
-  /** Effective Y-axis scale (`yScale` overrides `scale`; accepts `'log'` alias). */
+  /** Effective Y-axis scale (`yScale` overrides `scaleType`; accepts `'log'` alias). */
   effectiveYScale(): LyraLiteChartScale {
-    return normalizeLiteChartScale(this.host.yScale ?? this.host.scale);
+    return normalizeLiteChartScale(this.host.yScale ?? this.host.scaleType);
   }
 
   /** Effective X-axis scale for numeric scatter plots (accepts `'log'` alias). */

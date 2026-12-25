@@ -31,10 +31,9 @@ extend-exclude = [
   "plugins/lyra-ui/skills/lyra-ui/references/",
   "pnpm-lock.yaml",
 
-  # Release history and recorded evidence: commit hashes, historical wording, tool output.
+  # Release history: commit hashes, historical wording, tool output.
   "CHANGELOG.md",
   "docs/changelog/",
-  "docs/evidence/",
   "packages/lyra-flags/THIRD_PARTY_NOTICES.md",
 
   # Public signing-key armor is cryptographic data.

@@ -39,7 +39,7 @@ export interface LyraSwitchEventMap {
   // The proposal, not the outcome: `checked` still holds the old value while this dispatches, so
   // `detail.checked` is what the control would become. Same request/commit shape `<lr-details>`
   // uses, with the direction in the detail rather than in two direction-named events.
-  'lr-switch-toggle-request': CustomEvent<{ checked: boolean; value: string }>;
+  'lr-change-request': CustomEvent<{ checked: boolean; value: string }>;
 }
 class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
 
@@ -89,8 +89,8 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * ArrowLeft/ArrowRight, or
  * the programmatic `click()` activation path). `detail: { checked, value }`. Not fired for a plain
  * `.checked` property assignment, `form.reset()`, session-state restoration, or a user toggle a
- * listener refused through `lr-switch-toggle-request`.
- * @event lr-switch-toggle-request - A user toggle (click, Space, the logical arrow keys, or the
+ * listener refused through `lr-change-request`.
+ * @event lr-change-request - A user toggle (click, Space, the logical arrow keys, or the
  * programmatic `click()` activation path) is about to change `checked`; `detail: { checked, value }`
  * carries the state the control *would* take (`value` is the current `.value`, unaffected by the
  * toggle), and `checked` itself still holds the old value while
@@ -116,7 +116,7 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * touched anything.
  * @cssstate user-valid - `valid`, but only after the user has interacted: a toggle the host
  * allowed, a blur, `reportValidity()`, or a submission attempt. Not after a silent
- * `checkValidity()` alone. A toggle refused through `lr-switch-toggle-request` is deliberately
+ * `checkValidity()` alone. A toggle refused through `lr-change-request` is deliberately
  * not one of them -- nothing changed, so nothing is revealed until the user interacts again.
  * @cssstate user-invalid - `invalid` after that same interaction. Style validation errors with this
  * rather than `invalid`: a pristine required switch is genuinely invalid, but colouring it red
@@ -252,7 +252,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     changed: present => { this.hasLabelSlot = present; },
   });
   // Shared with every other veto point in this library: `emit()` is synchronous, so a listener
-  // that answers `lr-switch-toggle-request` by writing `checked` itself finishes before the
+  // that answers `lr-change-request` by writing `checked` itself finishes before the
   // built-in commit runs, and a before/after value compare reads "unchanged" whenever it wrote
   // back the value the control already held. The guard records that a write happened.
   private toggleGuard = new VetoWriteGuard();
@@ -318,7 +318,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     requestThenCommit({
       requestDetail: { checked: next, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-switch-toggle-request', detail, init),
+        this.emit('lr-change-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
         // A listener that disabled, detached or adopted the switch withdrew the toggle it was asked about.

@@ -1,4 +1,5 @@
 import { twoFrames } from '../../../../test/frames.js';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-activity-feed.js';
@@ -445,6 +446,7 @@ describe('focus repair', () => {
       html`<lr-activity-feed expanded style="--lr-activity-feed-max-height: 1rem" .entries=${makeEntries(2)}></lr-activity-feed>`,
     )) as LyraActivityFeed;
     const body = el.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
+    await layoutPassDone(); // The pass makes the overflowing body focusable.
     body.focus();
     expect(el.shadowRoot!.activeElement === body).to.be.true;
 
@@ -516,6 +518,7 @@ describe('focus repair', () => {
       html`<lr-activity-feed expanded style="--lr-activity-feed-max-height: 1rem" .entries=${entries}></lr-activity-feed>`,
     )) as LyraActivityFeed;
     const body = el.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
+    await layoutPassDone(); // The pass makes the overflowing body focusable.
     body.focus();
     expect(el.shadowRoot!.activeElement === body).to.be.true;
 

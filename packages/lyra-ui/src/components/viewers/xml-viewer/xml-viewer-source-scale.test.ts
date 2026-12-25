@@ -316,7 +316,7 @@ it('rejects provider copy overflow without clipboard or clipboard-error events',
     // Exceed the UTF-8 byte budget after crossing the validator's scheduling slice.
     const { provider } = source(1); provider.copy = async () => 'é'.repeat(65_538);
     const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable max-bytes="131074" .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
-    await ready(el); let clipboardErrors = 0; el.addEventListener('lr-error', () => clipboardErrors++);
+    await ready(el); let clipboardErrors = 0; el.addEventListener('lr-copy-error', () => clipboardErrors++);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();
     await waitUntil(() => el.shadowRoot!.querySelector('[part="toolbar"]')?.textContent?.includes('Copy failed') === true, 'bounded copy failure', { timeout: 5000 });
     expect(writes).to.equal(0); expect(clipboardErrors).to.equal(0);
@@ -467,7 +467,7 @@ it('does not emit clipboard failure events after localization installs a newer s
  try {
   const {provider}=source(1);provider.copy=async()=> 'old';
   const el=await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .treeSource=${provider}></lr-xml-viewer>`);await ready(el);
-  let errors=0;el.addEventListener('lr-error',()=>errors++);
+  let errors=0;el.addEventListener('lr-copy-error',()=>errors++);
   const seam = el as unknown as { localize(key: string, ...args: unknown[]): string };
   const localize=seam.localize.bind(el);let replaced=false;
   seam.localize=((key: string, ...args: unknown[])=>{if(key==='copyFailed'&&!replaced){replaced=true;el.treeSource=source(1).provider;}return (localize as Function)(key,...args);}) as typeof seam.localize;
@@ -533,7 +533,7 @@ it('checks complete UTF-8 provider copy against normalized XML maxBytes', async 
     const { provider } = source(1); let limit = 0;
     provider.copy = async request => { limit = request.maxBytes; return 'ééé'; };
     const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable max-bytes="5" .treeSource=${provider}></lr-xml-viewer>`);
-    await ready(el); let errors = 0; el.addEventListener('lr-error', () => errors++);
+    await ready(el); let errors = 0; el.addEventListener('lr-copy-error', () => errors++);
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!.click();
     await waitUntil(() => el.shadowRoot!.querySelector('[part="toolbar"]')?.textContent?.includes('Copy failed') === true);
     expect(limit).to.equal(5); expect(writes).to.equal(0); expect(errors).to.equal(0);
@@ -595,7 +595,7 @@ describe('provider copy clipboard failures', () => {
   for (const { name, clipboard, expected } of cases) {
     it(`reports a ${name}`, async () => {
       const { events, outcome } = await copyWith(clipboard);
-      expect(events).to.deep.equal(['error', 'copy-error']);
+      expect(events).to.deep.equal(['copy-error']);
       expect(outcome).to.include(expected);
     });
   }

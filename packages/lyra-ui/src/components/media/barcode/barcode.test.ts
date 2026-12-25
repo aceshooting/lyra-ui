@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import {
   enterForcedColors,
@@ -14,6 +15,9 @@ import {
   type LyraBarcodeErrorEventDetail,
 } from '../../lr-barcode.js';
 
+// `displayValue` is the deprecated inverse of `withoutValueText`.
+expectDeprecatedUsage('lr-barcode', 'property', 'displayValue');
+
 function assertiveAnnouncements(): string[] {
   const sink = document.querySelector<HTMLElement>(
     `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`,
@@ -27,7 +31,9 @@ describe('lr-barcode', () => {
     expect(el.value).to.equal('');
     expect(el.format).to.equal('code128');
     expect(el.label).to.equal('');
+    expect(el.withoutValueText).to.equal(false);
     expect(el.displayValue).to.equal(true);
+    expect(el.hasAttribute('without-value-text')).to.equal(false);
     expect(el.hasAttribute('display-value')).to.equal(false);
     expect(el.width).to.equal(2);
     expect(el.height).to.equal(80);
@@ -144,6 +150,45 @@ describe('lr-barcode', () => {
     await hiddenByAttr.updateComplete;
     expect(hiddenByAttr.getAttribute('display-value')).to.equal('false');
     expect(hiddenByAttr.shadowRoot!.querySelector('[part="text"]') === null).to.equal(true);
+  });
+
+  it('hides the value text with without-value-text, and shares its state with display-value', async () => {
+    const textOf = (target: LyraBarcode) => target.shadowRoot!.querySelector('[part="text"]');
+    const el = await fixture<LyraBarcode>(html`<lr-barcode value="123456" without-value-text></lr-barcode>`);
+    expect(textOf(el) === null).to.equal(true);
+    expect(el.displayValue).to.equal(false);
+    expect(el.hasAttribute('display-value'), 'the deprecated attribute stays out of new markup').to.equal(false);
+
+    el.withoutValueText = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('without-value-text')).to.equal(false);
+    expect(textOf(el) !== null).to.equal(true);
+
+    el.displayValue = false;
+    await el.updateComplete;
+    expect(el.withoutValueText).to.equal(true);
+    expect(el.hasAttribute('without-value-text')).to.equal(true);
+
+    const both = await fixture<LyraBarcode>(html`<lr-barcode value="123456" display-value="false" without-value-text></lr-barcode>`);
+    expect(textOf(both) === null).to.equal(true);
+    both.removeAttribute('display-value');
+    await both.updateComplete;
+    expect(both.withoutValueText, 'the last write wins').to.equal(false);
+    expect(textOf(both) !== null).to.equal(true);
+  });
+
+  it('warns once for display-value and never for without-value-text', async () => {
+    const usage = [{ tag: 'lr-barcode', kind: 'property', name: 'displayValue' }] as const;
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraBarcode>(html`<lr-barcode value="1" without-value-text></lr-barcode>`);
+      el.withoutValueText = false;
+      await el.updateComplete;
+    })).to.have.length(0);
+    expect(await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraBarcode>(html`<lr-barcode value="1" display-value="false"></lr-barcode>`);
+      el.displayValue = true;
+      await el.updateComplete;
+    })).to.have.length(1);
   });
 
   it('uses blankNumberConverter and clamps width, height, and margin safely', async () => {

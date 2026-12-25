@@ -41,6 +41,7 @@ The `docx-editor` slice translates the toolbar, dialogs, status messages and acc
 names of `lr-docx-editor` from `@aceshooting/lyra-docs`. Import
 `@aceshooting/lyra-translations/fr/docx-editor.js` to load just the French editor
 messages, or import `fr.js` for all families. English defaults ship with the editor.
+The `xlsx-editor` slice does the same for `lr-xlsx-editor`.
 
 The `live-chat` slice translates the top bar, composer, dialogs, status messages and accessible
 names of `lr-live-chat` from `@aceshooting/lyra-live`. Import

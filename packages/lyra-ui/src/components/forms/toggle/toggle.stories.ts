@@ -13,7 +13,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'A two-state button that owns its `pressed` state. A user activation emits the cancelable `lr-toggle-toggle-request`, then `lr-change`; programmatic writes are silent. Keep the label constant while the state changes: `aria-pressed` alone conveys it.',
+          'A two-state button that owns its `pressed` state. A user activation emits the cancelable `lr-change-request`, then `lr-change`; programmatic writes are silent. Keep the label constant while the state changes: `aria-pressed` alone conveys it.',
       },
     },
   },

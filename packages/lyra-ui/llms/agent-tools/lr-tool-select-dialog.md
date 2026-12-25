@@ -4,7 +4,7 @@ The polite announcement after search reports the total number of matches, includ
 
 The title defaults to heading level 2. Set `heading-level` to 1–6 or `none` to control its place in the outline.
 
-User dismissal emits cancelable `lr-request-close` with `{ source }` before closing. The built-in search folds accents. Custom filters receive the trimmed, lowercased query.
+User dismissal emits cancelable `lr-close-request` with `{ reason }` before closing. The built-in search folds accents. Custom filters receive the trimmed, lowercased query.
 
 The panel accepts `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius`, and `--lr-overlay-shadow-modal`.
 
@@ -72,8 +72,10 @@ string; disabled?: boolean; disabledReason?: string }` — one selectable agent 
 - `filter: ToolSelectFilter | null = null` (attribute: false) — overrides the built-in
   case-insensitive name/description substring match.
 - `autocomplete: string = ''`, `spellcheck: boolean = true`, `autocapitalize: string = ''`,
-  `autoCorrect: string = ''` (`autocorrect`), `inputMode: string = ''` (`inputmode`), and
+  `autocorrect: boolean = true` (`null` or no attribute leaves it to the browser and reads as `true`), `inputMode: string = ''` (`inputmode`), and
   `enterKeyHint: string = ''` (`enterkeyhint`) — forwarded to the search `<input>`.
+- `autoCorrect: string = ''` (attribute: false) — deprecated; use the boolean `autocorrect` property.
+  The `autocorrect` attribute is unchanged.
 
 **Methods:** `show(): void` opens the dialog; `hide(reason: ToolSelectDialogCloseReason = 'api'):
 void` performs the reasoned API dismissal;
@@ -84,7 +86,7 @@ void` performs the reasoned API dismissal;
 `useDefaults` state) is cancelable and fires before either property changes. Calling
 `preventDefault()` retains the current `selectedToolIds`/`useDefaults` values, and the built-in
 checkbox or switch never flips at all — the proposal is raised from that control's own
-`lr-checkbox-toggle-request`/`lr-switch-toggle-request`, before it writes its `checked` state, so a
+`lr-change-request`, before it writes its `checked` state, so a
 refused change shows no flip-and-snap-back. A host can prevent a proposal while it validates or
 persists it, then assign the desired detail values after that work succeeds. After acceptance,
 noncancelable `lr-change` carries the same complete state, with the host properties already
@@ -94,12 +96,12 @@ over the request; recursive requests are ignored. `lr-close`
 click when `lightDismiss` is enabled, or a `close()` call; not dialog-scoped — nesting this dialog
 inside a consumer's own `<lr-dialog>` means that dialog's `lr-close` listener also observes this
 event, see `<lr-dialog>`'s `lr-close` section in `overlays.md` for the full list of emitters and the
-target-filtering guard). `lr-request-close` is cancelable before user dismissal.
-Its `detail.source` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
+target-filtering guard). `lr-close-request` is cancelable before user dismissal; `close()` and `hide()` do not fire it.
+Its `detail.reason` is `'escape'` or `'backdrop'`, and `preventDefault()` keeps the dialog open.
 The dialog re-dispatches no-detail `focus` and `blur` events when the search input gains or loses focus.
 Native `input`/`change` and prefixed `lr-input`/`lr-change` events from the built-in checkbox and
 switch controls stop at the dialog boundary, as do their own
-`lr-checkbox-toggle-request`/`lr-switch-toggle-request` proposals; listen for the single aggregate
+`lr-change-request` proposals; listen for the single aggregate
 `lr-change-request` proposal.
 
 **Slots:** `footer` — optional action buttons (e.g. a "Done" button), rendered in a bottom row. Changes

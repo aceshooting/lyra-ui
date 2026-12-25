@@ -16,6 +16,31 @@ reaches) would clone more than 100,000 elements is refused with the localized
 `documentPreviewResourceTooLarge` message instead of freezing the page. The same element, depth and
 `<use>` ceilings apply to SVG embedded in HTML, email, DOCX and included documents.
 
+The viewer also draws Windows metafiles (`.emf`, `.wmf`) and Visio drawings (`.vsdx`, `.vsdm`) as
+inline SVG. Each reader is built in, loads only when a file of its format opens, and needs no peer
+when the type, `name` or URL announces the format. Otherwise the format is recognized from the bytes
+after `dompurify` loads. Drawings lie on white, as these formats assume. The viewer
+registration entry matches these files in `lr-document-viewer`.
+
+- Metafiles show lines, curves, polygons, ellipses, arcs, paths and text with their pens, brushes and
+  fonts. Text is decoded in the character set of its font, and the Symbol font's letters appear as
+  Unicode symbols. A pattern brush shows as its average color. Bitmaps of 1, 4, 8, 16, 24 and
+  32 bits a pixel, plain or run-length encoded, and embedded PNG and JPEG files appear as raster
+  images; a transparency mask is joined with the picture drawn over it. Gradients, clipping, bitmaps
+  in a device format and other raster operations that combine with what lies below are not shown. EMF+
+  records are only read when a file has no plain drawing records, and then only their bitmaps are
+  shown. A metafile with nothing but unsupported records shows the
+  load error instead of a blank image. Other symbol fonts, such as Wingdings, show their plain
+  letters. A file is capped at 500,000 records, 10,000 bitmaps, 16,777,216 pixels in one bitmap and
+  67,108,864 in all, 64 MiB of pictures and five seconds.
+- Visio drawings show shapes, groups, master shapes, background pages, line and fill colors, curves, and text
+  wrapped by an estimate. Pages are stacked in one image. Theme colors, embedded pictures, gradients,
+  shadows, arrowheads, rounded corners and layers are not shown: a shape filled or outlined by the
+  theme appears white with a black outline. Text takes the format of its first characters. Polylines
+  and splines saved in the older row types are drawn as straight lines. A file is capped at 2,000 entries,
+  100 MiB expanded, 200 pages and 20,000 shapes. The older binary `.vsd` format is not supported.
+- Every drawing is capped at 50,000 shapes, 1,000,000 points and 1,000,000 characters of text.
+
 Fitting SVG content stays centered. In a capped nonzoomable viewer, overflowing content begins
 inside the body's reachable scroll range, keeping both its top and bottom available.
 

@@ -8,6 +8,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { isCrossRealmPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
 import { literalSetConverter } from '../../../internal/converters.js';
@@ -559,6 +560,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   static override styles = [LyraElement.styles, styles];
 
   private effectivePath: readonly LyraDrilldownNode[] = EMPTY_PATH;
+  #pathSource?: WeakRef<object>;
   private pathSourceCount = 0;
   private pathRevision = 0;
   private categorySourceCounts: ReadonlyMap<
@@ -574,6 +576,8 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   }
   set path(value: readonly LyraDrilldownNode[]) {
     const previous = this.effectivePath;
+    if (value === previous || (isRuntimeArray(value) && this.#pathSource?.deref() === value)) return;
+    this.#pathSource = isRuntimeArray(value) ? new WeakRef(value) : undefined;
     const normalized = normalizePath(value);
     this.effectivePath = normalized.path;
     this.pathSourceCount = normalized.sourceCount;
@@ -582,18 +586,16 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     this.requestUpdate('path', previous);
   }
 
-  private effectiveTypes: readonly LyraNodeTypeStyle[] = EMPTY_TYPES;
+  readonly #types = new SnapshotProperty<readonly LyraNodeTypeStyle[]>(EMPTY_TYPES, (value) => normalizeTypes(value));
 
   /** Immutable node-type styling forwarded to entity cards. Invalid and duplicate entries are
    * ignored. This is structurally identical to the graph/entity node-style vocabulary. */
   @property({ attribute: false })
   get types(): readonly LyraNodeTypeStyle[] {
-    return this.effectiveTypes;
+    return this.#types.read();
   }
   set types(value: readonly LyraNodeTypeStyle[]) {
-    const previous = this.effectiveTypes;
-    this.effectiveTypes = normalizeTypes(value);
-    this.requestUpdate('types', previous);
+    this.#types.assign(this, 'types', value);
   }
 
   private activeCategoryValue: LyraDrilldownCategory | '' = '';
@@ -978,7 +980,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           part="entity-item"
           .entity=${this.entityCardValue(entity)}
           .strings=${this.strings}
-          .types=${this.effectiveTypes}
+          .types=${this.types}
           .communityLabel=${this.communityLabel}
           .withoutFocusButton=${this.withoutFocusButton}
           @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) =>

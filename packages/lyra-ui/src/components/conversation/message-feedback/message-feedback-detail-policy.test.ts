@@ -220,7 +220,7 @@ describe('feedback detail reason and comment policy', () => {
     for (const cause of ['veto', 'pending'] as const) {
       const el = await create({ reasons, reasonSelection: 'single' });
       await choose(el, 0);
-      el.addEventListener('lr-chip-toggle-request', event => {
+      el.addEventListener('lr-change-request', event => {
         if (cause === 'veto') event.preventDefault();
         else el.pending = true;
       }, { capture: true, once: true });

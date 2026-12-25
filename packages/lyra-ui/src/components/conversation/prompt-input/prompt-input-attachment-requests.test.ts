@@ -64,7 +64,7 @@ for (const capability of ['camera', 'audio'] as const) {
     const requests: boolean[] = [];
     host.addEventListener(`lr-${capability}-request`, event => requests.push(event.composedPath()[0] === host));
     const dispatch = () => trigger.dispatchEvent(new CustomEvent(`lr-${capability}-request`, { detail: null, bubbles: true, composed: true }));
-    for (const state of ['readOnly', 'disabled'] as const) {
+    for (const state of ['readonly', 'disabled'] as const) {
       host[state] = true;
       await host.updateComplete;
       expect(trigger.disabled, state).to.equal(true);

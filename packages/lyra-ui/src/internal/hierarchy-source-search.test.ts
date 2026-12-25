@@ -263,7 +263,7 @@ describe('HierarchySourceSearchController', () => {
 
 function copyFixture() {
   const log: string[] = [];
-  const events: { name: string; detail?: CopyOutcome }[] = [];
+  const events: CopyOutcome[] = [];
   const state = { source: {} as unknown, connected: true, epoch: 1 };
   let clipboard: unknown = { writeText: (text: string) => { log.push(`write:${text}`); return Promise.resolve(); } };
   const ownerDocument = { defaultView: { navigator: { get clipboard() { return clipboard; } } } } as unknown as Document;
@@ -274,7 +274,7 @@ function copyFixture() {
     feedback: (key, ok) => log.push(`feedback:${key}:${ok}`),
     message: (ok) => { log.push(`message:${ok}`); return ok ? 'Copied' : 'Copy failed'; },
     announce: (text) => log.push(`announce:${text}`),
-    emit: (name, detail) => { events.push({ name, detail }); log.push(`emit:${name}`); },
+    emit: (outcome) => { events.push(outcome); log.push(`emit:${outcome.ok}`); },
   };
   const controller = new HierarchySourceCopyController({
     host,
@@ -294,8 +294,8 @@ describe('HierarchySourceCopyController', () => {
     const fixture = copyFixture();
     await fixture.controller.copy('node-1', 'subtree', 64, 'node-1');
     expect(fixture.log).to.deep.equal(['clear', 'copy:node-1:subtree:64', 'write:copied text', 'feedback:node-1:true',
-      'message:true', 'announce:Copied', 'emit:lr-copy']);
-    expect(fixture.events[0]!.detail).to.deep.equal({ ok: true, text: 'copied text' });
+      'message:true', 'announce:Copied', 'emit:true']);
+    expect(fixture.events[0]!).to.deep.equal({ ok: true, text: 'copied text' });
   });
 
   it('reports a provider failure with feedback and an announcement but no copy events', async () => {
@@ -310,16 +310,16 @@ describe('HierarchySourceCopyController', () => {
     expect(superseded.log.some((entry) => entry.startsWith('announce'))).to.equal(false);
   });
 
-  it('classifies clipboard failures and emits lr-error before lr-copy-error', async () => {
+  it('classifies clipboard failures and emits one outcome for each', async () => {
     const denied = copyFixture();
     denied.useClipboard({ writeText: () => Promise.reject(new DOMException('blocked', 'NotAllowedError')) });
     await denied.controller.copy('k', 'node', 64, 'k');
-    expect(denied.events.map(({ name }) => name)).to.deep.equal(['lr-error', 'lr-copy-error']);
-    expect(denied.events[1]!.detail).to.include({ ok: false, reason: 'denied' });
+    expect(denied.events.length).to.equal(1);
+    expect(denied.events[0]!).to.include({ ok: false, reason: 'denied' });
     const missing = copyFixture();
     missing.useClipboard(undefined);
     await missing.controller.copy('k', 'node', 64, 'k');
-    expect(missing.events[1]!.detail).to.include({ ok: false, reason: 'unsupported' });
+    expect(missing.events[0]!).to.include({ ok: false, reason: 'unsupported' });
     expect(missing.log).to.include('feedback:k:false');
   });
 

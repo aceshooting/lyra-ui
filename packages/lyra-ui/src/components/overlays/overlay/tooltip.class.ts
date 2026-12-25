@@ -7,6 +7,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { property, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -349,8 +350,16 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private namedTriggerMode = true;
   @state() private interactiveContent = false;
   @state() private blankContentAssignment = false;
-  @state() private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
-  @state() private anchorPositioned = false;
+  /** Only the arrow shows the side, so only an arrow renders when it changes. */
+  private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
+  private _anchorPositioned = false;
+  /** Applied to the popup directly: placing it needs no render of the host. */
+  private get anchorPositioned(): boolean { return this._anchorPositioned; }
+  private set anchorPositioned(next: boolean) {
+    if (this._anchorPositioned === next) return;
+    this._anchorPositioned = next;
+    this.renderRoot?.querySelector('[part~="popup"]')?.toggleAttribute('data-hidden', !this.open || !next);
+  }
   @state() private popupHidden = true;
   private positionedAnchor?: Element | VirtualAnchor;
   private positioningDirection?: 'ltr' | 'rtl';
@@ -820,7 +829,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           sizeProperty: '--arrow-size',
           fallbackSizeProperty: '--lr-tooltip-arrow-size',
         });
-        if (side !== this.resolvedSide) this.resolvedSide = side;
+        const previousSide = this.resolvedSide;
+        this.resolvedSide = side;
+        if (this.rendersArrow && side !== previousSide) this.requestUpdate('resolvedSide', previousSide);
       },
     });
     this.cleanup = operation;
@@ -1121,7 +1132,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       ><div id=${this.tooltipId} part="popup base tooltip base__popup tooltip__popup" role=${this.interactiveContent ? 'dialog' : 'tooltip'}
         aria-label=${popupLabel}
         ?hidden=${this.popupHidden}
-        ?data-hidden=${!this.open || !this.anchorPositioned}
+        ?data-hidden=${live(!this.open || !this.anchorPositioned)}
         ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupEnter} @mouseleave=${this.onPopupLeave}
         @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}

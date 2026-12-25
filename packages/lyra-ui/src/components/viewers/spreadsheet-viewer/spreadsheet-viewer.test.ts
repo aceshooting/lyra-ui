@@ -250,7 +250,7 @@ it('returns to the first sheet when a reload yields fewer sheets than the active
     await waitUntil(() => (tabs() as unknown as { active: unknown }).active === 'sheet-2');
     restore();
     restore = fetchBuffer(buffer({ One: [['A'], [1]], Two: [['B'], [2]] }));
-    el.maxRows = 9999;
+    el.src = '/book-2.xlsx';
     await waitUntil(() => tabs()?.querySelectorAll('lr-tab').length === 2);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="sheet"]') !== null, 'a sheet stays rendered');
     expect((tabs() as unknown as { active: unknown }).active).to.equal('sheet-0');

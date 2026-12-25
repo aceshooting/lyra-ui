@@ -37,7 +37,7 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   separate native `[part='toggle-button']` owns focus, Enter/Space/click
   activation, and explicit `"true"`/`"false"` `aria-pressed`; `[part='base']` remains a container
   and the visible default-slot label is inert and aria-hidden. Activation proposes the opposite
-  value through the cancelable `lr-chip-toggle-request` event and mutates `selected` only when that
+  value through the cancelable `lr-change-request` event and mutates `selected` only when that
   event is not prevented.
   Has no toggle effect when combined with `removable`, where the remove button is the sole control.
 - `toggleable: boolean = false` (reflected) — sole opt-in into the toggle/pressed interactive mode,
@@ -47,7 +47,7 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   single tab stop) rather than filter-pill chrome, use `lr-toggle` / `lr-toggle-group`.
 - `value?: string` — opaque consumer bookkeeping value, never validated or rendered by this
   component itself, only echoed back verbatim (including `undefined` if never set) in the
-  `lr-remove`, `lr-chip-toggle-request` and `lr-chip-change` details; an `lr-chip-group` with a
+  `lr-remove`, `lr-change-request` and `lr-chip-change` details; an `lr-chip-group` with a
   `selection` mode reads it to decide which chips it presses
 - `wrap: boolean = false` (reflected) — wraps `[part='label']` onto multiple lines instead of
   ellipsis-truncating it to one line. `false` (the default) reproduces the chip's original
@@ -59,7 +59,7 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   Unsupported values normalize to reflected `visible`.
 
 **Events:** `lr-remove` (`detail: { value }` — the remove (×) button was activated via click or
-Enter/Space while focused; only rendered/reachable while `removable`), `lr-chip-toggle-request`
+Enter/Space while focused; only rendered/reachable while `removable`), `lr-change-request`
 (`detail: { value, selected }` — cancelable; fired from the native toggle button on click or
 Enter/Space with the proposed next state when toggle mode is active and `removable` is not set.
 Calling `preventDefault()` keeps the current `selected` state unchanged), then `lr-chip-change`

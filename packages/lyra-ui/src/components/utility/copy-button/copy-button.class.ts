@@ -580,7 +580,8 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
   private reportCopy(outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
     reportCopyOutcome({
       announce: ok => this.showStatus(ok ? 'success' : 'error'),
-      emit: (name, detail) => this.emit(name, detail ?? null),
+      emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail) => this.emit(name, detail ?? null),
+      genericError: true,
     }, outcome, current);
   }
 

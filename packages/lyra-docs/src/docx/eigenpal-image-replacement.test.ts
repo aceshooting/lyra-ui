@@ -8,7 +8,7 @@ import { normalizeImageReplacement } from './image-insertion-input.js';
 import { preflightImageReplacement } from './eigenpal-image-replacement.js';
 import { imageCandidatesInPackage } from './eigenpal-images.js';
 import type { DocxResult } from './types.js';
-import { DRAWING_MAIN_NS, OFFICE_REL_NS, resolveOoxmlPart } from './ooxml.js';
+import { DRAWING_MAIN_NS, OFFICE_REL_NS, resolveOoxmlPart } from '../shared/ooxml.js';
 
 function drawingMedia(pkg: OoxmlPackage, drawingId: string): Uint8Array {
   const part = pkg.parts.get(pkg.mainDocumentPart)!;

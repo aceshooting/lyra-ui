@@ -3598,7 +3598,12 @@
       "kind": "interface",
       "fingerprint": "0776d18ee3aa28f8b4a1",
       "routes": [
-        "src/components/charts/chart/chart-core-loader.ts"
+        "src/all.ts",
+        "src/components/charts/chart/box-plot.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-box-plot.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
       ],
       "document": "llms/charts.md",
       "family": "charts",
@@ -3606,246 +3611,6 @@
         "kind": "utility",
         "name": "components-charts-chart-chart-core-loader-contracts",
         "declaration": "ChartJsModule"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-core-loader.ts",
-      "exportName": "loadAndRegisterChartModule",
-      "kind": "function",
-      "fingerprint": "ecab126986eda8924e3c",
-      "routes": [
-        "src/components/charts/chart/chart-core-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-core-loader-contracts",
-        "declaration": "loadAndRegisterChartModule"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-core-loader.ts",
-      "exportName": "loadChartJs",
-      "kind": "function",
-      "fingerprint": "78739072f2dc4c13b9a8",
-      "routes": [
-        "src/components/charts/chart/chart-core-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-core-loader-contracts",
-        "declaration": "loadChartJs"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-core-loader.ts",
-      "exportName": "loadChartModule",
-      "kind": "function",
-      "fingerprint": "d492dc03d009eeb4e775",
-      "routes": [
-        "src/components/charts/chart/chart-core-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-core-loader-contracts",
-        "declaration": "loadChartModule"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "ChartPluginCapability",
-      "kind": "interface",
-      "fingerprint": "626f4b83ab5f84f8b2e1",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-feature-loader-contracts",
-        "declaration": "ChartPluginCapability"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadAnnotationPlugin",
-      "kind": "function",
-      "fingerprint": "e0d41b89a34037c0b48a",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-feature-loader-contracts",
-        "declaration": "loadAnnotationPlugin"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartAndAnnotation",
-      "kind": "function",
-      "fingerprint": "227925aa512404e77f43",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-feature-loader-contracts",
-        "declaration": "loadChartAndAnnotation"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartAndDataLabels",
-      "kind": "function",
-      "fingerprint": "656a0a15f9f8776c0ad5",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartAndDataLabels"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartAndRegisterZoom",
-      "kind": "function",
-      "fingerprint": "5d26a9864f8d8b208e07",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartAndRegisterZoom"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartAndZoom",
-      "kind": "function",
-      "fingerprint": "cae3936fa26e30c9cebf",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartAndZoom"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartJsWithAnnotationResult",
-      "kind": "function",
-      "fingerprint": "8348794b91763a69ceff",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-feature-loader-contracts",
-        "declaration": "loadChartJsWithAnnotationResult"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartJsWithDataLabels",
-      "kind": "function",
-      "fingerprint": "cbf21c94fe9de5e7a378",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartJsWithDataLabels"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartJsWithDataLabelsResult",
-      "kind": "function",
-      "fingerprint": "2faf78adce7eb0c23305",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartJsWithDataLabelsResult"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartJsWithZoom",
-      "kind": "function",
-      "fingerprint": "caa27cb2d95bedf68aac",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartJsWithZoom"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadChartJsWithZoomResult",
-      "kind": "function",
-      "fingerprint": "52047d1ed2febfa8d721",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadChartJsWithZoomResult"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-feature-loader.ts",
-      "exportName": "loadDataLabelsPlugin",
-      "kind": "function",
-      "fingerprint": "fc3217f234060319b59a",
-      "routes": [
-        "src/components/charts/chart/chart-feature-loader.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-loader-contracts",
-        "declaration": "loadDataLabelsPlugin"
       }
     },
     {
@@ -4817,22 +4582,6 @@
       }
     },
     {
-      "module": "src/components/conversation/code-block/code-loader.ts",
-      "exportName": "loadShikiLanguage",
-      "kind": "function",
-      "fingerprint": "e8b332b58cfce7b4015b",
-      "routes": [
-        "src/components/conversation/code-block/code-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-code-block-code-loader-contracts",
-        "declaration": "loadShikiLanguage"
-      }
-    },
-    {
       "module": "src/components/conversation/code-block/shiki-oniguruma.ts",
       "exportName": "createShikiOnigurumaEngine",
       "kind": "function",
@@ -5075,61 +4824,14 @@
     },
     {
       "module": "src/components/conversation/markdown/markdown-loader.ts",
-      "exportName": "getMarkdownDepsIfLoaded",
-      "kind": "function",
-      "fingerprint": "a3cb93735e74228576ce",
-      "routes": [
-        "src/components/conversation/markdown/markdown-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
-        "declaration": "getMarkdownDepsIfLoaded"
-      }
-    },
-    {
-      "module": "src/components/conversation/markdown/markdown-loader.ts",
-      "exportName": "loadMarkdownAndSanitizer",
-      "kind": "function",
-      "fingerprint": "1a76fb9bff25e312ccd1",
-      "routes": [
-        "src/components/conversation/markdown/markdown-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
-        "declaration": "loadMarkdownAndSanitizer"
-      }
-    },
-    {
-      "module": "src/components/conversation/markdown/markdown-loader.ts",
-      "exportName": "loadMarkdownDeps",
-      "kind": "function",
-      "fingerprint": "3b7b6103d800b4645291",
-      "routes": [
-        "src/components/conversation/markdown/markdown-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-markdown-markdown-loader-contracts",
-        "declaration": "loadMarkdownDeps"
-      }
-    },
-    {
-      "module": "src/components/conversation/markdown/markdown-loader.ts",
       "exportName": "LyraMarkedParser",
       "kind": "interface",
       "fingerprint": "1e7c57a22da8b8cae446",
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
-        "src/components/conversation/markdown/markdown-loader.ts",
+        "src/components/conversation/markdown/markdown-core.class.ts",
+        "src/components/conversation/markdown/markdown.class.ts",
         "src/components/lr-markdown-core.ts",
         "src/components/lr-markdown.ts",
         "src/lyra.ts",
@@ -5149,7 +4851,12 @@
       "kind": "interface",
       "fingerprint": "21598c3f8913aa2ee0e7",
       "routes": [
-        "src/components/conversation/markdown/markdown-loader.ts"
+        "src/all.ts",
+        "src/components/conversation/index.ts",
+        "src/components/lr-markdown-core.ts",
+        "src/components/lr-markdown.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5167,7 +4874,8 @@
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
-        "src/components/conversation/markdown/markdown-loader.ts",
+        "src/components/conversation/markdown/markdown-core.class.ts",
+        "src/components/conversation/markdown/markdown.class.ts",
         "src/components/lr-markdown-core.ts",
         "src/components/lr-markdown.ts",
         "src/lyra.ts",
@@ -5187,7 +4895,12 @@
       "kind": "interface",
       "fingerprint": "29658562fad628267d94",
       "routes": [
-        "src/components/conversation/markdown/markdown-loader.ts"
+        "src/all.ts",
+        "src/components/conversation/index.ts",
+        "src/components/lr-markdown-core.ts",
+        "src/components/lr-markdown.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
       ],
       "document": "llms/conversation.md",
       "family": "conversation",
@@ -5204,7 +4917,11 @@
       "fingerprint": "50cb80965a54907f07a5",
       "routes": [
         "src/all.ts",
-        "src/components/conversation/markdown/markdown-loader.ts",
+        "src/components/conversation/index.ts",
+        "src/components/conversation/markdown/markdown-core.class.ts",
+        "src/components/conversation/markdown/markdown.class.ts",
+        "src/components/lr-markdown-core.ts",
+        "src/components/lr-markdown.ts",
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
@@ -5223,7 +4940,11 @@
       "fingerprint": "cb6a4aad23adc9552b51",
       "routes": [
         "src/all.ts",
-        "src/components/conversation/markdown/markdown-loader.ts",
+        "src/components/conversation/index.ts",
+        "src/components/conversation/markdown/markdown-core.class.ts",
+        "src/components/conversation/markdown/markdown.class.ts",
+        "src/components/lr-markdown-core.ts",
+        "src/components/lr-markdown.ts",
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
@@ -6934,7 +6655,7 @@
       "module": "src/components/data/document-library/document-library-support.ts",
       "exportName": "DocumentLibraryFilterChangeDetail",
       "kind": "interface",
-      "fingerprint": "24d6360c1be30d6d8e2b",
+      "fingerprint": "3a8723b1231280c9dcd9",
       "routes": [
         "src/all.ts",
         "src/components/data/document-library/document-library.class.ts",
@@ -6976,7 +6697,7 @@
       "module": "src/components/data/document-library/document-library-support.ts",
       "exportName": "DocumentLibraryQueryChangeDetail",
       "kind": "interface",
-      "fingerprint": "7584ee7f52e94ead854d",
+      "fingerprint": "99cb7534616842e1c8cf",
       "routes": [
         "src/all.ts",
         "src/components/data/document-library/document-library.class.ts",
@@ -14284,38 +14005,6 @@
     },
     {
       "module": "src/components/media/map/map-loader.ts",
-      "exportName": "loadMaplibre",
-      "kind": "function",
-      "fingerprint": "f9ef9d13ff943014807a",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "loadMaplibre"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "loadModularMap",
-      "kind": "function",
-      "fingerprint": "42895d1820985875a6cb",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "loadModularMap"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
       "exportName": "LyraMapFeatureRequirements",
       "kind": "interface",
       "fingerprint": "400bd1c3c415a505e867",
@@ -14323,7 +14012,6 @@
         "src/all.ts",
         "src/components/lr-map.ts",
         "src/components/media/index.ts",
-        "src/components/media/map/map-loader.ts",
         "src/components/media/map/map.class.ts",
         "src/lyra.ts",
         "src/ssr/all.ts"
@@ -14342,7 +14030,9 @@
       "kind": "interface",
       "fingerprint": "e99160f03880ce0d052f",
       "routes": [
-        "src/components/media/map/map-loader.ts"
+        "src/components/lr-map.ts",
+        "src/components/media/index.ts",
+        "src/components/media/map/map.class.ts"
       ],
       "document": "llms/media.md",
       "family": "media",
@@ -14354,86 +14044,6 @@
     },
     {
       "module": "src/components/media/map/map-loader.ts",
-      "exportName": "MapLibreGeoJsonSource",
-      "kind": "interface",
-      "fingerprint": "792f915c3e506f648d03",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "MapLibreGeoJsonSource"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "MapLibreMapCapability",
-      "kind": "interface",
-      "fingerprint": "be100b0e4bea4a9cc691",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "MapLibreMapCapability"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "MapLibreMarkerCapability",
-      "kind": "interface",
-      "fingerprint": "4b140ebbb9d0119aa907",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "MapLibreMarkerCapability"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "MaplibreModule",
-      "kind": "interface",
-      "fingerprint": "5540b3abae51d2bec3b8",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "MaplibreModule"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "MapLibrePopupCapability",
-      "kind": "interface",
-      "fingerprint": "d57d5880892759bf00ab",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "MapLibrePopupCapability"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
       "exportName": "MapLibreSourceDataDiff",
       "kind": "interface",
       "fingerprint": "c2e5c4fdd9d25247786a",
@@ -14441,7 +14051,7 @@
         "src/all.ts",
         "src/components/lr-map.ts",
         "src/components/media/index.ts",
-        "src/components/media/map/map-loader.ts",
+        "src/components/media/map/map.class.ts",
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
@@ -14451,22 +14061,6 @@
         "kind": "utility",
         "name": "components-media-map-map-loader-contracts",
         "declaration": "MapLibreSourceDataDiff"
-      }
-    },
-    {
-      "module": "src/components/media/map/map-loader.ts",
-      "exportName": "ModularMapModule",
-      "kind": "interface",
-      "fingerprint": "eb92d6dbd6b17f1b819d",
-      "routes": [
-        "src/components/media/map/map-loader.ts"
-      ],
-      "document": "llms/media.md",
-      "family": "media",
-      "locator": {
-        "kind": "utility",
-        "name": "components-media-map-map-loader-contracts",
-        "declaration": "ModularMapModule"
       }
     },
     {
@@ -16693,278 +16287,6 @@
         "kind": "utility",
         "name": "components-retrieval-graph-legend-graph-legend-contracts",
         "declaration": "LyraGraphLegendVisibilityDetail"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3DragBehavior",
-      "kind": "interface",
-      "fingerprint": "f443fdc801c08bf1770e",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3DragBehavior"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ForceCenter",
-      "kind": "interface",
-      "fingerprint": "4bc55a0bf5d78042bf2d",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ForceCenter"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ForceCollide",
-      "kind": "interface",
-      "fingerprint": "67d0f4c8cd612f1a0a84",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ForceCollide"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ForceLink",
-      "kind": "interface",
-      "fingerprint": "33548f27863f667d5fd2",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ForceLink"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ForceManyBody",
-      "kind": "interface",
-      "fingerprint": "d8a6f5fe064f3366fa16",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ForceManyBody"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3Modules",
-      "kind": "interface",
-      "fingerprint": "f66e73cdcdf6ed3d5227",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3Modules"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3Selection",
-      "kind": "interface",
-      "fingerprint": "cc4294b11fe023960e22",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3Selection"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3Simulation",
-      "kind": "interface",
-      "fingerprint": "50777aedbb230d71380f",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3Simulation"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3SimulationLinkDatum",
-      "kind": "interface",
-      "fingerprint": "1b618580726752863240",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3SimulationLinkDatum"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3SimulationNodeDatum",
-      "kind": "interface",
-      "fingerprint": "4cf99ec3a50cfd1560b3",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3SimulationNodeDatum"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ZoomBehavior",
-      "kind": "interface",
-      "fingerprint": "0dbd1dae292877a70a4e",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ZoomBehavior"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "D3ZoomTransform",
-      "kind": "interface",
-      "fingerprint": "25418c3f9a486477d1fd",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "D3ZoomTransform"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "hasD3Force",
-      "kind": "function",
-      "fingerprint": "a1a7c7cfce0225791cdd",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-graph",
-        "declaration": "hasD3Force"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "loadD3",
-      "kind": "function",
-      "fingerprint": "3e31c21352e79f7113fd",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "loadD3"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "loadD3Modules",
-      "kind": "function",
-      "fingerprint": "207f674a72d867f33ff5",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "utility",
-        "name": "components-retrieval-graph-graph-loader-contracts",
-        "declaration": "loadD3Modules"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "loadD3Preset",
-      "kind": "function",
-      "fingerprint": "ffa5cd47fabe1182ed70",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-graph",
-        "declaration": "loadD3Preset"
-      }
-    },
-    {
-      "module": "src/components/retrieval/graph/graph-loader.ts",
-      "exportName": "loadD3PresetModules",
-      "kind": "function",
-      "fingerprint": "c5baec9d43ffaae5b131",
-      "routes": [
-        "src/components/retrieval/graph/graph-loader.ts"
-      ],
-      "document": "llms/retrieval.md",
-      "family": "retrieval",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-graph",
-        "declaration": "loadD3PresetModules"
       }
     },
     {
@@ -19613,166 +18935,6 @@
       }
     },
     {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "adaptPptxViewer",
-      "kind": "function",
-      "fingerprint": "7219fdcbb54704958c72",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "adaptPptxViewer"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "getPptxRenderer",
-      "kind": "function",
-      "fingerprint": "92e696d6e403034b0e7d",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "getPptxRenderer"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "loadPptxRenderer",
-      "kind": "function",
-      "fingerprint": "ac97b3bbeb15af282d0e",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "loadPptxRenderer"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxRendererModule",
-      "kind": "interface",
-      "fingerprint": "71195cce59915bf689d1",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxRendererModule"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxSearchHighlightHandle",
-      "kind": "interface",
-      "fingerprint": "c0fbc4d5610464212dc9",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxSearchHighlightHandle"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxTextSearchResult",
-      "kind": "interface",
-      "fingerprint": "a7934aa3ff2e50fc0e0c",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxTextSearchResult"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxThumbnailHandle",
-      "kind": "interface",
-      "fingerprint": "12a1c13c9121306d4eeb",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxThumbnailHandle"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxViewerAdapter",
-      "kind": "interface",
-      "fingerprint": "202ad666e8d584d42ddd",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxViewerAdapter"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxViewerApi",
-      "kind": "interface",
-      "fingerprint": "15c4c274a5f188ac60c3",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxViewerApi"
-      }
-    },
-    {
-      "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
-      "exportName": "PptxZipLimits",
-      "kind": "interface",
-      "fingerprint": "8b335e91fe8acd68a0f3",
-      "routes": [
-        "src/components/viewers/pptx-viewer/pptx-loader.ts"
-      ],
-      "document": "llms/viewers.md",
-      "family": "viewers",
-      "locator": {
-        "kind": "utility",
-        "name": "components-viewers-pptx-viewer-pptx-loader-contracts",
-        "declaration": "PptxZipLimits"
-      }
-    },
-    {
       "module": "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.ts",
       "exportName": "clearSheetJsCache",
       "kind": "function",
@@ -20092,7 +19254,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "b104cb864345f9ab1850",
+      "fingerprint": "4d14991dfddfd0f82b09",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20812,7 +19974,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "4cba7da5a376470f496e",
+      "fingerprint": "a8af8fe342397e21dd9f",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -24057,38 +23219,6 @@
     },
     {
       "module": "src/internal/shiki/core.ts",
-      "exportName": "loadShikiHighlighterCore",
-      "kind": "function",
-      "fingerprint": "a99d438e798eabe39043",
-      "routes": [
-        "src/components/conversation/code-block/code-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-code-block-shiki-types-contracts",
-        "declaration": "loadShikiHighlighterCore"
-      }
-    },
-    {
-      "module": "src/internal/shiki/core.ts",
-      "exportName": "normalizeShikiLanguage",
-      "kind": "function",
-      "fingerprint": "2862eed603484f78a454",
-      "routes": [
-        "src/components/conversation/code-block/code-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-code-block-shiki-types-contracts",
-        "declaration": "normalizeShikiLanguage"
-      }
-    },
-    {
-      "module": "src/internal/shiki/core.ts",
       "exportName": "resolvedShikiLanguages",
       "kind": "function",
       "fingerprint": "1e0944c55c9e1e6055fa",
@@ -24128,7 +23258,6 @@
       "fingerprint": "db21a9a67ae9cb3c1264",
       "routes": [
         "src/all.ts",
-        "src/components/conversation/code-block/code-loader.ts",
         "src/lyra.ts",
         "src/ssr/all.ts"
       ],
@@ -24178,38 +23307,6 @@
         "kind": "utility",
         "name": "components-conversation-code-block-shiki-types-contracts",
         "declaration": "ShikiRegexEngine"
-      }
-    },
-    {
-      "module": "src/internal/shiki/full.ts",
-      "exportName": "loadShikiHighlighter",
-      "kind": "function",
-      "fingerprint": "80becf67a0da20b629ed",
-      "routes": [
-        "src/components/conversation/code-block/code-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-code-block-code-loader-contracts",
-        "declaration": "loadShikiHighlighter"
-      }
-    },
-    {
-      "module": "src/internal/shiki/full.ts",
-      "exportName": "shikiHasLoadedLanguage",
-      "kind": "function",
-      "fingerprint": "23add4cd1cadc9d5229b",
-      "routes": [
-        "src/components/conversation/code-block/code-loader.ts"
-      ],
-      "document": "llms/conversation.md",
-      "family": "conversation",
-      "locator": {
-        "kind": "utility",
-        "name": "components-conversation-code-block-code-loader-contracts",
-        "declaration": "shikiHasLoadedLanguage"
       }
     },
     {
@@ -25246,7 +24343,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "681fb773471f593feb6b",
+      "fingerprint": "5671c1bf650a824e4ec6",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25263,7 +24360,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "865b194ac66922c06042",
+      "fingerprint": "7694107fac4c7b01b7b4",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25280,7 +24377,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "d39ab22e2205ec30755b",
+      "fingerprint": "90a73530236a13fa6ec7",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -25648,7 +24745,7 @@
       "module": "src/testing/interaction-drivers.ts",
       "exportName": "typeIntoControl",
       "kind": "function",
-      "fingerprint": "781cb8836a49d858aa57",
+      "fingerprint": "f34264015cb6e3ad737c",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -28130,7 +27227,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "70ab916551b4b186b96e",
+      "fingerprint": "42c98448a2474e31d50d",
       "routes": [
         "src/vue.ts"
       ],
@@ -28501,7 +27598,7 @@
       "module": "src/components/overlays/sheet/sheet-model.ts",
       "exportName": "LyraSheetRequestCloseDetail",
       "kind": "interface",
-      "fingerprint": "0366e9151dfcf1a785bc",
+      "fingerprint": "3e495a7df35c16f0733e",
       "routes": [
         "src/all.ts",
         "src/components/lr-sheet.ts",

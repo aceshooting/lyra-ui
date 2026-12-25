@@ -15,6 +15,7 @@ import {
 } from '../../../internal/variants.js';
 import { literalSetConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { tag } from '../../../internal/prefix.js';
 import {
   acquireResolvedAriaRelationship,
   type ResolvedAriaRelationshipLease,
@@ -49,7 +50,7 @@ export interface LyraToggleChangeDetail {
 export interface LyraToggleEventMap {
   focus: FocusEvent;
   blur: FocusEvent;
-  'lr-toggle-toggle-request': CustomEvent<LyraToggleChangeDetail>;
+  'lr-change-request': CustomEvent<LyraToggleChangeDetail>;
   'lr-change': CustomEvent<LyraToggleChangeDetail>;
   'lr-toolbar-actions-change': Event;
 }
@@ -104,12 +105,12 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * A host `aria-pressed` is not supported: the host has no role, so use `pressed`.
  *
  * A user activation (click, Enter, Space, or host `click()`) first emits the cancelable
- * `lr-toggle-toggle-request` and then, unless a listener refused it, commits and emits
+ * `lr-change-request` and then, unless a listener refused it, commits and emits
  * `lr-change`. Programmatic `pressed` and `value` writes are silent.
  *
- * Inside an `<lr-toggle-group>` the group is the aggregate event surface: it consumes this
- * toggle's `lr-toggle-toggle-request` and `lr-change` and republishes them under its own names,
- * so listeners on an individual grouped toggle receive neither. The group also projects its
+ * Inside an `<lr-toggle-group>` the group is the aggregate event surface: it dispatches the one
+ * `lr-change-request` and `lr-change` of a user activation itself, so listeners on an individual
+ * grouped toggle receive neither. The group also projects its
  * `disabled`, optional `size`/`appearance`, roving tab stop and joined-run corners onto the toggle
  * without rewriting any of its own attributes.
  *
@@ -137,13 +138,14 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * @slot - The label or icon content. It is the toggle's accessible name unless the host supplies one.
  * @slot start - Leading adornment, hidden while empty.
  * @slot end - Trailing adornment, hidden while empty.
- * @event lr-toggle-toggle-request - A user activation is about to flip `pressed`;
+ * @event lr-change-request - A user activation is about to flip `pressed`;
  *   `detail: { pressed, value }` carries the state the toggle *would* take, while `pressed` itself
  *   still holds the old value. Cancelable: `preventDefault()` keeps the current state and no
  *   `lr-change` follows. A listener may instead resolve the request by assigning `pressed`
  *   itself during the dispatch, which suppresses the built-in commit the same way; a listener that
  *   disables, removes or adopts the toggle into another document also drops the commit. Never fired for
- *   a programmatic write or while disabled, and consumed by an owning `<lr-toggle-group>`.
+ *   a programmatic write or while disabled, nor inside an owning `<lr-toggle-group>`, which
+ *   dispatches its own.
  * @event lr-change - A committed user toggle; `detail: { pressed, value }`. Not cancelable, not
  *   fired for programmatic writes, and consumed by an owning `<lr-toggle-group>`.
  * @event lr-toolbar-actions-change - No-detail coordination event emitted when this toggle joins
@@ -429,19 +431,37 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     const next = !this.pressed;
     const connected = this.isConnected;
     const ownerDocument = this.ownerDocument;
+    const commit = (): void => {
+      // A request listener that disabled, removed or adopted the toggle retired this activation.
+      if (this.effectiveDisabled || this.isConnected !== connected || this.ownerDocument !== ownerDocument) return;
+      this.pressed = next;
+      this.emit('lr-change', { pressed: this.pressed, value: this.value });
+    };
+    // An owning group raises the request itself: dispatching here too would give a capture-phase
+    // listener outside the group two requests with one name for one activation.
+    const mark = this.pressGuard.open();
+    const groupAnswer = this.requestFromOwningGroup(next);
+    if (groupAnswer !== undefined) {
+      if (groupAnswer && !this.pressGuard.touchedSince(mark)) commit();
+      return;
+    }
     requestThenCommit({
       requestDetail: { pressed: next, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
-        this.emit('lr-toggle-toggle-request', detail, init),
+        this.emit('lr-change-request', detail, init),
       guard: this.pressGuard,
-      commit: () => {
-        // A request listener that disabled, removed or adopted the toggle retired this activation.
-        if (this.effectiveDisabled || this.isConnected !== connected || this.ownerDocument !== ownerDocument) return;
-        this.pressed = next;
-        this.emit('lr-change', { pressed: this.pressed, value: this.value });
-      },
+      commit,
     });
   };
+
+  /** Asks the nearest group rather than `groupLink`: a toggle added in this task is owned before the
+   *  group has linked it. `undefined` means no group owns this toggle. */
+  private requestFromOwningGroup(pressed: boolean): boolean | undefined {
+    const group = this.closest(tag('toggle-group')) as (HTMLElement & {
+      requestToggle?: (toggle: LyraToggle, pressed: boolean) => boolean | undefined;
+    }) | null;
+    return group?.requestToggle?.(this, pressed);
+  }
 
   private onFocus = (event: FocusEvent): void => {
     relayNativeEvent(this, event);

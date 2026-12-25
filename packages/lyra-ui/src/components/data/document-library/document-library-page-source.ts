@@ -262,6 +262,7 @@ export class DocumentLibraryPageSourceController {
       this.hooks.emit(
         'lr-filter-change',
         Object.freeze({
+          query: this.host.searchTerm ?? '',
           searchTerm: this.host.searchTerm ?? '',
           tags: Object.freeze([...this.host.tagFilter]),
           matchCount: result.total,

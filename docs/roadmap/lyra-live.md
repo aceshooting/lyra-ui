@@ -4,20 +4,13 @@
 live `lr-gen-view` canvas, in scripted, bring-your-own-key (`mode="browser"`) or server mode. The
 server side is the `lyra-live/1` wire protocol, with JSON schemas, conformance transcripts and the
 `check-server` probe ([README](../../packages/lyra-live/README.md#use-with-a-non-node-backend)), so
-any backend can drive the element; the Node handler is one implementation of it.
+any backend can drive the element. The Node handler and the
+[Rust reference server](../../packages/lyra-live/server-rust) are two implementations of it.
 
 ## Next minor
 
-- [ ] **Chat layout.** One top bar of icon actions (Back, Start over, mode switch, New
-  conversation, Save dashboard, Export data, Settings, History, plus a `header-end` slot for host
-  controls), scripted questions as chips in the transcript, a composer holding only the input,
-  provider/model/effort pickers and Send, rounded bubbles for both sides, a key dialog and a
-  blocking sign-in dialog with Cancel.
 - [ ] **Hosted providers.** Qualify every configured server provider end to end (configuration,
   picker, one streamed turn, usage), with keys only in server configuration.
-- [x] **Non-Node reference backend.** A Rust server, outside the npm tarball, that passes the
-  published schemas, the conformance transcripts and `check-server --chat`, proving the protocol
-  is sufficient without the Node handler, and that serves the hosted demo on lyra-ui.com.
 
 ## Following minors
 

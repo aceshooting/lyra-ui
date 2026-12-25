@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { COUNTRY_CODES, resolveCountryNames, snapshotCountryCatalog, type LyraCountryCatalog } from '../../../countries.js';
@@ -110,8 +111,22 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
-  /** Show decorative country flag emoji beside names; false hides them. */
-  @property({ converter: trueDefaultBooleanConverter }) flags = true;
+  /** Hides the decorative country flag emoji beside names, in the trigger and the offered rows. */
+  @property({ type: Boolean, attribute: 'without-flags' }) withoutFlags = false;
+
+  /** Shows the decorative country flag emoji beside names.
+   * @default true
+   * @deprecated Use `withoutFlags` (`without-flags`), which has the opposite meaning. */
+  @property({ converter: trueDefaultBooleanConverter, noAccessor: true })
+  get flags(): boolean {
+    return !this.withoutFlags;
+  }
+  set flags(value: boolean) {
+    warnDeprecatedUsage(this, 'property', 'flags', 'without-flags');
+    const old = this.flags;
+    this.withoutFlags = !value;
+    this.requestUpdate('flags', old);
+  }
   private _countries?: readonly SelectionCatalogEntry[];
   /** Clone-owned ordered catalog. Undefined/null restores ISO defaults; [] stays empty. */
   @property({ attribute: false })
@@ -130,7 +145,7 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
     return resolveCountryNames([entry], this.effectiveLocale)[0];
   }
   protected override renderAdornment(row: SelectionCatalogRow): TemplateResult | typeof nothing {
-    if (!this.flags || !/^[A-Z]{2}$/.test(row.code)) return nothing;
+    if (this.withoutFlags || !/^[A-Z]{2}$/.test(row.code)) return nothing;
     const emoji = String.fromCodePoint(...[...row.code].map((char) => char.charCodeAt(0) + 127397));
     return html`<span part="flag" aria-hidden="true">${emoji}</span>`;
   }

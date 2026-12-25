@@ -13,4 +13,5 @@ import './en-GB/media.js';
 import './en-GB/retrieval.js';
 import './en-GB/utility.js';
 import './en-GB/viewers.js';
+import './en-GB/xlsx-editor.js';
 import './en-GB/shared.js';

@@ -59,7 +59,6 @@ export const styles = css`
     block-size: 0;
     flex: none;
   }
-  [part='password-toggle'],
   [part='clear-button'] {
     flex: 0 0 auto;
     display: inline-flex;
@@ -77,14 +76,12 @@ export const styles = css`
     ${interactiveTransition}
     ${iconCentring}
   }
-  [part='password-toggle']:not(:disabled):hover,
   [part='clear-button']:not(:disabled):hover {
     color: var(--lr-input-action-hover-color, var(--lr-color-text));
   }
   /* Pressed adds a fill mixing the page surface toward --lr-color-mix-partner on top of the hover's
      quiet-to-full text step: the surrounding field's own hover already moves its border, so a fill
      at rest or hover would compete with it while a fill held only under the pointer cannot. */
-  [part='password-toggle']:not(:disabled):active,
   [part='clear-button']:not(:disabled):active {
     color: var(--lr-input-action-active-color, var(--lr-input-action-hover-color, var(--lr-color-text)));
     background: var(
@@ -92,14 +89,12 @@ export const styles = css`
       ${activeFill('var(--lr-color-surface)')}
     );
   }
-  [part='password-toggle']:focus-visible,
   [part='clear-button']:focus-visible {
     ${focusRing}
   }
   /* readonly disables the clear action while the host stays enabled, so the button carries the
      disabled affordance itself. A disabled host already dims the whole row; dimming the button too
      would compound the two opacities. */
-  [part='password-toggle']:disabled,
   [part='clear-button']:disabled {
     cursor: not-allowed;
   }

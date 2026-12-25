@@ -12,12 +12,13 @@ import {
   blankNumberConverter,
   repairReflectedAttribute,
 } from '../../../internal/converters.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 // The registration entry supplies menu elements. Keep this class import type-only.
 import type {} from '../../overlays/overlay/dropdown.class.js';
 import type {} from '../../layout/menu/dropdown-item.class.js';
@@ -186,8 +187,8 @@ const DATA_GRID_CHILDREN = {
  *   `{ ok: false, text, reason, error }`.
  * @event lr-export-error - `exportDataAsCsv()` could not start its download. Frozen detail:
  *   `{ format: 'csv', error }`; the localized `exportFailed` text is announced.
- * @event lr-error - A clipboard write failed, or the on-demand editing module failed to load (the
- *   grid stays read-only); compatibility notification without raw error text, `detail: null`.
+ * @event lr-editing-error - The on-demand editing module failed to load. `detail: null`; the grid
+ *   stays read-only until `editable` and `cellSelection` are both cleared and one is set again.
  * @event lr-data-error - Fired when a server request rejects; prior rows remain rendered. Does
  *   NOT set `error` itself -- `error` is a separate, host-controlled property (see `@slot error`),
  *   so a consumer that wants this rejection to replace the row content with the built-in
@@ -726,9 +727,21 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the same inputs' native `autocapitalize`. Empty string omits the attribute. */
   @property() override autocapitalize = '';
-  /** Forwarded to the same inputs' native `autocorrect` (Safari/WebKit). Empty string omits the
-   *  attribute. Named `autoCorrect` to dodge the `lib.dom.d.ts` collision, like `<lr-table>`. */
-  @property({ attribute: 'autocorrect' }) autoCorrect = '';
+  private readonly autocorrectHint = new AutocorrectHint(this, '');
+  /** Native autocorrection of the same inputs. Unset (`null`) by default, which leaves it to the
+   *  browser and reads back as `true`.
+   * @default true */
+  @property()
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged.
+   * @default '' */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
   #selectable: DataGridSelectable = 'none';
   /** Row-selection behavior. A bare attribute means `multiple`.
    * @default 'none' */

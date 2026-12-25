@@ -44,27 +44,14 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-grammar-registry.js`.
   `getCodeGrammar(name: string): ShikiLanguageSource | undefined`
 
-- **`components-conversation-code-block-code-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
-  `loadShikiHighlighter(): Promise<ShikiHighlighter | null>`
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
-  `loadShikiLanguage(hl: ShikiHighlighter, lang: string): Promise<boolean>`
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
-  `shikiHasLoadedLanguage(hl: ShikiHighlighter, lang: string): boolean`
-
 - **`components-conversation-code-block-shiki-types-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
-  `loadShikiHighlighterCore(languages: Record<string, ShikiLanguageInput>): Promise<ShikiHighlighterCore | null>`
-  Results are cached by map identity, with bounded weak reuse across equivalent deeply frozen plain
-  grammar maps. Mutable maps and unusual grammar values retain identity-only caching. Every
-  distinct active engine (see `setShikiCoreEngine()` below) gets its own cached core per
-  `languages` object -- two engines never share one.
   Import: `@aceshooting/lyra-ui/components/lr-code-block-core.js` (also
   re-exported from `@aceshooting/lyra-ui/components/lr-markdown-core.js`) --
   `shiki-types.js` itself is an internal support module with no package subpath export.
   `setShikiCoreEngine(engine: ShikiEngineOption): void`
-  Selects the regex-scanning engine every subsequent `loadShikiHighlighterCore()` call builds its
-  `HighlighterCore` with. `'javascript'` is the default and requires no binary asset. A factory
+  Selects the regex-scanning engine for every `HighlighterCore` built after the call. Each distinct
+  active engine gets its own cached core per `languages` object; two engines never share one.
+  `'javascript'` is the default and requires no binary asset. A factory
   is called on first use per distinct `languages` object and may return its engine synchronously
   or via a promise. Custom grammars unsupported by the JavaScript engine use the existing plain-text
   fallback. For Oniguruma compatibility, explicitly import `createShikiOnigurumaEngine` from
@@ -84,19 +71,10 @@ These named interfaces and helper signatures are available to typed integrations
   `@aceshooting/lyra-ui/components/lr-markdown-core.js`).
   `resolvedShikiLanguages(languages: Readonly<Record<string, ShikiLanguageSource>>): Record<string, ShikiLanguageInput>`
   The already-resolved subset of a `languages` map that may also contain lazy loaders -- the subset
-  `loadShikiHighlighterCore()` seeds a `HighlighterCore` with at creation. Returns the same object
+  a `HighlighterCore` is seeded with at creation. Returns the same object
   unchanged when there is no loader, preserving identity-keyed core reuse for a caller that never
   uses one.
-  Import: `@aceshooting/lyra-ui/components/lr-code-block-core.js` (also
-  `@aceshooting/lyra-ui/components/lr-markdown-core.js`).
-  `ensureShikiLanguageLoaded(core: ShikiHighlighterCore, key: string, source: ShikiLanguageSource): Promise<boolean>`
-  Resolves one `languages` entry that may be a lazy loader, loading it into `core` via
-  `HighlighterCore.loadLanguage()` the first time a given (core, key) pair is seen, memoized after
-  that. Resolves to `true` immediately for an entry that is already a plain grammar. Never rejects:
-  a loader that throws, or a `loadLanguage()` call that rejects, resolves to `false` instead.
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
-  `normalizeShikiLanguage(lang: string): string`
-  Import: `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js`.
+  Import: `@aceshooting/lyra-ui`.
   Lyra re-exports `ShikiHighlighter` as a peer-neutral type from the package root; it does not add
   a runtime Shiki dependency.
   `ShikiHighlighter {
@@ -165,13 +143,9 @@ These named interfaces and helper signatures are available to typed integrations
   }`
 
 - **`components-conversation-markdown-markdown-loader-contracts`** — Supporting data types and helpers for this component family.
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
-  `getMarkdownDepsIfLoaded(): MarkdownDeps | undefined`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
-  `loadMarkdownAndSanitizer(importMarked?: () => Promise<unknown>, importDompurify?: () => Promise<unknown>): Promise<MarkdownDeps>`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
-  `loadMarkdownDeps(): Promise<MarkdownDeps>`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
+  The type of the readonly `marked` property.
   `LyraMarkedParser {
     readonly defaults: Record<string, unknown>;
     use(...extensions: MarkedExtension[]): LyraMarkedParser;
@@ -180,22 +154,27 @@ These named interfaces and helper signatures are available to typed integrations
     }): string;
     parse(source: string, options?: Record<string, unknown>): string | Promise<string>;
   }`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
+  The result of `preloadMarkdown()`; a half is `undefined` when its optional peer is unavailable.
   `MarkdownDeps {
     marked: MarkedModule | undefined;
     DOMPurify: HtmlSanitizer | undefined;
   }`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
   `MarkedExtension {
     renderer?: Partial<MarkedRenderer>;
     extensions?: unknown[];
     [key: string]: unknown;
   }`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
   `MarkedModule {
     Marked: new () => LyraMarkedParser;
   }`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
   `MarkedParserContext {
     parser: {
       parse(tokens: unknown[]): string;
@@ -208,7 +187,8 @@ These named interfaces and helper signatures are available to typed integrations
       text: string;
     }): string;
   }`
-  Import: `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js`.
+  Import: `@aceshooting/lyra-ui/components/lr-markdown.js` or
+  `@aceshooting/lyra-ui/components/lr-markdown-core.js`; also exported from the package root.
   `MarkedRenderer {
     heading(this: MarkedParserContext, token: MarkedTokenBase & {
       depth: number;

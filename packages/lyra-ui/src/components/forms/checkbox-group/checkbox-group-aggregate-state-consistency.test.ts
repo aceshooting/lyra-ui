@@ -34,7 +34,7 @@ function recordCheckedWrites(box: LyraCheckbox): {
   };
 }
 
-describe('lr-checkbox-group-toggle-request', () => {
+describe('checkbox group lr-change-request', () => {
   it('keeps the last remaining option checked when the host vetoes the emptying toggle, with no flip at all', async () => {
     const el = (await fixture(html`
       <lr-checkbox-group name="topics">
@@ -51,7 +51,7 @@ describe('lr-checkbox-group-toggle-request', () => {
       previousValue: readonly string[];
       option: string | null;
     }> = [];
-    el.addEventListener('lr-checkbox-group-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       const detail = (event as CustomEvent<{
         value: readonly string[];
         previousValue: readonly string[];
@@ -114,17 +114,13 @@ describe('lr-checkbox-group-toggle-request', () => {
     `)) as LyraCheckboxGroup;
     const box = el.querySelector('lr-checkbox') as LyraCheckbox;
     const seen: string[] = [];
-    for (const name of [
-      'lr-checkbox-toggle-request',
-      'lr-checkbox-group-toggle-request',
-    ] as const) {
-      el.addEventListener(name, (event) => seen.push(event.type));
-    }
+    el.addEventListener('lr-change-request', (event) => seen.push((event.target as Element).localName));
+    box.addEventListener('lr-change-request', () => seen.push('own listener'));
 
     (box.shadowRoot!.querySelector('[part~="base"]') as HTMLElement).click();
     await el.updateComplete;
 
-    expect(seen).to.deep.equal(['lr-checkbox-group-toggle-request']);
+    expect(seen).to.deep.equal(['lr-checkbox-group']);
     expect(el.value).to.deep.equal(['a']);
   });
 
@@ -137,7 +133,7 @@ describe('lr-checkbox-group-toggle-request', () => {
     const box = el.querySelector('lr-checkbox') as LyraCheckbox;
     let requests = 0;
     el.addEventListener(
-      'lr-checkbox-group-toggle-request',
+      'lr-change-request',
       () => (requests += 1),
     );
 
@@ -157,7 +153,7 @@ describe('lr-checkbox-group-toggle-request', () => {
       </lr-checkbox-group>
     `)) as LyraCheckboxGroup;
     const box = el.querySelector('lr-checkbox') as LyraCheckbox;
-    el.addEventListener('lr-checkbox-group-toggle-request', () => {
+    el.addEventListener('lr-change-request', () => {
       // No preventDefault(): the host answers by assigning the value it wants, which is the value
       // the group already holds. A before/after value compare cannot see this write.
       el.value = ['a'];
@@ -203,8 +199,7 @@ describe('lr-checkbox-group-toggle-request', () => {
 
     const box = el.querySelector('lr-checkbox') as LyraCheckbox;
     const seen: string[] = [];
-    el.addEventListener('lr-checkbox-toggle-request', (event) => seen.push(event.type));
-    el.addEventListener('lr-checkbox-group-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       seen.push(event.type);
       event.preventDefault();
     });
@@ -212,7 +207,7 @@ describe('lr-checkbox-group-toggle-request', () => {
     (box.shadowRoot!.querySelector('[part~="base"]') as HTMLElement).click();
     await el.updateComplete;
 
-    expect(seen).to.deep.equal(['lr-checkbox-group-toggle-request']);
+    expect(seen).to.deep.equal(['lr-change-request']);
     expect(box.checked, 'the reconnected group still vetoes the toggle').to.be.true;
     expect(el.value).to.deep.equal(['a']);
   });
@@ -224,7 +219,7 @@ describe('lr-checkbox-group-toggle-request', () => {
         <lr-checkbox value="b">B</lr-checkbox>
       </lr-checkbox-group>
     `)) as LyraCheckboxGroup;
-    el.addEventListener('lr-checkbox-group-toggle-request', (event) => {
+    el.addEventListener('lr-change-request', (event) => {
       if ((event as CustomEvent<{ value: readonly string[] }>).detail.value.length === 0) {
         event.preventDefault();
       }
@@ -330,7 +325,7 @@ describe('lr-checkbox-group request listener mutations and reset', () => {
         a.addEventListener(type, () => events.push(`a:${type}`));
         group.addEventListener(type, () => events.push(`group:${type}`));
       }
-      group.addEventListener('lr-checkbox-group-toggle-request', () => {
+      group.addEventListener('lr-change-request', () => {
         if (mutation === 'move-out') wrapper.querySelector('.outside')!.append(a);
         else if (mutation === 'detach-group') group.remove();
         else a.disabled = true;

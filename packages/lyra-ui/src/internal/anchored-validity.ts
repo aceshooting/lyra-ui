@@ -65,6 +65,11 @@ function isNotFoundDomException(error: unknown): boolean {
   }
 }
 
+function sameFlags(a: ValidityStateFlags, b: ValidityStateFlags): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof ValidityStateFlags>;
+  return [...keys].every((key) => Boolean(a[key]) === Boolean(b[key]));
+}
+
 /**
  * Keeps ElementInternals validity synchronous while refreshing its focus
  * anchor after every render. The refresh is required because validity can be
@@ -92,6 +97,8 @@ export class AnchoredValidityController implements ReactiveController {
   private customMessage = '';
   private revision = 0;
   private refreshToken = 0;
+  /** What the browser holds now, so an unchanged state is not handed over again. */
+  private installed?: { flags: ValidityStateFlags; message: string; anchor: HTMLElement | undefined };
 
   constructor(
     private readonly validityHost: ReactiveControllerHost,
@@ -173,7 +180,7 @@ export class AnchoredValidityController implements ReactiveController {
     const anchor = invalid ? this.getAnchor() : undefined;
     if (anchor?.isConnected) {
       try {
-        this.internals.setValidity(this.flags, message, anchor);
+        this.install(message, anchor);
         return true;
       } catch (error) {
         // A stale or incorrectly provided non-descendant anchor must not
@@ -182,7 +189,15 @@ export class AnchoredValidityController implements ReactiveController {
         if (!isNotFoundDomException(error)) throw error;
       }
     }
-    this.internals.setValidity(this.flags, message);
+    this.install(message);
     return false;
+  }
+
+  private install(message: string, anchor?: HTMLElement): void {
+    const last = this.installed;
+    if (last?.message === message && last.anchor === anchor && sameFlags(last.flags, this.flags)) return;
+    if (anchor) this.internals.setValidity(this.flags, message, anchor);
+    else this.internals.setValidity(this.flags, message);
+    this.installed = { flags: this.flags, message, anchor };
   }
 }

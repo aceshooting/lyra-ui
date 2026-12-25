@@ -45,7 +45,7 @@ an existing multi-row selection down to one key (skipped on the very first rende
 already-inconsistent initial `selectionMode`/`selectedRowKeys` pairing is a starting state, not a
 live transition), and from a `maxSelected` or `selectionMode` change trimming the selection to the
 multiple-mode limit, `lr-filter-change`
-(frozen readonly `detail: { filterText }`), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
+(frozen readonly `detail: { query }`; `filterText` is a deprecated copy), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
 filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
 value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
 rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {

@@ -20,7 +20,7 @@
 Its copy and highlight-action buttons read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
 
 Set `copyable` by property or attribute to show the copy button. It defaults to false. Listen for `lr-copy-error` for
-a clipboard failure or check `event.composedPath()[0]` to identify the origin of a bubbling `lr-error`.
+a clipboard failure.
 Apply `max-height`, `context-lines`, `layout` and `copyable` directly to a standalone diff viewer.
 An overflowing diff becomes a keyboard tab stop named by the host’s `aria-label` or the localized `diffViewLabel`.
 The sides of a split diff retain their old and new content labels.
@@ -108,7 +108,6 @@ borrow a newer search's active match. A fresh search can navigate the current so
 
 - `lr-copy` (`detail: LyraClipboardWriteSuccess`, `{ ok: true; text: string }`) — the frozen full
   unified-diff outcome, fired only after the owning browsing context's clipboard write fulfills.
-- `lr-error` (no detail) — the Clipboard API was unavailable or the write failed.
 - `lr-copy-error` (`detail: LyraClipboardWriteFailure`) — the frozen failure outcome contains
   `ok: false`, the text, a `LyraCopyErrorReason`, and the original error. The reason is
   `'unsupported' | 'denied' | 'failed'`.

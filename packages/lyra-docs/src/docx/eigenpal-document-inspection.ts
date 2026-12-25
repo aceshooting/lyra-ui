@@ -4,7 +4,7 @@ import type { DocxDocumentCapability, DocxDocumentCapabilityCode, DocxDocumentDi
 import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import type { TableReaders } from './eigenpal-tables.js';
 import type { DocxAlignment, DocxResult } from './types.js';
-import { OOXML_TREE_LIMITS, WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from './ooxml.js';
+import { OOXML_TREE_LIMITS, WORD_NS as W, WORD_DRAWING_NS as WP, DRAWING_MAIN_NS as A, DRAWING_PICTURE_NS as PIC } from '../shared/ooxml.js';
 import { clipText } from './text-clip.js';
 
 export interface DocxEngineOutlineReport {

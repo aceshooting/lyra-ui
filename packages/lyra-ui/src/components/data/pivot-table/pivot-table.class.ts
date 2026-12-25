@@ -121,7 +121,6 @@ export interface LyraPivotTableEventMap {
   'lr-pivot-toggle': CustomEvent<LyraPivotToggleDetail>;
   'lr-copy': CustomEvent<LyraClipboardWriteSuccess>;
   'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
-  'lr-error': CustomEvent<null>;
 }
 
 const ZONES: readonly LyraPivotZone[] = Object.freeze(['fields', 'rows', 'columns', 'values']);
@@ -276,7 +275,7 @@ const pathOf = (key: string): string[] => {
  *
  * `exportData('csv' | 'tsv')` serializes the rendered grid (raw numbers, one header row per column
  * field plus a measure row, one leading column per row field, spreadsheet formulas guarded);
- * `copy()` writes the TSV to the clipboard and fires `lr-copy`, or `lr-error` then `lr-copy-error`.
+ * `copy()` writes the TSV to the clipboard and fires `lr-copy` or `lr-copy-error`.
  * For a visible copy control, give an `<lr-copy-button>` a `valueProvider` that returns
  * `table.exportData('tsv')`.
  *
@@ -326,7 +325,6 @@ const pathOf = (key: string): string[] => {
  * @event lr-pivot-toggle-request - Cancelable. `detail: { key, path, expanded }` for a row group.
  * @event lr-pivot-toggle - `detail` as above, after the table assigned `collapsedKeys`.
  * @event lr-copy - `copy()` wrote the clipboard. Frozen detail: `{ ok: true, text }`.
- * @event lr-error - `copy()` failed. No detail; `lr-copy-error` follows.
  * @event lr-copy-error - `copy()` failed. Frozen detail: `{ ok: false, text, reason, error }`.
  * @cssprop [--lr-pivot-table-max-block-size=none] - Block-size cap of the scroller.
  * @cssprop [--lr-pivot-table-border-color=var(--lr-color-border-subtle)] - Cell borders.
@@ -668,10 +666,9 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     const outcome = await writeClipboardText(owner, text);
     const current = (): boolean => this.isConnected && generation === this.copyGeneration;
     reportCopyOutcome({
-      emit: (name, detail) => {
-        if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
-        else if (name === 'lr-error') this.emit('lr-error', null);
-        else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
+      emit: (_name, detail) => {
+        if (detail?.ok) this.emit('lr-copy', detail);
+        else if (detail) this.emit('lr-copy-error', detail);
       },
       announce: (ok) => this.announcements.announcePolite(this.localize(ok ? 'copied' : 'copyFailed')),
     }, outcome, current);

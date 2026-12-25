@@ -5,6 +5,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly, nextId } from '../../../internal/a11y.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
@@ -20,14 +22,14 @@ import { styles } from './table.styles.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
 import {
   DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE,
   MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, MISSING_ACCESSIBLE_NAME_WARNING,
-  keySet, storedKeySetFacade, isCompactEmptySize,
+  keySet, storedKeyList, isCompactEmptySize,
   TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY,
   TABLE_PAGINATION_FORMAT, TABLE_SELECTION_MODE, TABLE_EXPANSION_MODE, TABLE_SORT_MODE,
   TABLE_SCROLL_MODE, TABLE_PAGINATION_MODE, TABLE_LOADING_APPEARANCE, TABLE_SORT_DIRECTION,
@@ -83,7 +85,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @event lr-row-expand-request - Cancelable self-managed expansion proposal (`detail: { row, rowKey, expanded }`).
  * @event lr-row-expand-toggle - Row-expand toggle activated or committed (`detail: { row, rowKey, expanded }`).
  * @event lr-selection-change - Opt-in row selection changed (`detail: { selectedRowKeys }`). Not cancelable.
- * @event lr-filter-change - Filter field changed (`detail: { filterText }`).
+ * @event lr-filter-change - Filter field changed (`detail: { query }`; `filterText` is a deprecated copy).
  * @event lr-before-page-change - Cancelable page or page-size proposal (`detail: { page, pageSize, offset }`).
  * @event lr-page-change - Accepted page or page-size navigation (`detail: { page, pageSize, offset }`).
  * @event lr-cell-input - Non-cancelable live editor input or rejected constrained numeric commit
@@ -296,6 +298,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles, srOnly];
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    groupHeaders: ['withoutGroupHeaders', (value) => !value, (value) => !value],
+  };
 
   private readonly view = new TableView<T>(
     this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
@@ -670,14 +677,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private _selectedKeys = new Set<string | number>();
   private selectedKeysAssignment = 0;
-  /** Selected row keys, bounded to `maxRows` and exposed as a frozen detached `ReadonlySet` facade. */
+  /** Selected row keys, bounded to `maxRows`. Accepts any iterable and reads back as a frozen detached array. */
   @property({ attribute: false })
-  get selectedRowKeys(): ReadonlySet<K> {
-    return storedKeySetFacade(this._selectedKeys) as ReadonlySet<K>;
+  get selectedRowKeys(): readonly K[] {
+    return this.asKeyList(storedKeyList(this._selectedKeys));
   }
-  set selectedRowKeys(value: ReadonlySet<K>) {
+  set selectedRowKeys(value: Iterable<K>) {
     const assignment = ++this.selectedKeysAssignment;
-    if (this.assignedSources.matches('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
+    if (this.assignedSources.matches('selectedRowKeys', value, storedKeyList(this._selectedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     if (assignment !== this.selectedKeysAssignment) return;
     this.assignedSources.record('selectedRowKeys', value);
@@ -704,8 +711,21 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the filter field and text cell editors. */
   @property() override autocapitalize = '';
-  /** Forwarded to the filter field and text cell editors (`autocorrect`). */
-  @property({ attribute: 'autocorrect' }) autoCorrect = '';
+  private readonly autocorrectHint = new AutocorrectHint(this, '');
+  /** Native autocorrection of the filter field and text cell editors. Unset (`null`) by default,
+   *  which leaves it to the browser and reads back as `true`.
+   * @default true */
+  @property()
+  override get autocorrect(): boolean { return this.autocorrectHint.enabled; }
+  override set autocorrect(next: boolean | 'on' | 'off' | null) { this.autocorrectHint.set(next); }
+  /** @deprecated Use the boolean `autocorrect` property. The `autocorrect` attribute is unchanged.
+   * @default '' */
+  @property({ attribute: false })
+  get autoCorrect(): string { return this.autocorrectHint.text; }
+  set autoCorrect(next: string) {
+    warnDeprecatedUsage(this, 'property', 'autoCorrect', 'autocorrect');
+    this.autocorrectHint.set(next);
+  }
 
   /** Indicates that the table is waiting for rows. */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -732,7 +752,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   @property({ attribute: false }) groupBy?: ((row: T) => string | number) | undefined;
   /** Renders custom content for a group header row. */
   @property({ attribute: false }) groupLabel?: (key: string | number, rows: readonly T[]) => unknown;
-  /** Whether `groupBy` inserts header rows before each group (`group-headers="false"` omits them). */
+  /** Omits the header rows `groupBy` inserts before each group. */
+  @property({ type: Boolean, attribute: 'without-group-headers' }) withoutGroupHeaders = false;
+  /** Whether `groupBy` inserts header rows before each group.
+   * @deprecated Use `without-group-headers` (`withoutGroupHeaders`), which has the opposite meaning. */
   @property({ attribute: 'group-headers', converter: trueDefaultBooleanConverter }) groupHeaders = true;
   /** Per-group subtotal rows (`true` reuses column `footer` callbacks; function returns column-keyed cells). */
   @property({ attribute: false }) groupFooter?: TableGroupFooter<T>;
@@ -798,24 +821,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private _expandedKeys = new Set<string | number>();
   private expandedKeysAssignment = 0;
-  /** Expanded row keys, bounded to `maxRows` and exposed as a frozen detached `ReadonlySet` facade. */
+  /** Expanded row keys, bounded to `maxRows`. Accepts any iterable and reads back as a frozen detached array. */
   @property({ attribute: false })
-  get expandedRowKeys(): ReadonlySet<K> {
-    return storedKeySetFacade(this._expandedKeys) as ReadonlySet<K>;
+  get expandedRowKeys(): readonly K[] {
+    return this.asKeyList(storedKeyList(this._expandedKeys));
   }
-  set expandedRowKeys(value: ReadonlySet<K>) {
+  set expandedRowKeys(value: Iterable<K>) {
     const assignment = ++this.expandedKeysAssignment;
-    if (this.assignedSources.matches('expandedRowKeys', value, storedKeySetFacade(this._expandedKeys))) return;
+    if (this.assignedSources.matches('expandedRowKeys', value, storedKeyList(this._expandedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     if (assignment !== this.expandedKeysAssignment) return;
     this.assignedSources.record('expandedRowKeys', value);
     const previous = this._expandedKeys;
     this._expandedKeys = next;
     this.requestUpdate('expandedRowKeys', previous);
-  }
-
-  private asKeySet(keys: Set<string | number>): ReadonlySet<K> {
-    return keys as unknown as ReadonlySet<K>;
   }
 
   private asKeyList(keys: readonly (string | number)[]): readonly K[] {
@@ -1085,14 +1104,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     this.filterText = input.value;
-    this.emit('lr-filter-change', Object.freeze({ filterText: this.filterText }));
+    this.emit('lr-filter-change', Object.freeze({ query: this.filterText, filterText: this.filterText }));
   };
 
   private onClearFilter = (): void => {
     if (!this.filterText) return;
     this.filterText = '';
     const retainsFocus = captureFocusContinuity(this);
-    this.emit('lr-filter-change', Object.freeze({ filterText: '' }));
+    this.emit('lr-filter-change', Object.freeze({ query: '', filterText: '' }));
     if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
   };
 
@@ -1144,7 +1163,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
       this.commitSelectedKeys(trimKeySetToLimit(new Set(this._selectedKeys), this.multipleSelectionLimit));
       if (this.hasUpdated) this.emit('lr-selection-change', Object.freeze({
-        selectedRowKeys: this.asKeyList(Object.freeze([...this._selectedKeys])),
+        selectedRowKeys: this.asKeyList(storedKeyList(this._selectedKeys)),
       }));
     }
     if (
@@ -1153,7 +1172,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       (changed.has('selectionMode') || changed.has('selectedRowKeys'))
     ) {
       const first = this._selectedKeys.values().next().value as string | number | undefined;
-      this.selectedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
+      this.selectedRowKeys = this.asKeyList(first === undefined ? [] : [first]);
       if (this.hasUpdated) {
         const rowKeys = this.asKeyList(Object.freeze(first === undefined ? [] : [first]));
         this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
@@ -1165,7 +1184,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       (changed.has('expansionMode') || changed.has('expandedRowKeys'))
     ) {
       const first = this._expandedKeys.values().next().value as string | number | undefined;
-      this.expandedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
+      this.expandedRowKeys = this.asKeyList(first === undefined ? [] : [first]);
     }
     this.seedFirstRenderState(this.restorePriorityColumnsVisible);
     this.resize.checkColumns(changed);
@@ -1278,7 +1297,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (selectionMode === 'single') {
       if (_selectedKeys.size === 1 && _selectedKeys.has(selectedKey)) return;
       this.commitSelectedKeys(new Set([selectedKey]));
-      const rowKeys = this.asKeyList(Object.freeze([selectedKey]));
+      const rowKeys = this.asKeyList(storedKeyList(this._selectedKeys));
       this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
     } else if (selectionMode === 'multiple') {
       const rawKey = selectedKey;
@@ -1289,7 +1308,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         next.add(rawKey);
       }
       this.commitSelectedKeys(trimKeySetToLimit(next, this.multipleSelectionLimit));
-      const rowKeys = this.asKeyList(Object.freeze([...this._selectedKeys]));
+      const rowKeys = this.asKeyList(storedKeyList(this._selectedKeys));
       this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
     }
   }

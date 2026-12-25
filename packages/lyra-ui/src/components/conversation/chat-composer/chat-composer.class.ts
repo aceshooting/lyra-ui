@@ -13,6 +13,7 @@ import {
 import { property, state, query } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sendIcon, stopIcon } from '../../../internal/icons.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
@@ -417,12 +418,34 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   /** Native read-only state. The textarea remains focusable/submittable but cannot be user-edited,
    * and intrinsic constraints are barred just like a native read-only textarea. */
-  @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readOnly =
+  @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readonly =
     false;
   /** Native minimum text length. Unset or invalid values impose no lower bound. */
-  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number | undefined;
+  @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minlength?: number | undefined;
   /** Native maximum text length. Unset or invalid values impose no upper bound. */
-  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number | undefined;
+  @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxlength?: number | undefined;
+
+  /** Whether the text can only be read. @deprecated Use `readonly`. */
+  @property({ attribute: false })
+  get readOnly(): boolean { return this.readonly; }
+  set readOnly(next: boolean) {
+    warnDeprecatedUsage(this, 'property', 'readOnly', 'readonly');
+    this.readonly = next;
+  }
+  /** Minimum length of the text. @deprecated Use `minlength`. */
+  @property({ attribute: false })
+  get minLength(): number | undefined { return this.minlength; }
+  set minLength(next: number | undefined) {
+    warnDeprecatedUsage(this, 'property', 'minLength', 'minlength');
+    this.minlength = next;
+  }
+  /** Maximum length of the text. @deprecated Use `maxlength`. */
+  @property({ attribute: false })
+  get maxLength(): number | undefined { return this.maxlength; }
+  set maxLength(next: number | undefined) {
+    warnDeprecatedUsage(this, 'property', 'maxLength', 'maxlength');
+    this.maxlength = next;
+  }
   /** Accessible name for the internal textarea. Takes precedence over the placeholder-derived name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
@@ -608,9 +631,9 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       this.resizeTextarea();
     }
     if (
-      changed.has('minLength') ||
-      changed.has('maxLength') ||
-      changed.has('readOnly')
+      changed.has('minlength') ||
+      changed.has('maxlength') ||
+      changed.has('readonly')
     ) {
       this.updateValidity();
       const invalid = this.effectivelyInvalid ? 'true' : 'false';
@@ -627,7 +650,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   protected isBarredFromValidation(): boolean {
     return isBarredFromValidation(
-      { effectiveDisabled: this.effectiveDisabled, readonly: this.readOnly },
+      { effectiveDisabled: this.effectiveDisabled, readonly: this.readonly },
       this.internals
     );
   }
@@ -648,7 +671,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     }
     // The native flags describe the host value only while the native text matches it.
     const textarea = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
-    const length = lengthValidityFlags(this.value, this.minLength, this.maxLength, textarea);
+    const length = lengthValidityFlags(this.value, this.minlength, this.maxlength, textarea);
     this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
 
@@ -729,7 +752,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   private onTextareaInput = (event: InputEvent): void => {
-    if (isLiveDisabled(this) || this.readOnly) {
+    if (isLiveDisabled(this) || this.readonly) {
       event.stopPropagation();
       return;
     }
@@ -740,7 +763,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private onTextareaChange = (event: Event): void => {
-    if (isLiveDisabled(this) || this.readOnly) {
+    if (isLiveDisabled(this) || this.readonly) {
       event.stopPropagation();
       return;
     }
@@ -845,15 +868,15 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             autocomplete=${this.autocomplete || nothing}
             inputmode=${this.inputMode || nothing}
             enterkeyhint=${this.enterKeyHint || nothing}
-            minlength=${normalizeLengthLimit(this.minLength) ?? nothing}
-            maxlength=${normalizeLengthLimit(this.maxLength) ?? nothing}
+            minlength=${normalizeLengthLimit(this.minlength) ?? nothing}
+            maxlength=${normalizeLengthLimit(this.maxlength) ?? nothing}
             dir=${this.value ? 'auto' : nothing}
             .value=${live(this.value)}
             placeholder=${this.placeholder}
             rows=${this.effectiveMinRows}
             ?required=${this.required}
             ?disabled=${this.effectiveDisabled}
-            ?readonly=${this.readOnly}
+            ?readonly=${this.readonly}
             @input=${this.onTextareaInput}
             @change=${this.onTextareaChange}
             @keydown=${this.onTextareaKeyDown}

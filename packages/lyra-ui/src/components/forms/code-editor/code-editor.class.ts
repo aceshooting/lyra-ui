@@ -3,7 +3,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { getOwnDataDescriptor, projectFrozenRows } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, NativeTextSync, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
@@ -334,6 +334,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   withoutLineNumbers = false;
 
   private _diagnostics: readonly CodeEditorDiagnostic[] = EMPTY_DIAGNOSTICS;
+  private diagnosticsSource?: WeakRef<object>;
   private diagnosticsByLine: ReadonlyMap<number, LineDiagnosticSummary> = new Map();
   private hasMeasuredGutter = false;
   /** Line-scoped diagnostics rendered as gutter severity markers and an accessible diagnostic list
@@ -346,6 +347,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   set diagnostics(next: readonly CodeEditorDiagnostic[] | null | undefined) {
     const old = this._diagnostics;
+    if (next === old || (isRuntimeArray(next) && this.diagnosticsSource?.deref() === next)) return;
+    this.diagnosticsSource = isRuntimeArray(next) ? new WeakRef(next) : undefined;
     const normalized = projectFrozenRows(next, normalizeDiagnostic, PUBLIC_COLLECTION_ENTRY_LIMIT, EMPTY_DIAGNOSTICS);
     this._diagnostics = normalized;
     this.diagnosticsByLine = indexDiagnosticsByLine(normalized);

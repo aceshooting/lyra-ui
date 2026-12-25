@@ -1,1 +1,1430 @@
-[]
+[
+  {
+    "entry": "retiredEvents lr-sheet lr-request-close",
+    "syntax": "react",
+    "input": "<lr-sheet onlr-request-close={onClose} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-approval-dialog lr-request-close",
+    "syntax": "react",
+    "input": "<lr-tool-approval-dialog onlr-request-close={onClose} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-result-dialog lr-request-close",
+    "syntax": "react",
+    "input": "<lr-tool-result-dialog onlr-request-close={onClose} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-select-dialog lr-request-close",
+    "syntax": "react",
+    "input": "<lr-tool-select-dialog onlr-request-close={onClose} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-request-close"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-sheet lr-request-close",
+    "syntax": "react",
+    "input": "<lr-dialog onlr-request-close={onClose} />",
+    "reports": []
+  },
+  {
+    "entry": "retiredEvents lr-sheet lr-request-close",
+    "syntax": "react",
+    "input": "<lr-drawer onlr-request-close={onClose} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-action-bar attribute escape-clears",
+    "syntax": "html",
+    "input": "<lr-action-bar escape-clears=\"false\"></lr-action-bar>",
+    "expected": "<lr-action-bar without-escape-clears></lr-action-bar>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-action-bar attribute escape-clears",
+    "syntax": "html",
+    "input": "<lr-action-bar escape-clears=\"true\"></lr-action-bar>",
+    "expected": "<lr-action-bar></lr-action-bar>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-action-bar property escapeClears",
+    "syntax": "lit",
+    "input": "html`<lr-action-bar .escapeClears=${on}></lr-action-bar>`",
+    "reports": [
+      "POLARITY_REVIEW:escapeClears"
+    ]
+  },
+  {
+    "entry": "renames lr-sheet attribute show-handle",
+    "syntax": "html",
+    "input": "<lr-sheet show-handle=\"false\"></lr-sheet>",
+    "expected": "<lr-sheet without-handle></lr-sheet>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sheet attribute show-handle",
+    "syntax": "html",
+    "input": "<lr-sheet show-handle=\"true\"></lr-sheet>",
+    "expected": "<lr-sheet></lr-sheet>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sheet property showHandle",
+    "syntax": "lit",
+    "input": "html`<lr-sheet .showHandle=${on}></lr-sheet>`",
+    "reports": [
+      "POLARITY_REVIEW:showHandle"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox lr-checkbox-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-checkbox @lr-checkbox-toggle-request=${this.onRequest}></lr-checkbox>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox lr-checkbox-toggle-request",
+    "syntax": "react",
+    "input": "<lr-checkbox onlr-checkbox-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox lr-checkbox-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-checkbox @lr-checkbox-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox lr-checkbox-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-checkbox').addEventListener('lr-checkbox-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox-group lr-checkbox-group-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-checkbox-group @lr-checkbox-group-toggle-request=${this.onRequest}></lr-checkbox-group>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox-group lr-checkbox-group-toggle-request",
+    "syntax": "react",
+    "input": "<lr-checkbox-group onlr-checkbox-group-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox-group lr-checkbox-group-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-checkbox-group @lr-checkbox-group-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-checkbox-group lr-checkbox-group-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-checkbox-group').addEventListener('lr-checkbox-group-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-checkbox-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chip lr-chip-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-chip @lr-chip-toggle-request=${this.onRequest}></lr-chip>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-chip-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chip lr-chip-toggle-request",
+    "syntax": "react",
+    "input": "<lr-chip onlr-chip-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-chip-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chip lr-chip-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-chip @lr-chip-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-chip-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-chip lr-chip-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-chip').addEventListener('lr-chip-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-chip-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio lr-radio-select-request",
+    "syntax": "lit",
+    "input": "html`<lr-radio @lr-radio-select-request=${this.onRequest}></lr-radio>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio lr-radio-select-request",
+    "syntax": "react",
+    "input": "<lr-radio onlr-radio-select-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio lr-radio-select-request",
+    "syntax": "vue",
+    "input": "<template><lr-radio @lr-radio-select-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio lr-radio-select-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-radio').addEventListener('lr-radio-select-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio-button lr-radio-select-request",
+    "syntax": "lit",
+    "input": "html`<lr-radio-button @lr-radio-select-request=${this.onRequest}></lr-radio-button>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio-button lr-radio-select-request",
+    "syntax": "react",
+    "input": "<lr-radio-button onlr-radio-select-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio-button lr-radio-select-request",
+    "syntax": "vue",
+    "input": "<template><lr-radio-button @lr-radio-select-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio-button lr-radio-select-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-radio-button').addEventListener('lr-radio-select-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-radio-select-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-switch lr-switch-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-switch @lr-switch-toggle-request=${this.onRequest}></lr-switch>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-switch-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-switch lr-switch-toggle-request",
+    "syntax": "react",
+    "input": "<lr-switch onlr-switch-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-switch-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-switch lr-switch-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-switch @lr-switch-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-switch-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-switch lr-switch-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-switch').addEventListener('lr-switch-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-switch-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle lr-toggle-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-toggle @lr-toggle-toggle-request=${this.onRequest}></lr-toggle>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle lr-toggle-toggle-request",
+    "syntax": "react",
+    "input": "<lr-toggle onlr-toggle-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle lr-toggle-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-toggle @lr-toggle-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle lr-toggle-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-toggle').addEventListener('lr-toggle-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle-group lr-toggle-group-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-toggle-group @lr-toggle-group-toggle-request=${this.onRequest}></lr-toggle-group>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle-group lr-toggle-group-toggle-request",
+    "syntax": "react",
+    "input": "<lr-toggle-group onlr-toggle-group-toggle-request={onRequest} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle-group lr-toggle-group-toggle-request",
+    "syntax": "vue",
+    "input": "<template><lr-toggle-group @lr-toggle-group-toggle-request=\"onRequest\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-toggle-group lr-toggle-group-toggle-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-toggle-group').addEventListener('lr-toggle-group-toggle-request', onRequest);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-toggle-group-toggle-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-radio lr-radio-select-request",
+    "syntax": "lit",
+    "input": "html`<lr-radio-group @lr-change-request=${this.onRequest}></lr-radio-group>`;",
+    "reports": []
+  },
+  {
+    "entry": "retiredEvents lr-checkbox lr-checkbox-toggle-request",
+    "syntax": "lit",
+    "input": "html`<lr-checkbox @lr-change=${this.onChange}></lr-checkbox>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-country-picker attribute flags",
+    "syntax": "html",
+    "input": "<lr-country-picker flags=\"false\"></lr-country-picker>",
+    "expected": "<lr-country-picker without-flags></lr-country-picker>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-country-picker attribute flags",
+    "syntax": "html",
+    "input": "<lr-country-picker flags></lr-country-picker>",
+    "expected": "<lr-country-picker></lr-country-picker>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-country-picker attribute flags",
+    "syntax": "lit",
+    "input": "html`<lr-country-picker ?flags=${this.shown}></lr-country-picker>`;",
+    "reports": [
+      "POLARITY_REVIEW:flags"
+    ]
+  },
+  {
+    "entry": "renames lr-country-picker property flags",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-country-picker').flags = false;",
+    "reports": [
+      "POLARITY_REVIEW:flags"
+    ]
+  },
+  {
+    "entry": "renames lr-country-picker property flags",
+    "syntax": "lit",
+    "input": "html`<lr-country-picker .flags=${false}></lr-country-picker>`;",
+    "reports": [
+      "POLARITY_REVIEW:flags"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list attribute show-counts",
+    "syntax": "html",
+    "input": "<lr-transfer-list show-counts=\"false\"></lr-transfer-list>",
+    "expected": "<lr-transfer-list without-counts></lr-transfer-list>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-transfer-list attribute show-counts",
+    "syntax": "html",
+    "input": "<lr-transfer-list show-counts></lr-transfer-list>",
+    "expected": "<lr-transfer-list></lr-transfer-list>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-transfer-list attribute show-counts",
+    "syntax": "lit",
+    "input": "html`<lr-transfer-list ?show-counts=${this.shown}></lr-transfer-list>`;",
+    "reports": [
+      "POLARITY_REVIEW:show-counts"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list property showCounts",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-transfer-list').showCounts = false;",
+    "reports": [
+      "POLARITY_REVIEW:showCounts"
+    ]
+  },
+  {
+    "entry": "renames lr-transfer-list property showCounts",
+    "syntax": "lit",
+    "input": "html`<lr-transfer-list .showCounts=${false}></lr-transfer-list>`;",
+    "reports": [
+      "POLARITY_REVIEW:showCounts"
+    ]
+  },
+  {
+    "entry": "renames lr-country-picker attribute flags",
+    "syntax": "html",
+    "input": "<lr-phone-input flags></lr-phone-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-native-time-input').type = 'text';",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "lit",
+    "input": "html`<lr-native-time-input .type=${this.kind}></lr-native-time-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-number-input').type = 'text';",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "lit",
+    "input": "html`<lr-number-input .type=${this.kind}></lr-number-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-recurrence-input').type = 'text';",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "lit",
+    "input": "html`<lr-recurrence-input .type=${this.kind}></lr-recurrence-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "lit",
+    "input": "html`<lr-input .type=${this.kind}></lr-input>`;",
+    "reports": []
+  },
+  {
+    "entry": "retiredEvents lr-data-grid lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-error=${this.onError}></lr-data-grid>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-env-list lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-env-list @lr-error=${this.onError}></lr-env-list>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-pivot-table lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-pivot-table @lr-error=${this.onError}></lr-pivot-table>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-bar-list lr-selection-change",
+    "syntax": "lit",
+    "input": "html`<lr-bar-list @lr-selection-change=${this.onChange}></lr-bar-list>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-selection-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-document-library lr-filter-change",
+    "syntax": "lit",
+    "input": "html`<lr-document-library @lr-filter-change=${this.onChange}></lr-document-library>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-filter-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-document-library lr-query-change",
+    "syntax": "lit",
+    "input": "html`<lr-document-library @lr-query-change=${this.onChange}></lr-document-library>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-query-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-scheduler lr-range-change",
+    "syntax": "lit",
+    "input": "html`<lr-scheduler @lr-range-change=${this.onChange}></lr-scheduler>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-range-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-table lr-filter-change",
+    "syntax": "lit",
+    "input": "html`<lr-table @lr-filter-change=${this.onChange}></lr-table>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-filter-change"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "lit",
+    "input": "html`<lr-table .expandedRowKeys=${this.keys}></lr-table>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "lit",
+    "input": "html`<lr-table .selectedRowKeys=${this.keys}></lr-table>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "renames lr-bar-list attribute selected",
+    "syntax": "html",
+    "input": "<lr-bar-list selected=\"a\"></lr-bar-list>",
+    "expected": "<lr-bar-list selected-key=\"a\"></lr-bar-list>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-calendar attribute show-week-numbers",
+    "syntax": "html",
+    "input": "<lr-calendar show-week-numbers></lr-calendar>",
+    "expected": "<lr-calendar with-week-numbers></lr-calendar>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-env-list attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-env-list without-copy-button></lr-env-list>",
+    "expected": "<lr-env-list without-copy></lr-env-list>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-flame-graph attribute show-table",
+    "syntax": "html",
+    "input": "<lr-flame-graph show-table></lr-flame-graph>",
+    "expected": "<lr-flame-graph with-data-table></lr-flame-graph>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-log-viewer attribute show-sources",
+    "syntax": "html",
+    "input": "<lr-log-viewer show-sources=\"false\"></lr-log-viewer>",
+    "expected": "<lr-log-viewer without-sources></lr-log-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-log-viewer attribute show-timestamps",
+    "syntax": "html",
+    "input": "<lr-log-viewer show-timestamps=\"false\"></lr-log-viewer>",
+    "expected": "<lr-log-viewer without-timestamps></lr-log-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-table attribute group-headers",
+    "syntax": "html",
+    "input": "<lr-table group-headers=\"false\"></lr-table>",
+    "expected": "<lr-table without-group-headers></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart attribute show-connectors",
+    "syntax": "html",
+    "input": "<lr-waterfall-chart show-connectors=\"false\"></lr-waterfall-chart>",
+    "expected": "<lr-waterfall-chart without-connectors></lr-waterfall-chart>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart attribute show-table",
+    "syntax": "html",
+    "input": "<lr-waterfall-chart show-table></lr-waterfall-chart>",
+    "expected": "<lr-waterfall-chart with-data-table></lr-waterfall-chart>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart attribute show-values",
+    "syntax": "html",
+    "input": "<lr-waterfall-chart show-values=\"false\"></lr-waterfall-chart>",
+    "expected": "<lr-waterfall-chart without-values></lr-waterfall-chart>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-bar-list property selected",
+    "syntax": "react",
+    "input": "<lr-bar-list selected={value} />",
+    "expected": "<lr-bar-list selected-key={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-calendar property showWeekNumbers",
+    "syntax": "react",
+    "input": "<lr-calendar showWeekNumbers={value} />",
+    "expected": "<lr-calendar withWeekNumbers={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-env-list property withoutCopyButton",
+    "syntax": "react",
+    "input": "<lr-env-list withoutCopyButton={value} />",
+    "expected": "<lr-env-list withoutCopy={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-flame-graph property showTable",
+    "syntax": "react",
+    "input": "<lr-flame-graph showTable={value} />",
+    "expected": "<lr-flame-graph withDataTable={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-log-viewer property showSources",
+    "syntax": "lit",
+    "input": "html`<lr-log-viewer .showSources=${this.on}></lr-log-viewer>`;",
+    "reports": [
+      "POLARITY_REVIEW:showSources"
+    ]
+  },
+  {
+    "entry": "renames lr-log-viewer property showTimestamps",
+    "syntax": "lit",
+    "input": "html`<lr-log-viewer .showTimestamps=${this.on}></lr-log-viewer>`;",
+    "reports": [
+      "POLARITY_REVIEW:showTimestamps"
+    ]
+  },
+  {
+    "entry": "renames lr-table property groupHeaders",
+    "syntax": "lit",
+    "input": "html`<lr-table .groupHeaders=${this.on}></lr-table>`;",
+    "reports": [
+      "POLARITY_REVIEW:groupHeaders"
+    ]
+  },
+  {
+    "entry": "renames lr-waterfall-chart property showConnectors",
+    "syntax": "lit",
+    "input": "html`<lr-waterfall-chart .showConnectors=${this.on}></lr-waterfall-chart>`;",
+    "reports": [
+      "POLARITY_REVIEW:showConnectors"
+    ]
+  },
+  {
+    "entry": "renames lr-waterfall-chart property showTable",
+    "syntax": "react",
+    "input": "<lr-waterfall-chart showTable={value} />",
+    "expected": "<lr-waterfall-chart withDataTable={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart property showValues",
+    "syntax": "lit",
+    "input": "html`<lr-waterfall-chart .showValues=${this.on}></lr-waterfall-chart>`;",
+    "reports": [
+      "POLARITY_REVIEW:showValues"
+    ]
+  },
+  {
+    "entry": "reviews lr-data-grid property autoCorrect",
+    "syntax": "react",
+    "input": "<lr-data-grid autoCorrect=\"off\" />",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "reviews lr-data-grid property autoCorrect",
+    "syntax": "html",
+    "input": "<lr-data-grid autocorrect=\"off\"></lr-data-grid>",
+    "reports": []
+  },
+  {
+    "entry": "reviews lr-table property autoCorrect",
+    "syntax": "react",
+    "input": "<lr-table autoCorrect=\"off\" />",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "reviews lr-table property autoCorrect",
+    "syntax": "html",
+    "input": "<lr-table autocorrect=\"off\"></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "reviews lr-tool-approval-dialog property autoCorrect",
+    "syntax": "react",
+    "input": "<lr-tool-approval-dialog autoCorrect=\"off\" />",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "reviews lr-tool-approval-dialog property autoCorrect",
+    "syntax": "html",
+    "input": "<lr-tool-approval-dialog autocorrect=\"off\"></lr-tool-approval-dialog>",
+    "reports": []
+  },
+  {
+    "entry": "reviews lr-tool-select-dialog property autoCorrect",
+    "syntax": "react",
+    "input": "<lr-tool-select-dialog autoCorrect=\"off\" />",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "reviews lr-tool-select-dialog property autoCorrect",
+    "syntax": "html",
+    "input": "<lr-tool-select-dialog autocorrect=\"off\"></lr-tool-select-dialog>",
+    "reports": []
+  },
+  {
+    "entry": "retiredEvents lr-diagram-viewer lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-diagram-viewer @lr-error=${this.onError}></lr-diagram-viewer>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-diff-view lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-diff-view @lr-error=${this.onError}></lr-diff-view>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-document-compare lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-document-compare @lr-error=${this.onError}></lr-document-compare>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-json-viewer lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-json-viewer @lr-error=${this.onError}></lr-json-viewer>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-xml-viewer lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-xml-viewer @lr-error=${this.onError}></lr-xml-viewer>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-diff-view lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-copy-button @lr-error=${this.onError}></lr-copy-button>`;",
+    "reports": []
+  },
+  {
+    "entry": "retiredEvents lr-agent-workspace lr-tool-approval-decide-request",
+    "syntax": "lit",
+    "input": "html`<lr-agent-workspace @lr-tool-approval-decide-request=${this.onDecision}></lr-agent-workspace>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tool-approval-decide-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-timeline lr-tool-approval-decide-request",
+    "syntax": "lit",
+    "input": "html`<lr-tool-timeline @lr-tool-approval-decide-request=${this.onDecision}></lr-tool-timeline>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-tool-approval-decide-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-eval-run lr-example-tool-approval-decide-request",
+    "syntax": "lit",
+    "input": "html`<lr-eval-run @lr-example-tool-approval-decide-request=${this.onDecision}></lr-eval-run>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-example-tool-approval-decide-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-artifact-panel lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-artifact-panel @lr-error=${this.onError}></lr-artifact-panel>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-commit-card lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-commit-card @lr-error=${this.onError}></lr-commit-card>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-context-inspector lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-context-inspector @lr-error=${this.onError}></lr-context-inspector>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-markdown lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-markdown @lr-error=${this.onError}></lr-markdown>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-markdown-core lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-markdown-core @lr-error=${this.onError}></lr-markdown-core>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-message-actions lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-message-actions @lr-error=${this.onError}></lr-message-actions>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-selection-toolbar lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-selection-toolbar @lr-error=${this.onError}></lr-selection-toolbar>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-stack-trace lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-stack-trace @lr-error=${this.onError}></lr-stack-trace>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-terminal lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-terminal @lr-error=${this.onError}></lr-terminal>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-call-block lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-tool-call-block @lr-error=${this.onError}></lr-tool-call-block>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-thread-list lr-filter-change",
+    "syntax": "lit",
+    "input": "html`<lr-thread-list @lr-filter-change=${this.onSearch}></lr-thread-list>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-filter-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-thread-list lr-query-change",
+    "syntax": "lit",
+    "input": "html`<lr-thread-list @lr-query-change=${this.onSearch}></lr-thread-list>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-query-change"
+    ]
+  },
+  {
+    "entry": "renames lr-comment-thread attribute allow-reply",
+    "syntax": "html",
+    "input": "<lr-comment-thread allow-reply=\"false\"></lr-comment-thread>",
+    "expected": "<lr-comment-thread without-reply></lr-comment-thread>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-comment-thread property allowReply",
+    "syntax": "lit",
+    "input": "html`<lr-comment-thread .allowReply=${this.on}></lr-comment-thread>`;",
+    "reports": [
+      "POLARITY_REVIEW:allowReply"
+    ]
+  },
+  {
+    "entry": "renames lr-chat-message attribute announce-status",
+    "syntax": "html",
+    "input": "<lr-chat-message announce-status=\"false\"></lr-chat-message>",
+    "expected": "<lr-chat-message without-announcements></lr-chat-message>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chat-message property announceStatus",
+    "syntax": "lit",
+    "input": "html`<lr-chat-message .announceStatus=${this.on}></lr-chat-message>`;",
+    "reports": [
+      "POLARITY_REVIEW:announceStatus"
+    ]
+  },
+  {
+    "entry": "renames lr-artifact-panel attribute hide-restore",
+    "syntax": "html",
+    "input": "<lr-artifact-panel hide-restore></lr-artifact-panel>",
+    "expected": "<lr-artifact-panel without-restore></lr-artifact-panel>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-artifact-panel property hideRestore",
+    "syntax": "lit",
+    "input": "html`<lr-artifact-panel .hideRestore=${this.on}></lr-artifact-panel>`;",
+    "expected": "html`<lr-artifact-panel .withoutRestore=${this.on}></lr-artifact-panel>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-code-block attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-code-block without-copy-button></lr-code-block>",
+    "expected": "<lr-code-block without-copy></lr-code-block>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-code-block property withoutCopyButton",
+    "syntax": "lit",
+    "input": "html`<lr-code-block .withoutCopyButton=${this.on}></lr-code-block>`;",
+    "expected": "html`<lr-code-block .withoutCopy=${this.on}></lr-code-block>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-code-block-core attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-code-block-core without-copy-button></lr-code-block-core>",
+    "expected": "<lr-code-block-core without-copy></lr-code-block-core>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-code-block-core property withoutCopyButton",
+    "syntax": "lit",
+    "input": "html`<lr-code-block-core .withoutCopyButton=${this.on}></lr-code-block-core>`;",
+    "expected": "html`<lr-code-block-core .withoutCopy=${this.on}></lr-code-block-core>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-commit-card attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-commit-card without-copy-button></lr-commit-card>",
+    "expected": "<lr-commit-card without-copy></lr-commit-card>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-commit-card property withoutCopyButton",
+    "syntax": "lit",
+    "input": "html`<lr-commit-card .withoutCopyButton=${this.on}></lr-commit-card>`;",
+    "expected": "html`<lr-commit-card .withoutCopy=${this.on}></lr-commit-card>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-stack-trace attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-stack-trace without-copy-button></lr-stack-trace>",
+    "expected": "<lr-stack-trace without-copy></lr-stack-trace>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-stack-trace property withoutCopyButton",
+    "syntax": "lit",
+    "input": "html`<lr-stack-trace .withoutCopyButton=${this.on}></lr-stack-trace>`;",
+    "expected": "html`<lr-stack-trace .withoutCopy=${this.on}></lr-stack-trace>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-terminal attribute without-copy-button",
+    "syntax": "html",
+    "input": "<lr-terminal without-copy-button></lr-terminal>",
+    "expected": "<lr-terminal without-copy></lr-terminal>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-terminal property withoutCopyButton",
+    "syntax": "lit",
+    "input": "html`<lr-terminal .withoutCopyButton=${this.on}></lr-terminal>`;",
+    "expected": "html`<lr-terminal .withoutCopy=${this.on}></lr-terminal>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chat-composer property readOnly",
+    "syntax": "lit",
+    "input": "html`<lr-chat-composer .readOnly=${this.value}></lr-chat-composer>`;",
+    "expected": "html`<lr-chat-composer .readonly=${this.value}></lr-chat-composer>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chat-composer property minLength",
+    "syntax": "lit",
+    "input": "html`<lr-chat-composer .minLength=${this.value}></lr-chat-composer>`;",
+    "expected": "html`<lr-chat-composer .minlength=${this.value}></lr-chat-composer>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chat-composer property maxLength",
+    "syntax": "lit",
+    "input": "html`<lr-chat-composer .maxLength=${this.value}></lr-chat-composer>`;",
+    "expected": "html`<lr-chat-composer .maxlength=${this.value}></lr-chat-composer>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-prompt-input property readOnly",
+    "syntax": "lit",
+    "input": "html`<lr-prompt-input .readOnly=${this.value}></lr-prompt-input>`;",
+    "expected": "html`<lr-prompt-input .readonly=${this.value}></lr-prompt-input>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-prompt-input property minLength",
+    "syntax": "lit",
+    "input": "html`<lr-prompt-input .minLength=${this.value}></lr-prompt-input>`;",
+    "expected": "html`<lr-prompt-input .minlength=${this.value}></lr-prompt-input>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-prompt-input property maxLength",
+    "syntax": "lit",
+    "input": "html`<lr-prompt-input .maxLength=${this.value}></lr-prompt-input>`;",
+    "expected": "html`<lr-prompt-input .maxlength=${this.value}></lr-prompt-input>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-agent-workspace property composerReadOnly",
+    "syntax": "lit",
+    "input": "html`<lr-agent-workspace .composerReadOnly=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace .composerReadonly=${this.value}></lr-agent-workspace>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-agent-workspace property composerMinLength",
+    "syntax": "lit",
+    "input": "html`<lr-agent-workspace .composerMinLength=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace .composerMinlength=${this.value}></lr-agent-workspace>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-agent-workspace property composerMaxLength",
+    "syntax": "lit",
+    "input": "html`<lr-agent-workspace .composerMaxLength=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace .composerMaxlength=${this.value}></lr-agent-workspace>`;",
+    "reports": []
+  },
+  {
+    "entry": "reviews lr-eval-dataset property autoCorrect",
+    "syntax": "lit",
+    "input": "html`<lr-eval-dataset .autoCorrect=${this.hint}></lr-eval-dataset>`;",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "reviews lr-prompt-studio property autoCorrect",
+    "syntax": "lit",
+    "input": "html`<lr-prompt-studio .autoCorrect=${this.hint}></lr-prompt-studio>`;",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:autoCorrect"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-dock-panel lr-resize-input",
+    "syntax": "lit",
+    "input": "html`<lr-dock-panel @lr-resize-input=${this.onResize}></lr-dock-panel>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-resize-input"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-dock-panel lr-resize-input",
+    "syntax": "react",
+    "input": "<lr-dock-panel onlr-resize-input={onResize} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-resize-input"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-dock-panel lr-resize-input",
+    "syntax": "vue",
+    "input": "<template><lr-dock-panel @lr-resize-input=\"onResize\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-resize-input"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-dock-panel lr-resize-input",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-dock-panel').addEventListener('lr-resize-input', onResize);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-resize-input"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-split-panel lr-reposition-request",
+    "syntax": "lit",
+    "input": "html`<lr-split-panel @lr-reposition-request=${this.onResize}></lr-split-panel>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-reposition-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-split-panel lr-reposition-request",
+    "syntax": "react",
+    "input": "<lr-split-panel onlr-reposition-request={onResize} />",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-reposition-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-split-panel lr-reposition-request",
+    "syntax": "vue",
+    "input": "<template><lr-split-panel @lr-reposition-request=\"onResize\" /></template>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-reposition-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-split-panel lr-reposition-request",
+    "syntax": "html",
+    "input": "<script>document.querySelector('lr-split-panel').addEventListener('lr-reposition-request', onResize);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-reposition-request"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-split-panel lr-reposition-request",
+    "syntax": "lit",
+    "input": "html`<lr-split-panel @lr-reposition=${this.onMove}></lr-split-panel>`;",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-entity-dossier lr-tab-show",
+    "syntax": "lit",
+    "input": "html`<lr-entity-dossier @lr-tab-show=${this.onTab}></lr-entity-dossier>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-tab-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-entity-dossier lr-tab-show",
+    "syntax": "react",
+    "input": "<lr-entity-dossier onlr-tab-show={onTab} />",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-tab-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-knowledge-base-admin lr-tab-change",
+    "syntax": "lit",
+    "input": "html`<lr-knowledge-base-admin @lr-tab-change=${this.onTab}></lr-knowledge-base-admin>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-tab-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-knowledge-base-admin lr-tab-change",
+    "syntax": "react",
+    "input": "<lr-knowledge-base-admin onlr-tab-change={onTab} />",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-tab-change"
+    ]
+  },
+  {
+    "entry": "renames lr-barcode attribute display-value",
+    "syntax": "html",
+    "input": "<lr-barcode display-value=\"false\"></lr-barcode>",
+    "expected": "<lr-barcode without-value-text></lr-barcode>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-barcode attribute display-value",
+    "syntax": "html",
+    "input": "<lr-barcode display-value></lr-barcode>",
+    "expected": "<lr-barcode></lr-barcode>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-barcode attribute display-value",
+    "syntax": "lit",
+    "input": "html`<lr-barcode ?display-value=${this.shown}></lr-barcode>`;",
+    "reports": [
+      "POLARITY_REVIEW:display-value"
+    ]
+  },
+  {
+    "entry": "renames lr-barcode property displayValue",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-barcode').displayValue = false;",
+    "reports": [
+      "POLARITY_REVIEW:displayValue"
+    ]
+  },
+  {
+    "entry": "renames lr-barcode property displayValue",
+    "syntax": "lit",
+    "input": "html`<lr-barcode .displayValue=${false}></lr-barcode>`;",
+    "reports": [
+      "POLARITY_REVIEW:displayValue"
+    ]
+  },
+  {
+    "entry": "renames lr-diagram-viewer attribute show-toolbar",
+    "syntax": "html",
+    "input": "<lr-diagram-viewer show-toolbar=\"false\"></lr-diagram-viewer>",
+    "expected": "<lr-diagram-viewer without-toolbar></lr-diagram-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-diagram-viewer attribute show-toolbar",
+    "syntax": "html",
+    "input": "<lr-diagram-viewer show-toolbar></lr-diagram-viewer>",
+    "expected": "<lr-diagram-viewer></lr-diagram-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-diagram-viewer attribute show-toolbar",
+    "syntax": "lit",
+    "input": "html`<lr-diagram-viewer ?show-toolbar=${this.shown}></lr-diagram-viewer>`;",
+    "reports": [
+      "POLARITY_REVIEW:show-toolbar"
+    ]
+  },
+  {
+    "entry": "renames lr-diagram-viewer property showToolbar",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-diagram-viewer').showToolbar = false;",
+    "reports": [
+      "POLARITY_REVIEW:showToolbar"
+    ]
+  },
+  {
+    "entry": "renames lr-diagram-viewer property showToolbar",
+    "syntax": "lit",
+    "input": "html`<lr-diagram-viewer .showToolbar=${false}></lr-diagram-viewer>`;",
+    "reports": [
+      "POLARITY_REVIEW:showToolbar"
+    ]
+  },
+  {
+    "entry": "renames lr-lite-chart attribute scale",
+    "syntax": "html",
+    "input": "<lr-lite-chart scale=\"sqrt\"></lr-lite-chart>",
+    "expected": "<lr-lite-chart scale-type=\"sqrt\"></lr-lite-chart>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-lite-chart property scale",
+    "syntax": "lit",
+    "input": "html`<lr-lite-chart .scale=${value}></lr-lite-chart>`;",
+    "expected": "html`<lr-lite-chart .scaleType=${value}></lr-lite-chart>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-lite-chart property scale",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-lite-chart').scale = 'sqrt';",
+    "expected": "document.querySelector('lr-lite-chart').scaleType = 'sqrt';",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sequence-playback attribute autoplay-interval",
+    "syntax": "html",
+    "input": "<lr-sequence-playback autoplay-interval=\"500\"></lr-sequence-playback>",
+    "expected": "<lr-sequence-playback interval-ms=\"500\"></lr-sequence-playback>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sequence-playback property autoplayInterval",
+    "syntax": "lit",
+    "input": "html`<lr-sequence-playback .autoplayInterval=${value}></lr-sequence-playback>`;",
+    "expected": "html`<lr-sequence-playback .intervalMs=${value}></lr-sequence-playback>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sequence-playback property autoplayInterval",
+    "syntax": "ts",
+    "input": "document.querySelector('lr-sequence-playback').autoplayInterval = 500;",
+    "expected": "document.querySelector('lr-sequence-playback').intervalMs = 500;",
+    "reports": []
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js",
+    "syntax": "ts",
+    "input": "import { loadChartJs } from '@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js",
+    "syntax": "ts",
+    "input": "import { loadChartJsWithZoomResult } from '@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/conversation/code-block/code-loader.js",
+    "syntax": "ts",
+    "input": "import { loadShikiHighlighter } from '@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js",
+    "syntax": "ts",
+    "input": "import { loadMarkdownDeps } from '@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/media/map/map-loader.js",
+    "syntax": "ts",
+    "input": "import { loadMaplibre } from '@aceshooting/lyra-ui/components/media/map/map-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/media/map/map-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js",
+    "syntax": "ts",
+    "input": "import { loadD3 } from '@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js",
+    "syntax": "ts",
+    "input": "import { loadPptxRenderer } from '@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js",
+    "syntax": "ts",
+    "input": "const loader = await import('@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js');",
+    "reports": [
+      "GLOBAL_REVIEW:@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js"
+    ]
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js",
+    "syntax": "ts",
+    "input": "import { preloadMarkdown } from '@aceshooting/lyra-ui/components/lr-markdown.js';",
+    "reports": []
+  },
+  {
+    "entry": "globals module @aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js",
+    "syntax": "ts",
+    "input": "import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';",
+    "reports": []
+  }
+]

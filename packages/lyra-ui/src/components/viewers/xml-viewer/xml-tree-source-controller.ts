@@ -51,7 +51,7 @@ export interface XmlTreeSourceHooks {
   readonly hasCopyFeedback: () => boolean;
   readonly showCopyFeedback: (key: string, ok: boolean) => void;
   readonly copyButtonLabel: (key: string, rest: string) => string;
-  readonly emitCopyEvent: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: LyraClipboardWriteOutcome) => void;
+  readonly emitCopyEvent: (outcome: LyraClipboardWriteOutcome) => void;
   readonly emitSearchChange: () => void;
   readonly emitRenderError: (error: unknown) => void;
   readonly emitHighlightActivate: (highlightId: string) => void;
@@ -136,7 +136,7 @@ export class XmlTreeSourceController implements ReactiveController {
           feedback: (key, ok) => this.hooks.showCopyFeedback(key, ok),
           message: (ok) => this.hooks.localize(ok ? 'copied' : 'copyFailed'),
           announce: (message) => this.hooks.announce(message),
-          emit: (name, detail) => this.hooks.emitCopyEvent(name, detail),
+          emit: (outcome) => this.hooks.emitCopyEvent(outcome),
         },
       }))
       : undefined;

@@ -375,6 +375,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       discardChart: (announce, preserve) => host.canvasRenderer.discardChart(announce, preserve),
       discardForPlugin: () => host.canvasRenderer.discardForPlugin(),
       drawIfVisible: () => host.drawIfVisible(),
+      measureWidth: () => host.#measureWidth(),
     }, this.paint, this.canvas);
 
     this.prepared = new ChartPreparedController(
@@ -1049,10 +1050,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.lastObservedInlineSize = width;
     if (!this.paint.ownerWindow || this.resizeDraw.pending) return;
     this.resizeDraw.schedule(() => {
-      const samplingWidth = Number.isFinite(this.lastObservedInlineSize)
-        ? Math.max(0, Math.floor(this.lastObservedInlineSize!)) : 0;
-      if (samplingWidth !== this.samplingWidth) {
-        this.samplingWidth = samplingWidth;
+      if (this.#syncSamplingWidth()) {
         if (normalizeLegendPosition(this.legendPosition) === 'auto') this.updateAutoLegendPosition();
         return;
       }
@@ -1061,6 +1059,22 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     });
   });
   private readonly resizeDraw = new OwnedFrame(this);
+
+  #syncSamplingWidth(): boolean {
+    const width = Number.isFinite(this.lastObservedInlineSize) ? Math.max(0, Math.floor(this.lastObservedInlineSize!)) : 0;
+    if (width === this.samplingWidth) return false;
+    this.samplingWidth = width;
+    return true;
+  }
+
+  /** The observer then skips its first delivery, which would redraw the same chart. */
+  #measureWidth(): void {
+    this.resizeDraw.cancel();
+    this.lastObservedInlineSize ??= this.getBoundingClientRect().width;
+    this.#syncSamplingWidth();
+    if (normalizeLegendPosition(this.legendPosition) === 'auto') this.updateAutoLegendPosition();
+  }
+
   private lastObservedInlineSize?: number;
   @state() private autoLegendPosition: 'right' | 'bottom' = 'right';
   #descriptionId = nextId('chart-description');

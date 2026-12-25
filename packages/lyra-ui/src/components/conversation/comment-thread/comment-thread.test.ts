@@ -69,7 +69,7 @@ describe('<lr-comment-thread> core & contracts', () => {
     expect(Boolean(composer)).to.equal(true);
     expect(input.placeholder).to.equal('Write a comment…');
     expect(submit.disabled).to.equal(true);
-    expect(el.allowReply).to.equal(true);
+    expect(el.withoutReply).to.equal(false);
     expect(el.allowResolve).to.equal(false);
     expect(el.resolved).to.equal(false);
     expect(el.maxDepth).to.equal(3);

@@ -6,7 +6,7 @@ import { createEigenpalEditing } from './eigenpal-editing.js';
 import type { TableReaders } from './eigenpal-tables.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
 import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
-import { WORD_NS as W } from './ooxml.js';
+import { WORD_NS as W } from '../shared/ooxml.js';
 
 let sequence = 0;
 const text = (value: string): OoxmlNode => ({ kind: 'textValue', id: `n-${++sequence}`, value }) as unknown as OoxmlNode;

@@ -124,18 +124,18 @@ describe('lr-dock-panel gesture edges', () => {
     expect(el.collapsed).to.equal(true);
   });
 
-  it('skips the settle event when an lr-resize-input listener switches resizing off', async () => {
+  it('skips the settle event when an lr-resize listener switches resizing off', async () => {
     const el = await dockedFixture('extent="300px" min-extent="100px" max-extent="500px"');
     const handle = handleOf(el);
     const seen: string[] = [];
     for (const type of ['lr-resize', 'lr-resize-input', 'lr-resize-change']) el.addEventListener(type, () => seen.push(type));
-    el.addEventListener('lr-resize-input', () => { el.withoutResize = true; }, { once: true });
+    el.addEventListener('lr-resize', () => { el.withoutResize = true; }, { once: true });
 
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
-    expect(seen).to.deep.equal(['lr-resize', 'lr-resize-input']);
+    expect(seen).to.deep.equal(['lr-resize']);
   });
 
-  it('skips the drag input event when an lr-resize listener collapses the panel mid-drag', async () => {
+  it('skips the settle event when an lr-resize listener collapses the panel mid-drag', async () => {
     const el = await dockedFixture('extent="300px" min-extent="100px" max-extent="500px"');
     const handle = handleOf(el);
     const seen: string[] = [];

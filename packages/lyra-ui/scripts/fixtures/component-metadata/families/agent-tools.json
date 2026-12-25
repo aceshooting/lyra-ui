@@ -53,5 +53,112 @@
     "compatibility-stable": [],
     "introduced-stable": []
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-artifact-panel",
+      "kind": "property",
+      "name": "hideRestore",
+      "attribute": "hide-restore",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutRestore",
+        "usage": "without-restore"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Optional parts are removed with the without- prefix, not hide-."
+    },
+    {
+      "tag": "lr-commit-card",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-eval-dataset",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean, and other controls use it."
+    },
+    {
+      "tag": "lr-prompt-studio",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect",
+        "usage": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "The native autocorrect property is a boolean, and other controls use it."
+    },
+    {
+      "tag": "lr-stack-trace",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-terminal",
+      "kind": "property",
+      "name": "withoutCopyButton",
+      "attribute": "without-copy-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutCopy",
+        "usage": "without-copy"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-tool-approval-dialog",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+    },
+    {
+      "tag": "lr-tool-select-dialog",
+      "kind": "property",
+      "name": "autoCorrect",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "autocorrect"
+      },
+      "removalNotBefore": "40.0.0",
+      "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+    }
+  ]
 }

@@ -716,10 +716,10 @@ describe("copy button", () => {
     }
   });
 
-  it("does not render a copy button while without-copy-button is set", async () => {
+  it("does not render a copy button while without-copy is set", async () => {
     const el = (await fixture(
       html`<lr-code-block
-        without-copy-button
+        without-copy
         .code=${jsSample}
         filename="x.ts"
       ></lr-code-block>`

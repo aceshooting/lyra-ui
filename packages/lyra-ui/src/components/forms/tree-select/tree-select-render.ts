@@ -253,7 +253,7 @@ export function renderTreeSelectPopup(props: TreeSelectPopupProps): TemplateResu
     id=${props.popupId}
     part="popup"
     ?hidden=${props.hidden}
-    ?data-positioned=${props.positioned}
+    ?data-positioned=${live(props.positioned)}
   >
     ${props.searchable
       ? html`<div part="search">

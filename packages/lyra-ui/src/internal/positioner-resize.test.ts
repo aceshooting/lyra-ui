@@ -42,6 +42,39 @@ it('coalesces element resize deliveries and cancels queued placement on disposal
   } finally { stop?.(); window.ResizeObserver = NativeObserver; }
 });
 
+it('places once per opening and again only when the anchor or popup changes size', async () => {
+  const wrap = await fixture(html`<div>
+    <div id="reference" style="position:fixed;left:20px;top:100px;width:80.4px;height:20.3px"></div>
+    <div id="popup" style="box-sizing:border-box;padding:3px;border:1px solid">Some text</div>
+  </div>`);
+  const reference = wrap.querySelector<HTMLElement>('#reference')!;
+  const popup = wrap.querySelector<HTMLElement>('#popup')!;
+  for (const writingMode of ['horizontal-tb', 'vertical-rl']) {
+    popup.style.writingMode = writingMode;
+    for (const options of [{}, { sync: 'width' }, { autoSize: 'vertical' }, { strategy: 'absolute' }] as const) {
+      const label = `${writingMode} ${JSON.stringify(options)}`;
+      let updates = 0;
+      const stop = place(reference, popup, { ...options, onPlaced: () => updates++ });
+      try {
+        await frames();
+        expect(updates, `${label}: opening`).to.equal(1);
+        const before = popup.getBoundingClientRect();
+        popup.append(document.createElement('br'), 'A longer line of text');
+        await frames();
+        const after = popup.getBoundingClientRect();
+        const resized = before.width !== after.width || before.height !== after.height;
+        expect(updates > 1, `${label}: popup resized ${resized}`).to.equal(resized);
+        const grown = updates;
+        reference.style.height = `${reference.offsetHeight + 11}px`;
+        await frames();
+        expect(updates, `${label}: anchor grew`).to.be.greaterThan(grown);
+        const rect = popup.getBoundingClientRect();
+        expect(Math.abs(rect.top - reference.getBoundingClientRect().bottom), label).to.be.lessThan(12);
+      } finally { stop(); popup.removeAttribute('style'); popup.style.writingMode = writingMode; }
+    }
+  }
+});
+
 it('observes reference and virtual context sizing without polling idle frames', async () => {
   const wrap = await fixture(html`<div><div id="reference" style="position:fixed;left:20px;top:100px;width:80px;height:20px"></div><div id="popup" style="height:20px"></div></div>`);
   const reference = wrap.querySelector<HTMLElement>('#reference')!;

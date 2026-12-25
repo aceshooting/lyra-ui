@@ -109,7 +109,7 @@ export class DocumentLibraryColumns {
       .indeterminate=${live(someSelected)}
       aria-label=${this.selectAllLabel()}
       .disabled=${this.hooks.isSelectionBlocked()}
-      @lr-checkbox-toggle-request=${this.hooks.stopOwnedEvent}
+      @lr-change-request=${this.hooks.stopOwnedEvent}
       @input=${this.hooks.stopOwnedEvent}
       @lr-input=${this.hooks.stopOwnedEvent}
       @change=${this.hooks.stopOwnedEvent}
@@ -129,7 +129,7 @@ export class DocumentLibraryColumns {
       aria-label=${this.hooks.localize('documentLibrarySelectDocument', undefined, {
         name: normalizeLabel(document.name) ?? document.id,
       })}
-      @lr-checkbox-toggle-request=${this.hooks.stopOwnedEvent}
+      @lr-change-request=${this.hooks.stopOwnedEvent}
       @input=${this.hooks.stopOwnedEvent}
       @lr-input=${this.hooks.stopOwnedEvent}
       @change=${this.hooks.stopOwnedEvent}

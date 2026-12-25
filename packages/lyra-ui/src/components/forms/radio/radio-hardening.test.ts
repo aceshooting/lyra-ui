@@ -444,7 +444,7 @@ describe('selection requests whose listener moves the control', () => {
       const radio = await fixture<LyraRadio>(html`<lr-radio value="a">A</lr-radio>`);
       await settle(radio);
       const seen = record(radio);
-      radio.addEventListener('lr-radio-select-request', () => move(radio), { once: true });
+      radio.addEventListener('lr-change-request', () => move(radio), { once: true });
       radio.click();
       expect(radio.checked).to.equal(false);
       expect(seen).to.deep.equal([]);
@@ -457,7 +457,7 @@ describe('selection requests whose listener moves the control', () => {
     const group = host.querySelector<LyraRadioGroup>('lr-radio-group')!;
     await Promise.all([settle(radio), settle(group)]);
     const seen = record(radio);
-    radio.addEventListener('lr-radio-select-request', () => group.append(radio), { once: true });
+    radio.addEventListener('lr-change-request', () => group.append(radio), { once: true });
     radio.click();
     expect([radio.checked, group.value]).to.deep.equal([false, '']);
     expect(seen).to.deep.equal([]);

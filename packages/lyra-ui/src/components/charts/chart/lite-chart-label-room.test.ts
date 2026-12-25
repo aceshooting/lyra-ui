@@ -36,7 +36,7 @@ const annotationText = (el: LyraLiteChart, label: string) =>
 
 describe('logarithmic floor', () => {
   it('gives the smallest positive value a visible height and a round bottom tick', async () => {
-    const el = await mount(html`<lr-lite-chart type="bar" scale="logarithmic" style="inline-size:480px;block-size:240px"
+    const el = await mount(html`<lr-lite-chart type="bar" scale-type="logarithmic" style="inline-size:480px;block-size:240px"
       .labels=${['a', 'b', 'c']} .datasets=${[{ label: 'S', data: [1, 10, 100] }]}></lr-lite-chart>`);
     await waitUntil(() => bars(el).length === 3);
     const heights = bars(el).map(bar => attr(bar, 'height'));
@@ -272,7 +272,7 @@ describe('category-axis band', () => {
   };
 
   it('collapses when every category tick is suppressed and keeps it while one tick paints', async () => {
-    const el = await mount(html`<lr-lite-chart type="bar" stacked skip-zero scale="sqrt" min-bar-height="2"
+    const el = await mount(html`<lr-lite-chart type="bar" stacked skip-zero scale-type="sqrt" min-bar-height="2"
       without-value-axis height="76px" bar-interaction="category" style="inline-size:480px"
       .labels=${labels} .datasets=${datasets} .axisLabelText=${() => null}></lr-lite-chart>`);
     expect(gap(el)).to.be.closeTo(0, 1);

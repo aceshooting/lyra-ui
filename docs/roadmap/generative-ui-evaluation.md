@@ -3,7 +3,7 @@
 Status: **tooling and focused qualification implemented; full campaigns pending**. This remains
 the qualification plan for the [generative UI delivery sequence](generative-ui.md#delivery-sequence),
 not evidence that `@aceshooting/lyra-gen` outperforms another framework. The
-[delivery backlog](generative-ui-backlog.md) owns implementation scope; the
+[backlog](generative-ui-backlog.md) owns implementation scope; the
 [website plan](generative-ui-website.md) owns public examples and presentation of results.
 
 Evaluation must answer two different questions: how reliably and economically a system produces a
@@ -13,10 +13,9 @@ workload, implementation, version, configuration and uncertainty.
 
 ## Current implementation and evidence
 
-The published 1.x implementation has bounded parsers, runtime/catalog checks, browser workflow
+The published package has bounded parsers, runtime/catalog checks, browser workflow
 fixtures and a provider-neutral evaluation harness. The inventory below distinguishes these from
-the remaining campaign. Final integrated release qualification is pending; no paid model campaign
-or human assistive-technology review is claimed.
+the remaining campaign. No paid model campaign or human assistive-technology review is claimed.
 
 | Scope | Reproducible source or recorded result | What it does not establish |
 | --- | --- | --- |
@@ -52,7 +51,6 @@ below; historical exploratory counts cannot substitute for that evidence.
 | Thinking settings can outweigh serialization differences. | [A2UI format-optimizer baselines](https://github.com/a2ui-project/a2ui/tree/409ded29ccac3eebc541979ae5320771703248e8/eval/iterative_format_optimizer/baselines) cover 51 unique cases on one model; the unbounded-thinking runs have five epochs, or 255 executions per format. Direct JSON has the lowest zero-thinking median latency and higher zero-thinking quality than Elemental; Elemental has the highest observed quality under unbounded thinking. | Preserve thinking settings, validity and quality alongside token/latency results. These observations neither generalize to all models nor isolate the cause of elapsed time. |
 | OpenUI's prebuilt browser bundle is substantially larger than individual Lyra imports. | `@openuidev/browser-bundle` 0.2.1 measures 3,230,025 raw JS bytes and 894,449 gzip bytes, plus 38,701 gzip CSS bytes using gzip level 9. Its [bundle package](https://github.com/thesysdev/openui/tree/9d73d17d2bbac565672a85e78f6eb7740cb0d9ca/packages/browser-bundle) includes a broad runtime/component surface. Lyra's [integration measurements](../component-integration.md) list 107.8 KiB for `lr-widget-renderer`, 197 KiB for `lr-message-parts` and 70.4 KiB for `lr-markdown` at 30.2.0, with optional peers external. Shared code makes these sizes non-additive. | Measure equivalent production applications, including exercised optional peers, CSS, assets and lazy chunks. Do not infer a first-load winner from these unequal artifacts or from npm unpacked sizes. |
 | The structural A2UI-like helper does not accept native protocol payloads. | Each of the 43 official v1.0 basic-catalog examples at the [inspected A2UI revision](https://github.com/a2ui-project/a2ui/tree/409ded29ccac3eebc541979ae5320771703248e8/catalogs/basic/v1/examples) yields no document from `adaptA2UiSurface`, which expects `type`/`props` records rather than the protocol's `component` discriminator with inline properties. v0.9.1 inputs were not tested. | Keep the helper's documented scope explicit and qualify a versioned processor with its own conformance cohorts instead of extending the structural helper. |
-| The existing reducer revisits accumulated message content on each text delta. | In the [30.2.0 reducer](https://github.com/aceshooting/lyra-ui/blob/7e47b23e71a8c8382aa614004ffc579c4f79487a/packages/lyra-ui/src/ai/runtime.ts), `message-part-delta` calls `ownedMessage`; the [snapshot helper](https://github.com/aceshooting/lyra-ui/blob/7e47b23e71a8c8382aa614004ffc579c4f79487a/packages/lyra-ui/src/ai/snapshot.ts) recursively copies collections and UTF-8-encodes strings. Constant-sized deltas therefore cause quadratic cumulative rescanning of growing text, within configured limits. Unchanged parts also receive new object identities. | Establish representative scaling and browser baselines, then remove retained-payload rescanning while preserving ownership, resource accounting and replay contracts. The real user-visible cost is not yet measured. |
 
 ## Two comparison cohorts
 
@@ -119,8 +117,7 @@ An intervening edit or live update must not silently overwrite another user's wo
 published revision into a moving draft. Test cross-version stored-document migrations, unsupported
 versions, missing components and rollback/fallback behavior. Concurrent interaction/update tests
 cover focus, unsaved local edits, selection, visible revision identity and correct refreshed values.
-Real-time collaborative editing is optional later work with separate convergence, conflict and
-resource tests; ordinary save/share qualification does not establish it.
+Real-time collaborative editing is [dropped](generative-ui-backlog.md#dropped).
 
 ## Scenarios and correctness oracle
 
@@ -239,12 +236,12 @@ Baseline first, then change one mechanism at a time. Use the existing
 [quality/release gates](../agents/ci-and-gates.md) for library regressions, with companion-specific
 qualification added to the companion. A prototype result does not replace exact-release evidence.
 
-1. **Retained-message work.** Measure the [reducer](../../packages/lyra-ui/src/ai/runtime.ts),
+1. **Retained-message work.** The [reducer](../../packages/lyra-ui/src/ai/runtime.ts) has an incremental
+   text-delta path. Keep measuring it, with
    [snapshot accounting](../../packages/lyra-ui/src/ai/snapshot.ts) and
-   [message-parts rendering](../../packages/lyra-ui/src/components/conversation/message-parts/message-parts.class.ts)
-   across growing text, sibling widgets, history sizes and chunk sizes. Target removal of repeated
-   retained-payload traversal and stable identities for unchanged parts. Strict O(delta) for the
-   whole reducer is not established by encoding only the delta: map/array copying, lookup,
+   [message-parts rendering](../../packages/lyra-ui/src/components/conversation/message-parts/message-parts.class.ts),
+   across growing text, sibling widgets, history sizes and chunk sizes. Strict O(delta) for the
+   whole reducer is not established: map/array copying, lookup,
    immutable string materialization and consumers can still scale with retained state.
 2. **Ownership and accounting.** Preserve input snapshot isolation, rejection of accessors/cycles,
    resource ceilings, generation/cursor replay and cancellation semantics. Define immutable-state
@@ -266,9 +263,9 @@ qualification added to the companion. A prototype result does not replace exact-
 
 ## Deliverables and milestone gates
 
-Every item below is open. EVAL identifiers own evaluation deliverables; PERF/TEST references map to
-the [implementation backlog](generative-ui-backlog.md) without creating a second implementation
-inventory. Stages follow foundations (0), chat (1), interoperability (2), dashboards (3) and advanced
+Each item stays open until all of its evidence exists; the harness, replay and fixture parts of
+EVAL-02, EVAL-03, EVAL-06 and EVAL-07 are in place, as listed above. PERF/TEST references use the
+[backlog](generative-ui-backlog.md) identifiers; one that is not listed there is delivered. Stages follow foundations (0), chat (1), interoperability (2), dashboards (3) and advanced
 capabilities (4).
 
 | ID | Stage | Deliverable and acceptance evidence | Backlog alignment |
@@ -316,28 +313,3 @@ qualification. Success of constrained chat composition does not qualify code exe
 No stage needs to beat every comparator to be useful. Publication distinguishes a product release,
 a regression pass and a statistically supported comparative claim. Report mixed outcomes and
 unresolved limitations; do not turn an average into a universal speed or quality multiplier.
-
-## Effort and re-estimation
-
-The initial broad implementation sizing spans approximately **65–100 conventional engineer-weeks**,
-including package/runtime work, chat integration, interoperability, dashboards, advanced features,
-docs and qualification. The underlying broad workstream totals are 4.5 + 19–30 + 16.5–25 +
-25.5–36.5 = **65.5–96 engineer-weeks**; rounding expresses planning uncertainty, not a schedule.
-The last original scope block includes work now separated between dashboard stage 3 and advanced
-stage 4, so those numbers are not allocations for the current five-stage sequence.
-
-This is not the minimum chat MVP estimate, an evaluation-only estimate or a release deadline.
-Scope the vertical slice first; after the pilot, re-estimate the critical path and each accepted
-capability using actual integration, review, model-campaign and cross-engine costs. Re-estimate when
-protocols, security boundaries or product requirements change. No fixed two-engineer multiplier or
-AI throughput multiplier is assumed. Reviewer availability, paid evaluation budgets and model
-iteration remain separate constraints.
-Persistent storage, access control, tenant integration and sharing policies belong to the host;
-their effort varies with the existing backend. The broad range does not silently include an
-unlimited hosted sharing service or real-time collaborative editing. Scope and estimate those
-integrations separately while including their browser-facing contracts in dashboard qualification.
-
-The [website workstream](generative-ui-website.md) has a separate provisional **3–5 engineer-week**
-allowance for its initial scope; it is not included in the 65–100 range and must be re-estimated
-against its own deliverables. Shared fixtures, documentation and evidence publishing need an owner
-to prevent counting the same work twice.

@@ -1,4 +1,5 @@
 import { prepareDefaultElement } from '../test/element-contracts.js';
+import { expectDeprecatedUsage } from '../test/expected-deprecations.js';
 import { expect, waitUntil } from '@open-wc/testing';
 import './all.js';
 import './components/media/flag/flag-peer.js';
@@ -24,6 +25,8 @@ describe('authored boolean states while staging an element in an inert document'
       // In the browser this reflected divider field follows slotted content (it is authored only on
       // server-rendered markup), so an authored value is documented to be replaced.
       if (name === 'lr-divider' && property === 'withLabel') continue;
+      // Every public property is exercised, the deprecated ones included, so their warning is expected here.
+      expectDeprecatedUsage(name, 'property', property);
       it(`${name}.${property} settles while staged and remains usable after adoption`, async () => {
         const staging = document.implementation.createHTMLDocument('State staging');
         const element = document.createElement(name) as LyraElement;

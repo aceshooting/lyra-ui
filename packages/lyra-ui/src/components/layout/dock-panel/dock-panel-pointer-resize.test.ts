@@ -51,7 +51,7 @@ it("requests and reports each accepted pointer-drag tick, then settles once", as
   el.addEventListener("lr-resize-request", () => (requests += 1));
   let resizes = 0;
   el.addEventListener("lr-resize", () => (resizes += 1));
-  const input = oneEvent(el, "lr-resize-input");
+  const input = oneEvent(el, "lr-resize");
 
   handle.dispatchEvent(
     new PointerEvent("pointerdown", primaryPointer(1, { clientX: 200 }))
@@ -64,7 +64,7 @@ it("requests and reports each accepted pointer-drag tick, then settles once", as
   expect(requests).to.equal(1);
   expect(resizes).to.equal(1);
 
-  const secondInput = oneEvent(el, "lr-resize-input");
+  const secondInput = oneEvent(el, "lr-resize");
   window.dispatchEvent(
     new PointerEvent("pointermove", { pointerId: 1, clientX: 140 })
   );
@@ -222,7 +222,7 @@ it("emits live input on a pointer transition and one terminal change on genuine 
   const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement;
   handle.setPointerCapture = () => {};
 
-  const input = oneEvent(el, "lr-resize-input");
+  const input = oneEvent(el, "lr-resize");
   let changes = 0;
   el.addEventListener("lr-resize-change", () => (changes += 1));
   handle.dispatchEvent(
@@ -238,7 +238,7 @@ it("emits live input on a pointer transition and one terminal change on genuine 
   expect(el.extent).to.equal("350px");
   expect(changes).to.equal(0);
 
-  const secondInput = oneEvent(el, "lr-resize-input");
+  const secondInput = oneEvent(el, "lr-resize");
   window.dispatchEvent(
     new PointerEvent("pointermove", { pointerId: 1, clientX: 140 })
   );
@@ -274,7 +274,7 @@ it('mirrors the physical pointer growth direction for placement="end" under RTL'
   await elementUpdated(el);
   const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement;
   handle.setPointerCapture = () => {};
-  const input = oneEvent(el, "lr-resize-input");
+  const input = oneEvent(el, "lr-resize");
 
   handle.dispatchEvent(
     new PointerEvent("pointerdown", primaryPointer(9, { clientX: 200 }))
@@ -301,7 +301,7 @@ it("admits only a primary pointer's primary button before capture or drag state"
   handle.setPointerCapture = (pointerId) => captured.push(pointerId);
   let inputs = 0;
   let changes = 0;
-  el.addEventListener("lr-resize-input", () => (inputs += 1));
+  el.addEventListener("lr-resize", () => (inputs += 1));
   el.addEventListener("lr-resize-change", () => (changes += 1));
 
   for (const [pointerId, init] of [
@@ -357,7 +357,7 @@ it("emits nothing for no-movement and fully clamped pointer or keyboard attempts
   const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement;
   handle.setPointerCapture = () => {};
   const events: string[] = [];
-  el.addEventListener("lr-resize-input", (event) => events.push(event.type));
+  el.addEventListener("lr-resize", (event) => events.push(event.type));
   el.addEventListener("lr-resize-change", (event) => events.push(event.type));
 
   handle.dispatchEvent(
@@ -398,7 +398,7 @@ it("keeps live input but excludes cancel and lost capture from terminal change",
     handle.setPointerCapture = () => {};
     let inputs = 0;
     let changes = 0;
-    el.addEventListener("lr-resize-input", () => (inputs += 1));
+    el.addEventListener("lr-resize", () => (inputs += 1));
     el.addEventListener("lr-resize-change", () => (changes += 1));
     const pointerId = 50 + index;
 
@@ -453,7 +453,7 @@ it("cancels a terminal resize when live edge, extent, direction, or bounds inval
     handle.setPointerCapture = () => {};
     let inputs = 0;
     let changes = 0;
-    el.addEventListener("lr-resize-input", () => (inputs += 1));
+    el.addEventListener("lr-resize", () => (inputs += 1));
     el.addEventListener("lr-resize-change", () => (changes += 1));
     const pointerId = 60 + index;
 
@@ -672,7 +672,7 @@ it("aborts an active pointer resize when collapsed is enabled mid-gesture", asyn
   const handle = el.shadowRoot!.querySelector('[part="handle"]') as HTMLElement;
   handle.setPointerCapture = () => {};
   let events = 0;
-  el.addEventListener("lr-resize-input", () => (events += 1));
+  el.addEventListener("lr-resize", () => (events += 1));
   el.addEventListener("lr-resize-change", () => (events += 1));
   handle.dispatchEvent(
     new PointerEvent("pointerdown", primaryPointer(31, { clientX: 200 }))

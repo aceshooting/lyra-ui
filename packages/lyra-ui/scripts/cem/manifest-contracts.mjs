@@ -193,7 +193,7 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
     {
       inputMode: { default: "'numeric'", attribute: 'inputmode' },
       step: { default: '1', attribute: 'step' },
-      type: { default: "'number'", attribute: 'type', reflects: true },
+      type: { default: "'number'" },
     },
   ],
   [

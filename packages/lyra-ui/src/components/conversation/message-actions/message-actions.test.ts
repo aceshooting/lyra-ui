@@ -142,14 +142,12 @@ it("surfaces the embedded copy button's complete clipboard failure contract", as
     value: { writeText: () => Promise.reject(error) },
   });
   try {
-    const genericFailure = oneEvent(el, "lr-error");
+    let genericErrors = 0;
+    el.addEventListener("lr-error", () => genericErrors++);
     const detailedFailure = oneEvent(el, "lr-copy-error");
     copyControl(el.shadowRoot!.querySelector("lr-copy-button")!).click();
-    const [genericEvent, detailedEvent] = await Promise.all([
-      genericFailure,
-      detailedFailure,
-    ]);
-    expect(genericEvent.detail).to.equal(null);
+    const detailedEvent = await detailedFailure;
+    expect(genericErrors).to.equal(0);
     expect(detailedEvent.detail.ok).to.be.false;
     expect(detailedEvent.detail.text).to.equal("restricted");
     expect(detailedEvent.detail.reason).to.equal("denied");
