@@ -841,14 +841,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     }
     if (!initial) this.elapsedMs = owner.performance.now() - this.recordingStartedAt;
     this.tickTimer.schedule(1000, () => {
-      if (
-        this.activeCapture !== active ||
-        this._state !== 'recording' ||
-        this.recorderStopRequested ||
-        !this.ownsCurrentLifecycle(active.owner)
-      ) {
-        return;
-      }
+      // Ending the take, requesting its stop or losing its lifecycle cancels this timer.
       this.elapsedMs = owner.performance.now() - this.recordingStartedAt;
     });
   }
@@ -869,13 +862,6 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     const duration = finiteDuration(this.maxDurationMs, MAX_TIMEOUT_MS, 1, MAX_TIMEOUT_MS);
     const elapsed = initial ? 0 : Math.max(0, owner.performance.now() - this.recordingStartedAt);
     this.maxDurationTimer.schedule(Math.max(0, duration - elapsed), () => {
-      if (
-        this.activeCapture !== active ||
-        this.recorderStopRequested ||
-        !this.ownsCurrentLifecycle(active.owner)
-      ) {
-        return;
-      }
       this.stop();
     });
   }

@@ -109,8 +109,8 @@ export class MultiSplitResizeController {
   };
 
   private onPointerMove(e: PointerEvent): void {
-    const drag = this.drags.get(e.pointerId);
-    if (!drag) return;
+    // The controller only reports pointers whose drag is still recorded.
+    const drag = this.drags.get(e.pointerId)!;
     // A forced or responsive collapse can disable the divider mid-drag.
     if (this.deps.isDividerDisabled(drag.index)) {
       this.endAll();
@@ -153,8 +153,7 @@ export class MultiSplitResizeController {
   }
 
   private onPointerUp(e: PointerEvent): void {
-    const drag = this.drags.get(e.pointerId);
-    if (!drag) return;
+    const drag = this.drags.get(e.pointerId)!;
     this.drags.delete(e.pointerId);
     if (
       e.type === 'pointerup' &&

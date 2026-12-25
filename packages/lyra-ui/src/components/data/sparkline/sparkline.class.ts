@@ -215,9 +215,7 @@ function sampleValues(data: string, values: unknown): SparklineSample {
       smallPositions.push(index);
     }
     if (bucketHas) {
-      let bucketIndex = Math.floor(offset * scale);
-      if (bucketIndex >= bucketCount) bucketIndex = bucketCount - 1;
-      else if (bucketIndex < 0) bucketIndex = 0;
+      const bucketIndex = Math.floor(offset * scale);
       if (!bucketHas[bucketIndex]) {
         bucketHas[bucketIndex] = 1;
         bucketMinVal![bucketIndex] = value;

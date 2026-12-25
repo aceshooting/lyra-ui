@@ -276,9 +276,9 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
 
   private syncPaneScroll(source: 'a' | 'b'): void {
     if (!this.syncScroll || this.suppressSync) return;
-    const from = source === 'a' ? this.paneAEl : this.paneBEl;
-    const to = source === 'a' ? this.paneBEl : this.paneAEl;
-    if (!from || !to) return;
+    // Only a rendered pane scrolls, and both panes render together.
+    const from = (source === 'a' ? this.paneAEl : this.paneBEl)!;
+    const to = (source === 'a' ? this.paneBEl : this.paneAEl)!;
     const fromMax = from.scrollHeight - from.clientHeight;
     const toMax = to.scrollHeight - to.clientHeight;
     if (fromMax <= 0) return;

@@ -194,8 +194,7 @@ function handleMutations(state: ModalDocumentState, records: MutationRecord[]): 
   const prunedExternalModal = pruneExternalModalSuspensions(state);
   let needsInertUpdate = prunedExternalModal;
   for (let index = 0; index < records.length; index++) {
-    const record = records[index];
-    if (!record) continue;
+    const record = records[index]!;
     if (record.type === 'childList') {
       if (state.allowedParents.has(record.target as ParentNode) || movesStackHost(state, record)) {
         needsInertUpdate = true;
@@ -367,9 +366,7 @@ function composedChildren(parent: ParentNode): Element[] {
   if ((parent as Element).localName === 'slot') {
     return (parent as HTMLSlotElement).assignedElements({ flatten: true });
   }
-  return 'children' in parent
-    ? Array.from((parent as ParentNode & { children: HTMLCollectionOf<Element> }).children)
-    : [];
+  return Array.from(parent.children);
 }
 
 function addAllowedPath(

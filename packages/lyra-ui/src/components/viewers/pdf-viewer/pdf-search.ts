@@ -91,7 +91,7 @@ export class PdfSearch {
         return this.#isCurrentAnchor(operation, doc) && this.pages.canvases.has(anchor.page);
       }
       case 'text-quote':
-        return this.applyTextQuoteAnchor(anchor, operation, doc);
+        return this.applyTextQuoteAnchor(anchor, operation, doc, ready.pageCount);
       case 'region':
         return this.#applyRegionAnchor(anchor, operation, doc);
       default:
@@ -126,8 +126,8 @@ export class PdfSearch {
     anchor: Extract<LyraAnchor, { kind: 'text-quote' }>,
     operation: number,
     doc: PdfDocumentApi,
+    pageCount: number,
   ): Promise<boolean> {
-    if (!this.#isCurrentAnchor(operation, doc) || this.pages.loadState.kind !== 'ready') return false;
     if (
       anchor.quote.length > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
       || (anchor.prefix?.length ?? 0) > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
@@ -135,7 +135,7 @@ export class PdfSearch {
     ) return false;
     const quote = normalizeQuoteText(anchor.quote);
     if (!quote) return false;
-    const order = this.#pageSearchOrder(anchor.page, this.pages.loadState.pageCount);
+    const order = this.#pageSearchOrder(anchor.page, pageCount);
     let matchedPage: number | undefined;
     let inspectedPages = 0;
     let remainingCorpus = TEXT_QUOTE_LIMITS.maxCorpusCodeUnits;
@@ -178,7 +178,6 @@ export class PdfSearch {
     }
     if (matchedPage == null) return false;
 
-    if (!this.#isCurrentAnchor(operation, doc)) return false;
     if (this.host.page !== matchedPage) this.navigate(matchedPage);
     await this.host.updateComplete;
     if (!this.#isCurrentAnchor(operation, doc) || !this.pages.canvases.has(matchedPage)) return false;
@@ -187,7 +186,6 @@ export class PdfSearch {
 
     const range = this.#resolveQuoteRangeOnPage(matchedPage, anchor);
     if (!range) return false;
-    if (!this.#isCurrentAnchor(operation, doc)) return false;
     const rect = range.getClientRects()[0];
     if (rect) this.#centerAt(rect.top, rect.height / 2);
     return true;
@@ -224,7 +222,6 @@ export class PdfSearch {
     if (!this.#isCurrentAnchor(operation, doc)) return false;
     const canvas = this.pages.canvases.get(anchor.page);
     if (!canvas) return false;
-    if (!this.#isCurrentAnchor(operation, doc)) return false;
     const viewport = virtualListScrollContainer(this.host);
     if (viewport) {
       const box = canvas.getBoundingClientRect();
@@ -591,7 +588,7 @@ export class PdfSearch {
         options.map(({ match }) => match),
       );
       for (let position = 0; position < options.length; position++) {
-        options[position]!.range = ranges[position] ?? null;
+        options[position]!.range = ranges[position]!;
       }
     }
     candidateLoop: for (const { highlight, options } of plans) {
@@ -718,8 +715,7 @@ export class PdfSearch {
     const xPct = ((e.clientX - pageRect.left) / pageRect.width) * 100;
     const yPct = ((e.clientY - pageRect.top) / pageRect.height) * 100;
     for (let i = items.length - 1; i >= 0; i--) {
-      const item = items[i];
-      if (!item) continue; // safe: counted loop over items — never undefined in-bounds
+      const item = items[i]!;
       const hit = item.rects.some(
         (rect) => xPct >= rect.x && xPct <= rect.x + rect.width && yPct >= rect.y && yPct <= rect.y + rect.height,
       );

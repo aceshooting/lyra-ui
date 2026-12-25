@@ -176,10 +176,6 @@ function observeOwnedAttributes(state: AttributeTargetState): void {
     return;
   }
   const names = [...state.attributes.keys()];
-  if (names.length === 0) {
-    clearOwnedAttributeObserver(state);
-    return;
-  }
   const ownerDocument = state.target.ownerDocument;
   let Observer: typeof MutationObserver | undefined;
   try {

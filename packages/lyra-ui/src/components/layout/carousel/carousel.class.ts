@@ -1092,10 +1092,6 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const interval = finiteDuration(this.autoplayInterval, 3000, 1000);
     this.timerWindow = view;
     this.timer = view.setInterval(() => {
-      if (!this.isConnected || this.ownerDocument !== doc) {
-        this.stopAutoplay();
-        return;
-      }
       if (!this.atAutoplayEnd())
         this.changeTo(
           this.currentSlide + this.moveSize(),

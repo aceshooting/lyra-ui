@@ -558,8 +558,7 @@ function syncRootObserver(registry: ThemeRegistry, observation: RootObservation)
 }
 
 function releaseRoot(registry: ThemeRegistry, root: ObservedRoot, binding: ThemeBinding): void {
-  const observation = registry.roots.get(root);
-  if (!observation) return;
+  const observation = registry.roots.get(root)!;
   observation.bindings.delete(binding);
   if (observation.bindings.size > 0) return syncRootObserver(registry, observation);
   observation.releaseObserver?.();

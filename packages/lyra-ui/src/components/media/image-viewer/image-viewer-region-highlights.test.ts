@@ -436,11 +436,11 @@ describe("region highlights", () => {
       );
       return value;
     };
-    const rect = boxes[1]!.getBoundingClientRect();
-    expect(
-      rect.width,
+    // The load event above is a stub, so the image itself may not have been laid out yet.
+    await waitUntil(
+      () => boxes[1]!.getBoundingClientRect().width > 0,
       "the highlight has real geometry to point at"
-    ).to.be.greaterThan(0);
+    );
     const resting = readDangerFill("resting");
     // A non-throwing companion to readDangerFill() for polling: a `waitUntil` predicate that
     // throws turns into an unhandled rejection instead of a named failure, so the guarded reader

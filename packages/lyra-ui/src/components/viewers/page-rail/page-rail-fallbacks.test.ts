@@ -17,8 +17,10 @@ describe('lr-page-rail fallbacks', () => {
     const highlights = [
       { id: 'fragment', anchor: { kind: 'fragment', id: 'intro' } },
       { id: 'quote', anchor: { kind: 'text-quote', quote: 'x' } },
+      { id: 'none', anchor: null },
+      { id: 'text', anchor: 'page 1' },
       { id: 'paged', anchor: { kind: 'page', page: 2 } },
-    ] as LyraHighlight[];
+    ] as unknown as LyraHighlight[];
     const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="2" .highlights=${highlights}></lr-page-rail>`);
     await waitUntil(() => rows(el).length === 2);
     expect(rows(el).map((row) => row.getAttribute('aria-label'))).to.deep.equal([
@@ -63,5 +65,15 @@ describe('lr-page-rail fallbacks', () => {
       'the unavailable thumbnail never fell back to lr-file-icon',
     );
     expect(el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelector('canvas') === null).to.equal(true);
+  });
+
+  it('shows three tones of a page and counts the others', async () => {
+    const highlights = (['accent', 'success', 'warning', 'danger', 'neutral'] as const)
+      .map((tone) => ({ id: tone, tone, anchor: { kind: 'page', page: 2 } })) as LyraHighlight[];
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail page="1" page-count="2" .highlights=${highlights}></lr-page-rail>`);
+    await waitUntil(() => rows(el).length === 2, undefined, { timeout: 5_000 });
+    expect(rows(el)[1]!.querySelectorAll('[data-tone]').length).to.equal(3);
+    expect(rows(el)[1]!.querySelector('[data-overflow]')?.textContent).to.equal('+2');
+    expect(rows(el)[0]!.querySelectorAll('[data-overflow]').length).to.equal(0);
   });
 });

@@ -214,7 +214,7 @@ export class LiteChartStreamBuffer {
 
   labelAt(logicalIndex: number): string {
     if (logicalIndex < 0 || logicalIndex >= this.#count) return '';
-    return this.#labels[(this.#head + logicalIndex) % this.capacity] ?? '';
+    return this.#labels[(this.#head + logicalIndex) % this.capacity]!;
   }
 
   valueAt(seriesIndex: number, logicalIndex: number): number | null {

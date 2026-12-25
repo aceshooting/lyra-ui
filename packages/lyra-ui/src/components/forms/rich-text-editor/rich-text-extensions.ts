@@ -458,13 +458,7 @@ function createInsertTableCommand(
       rows.push(createRow(schema, nodes, colCount, headerRow && r === 0));
     }
     const tableNode = nodes['table']!.create(null, rows);
-    const { $from } = state.selection;
-    let can = false;
-    for (let depth = $from.depth; depth >= 0 && !can; depth--) {
-      const index = $from.index(depth);
-      if ($from.node(depth).canReplaceWith(index, index, nodes['table']!)) can = true;
-    }
-    if (!can) return false;
+    // The document itself holds any block, so a table always fits.
     if (dispatch) {
       const tr = state.tr.replaceSelectionWith(tableNode);
       let searchFrom = tr.doc.content.size;
@@ -512,11 +506,8 @@ export function createTableCommand(
 
     if (operation === 'delete-table') {
       if (dispatch) {
-        const tr = state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize);
-        if (tr.doc.childCount === 0) {
-          tr.insert(0, nodes['paragraph']!.create());
-        }
-        dispatch(tr.scrollIntoView());
+        // ProseMirror fills an emptied document with a paragraph (its content is `block+`).
+        dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
       }
       return true;
     }
@@ -601,8 +592,7 @@ export function createTableCommand(
     }
 
     if (operation === 'toggle-header-row') {
-      const firstRow = ctx.table.firstChild;
-      if (!firstRow) return false;
+      const firstRow = ctx.table.firstChild!;
       if (dispatch) {
         const allHeaders = Array.from({ length: firstRow.childCount }, (_, idx) => firstRow.child(idx))
           .every((cell) => cell.type === nodes['table_header']);

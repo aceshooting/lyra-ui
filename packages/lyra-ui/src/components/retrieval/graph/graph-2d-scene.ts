@@ -211,15 +211,13 @@ export class Graph2dScene {
 
   pauseLargeForceForHover(): void {
     if (!this.simulation || this.options.nodes().length < LARGE_FORCE_NODE_THRESHOLD) return;
-    const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
-    this.#hoverPauseUntil = (perf ? perf.now() : Date.now()) + 160;
+    this.#hoverPauseUntil = performance.now() + 160;
   }
 
   #isLargeForceInteractionPaused(): boolean {
     if (this.viewport.isPanning || this.viewport.isCameraTweening) return true;
     if (this.#hoverPauseUntil <= 0) return false;
-    const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
-    return (perf ? perf.now() : Date.now()) < this.#hoverPauseUntil;
+    return performance.now() < this.#hoverPauseUntil;
   }
 
   resumeLargeForceLoop(): void {
@@ -254,13 +252,12 @@ export class Graph2dScene {
         }, 120);
         return;
       }
-      const perf = this.viewport.ownerWindow?.performance ?? globalThis.performance;
-      const start = perf ? perf.now() : 0;
+      const start = performance.now();
       let ticks = 0;
       while (sim.alpha() > sim.alphaMin() && ticks < 4) {
         sim.tick();
         ticks += 1;
-        if (perf && perf.now() - start >= LARGE_FORCE_FRAME_BUDGET_MS) break;
+        if (performance.now() - start >= LARGE_FORCE_FRAME_BUDGET_MS) break;
       }
       if (ticks > 0) this.options.onTick();
       if (sim.alpha() > sim.alphaMin() && this.viewport.visible && this.host.isConnected) {

@@ -1136,8 +1136,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const rows: RetrievalChunk[] = [];
     const groups: LyraVirtualListGroup[] = [];
     for (const key of this.orderedGroupKeys(grouped)) {
-      const groupChunks = grouped.get(key);
-      if (!groupChunks || groupChunks.length === 0) continue;
+      const groupChunks = grouped.get(key)!;
       groups.push({
         key,
         label: labelOf(key, groupChunks),

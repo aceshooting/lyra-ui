@@ -869,9 +869,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
           @focusin=${this.onFocusIn}
         >
           ${guard([layout, sourceMode], () => svg`${layout.links.map((link) => {
-            const from = byId.get(link.fromId);
-            const to = byId.get(link.toId);
-            if (!from || !to) return nothing;
+            const from = byId.get(link.fromId)!;
+            const to = byId.get(link.toId)!;
             const control = this.connectorControlPoint(from, to);
             return svg`<path part="link" d="M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}" fill="none"></path>`;
           })}`)}

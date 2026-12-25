@@ -655,9 +655,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  disconnect/adopt in between invalidates it) so a stale check can never steal focus that has
    *  since legitimately moved elsewhere. */
   private settleEntryFocusRepair(): void {
-    const pending = this.pendingEntryFocusRepair;
+    const pending = this.pendingEntryFocusRepair!;
     this.pendingEntryFocusRepair = undefined;
-    if (!pending) return;
     const request = ++this.entryFocusRepairRequest;
     const generation = this.ownerRealmGeneration;
     const settle = (): void => {

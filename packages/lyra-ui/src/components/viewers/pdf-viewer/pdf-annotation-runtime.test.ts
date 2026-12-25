@@ -1,10 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { render } from 'lit';
 import {
-  hitTestAnnotations, PdfDrawingController, readPdfFormFields, renderAnnotationLayer, renderFormLayer,
+  hitTestAnnotations, PdfDrawingController, readPdfFormFields, renderAnnotationLayer, renderFormLayer, selectionBoxes,
   type PdfDrawingHost, type PdfPageGeometry,
 } from './pdf-annotation-runtime.js';
-import type { LyraPdfAnnotation, LyraPdfAnnotationTool, LyraPdfFormValue } from './pdf-annotation-model.js';
+import { PDF_ANNOTATION_LIMITS, type LyraPdfAnnotation, type LyraPdfAnnotationTool, type LyraPdfFormValue } from './pdf-annotation-model.js';
 
 // An unrotated 200×100 page at scale 1: PDF y grows upwards, viewport y downwards.
 const geometry: PdfPageGeometry = { width: 200, height: 100, transform: [1, 0, 0, -1, 0, 100] };
@@ -160,5 +160,40 @@ describe('pdf form widgets', () => {
     code!.dispatchEvent(new Event('input', { bubbles: true }));
     code!.dispatchEvent(new Event('change', { bubbles: true }));
     expect(values).to.deep.equal([['radio', 'pro', true], ['text', 'AB', false], ['text', 'AB', true]]);
+  });
+
+  it('limits a multiline field without a length of its own', async () => {
+    const { fields } = readPdfFormFields([widget({ fieldType: 'Tx', fieldName: 'notes', multiLine: true })], 1);
+    const page = await fixture<HTMLDivElement>(html`<div></div>`);
+    const typed: LyraPdfFormValue[] = [];
+    render(renderFormLayer({
+      page: 1, geometry, fields, omittedNotice: null, groupLabel: 'Form', values: { notes: 'one' },
+      fieldLabel: field => field.name, signLabel: label => label, radioGroup: name => name,
+      onValue: (_field, value) => typed.push(value), onSign: () => {},
+    }), page);
+    const area = page.querySelector('textarea')!;
+    expect(area.value).to.equal('one');
+    expect(area.maxLength).to.equal(PDF_ANNOTATION_LIMITS.fieldText);
+    area.value = 'two';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(typed).to.deep.equal(['two']);
+  });
+});
+
+describe('pdf text selection boxes', () => {
+  it('scales the selected text of a page and skips text outside every known page', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div style="font: 16px monospace"><p
+      style="margin: 0; inline-size: 100px; block-size: 50px">inside</p><p style="margin: 0">outside</p><p
+      style="margin: 0; inline-size: 100px; block-size: 50px">unmeasured</p></div>`);
+    const [inside, , unmeasured] = root.querySelectorAll('p');
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    const boxes = selectionBoxes(range, new Map([[1, inside!], [2, unmeasured!]]), new Map([[1, geometry]]));
+    expect([...boxes.keys()]).to.deep.equal([1]);
+    const text = document.createRange();
+    text.selectNodeContents(inside!);
+    const rect = text.getBoundingClientRect();
+    // The 200x100 page is shown at 100x50, so every box is twice its size on screen.
+    expect(boxes.get(1)!.some(box => Math.abs(box.width - rect.width * 2) < 1 && Math.abs(box.height - rect.height * 2) < 1)).to.equal(true);
   });
 });

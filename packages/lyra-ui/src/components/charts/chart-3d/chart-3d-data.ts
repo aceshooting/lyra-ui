@@ -179,21 +179,17 @@ export function chart3dAxisTitle(axis: LyraChart3dAxis): string {
 export function normalizeChart3dCamera(value: unknown): LyraChart3dCamera {
   const bounded = (entry: unknown, fallback: number, min: number, max: number) =>
     typeof entry === 'number' && Number.isFinite(entry) ? Math.min(max, Math.max(min, entry)) : fallback;
-  try {
-    const target = own(value, 'target');
-    return Object.freeze({
-      yaw: bounded(own(value, 'yaw'), 0, -Math.PI * 2, Math.PI * 2),
-      pitch: bounded(own(value, 'pitch'), 0, -Math.PI / 2 + 0.001, Math.PI / 2 - 0.001),
-      distance: bounded(own(value, 'distance'), 5, 0.001, 1e8),
-      target: Object.freeze({
-        x: bounded(own(target, 'x'), 0, -1e7, 1e7),
-        y: bounded(own(target, 'y'), 0, -1e7, 1e7),
-        z: bounded(own(target, 'z'), 0, -1e7, 1e7),
-      }),
-    });
-  } catch {
-    return normalizeChart3dCamera(undefined);
-  }
+  const target = own(value, 'target');
+  return Object.freeze({
+    yaw: bounded(own(value, 'yaw'), 0, -Math.PI * 2, Math.PI * 2),
+    pitch: bounded(own(value, 'pitch'), 0, -Math.PI / 2 + 0.001, Math.PI / 2 - 0.001),
+    distance: bounded(own(value, 'distance'), 5, 0.001, 1e8),
+    target: Object.freeze({
+      x: bounded(own(target, 'x'), 0, -1e7, 1e7),
+      y: bounded(own(target, 'y'), 0, -1e7, 1e7),
+      z: bounded(own(target, 'z'), 0, -1e7, 1e7),
+    }),
+  });
 }
 
 /**

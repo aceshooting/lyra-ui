@@ -409,9 +409,9 @@ function isRenderedComposedBox(
   if (state.display !== 'contents') {
     return rendersAsFocusTarget(element, state.visibility, !context.browserTabOrder);
   }
-  let branch: Element | null = element;
+  let branch: Element = element;
   let depth = 0;
-  while (branch) {
+  for (;;) {
     if (branch.parentElement?.shadowRoot && !assignedSlotOf(branch)) return false;
     const ancestor = composedParentElement(branch);
     if (!ancestor) return true;
@@ -433,7 +433,6 @@ function isRenderedComposedBox(
     }
     branch = ancestor;
   }
-  return true;
 }
 
 /**

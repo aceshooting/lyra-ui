@@ -61,7 +61,6 @@ function isTrivialControlsInput(input: unknown): { readonly trivial: true; reado
 }
 
 function loadControlOptions(): Promise<ControlOptionsModule | undefined> {
-  if (controlOptionsModule) return Promise.resolve(controlOptionsModule);
   if (!controlOptionsPromise) {
     controlOptionsPromise = import('./map-control-options.js').then(
       mod => { controlOptionsModule = mod; return mod; },

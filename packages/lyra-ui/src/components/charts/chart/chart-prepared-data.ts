@@ -100,8 +100,7 @@ export function formatPreparedSeriesSummary(options: {
     displayedCount: formatCount(model.displayedCount),
   });
   const sourceSeries = baseModel?.series ?? model.series;
-  const domains = sourceSeries.flatMap((series, datasetIndex) => {
-    const original = baseModel?.series[datasetIndex] ?? series;
+  const domains = sourceSeries.flatMap((original, datasetIndex) => {
     if (!original.yDomain) return [];
     const first = original.samples[0]?.y ?? 0;
     const last = original.samples.at(-1)?.y ?? 0;

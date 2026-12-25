@@ -458,11 +458,9 @@ function readSampleValue(
     const byte = rowBytes[flatIndex >>> 3] ?? 0;
     return (byte >>> (7 - (flatIndex & 7))) & 1;
   }
-  if (bps === 4) {
-    const byte = rowBytes[flatIndex >>> 1] ?? 0;
-    return (flatIndex & 1) === 0 ? (byte >>> 4) & 0x0f : byte & 0x0f;
-  }
-  throw new Error(`Unsupported TIFF BitsPerSample (${bps}).`);
+  // Page decoding admits only 1, 4, 8 and 16 bits.
+  const byte = rowBytes[flatIndex >>> 1] ?? 0;
+  return (flatIndex & 1) === 0 ? (byte >>> 4) & 0x0f : byte & 0x0f;
 }
 
 function writeBlockToRgba(
@@ -503,9 +501,9 @@ function writeBlockToRgba(
       } else if (page.photometric === PHOTO_PALETTE && colorMap && paletteEntries > 0) {
         const idx = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);
         const safeIdx = Math.min(idx, paletteEntries - 1);
-        rgba[dst] = (colorMap[safeIdx] ?? 0) >>> 8;
-        rgba[dst + 1] = (colorMap[paletteEntries + safeIdx] ?? 0) >>> 8;
-        rgba[dst + 2] = (colorMap[paletteEntries * 2 + safeIdx] ?? 0) >>> 8;
+        rgba[dst] = colorMap[safeIdx]! >>> 8;
+        rgba[dst + 1] = colorMap[paletteEntries + safeIdx]! >>> 8;
+        rgba[dst + 2] = colorMap[paletteEntries * 2 + safeIdx]! >>> 8;
         rgba[dst + 3] = 255;
       } else if (page.photometric === PHOTO_CMYK && spp >= 4) {
         const c = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);

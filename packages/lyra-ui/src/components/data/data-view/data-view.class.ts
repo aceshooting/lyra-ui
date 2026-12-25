@@ -717,8 +717,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return this.textValue(value);
   }
 
-  private labelFormatter(column: LyraDataViewColumn | undefined): (value: unknown) => string {
-    if (!column) return () => '';
+  private labelFormatter(column: LyraDataViewColumn): (value: unknown) => string {
     const format = column.format;
     if (!format) {
       return (value: unknown): string => {
@@ -771,7 +770,8 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const key = `${view}\0${column.id}\0${slices}\0${others}\0${this.effectiveLocale}`;
     let cached = this.chartInputs.get(key);
     if (!cached) {
-      const formatLabel = this.labelFormatter(model.labelColumn);
+      // A chart needs a value column, and a model without a label column has none.
+      const formatLabel = this.labelFormatter(model.labelColumn!);
       const series = view === 'pie'
         ? dataViewPieSlices(model.rows, model, slices, others, formatLabel)
         : dataViewBarSeries(model.rows, model, formatLabel);
@@ -815,7 +815,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         label-placement="start"
         .strings=${this.strings}
         .label=${this.localize('dataViewValueColumn')}
-        .value=${live(this.chartColumn(view)?.id ?? '')}
+        .value=${live(this.chartColumn(view)!.id)}
         @lr-change-request=${this.onColumnRequest}
       >${repeat(choices, (column) => column.id, (column) =>
         html`<lr-option value=${column.id}>${column.label ?? column.id}</lr-option>`)}</lr-select>

@@ -915,7 +915,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const order = this.segmentOrder;
     const current = Math.max(0, order.indexOf(from));
     const next = Math.min(order.length - 1, Math.max(0, current + direction));
-    this.activeSegment = order[next] ?? 'hour';
+    this.activeSegment = order[next]!;
     this.segmentElement(this.activeSegment)?.focus();
   }
 
@@ -1563,7 +1563,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
     const target = options[nextIndex]!;
     const name = target.dataset['column'] as SegmentName;
-    const raw = target.dataset['value'] ?? '';
+    const raw = target.dataset['value']!;
     // The template owns every option's tabindex; recording the roved option (instead of writing
     // tabIndex directly) keeps one tab stop per column through later re-renders.
     this.rovedOptions.set(name, {

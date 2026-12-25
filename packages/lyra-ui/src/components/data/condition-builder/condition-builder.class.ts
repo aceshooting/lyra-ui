@@ -1012,7 +1012,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ? html`
               <div part="conditions" role="list">
                 ${repeat(group.conditions, (condition) => condition.id, (condition) =>
-                  this.renderCondition(condition, indexById.get(condition.id) ?? 0, issueById.get(condition.id)))}
+                  this.renderCondition(condition, indexById.get(condition.id)!, issueById.get(condition.id)))}
               </div>
             `
           : nothing}
@@ -1083,7 +1083,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                 ? html`
                     <div part="conditions" role="list">
                       ${repeat(value.conditions, (condition) => condition.id, (condition) =>
-                        this.renderCondition(condition, indexById.get(condition.id) ?? 0, issueById.get(condition.id)))}
+                        this.renderCondition(condition, indexById.get(condition.id)!, issueById.get(condition.id)))}
                     </div>
                   `
                 : nothing}

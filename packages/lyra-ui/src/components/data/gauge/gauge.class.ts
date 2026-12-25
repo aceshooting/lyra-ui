@@ -118,8 +118,7 @@ function polarToCartesian(angleDeg: number): [number, number] {
 function arcPath(startDeg: number, endDeg: number): string {
   const [sx, sy] = polarToCartesian(startDeg);
   const [ex, ey] = polarToCartesian(endDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${sx} ${sy} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${ex} ${ey}`;
+  return `M ${sx} ${sy} A ${RADIUS} ${RADIUS} 0 1 1 ${ex} ${ey}`;
 }
 
 // The radial fill's `d` is fixed geometry (the full 270° sweep), built once —

@@ -55,9 +55,8 @@ function scheduleTabGroupOverflowFrame(host: HTMLElement, task: () => void): (()
     tasks = new Set();
     tabGroupOverflowFrames.set(view, tasks);
     view.requestAnimationFrame(() => {
-      const pending = tabGroupOverflowFrames.get(view);
+      const pending = tabGroupOverflowFrames.get(view)!;
       tabGroupOverflowFrames.delete(view);
-      if (!pending) return;
       for (const run of pending) run();
     });
   }

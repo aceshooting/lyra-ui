@@ -400,7 +400,6 @@ function rootLayerSheet(doc: Document, state: DocumentLayerState): CSSStyleSheet
 }
 
 function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
-  if (!add.length) return;
   const sheets = root.adoptedStyleSheets;
   if (add.length === 1) {
     const sheet = add[0]!;
@@ -684,7 +683,6 @@ type SharedAdopter = ((root: Document | ShadowRoot) => void) & { readonly layerI
  * because its own sheet is adopted later and is the one that wins.
  */
 function shareAdopter(): void {
-  if (adopterShared) return;
   adopterShared = true;
   const scope = globalThis as unknown as Record<symbol, unknown>;
   const existing = scope[ADOPTER_KEY] as SharedAdopter | undefined;

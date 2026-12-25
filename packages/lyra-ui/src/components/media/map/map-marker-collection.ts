@@ -1,7 +1,7 @@
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
-import type { MapLibreMarkerCapability, MapLibrePopupCapability } from './map-loader.js';
+import type { MapLibreMarkerCapability } from './map-loader.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import { MAX_MAP_MARKERS, type CanonicalMapMarker } from './map-marker-projection.js';
 import type { MapMarkerRuntime } from './map-marker-runtime.js';
@@ -70,7 +70,6 @@ export class MapMarkerCollection {
   }
 
   #loadRuntime(): Promise<MarkerRuntimeModule | undefined> {
-    if (markerRuntimeModule) return Promise.resolve(markerRuntimeModule);
     if (!markerRuntimePromise) {
       markerRuntimePromise = import('./map-marker-runtime.js').then(
         loaded => { markerRuntimeModule = loaded; return loaded; },
@@ -95,14 +94,6 @@ export class MapMarkerCollection {
       (this.runtime ??= new loaded.MapMarkerRuntime(this, this.session, this.host)).apply();
     });
     this.session.trackUiLoad(load);
-  }
-
-  syncPopupSemantics(
-    key: string,
-    marker: MapLibreMarkerCapability,
-    popup: MapLibrePopupCapability,
-  ): void {
-    this.runtime?.syncPopupSemantics(key, marker, popup);
   }
 
   syncSemantics(): void {

@@ -1345,16 +1345,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   readonly #jsonOutputs = new WeakMap<object, unknown>();
 
   #parsedJsonOutput(output: object, text: string): unknown {
-    if (!this.#jsonOutputs.has(output)) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(joinText(text));
-      } catch {
-        // The frozen snapshot was validated as parseable; should that ever fail, show the text.
-        parsed = joinText(text);
-      }
-      this.#jsonOutputs.set(output, parsed);
-    }
+    // The frozen snapshot was validated as parseable.
+    if (!this.#jsonOutputs.has(output)) this.#jsonOutputs.set(output, JSON.parse(text));
     return this.#jsonOutputs.get(output);
   }
 

@@ -922,7 +922,7 @@ function parseSequence(code: string): {
       const from = mMatch[1]!;
       const arrow = mMatch[2]!;
       const to = mMatch[3]!;
-      const label = truncateLabel(mMatch[4] ?? '');
+      const label = truncateLabel(mMatch[4]!);
       ensureParticipant(from);
       ensureParticipant(to);
       messages.push({ from, to, dashed: arrow.startsWith('--'), label });

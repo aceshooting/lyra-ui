@@ -425,7 +425,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const total = this.shownCells.get(cellKey(grab.to.column, grab.to.lane))?.length ?? 1;
     const position = this.positionText(grab.to, total);
     if (!this.exceedsLimit(grab.to.column, grab.id)) return position;
-    const limit = this.model.columns.find((entry) => entry.id === grab.to.column)?.limit ?? 0;
+    const limit = this.model.columns.find((entry) => entry.id === grab.to.column)!.limit!;
     return this.localize('kanbanPositionOverLimit', undefined, { position, limit: this.formatLocaleNumber(limit) });
   }
 
@@ -526,10 +526,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       return;
     }
     if (this.enforceLimits && this.exceedsLimit(to.column, id)) {
-      const column = this.model.columns.find((entry) => entry.id === to.column);
+      const column = this.model.columns.find((entry) => entry.id === to.column)!;
       this.announce(this.localize('kanbanLimitReached', undefined, {
-        column: column?.label ?? to.column,
-        limit: this.formatLocaleNumber(column?.limit ?? 0),
+        column: column.label,
+        limit: this.formatLocaleNumber(column.limit!),
       }));
       // A keyboard user stays holding the card to choose another spot; a pointer drop returns it.
       if (grab.mode === 'pointer') this.cancelGrab(false);
@@ -622,9 +622,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const cells = this.shownCells;
     const at = this.shownPlacement(id);
     if (!at) return null;
-    const cell = cells.get(cellKey(at.column, at.lane)) ?? [];
-    if (key === 'Home') return cell[0]?.id ?? null;
-    if (key === 'End') return cell[cell.length - 1]?.id ?? null;
+    // The model holds a list for every column and lane, and a placed card is in its own list.
+    const cell = cells.get(cellKey(at.column, at.lane))!;
+    if (key === 'Home') return cell[0]!.id;
+    if (key === 'End') return cell[cell.length - 1]!.id;
     if (key === 'ArrowUp' || key === 'ArrowDown') {
       const ordered = this.columnCards(cells, at.column);
       const position = ordered.findIndex((card) => card.id === id);
@@ -635,7 +636,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const columns = this.model.columns;
     for (let c = columns.findIndex((entry) => entry.id === at.column) + step; c >= 0 && c < columns.length; c += step) {
       const target = columns[c]!.id;
-      const sameLane = cells.get(cellKey(target, at.lane)) ?? [];
+      const sameLane = cells.get(cellKey(target, at.lane))!;
       if (sameLane.length > 0) return sameLane[Math.min(at.index, sameLane.length - 1)]!.id;
       const any = this.columnCards(cells, target);
       if (any.length > 0) return any[0]!.id;

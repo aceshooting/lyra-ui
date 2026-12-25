@@ -94,20 +94,20 @@ export function installDatePickerDelegation(
     const dayButton = element.closest<HTMLButtonElement>('[part~="day"][data-date]');
     if (dayButton) {
       if (dayButton.disabled) return;
-      const date = parseISO(dayButton.dataset['date'] ?? '');
+      const date = parseISO(dayButton.dataset['date']!);
       if (date) host.selectDate(date);
       return;
     }
     const weekNumber = element.closest<HTMLElement>('[part="weeknumber"][data-week-start]');
     if (weekNumber) {
-      const start = parseISO(weekNumber.dataset['weekStart'] ?? '');
+      const start = parseISO(weekNumber.dataset['weekStart']!);
       if (start) host.selectWeekRow(weekFromStart(start));
       return;
     }
     const viewButton = element.closest<HTMLButtonElement>('[part~="view-item"][data-view-start]');
     if (viewButton) {
       if (viewButton.disabled) return;
-      const start = parseISO(viewButton.dataset['viewStart'] ?? '');
+      const start = parseISO(viewButton.dataset['viewStart']!);
       if (start) host.pickViewItem(start);
       return;
     }

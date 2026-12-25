@@ -613,13 +613,9 @@ export function drawGraphScene(
     );
   };
 
-  const outside = (x1: number, y1: number, x2: number, y2: number, padding = 0): boolean => {
+  const outside = (left: number, right: number, y: number, padding: number): boolean => {
     if (!hasViewport) return false;
-    const left = (x1 < x2 ? x1 : x2) - padding;
-    const right = (x1 > x2 ? x1 : x2) + padding;
-    const top = (y1 < y2 ? y1 : y2) - padding;
-    const bottom = (y1 > y2 ? y1 : y2) + padding;
-    return right < viewMinX || bottom < viewMinY || left > viewMaxX || top > viewMaxY;
+    return right + padding < viewMinX || y + padding < viewMinY || left - padding > viewMaxX || y - padding > viewMaxY;
   };
 
   ctx.save();
@@ -718,7 +714,7 @@ export function drawGraphScene(
         if (label.x + approxHalf < viewMinX || label.x - approxHalf > viewMaxX) continue;
       }
       const width = measuredLabelWidth(ctx, label.text, scene.font);
-      if (outside(label.x - width / 2, label.y, label.x + width / 2, label.y, edgePad)) continue;
+      if (outside(label.x - width / 2, label.x + width / 2, label.y, edgePad)) continue;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillText(label.text, label.x, label.y);
     }
@@ -728,7 +724,7 @@ export function drawGraphScene(
   let lastNodeAlpha = -1;
   for (let i = 0; i < scene.nodes.length; i++) {
     const node = scene.nodes[i]!;
-    if (outside(node.x, node.y, node.x, node.y, node.r * Math.SQRT2 + medium)) continue;
+    if (outside(node.x, node.x, node.y, node.r * Math.SQRT2 + medium)) continue;
     const alpha = node.dimmed ? dimmedOpacity : 1;
     if (alpha !== lastNodeAlpha) {
       ctx.globalAlpha = alpha;
@@ -769,7 +765,7 @@ export function drawGraphScene(
         if (label.x + maxWidth < viewMinX) return;
       }
       const width = measuredLabelWidth(ctx, label.text, scene.font);
-      if (outside(label.x, label.y, label.x + width, label.y, labelCullMargin)) return;
+      if (outside(label.x, label.x + width, label.y, labelCullMargin)) return;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillText(label.text, label.x, label.y);
     };
@@ -800,7 +796,7 @@ export function drawGraphScene(
     for (const indicator of expandIndicators) {
       const bx = indicator.x + indicator.r * EXPAND_BADGE_OFFSET;
       const by = indicator.y - indicator.r * EXPAND_BADGE_OFFSET;
-      if (outside(bx, by, bx, by, EXPAND_BADGE_R + thin)) continue;
+      if (outside(bx, bx, by, EXPAND_BADGE_R + thin)) continue;
       const path = new Path2D();
       path.arc(bx, by, EXPAND_BADGE_R, 0, Math.PI * 2);
       ctx.fillStyle = scene.expandBadgeFill ?? '';

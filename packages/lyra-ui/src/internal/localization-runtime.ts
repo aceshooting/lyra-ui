@@ -1221,12 +1221,9 @@ function selectPluralMessage(
 ): string {
   if (count === undefined) return message.other;
   const category = getDefaultPluralRules(pluralRulesLocale(locale, source)).select(count) as LyraPluralCategory;
-  for (const candidate of PLURAL_CATEGORY_FALLBACKS[category] ??
-    PLURAL_CATEGORY_FALLBACKS.other) {
-    const text = message[candidate];
-    if (text !== undefined) return text;
-  }
-  return message.other;
+  const candidates = PLURAL_CATEGORY_FALLBACKS[category] ?? PLURAL_CATEGORY_FALLBACKS.other;
+  // Every fallback list ends in the required `other`.
+  return message[candidates.find((candidate) => message[candidate] !== undefined)!]!;
 }
 
 /**

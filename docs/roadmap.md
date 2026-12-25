@@ -77,7 +77,7 @@ release exit gates live in **[`docs/roadmap/v39-major.md`](roadmap/v39-major.md)
    bundling `document-token-css.generated.ts` (~25 KiB raw) into every component, move preference
    `@media` arms out of per-element shadow `HOST_TOKEN_CSS` (~15 KiB raw) into document-level
    preference rules, and split `LyraElement` into a lean core + opt-in scope/observer controllers,
-   shipped with RFC 0004 and executable `--origin=lyra-v38` rules.
+   shipped with RFC 0007 and executable `--origin=lyra-v38` rules.
 2. **[Legacy binary Office and vector/diagram viewers](roadmap/v39-major.md#2-legacy-binary-office-and-vectordiagram-viewer-paths):**
    optional-peer or host-converter adapter paths for `.doc`, `.ppt`, `.emf`, and `.vsdx` with
    strict byte/entry ceilings and unconditional sanitization, adding zero bytes to the default

@@ -394,7 +394,7 @@ function serializeInlineContent(parent: PMNode, linkPolicy: ResolvedLinkPolicy):
   // Fast path: single plain text node with no marks (the common case for paragraphs).
   if (count === 1) {
     const only = parent.firstChild!;
-    if (only.isText && only.marks.length === 0) return escapeHtmlText(only.text ?? '');
+    if (only.isText && only.marks.length === 0) return escapeHtmlText(only.text!);
   }
   const active: Mark[] = [];
   let out = '';
@@ -410,7 +410,7 @@ function serializeInlineContent(parent: PMNode, linkPolicy: ResolvedLinkPolicy):
       active.push(next);
     }
     if (child.isText) {
-      out += escapeHtmlText(child.text ?? '');
+      out += escapeHtmlText(child.text!);
     } else if (child.type.name === 'hard_break') {
       out += '<br>';
     } else if (child.type.name === 'image') {

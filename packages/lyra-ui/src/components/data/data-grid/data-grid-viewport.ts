@@ -622,7 +622,8 @@ export class DataGridViewport<Row> {
   }
 
   #syncDisplayOffsets(items: readonly DisplayItem<Row>[]): void {
-    const estimate = this.measurementRowHeight ?? this.resolvedRowHeight;
+    // Offsets are only built from measured heights, and measuring records the row height first.
+    const estimate = this.measurementRowHeight!;
     if (!this.measuredItemOffsetsDirty && this.#offsetItems === items &&
         this.#offsetEstimate === estimate) return;
     this.#measuredOffsets.reset(items.map(item => this.measuredItemHeights.get(displayItemKey(item)) ?? estimate), estimate, true);
@@ -655,22 +656,20 @@ export class DataGridViewport<Row> {
     return this.#measuredOffsets.offsetOf(index);
   }
 
-  private displayItemHeight(index: number, itemsOrCount: number | readonly DisplayItem<Row>[]): number {
-    const count = typeof itemsOrCount === 'number' ? itemsOrCount : itemsOrCount.length;
+  private displayItemHeight(index: number, count: number): number {
     if (index < 0 || index >= count) return 0;
     if (this.measuredItemHeights.size === 0) return this.#uniformEstimate();
-    this.#syncDisplayOffsets(typeof itemsOrCount === 'number' ? this.model.displayItems : itemsOrCount);
+    this.#syncDisplayOffsets(this.model.displayItems);
     return this.#measuredOffsets.heightAt(index);
   }
 
-  private displayItemIndexAtOffset(offset: number, itemsOrCount: number | readonly DisplayItem<Row>[]): number {
-    const count = typeof itemsOrCount === 'number' ? itemsOrCount : itemsOrCount.length;
+  private displayItemIndexAtOffset(offset: number, count: number): number {
     if (count === 0) return -1;
     if (this.measuredItemHeights.size === 0) {
       const target = finiteRange(offset, 0, 0, Number.MAX_SAFE_INTEGER);
       return Math.min(count - 1, Math.floor(target / this.#uniformEstimate()));
     }
-    this.#syncDisplayOffsets(typeof itemsOrCount === 'number' ? this.model.displayItems : itemsOrCount);
+    this.#syncDisplayOffsets(this.model.displayItems);
     return this.#measuredOffsets.indexAt(offset);
   }
 
@@ -709,19 +708,18 @@ export class DataGridViewport<Row> {
 
   private measurementAnchorAtOffset(
     scrollTop: number,
-    itemsOrCount: number | readonly DisplayItem<Row>[],
+    count: number,
   ): DataGridViewportAnchor | undefined {
-    const count = typeof itemsOrCount === 'number' ? itemsOrCount : itemsOrCount.length;
     if (count === 0) return undefined;
-    const index = this.displayItemIndexAtOffset(scrollTop, itemsOrCount);
-    const item = typeof itemsOrCount === 'number' ? this.model.displayItemAt(index) : itemsOrCount[index];
+    const index = this.displayItemIndexAtOffset(scrollTop, count);
+    const item = this.model.displayItemAt(index);
     if (!item) return undefined;
     const offset = Math.max(0, scrollTop - this.displayOffset(index));
-    const height = this.displayItemHeight(index, itemsOrCount);
+    const height = this.displayItemHeight(index, count);
     // If the viewport starts on a tall row's final divider pixel, a shorter estimate could place its
     // old offset past the next item. Anchor that next item at zero.
     if (index + 1 < count && height > 1 && offset >= height - 1) {
-      const next = (typeof itemsOrCount === 'number' ? this.model.displayItemAt(index + 1) : itemsOrCount[index + 1])!;
+      const next = this.model.displayItemAt(index + 1)!;
       return Object.freeze({ itemKey: displayItemKey(next), offset: 0, indexHint: index + 1 });
     }
     return Object.freeze({
@@ -1031,7 +1029,6 @@ export class DataGridViewport<Row> {
 
   /** Counts expanded detail rows before each display position, once per projection/expansion. */
   detailRowOffsets(items: readonly DisplayItem<Row>[]): readonly number[] {
-    if (!this.host.rowDetail) return [0];
     return this.model.memoize('detailRowOffsets', [items, this.host.expandedKeys, this.host.rowDetail], () => {
       const offsets = [0];
       for (const item of items) {

@@ -132,7 +132,6 @@ export class MapLayerPaint {
   }
 
   resolveStyleOverride(value: LyraMapStyleValue, property: string): LyraMapStyleValue {
-    const engine = loadedLayerEngine();
-    return engine ? engine.resolveStyleOverride(this.host, value, property) : value;
+    return loadedLayerEngine()!.resolveStyleOverride(this.host, value, property);
   }
 }

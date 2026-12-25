@@ -64,7 +64,7 @@ interface EmailHtml {
 type EmailFetchState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'loaded'; email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses?: readonly Address[]; omittedRecipients?: number }
+  | { kind: 'loaded'; email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses: readonly Address[]; omittedRecipients?: number }
   | { kind: 'error'; message: () => string };
 
 export interface LyraEmailViewerEventMap extends LyraTextViewerTargetEventMap {
@@ -416,7 +416,7 @@ function isMsgHint(response: Response, src: string, name: string): boolean {
   if (/\.msg$/i.test(name.trim())) return true;
   const trimmed = src.trim();
   if (!trimmed || /^data:/i.test(trimmed)) return /^data:application\/(?:vnd\.ms-outlook|x-msg)(?:[;,]|$)/i.test(trimmed);
-  const withoutQuery = trimmed.split(/[?#]/, 1)[0] ?? '';
+  const withoutQuery = trimmed.split(/[?#]/, 1)[0]!;
   return /\.msg$/i.test(withoutQuery);
 }
 
@@ -738,7 +738,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       const msg = parseMsgBuffer(buffer);
       const merged: PostalMessageApi = {
         ...msg,
-        to: [...(msg.to ?? []), ...(msg.cc ?? [])],
+        to: [...msg.to, ...msg.cc],
       };
       const result = this.finalizeParsed(merged, token, DOMPurify);
       if (result && !this.transport.isStale(token)) {
@@ -764,7 +764,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       const msg = parseMsgBuffer(buffer);
       rawParsed = {
         ...msg,
-        to: [...(msg.to ?? []), ...(msg.cc ?? [])],
+        to: [...msg.to, ...msg.cc],
       };
     } else {
       rawParsed = await PostalMime.parse(buffer);
@@ -780,7 +780,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     rawParsed: unknown,
     token: ViewerSourceToken,
     DOMPurify: EmailDeps['DOMPurify'],
-  ): { email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses?: readonly Address[]; omittedRecipients?: number } | null {
+  ): { email: ParsedEmail; htmlBody?: EmailHtml; fromAddress?: Address; toAddresses: readonly Address[]; omittedRecipients?: number } | null {
     const parsed = normalizeParsedEmail(rawParsed);
     if (!parsed) {
       throw new LyraUserFacingError(
@@ -848,9 +848,9 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     return value.address ?? value.name ?? '';
   }
 
-  private formatAddresses(values: readonly Address[] | undefined): string {
+  private formatAddresses(values: readonly Address[]): string {
     return getListFormat(this.effectiveLocale, { style: 'long', type: 'conjunction' })
-      .format((values ?? []).map((value) => this.formatAddress(value)).filter(Boolean));
+      .format(values.map((value) => this.formatAddress(value)).filter(Boolean));
   }
 
   private formatDate(value: string): string {
@@ -871,7 +871,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   } | null = null;
 
   /** Formats up to 10,000 recipients once per message, locale and string set, not on every render. */
-  private formattedHeaders(fromAddress?: Address, toAddresses?: readonly Address[]): { fromText: string; toText: string } {
+  private formattedHeaders(fromAddress: Address | undefined, toAddresses: readonly Address[]): { fromText: string; toText: string } {
     const locale = this.effectiveLocale;
     const key = `${locale}|${lyraLocaleCatalogVersion(this.renderMessageLocale)}`;
     const cache = this.headerCache;
@@ -890,14 +890,14 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     return next;
   }
 
-  private renderHeaders(email: ParsedEmail, fromAddress?: Address, toAddresses?: readonly Address[], omittedRecipients = 0): TemplateResult {
+  private renderHeaders(email: ParsedEmail, fromAddress: Address | undefined, toAddresses: readonly Address[], omittedRecipients = 0): TemplateResult {
     const { fromText, toText } = this.formattedHeaders(fromAddress, toAddresses);
     const omitted = omittedRecipients > 0
       ? ` ${this.localize('showMoreCollapsed', undefined, { count: this.formatLocaleNumber(omittedRecipients) })}`
       : '';
     return html`<div part="headers">
       <span part="from-label">${this.localize('emailViewerFrom')}</span><span part="from">${bdi(fromText || email.from)}</span>
-      <span part="to-label">${this.localize('emailViewerTo')}</span><span part="to">${bdi(toAddresses ? toText : email.to)}${omitted}</span>
+      <span part="to-label">${this.localize('emailViewerTo')}</span><span part="to">${bdi(toText)}${omitted}</span>
       <span part="subject-label">${this.localize('emailViewerSubject')}</span><span part="subject">${bdi(email.subject || this.localize('emailViewerNoSubject'))}</span>
       <span part="date-label">${this.localize('emailViewerDate')}</span><span part="date">${bdi(this.formatDate(email.date))}</span>
     </div>`;
@@ -918,9 +918,8 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
             attachment: {
               filename,
               mimeType: attachment.mimeType,
-              content: attachment.content
-                ? immutableAttachmentBlob(attachment.content, attachment.mimeType)
-                : undefined,
+              // `projectAttachments()` drops every row without readable content.
+              content: immutableAttachmentBlob(attachment.content!, attachment.mimeType),
             },
           })}
         ><span part="attachment-name">${bdi(filename)}</span> <span part="attachment-size">${size}</span></button></li>`;

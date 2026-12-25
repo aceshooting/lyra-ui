@@ -908,8 +908,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     `;
   }
 
-  private renderSuite(suite: TestSuiteResult, suiteIndex: number): TemplateResult | typeof nothing {
-    if (suite.tests.length === 0) return nothing;
+  private renderSuite(suite: TestSuiteResult, suiteIndex: number): TemplateResult {
     return html`
       <div part="suite">
         <div part="suite-header">${suite.name}</div>

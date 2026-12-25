@@ -150,12 +150,7 @@ function keyboardHighlightIdFrom(
   if (!anchor) return null;
   for (let index = ranges.length - 1; index >= 0; index--) {
     const range = ranges[index]!;
-    try {
-      if (range.range.intersectsNode(anchor)) return range.id;
-    } catch {
-      // A stale range can be detached after content changes between a keyboard event's target
-      // resolution and its handler. It cannot activate a highlight in that state.
-    }
+    if (range.range.intersectsNode(anchor)) return range.id;
   }
   return null;
 }
@@ -864,7 +859,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       const newline = segment.text.indexOf('\n');
       if (newline < 0) continue;
       const opener = matchMarkdownFenceLine(segment.text.slice(0, newline));
-      const lang = opener?.info.trim().split(/\s+/)[0] ?? '';
+      const lang = opener?.info.trim().split(/\s+/)[0];
       if (!lang) continue;
       const normalized = normalizeShikiLanguage(lang);
       if (!normalized || this.warmedStreamingLanguages.has(normalized)) continue;
@@ -1169,7 +1164,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (!view) { this.repaintHighlights(); return; }
     const timer = { view, id: 0 };
     timer.id = view.setTimeout(() => {
-      if (this.highlightRepaintTimer !== timer) return;
       this.highlightRepaintTimer = undefined;
       if (this.isConnected && this.ownerDocument.defaultView === view) this.repaintHighlights();
     }, 100);

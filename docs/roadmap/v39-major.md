@@ -12,6 +12,12 @@ minors first.
 
 ## 1. Base-layer, token-sheet, and runtime restructuring
 
+> **Decided 2026-12-25:** components keep falling back to built-in tokens, so no application has to load a
+> stylesheet. The design study expects only 1.5 to 2.5 KB (gzip) less initial JavaScript, too little for a change
+> every application must react to. Preference `@media` arms stay in each component, because an unlayered `:root`
+> rule in the document could override a user's contrast or motion setting. Only the compatible reductions of this
+> section are in scope; the breaking items below are not.
+
 ### Motivation and measured baseline
 
 [RFC 0002](../rfcs/0002-tokens-once-per-document.md) moved 290 shared `--lr-*` declarations out of
@@ -71,7 +77,7 @@ structural cuts below change consumer CSS/bootstrap assumptions and therefore be
      semantics, RTL behavior, and localization catalogs unchanged.
 
 4. **RFC, codemod, and qualification gates:**
-   - Author **RFC 0004** detailing every behavioral difference (unstyled mount without stylesheet,
+   - Author **RFC 0007** detailing every behavioral difference (unstyled mount without stylesheet,
      unlayered `:root` forced-colors override cascade, shadow-root adoption inside host custom
      elements).
    - Ship structural migration rules inside `lyra-ui-migrate --origin=lyra-v38`:
@@ -89,6 +95,10 @@ structural cuts below change consumer CSS/bootstrap assumptions and therefore be
 ---
 
 ## 2. Legacy binary Office and vector/diagram viewer paths
+
+> **Decided 2026-12-25:** part of `39.0.0`. `.doc` and `.ppt` get a small reader in the browser that shows text,
+> headings, simple tables and pictures, without claiming the exact Office layout. A server conversion adapter is
+> not in scope.
 
 Client-side parsing of legacy binary Office 97–2003 formats (`.doc`, `.ppt`), Windows Enhanced
 Metafiles (`.emf`), and Visio diagrams (`.vsdx`) carries large parser footprints and complex binary
@@ -116,6 +126,10 @@ security surfaces that must not enter the default `@aceshooting/lyra-ui` bundle.
 ---
 
 ## 3. Interactive spreadsheet editing and conditional viewer consolidation
+
+> **Decided 2026-12-25:** the spreadsheet editor is part of `39.0.0` and ships in `@aceshooting/lyra-docs`, labeled
+> experimental. It does not wait for the Phase A `1.0.0` gates. The engine license and round-trip gate of Phase B
+> still applies.
 
 This track builds directly on [`docs/roadmap/document-editing.md`](document-editing.md) and keeps
 strict separation between heavy editing engines (`@aceshooting/lyra-docs`) and lightweight read-only
@@ -234,7 +248,10 @@ Before cutting `39.0.0`, every removal and breaking change must pass all of the 
    manifest/IDE entries (`@aceshooting/lyra-ide`), Storybook stories, and `llms/` docs atomically.
 4. **Persisted state safety:** Keep readers for persisted user theme preferences backward-compatible
    even if legacy setter exports are removed (never break existing users' `localStorage` state).
-5. **Full release qualification:** Run dependency upgrades (`./scripts/upgrade.sh`), `pnpm release:prepare`,
+5. **Test coverage of 99.5%:** Codecov reports at least 99.5% both for the `lyra-ui` flag (the README
+   badge) and for the whole repository, reached with tests and removal of unreachable code. Limits,
+   sanitizers and redaction checks on untrusted input stay, and no file is excluded to get there.
+6. **Full release qualification:** Run dependency upgrades (`./scripts/upgrade.sh`), `pnpm release:prepare`,
    `pnpm release:budgets`, full CI, `test-all-browsers.yml`, `full-engine.yml`, and
    `quality-tools.yml` (including tachometer A/B benchmarks against `38.x`) on the exact release
    commit before dispatching `release.yml`.
@@ -281,6 +298,50 @@ in the public stress suite.
    data table in the chart, are candidates for separately registered features. Breaking because a
    single import no longer enables everything; the `lyra-v38` profile must add the feature imports.
 
+7. **A small 3D `lr-graph` keeps its drawing visible.** At 320 by 240 px the wrapped toolbar can fill the
+   host and push the canvas out of view, so nothing is drawn. The canvas needs a guaranteed share of
+   the height, with the toolbar scrolling or collapsing instead.
+
 Each default ships first as an opt-in in a `38.x` minor where both behaviours can coexist. It becomes
 the default only with a `lyra-v38` review entry, unchanged keyboard, selection, find and screen-reader
 behaviour, and before/after measurements on the workloads above.
+
+---
+
+## 6. Public API consistency
+
+An audit of all 363 tags compared names, defaults, event details and types for the same concept. Members that
+mirror Web Awesome or Shoelace keep their name and default. Every change below needs a `lyra-v38` rewrite or
+review entry, and none removes a feature.
+
+### Changed directly in `39.0.0`
+
+The first five cannot coexist with the old form. The last four can, and are removed without a deprecation
+cycle as an exception to the standing policy, recorded with `direct: true`.
+
+1. **Close veto.** `lr-sheet`, `lr-tool-approval-dialog`, `lr-tool-result-dialog` and `lr-tool-select-dialog`
+   dispatch `lr-close-request { reason }` in place of `lr-request-close { source }`. Dialog and drawer keep the
+   mirrored event.
+2. **Choice-control veto.** Checkbox, switch, radio, checkbox group, toggle, toggle group and chip dispatch
+   `lr-change-request`, as 22 other controls do. Groups contain the event of their children.
+3. **Scheduler range.** `lr-range-change` carries `Date` values with an exclusive end, as in `lr-gantt`.
+4. **Approval veto.** `lr-approval-decision-request` everywhere; `lr-eval-run` keeps `exampleId`.
+5. **Table keys.** `selectedRowKeys` and `expandedRowKeys` read as arrays and accept any iterable.
+6. **Input surface.** Number, native time and recurrence inputs lose password reveal and the writable `type`.
+7. **Copy failures.** Copy buttons inside other components report only `lr-copy-error`. The editing-module
+   failure of `lr-data-grid`, which also uses `lr-error` today, first needs an event of its own.
+8. **Duplicate resize events.** `lr-reposition-request` (split panel) and `lr-resize-input` (dock panel) go.
+9. **Peer loaders.** Package subpaths keep the documented preload helpers and the types public properties use.
+
+### New name in `39.0.0`, old name deprecated until `40.0.0`
+
+- `without-*` in place of booleans that default to `true`, including country picker `flags`.
+- `readonly`, `maxlength` and `minlength` properties on the chat composer, prompt input and agent workspace.
+- `autocorrect: boolean` on the six components with `autoCorrect: string`, keeping "unset" as a state.
+- `query` in every search event detail, and one tab identifier in the entity dossier and knowledge-base admin.
+- `with-week-numbers`, `with-data-table`, `without-restore` and `without-copy` everywhere.
+- Bar list `selectedKey`; lite chart `scaleType` only; sequence playback `intervalMs` only;
+  `lr-maximize-change` on the tool result dialog.
+
+Left as they are because the gain is small: `null` for "nothing selected", the `follow` default of the log
+viewer, and class subpaths that differ from the tag.

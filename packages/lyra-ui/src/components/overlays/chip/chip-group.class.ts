@@ -615,14 +615,12 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     let authorChanged = false;
     const hiddenTargets = new Set<Element>();
     for (const record of records) {
-      if (record.type !== 'attributes') continue;
       const child = record.target as Element;
       if (!this.authorHidden.has(child)) continue;
       if (record.attributeName === 'inert') {
         authorChanged = true;
         continue;
       }
-      if (record.attributeName !== 'hidden') continue;
       // The next record for this child supplies the previous write's resulting value.
       if (hiddenTargets.has(child) && this.recordHiddenWrite(child, record.oldValue !== null)) authorChanged = true;
       hiddenTargets.add(child);

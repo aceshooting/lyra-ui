@@ -733,10 +733,9 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   }
 
   private updateActionMenu(dropdown: HTMLElement, sourceId: string): void {
-    const menu = dropdown.querySelector<LyraMenu>(tag('menu'));
+    const menu = dropdown.querySelector<LyraMenu>(tag('menu'))!;
     const admitted = this.openActionMenus.get(dropdown);
     const source = this.sourceMode ? (admitted?.current() ? admitted.source : undefined) : this.normalizedSources.find((row) => row.id === sourceId);
-    if (!menu) return;
     if (!source) {
       // The row is gone: close its retained menu instead of leaving stale actions open.
       (dropdown as HTMLElement & { open: boolean }).open = false;

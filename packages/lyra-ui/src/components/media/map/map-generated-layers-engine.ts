@@ -727,5 +727,4 @@ export const generatedLayersEngine = Object.freeze({
   dataLayerOrderGroups,
   applyDataLayerOrder,
   applyDataLayers,
-  paintDataLayer,
 });

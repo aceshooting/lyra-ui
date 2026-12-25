@@ -57,12 +57,8 @@ function resolveMapPaintColor(host: Element, color: string | undefined, preserve
   const resolved = resolveCanvasColor(host, candidate, '');
   if (!resolved) return undefined;
   if (/^rgba?\(/i.test(resolved)) return resolved;
-  try {
-    const rgba = readCanvasRgba(host.ownerDocument, resolved);
-    return rgba && toRgbaString(rgba);
-  } catch {
-    return undefined;
-  }
+  const rgba = readCanvasRgba(host.ownerDocument, resolved);
+  return rgba && toRgbaString(rgba);
 }
 
 /** Resolve an author color, falling back to a concrete tone color on invalid paint. */

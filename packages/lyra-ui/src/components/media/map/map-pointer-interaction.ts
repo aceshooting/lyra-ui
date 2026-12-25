@@ -272,11 +272,6 @@ export class MapPointerInteraction {
     await mod.openCoordinateMenu(this.session, this.host, target);
   }
 
-  async copyMapCoordinates(target: LyraMapInteractionDetail): Promise<void> {
-    const mod = await loadCoordinateMenuModule();
-    if (mod) await mod.copyMapCoordinates(this.session, this.host, target);
-  }
-
   handleMapInteraction(kind: 'click' | 'contextmenu' | 'mousemove' | 'inspect', event: { readonly point: unknown; readonly lngLat: unknown; readonly originalEvent?: unknown },
     trigger: 'pointer' | 'keyboard' = 'pointer'): void {
     const { view } = this.session;
@@ -320,7 +315,6 @@ export class MapPointerInteraction {
       }
       if (!current()) return;
     } finally { this.#queryingMap = false; }
-    if (!lngLat) return;
     if (kind === 'mousemove' || kind === 'inspect') {
       if (this.host.hoverReadoutFormatter) {
         loadedHoverReadoutModule()?.sampleHoverReadout(session, this.host, kind, mapOwnValue(event, 'point'), lngLat, hit, current);

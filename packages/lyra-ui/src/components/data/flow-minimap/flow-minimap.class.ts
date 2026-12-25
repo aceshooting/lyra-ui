@@ -367,7 +367,7 @@ export class LyraFlowMinimap extends LyraElement {
   private contentBounds(): { minX: number; minY: number; maxX: number; maxY: number } {
     const world = this.snapshot?.source?.worldBounds;
     if (world) return { minX: world.x, minY: world.y, maxX: world.x + world.width, maxY: world.y + world.height };
-    const nodes = this.snapshot?.nodes ?? [];
+    const nodes = this.snapshot!.nodes;
     if (this.boundsNodes === nodes && this.cachedBounds) return this.cachedBounds;
     this.boundsNodes = nodes;
     if (nodes.length === 0) return this.cachedBounds = { minX: 0, minY: 0, maxX: 1, maxY: 1 };
@@ -505,7 +505,7 @@ export class LyraFlowMinimap extends LyraElement {
   private onMapWheel = (e: WheelEvent): void => {
     const action = this.captureInteraction(e);
     if (!action) return;
-    const delta = wheelZoomDelta(e, (e.currentTarget as Element | null)?.clientHeight ?? 0);
+    const delta = wheelZoomDelta(e, (e.currentTarget as Element).clientHeight);
     // A horizontal swipe carries no zoom and stays with the page.
     if (delta === 0) return;
     if (action.canvas.cooperativeGestures && !e.ctrlKey && !e.metaKey) return;
@@ -665,7 +665,7 @@ export class LyraFlowMinimap extends LyraElement {
     if (source) return svg`${(source.overview?.bins ?? []).map(
       (bin) => svg`<rect part="aggregate-bin" x=${bin.bounds.x} y=${bin.bounds.y} width=${bin.bounds.width} height=${bin.bounds.height}></rect>`,
     )}`;
-    return svg`${(this.snapshot?.nodes ?? []).map(
+    return svg`${this.snapshot!.nodes.map(
       (n) => {
         const variant = n.status ? normalizeFlowStatusVariant(n.statusVariant) : undefined;
         return svg`<rect part="node" data-status=${n.status ?? nothing} data-status-variant=${variant ?? nothing} style=${styleMap(flowStatusVariantPaint(variant))} x=${n.x} y=${n.y} width=${n.width} height=${n.height} rx="2"></rect>`;

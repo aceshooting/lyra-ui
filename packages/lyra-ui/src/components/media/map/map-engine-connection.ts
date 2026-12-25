@@ -388,25 +388,18 @@ export class MapEngineConnection {
     layers.forgetApplied();
   }
 
+  /** Runs after `detached.flush()`: the native map and the scene connection are already released. */
   adopted(): void {
     const host = this.host;
-    const { camera, scene, lease, view } = this.session;
+    const { camera, view } = this.session;
     camera.releaseCanvasAllocation();
     if (host.isConnected) camera.syncCanvasAllocation();
     this.session.pointer.observeState();
-    if (scene.document && scene.document !== host.ownerDocument) {
-      lease.release('disconnect');
-      scene.close();
-      if (host.isConnected) scene.connect();
-    }
     view.hostDescription.adopted();
     this.#stopObservingMapAllocation();
     this.session.chrome.stopObservingPeerChrome();
     view.announcements.adopted();
     this.session.drawing.bindTimerHost();
-    if (this.session.map && view.containerEl && host.isConnected) {
-      this.observeMapAllocation(this.session.map, view.containerEl);
-    }
   }
 
   /** Construct once when both the library and the configured initialization trigger are ready. */

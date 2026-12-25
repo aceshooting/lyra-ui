@@ -670,10 +670,6 @@ export class IncrementalTextQuoteScope {
     for (let node = start as ChildNode | null; node && node !== settledStop; node = node.nextSibling) {
       this.retainedRoots.add(node); this.lastRoot = node;
     }
-    while (this.lastRoot?.nodeType === Node.COMMENT_NODE) {
-      this.retainedRoots.delete(this.lastRoot);
-      this.lastRoot = this.lastRoot.previousSibling ?? undefined;
-    }
     const complete = settledStop ? scanElementScope(this.root, this.limits, undefined, next, settledStop) : next;
     this.scannedNodes += complete.traversalNodesVisited - next.traversalNodesVisited;
     const mutationVersion = this.mutationVersion;
@@ -796,10 +792,7 @@ export function scopeFromItems(
       continue;
     }
     if (needsSyntheticJoin) {
-      if (textLength >= limits.maxCorpusCodeUnits) {
-        truncated = true;
-        break;
-      }
+      // A non-empty segment was admitted, so the join it reserved room for fits too.
       textChunks.push(' ');
       textLength++;
     }

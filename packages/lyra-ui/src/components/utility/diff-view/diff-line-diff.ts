@@ -57,7 +57,8 @@ function findMiddleSnake(
   vf[offset + 1] = 0;
   vr[offset + 1] = 0;
 
-  for (let d = 0; d <= maxD; d += 1) {
+  // Myers: the two passes always meet by d = maxD, so only a snake or the work limit ends the search.
+  for (let d = 0; ; d += 1) {
     work.steps += 2 * d + 1;
     if (work.steps > work.limit) {
       work.exceeded = true;
@@ -117,7 +118,6 @@ function findMiddleSnake(
       }
     }
   }
-  return null;
 }
 
 function myersRange(
@@ -232,7 +232,8 @@ function findMiddleSnakeInt(
   vf[offset + 1] = 0;
   vr[offset + 1] = 0;
 
-  for (let d = 0; d <= maxD; d += 1) {
+  // Myers: the two passes always meet by d = maxD, so only a snake or the work limit ends the search.
+  for (let d = 0; ; d += 1) {
     work.steps += 2 * d + 1;
     if (work.steps > work.limit) {
       work.exceeded = true;
@@ -290,7 +291,6 @@ function findMiddleSnakeInt(
       }
     }
   }
-  return null;
 }
 
 /** Collects exact LCS match runs `[faStart, fbStart, length]` in strict left-to-right order. */

@@ -96,7 +96,7 @@ function snapshotMcpValue(value: unknown): { readonly value: unknown } | null {
         }
         const depth = current.depth + 1;
         if (isArray) {
-          const length = (entries.find(([key]) => key === 'length')?.[1].value ?? -1) as number;
+          const length = entries.find(([key]) => key === 'length')![1].value as number;
           if (entries.length !== length + 1) return null;
           const copy: unknown[] = new Array<unknown>(length);
           for (const [key, descriptor] of entries) {

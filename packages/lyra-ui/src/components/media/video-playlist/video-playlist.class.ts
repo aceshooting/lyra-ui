@@ -424,7 +424,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     }
 
     if (activeChanged && previousActive) {
-      this.preferences = outgoingPreferences ?? {};
+      this.preferences = outgoingPreferences!;
       if (!outgoingWasRemoved) this.pauseAndUnload(previousActive);
       this.activationGeneration += 1;
     } else if (activeChanged) {
@@ -697,12 +697,6 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     if (incoming === outgoing) {
       this.navigationIndex = index;
       this.requestUpdate();
-      if (forcePlay) {
-        const generation = this.activationGeneration;
-        void incoming.play().catch(() => {
-          if (generation !== this.activationGeneration || incoming !== this.activeVideo) return;
-        });
-      }
       this.emitChange(previousIndex, index, incoming);
       return;
     }

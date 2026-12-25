@@ -100,9 +100,8 @@ function scheduleOtpOverflow(host: HTMLElement, task: () => void): (() => void) 
     tasks = new Set();
     otpOverflowBatchByWindow.set(view, tasks);
     view.requestAnimationFrame(() => {
-      const pending = otpOverflowBatchByWindow.get(view);
+      const pending = otpOverflowBatchByWindow.get(view)!;
       otpOverflowBatchByWindow.delete(view);
-      if (!pending) return;
       for (const run of pending) run();
     });
   }
@@ -852,10 +851,6 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     super.adoptedCallback();
     this.cancelOverflowSchedule?.();
     this.cancelOverflowSchedule = undefined;
-    if (this.scrollOverflowActive) {
-      this.scrollOverflow.hostDisconnected();
-      this.scrollOverflowActive = false;
-    }
     this.autosubmitToken += 1;
     this.autosubmitTimer.cancel();
     this.retireTransientInteraction();

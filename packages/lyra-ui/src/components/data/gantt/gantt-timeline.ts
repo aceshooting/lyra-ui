@@ -73,8 +73,6 @@ export function ganttTimeline(
   };
   origin ??= safeAdd(model.min ?? end ?? fallback, -1);
   end ??= safeAdd(model.max ?? model.min ?? origin, 2);
-  if (!isValidWall(origin)) origin = clampWall(origin, fallback);
-  if (!isValidWall(end)) end = clampWall(end, origin);
   if (end <= origin) {
     const extended = addWall(origin, unit, 1);
     end = isValidWall(extended) && extended > origin ? extended : Math.min(MAX_WALL_MS, origin + unitMs(unit));

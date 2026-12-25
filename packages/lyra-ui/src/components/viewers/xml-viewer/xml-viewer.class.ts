@@ -709,8 +709,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     await Promise.resolve();
     if (!isCurrent()) return false;
     await list.updateComplete;
-    if (!isCurrent()) return false;
-    return true;
+    return isCurrent();
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {

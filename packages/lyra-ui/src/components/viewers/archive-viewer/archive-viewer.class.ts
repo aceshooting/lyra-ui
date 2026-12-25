@@ -447,7 +447,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
    * stable archive anchor because either endpoint may be unmounted by virtualization. */
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
     const entryName = (node: Node): Element | null => {
-      const elementNode = this.ownerDocument.defaultView?.Node.ELEMENT_NODE ?? 1;
+      const elementNode = Node.ELEMENT_NODE;
       const element = node.nodeType === elementNode ? node as Element : node.parentElement;
       return element?.closest('[part~="entry-name"]') ?? null;
     };
@@ -594,11 +594,10 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   /** The active search match's row identity, keyed the same occurrence-safe way as
    *  `archiveEntryKey` so it addresses the true active occurrence -- not a duplicate-named
    *  entry's first occurrence -- for `<lr-virtual-list>`'s `activeItemId`/`aria-current`. */
-  private activeArchiveMatchKey(): string {
-    if (this.fetchState.kind !== 'loaded') return '';
+  private activeArchiveMatchKey(entries: readonly ArchiveEntry[]): string {
     const index = this.archiveSearchMatches[this.archiveSearchActiveIndex];
     if (index === undefined) return '';
-    const match = this.fetchState.entries[index];
+    const match = entries[index];
     return match ? this.archiveEntryKey(match, index) : '';
   }
 
@@ -618,7 +617,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
           this.cachedFolderLabel = undefined;
           this.rowRenderItem = (item: unknown, index: number) => this.renderEntry(item, index);
         }
-        return html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${this.rowRenderItem} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey()} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>`;
+        return html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${this.rowRenderItem} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey(this.fetchState.entries)} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>`;
       }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.fetchState.message()}</div>`;

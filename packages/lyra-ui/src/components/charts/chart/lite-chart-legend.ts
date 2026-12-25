@@ -33,9 +33,7 @@ function normalizedShares(values: readonly number[]): readonly number[] {
     const mag = Math.abs(value);
     if (Number.isFinite(mag)) scaledTotal += mag / maxMagnitude;
   }
-  return scaledTotal > 0
-    ? values.map((value) => (Number.isFinite(value) ? (Math.abs(value) / maxMagnitude) / scaledTotal : 0))
-    : values.map(() => 0);
+  return values.map((value) => (Number.isFinite(value) ? (Math.abs(value) / maxMagnitude) / scaledTotal : 0));
 }
 
 function formatLegendSecondaryText(options: {
@@ -91,7 +89,7 @@ function renderLiteChartSliceLegend(
     const secondary = formatLegendSecondaryText({
       display: options.legendDisplay,
       value: value ?? 0,
-      percentage: shares[ordinal] ?? 0,
+      percentage: shares[ordinal]!,
       locale: options.locale,
       label: displayLabel,
       seriesLabel: series.label,

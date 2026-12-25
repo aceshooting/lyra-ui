@@ -499,7 +499,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #nextSlotId = 0;
   #slotRefs: Array<(element: Element | undefined) => void> = [];
   #slotElements: Array<HTMLElement | undefined> = [];
-  #selfScrollPending = false;
 
   readonly #releaseRowProjection = (): void => {
     this.#projection.projectionDeferred = false;
@@ -882,7 +881,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#stickyResizeObserver = undefined;
     this.#groups.clearStickyObservation();
     this.#scrollFrame.cancel();
-    this.#selfScrollPending = false;
     this.#externalMetricsPending = false;
     this.pendingScrollCorrection = undefined;
     this.#detachContainerListeners();
@@ -1311,12 +1309,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   #onScroll = (_e: Event): void => {
     if (this.#smoothScrollWait.pending) this.#waitForSmoothScroll();
-    if (this.scrollGeometry.externalScroller) {
-      this.#selfScrollPending = false;
-      this.#externalMetricsPending = true;
-    } else {
-      this.#selfScrollPending = true;
-    }
+    if (this.scrollGeometry.externalScroller) this.#externalMetricsPending = true;
     if (this.#scrollFrame.pending) return;
     this.#scrollFrame.schedule(() => {
       const previousScrollTop = this.#containerScrollTop;
@@ -1331,8 +1324,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         }
         scrollTop = current.scrollTop;
         this.#noteRawScrollTop(current.rawScrollTop);
-      } else if (this.#selfScrollPending) {
-        this.#selfScrollPending = false;
+      } else {
         const base = this.scrollContainer;
         if (!base) return;
         const rawScrollTop = this.scrollGeometry.logicalScroll(
@@ -1341,8 +1333,6 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         );
         scrollTop = rawScrollTop > 0 ? rawScrollTop : 0;
         this.#noteRawScrollTop(rawScrollTop);
-      } else {
-        return;
       }
       this.#containerScrollTop = scrollTop;
       const moved = previousScrollTop !== scrollTop;

@@ -252,3 +252,34 @@ for (const rebuilding of [false, true]) {
     } finally { layer.dispose(); }
   });
 }
+
+it('redraws an installed layer without a second failure when the failing update disposed it', () => {
+  const test = lineLayerHarness(), layer = createMapSceneLineLayer(test.options);
+  let notifications = 0;
+  test.options.changed = () => { notifications++; };
+  layer.update(request(1));
+  test.sources.values().next().value!.setData = () => { layer.dispose(); throw new Error('Source update failed'); };
+  const before = notifications;
+  layer.update(request(2));
+  expect(notifications).to.equal(before);
+  expect(layer.capture()).to.deep.equal({ revision: undefined, outcome: { state: 'none' } });
+  expect(test.sources.size).to.equal(0); expect(test.layers.size).to.equal(0);
+});
+
+it('draws, waits for the style after a restored context, and disposes while native events throw', () => {
+  const test = lineLayerHarness();
+  test.map.on = () => { throw new Error('Events unavailable'); };
+  test.map.off = () => { throw new Error('Events unavailable'); };
+  test.map.isStyleLoaded = () => { throw new Error('Style unavailable'); };
+  const layer = createMapSceneLineLayer(test.options);
+  layer.update(request(1));
+  expect(layer.capture().outcome.state).to.equal('drawn');
+  const canvas = test.map.getCanvas();
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  expect(layer.capture()).to.deep.equal({ revision: 1, outcome: { state: 'pending' } });
+  layer.styleReady();
+  expect(layer.capture().outcome.state).to.equal('drawn');
+  layer.dispose();
+  expect(test.sources.size).to.equal(0); expect(test.layers.size).to.equal(0);
+});

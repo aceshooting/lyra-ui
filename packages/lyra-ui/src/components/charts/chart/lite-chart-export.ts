@@ -67,7 +67,7 @@ function collectCenterLines(
   };
   const visit = (node: Node, inheritedElement: Element): void => {
     if (node.nodeType === 3) {
-      pushText(node.textContent ?? '', inheritedElement);
+      pushText(node.textContent!, inheritedElement);
       return;
     }
     if (node.nodeType !== 1) return;
@@ -78,7 +78,7 @@ function collectCenterLines(
     const children = Array.from(element.childNodes);
     const hasChildElements = children.some(child => child.nodeType === 1);
     if (!hasChildElements) {
-      pushText(element.textContent ?? '', element);
+      pushText(element.textContent!, element);
       return;
     }
     // Check whether all descendant elements are visible inline phrasing nodes without <br>
@@ -104,7 +104,7 @@ function collectCenterLines(
         );
       });
       if (sameStyling) {
-        pushText(element.textContent ?? '', element);
+        pushText(element.textContent!, element);
         return;
       }
     }

@@ -33,7 +33,6 @@ export class MapGeographicScene {
   value?: LyraMapScene;
   geographicSceneOwner?: ReturnType<typeof createMapSceneOwner>;
   private facade?: MapSceneSessionFacade;
-  document?: Document;
   #unregister?: () => void;
   renderer?: MapSceneRenderController;
   #renderAttempt?: object;
@@ -44,7 +43,6 @@ export class MapGeographicScene {
   connect(): void {
     this.close();
     const connection = Object.freeze({});
-    this.document = this.host.ownerDocument;
     this.connection = connection;
     this.#unregister = registerSceneAttachmentProvider(this.host, create => {
       if (!this.facade) {
@@ -84,7 +82,7 @@ export class MapGeographicScene {
     const unregister = this.#unregister;
     this.geographicSceneOwner = undefined; this.facade = undefined;
     this.connection = undefined;
-    this.document = undefined; this.#unregister = undefined;
+    this.#unregister = undefined;
     this.published = undefined; this.repairFocus = false;
     view.scenePanelOpen = false; view.scenePage = 0;
     facade?.close(); unregister?.(); owner?.close();

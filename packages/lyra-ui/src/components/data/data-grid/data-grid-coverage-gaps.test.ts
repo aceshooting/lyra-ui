@@ -367,9 +367,9 @@ describe('lr-data-grid coverage backfill', () => {
         updateOffsetHeight(key: string, height: number): void;
         measuredItemOffsetsDirty: boolean;
         measuredItemHeights: Map<string, number>;
-        displayItemHeight(index: number, items: readonly unknown[]): number;
-        displayItemIndexAtOffset(offset: number, items: readonly unknown[]): number;
-        measurementAnchorAtOffset(scrollTop: number, items: readonly unknown[]): unknown;
+        displayItemHeight(index: number, count: number): number;
+        displayItemIndexAtOffset(offset: number, count: number): number;
+        measurementAnchorAtOffset(scrollTop: number, count: number): unknown;
         renderedStartPrecisionDelta(target: HTMLElement, body: HTMLElement): number;
         renderedRowAlignmentDelta(target: HTMLElement, body: HTMLElement, align: 'start' | 'center' | 'end' | 'nearest'): number;
         measureCurrentItems(): void;
@@ -398,9 +398,9 @@ describe('lr-data-grid coverage backfill', () => {
     expect(seam.viewport.recordMeasuredBodyWidth(-10)).to.equal(false);
 
     // Offset & anchor empty/out-of-bounds guards.
-    expect(seam.viewport.displayItemHeight(-1, [])).to.equal(0);
-    expect(seam.viewport.displayItemIndexAtOffset(0, [])).to.equal(-1);
-    expect(seam.viewport.measurementAnchorAtOffset(0, [])).to.equal(undefined);
+    expect(seam.viewport.displayItemHeight(-1, 0)).to.equal(0);
+    expect(seam.viewport.displayItemIndexAtOffset(0, 0)).to.equal(-1);
+    expect(seam.viewport.measurementAnchorAtOffset(0, 0)).to.equal(undefined);
     expect(seam.model.computeTopLevelGroupBuckets(rows)).to.deep.equal([]);
     const items: unknown[] = [];
     seam.model.appendGroups(rows, [], 0, 'root', { items });

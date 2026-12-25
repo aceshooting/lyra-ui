@@ -463,11 +463,11 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   }
 
   private inputLimitText(): string {
-    const truncation = publicCollectionTruncation(this, 'entries');
+    const truncation = publicCollectionTruncation(this, 'entries')!;
     const number = getNumberFormat(this.effectiveLocale);
-    return truncation ? this.localize('toolTimelineInputLimit', undefined, {
+    return this.localize('toolTimelineInputLimit', undefined, {
       count: number.format(truncation.retained), total: number.format(truncation.source),
-    }) : '';
+    });
   }
   private redactionCache = new WeakMap<CanonicalToolTimelineEntry, RedactedToolDetail>();
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -599,7 +599,6 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     }
     let replacement = 0;
     for (const [key, entry] of displacedReserved) {
-      if (projectedIndex.has(key)) continue;
       while (replacement < projected.length && reservedKeys.has(entryIdentity(projected[replacement]!))) replacement++;
       if (replacement === projected.length) break;
       projectedIndex.delete(entryIdentity(projected[replacement]!));
@@ -802,7 +801,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const started = this.normalizedDate(entry.startedAt);
     const durationMs = this.durationFor(entry);
     const retryCount = finiteCount(entry.retryCount ?? 0);
-    const redactedFields = entry.redactedFields ?? [];
+    const { redactedFields } = entry;
     const pendingApproval = entry.needsApproval === true && entry.approved === undefined;
     const detailsOpened = this.openedEntryIds.has(entryIdentity(entry));
 

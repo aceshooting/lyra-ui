@@ -548,7 +548,7 @@ export class PdfPageRenderer {
    *  cannot target descendants. */
   #markTextRunParts(container: HTMLElement): void {
     const doc = container.ownerDocument;
-    const walker = doc.createTreeWalker(container, doc.defaultView?.NodeFilter.SHOW_ELEMENT ?? 1);
+    const walker = doc.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
     let visited = 0;
     let node: Node | null;
     while (visited++ < TEXT_QUOTE_LIMITS.maxTraversalNodes && (node = walker.nextNode())) {

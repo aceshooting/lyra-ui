@@ -467,8 +467,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.canvasFocused = true;
     this.scheduleDraw();
     const tree = this.parsedResult.tree!;
-    const view = this.zoomView!;
-    this.announceFrame(tree, tree.frames[this.activeIndex ?? view.focusIndex]!);
+    this.announceFrame(tree, tree.frames[this.activeIndex!]!);
   };
 
   private readonly onCanvasBlur = (): void => {
@@ -489,7 +488,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       return;
     }
 
-    const activeIndex = this.activeIndex ?? view.focusIndex;
+    const activeIndex = this.activeIndex!;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.selectAndZoomFrame(tree, tree.frames[activeIndex]!);
@@ -651,7 +650,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     }
 
     const hoveredFrame = this.hoverIndex !== null ? tree.frames[this.hoverIndex] : undefined;
-    const activeFrame = tree.frames[this.activeIndex ?? view.focusIndex]!;
+    const activeFrame = tree.frames[this.activeIndex!]!;
     const detailsFrame = hoveredFrame ?? activeFrame;
 
     return html`

@@ -560,8 +560,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
 
     const row = active.closest<HTMLElement>('[part="item"]');
     if (row) {
-      const scope = row.dataset['scope'] as MemoryScope | undefined;
-      if (!scope) return;
+      const scope = row.dataset['scope'] as MemoryScope;
       const property = scope === 'short-term' ? 'shortTerm' : 'longTerm';
       if (!changed.has(property)) return;
       const oldRows = [

@@ -1502,8 +1502,8 @@ export class LyraSlider extends LyraSliderBase {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    const drag = this.drags.get(e.pointerId);
-    if (drag === undefined) return;
+    // The controller only reports pointers whose drag is active.
+    const drag = this.drags.get(e.pointerId)!;
     if (!this.interactive) {
       // Captured window-level pointer events continue after disablement.
       // Abort to prevent further value mutations and input events.
@@ -1522,8 +1522,7 @@ export class LyraSlider extends LyraSliderBase {
 
   /** Stop the drag owned by `pointerId`, optionally committing a final lr-change. */
   private endDrag(pointerId: number, commit: boolean): void {
-    const drag = this.dragController.end(pointerId);
-    if (!drag) return;
+    const drag = this.dragController.end(pointerId)!;
     if (commit && drag.changed) this.emitChange(drag.handle);
     this.syncInteractionStates();
     this.requestUpdate();

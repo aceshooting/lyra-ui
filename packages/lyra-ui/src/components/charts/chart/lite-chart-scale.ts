@@ -51,8 +51,7 @@ export function domainFraction(value: number, lo: number, hi: number): number {
   const scale = Math.max(Math.abs(value), Math.abs(lo), Math.abs(hi), 1);
   const scaledSpan = hi / scale - lo / scale;
   if (!Number.isFinite(scaledSpan) || scaledSpan <= 0) return 0;
-  const fraction = (value / scale - lo / scale) / scaledSpan;
-  return Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+  return Math.min(1, Math.max(0, (value / scale - lo / scale) / scaledSpan));
 }
 
 /**

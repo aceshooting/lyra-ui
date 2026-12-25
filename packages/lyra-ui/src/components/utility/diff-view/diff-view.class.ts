@@ -886,8 +886,6 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   /** Reveals the op at `index` (and, for a highlight range, every op through `end`) and scrolls
    *  the first into view inside this viewer's own scrollers. */
   private async scrollOpIndexIntoView(index: number, isCurrent = this.scrollAuthority(), end = index): Promise<boolean> {
-    const op = this.diffOps[index];
-    if (!op || !isCurrent()) return false;
     await this.revealOps(this.diffOps.slice(index, Math.max(index, end) + 1));
     if (!isCurrent()) return false;
     if (this.virtualList && this.virtualRowIndexByOpIndex) {
@@ -1334,7 +1332,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
         for (let rowIndex = 0; rowIndex < splitRows.length; rowIndex += 1) {
           const row = splitRows[rowIndex]!;
           const foldOp =
-            row.left && row.left.type === 'equal' ? row.left : row.right && row.right.type === 'equal' ? row.right : null;
+            row.left?.type === 'equal' ? row.left : null;
           const fold = foldOp ? foldBefore.get(foldOp) : undefined;
           if (fold !== undefined) items.push({ kind: 'fold', count: fold, key: `sf:${foldIndex++}` });
           const rowHidden = foldOp !== null && !visible.has(foldOp);
@@ -1414,7 +1412,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       // An `equal` row's `left`/`right` are the exact same `LyraDiffOp` reference (see
       // `pairOpsForSplit()`), so folding either side is equivalent -- checked once via `row.left`.
       const foldOp =
-        row.left && row.left.type === 'equal' ? row.left : row.right && row.right.type === 'equal' ? row.right : null;
+        row.left?.type === 'equal' ? row.left : null;
       const fold = foldOp ? foldBefore.get(foldOp) : undefined;
       if (fold !== undefined) {
         leftCells.push(this.foldMarker(fold));

@@ -559,8 +559,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return this.legacyProjection;
   }
 
-  private formatDuration(ms: number | undefined, ctx?: WaterfallRowRenderContext): string {
-    if (ms == null || !Number.isFinite(ms)) return '';
+  private formatDuration(ms: number, ctx?: WaterfallRowRenderContext): string {
     const duration = durationMessageValue(ms);
     const seconds = duration.key === 'durationSeconds';
     const formatter = ctx
@@ -745,15 +744,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     }
   };
 
-  private focusWasInside = false;
-  /** Id of the row that held focus before the current update, if any. */
-  private focusedBefore: string | undefined;
+  /** Id of the row that held focus before the current update; `null` when focus was outside. */
+  private focusedBefore: string | null | undefined = null;
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const held = captureComposedFocusRepair(this, this);
-    this.focusWasInside = held !== null;
-    this.focusedBefore = held?.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
+    this.focusedBefore = held && held.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
     if (this.treeSource !== undefined) {
       this.syncSource();
       this.detachWaterfallScroll();
@@ -801,7 +798,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.focusWasInside && this.treeSource === undefined) {
+    if (this.focusedBefore !== null && this.treeSource === undefined) {
       // Scrolling remounts the focused row outside the window; focusing it must not undo the scroll.
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="bar"][tabindex="0"]'), {
         preventScroll: this.focusedBefore === this.focusedId,

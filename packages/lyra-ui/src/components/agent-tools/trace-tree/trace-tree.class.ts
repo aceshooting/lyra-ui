@@ -439,7 +439,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
     this.pendingAnnouncement = null;
-    this.focusWasInside = false;
+    this.focusedBefore = null;
     super.disconnectedCallback();
   }
 
@@ -1056,15 +1056,13 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
   };
 
-  private focusWasInside = false;
-  /** Id of the row that held focus before the current update, if any. */
-  private focusedBefore: string | undefined;
+  /** Id of the row that held focus before the current update; `null` when focus was outside. */
+  private focusedBefore: string | null | undefined = null;
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const held = captureComposedFocusRepair(this, this);
-    this.focusWasInside = held !== null;
-    this.focusedBefore = held?.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
+    this.focusedBefore = held && held.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
     if (this.treeSource !== undefined) this.syncSource();
     if (this.treeSource !== undefined) {
       this.wasSource = true;
@@ -1186,12 +1184,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const focusWasInside = this.focusWasInside;
-    this.focusWasInside = false;
-    if (focusWasInside && this.treeSource === undefined) {
+    const focusedBefore = this.focusedBefore;
+    this.focusedBefore = null;
+    if (focusedBefore !== null && this.treeSource === undefined) {
       // Scrolling remounts the focused row outside the window; focusing it must not undo the scroll.
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="row"][tabindex="0"]'), {
-        preventScroll: this.focusedBefore === this.focusedId,
+        preventScroll: focusedBefore === this.focusedId,
       });
     }
     if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }

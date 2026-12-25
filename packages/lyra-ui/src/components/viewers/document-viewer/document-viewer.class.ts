@@ -699,15 +699,10 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     if (!anchors || anchors.length === 0) return false;
     if (typeof anchor === 'string') return true; // highlight id -- any declared anchor kind implies highlight support
     // Anchors are caller-owned identities: read the discriminator as own data, never via a getter.
-    let kind: unknown;
-    try {
-      const descriptor = getOwnDataDescriptor(anchor, 'kind');
-      kind = descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-        ? undefined
-        : descriptor.value;
-    } catch {
-      return false;
-    }
+    const descriptor = getOwnDataDescriptor(anchor, 'kind');
+    const kind = descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+      ? undefined
+      : descriptor.value;
     return typeof kind === 'string' && (anchors as readonly string[]).includes(kind);
   }
 

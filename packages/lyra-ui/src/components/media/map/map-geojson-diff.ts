@@ -576,53 +576,49 @@ export function buildProjectedGeoJsonPropertyDiff(
     removeProperties: string[];
   }[] = [];
 
-  try {
-    for (const after of nextCollection.ordered) {
-      if (!retained.has(after.id)) continue;
-      const before = previousCollection.byId.get(after.id)!;
-      if (!same(before.bbox, after.bbox, before.bboxAliased || after.bboxAliased)) return null;
-      const geometryChanged = !same(before.geometry, after.geometry, before.geometryAliased || after.geometryAliased);
-      if (budget.exhausted) return null;
-      // MapLibre invalidates the tiles under the geometry it already holds, so that geometry must
-      // still be the previous one: an in-place mutation or a refresh keeps the full replacement.
-      if (
-        geometryChanged &&
-        (next.refreshed === true ||
-          !isGeometrySnapshot(after.geometry) ||
-          before.feature === after.feature ||
-          before.geometryIdentity === after.geometryIdentity)
-      )
-        return null;
-      const beforeProps = before.properties;
-      const afterProps = after.properties;
-      let addOrUpdateProperties: { key: string; value: unknown }[] | undefined;
-      let removeProperties: string[] | undefined;
-      if (beforeProps !== afterProps) {
-        let matchedBefore = 0;
-        for (const [key, value] of afterProps) {
-          const had = beforeProps.has(key);
-          if (had) matchedBefore += 1;
-          if (!had || !Object.is(beforeProps.get(key), value)) {
-            (addOrUpdateProperties ??= []).push({ key, value });
-          }
-        }
-        if (matchedBefore < beforeProps.size) {
-          removeProperties = [];
-          for (const key of beforeProps.keys()) {
-            if (!afterProps.has(key)) removeProperties.push(key);
-          }
+  for (const after of nextCollection.ordered) {
+    if (!retained.has(after.id)) continue;
+    const before = previousCollection.byId.get(after.id)!;
+    if (!same(before.bbox, after.bbox, before.bboxAliased || after.bboxAliased)) return null;
+    const geometryChanged = !same(before.geometry, after.geometry, before.geometryAliased || after.geometryAliased);
+    if (budget.exhausted) return null;
+    // MapLibre invalidates the tiles under the geometry it already holds, so that geometry must
+    // still be the previous one: an in-place mutation or a refresh keeps the full replacement.
+    if (
+      geometryChanged &&
+      (next.refreshed === true ||
+        !isGeometrySnapshot(after.geometry) ||
+        before.feature === after.feature ||
+        before.geometryIdentity === after.geometryIdentity)
+    )
+      return null;
+    const beforeProps = before.properties;
+    const afterProps = after.properties;
+    let addOrUpdateProperties: { key: string; value: unknown }[] | undefined;
+    let removeProperties: string[] | undefined;
+    if (beforeProps !== afterProps) {
+      let matchedBefore = 0;
+      for (const [key, value] of afterProps) {
+        const had = beforeProps.has(key);
+        if (had) matchedBefore += 1;
+        if (!had || !Object.is(beforeProps.get(key), value)) {
+          (addOrUpdateProperties ??= []).push({ key, value });
         }
       }
-      if (!geometryChanged && !addOrUpdateProperties && !removeProperties) continue;
-      update.push({
-        id: after.id,
-        ...(geometryChanged ? { newGeometry: after.geometryIdentity as Geometry } : {}),
-        addOrUpdateProperties: addOrUpdateProperties ?? [],
-        removeProperties: removeProperties ?? [],
-      });
+      if (matchedBefore < beforeProps.size) {
+        removeProperties = [];
+        for (const key of beforeProps.keys()) {
+          if (!afterProps.has(key)) removeProperties.push(key);
+        }
+      }
     }
-  } catch {
-    return null;
+    if (!geometryChanged && !addOrUpdateProperties && !removeProperties) continue;
+    update.push({
+      id: after.id,
+      ...(geometryChanged ? { newGeometry: after.geometryIdentity as Geometry } : {}),
+      addOrUpdateProperties: addOrUpdateProperties ?? [],
+      removeProperties: removeProperties ?? [],
+    });
   }
 
   const allPreviousRetained = retained.size === previousCollection.ordered.length;

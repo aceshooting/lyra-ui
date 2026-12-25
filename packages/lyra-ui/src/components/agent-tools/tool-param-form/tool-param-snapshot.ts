@@ -230,12 +230,11 @@ function snapshotChoiceSchemaItems(
   }
 
   const output: Record<PropertyKey, unknown> = {};
-  const baseRecord = (restSnapshot.value ?? Object.freeze({})) as Record<PropertyKey, unknown>;
+  // A snapshot holds only own enumerable data properties.
+  const baseRecord = restSnapshot.value as Record<PropertyKey, unknown>;
   for (const key of Reflect.ownKeys(baseRecord)) {
-    const descriptor = Object.getOwnPropertyDescriptor(baseRecord, key);
-    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) continue;
     Object.defineProperty(output, key, {
-      value: descriptor.value,
+      value: baseRecord[key],
       enumerable: true,
       configurable: false,
       writable: false,
@@ -278,13 +277,7 @@ function snapshotSchemaItems(
     if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
     return { value: fallback.value, malformed: false, exceededLimit: false };
   }
-  let plain = false;
-  try {
-    plain = isPlainRecord(value);
-  } catch {
-    return { malformed: true, exceededLimit: false };
-  }
-  if (!plain) {
+  if (!isPlainRecord(value)) {
     const fallback = snapshotStructuredData(value, { profile: 'form', structure: { depth: 1 } });
     if (fallback.invalid || fallback.truncated) return { malformed: true, exceededLimit: false };
     return { value: fallback.value, malformed: false, exceededLimit: false };
@@ -355,11 +348,6 @@ function snapshotPropertyMap(
       || !isPlainRecord(descriptor.value)
     ) {
       malformed = true;
-      continue;
-    }
-    if (depth > MAX_SCHEMA_DEPTH) {
-      exceededLimit = true;
-      budget.exceededLimits = true;
       continue;
     }
     const propertySnapshot = snapshotSchemaProperty(descriptor.value, depth, budget);
@@ -446,10 +434,8 @@ function snapshotSchemaProperty(
 
   const output: Record<PropertyKey, unknown> = {};
   for (const key of Reflect.ownKeys(propertySnapshot.value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(propertySnapshot.value, key);
-    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) continue;
     Object.defineProperty(output, key, {
-      value: descriptor.value,
+      value: (propertySnapshot.value as Record<PropertyKey, unknown>)[key],
       enumerable: true,
       configurable: false,
       writable: false,

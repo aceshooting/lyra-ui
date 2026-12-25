@@ -561,7 +561,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       this.normalizedFor = this.examples;
       const projected: EvalExample[] = [];
       if (isRuntimeArray(this.examples)) {
-        const length = readOwnArrayLength(this.examples) ?? 0;
+        const length = readOwnArrayLength(this.examples)!;
         const seen = new Set<string>();
         for (let index = 0; index < length; index++) {
           const entry = getOwnDataDescriptor(this.examples, String(index));

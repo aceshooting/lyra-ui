@@ -404,7 +404,6 @@ export class LyraTimeStrip extends LyraElement {
   }
 
   private renderTicks(min: number, max: number): TemplateResult[] {
-    if (min >= max) return [];
     const allTicks = entries(this.ticks).flatMap((tick) => {
       if (!Number.isFinite(tick?.value) || tick.value < min || tick.value > max) return [];
       return [{ tick, fraction: timeStripFraction(tick.value, min, max) }];

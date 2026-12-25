@@ -1,15 +1,11 @@
 import {
+  captureComposedFocusRepair,
   collectComposedFocusTargets,
   focusFirstAvailable,
   isComposedFocusAvailable,
 } from './focus-navigation.js';
 import { deepActiveElementIn } from './active-element.js';
 import { composedContains } from './composed-tree.js';
-
-function holdsFocus(host: HTMLElement): boolean {
-  const active = deepActiveElementIn(host.ownerDocument);
-  return active !== null && composedContains(host, active);
-}
 
 /**
  * Finishes a focus repair after something that may have removed, hid or disabled the focused
@@ -33,7 +29,7 @@ export function restoreComposedFocus(
     if (!composedContains(host, active)) return;
     if (isComposedFocusAvailable(active)) return;
   }
-  if (fallback && fallback.ownerDocument === doc && focusFirstAvailable(fallback, options)) return;
+  if (fallback?.ownerDocument === doc && focusFirstAvailable(fallback, options)) return;
   const inside = collectComposedFocusTargets(host, { includeRoot: false, mode: 'programmatic' }).elements;
   focusFirstAvailable([...inside, host], options);
 }
@@ -47,7 +43,7 @@ export function preserveFocusAcross(
   mutate: () => void,
   fallback?: () => HTMLElement | null,
 ): void {
-  const hadFocus = holdsFocus(host);
+  const hadFocus = captureComposedFocusRepair(host, host) !== null;
   mutate();
   restoreComposedFocus(host, hadFocus, hadFocus ? fallback?.() : null);
 }

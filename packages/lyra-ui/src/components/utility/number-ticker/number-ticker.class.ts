@@ -290,7 +290,6 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       () => undefined,
     );
     const tick = (): void => {
-      if (this.animation !== animation) return;
       const time = Number(animation.currentTime);
       if (animation.playState === 'finished' || animation.playState === 'idle' || time >= delay + duration) {
         void this.finish();
@@ -308,15 +307,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       // Opposite-sign endpoints near the number limits overflow the span; interpolate by weights,
       // and saturate overshooting easings that exceed finite number bounds.
       const raw = Number.isFinite(span) ? from + span * progress : from * (1 - progress) + to * progress;
-      const shown = Number.isFinite(raw)
-        ? raw
-        : raw > 0
-          ? Number.MAX_VALUE
-          : raw < 0
-            ? -Number.MAX_VALUE
-            : progress >= 1
-              ? to
-              : from;
+      const shown = Number.isFinite(raw) ? raw : raw > 0 ? Number.MAX_VALUE : -Number.MAX_VALUE;
       const locale = this.effectiveLocale;
       if (
         finalLocale !== locale ||

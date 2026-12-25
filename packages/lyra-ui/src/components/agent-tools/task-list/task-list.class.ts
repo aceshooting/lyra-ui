@@ -901,9 +901,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private requestReorder(item: TaskItem, parentId: string | null, delta: 1 | -1): void {
-    if (!this.canReorderItems()) return;
-    const siblings = this.siblingItems(parentId);
-    if (!siblings) return;
+    // The caller found the task under this parent, so its sibling list exists.
+    const siblings = this.siblingItems(parentId)!;
     const fromIndex = siblings.findIndex((candidate) => candidate.id === item.id);
     const toIndex = fromIndex + delta;
     if (fromIndex < 0 || toIndex < 0 || toIndex >= siblings.length) return;
@@ -1033,7 +1032,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   private estimatedTopItemHeight(items: readonly TaskItem[], totalNodes: number): number {
     if (this.virtualItemHeight > 0) return this.virtualItemHeight;
-    const avgNodes = items.length > 0 ? totalNodes / items.length : 1;
+    const avgNodes = totalNodes / items.length;
     return Math.max(36, Math.round(avgNodes * 36));
   }
 

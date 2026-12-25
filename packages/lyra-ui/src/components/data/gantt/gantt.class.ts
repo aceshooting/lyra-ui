@@ -730,7 +730,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private initialScroll(): void {
-    if (this.didInitialScroll || isServer) return;
+    if (this.didInitialScroll) return;
     this.didInitialScroll = true;
     const selected = this.selectedId ? this.model.nodes.get(this.selectedId) : undefined;
     if (selected?.start !== undefined) { this.scrollToTask(selected.id); return; }
@@ -833,7 +833,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    if (isServer) return;
     this.observeRem();
     // After the first update, so a hydrating render matches the server output.
     queueMicrotask(() => { if (this.isConnected) this.now = Date.now(); });
@@ -844,7 +843,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const limit = publicCollectionTruncation(this, 'tasks');
     const notice = limit ? this.limitText(limit.retained, limit.source) : '';
     this.announcements.transition('tasks-limit', notice ? 'limited' : 'ready', notice, 'polite');
-    if (isServer) return;
     const repair = this.pendingFocusRepair;
     this.pendingFocusRepair = undefined;
     if (repair && this.isConnected) {
@@ -1185,7 +1183,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       ? this.taskLabel(node, next)
       : stepResult.announce === 'progress'
         ? this.localize('ganttProgress', undefined, { percent: progressPercent(this.effectiveLocale, next.progress) })
-        : stepResult.resourceName ?? '';
+        : stepResult.resourceName!;
     this.announcements.announcePolite(message);
   }
 
@@ -1286,8 +1284,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (!element || !this.editable || event.pointerType === 'touch') return;
     const task = this.model.nodes.get(element.dataset['bar']!);
     if (!task || task.start === undefined) return;
-    const grid = isHtmlElement(event.currentTarget) ? event.currentTarget : this.renderRoot.querySelector<HTMLElement>('[data-grid]');
-    if (!grid) return;
+    const grid = event.currentTarget as HTMLElement;
     if ((task.children.length || task.milestone) && handle !== 'move') handle = 'move';
     const body = this.body!;
     this.gesture = {

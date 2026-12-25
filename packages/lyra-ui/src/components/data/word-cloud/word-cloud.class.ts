@@ -988,8 +988,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     if (!this.isConnected || !this.cachedLayout.placed.includes(word)) return;
     const order = this.order;
     const idx = order.findIndex((w) => w.originalIndex === word.originalIndex);
-    this.focusedIndex = idx === -1 ? null : idx;
-    if (idx !== -1) this.announce(order[idx]!);
+    this.focusedIndex = idx;
+    this.announce(order[idx]!);
     this.svgEl?.focus();
     this.activate(word);
   };

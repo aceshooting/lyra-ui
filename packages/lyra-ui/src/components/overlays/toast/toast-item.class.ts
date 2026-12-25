@@ -413,7 +413,6 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.messageObserver?.disconnect();
     const MutationObserverCtor =
       this.ownerDocument.defaultView?.MutationObserver;
     this.messageObserver = MutationObserverCtor

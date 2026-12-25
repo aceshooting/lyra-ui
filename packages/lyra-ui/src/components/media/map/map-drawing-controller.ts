@@ -668,7 +668,7 @@ export function createDrawingController(
     invalidate: () => { readiness.invalidate(); },
     check: () => { readiness.check(); },
     fail: () => { readiness.fail(); },
-    accentColor: () => loadedLayerEngine()?.resolvedLayerColor(host, `var(${DRAWING_COLOR_TOKEN})`, 'accent') ?? '#3b82f6',
+    accentColor: () => loadedLayerEngine()!.resolvedLayerColor(host, `var(${DRAWING_COLOR_TOKEN})`, 'accent'),
     resolve: (value, property) => paint.drawingPaint[property] ?? paint.resolveStyleOverride(value, property),
   });
 }

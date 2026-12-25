@@ -35,4 +35,9 @@ describe('map canvas allocation geometry', () => {
       expect(mapCanvasAllocation(rect, { ...rect, height: invalid }, size, size)).to.equal(undefined);
     }), propertyRuns());
   });
+
+  it('refuses an allocation that overflows to an infinite canvas', () => {
+    const tiny = { left: 0, top: 0, width: 1e-200, height: 1e-200 }, huge = { left: 0, top: 0, width: 1e200, height: 1e200 };
+    expect(mapCanvasAllocation(tiny, huge, 1, 1)).to.equal(undefined);
+  });
 });

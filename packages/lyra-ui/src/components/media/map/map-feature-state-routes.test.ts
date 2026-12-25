@@ -231,4 +231,38 @@ describe('map feature-state routing boundaries', () => {
     expect(calls.filter(row => row[0] === 'remove').map(row => row[2])).to.deep.equal(['selected']);
     expect(routes.set(target(), { selected: true })).to.deep.equal({ accepted: false, code: 'disposed' });
   });
+
+  it('refuses more logical sources than it can retain and keeps the previous ones', () => {
+    const { routes } = fixture(); routes.configure([route()]); routes.set(target(), { selected: true });
+    const many = Array.from({ length: 300 }, (_, index) => route({ source: `s${index}`, nativeSource: `n${index}` }));
+    expect(routes.configure(many).accepted).to.equal(false);
+    expect(routes.get(target())).to.deep.equal({ selected: true }); routes.dispose();
+  });
+  it('reports a disposal during a hostile read, and a peer source that no longer exists', () => {
+    const { routes, peer } = fixture(); routes.configure([route()]); routes.set(target(), { selected: true });
+    peer.getSource = () => undefined;
+    expect(routes.replay(peer, 1).diagnostics.map(issue => issue.code)).to.deep.equal(['missing-source']);
+    const hostile = new Proxy({}, { ownKeys() { routes.dispose(); throw new Error('private'); }, getOwnPropertyDescriptor() { routes.dispose(); throw new Error('private'); } });
+    expect(routes.set(hostile, {})).to.deep.equal({ accepted: false, code: 'disposed' });
+    expect(routes.get(target())).to.equal(undefined);
+  });
+
+  it('writes nothing for a cleared feature after its source is remapped', () => {
+    const { routes, peer, calls } = fixture(); routes.configure([route()]); routes.set(target(), { selected: true }); routes.remove(target());
+    expect(routes.configure([route({ nativeSource: 'private-2' })]).accepted).to.equal(true);
+    routes.replay(peer, 1);
+    expect(calls.filter(row => row[0] === 'set').length).to.equal(0); expect(routes.get(target())).to.equal(undefined); routes.dispose();
+  });
+  it('stops a replay whose engine disposes the owner while a removal or a write runs', () => {
+    for (const phase of ['getSource', 'removeFeatureState', 'setFeatureState'] as const) {
+      const { routes, peer, calls } = fixture(); routes.configure([route()]);
+      routes.set(target(), { selected: true, hover: true }); routes.set(target({ id: 1 }), { selected: true }); routes.replay(peer, 1);
+      routes.remove(target(), 'hover'); routes.set(target(), { selected: false }); routes.set(target({ id: 1 }), { selected: false });
+      calls.length = 0;
+      const original = peer[phase] as (...args: unknown[]) => unknown;
+      (peer as unknown as Record<string, unknown>)[phase] = (...args: unknown[]) => { routes.dispose(); return original(...args); };
+      expect(routes.replay(peer, 1).applied, phase).to.equal(0);
+      expect(calls.filter(row => row[0] === 'set' && (row[1] as LyraMapFeatureIdentifier).id === 1).length, phase).to.equal(0);
+    }
+  });
 });

@@ -92,9 +92,8 @@ function scheduleSegmentedOverflow(host: HTMLElement, task: () => void): (() => 
     tasks = new Set();
     segmentedOverflowBatchByWindow.set(view, tasks);
     view.requestAnimationFrame(() => {
-      const pending = segmentedOverflowBatchByWindow.get(view);
+      const pending = segmentedOverflowBatchByWindow.get(view)!;
       segmentedOverflowBatchByWindow.delete(view);
-      if (!pending) return;
       for (const run of pending) run();
     });
   }

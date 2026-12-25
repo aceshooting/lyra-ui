@@ -98,7 +98,7 @@ function isParquetSource(response: Response, src: string, name: string): boolean
   if (/\.parquet$/i.test(name.trim())) return true;
   const trimmed = src.trim();
   if (!trimmed || /^data:/i.test(trimmed)) return /^data:application\/(?:vnd\.apache\.|x-)?parquet(?:[;,]|$)/i.test(trimmed);
-  const withoutQuery = trimmed.split(/[?#]/, 1)[0] ?? '';
+  const withoutQuery = trimmed.split(/[?#]/, 1)[0]!;
   return /\.parquet$/i.test(withoutQuery);
 }
 
@@ -713,8 +713,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   async search(query: string): Promise<number> {
     if (this.dataSource !== undefined) return this.provider.search(query);
     return this.tableController.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
-      if (this.fetchState.kind !== 'loaded') return;
-      const { fields, rows } = this.fetchState.table;
+      const { fields, rows } = (this.fetchState as Extract<DatasetFetchState, { kind: 'loaded' }>).table;
       for (let c = 0; c < fields.length; c++)
         if (!visit(fields[c]!, { row: 1, col: c })) return;
       for (let r = 0; r < rows.length; r++) {

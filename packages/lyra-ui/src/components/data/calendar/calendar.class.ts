@@ -511,9 +511,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     }
   }
   private renderMonthContent(month: Date, context: LyraCalendarMonthContext): unknown {
-    if (!this.monthContent) return undefined;
     try {
-      const content = this.monthContent(new Date(month.getTime()), context);
+      const content = this.monthContent!(new Date(month.getTime()), context);
       return content === null || content === undefined || content === nothing || content === false || content === '' ? undefined : content;
     } catch {
       return undefined;
@@ -645,7 +644,6 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const parsed = parseISO(date);
     if (!parsed || this.isDateOutOfRange(parsed)) return;
     const canonical = formatISO(parsed);
-    if (!canonical) return;
     this.value = canonical;
     this.focusedDate = canonical;
     this.emit('lr-date-select', { date: canonical });

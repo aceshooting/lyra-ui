@@ -378,8 +378,8 @@ export class HistogramSampleAppender {
   }
 
   private continue(): void {
-    const batch = this.batches[0];
-    if (!batch) return;
+    // append() queues before it starts, and cancel() clears the timer together with the queue.
+    const batch = this.batches[0]!;
     const end = Math.max(-1, batch.cursor - 10_000);
     // Read newest-first, retaining only the rolling window and yielding on invalid-heavy input.
     for (; batch.cursor > end && batch.newest.length < batch.limit; batch.cursor--) {

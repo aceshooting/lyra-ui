@@ -479,8 +479,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
 
     const nextMessages = messages.map((message) => ({ ...message }));
     const [moved] = nextMessages.splice(fromIndex, 1);
-    if (!moved) return;
-    nextMessages.splice(toIndex, 0, moved);
+    nextMessages.splice(toIndex, 0, moved!);
     const proposal = (): PromptStudioMessageReorderDetail => ({
       messages: nextMessages.map((message) => ({ ...message })),
       messageId,

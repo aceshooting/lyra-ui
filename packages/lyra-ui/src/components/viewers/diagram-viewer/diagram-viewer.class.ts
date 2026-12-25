@@ -330,12 +330,12 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   private syncSlottedCode(): void {
     const script = this.querySelector<HTMLScriptElement>('script[type="text/plain"]');
     if (script) {
-      this.slottedCode = script.textContent ?? '';
+      this.slottedCode = script.textContent;
       return;
     }
     const text = Array.from(this.childNodes)
       .filter((node) => node.nodeType === Node.TEXT_NODE || node.nodeType === Node.ELEMENT_NODE)
-      .map((node) => node.textContent ?? '')
+      .map((node) => node.textContent!)
       .join('');
     this.slottedCode = text.trim().length > 0 ? text : '';
   }

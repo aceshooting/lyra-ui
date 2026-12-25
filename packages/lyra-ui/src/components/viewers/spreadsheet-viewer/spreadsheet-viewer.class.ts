@@ -885,8 +885,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   async search(query: string): Promise<number> {
     if (this.dataSource !== undefined) return this.provider.search(query);
     return this.table.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
-      if (this.fetchState.kind !== 'loaded') return;
-      const { sheets } = this.fetchState;
+      const { sheets } = this.fetchState as Extract<SpreadsheetState, { kind: 'loaded' }>;
       const formatters = localeCellFormatters(this.effectiveLocale);
       for (let sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
         const sheet = sheets[sheetIndex]!;

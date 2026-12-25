@@ -122,10 +122,9 @@ export class MapCanvasAllocationController {
               ? { left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0,
                 width: viewport?.width ?? host.ownerDocument.documentElement.clientWidth,
                 height: viewport?.height ?? host.ownerDocument.documentElement.clientHeight }
-              : (target as HTMLElement).ownerDocument === host.ownerDocument && (target as HTMLElement).isConnected
-                ? (target as HTMLElement).getBoundingClientRect() : undefined;
+              : (target as HTMLElement).getBoundingClientRect();
             const box = paddingBox(base, rect, view);
-            if (targetRect && box) allocation = mapCanvasAllocation(box.rect, targetRect, box.width, box.height);
+            if (box) allocation = mapCanvasAllocation(box.rect, targetRect, box.width, box.height);
           }
         } catch { /* An unavailable target restores the component's own allocation. */ }
       } else this.watch();

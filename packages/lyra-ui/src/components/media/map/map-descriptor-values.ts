@@ -92,14 +92,14 @@ export function normalizeMapLegendGradient(
 
 export { boundedLegendText } from '../../../internal/choropleth-no-data.js';
 
-/** Point-icon defaults, applied identically by the projector below and the legend glyph render. */
-export const DEFAULT_ICON_VIEW_BOX = Object.freeze([0, 0, 24, 24]) as readonly [
+/** Point-icon defaults, applied by the projector below, so every admitted icon carries them. */
+const DEFAULT_ICON_VIEW_BOX = Object.freeze([0, 0, 24, 24]) as readonly [
   number,
   number,
   number,
   number,
 ];
-export const DEFAULT_ICON_STROKE_WIDTH = 2;
+const DEFAULT_ICON_STROKE_WIDTH = 2;
 /** Markup, URLs and non-path commands are rejected: only SVG path data survives this. */
 const ICON_PATH_GRAMMAR = /^[MmLlHhVvCcSsQqTtAaZz\d.eE+,\s-]+$/u;
 const MAX_ICON_PATH_LENGTH = 8192;

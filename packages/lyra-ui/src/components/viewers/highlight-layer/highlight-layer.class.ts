@@ -327,8 +327,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     return indexes;
   }
 
-  private tabStopIndex(renderedIndexes: readonly number[]): number | null {
-    if (renderedIndexes.length === 0) return null;
+  private tabStopIndex(renderedIndexes: readonly number[]): number {
     if (this.focusedId !== null) {
       const focusedIndex = this.items.findIndex((item) => item.id === this.focusedId);
       if (renderedIndexes.includes(focusedIndex)) return focusedIndex;
@@ -351,12 +350,10 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private primaryTarget(itemIndex: number): HTMLElement | null {
-    if (!Number.isSafeInteger(itemIndex) || itemIndex < 0) return null;
     return this.renderRoot.querySelector<HTMLElement>(`[data-item-action][data-item-index="${itemIndex}"]`);
   }
 
   private primaryVisualRect(itemIndex: number): HTMLElement | null {
-    if (!Number.isSafeInteger(itemIndex) || itemIndex < 0) return null;
     return this.renderRoot.querySelector<HTMLElement>(`[part="rect"][data-primary][data-item-index="${itemIndex}"]`);
   }
 
@@ -449,7 +446,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                       role=${isPrimary ? 'button' : nothing}
                       tabindex=${isPrimary ? (tabStop === index ? '0' : '-1') : nothing}
                       aria-label=${isPrimary
-                        ? this.rectLabel(item, renderedPosition.get(index) ?? 0, renderedIndexes.length)
+                        ? this.rectLabel(item, renderedPosition.get(index)!, renderedIndexes.length)
                         : nothing}
                       style=${styleMap({
                         left: `calc(${rect.x}% + ${rect.width / 2}%)`,
@@ -488,7 +485,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
               <div part="highlight-actions">
                 ${renderedIndexes.map((index) => {
                   const item = this.items[index]!;
-                  const label = this.rectLabel(item, renderedPosition.get(index) ?? 0, renderedIndexes.length);
+                  const label = this.rectLabel(item, renderedPosition.get(index)!, renderedIndexes.length);
                   return html`
                     <button
                       part="highlight-action"

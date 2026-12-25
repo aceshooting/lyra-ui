@@ -954,7 +954,6 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private reportCopyOutcome(key: string, outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
-    if (!current()) return;
     this.copyFeedback.show(key, outcome.ok);
     reportCopyOutcome({
       announce: ok => {
@@ -1329,8 +1328,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private revealActiveMatch(): void {
-    const match = this.searchState.orderedMatches[this.activeSearchIndex];
-    if (!match) return;
+    const match = this.searchState.orderedMatches[this.activeSearchIndex]!;
     // Every `pathKey` is the `JSON.stringify` of a path array written by this class's search pass.
     const path = JSON.parse(match.pathKey) as unknown[];
     let next: Map<string, boolean> | null = null;

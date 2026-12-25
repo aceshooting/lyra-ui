@@ -1035,7 +1035,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
       (candidate) => candidate.key === this.resolvedCategory(categories)
     );
     if (!category || category.key === 'runs') return announcements;
-    const items = node[category.key] ?? [];
+    const items = node[category.key]!;
     const sourceCount =
       this.categorySourceCounts.get(node.nodeId)?.[category.key] ??
       items.length;
@@ -1115,7 +1115,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           node,
           category.key,
           category.label,
-          node.evidence ?? [],
+          node.evidence!,
           (items) => this.renderEvidence(node.nodeId, items)
         );
       case 'documents':
@@ -1123,7 +1123,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           node,
           category.key,
           category.label,
-          node.documents ?? [],
+          node.documents!,
           (documents) => this.renderDocuments(node.nodeId, documents)
         );
       case 'entities':
@@ -1131,7 +1131,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           node,
           category.key,
           category.label,
-          node.entities ?? [],
+          node.entities!,
           (entities) => this.renderEntities(node.nodeId, entities)
         );
       case 'runs':

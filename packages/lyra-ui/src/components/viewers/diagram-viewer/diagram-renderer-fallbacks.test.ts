@@ -5,6 +5,7 @@ import {
   DiagramSyntaxError,
   registerDiagramRenderer,
   resolveDiagramSvg,
+  sanitizeDiagramSvg,
   unregisterDiagramRenderer,
   type LyraDiagramRenderer,
   type LyraDiagramTheme,
@@ -74,5 +75,30 @@ describe('diagram renderer fallbacks', () => {
     let failure: unknown;
     try { await resolveDiagramSvg('%% nothing here', 'mermaid', context); } catch (error) { failure = error; }
     expect(failure instanceof DiagramSyntaxError).to.equal(true);
+  });
+});
+
+describe('diagram syntax edges', () => {
+  it('rejects a shaped node whose identifier is not a word', async () => {
+    let failure: unknown;
+    try { await resolveDiagramSvg('flowchart TD\nA --> b c[Text]', 'auto', context); } catch (error) { failure = error; }
+    expect(failure instanceof DiagramSyntaxError).to.equal(true);
+  });
+
+  it('rejects an edge label that has no text after its opener', async () => {
+    let failure: unknown;
+    try { await resolveDiagramSvg('flowchart TD\nA -- ', 'flowchart', context); } catch (error) { failure = error; }
+    expect(failure instanceof DiagramSyntaxError).to.equal(true);
+  });
+
+  it('reads sizes in plain or pixel numbers only and falls back to the view box', () => {
+    const passthrough = { sanitize: (markup: string) => markup } as unknown as Parameters<typeof sanitizeDiagramSvg>[0];
+    const measure = (attributes: string) => {
+      const { width, height } = sanitizeDiagramSvg(passthrough, `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><g></g></svg>`, document);
+      return [width, height];
+    };
+    expect(measure('width="40px" height="20"')).to.deep.equal([40, 20]);
+    expect(measure('width="50%" height="0" viewBox="0 0 30 15"')).to.deep.equal([30, 15]);
+    expect(measure('width="50%" height="2em"')).to.deep.equal([null, null]);
   });
 });

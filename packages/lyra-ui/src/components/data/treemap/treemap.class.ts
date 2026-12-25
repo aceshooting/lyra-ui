@@ -76,7 +76,6 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
   for (const rect of rects) (levels[rect.depth] ??= []).push(rect);
   const kept = new Set<string>();
   for (const level of levels) {
-    if (!level) continue;
     for (const rect of [...level].sort((a, b) => b.value - a.value)) {
       if (kept.size >= limit) break;
       if (rect.parentId === null || kept.has(rect.parentId)) kept.add(rect.id);
@@ -246,10 +245,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     if (key === 'ArrowUp') return tile.parentId === null ? index : view.byId.get(tile.parentId) ?? index;
     if (key === 'ArrowDown') return view.children.get(tile.id)?.[0] ?? index;
 
-    const siblings = view.children.get(tile.parentId);
-    if (!siblings) return index;
-    if (key === 'Home') return siblings[0] ?? index;
-    if (key === 'End') return siblings.at(-1) ?? index;
+    // Every tile is listed under its parent, so it has at least itself as a sibling.
+    const siblings = view.children.get(tile.parentId)!;
+    if (key === 'Home') return siblings[0]!;
+    if (key === 'End') return siblings.at(-1)!;
     const next = siblings.indexOf(index) + (key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0);
     return siblings[next] ?? index;
   }

@@ -18,6 +18,26 @@ describe('map hover readout', () => {
   beforeEach(stubMapEnvironment);
   afterEach(() => { fixtureCleanup(); restoreMapEnvironment(); });
 
+  for (const refused of ['MutationObserver', 'ResizeObserver'] as const) {
+    it(`shows and clears a reading in a realm that refuses ${refused}`, async () => {
+      const { map } = await mountMap();
+      const saved = Object.getOwnPropertyDescriptor(window, refused)!;
+      let updates = 0;
+      const readings = new MapHoverReadout<{ point: readonly [number, number] }>(map, () => { updates += 1; });
+      const container = map.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      Object.defineProperty(window, refused, { configurable: true, writable: true,
+        value: class { observe(): void { throw new Error('Observation refused'); } disconnect(): void {} } });
+      try {
+        readings.sample(container, () => 'reading', { point: [5, 5] }, () => true, true);
+        expect(readings.keyboardActive).to.equal(true);
+        expect(updates).to.equal(1);
+        window.dispatchEvent(new Event('blur'));
+        expect(readings.keyboardActive).to.equal(false);
+        expect(updates).to.equal(2);
+      } finally { Object.defineProperty(window, refused, saved); readings.clear(); }
+    });
+  }
+
   it('is opt-in and samples the latest wrapped coordinate even when no feature is hit', async () => {
     const { map, engine } = await mountMap();
     sample(engine, 20, 20);

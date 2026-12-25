@@ -109,3 +109,10 @@ describe('tool redaction boundaries', () => {
     expect(redact({ secret: 's', phantom }, 'args.secret')['phantom'] === phantom).to.equal(true);
   });
 });
+
+it('masks a value whose prototype cannot be read instead of publishing it', () => {
+  const hostile = new Proxy({ token: 'secret', note: 'plain' }, {
+    getPrototypeOf: () => { throw new Error('unreadable'); },
+  });
+  expect(redactField({ call: hostile }, 'args', ['args.call.token'], '***')).to.deep.equal({ call: '***' });
+});

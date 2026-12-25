@@ -35,4 +35,24 @@ describe('map canvas allocation controller', () => {
       controller.dispose();
     }
   });
+
+  it('falls back to the document size for a viewport target without a visual viewport', async () => {
+    const element = await fixture<HTMLElement>(html`<div style="position: fixed; inset: 0"><div class="base" style="block-size: 100%"></div></div>`);
+    const base = element.querySelector<HTMLElement>('.base')!;
+    const changes: Array<MapCanvasAllocation | undefined> = [];
+    const controller = new MapCanvasAllocationController({
+      element, base: () => base, target: () => 'viewport', changed: (allocation) => changes.push(allocation),
+    });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined });
+    try {
+      controller.refresh();
+      const { clientWidth, clientHeight } = document.documentElement;
+      const allocation = changes.at(-1)!;
+      expect(allocation.width).to.be.closeTo(clientWidth, 1);
+      expect(allocation.height).to.be.closeTo(clientHeight, 1);
+    } finally {
+      controller.dispose();
+      Reflect.deleteProperty(window, 'visualViewport');
+    }
+  });
 });

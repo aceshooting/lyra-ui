@@ -236,14 +236,8 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   }
 
   private edgeDetail() {
-    const viewport = this.viewport;
-    if (!viewport)
-      return {
-        scrollStart: false,
-        scrollEnd: false,
-        scrollLeft: 0,
-        scrollTop: 0,
-      };
+    // Measured only after a render, which always includes the viewport.
+    const viewport = this.viewport!;
     const horizontal = this.orientation !== 'vertical';
     const scrollLeft = viewport.scrollLeft;
     const rtl =
@@ -306,8 +300,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   }
 
   private scrollByDirection(direction: -1 | 1): void {
-    const viewport = this.viewport;
-    if (!viewport) return;
+    const viewport = this.viewport!;
     const horizontal = this.orientation !== 'vertical';
     const step = this.safeScrollStep;
     const amount =
@@ -330,8 +323,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   }
 
   private scrollToEdge(edge: 'start' | 'end'): void {
-    const viewport = this.viewport;
-    if (!viewport) return;
+    const viewport = this.viewport!;
     const horizontal = this.orientation !== 'vertical';
     const behavior = motionScrollBehavior(this, 'auto');
     if (horizontal) {

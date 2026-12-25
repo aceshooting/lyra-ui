@@ -1315,7 +1315,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     });
   }
 
-  #onVisibleRangeChanged = (event: CustomEvent<{ start: number; end?: number }>): void => {
+  #onVisibleRangeChanged = (event: CustomEvent<{ start: number; end: number }>): void => {
     event.stopPropagation();
     if (this.loadState.kind !== 'ready') return;
     if (!this.#hasVisibleViewport()) {
@@ -1328,7 +1328,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       return;
     }
     const next = this.#clampPage(event.detail.start + 1);
-    const end = this.#clampPage((event.detail.end ?? event.detail.start) + 1);
+    const end = this.#clampPage(event.detail.end + 1);
     this.renderer.setVisibleRange(next, end);
     if (this.#pendingRevealPage !== null) {
       this.#lastObservedVisibleStart = next;

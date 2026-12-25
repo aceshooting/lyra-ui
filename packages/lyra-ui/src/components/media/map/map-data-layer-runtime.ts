@@ -55,67 +55,63 @@ function mapTone(value: unknown) {
 }
 
 function projectMapDataLayer(value: unknown, kindDescriptor: OwnDataDescriptorResult): CanonicalMapDataLayer | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
-    const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
-    const toneDescriptor = getOwnDataDescriptor(value, 'tone');
-    const colorDescriptor = getOwnDataDescriptor(value, 'color');
-    const strokeColorDescriptor = getOwnDataDescriptor(value, 'strokeColor');
-    const lineDescriptor = getOwnDataDescriptor(value, 'line');
-    const heatmapDescriptor = getOwnDataDescriptor(value, 'heatmap');
-    const clusterDescriptor = getOwnDataDescriptor(value, 'cluster');
-    if (
-      sourceIdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      geojsonDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(sourceIdDescriptor) ||
-      isUnsafeDescriptor(geojsonDescriptor)
-    )
-      return undefined;
-
-    const sourceId = sourceIdDescriptor.value;
-    const geojson = geojsonDescriptor.value;
-    if (
-      typeof sourceId !== 'string' ||
-      sourceId.trim().length === 0 ||
-      !isSafeNonArrayObject(geojson)
-    )
-      return undefined;
-
-    const placement = projectMapRowPlacement(value);
-    if (!placement) return undefined;
-    const tone = mapTone(optionalDescriptorValue(toneDescriptor));
-    const colorValue = optionalDescriptorValue(colorDescriptor);
-    const strokeColorValue = optionalDescriptorValue(strokeColorDescriptor);
-    const kindValue = optionalDescriptorValue(kindDescriptor);
-    const heatmapValue = optionalDescriptorValue(heatmapDescriptor);
-    const clusterValue = optionalDescriptorValue(clusterDescriptor);
-    const kind = kindValue === 'heatmap' ? 'heatmap' : 'auto';
-    const labelDescriptor = getOwnDataDescriptor(value, 'label');
-    const labelValue = optionalDescriptorValue(labelDescriptor);
-    const label = labelValue === undefined ? undefined : projectMapLabelOptions(labelValue);
-    const cluster = kind === 'auto' ? normalizedClusterOptions(clusterValue) : undefined;
-    const invalidLabel = labelDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR || (labelValue !== undefined &&
-      (!label || kind === 'heatmap' || Boolean(cluster && label.placement === 'line') || Math.max(placement.minZoom, label.minZoom) > placement.maxZoom));
-    return Object.freeze({
-      sourceId: sourceId.trim(), ...projectMapInteractionOptions(value),
-      before: placement.before, minZoom: placement.minZoom, maxZoom: placement.maxZoom, placementRequested: placement.requested,
-      // GeoJSON is deliberately retained as one opaque identity. MapLibre owns its validation and
-      // may accept a runtime payload broader than this component's type declaration.
-      geojson: geojson as unknown as Feature | FeatureCollection,
-      geojsonProjection: projectAdmittedGeoJson(geojson),
-      tone,
-      color: typeof colorValue === 'string' ? colorValue : undefined,
-      strokeColor: typeof strokeColorValue === 'string' ? strokeColorValue : undefined,
-      line: kind === 'auto' ? projectLineOptions(optionalDescriptorValue(lineDescriptor)) : undefined,
-      point: kind === 'auto' ? projectPointOptions(optionalDescriptorValue(getOwnDataDescriptor(value, 'point'))) : undefined,
-      kind,
-      heatmap: kind === 'heatmap' ? projectHeatmapOptions(heatmapValue) : undefined,
-      cluster, label, invalidLabel,
-    });
-  } catch {
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
+  const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
+  const toneDescriptor = getOwnDataDescriptor(value, 'tone');
+  const colorDescriptor = getOwnDataDescriptor(value, 'color');
+  const strokeColorDescriptor = getOwnDataDescriptor(value, 'strokeColor');
+  const lineDescriptor = getOwnDataDescriptor(value, 'line');
+  const heatmapDescriptor = getOwnDataDescriptor(value, 'heatmap');
+  const clusterDescriptor = getOwnDataDescriptor(value, 'cluster');
+  if (
+    sourceIdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    geojsonDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    isUnsafeDescriptor(sourceIdDescriptor) ||
+    isUnsafeDescriptor(geojsonDescriptor)
+  )
     return undefined;
-  }
+
+  const sourceId = sourceIdDescriptor.value;
+  const geojson = geojsonDescriptor.value;
+  if (
+    typeof sourceId !== 'string' ||
+    sourceId.trim().length === 0 ||
+    !isSafeNonArrayObject(geojson)
+  )
+    return undefined;
+
+  const placement = projectMapRowPlacement(value);
+  if (!placement) return undefined;
+  const tone = mapTone(optionalDescriptorValue(toneDescriptor));
+  const colorValue = optionalDescriptorValue(colorDescriptor);
+  const strokeColorValue = optionalDescriptorValue(strokeColorDescriptor);
+  const kindValue = optionalDescriptorValue(kindDescriptor);
+  const heatmapValue = optionalDescriptorValue(heatmapDescriptor);
+  const clusterValue = optionalDescriptorValue(clusterDescriptor);
+  const kind = kindValue === 'heatmap' ? 'heatmap' : 'auto';
+  const labelDescriptor = getOwnDataDescriptor(value, 'label');
+  const labelValue = optionalDescriptorValue(labelDescriptor);
+  const label = labelValue === undefined ? undefined : projectMapLabelOptions(labelValue);
+  const cluster = kind === 'auto' ? normalizedClusterOptions(clusterValue) : undefined;
+  const invalidLabel = labelDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR || (labelValue !== undefined &&
+    (!label || kind === 'heatmap' || Boolean(cluster && label.placement === 'line') || Math.max(placement.minZoom, label.minZoom) > placement.maxZoom));
+  return Object.freeze({
+    sourceId: sourceId.trim(), ...projectMapInteractionOptions(value),
+    before: placement.before, minZoom: placement.minZoom, maxZoom: placement.maxZoom, placementRequested: placement.requested,
+    // GeoJSON is deliberately retained as one opaque identity. MapLibre owns its validation and
+    // may accept a runtime payload broader than this component's type declaration.
+    geojson: geojson as unknown as Feature | FeatureCollection,
+    geojsonProjection: projectAdmittedGeoJson(geojson),
+    tone,
+    color: typeof colorValue === 'string' ? colorValue : undefined,
+    strokeColor: typeof strokeColorValue === 'string' ? strokeColorValue : undefined,
+    line: kind === 'auto' ? projectLineOptions(optionalDescriptorValue(lineDescriptor)) : undefined,
+    point: kind === 'auto' ? projectPointOptions(optionalDescriptorValue(getOwnDataDescriptor(value, 'point'))) : undefined,
+    kind,
+    heatmap: kind === 'heatmap' ? projectHeatmapOptions(heatmapValue) : undefined,
+    cluster, label, invalidLabel,
+  });
 }
 
 /** Limits the number of stops and category pairs inspected for data layer paint. */
@@ -131,42 +127,38 @@ function normalizedSteps<T>(
   isOutput: (candidate: unknown) => candidate is T,
   clampThreshold: (threshold: number) => number = (threshold) => threshold,
 ): readonly (readonly [number, T])[] {
-  try {
-    const scanCount = boundedOwnArrayLength(value, MAX_MAP_STEP_STOPS);
-    if (scanCount === undefined) return Object.freeze([]);
-    const usable: [number, T][] = [];
-    for (let index = 0; index < scanCount; index += 1) {
-      const stopDescriptor = getOwnDataDescriptor(value as object, String(index));
-      if (
-        stopDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        isUnsafeDescriptor(stopDescriptor)
-      )
-        continue;
-      const stop = stopDescriptor.value;
-      const stopLength = boundedOwnArrayLength(stop, 2);
-      if (stopLength === undefined || stopLength < 2) continue;
-      const thresholdDescriptor = getOwnDataDescriptor(stop as object, '0');
-      const outputDescriptor = getOwnDataDescriptor(stop as object, '1');
-      if (
-        thresholdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        outputDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        isUnsafeDescriptor(thresholdDescriptor) ||
-        isUnsafeDescriptor(outputDescriptor) ||
-        typeof thresholdDescriptor.value !== 'number' ||
-        !Number.isFinite(thresholdDescriptor.value) ||
-        !isOutput(outputDescriptor.value)
-      )
-        continue;
-      usable.push([clampThreshold(thresholdDescriptor.value), outputDescriptor.value]);
-    }
-    usable.sort((a, b) => a[0] - b[0]);
-    const deduplicated = usable.filter(
-      (stop, index) => index === 0 || stop[0] > usable[index - 1]![0],
-    );
-    return Object.freeze(deduplicated.map((stop) => Object.freeze(stop) as readonly [number, T]));
-  } catch {
-    return Object.freeze([]);
+  const scanCount = boundedOwnArrayLength(value, MAX_MAP_STEP_STOPS);
+  if (scanCount === undefined) return Object.freeze([]);
+  const usable: [number, T][] = [];
+  for (let index = 0; index < scanCount; index += 1) {
+    const stopDescriptor = getOwnDataDescriptor(value as object, String(index));
+    if (
+      stopDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      isUnsafeDescriptor(stopDescriptor)
+    )
+      continue;
+    const stop = stopDescriptor.value;
+    const stopLength = boundedOwnArrayLength(stop, 2);
+    if (stopLength === undefined || stopLength < 2) continue;
+    const thresholdDescriptor = getOwnDataDescriptor(stop as object, '0');
+    const outputDescriptor = getOwnDataDescriptor(stop as object, '1');
+    if (
+      thresholdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      outputDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      isUnsafeDescriptor(thresholdDescriptor) ||
+      isUnsafeDescriptor(outputDescriptor) ||
+      typeof thresholdDescriptor.value !== 'number' ||
+      !Number.isFinite(thresholdDescriptor.value) ||
+      !isOutput(outputDescriptor.value)
+    )
+      continue;
+    usable.push([clampThreshold(thresholdDescriptor.value), outputDescriptor.value]);
   }
+  usable.sort((a, b) => a[0] - b[0]);
+  const deduplicated = usable.filter(
+    (stop, index) => index === 0 || stop[0] > usable[index - 1]![0],
+  );
+  return Object.freeze(deduplicated.map((stop) => Object.freeze(stop) as readonly [number, T]));
 }
 
 const isFiniteOutput = (candidate: unknown): candidate is number =>
@@ -195,79 +187,71 @@ const MAX_CLUSTER_COUNT_FONTS = 8;
  * particular field, is what enables clustering.
  */
 function normalizedClusterOptions(value: unknown): NormalizedClusterOptions | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const radiusDescriptor = getOwnDataDescriptor(value, 'radius');
-    const maxZoomDescriptor = getOwnDataDescriptor(value, 'maxZoom');
-    const radiusStepsDescriptor = getOwnDataDescriptor(value, 'radiusSteps');
-    const colorStepsDescriptor = getOwnDataDescriptor(value, 'colorSteps');
-    const strokeColorDescriptor = getOwnDataDescriptor(value, 'strokeColor');
-    const countFontDescriptor = getOwnDataDescriptor(value, 'countFont');
-    const countColorDescriptor = getOwnDataDescriptor(value, 'countColor');
-    const countHaloColorDescriptor = getOwnDataDescriptor(value, 'countHaloColor');
-    const countHaloWidthDescriptor = getOwnDataDescriptor(value, 'countHaloWidth');
-    const zoomOnClickDescriptor = getOwnDataDescriptor(value, 'zoomOnClick');
-    const radiusValue = optionalDescriptorValue(radiusDescriptor);
-    const maxZoomValue = optionalDescriptorValue(maxZoomDescriptor);
-    const radiusSteps = normalizedSteps(
-      optionalDescriptorValue(radiusStepsDescriptor),
-      isFiniteOutput,
-    );
-    const colorSteps = normalizedSteps(optionalDescriptorValue(colorStepsDescriptor), isColorOutput);
-    const fonts = normalizedClusterFonts(optionalDescriptorValue(countFontDescriptor));
-    const countHaloWidthValue = optionalDescriptorValue(countHaloWidthDescriptor);
-    return Object.freeze({
-      radius: finiteRange(
-        typeof radiusValue === 'number' ? radiusValue : Number.NaN,
-        DEFAULT_CLUSTER_RADIUS,
-        1,
-        1_000,
-      ),
-      maxZoom: finiteRange(
-        typeof maxZoomValue === 'number' ? maxZoomValue : Number.NaN,
-        DEFAULT_CLUSTER_MAX_ZOOM,
-        0,
-        24,
-      ),
-      radiusSteps: radiusSteps.length ? radiusSteps : DEFAULT_CLUSTER_RADIUS_STEPS,
-      colorSteps,
-      strokeColor: sanitizeCssColor(optionalDescriptorValue(strokeColorDescriptor)),
-      countFont: fonts.length ? fonts : undefined,
-      countColor: sanitizeCssColor(optionalDescriptorValue(countColorDescriptor)),
-      countHaloColor: sanitizeCssColor(optionalDescriptorValue(countHaloColorDescriptor)),
-      countHaloWidth: countHaloWidthValue === undefined ? 1 : finiteRange(
-        typeof countHaloWidthValue === 'number' ? countHaloWidthValue : Number.NaN,
-        1,
-        0,
-        3,
-      ),
-      zoomOnClick: optionalDescriptorValue(zoomOnClickDescriptor) === true,
-    });
-  } catch {
-    return undefined;
-  }
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const radiusDescriptor = getOwnDataDescriptor(value, 'radius');
+  const maxZoomDescriptor = getOwnDataDescriptor(value, 'maxZoom');
+  const radiusStepsDescriptor = getOwnDataDescriptor(value, 'radiusSteps');
+  const colorStepsDescriptor = getOwnDataDescriptor(value, 'colorSteps');
+  const strokeColorDescriptor = getOwnDataDescriptor(value, 'strokeColor');
+  const countFontDescriptor = getOwnDataDescriptor(value, 'countFont');
+  const countColorDescriptor = getOwnDataDescriptor(value, 'countColor');
+  const countHaloColorDescriptor = getOwnDataDescriptor(value, 'countHaloColor');
+  const countHaloWidthDescriptor = getOwnDataDescriptor(value, 'countHaloWidth');
+  const zoomOnClickDescriptor = getOwnDataDescriptor(value, 'zoomOnClick');
+  const radiusValue = optionalDescriptorValue(radiusDescriptor);
+  const maxZoomValue = optionalDescriptorValue(maxZoomDescriptor);
+  const radiusSteps = normalizedSteps(
+    optionalDescriptorValue(radiusStepsDescriptor),
+    isFiniteOutput,
+  );
+  const colorSteps = normalizedSteps(optionalDescriptorValue(colorStepsDescriptor), isColorOutput);
+  const fonts = normalizedClusterFonts(optionalDescriptorValue(countFontDescriptor));
+  const countHaloWidthValue = optionalDescriptorValue(countHaloWidthDescriptor);
+  return Object.freeze({
+    radius: finiteRange(
+      typeof radiusValue === 'number' ? radiusValue : Number.NaN,
+      DEFAULT_CLUSTER_RADIUS,
+      1,
+      1_000,
+    ),
+    maxZoom: finiteRange(
+      typeof maxZoomValue === 'number' ? maxZoomValue : Number.NaN,
+      DEFAULT_CLUSTER_MAX_ZOOM,
+      0,
+      24,
+    ),
+    radiusSteps: radiusSteps.length ? radiusSteps : DEFAULT_CLUSTER_RADIUS_STEPS,
+    colorSteps,
+    strokeColor: sanitizeCssColor(optionalDescriptorValue(strokeColorDescriptor)),
+    countFont: fonts.length ? fonts : undefined,
+    countColor: sanitizeCssColor(optionalDescriptorValue(countColorDescriptor)),
+    countHaloColor: sanitizeCssColor(optionalDescriptorValue(countHaloColorDescriptor)),
+    countHaloWidth: countHaloWidthValue === undefined ? 1 : finiteRange(
+      typeof countHaloWidthValue === 'number' ? countHaloWidthValue : Number.NaN,
+      1,
+      0,
+      3,
+    ),
+    zoomOnClick: optionalDescriptorValue(zoomOnClickDescriptor) === true,
+  });
 }
 
 function normalizedClusterFonts(value: unknown): readonly string[] {
-  try {
-    const length = boundedOwnArrayLength(value, MAX_CLUSTER_COUNT_FONTS);
-    if (length === undefined) return Object.freeze([]);
-    const fonts: string[] = [];
-    for (let index = 0; index < length; index += 1) {
-      const descriptor = getOwnDataDescriptor(value as object, String(index));
-      if (
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        isUnsafeDescriptor(descriptor) ||
-        typeof descriptor.value !== 'string' ||
-        descriptor.value.trim().length === 0
-      )
-        continue;
-      fonts.push(descriptor.value);
-    }
-    return Object.freeze(fonts);
-  } catch {
-    return Object.freeze([]);
+  const length = boundedOwnArrayLength(value, MAX_CLUSTER_COUNT_FONTS);
+  if (length === undefined) return Object.freeze([]);
+  const fonts: string[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = getOwnDataDescriptor(value as object, String(index));
+    if (
+      descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      isUnsafeDescriptor(descriptor) ||
+      typeof descriptor.value !== 'string' ||
+      descriptor.value.trim().length === 0
+    )
+      continue;
+    fonts.push(descriptor.value);
   }
+  return Object.freeze(fonts);
 }
 
 export { MapPointImages } from './map-point-images.js';
@@ -369,56 +353,48 @@ function projectLineDash(raw: unknown, field: string | undefined): readonly unkn
 }
 
 function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const rawField = optionalDescriptorValue(getOwnDataDescriptor(value, 'field'));
-    const field = typeof rawField === 'string' && rawField.trim() ? rawField.trim() : undefined;
-    const width = optionalDescriptorValue(getOwnDataDescriptor(value, 'width'));
-    const widthStops = normalizedSteps(optionalDescriptorValue(getOwnDataDescriptor(value, 'widthStops')),
-      isFiniteOutput, zoom => finiteRange(zoom, 0, 0, 24));
-    const opacity = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacity'));
-    const rawOpacityField = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacityField'));
-    const opacityField = (typeof rawOpacityField === 'string' ? rawOpacityField.trim() : '') || field;
-    return Object.freeze({
-      field,
-      colors: projectCategoryEntries(optionalDescriptorValue(getOwnDataDescriptor(value, 'colors')), categoryColor),
-      dash: projectLineDash(optionalDescriptorValue(getOwnDataDescriptor(value, 'dash')), field),
-      stops: Object.freeze(normalizeMapLegendGradient(
-        optionalDescriptorValue(getOwnDataDescriptor(value, 'stops')),
-      ).filter((stop, index, stops) => index === 0 || stop[0] > stops[index - 1]![0])
-        .map((stop) => Object.freeze(stop))),
-      width: widthStops.length ? widthStops : isFiniteOutput(width) ? width : undefined,
-      opacity: typeof opacity === 'number' ? finiteRange(opacity, 1, 0, 1) : 1,
-      opacityField,
-      categoryOpacities: projectCategoryEntries(opacityField ? optionalDescriptorValue(getOwnDataDescriptor(value, 'opacities')) : undefined,
-        raw => isFiniteOutput(raw) ? finiteRange(raw, 1, 0, 1) : undefined),
-    });
-  } catch {
-    return undefined;
-  }
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const rawField = optionalDescriptorValue(getOwnDataDescriptor(value, 'field'));
+  const field = typeof rawField === 'string' && rawField.trim() ? rawField.trim() : undefined;
+  const width = optionalDescriptorValue(getOwnDataDescriptor(value, 'width'));
+  const widthStops = normalizedSteps(optionalDescriptorValue(getOwnDataDescriptor(value, 'widthStops')),
+    isFiniteOutput, zoom => finiteRange(zoom, 0, 0, 24));
+  const opacity = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacity'));
+  const rawOpacityField = optionalDescriptorValue(getOwnDataDescriptor(value, 'opacityField'));
+  const opacityField = (typeof rawOpacityField === 'string' ? rawOpacityField.trim() : '') || field;
+  return Object.freeze({
+    field,
+    colors: projectCategoryEntries(optionalDescriptorValue(getOwnDataDescriptor(value, 'colors')), categoryColor),
+    dash: projectLineDash(optionalDescriptorValue(getOwnDataDescriptor(value, 'dash')), field),
+    stops: Object.freeze(normalizeMapLegendGradient(
+      optionalDescriptorValue(getOwnDataDescriptor(value, 'stops')),
+    ).filter((stop, index, stops) => index === 0 || stop[0] > stops[index - 1]![0])
+      .map((stop) => Object.freeze(stop))),
+    width: widthStops.length ? widthStops : isFiniteOutput(width) ? width : undefined,
+    opacity: typeof opacity === 'number' ? finiteRange(opacity, 1, 0, 1) : 1,
+    opacityField,
+    categoryOpacities: projectCategoryEntries(opacityField ? optionalDescriptorValue(getOwnDataDescriptor(value, 'opacities')) : undefined,
+      raw => isFiniteOutput(raw) ? finiteRange(raw, 1, 0, 1) : undefined),
+  });
 }
 
 function projectedHeatmapRange(value: unknown): readonly [number, number] | undefined {
-  try {
-    const length = boundedOwnArrayLength(value, 2);
-    if (length === undefined || length < 2) return undefined;
-    const minDescriptor = getOwnDataDescriptor(value as object, '0');
-    const maxDescriptor = getOwnDataDescriptor(value as object, '1');
-    if (
-      minDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      maxDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(minDescriptor) ||
-      isUnsafeDescriptor(maxDescriptor) ||
-      typeof minDescriptor.value !== 'number' ||
-      typeof maxDescriptor.value !== 'number' ||
-      !Number.isFinite(minDescriptor.value) ||
-      !Number.isFinite(maxDescriptor.value)
-    )
-      return undefined;
-    return Object.freeze([minDescriptor.value, maxDescriptor.value] as const);
-  } catch {
+  const length = boundedOwnArrayLength(value, 2);
+  if (length === undefined || length < 2) return undefined;
+  const minDescriptor = getOwnDataDescriptor(value as object, '0');
+  const maxDescriptor = getOwnDataDescriptor(value as object, '1');
+  if (
+    minDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    maxDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    isUnsafeDescriptor(minDescriptor) ||
+    isUnsafeDescriptor(maxDescriptor) ||
+    typeof minDescriptor.value !== 'number' ||
+    typeof maxDescriptor.value !== 'number' ||
+    !Number.isFinite(minDescriptor.value) ||
+    !Number.isFinite(maxDescriptor.value)
+  )
     return undefined;
-  }
+  return Object.freeze([minDescriptor.value, maxDescriptor.value] as const);
 }
 
 function projectZoomPaintValue(
@@ -434,37 +410,33 @@ function projectZoomPaintValue(
 }
 
 function projectHeatmapOptions(value: unknown): CanonicalHeatmapOptions | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const weightFieldDescriptor = getOwnDataDescriptor(value, 'weightField');
-    const weightRangeDescriptor = getOwnDataDescriptor(value, 'weightRange');
-    const stopsDescriptor = getOwnDataDescriptor(value, 'stops');
-    const radiusDescriptor = getOwnDataDescriptor(value, 'radius');
-    const intensityDescriptor = getOwnDataDescriptor(value, 'intensity');
-    const opacityDescriptor = getOwnDataDescriptor(value, 'opacity');
-    const weightFieldValue = optionalDescriptorValue(weightFieldDescriptor);
-    const opacityValue = optionalDescriptorValue(opacityDescriptor);
-    return Object.freeze({
-      weightField:
-        typeof weightFieldValue === 'string' && weightFieldValue.trim().length > 0
-          ? weightFieldValue.trim()
-          : undefined,
-      weightRange: projectedHeatmapRange(optionalDescriptorValue(weightRangeDescriptor)),
-      stops: normalizedSteps(
-        optionalDescriptorValue(stopsDescriptor),
-        isColorOutput,
-        (density) => finiteRange(density, 0, 0, 1),
-      ),
-      radius: projectZoomPaintValue(optionalDescriptorValue(radiusDescriptor)),
-      intensity: projectZoomPaintValue(optionalDescriptorValue(intensityDescriptor)),
-      opacity:
-        typeof opacityValue === 'number' && Number.isFinite(opacityValue)
-          ? opacityValue
-          : undefined,
-    });
-  } catch {
-    return undefined;
-  }
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const weightFieldDescriptor = getOwnDataDescriptor(value, 'weightField');
+  const weightRangeDescriptor = getOwnDataDescriptor(value, 'weightRange');
+  const stopsDescriptor = getOwnDataDescriptor(value, 'stops');
+  const radiusDescriptor = getOwnDataDescriptor(value, 'radius');
+  const intensityDescriptor = getOwnDataDescriptor(value, 'intensity');
+  const opacityDescriptor = getOwnDataDescriptor(value, 'opacity');
+  const weightFieldValue = optionalDescriptorValue(weightFieldDescriptor);
+  const opacityValue = optionalDescriptorValue(opacityDescriptor);
+  return Object.freeze({
+    weightField:
+      typeof weightFieldValue === 'string' && weightFieldValue.trim().length > 0
+        ? weightFieldValue.trim()
+        : undefined,
+    weightRange: projectedHeatmapRange(optionalDescriptorValue(weightRangeDescriptor)),
+    stops: normalizedSteps(
+      optionalDescriptorValue(stopsDescriptor),
+      isColorOutput,
+      (density) => finiteRange(density, 0, 0, 1),
+    ),
+    radius: projectZoomPaintValue(optionalDescriptorValue(radiusDescriptor)),
+    intensity: projectZoomPaintValue(optionalDescriptorValue(intensityDescriptor)),
+    opacity:
+      typeof opacityValue === 'number' && Number.isFinite(opacityValue)
+        ? opacityValue
+        : undefined,
+  });
 }
 
 /** `logarithmic` and `step` are kept; anything else interpolates linearly. */
@@ -473,53 +445,49 @@ function choroplethInterpolation(value: unknown) {
 }
 
 export function projectMapChoropleth(value: unknown): CanonicalMapChoropleth | undefined {
-  try {
-    if (!isSafeNonArrayObject(value)) return undefined;
-    const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
-    const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
-    const fieldDescriptor = getOwnDataDescriptor(value, 'field');
-    const stopsDescriptor = getOwnDataDescriptor(value, 'stops');
-    const interpolationDescriptor = getOwnDataDescriptor(value, 'interpolation');
-    const stepBaseColorDescriptor = getOwnDataDescriptor(value, 'stepBaseColor');
-    if (
-      sourceIdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      geojsonDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      fieldDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      isUnsafeDescriptor(sourceIdDescriptor) ||
-      isUnsafeDescriptor(geojsonDescriptor) ||
-      isUnsafeDescriptor(fieldDescriptor)
-    )
-      return undefined;
-    const sourceId = sourceIdDescriptor.value;
-    const geojson = geojsonDescriptor.value;
-    const field = fieldDescriptor.value;
-    if (
-      typeof sourceId !== 'string' ||
-      sourceId.trim().length === 0 ||
-      !isSafeNonArrayObject(geojson) ||
-      typeof field !== 'string' ||
-      field.trim().length === 0
-    )
-      return undefined;
-    const interpolationValue = optionalDescriptorValue(interpolationDescriptor);
-    const stepBaseColorValue = optionalDescriptorValue(stepBaseColorDescriptor);
-    const interpolation = choroplethInterpolation(interpolationValue);
-    return Object.freeze({
-      sourceId: sourceId.trim(), ...projectMapInteractionOptions(value),
-      geojson: geojson as unknown as FeatureCollection,
-      geojsonProjection: projectAdmittedGeoJson(geojson),
-      field: field.trim(),
-      stops: normalizedSteps(optionalDescriptorValue(stopsDescriptor), isColorOutput),
-      interpolation,
-      stepBaseColor:
-        typeof stepBaseColorValue === 'string' && stepBaseColorValue.trim().length > 0
-          ? stepBaseColorValue
-          : undefined,
-      noData: projectChoroplethNoData(optionalDescriptorValue(getOwnDataDescriptor(value, 'noData'))),
-    });
-  } catch {
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const sourceIdDescriptor = getOwnDataDescriptor(value, 'sourceId');
+  const geojsonDescriptor = getOwnDataDescriptor(value, 'geojson');
+  const fieldDescriptor = getOwnDataDescriptor(value, 'field');
+  const stopsDescriptor = getOwnDataDescriptor(value, 'stops');
+  const interpolationDescriptor = getOwnDataDescriptor(value, 'interpolation');
+  const stepBaseColorDescriptor = getOwnDataDescriptor(value, 'stepBaseColor');
+  if (
+    sourceIdDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    geojsonDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    fieldDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    isUnsafeDescriptor(sourceIdDescriptor) ||
+    isUnsafeDescriptor(geojsonDescriptor) ||
+    isUnsafeDescriptor(fieldDescriptor)
+  )
     return undefined;
-  }
+  const sourceId = sourceIdDescriptor.value;
+  const geojson = geojsonDescriptor.value;
+  const field = fieldDescriptor.value;
+  if (
+    typeof sourceId !== 'string' ||
+    sourceId.trim().length === 0 ||
+    !isSafeNonArrayObject(geojson) ||
+    typeof field !== 'string' ||
+    field.trim().length === 0
+  )
+    return undefined;
+  const interpolationValue = optionalDescriptorValue(interpolationDescriptor);
+  const stepBaseColorValue = optionalDescriptorValue(stepBaseColorDescriptor);
+  const interpolation = choroplethInterpolation(interpolationValue);
+  return Object.freeze({
+    sourceId: sourceId.trim(), ...projectMapInteractionOptions(value),
+    geojson: geojson as unknown as FeatureCollection,
+    geojsonProjection: projectAdmittedGeoJson(geojson),
+    field: field.trim(),
+    stops: normalizedSteps(optionalDescriptorValue(stopsDescriptor), isColorOutput),
+    interpolation,
+    stepBaseColor:
+      typeof stepBaseColorValue === 'string' && stepBaseColorValue.trim().length > 0
+        ? stepBaseColorValue
+        : undefined,
+    noData: projectChoroplethNoData(optionalDescriptorValue(getOwnDataDescriptor(value, 'noData'))),
+  });
 }
 
 /** The owner window's own origin as the location that vouches for a same-origin custom-scheme

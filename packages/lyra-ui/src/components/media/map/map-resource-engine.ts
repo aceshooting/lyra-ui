@@ -151,7 +151,6 @@ function queryInteractionHit(
   readonly raw?: Feature;
 } {
   const rules = pointer.interactions;
-  if (rules.length === 0) return { status: 'none' };
   const lookup = getInteractionLookup(session, pointer);
   let features: unknown;
   let zoom = Number.NaN;

@@ -624,8 +624,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const old = this._disabled;
     this._disabled = Boolean(next);
     this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
+    this._fieldsetDisabled = this.validityController.fieldsetDisabled(this._fieldsetDisabled);
     // Disabling bars constraint validation, so the published validity and `:state()` hooks change
     // even though the value did not.
     this.applyValidity();
@@ -754,9 +753,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (!this.renderRoot) return;
     const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]');
     for (const fieldEl of fields) {
-      const key = fieldEl.dataset['key'];
-      if (key === undefined) continue;
-      const segments = this.pathSegmentsByKey.get(key) ?? [key];
+      // Every rendered field carries its key and registered its segments in the same render.
+      const key = fieldEl.dataset['key']!;
+      const segments = this.pathSegmentsByKey.get(key)!;
       const prop = readPropertyAtSegments(this._resolvedSchema, segments);
       if (!prop) continue;
       const effective = readValueAtSegments(this._effectiveValue, segments).value;
@@ -891,7 +890,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * becoming (or ceasing to be) barred changes the answer without changing the submitted value.
    */
   private applyValidity(): void {
-    if (!this.validityController) return;
     if (this.barredFromValidation || Object.keys(this._validityFlags).length === 0) {
       this.validityController.setValidity({});
     } else {

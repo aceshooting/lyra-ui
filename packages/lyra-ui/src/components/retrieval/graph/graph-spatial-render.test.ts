@@ -53,7 +53,7 @@ describe('3D graph canvas rendering', () => {
   it('uses the computed font family for built-in 3D labels when the graph font token is unset', async () => {
     const el = await fixture<LyraGraph>(html`
       <lr-graph view="3d" node-labels="always"
-        style="inline-size:320px;block-size:240px;--lr-font:initial;font-family:monospace"
+        style="inline-size:640px;block-size:480px;--lr-font:initial;font-family:monospace"
         .nodes=${[{ id: 'a', label: 'Alpha', position: { x: 0, y: 0, z: 0 } }]}
       ></lr-graph>
     `);
@@ -67,7 +67,7 @@ describe('3D graph canvas rendering', () => {
     };
     try {
       el.requestUpdate();
-      await waitUntil(() => fonts.at(-1)?.endsWith(' monospace') === true, 'the label uses the host font family', { timeout: 5_000 });
+      await waitUntil(() => fonts.at(-1)?.endsWith(' monospace') === true, 'the label uses the host font family');
       expect(getComputedStyle(el).getPropertyValue('--lr-font').trim()).to.equal('');
 
     } finally {

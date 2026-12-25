@@ -550,7 +550,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     const renderedCells = this.renderRoot.querySelectorAll<HTMLElement>('[part="cell"]');
     for (const cellEl of renderedCells) {
       if (!composedContains(cellEl, active)) continue;
-      const cellId = cellEl.dataset['cellId'] ?? '';
+      const cellId = cellEl.dataset['cellId']!;
       if (!nextIds.has(cellId) || shadowFocusTarget(this) === cellEl) {
         return captureComposedFocusRepair(cellEl, () => this);
       }
@@ -1006,13 +1006,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   }
 
   /** Column/row pixel pitch, measured once per gesture (not re-measured on every pointermove). */
-  private measurePitch(): { colPitch: number; rowPitch: number } | null {
-    const baseEl = this.renderRoot.querySelector(
-      '[part="base"]'
-    ) as HTMLElement | null;
-    if (!baseEl) return null;
-    const ownerWindow = baseEl.ownerDocument.defaultView;
-    if (!ownerWindow) return null;
+  private measurePitch(ownerWindow: Window): { colPitch: number; rowPitch: number } {
+    const baseEl = this.renderRoot.querySelector<HTMLElement>('[part="base"]')!;
     const rect = baseEl.getBoundingClientRect();
     const scale = layoutScale(baseEl);
     const computed = ownerWindow.getComputedStyle(baseEl);
@@ -1133,8 +1128,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (this.hasInteractiveTarget(e, wrapper)) return;
     const ownerWindow = wrapper.ownerDocument.defaultView;
     if (!ownerWindow) return;
-    const pitch = this.measurePitch();
-    if (!pitch) return;
+    const pitch = this.measurePitch(ownerWindow);
     const layout = this.effectiveLayout;
     handledPointerDowns.add(e);
     this.cellDrag = {
@@ -1274,8 +1268,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (!wrapper) return;
     const ownerWindow = wrapper.ownerDocument.defaultView;
     if (!ownerWindow) return;
-    const pitch = this.measurePitch();
-    if (!pitch) return;
+    const pitch = this.measurePitch(ownerWindow);
     const layout = this.effectiveLayout;
     handledPointerDowns.add(e);
     const captureTarget = e.currentTarget as HTMLElement;

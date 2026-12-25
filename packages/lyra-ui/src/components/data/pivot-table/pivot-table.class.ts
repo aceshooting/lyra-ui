@@ -1196,7 +1196,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       rows: Object.freeze(rows),
       columns: Object.freeze(columns),
       measures: Object.freeze(measures),
-      field: chip.field ?? chip.measure?.id ?? '',
+      field: chip.field ?? chip.measure!.id,
     }), chip, moved);
   }
 

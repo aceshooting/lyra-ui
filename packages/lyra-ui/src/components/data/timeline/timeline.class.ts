@@ -739,9 +739,9 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]');
     if (!base) return;
     if (this._effectiveOrientation !== 'horizontal') {
-      if (base.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)) base.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
-      if (base.hasAttribute(SCROLL_START_ATTRIBUTE)) base.removeAttribute(SCROLL_START_ATTRIBUTE);
-      if (base.hasAttribute(SCROLL_END_ATTRIBUTE)) base.removeAttribute(SCROLL_END_ATTRIBUTE);
+      base.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
+      base.removeAttribute(SCROLL_START_ATTRIBUTE);
+      base.removeAttribute(SCROLL_END_ATTRIBUTE);
     }
     const reachableOnlyByScrolling =
       this._effectiveOrientation === 'horizontal' &&
@@ -1203,7 +1203,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       );
       if (!marker) continue;
       if (sampleBuckets && !this.hasAuthorInlineStyle(item) && !item.hasAttribute('class')) {
-        const textLength = marker.textContent?.length ?? 0;
+        const textLength = marker.textContent!.length;
         if (sampleBuckets.has(textLength)) continue;
         sampleBuckets.add(textLength);
       }

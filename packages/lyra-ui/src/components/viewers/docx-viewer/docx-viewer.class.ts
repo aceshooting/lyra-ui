@@ -738,9 +738,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private activateHighlightAction(highlight: LyraHighlight): void {
     const resolved = this.resolvedHighlightRanges.find((entry) => entry.highlight === highlight);
     if (!resolved) return;
-    const elementNode = this.ownerDocument.defaultView?.Node.ELEMENT_NODE ?? 1;
     const target =
-      resolved.range.commonAncestorContainer.nodeType === elementNode
+      resolved.range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
         ? resolved.range.commonAncestorContainer as Element
         : resolved.range.commonAncestorContainer.parentElement;
     if (target) revealInOwnScroller(target, 'nearest', motionScrollBehavior(this, 'auto'));
@@ -962,8 +961,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     };
     const window: Array<{ index: number; match: TextQuoteMatch }> = [];
     for (let i = end - 1; i >= start; i--) {
-      const match = this.searchState.matches.at(i);
-      if (!match) continue;
+      const match = this.searchState.matches.at(i)!;
       window.push({ index: i, match });
     }
     const resolvedRanges = rangesFromTextQuoteMatches(scope, window.map(({ match }) => match));

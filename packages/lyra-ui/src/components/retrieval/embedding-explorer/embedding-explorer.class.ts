@@ -868,8 +868,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   }
 
   private columnError(): string {
-    if (!this.columnIssue) return '';
-    const message = typedColumnIssueMessage(this.columnIssue, 'pointColumns', value => getNumberFormat(this.effectiveLocale).format(value));
+    const message = typedColumnIssueMessage(this.columnIssue!, 'pointColumns', value => getNumberFormat(this.effectiveLocale).format(value));
     return this.localize(message.key === 'largeDataLimit' ? 'largeDataLimit' : 'largeDataInvalid', undefined, message.values);
   }
 

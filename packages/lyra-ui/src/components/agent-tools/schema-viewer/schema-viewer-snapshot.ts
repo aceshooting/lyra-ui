@@ -56,9 +56,7 @@ function schemaStructure(depth: number): SnapshotStructure {
         child: (index, entry) => isArrayIndex(index) ? child(entry) : { depth: depth + 1 },
       };
       if (SINGLE_SCHEMA_BRANCH_KEYS.has(key)) {
-        let isObj = false;
-        try { isObj = value !== null && typeof value === 'object' && !array; } catch { /* Reject revoked proxies. */ }
-        return isObj ? schemaStructure(depth + 1) : { depth: depth + 1 };
+        return value !== null && typeof value === 'object' && !array ? schemaStructure(depth + 1) : { depth: depth + 1 };
       }
       return { depth: depth + 1 };
     },

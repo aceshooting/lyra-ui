@@ -23,7 +23,7 @@ native form events. Submit/reset buttons have no value-edit quartet. Focus/blur 
 The veto rule applies to Lyra-only request actions. Shared overlay `show`, `hide`, `after-show` and
 `after-hide` lifecycle events, and native or upstream-pinned events, retain their own contracts.
 Table resize notifications are always non-cancelable. `lr-tour-end` is a permanent,
-non-cancelable after-close notification carrying `{ reason }`; `lr-tour-request` is the veto point.
+non-cancelable after-close notification carrying `{ reason }`; `lr-tour-end-request` is the veto point.
 Neither notification has a deprecation notice while the contract survives.
 
 Every one of those names is also typed — per component through its own event map, and globally

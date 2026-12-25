@@ -453,24 +453,24 @@ export class LiteChartLabelFit {
     }
 
     for (const item of overflowing) {
-      if (!item.text) continue;
+      const text = item.text!;
       const last = item.source.charCodeAt(item.lower - 1);
       if (last >= 0xd800 && last <= 0xdbff) item.lower--;
       const prefix = bandLabels
         ? categoryBandLabelPrefix(item.source, item.lower, this.view.locale())
         : item.source.slice(0, item.lower);
       const nextDisplay = item.source.length ? `${prefix}…` : '';
-      if (item.text.data !== nextDisplay) item.text.data = nextDisplay;
+      if (text.data !== nextDisplay) text.data = nextDisplay;
     }
 
     const finalWidths = overflowing.map(item => item.tick.getComputedTextLength());
     overflowing.forEach((item, index) => {
-      if (!item.text) return;
+      const text = item.text!;
       const measured = finalWidths[index]!;
-      if (useCache && !bandLabels && item.text.data === '…') this.#ellipsisWidth = measured;
+      if (useCache && !bandLabels && text.data === '…') this.#ellipsisWidth = measured;
       const tooNarrow = measured > item.bounded;
-      const display = item.text.data;
-      this.#applyFittedTick(item.tick, item.text, item.source, display, tooNarrow, bandLabels);
+      const display = text.data;
+      this.#applyFittedTick(item.tick, text, item.source, display, tooNarrow, bandLabels);
       const finalWidth = tooNarrow && !bandLabels ? 0 : measured;
       widths[item.resultIndex] = finalWidth;
       if (useCache) {

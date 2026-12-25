@@ -902,7 +902,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const config = this.buildConfig();
     if (this.chart) {
       this.chart.data = config.data;
-      this.chart.options = config.options ?? {};
+      this.chart.options = config.options;
       this.applyDatasetVisibility();
       this.chart.update('none');
       this.canvasTokens.rememberTheme();

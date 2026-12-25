@@ -1301,14 +1301,14 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    * working -- only tabbing past the last of them now closes the menu.
    */
   private tabWouldLeavePopup(e: KeyboardEvent): boolean {
-    const header = this.popupPart('header');
-    const footer = this.popupPart('footer');
-    const listEl = this.popupPart('list');
+    // This handler sits on the surface that renders all three regions.
+    const header = this.popupPart('header')!;
+    const footer = this.popupPart('footer')!;
     const backwards = e.shiftKey;
     const active = safeDeepActiveElement(this.ownerDocument) as HTMLElement | null;
-    const headerStops = header ? collectFocusableElements(header) : [];
-    const footerStops = footer ? collectFocusableElements(footer) : [];
-    const listStops = listEl ? collectFocusableElements(listEl) : [];
+    const headerStops = collectFocusableElements(header);
+    const footerStops = collectFocusableElements(footer);
+    const listStops = collectFocusableElements(this.popupPart('list')!);
     const hasNeighbor = (stops: HTMLElement[]): boolean => {
       const index = active ? stops.indexOf(active) : -1;
       if (index === -1) return false;
@@ -1316,13 +1316,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     };
 
     const path = e.composedPath();
-    if (footer && path.includes(footer)) {
+    if (path.includes(footer)) {
       if (hasNeighbor(footerStops)) return false;
       return backwards
         ? listStops.length === 0 && headerStops.length === 0
         : true;
     }
-    if (header && path.includes(header)) {
+    if (path.includes(header)) {
       if (hasNeighbor(headerStops)) return false;
       return backwards
         ? true

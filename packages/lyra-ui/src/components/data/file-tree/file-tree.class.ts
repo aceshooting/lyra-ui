@@ -602,9 +602,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     }
   }
   private async applyControlledSelection(key: string, selected: boolean): Promise<void> {
-    const runtime = this.sourceRuntime.runtime;
-    const control = this.hierarchy;
-    if (!runtime || !control) return;
+    const runtime = this.sourceRuntime.runtime!;
+    const control = this.hierarchy!;
     try { runtime.controller.hierarchyKey(key); } catch { return; }
     const epoch = control.epoch;
     const source = this.treeSource;

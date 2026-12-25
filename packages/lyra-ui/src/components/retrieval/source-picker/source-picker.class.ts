@@ -342,10 +342,6 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         limited = true;
         continue;
       }
-      if (nodes.length >= MAX_SOURCE_NODES || frame.depth > MAX_SOURCE_DEPTH) {
-        limited = true;
-        continue;
-      }
       seenObjects.add(source);
       seenIds.add(source.id);
       const declaredGroup = isRuntimeArray(source.children);
@@ -683,8 +679,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private focusRowByIndex(index: number, rows: SourceRow[]): void {
-    const targetId = rows[index]?.entry.id;
-    if (!targetId) return;
+    const targetId = rows[index]!.entry.id;
     this.activeId = targetId;
     const generation = ++this.keyboardFocusGeneration;
     const retainsFocus = captureFocusContinuity(this);

@@ -158,7 +158,6 @@ export class AppRailResizerController {
   };
 
   private onPointerMove(e: PointerEvent): void {
-    if (e.pointerId !== this.resizePointerId) return;
     if (!this.host.resizable || this.host.mode !== 'full' || isRtl(this.host) !== this.resizeRtl) {
       this.endGesture();
       return;
@@ -174,7 +173,6 @@ export class AppRailResizerController {
   }
 
   private onPointerUp(e: PointerEvent): void {
-    if (e.pointerId !== this.resizePointerId) return;
     this.endGesture(e.type === 'pointerup');
   }
 

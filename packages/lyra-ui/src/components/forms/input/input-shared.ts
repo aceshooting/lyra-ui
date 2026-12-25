@@ -1081,7 +1081,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       () => this.renderMessageLocale, 'valueInvalid', undefined, undefined, undefined, LyraInputShared.defaultStrings
     );
     if (registered.trim()) return registered;
-    return typeof LYRA_DEFAULT_valueInvalid === 'string' ? LYRA_DEFAULT_valueInvalid : LYRA_DEFAULT_valueInvalid.other;
+    return LYRA_DEFAULT_valueInvalid as string;
   }
 
   /** Resolve again on locale changes, using the same flag snapshot as ElementInternals. */

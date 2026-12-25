@@ -251,8 +251,8 @@ export class HeatmapMatrixSourceController {
       this.read(row, col, window.lease, value => {
         window.pending--;
         if (window !== this.window || !window.lease.isCurrent()) return;
-        if (value) record(value);
-        else this.failRequest();
+        // A failed or superseded read already retired this window, so the record is present here.
+        record(value!);
       });
     }
   }

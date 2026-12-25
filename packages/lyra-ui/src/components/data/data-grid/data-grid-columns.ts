@@ -531,11 +531,10 @@ export class DataGridColumns<Row> {
   isHeaderControlEvent(event: Event): boolean {
     const header = event.currentTarget;
     if (containsNestedInteractive(event, header)) return true;
-    for (const target of event.composedPath()) {
-      if (target === header) return false;
-      if (isElementValue(target) && target.matches(HEADER_CONTROL_SELECTOR)) return true;
-    }
-    return false;
+    // The header is the listener's own element, so it is always on the path.
+    const path = event.composedPath();
+    return path.slice(0, path.indexOf(header!))
+      .some((target) => isElementValue(target) && target.matches(HEADER_CONTROL_SELECTOR));
   }
 
   moveColumn(id: string, delta: number, emitUserEvent: boolean): void {
@@ -636,8 +635,7 @@ export class DataGridColumns<Row> {
   autoSizeColumns(): void {
     const widths = new Map<string, number>();
     for (const cell of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]')) {
-      const id = cell.getAttribute('data-column-id');
-      if (id === null) continue;
+      const id = cell.getAttribute('data-column-id')!;
       const previous = widths.get(id);
       widths.set(id, previous === undefined ? cell.scrollWidth : Math.max(previous, cell.scrollWidth));
     }

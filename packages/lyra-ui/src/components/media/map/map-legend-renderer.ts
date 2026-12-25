@@ -9,10 +9,10 @@ import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import type { CanonicalChoroplethNoData } from './map-data-layer-model.js';
-import { DEFAULT_ICON_STROKE_WIDTH, DEFAULT_ICON_VIEW_BOX } from './map-descriptor-values.js';
+import type { CanonicalIconPaint } from './map-descriptor-values.js';
 import { compactGradientPercent, choroplethLegendGradientImage, type DerivedChoroplethLegend } from './map-choropleth-legend.js';
 import { mapLegendRendererStyles } from './map-legend-renderer.styles.js';
-import type { LyraMapChoroplethInterpolation, LyraMapLegendEntry, LyraMapPointIcon } from './map-types.js';
+import type { LyraMapChoroplethInterpolation, LyraMapLegendEntry } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
 type LegendSession = Pick<MapServices, 'connection' | 'model' | 'pointer' | 'view'>;
@@ -39,11 +39,9 @@ function ensureLegendChrome(host: MapHost): void {
   }
 }
 
-function renderLegendIcon(
-  icon: LyraMapPointIcon | Omit<LyraMapPointIcon, 'value'>,
-): TemplateResult {
-  const [x, y, width, height] = icon.viewBox ?? DEFAULT_ICON_VIEW_BOX;
-  const mode = icon.mode ?? 'fill';
+function renderLegendIcon(icon: CanonicalIconPaint): TemplateResult {
+  const [x, y, width, height] = icon.viewBox;
+  const { mode } = icon;
   return html`<svg
     class="legend-icon"
     viewBox=${`${x} ${y} ${width} ${height}`}
@@ -52,9 +50,9 @@ function renderLegendIcon(
       d=${icon.path}
       fill=${mode === 'stroke' ? 'none' : 'currentColor'}
       stroke=${mode === 'fill' ? 'none' : 'currentColor'}
-      stroke-width=${icon.strokeWidth ?? DEFAULT_ICON_STROKE_WIDTH}
-      stroke-linecap=${icon.lineCap ?? 'round'}
-      stroke-linejoin=${icon.lineJoin ?? 'round'}
+      stroke-width=${icon.strokeWidth}
+      stroke-linecap=${icon.lineCap}
+      stroke-linejoin=${icon.lineJoin}
     ></path></svg>`;
 }
 
@@ -111,7 +109,7 @@ function renderRowContent(entry: LyraMapLegendEntry, noData?: CanonicalChoroplet
                         aria-hidden="true"
                         inert
                         style=${styleMap(paint ? { color: paint } : {})}
-                        >${renderLegendIcon(entry.icon)}</span
+                        >${renderLegendIcon(entry.icon as CanonicalIconPaint)}</span
                       >`
                     : html`<span
                         part="legend-swatch"

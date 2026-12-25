@@ -3,8 +3,6 @@ import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
 
-type MapDrawingController = InstanceType<NonNullable<typeof loadMapDrawingRuntime.loaded>['MapDrawingController']>;
-
 type CoordinateMenuModule = typeof import('./map-coordinate-menu.js');
 let coordinateMenuModule: CoordinateMenuModule | undefined;
 let coordinateMenuPromise: Promise<CoordinateMenuModule | undefined> | undefined;
@@ -16,10 +14,6 @@ let hoverReadoutPromise: Promise<HoverReadoutModule | undefined> | undefined;
 type LayersControlModule = typeof import('./map-layers-control.js');
 let layersControlModule: LayersControlModule | undefined;
 let layersControlPromise: Promise<LayersControlModule | undefined> | undefined;
-
-type DrawingUiModule = typeof import('./map-drawing-ui.js');
-let drawingUiModule: DrawingUiModule | undefined;
-let drawingUiPromise: Promise<DrawingUiModule | undefined> | undefined;
 
 export function loadCoordinateMenuModule(): Promise<CoordinateMenuModule | undefined> {
   if (coordinateMenuModule) return Promise.resolve(coordinateMenuModule);
@@ -60,17 +54,6 @@ export function loadLayersControlModule(): Promise<LayersControlModule | undefin
     );
   }
   return layersControlPromise;
-}
-
-function loadDrawingUiModule(): Promise<DrawingUiModule | undefined> {
-  if (drawingUiModule) return Promise.resolve(drawingUiModule);
-  if (!drawingUiPromise) {
-    drawingUiPromise = import('./map-drawing-ui.js').then(
-      mod => { drawingUiModule = mod; return mod; },
-      () => { drawingUiPromise = undefined; return undefined; },
-    );
-  }
-  return drawingUiPromise;
 }
 
 declare module './map-session-context.js' {
@@ -116,7 +99,7 @@ export class MapPresentation {
       anchors.slotPresence.hasResolved('legend-after');
     const legendRegion = legend.renderRegion(hasLegendCard, hasLegendStack);
     const drawingOverlays = drawing && (drawing.labels.length > 0 || drawing.handles.length > 0)
-      ? this.#renderDrawingOverlays(drawing)
+      ? loadMapDrawingRuntime.loaded!.renderDrawingOverlays(this.session, this.host, drawing)
       : nothing;
     return html`<div part="base" aria-busy=${String(engine.constructionBusy)}>${
         view.failure
@@ -152,15 +135,6 @@ export class MapPresentation {
           name="anchor" @slotchange=${anchors.onSlotChange}></slot></div>${host.anchorClosable ? anchors.renderClose() : nothing}</div>${
         anchors.slotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${anchors.onChildrenChange}></slot>` : nothing}${
         legendRegion}</div>${host.playbackControls ? session.playback.renderPlaybackControls() : nothing}`;
-  }
-
-  #renderDrawingOverlays(drawing: MapDrawingController): TemplateResult | typeof nothing {
-    const renderer = loadMapDrawingRuntime.loaded?.renderDrawingOverlays ?? drawingUiModule?.renderDrawingOverlays;
-    if (renderer) return renderer(this.session, this.host, drawing);
-    this.session.trackUiLoad(loadDrawingUiModule().then(mod => {
-      if (mod && this.host.isConnected) this.host.requestUpdate('drawingRevision', null);
-    }));
-    return nothing;
   }
 
   #renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult | typeof nothing {

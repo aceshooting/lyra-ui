@@ -34,7 +34,8 @@ const utf8FatalDecoder = new TextDecoder('utf-8', { fatal: true });
 const win1252Decoder = new TextDecoder('windows-1252');
 
 export interface ParsedMsgMessage extends PostalMessageApi {
-  cc?: PostalAddressApi[];
+  to: PostalAddressApi[];
+  cc: PostalAddressApi[];
 }
 
 interface CfbfDirectoryEntry {

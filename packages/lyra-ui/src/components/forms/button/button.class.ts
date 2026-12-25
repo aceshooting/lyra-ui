@@ -56,10 +56,6 @@ let buttonExtrasLoad: Promise<ButtonExtras | undefined> | undefined;
 const pendingButtonExtras = new Set<() => void>();
 
 function loadButtonExtras(onReady?: () => void): Promise<ButtonExtras | undefined> {
-  if (buttonExtras) {
-    onReady?.();
-    return Promise.resolve(buttonExtras);
-  }
   if (onReady) pendingButtonExtras.add(onReady);
   buttonExtrasLoad ??= import('./button-extras-runtime.js').then(
     (mod) => {
@@ -1398,11 +1394,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       return;
     }
     if (!this.externalDescriptionLease && !this.needsExternalDescription()) return;
-    const target = this.baseEl;
-    if (!target) {
-      this.releaseExternalDescription();
-      return;
-    }
+    const target = this.baseEl!;
     if (this.externalDescriptionLease) {
       this.externalDescriptionLease.update(target);
       return;

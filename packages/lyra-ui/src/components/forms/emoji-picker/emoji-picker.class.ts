@@ -841,11 +841,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   };
 
   private onGridResize(entries: readonly ResizeObserverEntry[]): void {
-    const grid = this.observedGrid;
-    if (!grid) return;
-    const rect = entries[0]?.contentRect;
-    const nextWidth = rect ? Math.round(rect.width) : grid.clientWidth;
-    const nextHeight = rect ? Math.round(rect.height) : grid.clientHeight;
+    const rect = entries[0]!.contentRect;
+    const nextWidth = Math.round(rect.width);
+    const nextHeight = Math.round(rect.height);
     const widthChanged = nextWidth > 0 && nextWidth !== this.cachedGridWidth;
     const heightChanged = nextHeight > 0 && nextHeight !== this.cachedGridHeight;
     if (!widthChanged && !heightChanged) return;

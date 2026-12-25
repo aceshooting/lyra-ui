@@ -945,7 +945,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.mapReady = false;
     this.mapCanvas = null;
     if (this.dataSnapshot !== null) {
-      await this.loadData();
+      await this.loadData(this.dataSnapshot);
       return;
     }
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
@@ -953,9 +953,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   }
 
   /** Host-supplied data supersedes any in-flight fetch and shares its generation guard. */
-  private async loadData(): Promise<void> {
-    const snapshot = this.dataSnapshot;
-    if (snapshot === null) return;
+  private async loadData(snapshot: NonNullable<typeof this.dataSnapshot>): Promise<void> {
     this.transport.cancel();
     const view = this.ownerDocument.defaultView;
     if (!view) return;

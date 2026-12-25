@@ -11,32 +11,28 @@ export const EMPTY_LEGEND_GRADIENT_TICKS: readonly LyraMapLegendGradientTick[] =
 
 /** Admits a bounded, ascending, de-duplicated tick list; a bare number is a tick without a label. */
 export function normalizeMapLegendGradientTicks(value: unknown): readonly LyraMapLegendGradientTick[] {
-  try {
-    const scanCount = boundedOwnArrayLength(value, MAX_LEGEND_GRADIENT_TICKS * 4);
-    if (scanCount === undefined) return EMPTY_LEGEND_GRADIENT_TICKS;
-    const byValue = new Map<number, LyraMapLegendGradientTick>();
-    for (let index = 0; index < scanCount && byValue.size < MAX_LEGEND_GRADIENT_TICKS; index += 1) {
-      const descriptor = getOwnDataDescriptor(value as object, String(index));
-      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || isUnsafeDescriptor(descriptor)) continue;
-      const entry = descriptor.value;
-      let tickValue: unknown = entry;
-      let label: unknown;
-      if (isSafeNonArrayObject(entry)) {
-        tickValue = optionalDescriptorValue(getOwnDataDescriptor(entry, 'value'));
-        label = optionalDescriptorValue(getOwnDataDescriptor(entry, 'label'));
-      }
-      if (typeof tickValue !== 'number' || !Number.isFinite(tickValue) || byValue.has(tickValue)) continue;
-      byValue.set(tickValue, Object.freeze(
-        typeof label === 'string' && label.trim().length > 0
-          ? { value: tickValue, label: boundedLegendText(label.trim(), 64) }
-          : { value: tickValue },
-      ));
+  const scanCount = boundedOwnArrayLength(value, MAX_LEGEND_GRADIENT_TICKS * 4);
+  if (scanCount === undefined) return EMPTY_LEGEND_GRADIENT_TICKS;
+  const byValue = new Map<number, LyraMapLegendGradientTick>();
+  for (let index = 0; index < scanCount && byValue.size < MAX_LEGEND_GRADIENT_TICKS; index += 1) {
+    const descriptor = getOwnDataDescriptor(value as object, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || isUnsafeDescriptor(descriptor)) continue;
+    const entry = descriptor.value;
+    let tickValue: unknown = entry;
+    let label: unknown;
+    if (isSafeNonArrayObject(entry)) {
+      tickValue = optionalDescriptorValue(getOwnDataDescriptor(entry, 'value'));
+      label = optionalDescriptorValue(getOwnDataDescriptor(entry, 'label'));
     }
-    if (byValue.size === 0) return EMPTY_LEGEND_GRADIENT_TICKS;
-    return Object.freeze([...byValue.values()].sort((a, b) => a.value - b.value));
-  } catch {
-    return EMPTY_LEGEND_GRADIENT_TICKS;
+    if (typeof tickValue !== 'number' || !Number.isFinite(tickValue) || byValue.has(tickValue)) continue;
+    byValue.set(tickValue, Object.freeze(
+      typeof label === 'string' && label.trim().length > 0
+        ? { value: tickValue, label: boundedLegendText(label.trim(), 64) }
+        : { value: tickValue },
+    ));
   }
+  if (byValue.size === 0) return EMPTY_LEGEND_GRADIENT_TICKS;
+  return Object.freeze([...byValue.values()].sort((a, b) => a.value - b.value));
 }
 
 interface NormalizedMapLegend {
@@ -175,15 +171,11 @@ export function normalizeMapHiddenCategories(value: unknown): readonly string[] 
   const length = Math.min(MAP_LEGEND_SCAN_LIMIT, admittedListLength(input));
   const keys: string[] = [];
   for (let index = 0; index < length && keys.length < MAP_LEGEND_ITEM_LIMIT; index++) {
-    try {
-      const candidate = readOwnDataValue(input, String(index));
-      if (typeof candidate !== 'string') continue;
-      const key = candidate.trim().slice(0, MAP_LEGEND_VALUE_LIMIT);
-      if (!key || keys.includes(key)) continue;
-      keys.push(key);
-    } catch {
-      // A hostile element is skipped without preventing later valid keys from being admitted.
-    }
+    const candidate = readOwnDataValue(input, String(index));
+    if (typeof candidate !== 'string') continue;
+    const key = candidate.trim().slice(0, MAP_LEGEND_VALUE_LIMIT);
+    if (!key || keys.includes(key)) continue;
+    keys.push(key);
   }
   return keys.length ? (Object.freeze(keys) as readonly string[]) : EMPTY_HIDDEN_CATEGORIES;
 }

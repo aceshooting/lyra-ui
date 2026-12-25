@@ -73,8 +73,9 @@ export class PdfPageText {
     // Unwrapping search marks here would merge the very text nodes `range` and the retained
     // selection point into, collapsing both; the mounted scope already reads through the marks.
     const mounted = this.mountedIndex(pageNumber)!; // the page's text layer is mounted
-    const anchor = buildQuoteAnchor(range, mounted.scope);
-    return anchor.kind === 'text-quote' ? { ...anchor, page: pageNumber } : anchor;
+    // `buildQuoteAnchor()` only builds text-quote anchors.
+    const anchor = buildQuoteAnchor(range, mounted.scope) as Extract<LyraAnchor, { kind: 'text-quote' }>;
+    return { ...anchor, page: pageNumber };
   }
 
   pageForNode(node: Node): number | null {
@@ -126,8 +127,7 @@ export class PdfPageText {
   }
 
   #evict(page: number): void {
-    const entry = this.cache.get(page);
-    if (!entry) return;
+    const entry = this.cache.get(page)!; // the caller read this key from the cache
     this.cache.delete(page);
     this.truncated.delete(page);
     entry.cancelled = true;
@@ -260,14 +260,11 @@ export class PdfPageText {
       joinBefore: boolean;
     }> = [];
     const doc = container.ownerDocument;
-    const showAll = doc.defaultView?.NodeFilter.SHOW_ALL ?? 0xffffffff;
-    const textNodeType = doc.defaultView?.Node.TEXT_NODE ?? 3;
-    const walker = doc.createTreeWalker(container, showAll);
-    const textRunOwners = new WeakMap<Node, HTMLElement | null>();
-    textRunOwners.set(container, null);
+    const walker = doc.createTreeWalker(container, NodeFilter.SHOW_ALL);
+    const textRunOwners = new WeakMap<Node, HTMLElement>();
     let traversed = 0;
     let traversalTruncated = false;
-    let previousRun: HTMLElement | null = null;
+    let previousRun: HTMLElement | undefined;
     let node: Node | null;
     while ((node = walker.nextNode())) {
       traversed++;
@@ -275,12 +272,12 @@ export class PdfPageText {
         traversalTruncated = true;
         break;
       }
-      const parentRun = node.parentNode ? textRunOwners.get(node.parentNode) ?? null : null;
+      const parentRun = textRunOwners.get(node.parentNode!);
       const run = node.nodeType === 1 && (node as Element).localName === 'span'
         ? parentRun ?? node as HTMLElement
         : parentRun;
-      textRunOwners.set(node, run);
-      if (node.nodeType !== textNodeType) continue;
+      if (run) textRunOwners.set(node, run);
+      if (node.nodeType !== Node.TEXT_NODE) continue;
       const textNode = node as Text;
       // The walker is rooted at an element, so every text node it yields has an element parent.
       const element = textNode.parentElement!;

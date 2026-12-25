@@ -144,10 +144,8 @@ function addLabelContentSubscription(
     const observer = Observer === undefined
       ? undefined
       : new Observer((mutations) => {
-          const current = observation.labelContentObservers.get(label);
-          if (!current || current.observer !== observer) return;
           if (!mutations.some((mutation) => mutation.target !== label)) return;
-          notifyAssociationSubscriptions(observation, current.subscriptions, false);
+          notifyAssociationSubscriptions(observation, subscriptions, false);
         });
     observer?.observe(label, {
       attributes: true,
@@ -165,8 +163,7 @@ function removeLabelContentSubscription(
   label: HTMLLabelElement,
   subscription: AssociationSubscription,
 ): void {
-  const entry = observation.labelContentObservers.get(label);
-  if (!entry) return;
+  const entry = observation.labelContentObservers.get(label)!;
   entry.subscriptions.delete(subscription);
   if (entry.subscriptions.size > 0) return;
   entry.observer?.disconnect();
@@ -488,8 +485,7 @@ export function observeIndexedLabelAssociations(
     const observer = Observer === undefined
       ? undefined
       : new Observer((mutations) => {
-          const current = holder.observation;
-          if (!current) return;
+          const current = holder.observation!;
           const affected = affectedAssociationSubscriptions(current, mutations);
           notifyAssociationSubscriptions(current, affected.subscriptions, affected.fallbackAll);
         });
@@ -552,8 +548,6 @@ export function observeIndexedLabelAssociations(
       const current = associationRootObservations.get(root);
       if (!current || current.subscriptions.size > 0) return;
       current.observer?.disconnect();
-      for (const entry of current.labelContentObservers.values()) entry.observer?.disconnect();
-      current.labelContentObservers.clear();
       cancelAssociationContinuation(current);
       current.pending.clear();
       current.fallbackIterator = undefined;

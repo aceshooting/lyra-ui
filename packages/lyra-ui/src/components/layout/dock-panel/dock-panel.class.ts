@@ -269,7 +269,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   private readonly dragController = new SeparatorDragController(
     this,
     (event) => this.onPointerMove(event),
-    (event) => event.type === 'pointerup' ? this.onPointerUp(event) : this.onPointerCancel(event),
+    (event) => event.type === 'pointerup' ? this.onPointerUp() : this.onPointerCancel(),
   );
   private readonly contentId = nextId('dock-panel-content');
   /** Rail presence, seeded before the first render so a declaratively collapsed rail lays out as a
@@ -700,8 +700,8 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    const drag = this.drag;
-    if (!drag || e.pointerId !== drag.pointerId) return;
+    // The controller only reports the one pointer it started, whose drag is still set.
+    const drag = this.drag!;
     if (
       this.resizeDisabled || this.collapsed || this.placement !== drag.placement ||
       this.axis !== drag.axis || this.growSign !== drag.growSign ||
@@ -726,9 +726,8 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     this.emitResize('lr-resize-input', extent);
   };
 
-  private onPointerUp = (e: PointerEvent): void => {
-    const drag = this.drag;
-    if (!drag || e.pointerId !== drag.pointerId) return;
+  private onPointerUp = (): void => {
+    const drag = this.drag!;
     const shouldCommit =
       drag.acceptedResize && this.dragSnapshotIsCurrent(drag);
     const finalExtent = drag.finalExtent;
@@ -737,8 +736,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     this.emitResize('lr-resize-change', finalExtent);
   };
 
-  private onPointerCancel = (e: PointerEvent): void => {
-    if (!this.drag || e.pointerId !== this.drag.pointerId) return;
+  private onPointerCancel = (): void => {
     this.endDrag();
   };
 

@@ -1112,7 +1112,6 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const sink = this.announcementSink;
     if (!sink) return;
     for (const record of records) {
-      if (!record.addedNodes) continue;
       for (const node of record.addedNodes) {
         if (this.knownProjectedNodes.has(node) || isUnreadBoundaryNode(node)) {
           continue;
@@ -1203,8 +1202,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    * match the previous sample exactly, so it has been stable for at least one full delay.
    */
   private sampleSettlingNode(node: Node): void {
-    const entry = this.settlingNodes.get(node);
-    if (!entry) return;
+    const entry = this.settlingNodes.get(node)!;
     const sink = this.announcementSink;
     if (
       !sink ||

@@ -353,11 +353,9 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
         posInSet: roots.length - reverseIndex,
         setSize: roots.length,
       }));
-    const visited = new Set<string>();
     while (stack.length > 0 && rows.length < MAX_RENDERED_RUNS) {
-      const row = stack.pop();
-      if (!row || visited.has(row.run.id)) continue;
-      visited.add(row.run.id);
+      // Ids are unique and a cyclic run is a root, so each run is reached exactly once.
+      const row = stack.pop()!;
       rows.push(row);
       const children = byParent.get(row.run.id) ?? [];
       for (let index = children.length - 1; index >= 0; index--) {

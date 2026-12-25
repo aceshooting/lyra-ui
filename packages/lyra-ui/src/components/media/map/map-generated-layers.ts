@@ -112,7 +112,7 @@ export class MapGeneratedLayers {
   }
 
   generatedFeatureRequirements(): LyraMapFeatureRequirements {
-    return loadedLayerEngine()?.layers.generatedFeatureRequirements(this.session) ?? { sources: {}, layers: [] };
+    return loadedLayerEngine()!.layers.generatedFeatureRequirements(this.session);
   }
 
   externalLayerInput(
@@ -120,7 +120,7 @@ export class MapGeneratedLayers {
     owned: MapOwnedOverlaySnapshot,
     identities: MapLayerIdentityDraft,
   ): ReturnType<typeof buildMapExternalLayers> {
-    return loadedLayerEngine()?.layers.externalLayerInput(this.session, this.host, build, owned, identities) ?? { sources: [], layers: [], hits: new Map() };
+    return loadedLayerEngine()!.layers.externalLayerInput(this.session, this.host, build, owned, identities);
   }
 
   dataLayerOrderGroups(
@@ -128,7 +128,7 @@ export class MapGeneratedLayers {
     external: ReturnType<typeof buildMapExternalLayers>,
     identities: MapLayerIdentityDraft,
   ): readonly MapLayerOrderGroup[] {
-    return loadedLayerEngine()?.layers.dataLayerOrderGroups(this, this.session, owned, external, identities) ?? [];
+    return loadedLayerEngine()!.layers.dataLayerOrderGroups(this, this.session, owned, external, identities);
   }
 
   nativeLayerOrder(map: MapLibreMapCapability): string[] {
@@ -147,12 +147,8 @@ export class MapGeneratedLayers {
     engine.layers.applyDataLayers(this, this.session, this.host, transactionCurrent);
   }
 
-  paintDataLayer(sourceId: string, layer: CanonicalMapDataLayer): void {
-    loadedLayerEngine()?.layers.paintDataLayer(this, this.session, this.host, sourceId, layer);
-  }
-
   styleProvidesGlyphs(): boolean {
-    return loadedLayerEngine()?.layers.styleProvidesGlyphs(this.session) ?? false;
+    return loadedLayerEngine()!.layers.styleProvidesGlyphs(this.session);
   }
 
   resolveDataLayerSourceId(layer: CanonicalMapDataLayer, identities?: MapLayerIdentityDraft): string {

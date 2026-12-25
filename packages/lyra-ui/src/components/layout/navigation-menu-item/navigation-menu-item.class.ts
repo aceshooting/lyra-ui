@@ -766,7 +766,6 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
       cleanup();
     };
     const cleanup = (): void => {
-      if (this.morphCleanup !== cleanup) return;
       this.morphCleanup = undefined;
       if (frame !== undefined) view.cancelAnimationFrame(frame);
       if (timer !== undefined) view.clearTimeout(timer);
@@ -780,7 +779,6 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     panel.addEventListener('transitionend', onEnd);
     frame = view.requestAnimationFrame(() => {
       frame = undefined;
-      if (this.morphCleanup !== cleanup) return;
       panel.style.inlineSize = `${to.width}px`;
       panel.style.blockSize = `${to.height}px`;
       timer = view.setTimeout(cleanup, total + 50);
@@ -818,7 +816,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
           data-compact=${compact ?? nothing}
           title=${title || nothing}
           data-layout=${stacked ? 'stacked' : nothing}
-          href=${safeLinkHref(this.href) ?? nothing}
+          href=${safeLinkHref(this.href)!}
           target=${this.target || nothing}
           rel=${resolveGuardedRel(this.rel, this.target) ?? nothing}
           aria-label=${ariaLabel ?? (title || nothing)}

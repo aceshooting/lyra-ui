@@ -776,7 +776,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     template.innerHTML = this.value;
     const image = this.images === 'remote' && [...template.content.querySelectorAll('img')]
       .some((img) => safeRichTextImageSrc(img.getAttribute('src')) !== null);
-    return { text: template.content.textContent ?? '', image };
+    return { text: template.content.textContent!, image };
   }
 
   /** Bridges required and length constraints into `ElementInternals`, like `<lr-textarea>`. */
@@ -919,10 +919,6 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private async startEngine(): Promise<void> {
-    if (typeof window === 'undefined') return;
-    this.settleEnginePending?.(false);
-    this.settleEnginePending = undefined;
-
     const generation = ++this.engineGeneration;
     this.engineStarting = true;
     let settled = false;
@@ -945,23 +941,16 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       settle(ready);
     };
 
-    let loaded: [Awaited<ReturnType<typeof loadProseMirror>>, Awaited<ReturnType<typeof loadDompurify>>, typeof import('./rich-text-engine.js') | null];
-    try {
-      loaded = await Promise.all([
-        loadProseMirror(),
-        loadDompurify(),
-        loadRichTextEngineModule(),
-      ]);
-    } catch (error) {
-      if (generation === this.engineGeneration && this.isConnected) this.failEngine(error);
-      finish(false);
-      return;
-    }
+    // Each loader reports its own failure and resolves to null, so this never rejects.
+    const [kit, purify, module] = await Promise.all([
+      loadProseMirror(),
+      loadDompurify(),
+      loadRichTextEngineModule(),
+    ]);
     if (generation !== this.engineGeneration || !this.isConnected) {
       finish(false);
       return;
     }
-    const [kit, purify, module] = loaded;
     if (!kit || !purify || !module) {
       this.failEngine(new Error('The rich text editor peers are unavailable.'));
       finish(false);
@@ -1116,11 +1105,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     };
   }
 
-  private syncValueFromEngine(notify: boolean): void {
-    const engine = this.engine;
-    if (!engine) return;
+  private syncValueFromEngine(engine: RichTextEngine): void {
     const next = engine.getHtml();
-    if (next === this.value && !notify) return;
     this.syncingFromEngine = true;
     try {
       this.value = next;
@@ -1132,7 +1118,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   private onDocumentChanged(origin: 'user' | 'api'): void {
     const engine = this.engine;
     if (!engine) return;
-    this.syncValueFromEngine(true);
+    this.syncValueFromEngine(engine);
     engine.syncAttributes();
     dispatchNativeInputEvent(this, { inputType: origin === 'api' ? 'insertReplacementText' : '' });
     if (!this.isConnected || this.engine !== engine) return;
@@ -1312,12 +1298,6 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     return available.indexOf(true);
   }
 
-  private tabStopIndex(stops: readonly RichTextToolbarStop[]): number {
-    const available = this.currentStop(stops);
-    if (available >= 0) return available;
-    return stops.length > 0 ? 0 : -1;
-  }
-
   private releaseSlottedElement(element: HTMLElement): void {
     const lease = this.slottedLeases.get(element);
     if (lease) {
@@ -1379,7 +1359,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         }
       }
     }
-    const current = this.tabStopIndex(stops);
+    const current = Math.max(0, this.currentStop(stops));
     for (const [index, stop] of stops.entries()) {
       const tabIndex: 0 | -1 = index === current ? 0 : -1;
       if (stop.kind === 'own') {

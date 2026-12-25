@@ -827,7 +827,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       if (isRepeatedActivationKey(event)) return;
-      const origin = preview.origin ?? preview;
+      const origin = preview.origin!;
       if (origin.start === preview.start && origin.end === preview.end) {
         this.cancelPreview(false);
       } else {
@@ -1161,12 +1161,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     </header>`;
   }
 
-  private eventStyle(item: SchedulerItem, base?: Record<string, string | undefined>): Record<string, string | undefined> {
-    if (!item.color && !item.textColor) return base ?? {};
+  private eventStyle(item: SchedulerItem, style: Record<string, string | undefined>): Record<string, string | undefined> {
+    if (!item.color && !item.textColor) return style;
     const background = item.color ? sanitizeCssColor(item.color) : undefined;
     const explicit = item.textColor ? sanitizeCssColor(item.textColor) : undefined;
     const foreground = explicit ?? (background && !isServer ? this.foregrounds.resolve(background) : undefined);
-    const style = base ?? {};
     if (background !== undefined) style['--_lr-scheduler-event-fill'] = background;
     if (foreground !== undefined) style['--_lr-scheduler-event-ink'] = foreground;
     return style;

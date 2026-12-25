@@ -947,7 +947,6 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.emit(expanded ? 'lr-after-expand' : 'lr-after-collapse', { item: this });
     };
     const applyMotion = (animationNode: HTMLElement | null, style: TreeBulkMotionStyle | null): void => {
-      if (!isCurrent()) return;
       if (!animationNode || !style || style.duration === 0 || style.animationName === 'none') {
         finish();
         return;
@@ -1106,8 +1105,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   };
 
   private onTogglePointerEnd = (event: PointerEvent): void => {
-    const toggle = event.currentTarget as HTMLElement | null;
-    if (toggle?.nodeType !== 1) return;
+    const toggle = event.currentTarget as HTMLElement;
     toggle.removeAttribute('data-pressed');
     releasePointer(toggle, event.pointerId);
   };

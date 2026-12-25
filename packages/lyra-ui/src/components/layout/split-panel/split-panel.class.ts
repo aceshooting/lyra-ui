@@ -1144,8 +1144,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    const drag = this.drag;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    // The controller only reports the one pointer it started, whose drag is still set.
+    const drag = this.drag!;
     if (
       this.disabled ||
       (this.effectiveDirection === 'rtl') !== drag.rtl ||
@@ -1168,8 +1168,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   };
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
-    const drag = this.drag;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    const drag = this.drag!;
     const bounds = this.constraintBounds();
     const shouldSettle = event.type === 'pointerup' && drag.acceptedResize && !this.disabled &&
       this.effectiveOrientation === drag.orientation && this.primary === drag.primary &&

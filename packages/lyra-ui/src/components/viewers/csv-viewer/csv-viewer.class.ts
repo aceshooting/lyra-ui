@@ -565,8 +565,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   async search(query: string): Promise<number> {
     if (this.dataSource !== undefined) return this.provider.search(query);
     return this.table.runSearch(query, this.fetchState.kind === 'loaded', (visit) => {
-      if (this.fetchState.kind !== 'loaded') return;
-      const { rows } = this.fetchState;
+      const { rows } = this.fetchState as Extract<CsvState, { kind: 'loaded' }>;
       for (let r = 0; r < rows.length; r++) {
         const row = rows[r]!;
         for (let c = 0; c < row.length; c++)

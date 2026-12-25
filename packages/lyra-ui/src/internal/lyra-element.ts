@@ -119,8 +119,7 @@ const collectionSupportByPrototype = new WeakMap<object, LyraCollectionSupport |
 /** Read policy from real prototype constructors; an own `constructor` value is caller data. The
  * answer belongs to the instance's class, so it is resolved once per prototype, not per `emit()`. */
 function collectionSupportFor(host: object): LyraCollectionSupport | undefined {
-  const start: object | null = Object.getPrototypeOf(host);
-  if (!start) return undefined;
+  const start = Object.getPrototypeOf(host) as object;
   const known = collectionSupportByPrototype.get(start);
   if (known !== undefined) return known ?? undefined;
   let found: LyraCollectionSupport | null = null;
@@ -296,8 +295,7 @@ export function observeLyraHostAttribute(
       }
       if (typeof current !== 'function') {
         current.delete(callback);
-        if (current.size === 0) describedByObservers.delete(host);
-        else if (current.size === 1) describedByObservers.set(host, current.values().next().value!);
+        if (current.size === 1) describedByObservers.set(host, current.values().next().value!);
       }
     };
   }
@@ -523,7 +521,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const current = this.stringsValue ?? EMPTY_LOCALE_STRINGS;
     if (!this.stringsSnapshotting && Object.is(value, current)) return;
     const previous = current;
-    const previousSource = this.stringsSource;
     const generation = ++this.stringsWriteGeneration;
     this.stringsSource =
       (typeof value === 'object' && value !== null) || typeof value === 'function'
@@ -534,9 +531,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     let snapshot: LyraLocaleStrings;
     try {
       snapshot = snapshotLyraLocaleStrings(value);
-    } catch (error) {
-      if (generation === this.stringsWriteGeneration) this.stringsSource = previousSource;
-      throw error;
     } finally {
       this.stringsSnapshotting = wasSnapshotting;
     }
@@ -651,7 +645,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       if (!isCrossDocumentStyleSheetRejection(error)) throw error;
       const constructor = this.constructor as typeof LyraElement;
       // The superclass attached the shadow root before the stylesheet assignment was rejected.
-      const renderRoot = this.shadowRoot ?? this.attachShadow(constructor.shadowRootOptions);
+      const renderRoot = this.shadowRoot!;
       const owner = this.ownerDocument;
       if (this.adoptOwnerComponentStyles(renderRoot, owner)) {
         this.renderOptions.renderBefore ??= renderRoot.firstChild;
@@ -1283,9 +1277,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // Only the first key of a cycle queues the drain; later keys join the same microtask.
     if (pending.size > 1) return;
     queueMicrotask(() => {
-      const due = this.afterUpdateCallbacks;
+      const due = this.afterUpdateCallbacks!;
       this.afterUpdateCallbacks = undefined;
-      if (!due) return;
       // One failing callback must not drop the others: the keyed slots exist precisely so that
       // unrelated work (a load, a locale-driven search refresh, autofocus) all runs.
       const errors: unknown[] = [];

@@ -1249,10 +1249,9 @@ const active = shadowFocusTarget(this);
   private serialize(from: Date | null, to: Date | null, openBounds = false): string {
     const granularity = this.effectiveGranularity;
     if (granularity === 'day' && this.effectiveMode === 'range' && openBounds) {
-      if (!from && !to) return '';
-      if (from && !to) return `${formatISO(from)}/`;
-      if (!from && to) return `/${formatISO(to)}`;
-      return `${formatISO(from!)}/${formatISO(to!)}`;
+      // Open bounds always leave at least one side empty.
+      if (from) return `${formatISO(from)}/`;
+      return to ? `/${formatISO(to)}` : '';
     }
     if (!from) return '';
     if (granularity === 'year') return formatISO(from).slice(0, 4);
@@ -1298,9 +1297,7 @@ const active = shadowFocusTarget(this);
         const today = this.resolvedToday();
         if (openBounds) {
           if (min && max && min > max) return;
-          if (from && to) {
-            if (!this.admitsRange(from, to, min, max, today)) return;
-          } else if (from) {
+          if (from) {
             if (this.isDisabled(from, min, max, today, false)) return;
           } else if (to) {
             if (this.isDisabled(to, min, max, today, false)) return;

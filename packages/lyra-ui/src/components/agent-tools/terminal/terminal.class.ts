@@ -591,9 +591,9 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     }
     if (
       this.scrollTargetLineNumber !== null &&
-      (this.scrollTargetLineNumber < (this.buffer[0]?.number ?? Infinity) || this.scrollTargetLineNumber > (this.buffer.at(-1)?.number ?? -Infinity))
+      (this.scrollTargetLineNumber < this.buffer[0]!.number || this.scrollTargetLineNumber > this.buffer.at(-1)!.number)
     ) {
-      this.scrollTargetLineNumber = this.buffer[0]?.number ?? null;
+      this.scrollTargetLineNumber = this.buffer[0]!.number;
     }
     if (notifySearch) this.emitSearchChangeIfChanged(previousSearch);
   }
@@ -1016,7 +1016,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   private onVisibleRangeChanged = (e: CustomEvent<LyraVirtualListRange>): void => {
     e.stopPropagation();
-    const committedCount = this.sourceMemo?.source.count ?? 0;
+    const committedCount = this.sourceMemo!.source.count;
     const atBottom = committedCount === 0 || e.detail.end >= committedCount - 1;
     if (!atBottom && this.linesSnapshot === null) return;
     if (atBottom !== this.follow) {

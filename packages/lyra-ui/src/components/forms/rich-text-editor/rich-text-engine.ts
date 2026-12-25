@@ -411,7 +411,6 @@ export function createRichTextEngine(
   const syncDomAttributes = (dom: HTMLElement): void => {
     const next = settings.attributes();
     for (const key in appliedAttributes) {
-      if (key === 'contenteditable' || key === 'class') continue;
       if (!(key in next)) {
         dom.removeAttribute(key);
         delete appliedAttributes[key];
@@ -595,15 +594,8 @@ export function createRichTextEngine(
       : setBlockType(nodes['code_block']!)(state, dispatch);
 
   const ruleCommand: Command = (state, dispatch) => {
-    const { $from } = state.selection;
-    const hr = nodes['horizontal_rule']!;
-    let can = false;
-    for (let depth = $from.depth; depth >= 0 && !can; depth--) {
-      const index = $from.index(depth);
-      if ($from.node(depth).canReplaceWith(index, index, hr)) can = true;
-    }
-    if (!can) return false;
-    dispatch?.(state.tr.replaceSelectionWith(hr.create()));
+    // The document itself holds any block, so a rule always fits.
+    dispatch?.(state.tr.replaceSelectionWith(nodes['horizontal_rule']!.create()));
     return true;
   };
 
@@ -672,7 +664,7 @@ export function createRichTextEngine(
       const text = child.childCount === 0
         ? ''
         : child.childCount === 1 && child.firstChild!.isText
-          ? (child.firstChild!.text ?? '')
+          ? child.firstChild!.text!
           : child.textBetween(0, child.content.size, '\n', leafText);
       entry = { text, contributes: true };
     } else if (child.isLeaf) {

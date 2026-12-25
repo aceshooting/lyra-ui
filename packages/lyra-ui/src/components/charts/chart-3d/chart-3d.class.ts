@@ -433,8 +433,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   }
 
   #errorText(): string {
-    if (!this.issue) return '';
-    const message = typedColumnIssueMessage(this.issue, 'data', (value) => this.#format(value));
+    const message = typedColumnIssueMessage(this.issue!, 'data', (value) => this.#format(value));
     return this.localize(message.key === 'largeDataLimit' ? 'largeDataLimit' : 'largeDataInvalid', undefined, message.values);
   }
 
@@ -516,9 +515,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   }
 
   #setCursor(index: number): void {
-    const count = this.#rows?.count ?? 0;
-    if (!count) return;
-    this.cursor = Math.max(0, Math.min(count - 1, index));
+    this.cursor = Math.max(0, Math.min(this.#rows!.count - 1, index));
     this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
   }
 

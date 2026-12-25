@@ -88,7 +88,7 @@ export class MapFeatureStateStore {
     this.#entries.set(key, entry); this.#totalNodes += entry.nodes; this.#totalText += entryText(key, entry);
   }
   #drop(key: string): void {
-    const old = this.#entries.get(key); if (!old) return;
+    const old = this.#entries.get(key)!;
     this.#entries.delete(key); this.#totalNodes -= old.nodes; this.#totalText -= entryText(key, old);
   }
   #clearEntries(): void { this.#entries.clear(); this.#totalNodes = 0; this.#totalText = 0; }
