@@ -4,6 +4,7 @@
  * mode is first used, `lr-gen-view` and the default catalog with the first question, or with a
  * dashboard shown before it, and the server history store on its first call.
  */
+import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
@@ -12,26 +13,39 @@ import type { LivePresetId } from './providers.js';
 import type { LiveTransport } from './transports.js';
 import type { LiveToolApprovalHandler } from './types.js';
 
+const button = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-button.js');
+const chatMessage = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-chat-message.js');
+const typingIndicator = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-typing-indicator.js');
+const suggestionChips = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-suggestion-chips.js');
 const details = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-details.js');
 const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
 
+/** Build the lazily defined tag-to-loader map using `resolveTag` (defaults to `@aceshooting/lyra-ui`'s `tag`). */
+export function partsFor(resolveTag: (name: string) => string = tag): Readonly<Record<string, () => Promise<unknown>>> {
+  return {
+    [resolveTag('button')]: button,
+    [resolveTag('chat-message')]: chatMessage,
+    [resolveTag('typing-indicator')]: typingIndicator,
+    [resolveTag('suggestion-chips')]: suggestionChips,
+    [resolveTag('select')]: () => import('@aceshooting/lyra-ui/components/lr-select.js'),
+    [resolveTag('option')]: () => import('@aceshooting/lyra-ui/components/lr-option.js'),
+    [resolveTag('input')]: () => import('@aceshooting/lyra-ui/components/lr-input.js'),
+    [resolveTag('checkbox')]: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
+    [resolveTag('split-panel')]: () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
+    [resolveTag('details')]: details,
+    [resolveTag('export-button')]: () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
+    [resolveTag('dialog')]: () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
+    [resolveTag('segmented')]: () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
+    [resolveTag('icon-button')]: actions,
+    [resolveTag('tooltip')]: () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
+    [resolveTag('copy-button')]: () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
+    [resolveTag('dropdown')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
+    [resolveTag('dropdown-item')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
+  };
+}
+
 /** The registration of each lazily defined tag. */
-const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
-  'lr-select': () => import('@aceshooting/lyra-ui/components/lr-select.js'),
-  'lr-option': () => import('@aceshooting/lyra-ui/components/lr-option.js'),
-  'lr-input': () => import('@aceshooting/lyra-ui/components/lr-input.js'),
-  'lr-checkbox': () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
-  'lr-split-panel': () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
-  'lr-details': details,
-  'lr-export-button': () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
-  'lr-dialog': () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
-  'lr-segmented': () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
-  'lr-icon-button': actions,
-  'lr-tooltip': () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
-  'lr-copy-button': () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
-  'lr-dropdown': () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
-  'lr-dropdown-item': () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
-};
+const PARTS: Readonly<Record<string, () => Promise<unknown>>> = partsFor();
 
 const started = new Map<() => Promise<unknown>, Promise<unknown>>();
 
@@ -56,7 +70,7 @@ export function defineRendered(root: ParentNode): void {
     if (part) load(part);
   }
   // lr-dialog, lr-copy-button and others define lr-icon-button without the lr-icon that draws its `icon`.
-  if (!customElements.get('lr-icon') && root.querySelector('lr-icon-button')) load(actions);
+  if (!customElements.get(tag('icon')) && root.querySelector(tag('icon-button'))) load(actions);
 }
 
 const genView = (): Promise<unknown> => import('@aceshooting/lyra-gen/gen-view.js');
@@ -68,8 +82,10 @@ export const loadGenView = (): Promise<unknown> => once(genView);
 /** lyra-gen's `liveDashboardCatalog`, the element's catalog when the host sets none. */
 export const loadDefaultCatalog = (): Promise<LyraGenCatalog> => once(liveCatalog);
 
-/** Start loading what most answers show, while the model still thinks: tool steps and the dashboard view with its catalog. */
+/** Start loading what most answers show, while the model still thinks: messages, indicators, tool steps and the dashboard view with its catalog. */
 export function loadAhead(catalog: () => Promise<LyraGenCatalog>): void {
+  load(chatMessage);
+  load(typingIndicator);
   load(details);
   load(genView);
   void catalog().catch(() => undefined);
@@ -77,7 +93,13 @@ export function loadAhead(catalog: () => Promise<LyraGenCatalog>): void {
 
 /** An `httpConversationStore` for `endpoint` that loads the history module on its first call. */
 export function lazyHttpStore(endpoint: string, fetch: typeof globalThis.fetch | undefined): ConversationStore {
-  const store = async (): Promise<ConversationStore> => (await import('./history.js')).httpConversationStore(endpoint, fetch ? { fetch } : {});
+  let pending: Promise<ConversationStore> | undefined;
+  const store = (): Promise<ConversationStore> => (pending ??= import('./history.js')
+    .then(({ httpConversationStore }) => httpConversationStore(endpoint, fetch ? { fetch } : {}))
+    .catch((error: unknown) => {
+      pending = undefined;
+      throw error;
+    }));
   const forward = (name: keyof ConversationStore) => [name, async (...args: unknown[]) => ((await store())[name] as (...a: unknown[]) => unknown)(...args)];
   return Object.fromEntries((['append', 'list', 'read', 'export', 'delete'] as const).map(forward)) as unknown as ConversationStore;
 }

@@ -4,14 +4,17 @@
  * Escape and focus return come from `lr-dialog`, which (like the confirmation) loads on first use.
  */
 import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
 import { formatDate } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
 import { ownString, valueOf, withFallbackStrings } from './live-chat-controls.js';
+import { buttonTag, dialogTag, optionTag, selectTag, typingIndicatorTag } from './live-chat-tags.js';
 import type { LiveStrings, LiveTranslate, LiveTurnView } from './live-chat-turns.js';
 import type { LiveMessage } from './types.js';
 
 const HISTORY_DIALOG_STRINGS = new WeakMap<object, { key: string; value: LiveStrings }>();
+let confirmScopeSeq = 0;
 
 /** The history panel's mode filter; `''` lists every conversation. */
 type LiveHistoryFilter = '' | 'byok' | 'hosted';
@@ -31,13 +34,14 @@ interface HistoryPanelOptions {
   onDelete(conversationId: string): void;
 }
 
-function renderItem(item: HistorySummary, o: HistoryPanelOptions): TemplateResult {
-  return html`<li class="history-item">
+function renderItem(item: HistorySummary, index: number, o: HistoryPanelOptions): TemplateResult {
+  const promptId = `live-history-prompt-${index}`;
+  return staticHtml`<li class="history-item">
     <button type="button" part="history-open" class="history-open" data-conversation=${item.conversationId} @click=${() => o.onOpen(item.conversationId)}>
-      <span class="history-prompt">${item.firstPrompt}</span>
+      <span id=${promptId} class="history-prompt" dir="auto">${item.firstPrompt}</span>
       <span class="history-meta">${o.formatDate(item.updatedAt)} · ${item.provider}</span>
     </button>
-    <lr-button size="s" appearance="plain" data-delete=${item.conversationId} .strings=${o.strings} @click=${() => o.onDelete(item.conversationId)}>${o.t('liveHistoryDelete')}</lr-button>
+    <${buttonTag} class="live-button" size="s" appearance="plain" data-delete=${item.conversationId} aria-describedby=${promptId} .strings=${o.strings} @click=${() => o.onDelete(item.conversationId)}>${o.t('liveHistoryDelete')}</${buttonTag}>
   </li>`;
 }
 
@@ -50,19 +54,19 @@ function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
   const dialogStrings = withFallbackStrings(HISTORY_DIALOG_STRINGS, o.strings, {
     close: o.t('liveHistoryClose'),
   });
-  return html`<lr-dialog part="history" class="history" label=${o.t('liveHistory')} .open=${o.open} .strings=${dialogStrings} @lr-after-hide=${onClose}>
-    <lr-select size="s" data-control="history-filter" label=${o.t('liveHistoryFilter')} .value=${o.filter || 'all'} .strings=${o.strings}
+  return staticHtml`<${dialogTag} part="history" class="live-dialog history" label=${o.t('liveHistory')} .open=${o.open} .strings=${dialogStrings} @lr-after-hide=${onClose}>
+    <${selectTag} class="live-select" size="s" data-control="history-filter" label=${o.t('liveHistoryFilter')} .value=${o.filter || 'all'} .strings=${o.strings}
       @lr-change=${(e: Event) => { const v = valueOf(e); o.onFilter(v === 'byok' || v === 'hosted' ? v : ''); }}>
-      <lr-option value="all">${o.t('liveHistoryAll')}</lr-option>
-      <lr-option value="byok">${o.t('liveModeBrowser')}</lr-option>
-      <lr-option value="hosted">${o.t('liveModeServer')}</lr-option>
-    </lr-select>
+      <${optionTag} value="all">${o.t('liveHistoryAll')}</${optionTag}>
+      <${optionTag} value="byok">${o.t('liveModeBrowser')}</${optionTag}>
+      <${optionTag} value="hosted">${o.t('liveModeServer')}</${optionTag}>
+    </${selectTag}>
     ${o.loading
-      ? html`<lr-typing-indicator label=${o.t('liveWorking')} .strings=${o.strings}></lr-typing-indicator>`
+      ? staticHtml`<${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}>`
       : o.items.length
-        ? html`<ul class="history-list">${o.items.map(item => renderItem(item, o))}</ul>`
+        ? html`<ul class="history-list">${o.items.map((item, i) => renderItem(item, i, o))}</ul>`
         : html`<p class="history-empty">${o.t('liveHistoryEmpty')}</p>`}
-  </lr-dialog>`;
+  </${dialogTag}>`;
 }
 
 /** A stored conversation rebuilt as transcript turns, neutral history and its latest dashboard. */
@@ -98,6 +102,7 @@ export interface LiveHistoryOptions {
   t: LiveTranslate;
   strings(): LiveStrings;
   locale(): string;
+  direction(): 'ltr' | 'rtl';
   store(): ConversationStore | undefined;
   /** True while a turn runs; opening a conversation then does nothing. */
   busy(): boolean;
@@ -182,10 +187,49 @@ export class LiveHistoryController implements ReactiveController {
     const t = this.o.t;
     if (!store) return;
     const cancelLabel = ownString(this.o.strings(), 'cancel') ?? t('liveSignInCancel');
-    const { confirm } = await import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js');
-    if (!this.host.isConnected || this.o.store() !== store) return;
-    if (!(await confirm({ title: t('liveHistoryDeleteConfirm'), confirmLabel: t('liveHistoryDelete'), cancelLabel, variant: 'danger', ownerDocument: this.host.ownerDocument }))) return;
-    if (!this.host.isConnected || this.o.store() !== store) return;
+    const doc = this.host.ownerDocument;
+    const dir = this.o.direction();
+    const locale = this.o.locale();
+    const scopeClass = `lr-live-confirm-${++confirmScopeSeq}`;
+    const Observer = doc.defaultView?.MutationObserver;
+    let observer: MutationObserver | undefined;
+    let confirmed = false;
+    try {
+      const { confirm } = await import('@aceshooting/lyra-ui/components/overlays/dialog/confirm.js');
+      if (!this.host.isConnected || this.o.store() !== store) return;
+      if (doc.body && Observer) {
+        observer = new Observer(records => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              if (node instanceof Element && node.classList.contains(scopeClass)) {
+                node.setAttribute('dir', dir);
+                if (locale) {
+                  node.setAttribute('lang', locale);
+                  (node as HTMLElement & { locale?: string }).locale = locale;
+                }
+                observer?.disconnect();
+                return;
+              }
+            }
+          }
+        });
+        observer.observe(doc.body, { childList: true });
+      }
+      confirmed = await confirm({
+        title: t('liveHistoryDeleteConfirm'),
+        confirmLabel: t('liveHistoryDelete'),
+        cancelLabel,
+        variant: 'danger',
+        className: scopeClass,
+        ownerDocument: doc,
+      });
+    } catch {
+      if (this.host.isConnected && this.o.store() === store) this.o.onError('failed');
+      return;
+    } finally {
+      observer?.disconnect();
+    }
+    if (!confirmed || !this.host.isConnected || this.o.store() !== store) return;
     try {
       await store.delete(conversationId);
     } catch {

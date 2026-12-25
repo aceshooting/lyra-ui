@@ -152,4 +152,38 @@ describe('lr-live-chat with a server', () => {
     element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
     await waitUntil(() => spy.seen.some(entry => entry.path === '/history'), 'history listed through the element fetch');
   });
+
+  it('deletes a conversation from History in server mode without an explicit .history store', async () => {
+    let items = [{
+      conversationId: 'conv-server-01',
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:05:00Z',
+      mode: 'hosted',
+      provider: 'fixture',
+      model: 'model-a',
+      firstPrompt: 'Server conversation to delete',
+      turns: 1,
+    }];
+    const deletes: Array<{ path: string; header: string | null }> = [];
+    const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+      const path = new URL(String(input), location.href).pathname.slice(BASE.length);
+      if (path === '/config') return Response.json({ protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', history: true, providers: [provider] });
+      if (path === '/history') return Response.json(items);
+      if (path === '/history/conv-server-01' && init.method === 'DELETE') {
+        deletes.push({ path, header: new Headers(init.headers).get('x-lyra-live') });
+        items = [];
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    const element = await mount(fetchFn);
+    await waitFor(element, '[data-action="history"]');
+    element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
+    await waitFor(element, '[data-delete="conv-server-01"]');
+    element.shadowRoot?.querySelector<HTMLElement>('[data-delete="conv-server-01"]')?.click();
+    await waitUntil(() => document.querySelector('[data-lr-confirm-action="confirm"]') !== null, 'confirmation dialog opened', { timeout: 3000 });
+    document.querySelector<HTMLElement>('[data-lr-confirm-action="confirm"]')!.click();
+    await waitUntil(() => deletes.length === 1 && element.shadowRoot?.querySelector('[data-delete="conv-server-01"]') === null, 'DELETE sent and row removed', { timeout: 3000 });
+    expect(deletes).to.deep.equal([{ path: '/history/conv-server-01', header: '1' }]);
+  });
 });

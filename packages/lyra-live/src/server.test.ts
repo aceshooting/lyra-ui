@@ -296,3 +296,82 @@ test('owners are equal by value whatever their key order, and never across shape
   ];
   for (const [a, b, equal] of pairs) assert.deepEqual([sameOwner(a, b), sameOwner(b, a)], [equal, equal], `${JSON.stringify(a)} ${JSON.stringify(b)}`);
 });
+
+test('POST /tools enforces requiresApproval and approveTool fail-closed under both public and authorized access', async () => {
+  let runs = 0;
+  const destructive = defineTool({
+    name: 'wipe_db',
+    description: 'Wipe database.',
+    inputSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } }, additionalProperties: false },
+    requiresApproval: true,
+    async run() {
+      runs += 1;
+      return 'wiped';
+    },
+  });
+  const conditional = defineTool({
+    name: 'mutate',
+    description: 'Mutate rows.',
+    inputSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } }, additionalProperties: false },
+    requiresApproval: args => args['dryRun'] !== true,
+    async run(input) {
+      runs += 1;
+      return input;
+    },
+  });
+  const throwingPredicate = defineTool({
+    name: 'risky',
+    description: 'Throwing predicate.',
+    inputSchema: { type: 'object', properties: {} },
+    requiresApproval: () => { throw new Error('predicate boom'); },
+    async run() {
+      runs += 1;
+      return 'ran';
+    },
+  });
+
+  // Without approveTool, flagged tools fail closed with 403 forbidden (both public and authorized).
+  for (const toolsAccess of ['public', 'authorized'] as const) {
+    runs = 0;
+    const h = harness(undefined, { tools: [destructive, conditional, throwingPredicate], toolsAccess });
+    const denied = await h.handler(post('/tools', { name: 'wipe_db', input: {} }));
+    assert.equal(denied.status, 403);
+    assert.equal(await errorOf(denied), 'forbidden');
+    const condDenied = await h.handler(post('/tools', { name: 'mutate', input: { dryRun: false } }));
+    assert.equal(condDenied.status, 403);
+    assert.equal(await errorOf(condDenied), 'forbidden');
+    const throwDenied = await h.handler(post('/tools', { name: 'risky', input: {} }));
+    assert.equal(throwDenied.status, 403);
+    assert.equal(await errorOf(throwDenied), 'forbidden');
+    assert.equal(runs, 0);
+    // Predicate returning false does not require approval.
+    const safe = await h.handler(post('/tools', { name: 'mutate', input: { dryRun: true } }));
+    assert.equal(safe.status, 200);
+    assert.deepEqual(await safe.json(), { output: { dryRun: true } });
+  }
+
+  // With approveTool returning false, non-boolean truthy, or throwing -> 403 forbidden.
+  runs = 0;
+  for (const hook of [async () => false, async () => 'yes' as unknown as boolean, async () => { throw new Error('boom'); }]) {
+    const h = harness(undefined, { tools: [destructive], approveTool: hook });
+    const res = await h.handler(post('/tools', { name: 'wipe_db', input: {} }));
+    assert.equal(res.status, 403);
+    assert.equal(await errorOf(res), 'forbidden');
+  }
+  assert.equal(runs, 0);
+
+  // With approveTool returning strictly true -> runs and returns 200.
+  const asked: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const approved = harness(undefined, {
+    tools: [destructive],
+    async approveTool(req) {
+      asked.push({ name: req.name, args: req.args });
+      return true;
+    },
+  });
+  const ok = await approved.handler(post('/tools', { name: 'wipe_db', input: { dryRun: false } }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { output: 'wiped' });
+  assert.equal(runs, 1);
+  assert.deepEqual(asked, [{ name: 'wipe_db', args: { dryRun: false } }]);
+});

@@ -9,10 +9,11 @@ import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { HistorySummary } from '@aceshooting/lyra-live/history.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
 import { LYRA_LIVE_STRINGS } from '@aceshooting/lyra-live/localization.js';
-import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
+import type { JsonValue, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, doneEvent, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
+import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-reliability';
 const MODELS = [{ id: 'model-a', label: 'Model A' }];
@@ -146,7 +147,7 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
     const transport = fakeTransport({
       config: serverConfig(MODELS),
       turns: [
-        [{ type: 'dashboard', title: 'Bad', view: { version: '1' } as unknown as Record<string, unknown> }, { type: 'text', text: 'Recovered' }, doneEvent('Q', 'Recovered')],
+        [{ type: 'dashboard', title: 'Bad', view: { version: '1' } as unknown as JsonValue }, { type: 'text', text: 'Recovered' }, doneEvent('Q', 'Recovered')],
         [{ type: 'error', code: 'constructor' as unknown as 'failed' }],
       ],
     });
@@ -215,7 +216,7 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
         configCalls += 1;
         if (configCalls === 1) throw Object.assign(new Error('401'), { code: 'unauthorized' });
         if (configCalls === 2) {
-          return await new Promise<ReturnType<typeof serverConfig>>((resolve, reject) => {
+          return await new Promise<ReturnType<typeof serverConfig>>((_resolve, reject) => {
             signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { code: 'aborted' })), { once: true });
           });
         }
@@ -339,5 +340,83 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
     const meta = shadow(element, '[part~="history-open"] .history-meta')?.textContent ?? '';
     expect(meta).to.include('fake');
     expect(meta.trim().length).to.be.greaterThan(5);
+  });
+
+  it('applies --lr-font-mono, RTL bidi isolation, aria-describedby on delete buttons, and scoped dir/locale on confirm()', async () => {
+    expectLocaleFallback('ar', EXPECTED_LOCALE_KEYS);
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', 'test-key-not-real', false);
+    const danger = defineTool({
+      name: 'publish_report',
+      description: 'Publish.',
+      inputSchema: { type: 'object', properties: { target: { type: 'string' } } },
+      requiresApproval: true,
+      run: async () => 'ok',
+    });
+    const store = memoryStore();
+    store.list = async () => [{ conversationId: 'conv-rtl-001', createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'byok', provider: 'openai', model: 'model-a', firstPrompt: 'Sales Q4', turns: 1 }];
+    const element = await fixture<LyraLiveChatElement>(html`
+      <lr-live-chat dir="rtl" lang="ar" mode="browser" storage-namespace=${NAMESPACE}
+        .providers=${['openai']} .catalog=${initialCatalog} .tools=${[danger]} .history=${store}
+        .fetch=${providerFetch([toolStream('publish_report', { target: 'prod' }), textStream('Done.')])}></lr-live-chat>
+    `);
+    element.style.setProperty('--lr-font-mono', "'CustomMonoTest', monospace");
+    await waitFor(element, '[data-control="model"]');
+
+    // Approval args use --lr-font-mono, dir="ltr", and unicode-bidi: isolate.
+    await submit(element, 'Publish');
+    await waitFor(element, '.approval-args');
+    const argsEl = shadow(element, '.approval-args')!;
+    expect(argsEl.getAttribute('dir')).to.equal('ltr');
+    expect(getComputedStyle(argsEl).fontFamily).to.include('CustomMonoTest');
+    expect(getComputedStyle(argsEl).unicodeBidi).to.equal('isolate');
+    element.stop();
+    await elementUpdated(element);
+
+    // History row prompt has dir="auto" and [data-delete] links via aria-describedby.
+    shadow(element, '[data-action="history"]')!.click();
+    await waitFor(element, '[data-delete="conv-rtl-001"]');
+    const promptEl = shadow(element, '.history-prompt')!;
+    const deleteBtn = shadow(element, '[data-delete="conv-rtl-001"]')!;
+    expect(promptEl.getAttribute('dir')).to.equal('auto');
+    expect(promptEl.id.length).to.be.greaterThan(0);
+    expect(deleteBtn.getAttribute('aria-describedby')).to.equal(promptEl.id);
+
+    // Scoped dir/lang on <lr-live-chat> forward onto the transient confirm() dialog.
+    deleteBtn.click();
+    await waitUntil(() => document.querySelector('[data-lr-confirm-action="cancel"]') !== null, 'confirm dialog shown', { timeout: 3000 });
+    const confirmDialog = document.querySelector('[data-lr-confirm-action="cancel"]')!.closest('lr-dialog')!;
+    expect(confirmDialog.getAttribute('dir')).to.equal('rtl');
+    expect(confirmDialog.getAttribute('lang')).to.equal('ar');
+    document.querySelector<HTMLElement>('[data-lr-confirm-action="cancel"]')!.click();
+    await waitUntil(() => document.querySelector('[data-lr-confirm-action]') === null, 'confirm closed', { timeout: 3000 });
+  });
+
+  it('draws visible borders on auth-prompt, error, and provisional banners under forced-colors', async () => {
+    if (!(await enterForcedColors())) return;
+    const authTransport = fakeTransport({ turns: [] });
+    authTransport.config = async () => { throw Object.assign(new Error('401'), { code: 'unauthorized' }); };
+    const authEl = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${authTransport}></lr-live-chat>`);
+    await waitFor(authEl, '[data-action="sign-in-cancel"]');
+    shadow(authEl, '[data-action="sign-in-cancel"]')!.click();
+    await waitFor(authEl, '[part~="auth-prompt"]');
+    expect(getComputedStyle(shadow(authEl, '[part~="auth-prompt"]')!).borderTopStyle).to.not.equal('none');
+
+    const hold = gate();
+    const provisionalView = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'lyra-live', revision: 1, root: { id: 'r', type: 'text', text: 'Draft' } };
+    const errEl = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${{
+      mode: 'server' as const,
+      async config() { return serverConfig(MODELS); },
+      async *send(): AsyncIterable<LiveWireEvent> {
+        yield { type: 'dashboard', title: 'Draft', view: provisionalView, provisional: true };
+        await hold.opened;
+        yield { type: 'error', code: 'provider-unavailable' };
+      },
+    }}></lr-live-chat>`);
+    await submit(errEl, 'Test');
+    await waitFor(errEl, '[part~="provisional"]');
+    expect(getComputedStyle(shadow(errEl, '[part~="provisional"]')!).borderTopStyle).to.not.equal('none');
+    hold.open();
+    await waitFor(errEl, '[part~="error"]');
+    expect(getComputedStyle(shadow(errEl, '[part~="error"]')!).borderTopStyle).to.not.equal('none');
   });
 });

@@ -7,9 +7,11 @@
  * remember checkbox remain.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
 import { guard } from 'lit/directives/guard.js';
 import type { LiveModelInfo } from './connector.js';
 import type { KeepList } from './live-chat-stream.js';
+import { buttonTag, chatComposerTag, checkboxTag, inputTag, optionTag, segmentedTag, selectTag } from './live-chat-tags.js';
 import type { LyraLiveStringKey } from './localization.js';
 import type { LiveStrings, LiveTranslate } from './live-chat-turns.js';
 import type { LiveProviderConfig, LiveTransportConfig } from './transports.js';
@@ -161,31 +163,31 @@ function renderPickers(o: ControlsOptions): TemplateResult | typeof nothing {
   const models = o.provider?.models ?? [];
   const efforts = offeredEfforts(o.model);
   if (providers.length < 2 && !models.length && !efforts.length) return nothing;
-  return html`<div slot="toolbar" part="pickers" class="pickers">
+  return staticHtml`<div slot="toolbar" part="pickers" class="pickers">
     ${providers.length > 1
-      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="provider" label=${o.t('liveProvider')} .value=${o.provider?.id ?? ''} .strings=${o.strings} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onProvider(valueOf(e))}>
-          ${providers.map(p => html`<lr-option value=${p.id} data-provider=${p.id}>${p.label}</lr-option>`)}
-        </lr-select>`
+      ? staticHtml`<${selectTag} class="live-select" size="s" appearance="plain" label-display="hidden" data-control="provider" label=${o.t('liveProvider')} .value=${o.provider?.id ?? ''} .strings=${o.strings} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onProvider(valueOf(e))}>
+          ${providers.map(p => staticHtml`<${optionTag} value=${p.id} data-provider=${p.id}>${p.label}</${optionTag}>`)}
+        </${selectTag}>`
       : nothing}
     ${models.length
-      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="model" label=${o.t('liveModel')} .value=${o.model?.id ?? ''} .strings=${o.strings} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onModel(valueOf(e))}>
-          ${guard([models, ...Object.values(TAG_KEYS).map(key => o.t(key))], () => models.map(m => html`<lr-option value=${m.id} data-model=${m.id}>${m.label}${(m.tags ?? []).filter(tag => Object.hasOwn(TAG_KEYS, tag)).map(tag => html` <span class="model-tag" data-tag=${tag}>${o.t(TAG_KEYS[tag]!)}</span>`)}</lr-option>`))}
-        </lr-select>`
+      ? staticHtml`<${selectTag} class="live-select" size="s" appearance="plain" label-display="hidden" data-control="model" label=${o.t('liveModel')} .value=${o.model?.id ?? ''} .strings=${o.strings} ?disabled=${o.disabled} @lr-change=${(e: Event) => o.onModel(valueOf(e))}>
+          ${guard([models, ...Object.values(TAG_KEYS).map(key => o.t(key))], () => models.map(m => staticHtml`<${optionTag} value=${m.id} data-model=${m.id}>${m.label}${(m.tags ?? []).filter(tag => Object.hasOwn(TAG_KEYS, tag)).map(tag => html` <span class="model-tag" data-tag=${tag}>${o.t(TAG_KEYS[tag]!)}</span>`)}</${optionTag}>`))}
+        </${selectTag}>`
       : nothing}
     ${efforts.length
-      ? html`<lr-select size="s" appearance="plain" label-display="hidden" data-control="effort" label=${o.t('liveEffort')} .value=${o.effort || 'default'} .strings=${o.strings} ?disabled=${o.disabled}
+      ? staticHtml`<${selectTag} class="live-select" size="s" appearance="plain" label-display="hidden" data-control="effort" label=${o.t('liveEffort')} .value=${o.effort || 'default'} .strings=${o.strings} ?disabled=${o.disabled}
           @lr-change=${(e: Event) => { const v = valueOf(e); o.onEffort(v === 'default' ? '' : (v as LiveEffort)); }}>
           <span slot="start" class="picker-label" aria-hidden="true">${o.t('liveEffort')}</span>
-          <lr-option value="default">${o.t('liveEffortDefault')}</lr-option>
-          ${efforts.map(effort => html`<lr-option value=${effort}>${o.t(EFFORT_KEYS[effort]!)}</lr-option>`)}
-        </lr-select>`
+          <${optionTag} value="default">${o.t('liveEffortDefault')}</${optionTag}>
+          ${efforts.map(effort => staticHtml`<${optionTag} value=${effort}>${o.t(EFFORT_KEYS[effort]!)}</${optionTag}>`)}
+        </${selectTag}>`
       : nothing}
   </div>`;
 }
 
 function renderKey(o: ControlsOptions, key: LiveKeyState): TemplateResult {
   const remember = key.offerRemember
-    ? html`<lr-checkbox data-control="remember" .checked=${key.remembered} .strings=${o.strings} ?disabled=${o.disabled} @change=${(e: Event) => o.onRemember(checkedOf(e))}>${o.t('liveRememberKey')}</lr-checkbox>`
+    ? staticHtml`<${checkboxTag} class="live-checkbox" data-control="remember" .checked=${key.remembered} .strings=${o.strings} ?disabled=${o.disabled} @change=${(e: Event) => o.onRemember(checkedOf(e))}>${o.t('liveRememberKey')}</${checkboxTag}>`
     : nothing;
   const save = (input: { value: string } | null | undefined): void => {
     const value = input?.value ?? '';
@@ -194,11 +196,11 @@ function renderKey(o: ControlsOptions, key: LiveKeyState): TemplateResult {
     if (value.trim()) o.onKey(value, key.remembered);
   };
   const field = (event: Event): { value: string } | null => (event.currentTarget as Element).parentNode?.querySelector<HTMLElement & { value: string }>('[data-control="key"]') ?? null;
-  return html`<div part="key" class="key">
+  return staticHtml`<div part="key" class="key">
     ${key.stored
-      ? html`<lr-button size="s" appearance="outlined" data-control="forget" .strings=${o.strings} ?disabled=${o.disabled} @click=${() => o.onForget()}>${o.t('liveForgetKey')}</lr-button>`
-      : html`<lr-input autofocus type="password" size="s" password-toggle autocomplete="off" spellcheck="false" data-control="key" label=${o.t('liveApiKey')} .strings=${o.strings} ?disabled=${o.disabled} @change=${(e: Event) => save(field(e))}></lr-input>
-          <lr-button size="s" appearance="outlined" data-control="save-key" .strings=${o.strings} ?disabled=${o.disabled} @click=${(e: Event) => save(field(e))}>${o.t('liveSaveKey')}</lr-button>`}
+      ? staticHtml`<${buttonTag} class="live-button" size="s" appearance="outlined" data-control="forget" .strings=${o.strings} ?disabled=${o.disabled} @click=${() => o.onForget()}>${o.t('liveForgetKey')}</${buttonTag}>`
+      : staticHtml`<${inputTag} class="live-input" autofocus type="password" size="s" password-toggle autocomplete="off" spellcheck="false" data-control="key" label=${o.t('liveApiKey')} .strings=${o.strings} ?disabled=${o.disabled} @change=${(e: Event) => save(field(e))}></${inputTag}>
+          <${buttonTag} class="live-button" size="s" appearance="outlined" data-control="save-key" .strings=${o.strings} ?disabled=${o.disabled} @click=${(e: Event) => save(field(e))}>${o.t('liveSaveKey')}</${buttonTag}>`}
     ${remember}
   </div>`;
 }
@@ -228,8 +230,8 @@ export function renderComposer(o: ControlsOptions, blocked: boolean, onSubmit: (
     sendMessage: o.t('liveSend'),
     stopGenerating: o.t('liveStop'),
   });
-  return html`<lr-chat-composer part="composer" placeholder=${o.t('liveComposerPlaceholder')} status=${o.disabled ? 'streaming' : 'idle'}
-    toolbar-placement="actions" actions-layout="below" .strings=${composerStrings} ?submit-disabled=${blocked} @lr-submit=${onSubmit} @lr-stop=${onStop} @lr-input=${onInput}>${renderPickers(o)}</lr-chat-composer>
+  return staticHtml`<${chatComposerTag} part="composer" placeholder=${o.t('liveComposerPlaceholder')} status=${o.disabled ? 'streaming' : 'idle'}
+    toolbar-placement="actions" actions-layout="below" .strings=${composerStrings} ?submit-disabled=${blocked} @lr-submit=${onSubmit} @lr-stop=${onStop} @lr-input=${onInput}>${renderPickers(o)}</${chatComposerTag}>
     ${renderDataNote(o)}`;
 }
 
@@ -257,10 +259,10 @@ export interface ModeSwitchOptions {
 /** The compact mode switch of the top row; nothing unless two or more modes are offered. */
 export function renderModeSwitch(o: ModeSwitchOptions): TemplateResult | typeof nothing {
   if (o.modes.length < 2) return nothing;
-  return html`<lr-segmented part="modes" class="modes" size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} .strings=${o.strings} ?disabled=${o.disabled}
+  return staticHtml`<${segmentedTag} part="modes" class="modes" size="s" data-control="mode" label=${o.t('liveMode')} .value=${o.mode} .strings=${o.strings} ?disabled=${o.disabled}
     .items=${o.keep('modes', o.modes.map(mode => {
       const label = o.t(MODE_KEYS[mode]);
       return o.compact && mode === 'browser' ? { value: mode, label: o.t('liveApiKey'), ariaLabel: label, title: label } : { value: mode, label };
     }))}
-    @lr-change=${(e: CustomEvent<{ value: string }>) => o.onMode(e.detail.value as LiveChatMode)}></lr-segmented>`;
+    @lr-change=${(e: CustomEvent<{ value: string }>) => o.onMode(e.detail.value as LiveChatMode)}></${segmentedTag}>`;
 }

@@ -168,9 +168,12 @@ export function protocolSchemaErrors(schemas: ProtocolSchemaSet): string[] {
 /**
  * The event-ordering rules of `docs/protocol.md` for one complete chat stream: `start` first and
  * once; exactly one terminal `done` or `error`, last; every `tool` call opened once by `running` and
- * closed by the same id and name; `status` names a running tool; `dashboard` only under server
+ * closed by the same id and name; `approval-request` names a running tool call (and the start's
+ * `turnId`, when present) at most once, and `approval-decision` answers a pending `approval-request`
+ * while the call is still running; `status` names a running tool; `dashboard` only under server
  * validation and `dashboard-candidate` only under client validation, naming the start's `turnId`
- * and a running call; no call still running at `done`. Returns the broken rules, empty when none.
+ * and a running call; no call still running or approval still pending at `done`. Returns the broken
+ * rules, empty when none.
  */
 export function protocolStreamErrors(events: readonly unknown[], validation: ProtocolDashboardValidation): string[] {
   const errors: string[] = [];
@@ -182,6 +185,7 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
   const last = list.at(-1)?.['type'];
   if (terminals !== 1 || (last !== 'done' && last !== 'error')) errors.push('exactly one terminal done or error, last');
   const tools = new Map<string, { name: unknown; state: string }>();
+  const approvals = new Map<string, 'pending' | 'decided'>();
   for (const event of list) {
     const id = str(event['id']);
     if (event['type'] === 'tool') {
@@ -190,7 +194,23 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
         if (seen) errors.push(`tool ${id} runs once`);
         tools.set(id, { name: event['name'], state: 'running' });
       } else if (seen?.state !== 'running' || seen.name !== event['name']) errors.push(`tool ${id} ends after its running event`);
-      else seen.state = str(event['state']);
+      else {
+        if (event['state'] === 'done' && approvals.get(id) === 'pending') errors.push(`tool ${id} finishes after its approval-decision`);
+        seen.state = str(event['state']);
+      }
+    }
+    if (event['type'] === 'approval-request') {
+      const callId = str(event['callId']);
+      const runningTool = tools.get(callId);
+      if (runningTool?.state !== 'running' || runningTool.name !== event['name']) errors.push('approval-request names a running tool call');
+      if (event['turnId'] !== undefined && event['turnId'] !== start?.['turnId']) errors.push('approval-request turnId is the start turnId');
+      if (approvals.has(callId)) errors.push(`approval-request ${callId} appears once`);
+      else approvals.set(callId, 'pending');
+    }
+    if (event['type'] === 'approval-decision') {
+      const callId = str(event['callId']);
+      if (approvals.get(callId) !== 'pending' || tools.get(callId)?.state !== 'running') errors.push('approval-decision answers a pending approval-request');
+      else approvals.set(callId, 'decided');
     }
     if (event['type'] === 'status' && ![...tools.values()].some(t => t.state === 'running' && t.name === event['tool'])) errors.push('status names a running tool');
     if (event['type'] === 'dashboard' && validation !== 'server') errors.push('dashboard only under server validation');
@@ -201,5 +221,6 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
     }
   }
   if (last === 'done' && [...tools.values()].some(t => t.state === 'running')) errors.push('done leaves no tool running');
+  if (last === 'done' && [...approvals.values()].some(state => state === 'pending')) errors.push('done leaves no approval pending');
   return errors;
 }

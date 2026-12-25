@@ -29,7 +29,10 @@ describe('lr-live-chat lazy parts', () => {
     const element = await mount(fakeTransport({ turns: [] }));
     await registered('lr-split-panel', 'lr-icon-button');
     await elementUpdated(element);
-    for (const tag of ['lr-details', 'lr-export-button', 'lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-segmented', 'lr-gen-view']) expect(defined(tag), tag).to.equal(false);
+    for (const tag of [
+      'lr-button', 'lr-chat-message', 'lr-typing-indicator', 'lr-suggestion-chips',
+      'lr-details', 'lr-export-button', 'lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-segmented', 'lr-gen-view',
+    ]) expect(defined(tag), tag).to.equal(false);
     expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
     expect(requested('/overlays/dialog/confirm.js')).to.equal(false);

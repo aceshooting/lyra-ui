@@ -7,7 +7,7 @@
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { LiveOwner } from './history.js';
-import { admitToolInput, fitToolOutput, runTool, type LiveTool, type LiveToolResult } from './tools.js';
+import { admitToolInput, fitToolOutput, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { utf8Bytes } from './utf8.js';
@@ -226,19 +226,6 @@ function serverToolUses(usage: LiveUsage): number {
 
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
 const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-function toolRequiresApproval(tool: LiveTool, args: Record<string, unknown>): boolean {
-  if (tool.requiresApproval === true) return true;
-  if (typeof tool.requiresApproval === 'function') {
-    try {
-      return tool.requiresApproval(args) === true;
-    } catch {
-      // Fail closed: a throwing predicate still requires explicit approval.
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
 async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {

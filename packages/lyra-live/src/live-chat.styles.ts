@@ -68,17 +68,22 @@ export const styles = css`
   /* Lazily registered parts hold their place until defined: the split as its 40/60 columns, the
      controls as reserved blank boxes, the dialog and the steps not at all. */
   .split:not(:defined) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-  lr-select:not(:defined),
-  lr-input:not(:defined) { display: block; visibility: hidden; min-block-size: var(--lr-size-3rem); }
-  .pickers lr-select:not(:defined) { display: inline-block; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-8rem); }
-  lr-segmented:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-10rem); }
-  lr-checkbox:not(:defined),
-  lr-export-button:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-icon-button-size); }
-  lr-icon-button:not(:defined) { display: inline-block; visibility: hidden; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
-  lr-dialog:not(:defined),
-  lr-tooltip:not(:defined),
-  lr-dropdown-item:not(:defined),
-  lr-details:not(:defined) { display: none; }
+  .live-select:not(:defined),
+  .live-input:not(:defined) { display: block; visibility: hidden; min-block-size: var(--lr-size-3rem); }
+  .pickers .live-select:not(:defined) { display: inline-block; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-8rem); }
+  .modes:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-10rem); }
+  .live-checkbox:not(:defined),
+  .live-export:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-icon-button-size); }
+  .live-icon-btn:not(:defined) { display: inline-block; visibility: hidden; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
+  .live-button:not(:defined) { display: inline-flex; align-items: center; min-block-size: var(--lr-icon-button-size); }
+  .chips:not(:defined),
+  .quick-tools:not(:defined) { display: block; visibility: hidden; min-block-size: var(--lr-icon-button-size); }
+  .message:not(:defined) { display: block; }
+  .working:not(:defined) { display: block; min-block-size: var(--lr-size-1-5rem); }
+  .live-dialog:not(:defined),
+  .live-tooltip:not(:defined),
+  .live-dropdown-item:not(:defined),
+  .steps:not(:defined) { display: none; }
   /* Sign-in must stay reachable while its dialog loads: the content shows in place until then. */
   .auth-dialog:not(:defined)[data-open] { display: flex; flex-direction: column; gap: var(--lr-space-xs); }
   .view-pending {
@@ -107,12 +112,12 @@ export const styles = css`
   .canvas-pane { padding-inline-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   /* Modern chat look: rounded user bubbles, unboxed assistant replies, a rounded composer card. */
-  lr-chat-message {
+  .message {
     --lr-chat-message-user-bubble-radius: var(--_lr-live-bubble-radius);
     --lr-chat-message-user-bubble-padding: var(--lr-space-s) var(--lr-space-m);
   }
   /* Replies sit in a start-side neutral bubble; a transparent fill gives the unboxed look. */
-  lr-chat-message[message-role='assistant'] {
+  .message[message-role='assistant'] {
     --lr-chat-message-width: fit-content;
     --lr-chat-message-max-width: 85%;
     --lr-chat-message-bubble-border-width: 0;
@@ -121,27 +126,27 @@ export const styles = css`
     --lr-chat-message-assistant-bubble-padding: var(--lr-space-s) var(--lr-space-m);
   }
   @media (forced-colors: active) {
-    lr-chat-message[message-role='assistant'] { --lr-chat-message-bubble-border-width: var(--lr-border-width-thin); }
+    .message[message-role='assistant'] { --lr-chat-message-bubble-border-width: var(--lr-border-width-thin); }
   }
   /* Quiet text alone is too faint on the reply fill; halfway to the body color keeps it muted and legible. */
-  lr-chat-message[message-role='assistant'] :is(.usage, .status) {
+  .message[message-role='assistant'] :is(.usage, .status) {
     color: color-mix(in oklab, var(--lr-color-text-quiet), var(--lr-color-text));
   }
   /* Copy: revealed on hover or keyboard focus, always shown without hover; its space stays reserved. */
-  lr-copy-button:not(:defined) { display: inline-block; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
-  lr-chat-message .copy {
+  .copy:not(:defined) { display: inline-block; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
+  .message .copy {
     opacity: 0;
     transition: opacity var(--lr-transition-fast);
   }
-  lr-chat-message:hover .copy,
-  lr-chat-message:focus-within .copy { opacity: 1; }
+  .message:hover .copy,
+  .message:focus-within .copy { opacity: 1; }
   @media (hover: none) {
-    lr-chat-message .copy { opacity: 1; }
+    .message .copy { opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
-    lr-chat-message .copy { transition: none; }
+    .message .copy { transition: none; }
   }
-  lr-chat-message lr-typing-indicator { display: block; margin-block: var(--lr-space-2xs); }
+  .message .working { display: block; margin-block: var(--lr-space-2xs); }
   [part~='composer'] {
     flex: 0 0 auto;
     --lr-chat-composer-radius: var(--_lr-live-composer-radius);
@@ -156,9 +161,9 @@ export const styles = css`
     gap: var(--lr-space-2xs);
     min-inline-size: 0;
   }
-  .pickers lr-select { max-inline-size: var(--lr-size-16rem); min-inline-size: 0; }
+  .pickers .live-select { max-inline-size: var(--lr-size-16rem); min-inline-size: 0; }
   .picker-label { color: var(--lr-color-text-quiet); }
-  lr-chat-message[message-role='user'] {
+  .message[message-role='user'] {
     --lr-chat-message-width: fit-content;
     --lr-chat-message-max-width: 85%;
   }
@@ -190,7 +195,7 @@ export const styles = css`
     --lr-suggestion-chips-label-lines: 2;
   }
   /* Each chip, like each message (dir=auto), follows its own text direction inside a mirrored layout. */
-  .transcript-chips lr-suggestion-chips::part(chip-label) { unicode-bidi: plaintext; }
+  .transcript-chips :is(.chips, .quick-tools)::part(chip-label) { unicode-bidi: plaintext; }
   .steps {
     display: block;
     inline-size: fit-content;
@@ -251,10 +256,11 @@ export const styles = css`
   }
   .approval-args {
     margin: 0;
-    font-family: var(--lr-font-family-mono, monospace);
+    font-family: var(--lr-font-mono, monospace);
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
     overflow-wrap: anywhere;
+    unicode-bidi: isolate;
   }
   .approval-actions {
     display: flex;
@@ -358,6 +364,15 @@ export const styles = css`
     outline-offset: var(--lr-focus-ring-offset);
   }
   @media (forced-colors: active) {
+    [part~='auth-prompt'],
+    .error,
+    .provisional {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    .error,
+    .provisional {
+      border-inline-start-width: var(--lr-size-3px);
+    }
     [data-action='settings'][data-attention] {
       --lr-icon-button-bg: Highlight;
       --lr-icon-button-color: HighlightText;

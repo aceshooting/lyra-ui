@@ -3,9 +3,11 @@
  * for each provider whose key is missing. Escape and focus return come from `lr-dialog`, which
  * (like the key input inside it) loads when the dialog first renders.
  */
-import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import type { LiveKeyState } from './live-chat-controls.js';
+import { buttonTag, dialogTag } from './live-chat-tags.js';
 import type { LiveStrings, LiveTranslate } from './live-chat-turns.js';
 
 /** Hooks the element gives the settings controller. */
@@ -124,9 +126,9 @@ export class LiveSettingsController implements ReactiveController {
       if (event.target === event.currentTarget) void this.focusKey(event.currentTarget as HTMLElement);
     };
     const strings = this.o.strings();
-    return html`<lr-dialog part="settings-dialog" class="settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} .strings=${strings} @lr-close=${onClose} @lr-initial-focus=${onShown} @lr-after-show=${onShown}>
+    return staticHtml`<${dialogTag} part="settings-dialog" class="live-dialog settings-dialog" label=${this.o.t('liveSettings')} .open=${this.open} .strings=${strings} @lr-close=${onClose} @lr-initial-focus=${onShown} @lr-after-show=${onShown}>
       ${body}
-      <lr-button slot="footer" size="s" variant="brand" appearance="accent" data-action="settings-done" .strings=${strings} @click=${() => this.close()}>${this.o.t('liveSettingsDone')}</lr-button>
-    </lr-dialog>`;
+      <${buttonTag} class="live-button" slot="footer" size="s" variant="brand" appearance="accent" data-action="settings-done" .strings=${strings} @click=${() => this.close()}>${this.o.t('liveSettingsDone')}</${buttonTag}>
+    </${dialogTag}>`;
   }
 }

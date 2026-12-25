@@ -137,3 +137,47 @@ test('createConnector forwards the anthropic betas, extraBody and serverTools', 
   assert.equal(body['fallbacks'], 'default');
   assert.deepEqual(body['tools'], [{ type: 'web_search_v-fixture', name: 'web_search', allowed_callers: ['direct'] }]);
 });
+
+test('all connectors disable redirects and omit credentials, reject redirects, and forbid URL credentials/query/fragment', async () => {
+  const openaiCaptured: Captured[] = [];
+  const oa = createConnector('openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openaiCaptured) });
+  await collect(oa.stream(request(), new AbortController().signal));
+  assert.equal(openaiCaptured[0]?.init.redirect, 'error');
+  assert.equal(openaiCaptured[0]?.init.credentials, 'omit');
+
+  const geminiCaptured: Captured[] = [];
+  const gn = createConnector('gemini', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('gemini-native-text')), geminiCaptured) });
+  await collect(gn.stream(request(), new AbortController().signal));
+  assert.equal(geminiCaptured[0]?.init.redirect, 'error');
+  assert.equal(geminiCaptured[0]?.init.credentials, 'omit');
+
+  const anthropicCaptured: Captured[] = [];
+  const an = createConnector('anthropic', { apiKey: KEY, anthropicVersion: 'version-fixture', fetch: fakeFetch(() => sseResponse(fixture('anthropic-text')), anthropicCaptured) });
+  await collect(an.stream(request(), new AbortController().signal));
+  assert.equal(anthropicCaptured[0]?.init.redirect, 'error');
+  assert.equal(anthropicCaptured[0]?.init.credentials, 'omit');
+
+  // Redirect refusal (Fetch throws TypeError under redirect: 'error') maps to network error.
+  const redirectError = createConnector('anthropic', {
+    apiKey: KEY,
+    anthropicVersion: 'version-fixture',
+    fetch: (async () => { throw new TypeError('redirect mode is set to error'); }) as typeof fetch,
+  });
+  const err = await failure(() => collect(redirectError.stream(request(), new AbortController().signal)));
+  assert.equal(err.code, 'network');
+
+  // Base URLs with embedded credentials, query strings, or fragments are rejected across all connector kinds.
+  const badUrls = [
+    'https://user:pass@api.example/v1',
+    'https://user@api.example/v1',
+    'https://api.example/v1?x=1',
+    'https://api.example/v1#frag',
+    'https://api.example/v1?',
+    'https://api.example/v1#',
+  ];
+  for (const baseUrl of badUrls) {
+    assert.throws(() => createConnector('openai', { apiKey: KEY, baseUrl }), TypeError, `openai ${baseUrl}`);
+    assert.throws(() => createConnector('gemini', { apiKey: KEY, baseUrl }), TypeError, `gemini ${baseUrl}`);
+    assert.throws(() => createConnector('anthropic', { apiKey: KEY, anthropicVersion: 'v1', baseUrl }), TypeError, `anthropic ${baseUrl}`);
+  }
+});

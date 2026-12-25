@@ -3,7 +3,9 @@
  * for `runAgentTurn`, `createLiveChatHandler` and `browserTransport`, with no dependency on any
  * MCP SDK package.
  */
-import { defineTool, LiveToolError, type JsonObjectSchema, type LiveTool } from './tools.js';
+import { compileSchemaPattern, validateSchema } from '@aceshooting/lyra-gen/schema.js';
+import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
+import { defineTool, LiveToolError, type JsonObjectSchema, type LiveTool, type LiveToolValidation } from './tools.js';
 import type { JsonValue } from './types.js';
 import { utf8Bytes } from './utf8.js';
 
@@ -67,9 +69,172 @@ const DEFAULT_MAX_OUTPUT_BYTES = 131_072;
 const MIN_OUTPUT_BYTES = 1024;
 const MAX_OUTPUT_BYTES = 524_288;
 const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_SCHEMA_DEPTH = 20;
 const TRUNCATED_SUFFIX = '\n…[truncated]';
+const TRUNCATED_SUFFIX_BYTES = utf8Bytes(TRUNCATED_SUFFIX);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const sameJson = (a: unknown, b: unknown): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+
+function matchesJsonType(value: unknown, expected: string): boolean {
+  switch (expected) {
+    case 'object': return isRecord(value);
+    case 'array': return Array.isArray(value);
+    case 'string': return typeof value === 'string';
+    case 'boolean': return typeof value === 'boolean';
+    case 'null': return value === null;
+    case 'number': return typeof value === 'number' && Number.isFinite(value);
+    case 'integer': return typeof value === 'number' && Number.isInteger(value);
+    default: return false;
+  }
+}
+
+/**
+ * Bounded fallback validator for MCP tool schemas that use keywords outside lyra-gen's strict
+ * subset (such as `format` or `default`). Still enforces `type`, `const`, `enum`, `anyOf`, `oneOf`,
+ * numeric/string/array/object bounds, screened `pattern`, `properties`, `required` and
+ * `additionalProperties`.
+ */
+function validateExtendedNode(value: unknown, schema: Record<string, unknown>, path: string, depth: number): string | undefined {
+  const at = (msg: string): string => (path ? `invalid input at ${path}: ${msg}` : `invalid input: ${msg}`);
+  if (depth > MAX_SCHEMA_DEPTH) return at('nesting depth limit exceeded');
+  if (value === undefined) return at('value must not be undefined');
+
+  const rawType = schema['type'];
+  if (typeof rawType === 'string') {
+    if (!matchesJsonType(value, rawType)) return at(`expected ${rawType}`);
+  } else if (Array.isArray(rawType)) {
+    const allowed = rawType.filter((entry): entry is string => typeof entry === 'string');
+    if (allowed.length && !allowed.some(entry => matchesJsonType(value, entry))) {
+      return at(`expected ${allowed.join(' or ')}`);
+    }
+  }
+
+  if (Object.hasOwn(schema, 'const') && !sameJson(value, schema['const'])) {
+    return at('value does not match const');
+  }
+  if (Array.isArray(schema['enum']) && !schema['enum'].some(item => sameJson(value, item))) {
+    return at('value is not in enum');
+  }
+
+  if (Array.isArray(schema['anyOf'])) {
+    const branches = schema['anyOf'].filter(isRecord);
+    if (branches.length && !branches.some(branch => validateExtendedNode(value, branch, path, depth + 1) === undefined)) {
+      return at('value did not match anyOf');
+    }
+  }
+  if (Array.isArray(schema['oneOf'])) {
+    const branches = schema['oneOf'].filter(isRecord);
+    if (branches.length) {
+      const matched = branches.filter(branch => validateExtendedNode(value, branch, path, depth + 1) === undefined).length;
+      if (matched !== 1) return at('value did not match exactly one schema in oneOf');
+    }
+  }
+
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return at('expected a finite number');
+    const min = schema['minimum'];
+    if (typeof min === 'number' && Number.isFinite(min)) {
+      const exclusive = schema['exclusiveMinimum'] === true;
+      if (exclusive ? value <= min : value < min) return at(`number must be ${exclusive ? '>' : '>='} ${min}`);
+    }
+    const exMin = schema['exclusiveMinimum'];
+    if (typeof exMin === 'number' && Number.isFinite(exMin) && value <= exMin) return at(`number must be > ${exMin}`);
+    const max = schema['maximum'];
+    if (typeof max === 'number' && Number.isFinite(max)) {
+      const exclusive = schema['exclusiveMaximum'] === true;
+      if (exclusive ? value >= max : value > max) return at(`number must be ${exclusive ? '<' : '<='} ${max}`);
+    }
+    const exMax = schema['exclusiveMaximum'];
+    if (typeof exMax === 'number' && Number.isFinite(exMax) && value >= exMax) return at(`number must be < ${exMax}`);
+  }
+
+  if (typeof value === 'string') {
+    const minLen = schema['minLength'];
+    const maxLen = schema['maxLength'];
+    if ((typeof minLen === 'number' && Number.isFinite(minLen)) || (typeof maxLen === 'number' && Number.isFinite(maxLen))) {
+      const len = [...value].length;
+      if (typeof minLen === 'number' && Number.isFinite(minLen) && len < minLen) return at(`string shorter than minLength ${minLen}`);
+      if (typeof maxLen === 'number' && Number.isFinite(maxLen) && len > maxLen) return at(`string longer than maxLength ${maxLen}`);
+    }
+    if (typeof schema['pattern'] === 'string') {
+      const regex = compileSchemaPattern(schema['pattern']);
+      if (!regex) return at('unsupported or unsafe pattern');
+      if (!regex.test(value)) return at('string does not match pattern');
+    }
+  }
+
+  if (Array.isArray(value)) {
+    const minItems = schema['minItems'];
+    const maxItems = schema['maxItems'];
+    if (typeof minItems === 'number' && Number.isFinite(minItems) && value.length < minItems) return at(`array shorter than minItems ${minItems}`);
+    if (typeof maxItems === 'number' && Number.isFinite(maxItems) && value.length > maxItems) return at(`array longer than maxItems ${maxItems}`);
+    const items = schema['items'];
+    if (isRecord(items)) {
+      for (let i = 0; i < value.length; i += 1) {
+        const issue = validateExtendedNode(value[i], items, `${path}/${i}`, depth + 1);
+        if (issue) return issue;
+      }
+    }
+  }
+
+  if (isRecord(value)) {
+    if (Array.isArray(schema['required'])) {
+      for (const field of schema['required']) {
+        if (typeof field !== 'string') continue;
+        if (!Object.hasOwn(value, field) || value[field] === undefined) {
+          return at(`missing required property "${field}"`);
+        }
+      }
+    }
+    const keys = Object.keys(value);
+    const minProps = schema['minProperties'];
+    const maxProps = schema['maxProperties'];
+    if (typeof minProps === 'number' && Number.isFinite(minProps) && keys.length < minProps) return at(`object has fewer than ${minProps} properties`);
+    if (typeof maxProps === 'number' && Number.isFinite(maxProps) && keys.length > maxProps) return at(`object has more than ${maxProps} properties`);
+    const properties = isRecord(schema['properties']) ? schema['properties'] : undefined;
+    const additional = schema['additionalProperties'];
+    for (const key of keys) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return at(`disallowed property "${key}"`);
+      }
+      const entry = value[key];
+      if (properties && Object.hasOwn(properties, key) && isRecord(properties[key])) {
+        const issue = validateExtendedNode(entry, properties[key], `${path}/${key}`, depth + 1);
+        if (issue) return issue;
+      } else if (additional === false) {
+        return at(`unexpected property "${key}"`);
+      } else if (isRecord(additional)) {
+        const issue = validateExtendedNode(entry, additional, `${path}/${key}`, depth + 1);
+        if (issue) return issue;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/** Build a schema-enforcing `validate` hook for one discovered MCP tool. */
+function buildValidator(schema: JsonObjectSchema): (input: unknown) => LiveToolValidation {
+  const probe = validateSchema(null, schema as unknown as LyraGenSchema);
+  const strictSubset = probe.ok || !probe.diagnostics.some(item => item.code === 'schema.invalid');
+  if (strictSubset) {
+    return (input: unknown): LiveToolValidation => {
+      if (!isRecord(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
+      const checked = validateSchema(input, schema as unknown as LyraGenSchema);
+      if (checked.ok) return { ok: true, value: toJsonValue(checked.value) };
+      const first = checked.diagnostics[0];
+      if (!first) return { ok: false, message: 'invalid input' };
+      return { ok: false, message: first.path ? `invalid input at ${first.path}: ${first.message}` : `invalid input: ${first.message}` };
+    };
+  }
+  return (input: unknown): LiveToolValidation => {
+    if (!isRecord(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
+    const issue = validateExtendedNode(input, schema as Record<string, unknown>, '', 0);
+    if (issue) return { ok: false, message: issue };
+    return { ok: true, value: toJsonValue(input) };
+  };
+}
 
 function boundedInt(raw: unknown, fallback: number, min: number, max: number): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min) return fallback;
@@ -94,29 +259,26 @@ function toJsonValue(value: unknown, depth = 0): JsonValue {
 }
 
 /** Normalize an MCP `inputSchema` into a top-level `type: 'object'` JSON schema object. */
-function normalizeInputSchema(raw: unknown): { schema: JsonObjectSchema; required: string[] } {
+function normalizeInputSchema(raw: unknown): JsonObjectSchema {
   const base: { [key: string]: JsonValue } = isRecord(raw) && raw['type'] === 'object'
     ? (toJsonValue(raw) as { [key: string]: JsonValue })
     : { type: 'object', properties: {} };
   if (!isRecord(base['properties'])) base['properties'] = {};
-  const required = Array.isArray(base['required'])
-    ? base['required'].filter((key): key is string => typeof key === 'string' && key.length > 0)
-    : [];
-  return { schema: base, required };
+  return base;
 }
 
-/** Truncate `text` to at most `maxBytes` UTF-8 bytes on a Unicode scalar boundary. */
+/** Truncate `text` to at most `maxBytes` UTF-8 bytes on a Unicode scalar boundary without per-codepoint allocations. */
 function truncateUtf8(text: string, maxBytes: number): string {
   if (utf8Bytes(text) <= maxBytes) return text;
-  const suffixBytes = utf8Bytes(TRUNCATED_SUFFIX);
-  const budget = Math.max(0, maxBytes - suffixBytes);
+  const budget = Math.max(0, maxBytes - TRUNCATED_SUFFIX_BYTES);
   let bytes = 0;
   let end = 0;
-  for (const ch of text) {
-    const size = utf8Bytes(ch);
+  while (end < text.length) {
+    const cp = text.codePointAt(end)!;
+    const size = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
     if (bytes + size > budget) break;
     bytes += size;
-    end += ch.length;
+    end += cp >= 0x10000 ? 2 : 1;
   }
   return `${text.slice(0, end)}${TRUNCATED_SUFFIX}`;
 }
@@ -196,7 +358,8 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
     if (!TOOL_NAME.test(exposedName) || RESERVED_TOOLS.has(exposedName) || seen.has(exposedName)) continue;
     seen.add(exposedName);
 
-    const { schema, required } = normalizeInputSchema(entry['inputSchema']);
+    const schema = normalizeInputSchema(entry['inputSchema']);
+    const validate = buildValidator(schema);
     const rawDescription = entry['description'];
     const description = typeof rawDescription === 'string' && rawDescription.trim()
       ? rawDescription.trim().slice(0, MAX_DESCRIPTION_LENGTH)
@@ -212,15 +375,7 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
       description,
       inputSchema: schema,
       ...(requiresApproval !== undefined ? { requiresApproval } : {}),
-      validate(input) {
-        if (!isRecord(input)) return { ok: false, message: 'invalid input: expected a JSON object' };
-        for (const field of required) {
-          if (!Object.hasOwn(input, field) || input[field] === undefined) {
-            return { ok: false, message: `invalid input: missing required property "${field}"` };
-          }
-        }
-        return { ok: true, value: toJsonValue(input) };
-      },
+      validate,
       async run(input, ctx) {
         const args = isRecord(input) ? input : {};
         const result = await client.callTool({ name: remoteName, arguments: args }, { signal: ctx.signal });

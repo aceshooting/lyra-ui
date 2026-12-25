@@ -1,6 +1,7 @@
 /** What a host page or a tool can hand `<lr-live-chat>` that is not what it expects, and the reader's own edits. */
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { createCatalog, initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
@@ -20,7 +21,7 @@ describe('lr-live-chat inputs', () => {
     const transport = fakeTransport({ config, turns: [[board, doneEvent('First', 'A')], [doneEvent('Second', 'B')]] });
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${catalog} .transport=${transport}></lr-live-chat>`);
     await sendAndWait(element, 'First');
-    await waitUntil(() => element.liveView?.status === 'ready', 'the view is ready', { timeout: 10_000 });
+    await waitUntil(() => (element.liveView as (HTMLElement & { status?: string }) | null)?.status === 'ready', 'the view is ready', { timeout: 10_000 });
     await sendAndWait(element, 'Second');
     const control = element.liveView!.shadowRoot!.querySelector<HTMLInputElement>('[data-gen-id="name"]')!;
     control.value = 'After';
@@ -33,17 +34,29 @@ describe('lr-live-chat inputs', () => {
   });
 
   it('shows very small numbers and keeps working with options that are no objects or lists', async () => {
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config, turns: [] })}
+    const rates = defineTool({
+      name: 'rates',
+      description: 'Rates',
+      inputSchema: { type: 'object', properties: {} },
+      run: async () => ({ columns: ['rate'], rows: [[1e-7], [0.5]] }),
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="scripted" .catalog=${initialCatalog} .transport=${fakeTransport({ mode: 'scripted', config, turns: [] })} .tools=${[rates]}
       .viewOptions=${'none' as never} .examples=${'none' as never} .quickTools=${null as never}></lr-live-chat>`);
-    element.data = { columns: ['rate'], rows: [[1e-7], [0.5]] } as never;
+    await element.runTool('rates', {});
     await waitFor(element, '[part="data"] td');
     expect([...element.shadowRoot!.querySelectorAll('[part="data"] td')].map(cell => cell.textContent)).to.deep.equal(['0.00', '0.50']);
     expect(shadow(element, '.chips') === null && shadow(element, '.quick-tools') === null).to.equal(true);
   });
 
   it('writes no file for a canvas the host drew itself', async () => {
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${fakeTransport({ config, turns: [] })} .exportFormats=${['json']}></lr-live-chat>`);
-    element.data = html`<p id="own">Own content</p>`;
+    const custom = defineTool({
+      name: 'custom',
+      description: 'Custom',
+      inputSchema: { type: 'object', properties: {} },
+      run: async () => 'ok',
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="scripted" .catalog=${initialCatalog} .transport=${fakeTransport({ mode: 'scripted', config, turns: [] })} .tools=${[custom]} .toolResultView=${() => html`<p id="own">Own content</p>`} .exportFormats=${['json']}></lr-live-chat>`);
+    await element.runTool('custom', {});
     await waitFor(element, '#own');
     await waitFor(element, 'lr-export-button');
     let downloads = 0;

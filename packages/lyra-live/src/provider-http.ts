@@ -50,16 +50,20 @@ export function endedEarly(signal: AbortSignal): LiveProviderError {
   return signal.aborted ? new LiveProviderError('aborted') : streamFailure();
 }
 
-/** A trimmed `http:`/`https:` base URL without trailing slashes, or a `TypeError`. */
+/** A trimmed `http:`/`https:` base URL without trailing slashes, credentials, query, or fragment, or a `TypeError`. */
 export function normalizeBaseUrl(value: unknown, who: string): string {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
   let url: URL | undefined;
   try {
-    url = typeof value === 'string' && value ? new URL(value) : undefined;
+    url = trimmed ? new URL(trimmed) : undefined;
   } catch {
     url = undefined;
   }
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) throw new TypeError(`${who} needs an http or https baseUrl.`);
-  return withoutTrailingSlashes(String(value).trim());
+  if (url.username || url.password || url.search || url.hash || trimmed.includes('?') || trimmed.includes('#')) {
+    throw new TypeError(`${who} baseUrl must not contain credentials, query parameters, or fragments.`);
+  }
+  return withoutTrailingSlashes(trimmed);
 }
 
 /** Parse tool-call argument text: blank is `{}`, unparseable stays the raw string for the loop to reject. */
@@ -88,7 +92,7 @@ export async function guardedFetch(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await send(url, { ...init, signal });
+    response = await send(url, { ...init, redirect: 'error', credentials: 'omit', signal });
   } catch {
     throw new LiveProviderError(signal.aborted ? 'aborted' : 'network');
   }

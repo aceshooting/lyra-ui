@@ -84,6 +84,7 @@ export class LiveFocusKeeper implements ReactiveController {
     const find = (selector: string): HTMLElement | null | undefined => root?.querySelector<HTMLElement>(selector);
     if (control.closest('[part="key"]')) return () => find('[data-control="forget"]') ?? find('[data-control="key"]');
     if (control.closest('.history-list')) return () => [...(root?.querySelectorAll<HTMLElement>('[data-delete]') ?? [])].pop() ?? find('[data-control="history-filter"]');
+    if (control.closest('[part~="approval"]')) return () => find('[data-action="approve-tool"]') ?? find('[part~="composer"]');
     if (control.closest('[part~="error"]') || (control.matches('.chips') && !this.choices())) return () => find('[part~="composer"]');
     return undefined;
   }

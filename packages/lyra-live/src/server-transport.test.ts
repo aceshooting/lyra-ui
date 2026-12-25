@@ -378,11 +378,34 @@ test('an approval is given only by a host that says exactly true, and a stop or 
   const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
   const run = async (approveTool: Parameters<typeof serverTransport>[0]['approveTool'], controller = new AbortController(), answer: () => Response = () => new Response('ok')) => {
     const posted: unknown[] = [];
+    let finishStream!: () => void;
+    const waited = new Promise<void>(resolve => { finishStream = resolve; });
     const send = (async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith('/config')) return Response.json(config());
-      if (String(url).endsWith('/chat')) return chunked(line(ask) + line(done), 4096);
+      if (String(url).endsWith('/chat')) {
+        const stream = new ReadableStream<Uint8Array>({
+          async start(c) {
+            c.enqueue(encoder.encode(line(ask)));
+            await waited;
+            try {
+              c.enqueue(encoder.encode(line(done)));
+              c.close();
+            } catch {
+              // Stream already cancelled by client abort.
+            }
+          },
+          cancel() {
+            finishStream();
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+      }
       posted.push((JSON.parse(String(init?.body)) as { approved: unknown }).approved);
-      return answer();
+      try {
+        return answer();
+      } finally {
+        finishStream();
+      }
     }) as typeof fetch;
     const events = await collect(serverTransport({ url: BASE, fetch: send, catalog: liveDashboardCatalog, approveTool }).send(request(), controller.signal));
     return { posted, last: events.at(-1) };
@@ -394,6 +417,121 @@ test('an approval is given only by a host that says exactly true, and a stop or 
   assert.deepEqual(await run(async () => true, undefined, () => { throw new TypeError('offline'); }), { posted: [true], last: done });
   const controller = new AbortController();
   assert.deepEqual(await run(async () => { controller.abort(); return true; }, controller), { posted: [], last: { type: 'error', code: 'aborted' } });
+});
+
+test('server-side approval timeout aborts pending approveTool immediately without blocking the stream', async () => {
+  const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'wipe', args: { table: 'orders' } };
+  const decided = { type: 'approval-decision', callId: 'c1', approved: false };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  let approvalSignal: AbortSignal | undefined;
+  let posted = 0;
+  let emitTimeout!: () => void;
+  const timedOut = new Promise<void>(resolve => { emitTimeout = resolve; });
+  const send = (async (url: string | URL | Request) => {
+    if (String(url).endsWith('/config')) return Response.json(config());
+    if (String(url).endsWith('/approval-decision')) {
+      posted += 1;
+      return new Response(null, { status: 204 });
+    }
+    const stream = new ReadableStream<Uint8Array>({
+      async start(c) {
+        c.enqueue(encoder.encode(line(ask)));
+        await timedOut;
+        c.enqueue(encoder.encode(line(decided) + line(done)));
+        c.close();
+      },
+    });
+    return new Response(stream, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+  }) as typeof fetch;
+  const transport = serverTransport({
+    url: BASE,
+    fetch: send,
+    catalog: liveDashboardCatalog,
+    approveTool: (_req, sig) => {
+      approvalSignal = sig;
+      emitTimeout();
+      // Never resolves on its own; only the server's decision/done abort should settle it.
+      return new Promise<boolean>(() => undefined);
+    },
+  });
+  const events = await collect(transport.send(request(), signal()));
+  assert.equal(approvalSignal?.aborted, true, 'pending approval signal aborted when server decided');
+  assert.equal(posted, 0, 'no stale POST /approval-decision after server timeout');
+  assert.deepEqual(events.map(e => e.type), ['approval-request', 'approval-decision', 'done']);
+});
+
+test('parallel approval-request events dispatch concurrently without starving the second tool', async () => {
+  const ask1 = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'first', args: {} };
+  const ask2 = { type: 'approval-request', turnId: 'turn-1', callId: 'c2', name: 'second', args: {} };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const resolvers = new Map<string, (approved: boolean) => void>();
+  const posted: Array<{ turnId: string; callId: string; approved: boolean }> = [];
+  let finishStream!: () => void;
+  const allPosted = new Promise<void>(resolve => { finishStream = resolve; });
+  const send = (async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).endsWith('/config')) return Response.json(config());
+    if (String(url).endsWith('/approval-decision')) {
+      const body = JSON.parse(String(init?.body)) as { turnId: string; callId: string; approved: boolean };
+      posted.push(body);
+      // Only unblock c1 after c2's POST /approval-decision has actually arrived, proving c1 did not block c2.
+      if (body.callId === 'c2') resolvers.get('c1')?.(false);
+      if (posted.length === 2) finishStream();
+      return new Response(null, { status: 204 });
+    }
+    const stream = new ReadableStream<Uint8Array>({
+      async start(c) {
+        c.enqueue(encoder.encode(line(ask1) + line(ask2)));
+        await allPosted;
+        c.enqueue(encoder.encode(line({ type: 'approval-decision', callId: 'c2', approved: true }) + line({ type: 'approval-decision', callId: 'c1', approved: false }) + line(done)));
+        c.close();
+      },
+    });
+    return new Response(stream, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+  }) as typeof fetch;
+  const seen: string[] = [];
+  const transport = serverTransport({
+    url: BASE,
+    fetch: send,
+    catalog: liveDashboardCatalog,
+    approveTool: req => {
+      seen.push(req.callId);
+      return new Promise<boolean>(resolve => {
+        resolvers.set(req.callId, resolve);
+        if (resolvers.size === 2) {
+          // Resolve second while first stays pending; first is only resolved after second posts.
+          resolvers.get('c2')!(true);
+        }
+      });
+    },
+  });
+  const events = await collect(transport.send(request(), signal()));
+  assert.deepEqual(seen, ['c1', 'c2']);
+  assert.deepEqual(posted, [
+    { turnId: 'turn-1', callId: 'c2', approved: true },
+    { turnId: 'turn-1', callId: 'c1', approved: false },
+  ]);
+  assert.equal(events.at(-1)?.type, 'done');
+});
+
+test('unexpected stream close aborts pending approval handlers', async () => {
+  const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'wipe', args: {} };
+  let approvalSignal: AbortSignal | undefined;
+  const send = (async (url: string | URL | Request) => {
+    if (String(url).endsWith('/config')) return Response.json(config());
+    return chunked(line(ask), 4096);
+  }) as typeof fetch;
+  const transport = serverTransport({
+    url: BASE,
+    fetch: send,
+    catalog: liveDashboardCatalog,
+    approveTool: (_req, sig) => {
+      approvalSignal = sig;
+      return new Promise<boolean>(() => undefined);
+    },
+  });
+  const events = await collect(transport.send(request(), signal()));
+  assert.equal(approvalSignal?.aborted, true);
+  assert.deepEqual(events.at(-1), { type: 'error', code: 'network' });
 });
 
 test('client validation: without a catalog the model is told, and a catalog that fails to load is tried again', async () => {

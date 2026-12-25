@@ -11,7 +11,7 @@ import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, re
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
 import { askHook } from './time-limit.js';
-import { fitToolOutput, runToolOutcome, type LiveTool } from './tools.js';
+import { admitToolInput, fitToolOutput, runToolOutcome, toolRequiresApproval, type LiveTool } from './tools.js';
 import { utf8Bytes } from './utf8.js';
 
 const MAX_HOST_CONTEXT_BYTES = 2048;
@@ -115,8 +115,31 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
   const tool = settings.tools.get(body['name']);
   if (!tool) return failure(404, 'request');
   if (!admits(tool, body['input'])) return failure(400, 'request');
-  const context = { signal: request.signal, conversation: [], ...(owner === undefined ? {} : { owner }) };
   const onError = (error: unknown) => settings.options.onToolError?.(error, tool.name);
+  if (tool.requiresApproval !== undefined) {
+    const admitted = admitToolInput(tool, body['input'], onError);
+    if ('refused' in admitted) {
+      const refused = fitToolOutput(admitted.refused, settings.limits.maxToolOutputBytes, onError);
+      return json({ output: refused.output, isError: true });
+    }
+    const args = isRecord(admitted.value) ? admitted.value : {};
+    if (toolRequiresApproval(tool, args)) {
+      const approveHook = settings.options.approveTool;
+      if (!approveHook || request.signal.aborted) return failure(403, 'forbidden');
+      let approved = false;
+      try {
+        const decision = await askHook(
+          signal => approveHook.call(settings.options, { callId: crypto.randomUUID(), name: tool.name, args }, signal),
+          request.signal,
+        );
+        approved = !request.signal.aborted && decision === true;
+      } catch {
+        approved = false;
+      }
+      if (!approved) return failure(403, 'forbidden');
+    }
+  }
+  const context = { signal: request.signal, conversation: [], ...(owner === undefined ? {} : { owner }) };
   const outcome = await runToolOutcome(tool, body['input'], context, settings.limits.toolTimeoutMs, onError);
   if (outcome.timedOut) return failure(504, 'timeout');
   const result = fitToolOutput(outcome.result, settings.limits.maxToolOutputBytes, onError);

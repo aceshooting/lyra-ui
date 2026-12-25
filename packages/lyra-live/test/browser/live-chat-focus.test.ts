@@ -7,10 +7,11 @@ import { resetMouse, sendMouse } from '../../../lyra-ui/test/wtr-mouse.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { HistorySummary } from '@aceshooting/lyra-live/history.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
+import { doneEvent, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, toolStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-focus';
 const MODELS = [{ id: 'model-a', label: 'Model A' }];
@@ -157,6 +158,36 @@ describe('lr-live-chat focus', () => {
     allowed = true;
     element.retry();
     await dialogIs(false);
+    await focusGoesTo(element, 'composer');
+  });
+
+  it('rescues keyboard focus to the composer when approving or denying a tool call unmounts the approval bar', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', 'test-key-not-real', false);
+    const danger = defineTool({
+      name: 'publish_report',
+      description: 'Publish.',
+      inputSchema: { type: 'object', properties: {} },
+      requiresApproval: true,
+      run: async () => 'ok',
+    });
+    const element = await fixture<LyraLiveChatElement>(html`
+      <lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[danger]}
+        .fetch=${providerFetch([toolStream('publish_report', {}), textStream('Approved.'), toolStream('publish_report', {}), textStream('Denied.')])}></lr-live-chat>
+    `);
+    await waitFor(element, '[data-control="model"]');
+
+    const first = oneEvent(element, 'lr-live-turn');
+    await submit(element, 'First');
+    await waitFor(element, '[data-action="approve-tool"]');
+    await press(shadow(element, '[data-action="approve-tool"]'));
+    await first;
+    await focusGoesTo(element, 'composer');
+
+    const second = oneEvent(element, 'lr-live-turn');
+    await submit(element, 'Second');
+    await waitFor(element, '[data-action="deny-tool"]');
+    await press(shadow(element, '[data-action="deny-tool"]'));
+    await second;
     await focusGoesTo(element, 'composer');
   });
 });

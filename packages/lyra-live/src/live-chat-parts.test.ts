@@ -1,5 +1,6 @@
 /** The parts of `<lr-live-chat>` that decide without a page: selection, ask actions, turn reading and stored conversations. */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { createSurfaceState, setSurfaceState } from '@aceshooting/lyra-gen/runtime.js';
@@ -8,9 +9,10 @@ import type { HistoryRecord } from './history.js';
 import { askQuestion, countNodes, readerContext } from './live-chat-canvas.js';
 import { ownString, pickSelection } from './live-chat-controls.js';
 import { restoreConversation } from './live-chat-history.js';
-import { buildTransport, createKeys, lazyHttpStore } from './live-chat-lazy.js';
+import { buildTransport, createKeys, lazyHttpStore, partsFor } from './live-chat-lazy.js';
 import { scriptedMessages } from './live-chat-scripted.js';
 import { readTurn } from './live-chat-stream.js';
+import { liveChatTags } from './live-chat-tags.js';
 import type { LiveTransportConfig } from './transports.js';
 import type { LiveWireEvent } from './types.js';
 
@@ -96,4 +98,34 @@ test('the server history store uses the page fetch and loads with its first call
   assert.deepEqual(asked, []);
   assert.deepEqual(await store.list({ limit: 5, offset: 0 }), []);
   assert.match(asked[0]!, /^\/api\/live\/history\?/u);
+});
+
+test('live-chat templates, styles, and lazy loader derive child tags through tag() with no hardcoded lr- element names', () => {
+  const custom = liveChatTags(name => `acme-${name}`);
+  const customValues = Object.values(custom).map(entry => entry._$litStatic$);
+  assert.ok(customValues.length >= 21);
+  assert.ok(customValues.every(name => name.startsWith('acme-') && !name.startsWith('lr-')));
+
+  const customParts = partsFor(name => `acme-${name}`);
+  const partKeys = Object.keys(customParts);
+  assert.ok(partKeys.includes('acme-button'));
+  assert.ok(partKeys.includes('acme-chat-message'));
+  assert.ok(partKeys.includes('acme-typing-indicator'));
+  assert.ok(partKeys.includes('acme-suggestion-chips'));
+  assert.ok(partKeys.every(key => key.startsWith('acme-')));
+
+  const srcDir = new URL('../../src/', import.meta.url);
+  for (const file of readdirSync(srcDir)) {
+    if (!file.startsWith('live-chat') || !file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+    const text = readFileSync(new URL(file, srcDir), 'utf8');
+    const codeOnly = text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
+    if (file === 'live-chat.styles.ts') {
+      const stripped = codeOnly.replace(/--_?lr-[a-z0-9-]+/giu, '').replace(/(?:@container|container:)\s+lr-live-chat/gu, '');
+      assert.equal(/\blr-[a-z]/u.test(stripped), false, `${file} must not hardcode lr- element selectors`);
+    } else if (file === 'live-chat-lazy.ts') {
+      assert.equal(/['"]lr-[a-z]/u.test(codeOnly), false, `${file} must not hardcode lr- tag keys`);
+    } else {
+      assert.equal(/<\/?lr-[a-z]/u.test(codeOnly), false, `${file} must not hardcode <lr-*> template tags`);
+    }
+  }
 });

@@ -218,6 +218,95 @@ describe('lr-live-chat switching', () => {
     await elementUpdated(element);
     expect(shadow(element, '[part~="error"]') === null).to.equal(true);
   });
+
+  it('clears unauthorized phase, stale config, pickers and providerId when switching destination', async () => {
+    const slow = gate();
+    let seenProvider: string | undefined = 'unset';
+    const unauthorizedTransport = fakeTransport({ turns: [] });
+    unauthorizedTransport.config = async () => { throw Object.assign(new Error('401'), { code: 'unauthorized' }); };
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" endpoint="/api/live" .catalog=${initialCatalog} .transport=${unauthorizedTransport}></lr-live-chat>`);
+    await waitUntil(() => (shadow(element, '[part~="auth-dialog"]') as (HTMLElement & { open: boolean }) | null)?.open === true, 'auth dialog opened');
+
+    // Switch to scripted mode: unauthorized state must clear immediately without waiting for async config.
+    element.transport = scripted();
+    element.mode = 'scripted';
+    await elementUpdated(element);
+    expect((shadow(element, '[part~="auth-dialog"]') as (HTMLElement & { open: boolean }) | null)?.open ?? false).to.equal(false);
+    expect(shadow(element, '[part~="auth-prompt"]')).to.equal(null);
+    expect(composerOf(element).hasAttribute('submit-disabled')).to.equal(false);
+
+    // Working server with history & models -> switch to a failing /config endpoint.
+    const working = fakeTransport({ config: serverConfig(MODELS, true), turns: [] });
+    element.mode = 'server';
+    element.transport = working;
+    await waitFor(element, '[data-control="model"]');
+    await waitFor(element, '[data-action="history"]');
+
+    const failing = fakeTransport({ turns: [] });
+    failing.config = async (_signal, provider) => {
+      seenProvider = provider;
+      await slow.opened;
+      throw Object.assign(new Error('500'), { code: 'failed' });
+    };
+    element.transport = failing;
+    await elementUpdated(element);
+    // Immediately cleared before async failing config settles.
+    expect(shadow(element, '[data-control="model"]')).to.equal(null);
+    expect(shadow(element, '[data-action="history"]')).to.equal(null);
+    slow.open();
+    await waitFor(element, '[part~="error"][data-code="failed"]');
+    expect(seenProvider).to.equal(undefined);
+    expect(shadow(element, '[data-control="model"]')).to.equal(null);
+    expect(shadow(element, '[data-action="history"]')).to.equal(null);
+  });
+
+  it('guards reentrant reset/stop in lr-live-prompt, lr-live-tool, and during async export/save', async () => {
+    // 1. reset() inside lr-live-prompt aborts before transport.send().
+    const t1 = answers('Should not send');
+    const el1 = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${t1}></lr-live-chat>`);
+    await elementUpdated(el1);
+    el1.addEventListener('lr-live-prompt', () => el1.reset(), { once: true });
+    await submit(el1, 'Reset me');
+    await settle(4);
+    expect(t1.requests.length).to.equal(0);
+    expect(transcript(el1)).to.deep.equal([]);
+
+    // 2. stop() inside lr-live-prompt prevents transport.send(), restores prompt, emits aborted.
+    const t2 = answers('Should not send');
+    const el2 = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${t2}></lr-live-chat>`);
+    await elementUpdated(el2);
+    el2.addEventListener('lr-live-prompt', () => el2.stop(), { once: true });
+    const aborted = oneEvent(el2, 'lr-live-error');
+    await submit(el2, 'Stop me');
+    expect((await aborted as CustomEvent<{ code: string }>).detail.code).to.equal('aborted');
+    await elementUpdated(el2);
+    expect(t2.requests.length).to.equal(0);
+    expect(composerOf(el2).value).to.equal('Stop me');
+
+    // 3. reset() inside lr-live-tool prevents stale tool data from painting on the reset canvas.
+    const tool = defineTool({ name: 'stats', description: 'Stats', inputSchema: { type: 'object', properties: {} }, run: async () => ({ columns: ['k'], rows: [['v']] }) });
+    const el3 = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="scripted" .tools=${[tool]}></lr-live-chat>`);
+    el3.addEventListener('lr-live-tool', () => el3.reset(), { once: true });
+    await el3.runTool('stats', {});
+    await elementUpdated(el3);
+    expect(shadow(el3, '[part~="data"]')).to.equal(null);
+
+    // 4. reset() inside lr-live-export / lr-live-save cancels the post-import download.
+    const el4 = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="scripted" .tools=${[tool]} .exportFormats=${['csv']}></lr-live-chat>`);
+    await el4.runTool('stats', {});
+    await waitFor(el4, 'lr-export-button');
+    let downloads = 0;
+    const origCreateObjectURL = URL.createObjectURL;
+    URL.createObjectURL = () => { downloads += 1; return 'blob:reentrant'; };
+    try {
+      el4.addEventListener('lr-live-export', () => el4.reset(), { once: true });
+      shadow(el4, 'lr-export-button')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'csv' }, bubbles: true, composed: true, cancelable: true }));
+      await settle(6);
+      expect(downloads).to.equal(0);
+    } finally {
+      URL.createObjectURL = origCreateObjectURL;
+    }
+  });
 });
 
 describe('lr-live-chat history reads', () => {

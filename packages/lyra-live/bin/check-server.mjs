@@ -17,7 +17,10 @@ const MAX_LINE_BYTES = 524_288;
 const MAX_STREAM_BYTES = 16_777_216;
 const PROMPT = 'Reply with the single word "ok".';
 const ERROR_CODE = /^[a-z][a-z0-9-]{0,47}$/u;
-const EVENT_TYPES = new Set(['start', 'text', 'status', 'tool', 'dashboard', 'dashboard-candidate', 'done', 'error']);
+const EVENT_TYPES = new Set([
+  'start', 'text', 'status', 'tool', 'approval-request', 'approval-decision',
+  'dashboard', 'dashboard-candidate', 'done', 'error',
+]);
 
 let schemaSet;
 async function schemas() {

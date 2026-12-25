@@ -4,12 +4,14 @@
  * with the next turn, and the `ask` action that fills the composer.
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
 import { guard } from 'lit/directives/guard.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { DataExportHeadings } from '@aceshooting/lyra-gen/data-export.js';
 import type { LyraGenViewStateSource } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenNode, LyraGenRecoveryMode, LyraGenView } from '@aceshooting/lyra-gen/types.js';
+import { genViewTag, typingIndicatorTag } from './live-chat-tags.js';
 import { isTemplate } from './live-chat-tools.js';
 import { isRecord, type LiveDataTable, type LiveStrings, type LiveTranslate } from './live-chat-turns.js';
 
@@ -121,11 +123,11 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}
     ${empty ? html`<div class="canvas-empty"><slot name="empty"><p>${o.t(o.toolsOnly ? 'liveCanvasToolsEmpty' : 'liveCanvasEmpty')}</p></slot></div>` : nothing}
-    ${o.view && !o.catalog ? html`<div class="view-pending" data-view-pending><lr-typing-indicator label=${o.t('liveWorking')} .strings=${o.strings}></lr-typing-indicator></div>` : nothing}
+    ${o.view && !o.catalog ? staticHtml`<div class="view-pending" data-view-pending><${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}></div>` : nothing}
     ${o.view && o.catalog
-      ? keyed(o.conversation, html`<lr-gen-view data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${viewOptions.recovery ?? 'isolate'}
+      ? keyed(o.conversation, staticHtml`<${genViewTag} data-live-view .document=${o.view} .catalog=${o.catalog} recovery=${viewOptions.recovery ?? 'isolate'}
           ?legacy=${o.replay || viewOptions.legacy === true} .enabledActions=${viewOptions.enabledActions}
-          .locale=${viewOptions.locale ?? ''} .strings=${o.strings} .viewStyles=${viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></lr-gen-view>`)
+          .locale=${viewOptions.locale ?? ''} .strings=${o.strings} .viewStyles=${viewOptions.viewStyles ?? NO_STYLES} @lr-gen-action=${o.onAction} @lr-gen-ready=${o.onReady}></${genViewTag}>`)
       : nothing}
     ${isTemplate(data) ? html`<div part="data" class="data">${data}</div>` : data ? guard([data, o.locale, o.t('liveCanvas')], () => renderTable(data, o.locale, o.t)) : nothing}
   </section>`;

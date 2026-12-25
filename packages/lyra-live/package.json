@@ -119,7 +119,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.browser-test.json && pnpm manifest:check",
+    "manifest": "node scripts/manifest.mjs --write",
+    "manifest:check": "node scripts/manifest.mjs --check",
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",
     "test:coverage": "node scripts/coverage.mjs",

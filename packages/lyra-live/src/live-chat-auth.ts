@@ -6,6 +6,8 @@
  * still required, else to the composer. Until `lr-dialog` loads, its content shows in place.
  */
 import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
+import { buttonTag, dialogTag } from './live-chat-tags.js';
 import type { LiveStrings, LiveTranslate } from './live-chat-turns.js';
 
 /** Hooks the element gives the sign-in controller. */
@@ -54,9 +56,9 @@ export class LiveAuthController implements ReactiveController {
   /** The inline prompt shown after a dismissal, with the button that reopens the dialog. */
   renderPrompt(): TemplateResult | typeof nothing {
     if (!this.o.required() || !this.dismissed) return nothing;
-    return html`<div part="auth-prompt" class="auth">
+    return staticHtml`<div part="auth-prompt" class="auth">
       <p>${this.o.t('liveUnauthorized')}</p>
-      <lr-button size="s" variant="brand" appearance="accent" data-action="sign-in" .strings=${this.o.strings()} @click=${() => this.request()}>${this.o.t('liveSignIn')}</lr-button>
+      <${buttonTag} class="live-button" size="s" variant="brand" appearance="accent" data-action="sign-in" .strings=${this.o.strings()} @click=${() => this.request()}>${this.o.t('liveSignIn')}</${buttonTag}>
     </div>`;
   }
 
@@ -70,9 +72,9 @@ export class LiveAuthController implements ReactiveController {
       // Escape, the close button or Cancel; a close after signing in finds sign-in no longer required.
       if (event.target === event.currentTarget) this.cancel();
     };
-    return html`<lr-dialog part="auth-dialog" class="auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} .strings=${strings} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
+    return staticHtml`<${dialogTag} part="auth-dialog" class="live-dialog auth-dialog" label=${this.o.t('liveSignIn')} .open=${open} .strings=${strings} ?data-open=${open} .returnFocusTo=${this.returnFocus} @lr-close=${onClose}>
       ${required ? html`<div part="auth" class="auth"><p>${this.o.t('liveUnauthorized')}</p><slot name="auth"></slot></div>` : nothing}
-      <lr-button slot="footer" size="s" appearance="outlined" data-action="sign-in-cancel" .strings=${strings} @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</lr-button>
-    </lr-dialog>`;
+      <${buttonTag} class="live-button" slot="footer" size="s" appearance="outlined" data-action="sign-in-cancel" .strings=${strings} @click=${() => this.cancel()}>${this.o.t('liveSignInCancel')}</${buttonTag}>
+    </${dialogTag}>`;
   }
 }

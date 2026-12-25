@@ -110,6 +110,19 @@ function failedResult(error: unknown, onError?: (error: unknown) => void): LiveT
   return errorResult(TOOL_FAILED);
 }
 
+/** Whether `tool` requires explicit approval for `args`; a throwing predicate fails closed as `true`. */
+export function toolRequiresApproval(tool: LiveTool, args: Record<string, unknown>): boolean {
+  if (tool.requiresApproval === true) return true;
+  if (typeof tool.requiresApproval === 'function') {
+    try {
+      return tool.requiresApproval(args) === true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Validate `input` against `tool.validate` or `tool.inputSchema` without running the tool. */
 export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | { refused: LiveToolResult } {
   try {

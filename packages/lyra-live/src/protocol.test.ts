@@ -320,3 +320,27 @@ test('the ordering checker names repeated starts, repeated runs and events outsi
     'status names a running tool', 'dashboard only under server validation', 'dashboard-candidate names a running tool call',
   ]);
 });
+
+test('the ordering checker validates approval-request and approval-decision sequencing', () => {
+  const start = { type: 'start', conversationId: 'conv-0001-fixture', turnId: 'turn-0001-fixture' };
+  const run = { type: 'tool', id: 'c1', name: 'wipe', state: 'running' };
+  const ask = { type: 'approval-request', turnId: 'turn-0001-fixture', callId: 'c1', name: 'wipe', args: {} };
+  const ok = { type: 'approval-decision', callId: 'c1', approved: true };
+  const deny = { type: 'approval-decision', callId: 'c1', approved: false };
+  const done = { type: 'done' };
+
+  // Valid flows: approved, denied, and aborted before decision.
+  assert.deepEqual(protocolStreamErrors([start, run, ask, ok, { ...run, state: 'done' }, done], 'server'), []);
+  assert.deepEqual(protocolStreamErrors([start, run, ask, deny, { ...run, state: 'error' }, done], 'server'), []);
+  assert.deepEqual(protocolStreamErrors([start, run, ask, { ...run, state: 'error' }, { type: 'error', code: 'aborted' }], 'server'), []);
+
+  // Broken approval ordering is caught.
+  assert.ok(protocolStreamErrors([start, ask, done], 'server').includes('approval-request names a running tool call'));
+  assert.ok(protocolStreamErrors([start, run, { ...ask, name: 'other' }, ok, { ...run, state: 'done' }, done], 'server').includes('approval-request names a running tool call'));
+  assert.ok(protocolStreamErrors([start, run, { ...ask, turnId: 'turn-9999-fixture' }, ok, { ...run, state: 'done' }, done], 'server').includes('approval-request turnId is the start turnId'));
+  assert.ok(protocolStreamErrors([start, run, ask, ask, ok, { ...run, state: 'done' }, done], 'server').includes('approval-request c1 appears once'));
+  assert.ok(protocolStreamErrors([start, run, ok, { ...run, state: 'done' }, done], 'server').includes('approval-decision answers a pending approval-request'));
+  assert.ok(protocolStreamErrors([start, run, ask, ok, ok, { ...run, state: 'done' }, done], 'server').includes('approval-decision answers a pending approval-request'));
+  assert.ok(protocolStreamErrors([start, run, ask, { ...run, state: 'done' }, done], 'server').includes('tool c1 finishes after its approval-decision'));
+  assert.ok(protocolStreamErrors([start, run, ask, { ...run, state: 'error' }, done], 'server').includes('done leaves no approval pending'));
+});

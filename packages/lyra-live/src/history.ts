@@ -5,7 +5,7 @@
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
-import { askStore, PAGE_STORE_TIMEOUT_MS } from './time-limit.js';
+import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { readBoundedResponseText, utf8Bytes } from './utf8.js';
@@ -271,14 +271,32 @@ async function readBoundedHistoryJson(response: Response, maxBytes: number): Pro
   }
 }
 
+/** Options for {@link httpConversationStore}. */
+export interface HttpConversationStoreOptions {
+  fetch?: typeof fetch;
+  /** Credentials mode for every request; default `'same-origin'` (matching `serverTransport`). */
+  credentials?: RequestCredentials;
+  /** Per-request timeout in milliseconds; default 30000 (`PAGE_STORE_TIMEOUT_MS`). */
+  timeoutMs?: number;
+  /** Optional abort signal cancelling in-flight store requests. */
+  signal?: AbortSignal;
+}
+
 /**
- * A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. An `append`
- * that gets no answer is aborted after 30 seconds and rejects.
+ * A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. Every
+ * request (`append`, `list`, `read`, `export`, `delete`) is bounded by `timeoutMs` (default 30 s)
+ * and optional `signal`, cancelling stalled requests and discarding unused response bodies.
  */
-export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fetch } = {}): ConversationStore {
+export function httpConversationStore(baseUrl: string, opts: HttpConversationStoreOptions = {}): ConversationStore {
   const base = withoutTrailingSlashes(baseUrl);
+  const credentials = opts.credentials ?? 'same-origin';
+  const timeoutMs = typeof opts.timeoutMs === 'number' && Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0
+    ? Math.floor(opts.timeoutMs)
+    : PAGE_STORE_TIMEOUT_MS;
+  const timed = <T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> =>
+    opts.signal ? withTimeLimit(work, opts.signal, timeoutMs) : askStore(work, timeoutMs);
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await (opts.fetch ?? fetch)(`${base}${path}`, init);
+    const response = await (opts.fetch ?? fetch)(`${base}${path}`, { credentials, ...init });
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
       throw new HttpStatusError(response.status);
@@ -290,28 +308,39 @@ export function httpConversationStore(baseUrl: string, opts: { fetch?: typeof fe
     async append(record) {
       try {
         // The signal ends a request nobody answers, so it does not keep one of the page's few connections.
-        await askStore(signal => call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record), signal }), PAGE_STORE_TIMEOUT_MS);
+        await timed(async signal => {
+          const response = await call('/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record), signal });
+          void response.body?.cancel().catch(() => undefined);
+        });
       } catch (error) {
         throw error instanceof HttpStatusError && error.status === 409 ? new LiveHistoryConflictError() : error;
       }
     },
     async list(query) {
-      const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
-      if (query.mode) params.set('mode', query.mode);
-      const body = await readBoundedHistoryJson(await call(`/history?${params.toString()}`), MAX_HISTORY_LIST_BYTES);
-      if (!Array.isArray(body)) throw new Error('history response malformed');
-      return body as HistorySummary[];
+      return timed(async signal => {
+        const params = new URLSearchParams({ limit: String(query.limit), offset: String(query.offset) });
+        if (query.mode) params.set('mode', query.mode);
+        const body = await readBoundedHistoryJson(await call(`/history?${params.toString()}`, { signal }), MAX_HISTORY_LIST_BYTES);
+        if (!Array.isArray(body)) throw new Error('history response malformed');
+        return body as HistorySummary[];
+      });
     },
     async read(conversationId) {
-      const body = await readBoundedHistoryJson(await call(conversation(conversationId)), MAX_HISTORY_CONVERSATION_BYTES);
-      if (!Array.isArray(body)) throw new Error('history response malformed');
-      return body as HistoryRecord[];
+      return timed(async signal => {
+        const body = await readBoundedHistoryJson(await call(conversation(conversationId), { signal }), MAX_HISTORY_CONVERSATION_BYTES);
+        if (!Array.isArray(body)) throw new Error('history response malformed');
+        return body as HistoryRecord[];
+      });
     },
     async export(conversationId) {
-      return readBoundedHistoryText(await call(`${conversation(conversationId)}/export`), MAX_HISTORY_CONVERSATION_BYTES);
+      return timed(async signal =>
+        readBoundedHistoryText(await call(`${conversation(conversationId)}/export`, { signal }), MAX_HISTORY_CONVERSATION_BYTES));
     },
     async delete(conversationId) {
-      await call(conversation(conversationId), { method: 'DELETE', headers: { 'x-lyra-live': '1' } });
+      await timed(async signal => {
+        const response = await call(conversation(conversationId), { method: 'DELETE', headers: { 'x-lyra-live': '1' }, signal });
+        void response.body?.cancel().catch(() => undefined);
+      });
     },
   };
 }

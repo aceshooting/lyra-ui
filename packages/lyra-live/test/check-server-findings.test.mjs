@@ -132,3 +132,33 @@ test('the answer stream is checked line by line and as a whole', async () => {
     for (const [id, pattern] of Object.entries(expected)) assert.match(check[id], pattern);
   }
 });
+
+test('check-server validates approval-request and approval-decision events instead of ignoring them', async () => {
+  const valid = await probe({
+    chat: body => stream(lines(
+      { type: 'start', conversationId: body.conversationId, turnId: 'turn-0001-fixture' },
+      { type: 'tool', id: 'c1', name: 'wipe', state: 'running', input: {} },
+      { type: 'approval-request', turnId: 'turn-0001-fixture', callId: 'c1', name: 'wipe', args: {} },
+      { type: 'approval-decision', callId: 'c1', approved: true },
+      { type: 'tool', id: 'c1', name: 'wipe', state: 'done' },
+      DONE,
+    )),
+  }, { chat: true });
+  assert.equal(valid.report.ok, true, JSON.stringify(valid.check));
+  assert.match(valid.check['chat-events'], /^pass: 6 events$/u);
+  assert.doesNotMatch(valid.check['chat-events'], /unknown type/u);
+
+  const malformed = await probe({
+    chat: body => stream(lines(
+      { type: 'start', conversationId: body.conversationId, turnId: 'turn-0001-fixture' },
+      { type: 'tool', id: 'c1', name: 'wipe', state: 'running', input: {} },
+      { type: 'approval-request', turnId: 'turn-0001-fixture', callId: 'c1', name: 'wipe' },
+      { type: 'approval-decision', callId: 'c1', approved: 'yes' },
+      { type: 'tool', id: 'c1', name: 'wipe', state: 'done' },
+      DONE,
+    )),
+  }, { chat: true });
+  assert.equal(malformed.report.ok, false);
+  assert.match(malformed.check['chat-events'], /^fail:.*approval-request/u);
+  assert.match(malformed.check['chat-events'], /approval-decision/u);
+});

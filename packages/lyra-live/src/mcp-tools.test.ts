@@ -198,3 +198,110 @@ test('untrusted MCP definitions and results are reduced to plain bounded JSON', 
   assert.equal(await (await mcpTools(echo))[0]!.run(undefined as never, ctx), 'pong');
   assert.deepEqual(calls, [{ name: 'ping', args: {} }], 'a host that runs the tool without input sends empty arguments');
 });
+
+test('mcpTools validates full JSON Schema constraints for both strict-subset and extended-keyword schemas', async () => {
+  const { client, calls } = fakeMcpClient(
+    [
+      {
+        name: 'query_table',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            table: { type: 'string', enum: ['orders', 'users'] },
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+            tags: { type: 'array', items: { type: 'string', minLength: 2 } },
+          },
+          required: ['table'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'extended_tool',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid', pattern: '^[a-z0-9-]+$', minLength: 3, maxLength: 16 },
+            mode: { type: 'string', enum: ['fast', 'full'], default: 'fast' },
+            limit: { type: 'integer', minimum: 1, maximum: 50 },
+            nested: {
+              type: 'object',
+              properties: { flag: { type: 'boolean' } },
+              required: ['flag'],
+              additionalProperties: false,
+            },
+          },
+          required: ['id'],
+          additionalProperties: false,
+        },
+      },
+      {
+        name: 'unsafe_pattern',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            code: { type: 'string', format: 'custom', pattern: '(a+)+' },
+          },
+          required: ['code'],
+        },
+      },
+    ],
+    (name, args) => ({ content: [{ type: 'text', text: `${name}:${JSON.stringify(args)}` }] }),
+  );
+
+  const tools = await mcpTools(client);
+  const byName = new Map(tools.map(t => [t.name, t]));
+  const ctx = { signal: new AbortController().signal, conversation: [] };
+
+  // Strict-subset schema rejects bad types, bad enums, out-of-range numbers, bad array items, and extra keys.
+  const strictTool = byName.get('query_table')!;
+  for (const bad of [
+    { table: null },
+    { table: 'secrets' },
+    { table: 'orders', limit: 1e9 },
+    { table: 'orders', limit: 1.5 },
+    { table: 'orders', injectedKey: true },
+    { table: 'orders', tags: ['a'] },
+  ]) {
+    const res = await runTool(strictTool, bad, ctx, 2000);
+    assert.equal(res.isError, true, `strict rejects ${JSON.stringify(bad)}`);
+  }
+  const strictOk = await runTool(strictTool, { table: 'orders', limit: 10, tags: ['eu'] }, ctx, 2000);
+  assert.equal(strictOk.isError, false);
+
+  // Extended-keyword schema (carrying `format` and `default`) still rejects all invalid inputs.
+  const extTool = byName.get('extended_tool')!;
+  for (const bad of [
+    { id: 123 },
+    { id: 'ab' },
+    { id: 'BAD!' },
+    { id: 'abc', mode: 'turbo' },
+    { id: 'abc', limit: 100 },
+    { id: 'abc', extra: 1 },
+    { id: 'abc', nested: {} },
+    { id: 'abc', nested: { flag: 'yes' } },
+    { id: 'abc', nested: { flag: true, extra: 1 } },
+  ]) {
+    const res = await runTool(extTool, bad, ctx, 2000);
+    assert.equal(res.isError, true, `extended rejects ${JSON.stringify(bad)}`);
+  }
+  const extOk = await runTool(extTool, { id: 'abc-1', mode: 'fast', limit: 5, nested: { flag: true } }, ctx, 2000);
+  assert.equal(extOk.isError, false);
+
+  // Unsafe backtracking regex pattern fails closed.
+  const unsafe = await runTool(byName.get('unsafe_pattern')!, { code: 'aaa' }, ctx, 2000);
+  assert.equal(unsafe.isError, true);
+
+  assert.equal(calls.length, 2, 'only the two valid calls reached the MCP client');
+});
+
+test('truncateUtf8 handles mixed 1-, 2-, 3-, and 4-byte UTF-8 boundaries cleanly', async () => {
+  const sample = 'aé€🚀'.repeat(400);
+  const { client } = fakeMcpClient([{ name: 'mix' }], () => ({ content: [{ type: 'text', text: sample }] }));
+  const [tool] = await mcpTools(client, { maxOutputBytes: 1024 });
+  const res = await runTool(tool!, {}, { signal: new AbortController().signal, conversation: [] }, 2000);
+  assert.equal(res.isError, false);
+  const out = String(res.output);
+  assert.ok(utf8Bytes(out) <= 1024);
+  assert.ok(out.endsWith('\n…[truncated]'));
+  assert.equal(Buffer.from(out, 'utf8').toString('utf8'), out);
+});

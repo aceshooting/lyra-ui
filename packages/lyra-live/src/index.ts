@@ -18,7 +18,7 @@ export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolR
 export { mcpTools } from './mcp-tools.js';
 export type { McpClientLike, McpContentBlock, McpToolCallResult, McpToolDefinition, McpToolsOptions } from './mcp-tools.js';
 export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
-export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, LiveOwner, LiveOwnerScope } from './history.js';
+export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, HttpConversationStoreOptions, LiveOwner, LiveOwnerScope } from './history.js';
 export { LiveProviderError } from './connector.js';
 export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent, LiveToolSpec } from './connector.js';
 export { createAnthropicConnector } from './anthropic.js';

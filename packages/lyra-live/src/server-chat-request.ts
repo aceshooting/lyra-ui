@@ -10,6 +10,7 @@ import { failure, isRecord, Refusal } from './server-http.js';
 import { modelEfforts, providerModels, type HandlerSettings, type LiveTranscript, type ResolvedProvider } from './server-options.js';
 import { askStore } from './time-limit.js';
 import type { JsonValue, LiveEffort, LiveMessage, LivePart } from './types.js';
+import { utf8Bytes } from './utf8.js';
 
 /** A chat request that passed every check. */
 export interface ChatRequest {
@@ -95,7 +96,7 @@ function locale(value: unknown): string | undefined {
 
 /** Parse the view context with lyra-gen; anything that fails is dropped. */
 function viewContext(value: unknown, surfaceId: string): { text: string; revision?: number } | undefined {
-  if (typeof value !== 'string' || new TextEncoder().encode(value).byteLength > MAX_VIEW_CONTEXT_BYTES) return undefined;
+  if (typeof value !== 'string' || utf8Bytes(value) > MAX_VIEW_CONTEXT_BYTES) return undefined;
   let raw: unknown;
   try {
     raw = JSON.parse(value);
@@ -148,7 +149,7 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);
   const tag = locale(body['locale']);
   const context = body['context'] as JsonValue | undefined;
-  if (context !== undefined && new TextEncoder().encode(JSON.stringify(context)).byteLength > settings.limits.maxContextBytes) throw new Refusal(failure(413, 'context-too-large'));
+  if (context !== undefined && utf8Bytes(JSON.stringify(context)) > settings.limits.maxContextBytes) throw new Refusal(failure(413, 'context-too-large'));
   const effort = body['effort'];
   const model = await allowedModel(provider, modelId);
   if (effort !== undefined && !modelEfforts(provider, model).includes(effort as LiveEffort)) return bad();

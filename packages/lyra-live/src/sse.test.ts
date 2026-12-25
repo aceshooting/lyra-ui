@@ -156,3 +156,49 @@ test('an event that arrives a few bytes at a time is read in linear time', { tim
   const body = new ReadableStream<Uint8Array>({ pull(controller) { if (at < bytes.length) controller.enqueue(bytes.slice(at, at += 13)); else controller.close(); } });
   assert.equal((await collect(parseSse(body)))[0]!.data.length, 1_000_000);
 });
+
+test('comment floods (with or without blank lines) are bounded by SseLimitError', async () => {
+  const commentStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(encoder.encode(': keepalive\n'));
+    },
+  });
+  await assert.rejects(collect(parseSse(commentStream, { maxEventBytes: 64 })), SseLimitError);
+
+  const blankCommentStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(encoder.encode(': keepalive\n\n'));
+    },
+  });
+  await assert.rejects(collect(parseSse(blankCommentStream, { maxEventBytes: 64 })), SseLimitError);
+});
+
+test('invalid maxEventBytes values fall back to the default byte ceiling and oversized raw chunks fail before decoding', async () => {
+  const overDefault = new Uint8Array(1_100_000).fill(0x78); // 'x' with no newline
+  for (const maxEventBytes of [Number.NaN, -1, 0, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(collect(parseSse(streamOf([overDefault]), { maxEventBytes })), SseLimitError, `maxEventBytes=${String(maxEventBytes)}`);
+  }
+  // A single huge chunk with no newlines fails immediately under a small limit.
+  await assert.rejects(collect(parseSse(streamOf([new Uint8Array(100_000).fill(0x61)]), { maxEventBytes: 64 })), SseLimitError);
+});
+
+test('a stalling cancel() never blocks early exit or abort, and the reader lock is always released', async () => {
+  let cancelCalled = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(encoder.encode('data: first\n\ndata: second\n\n'));
+    },
+    cancel() {
+      cancelCalled = true;
+      return new Promise(() => undefined);
+    },
+  });
+  const seen: string[] = [];
+  for await (const event of parseSse(body)) {
+    seen.push(event.data);
+    break;
+  }
+  assert.deepEqual(seen, ['first']);
+  assert.equal(cancelCalled, true);
+  assert.equal(body.locked, false, 'reader lock released even when cancel() stalls');
+});

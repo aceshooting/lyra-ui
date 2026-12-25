@@ -1,5 +1,4 @@
 /** Bounded Server-Sent Events parser over a byte stream. */
-import { utf8Bytes } from './utf8.js';
 
 export interface SseEvent {
   event: string;
@@ -7,7 +6,7 @@ export interface SseEvent {
   id?: string;
 }
 
-/** Raised when a single event (or an unterminated line) exceeds the configured byte ceiling. */
+/** Raised when a single event (or an unterminated line or comment flood) exceeds the configured byte ceiling. */
 export class SseLimitError extends Error {
   constructor(message = 'SSE event exceeds the size limit') {
     super(message);
@@ -16,6 +15,12 @@ export class SseLimitError extends Error {
 }
 
 const DEFAULT_MAX_EVENT_BYTES = 1_048_576;
+const MAX_EVENT_BYTES_CAP = 16_777_216;
+const LF = 0x0a;
+const CR = 0x0d;
+
+const bomDecoder = new TextDecoder('utf-8');
+const lineDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 interface Pending {
   event: string;
@@ -36,11 +41,12 @@ function flush(pending: Pending): SseEvent | undefined {
   return event;
 }
 
-function applyLine(pending: Pending, line: string, limit: number): void {
-  const bytes = pending.bytes + utf8Bytes(line) + 1;
+function applyLine(pending: Pending, line: string, rawBytes: number, limit: number): void {
+  const bytes = pending.bytes + rawBytes + 1;
   if (bytes > limit) throw new SseLimitError();
-  if (line.startsWith(':')) return;
+  // Count every line (comments and ignored fields included) against the event byte budget.
   pending.bytes = bytes;
+  if (line.startsWith(':')) return;
   const colon = line.indexOf(':');
   const field = colon === -1 ? line : line.slice(0, colon);
   let value = colon === -1 ? '' : line.slice(colon + 1);
@@ -52,29 +58,54 @@ function applyLine(pending: Pending, line: string, limit: number): void {
   pending.touched = true;
 }
 
-/** Parses an SSE byte stream into events; cancels the reader when iteration stops or the signal aborts. */
+/** Parses an SSE byte stream into events; cancels the reader without blocking when iteration stops or the signal aborts. */
 export async function* parseSse(
   body: ReadableStream<Uint8Array>,
   opts: { maxEventBytes?: number; signal?: AbortSignal } = {},
 ): AsyncGenerator<SseEvent, void, undefined> {
-  const limit = opts.maxEventBytes ?? DEFAULT_MAX_EVENT_BYTES;
+  const rawLimit = opts.maxEventBytes;
+  const limit = typeof rawLimit === 'number' && Number.isFinite(rawLimit) && rawLimit > 0
+    ? Math.min(Math.floor(rawLimit), MAX_EVENT_BYTES_CAP)
+    : DEFAULT_MAX_EVENT_BYTES;
   const signal = opts.signal;
   const reader = body.getReader();
-  const decoder = new TextDecoder();
   const onAbort = (): void => {
     void reader.cancel().catch(() => undefined);
   };
   signal?.addEventListener('abort', onAbort, { once: true });
-  // The unterminated last line. Only new text is searched for a line end, so an event that arrives in
-  // very small pieces costs no more than one that arrives whole.
-  let tail = '';
-  let tailBytes = 0;
-  // A CR ends its line at once; the LF of a CRLF pair may only come with the next chunk.
+
+  // Raw-byte line accumulator: bounds memory before any TextDecoder allocation and preserves
+  // linear-time reads across arbitrarily small chunks without splitting multi-byte UTF-8 characters.
+  let lineBuf = new Uint8Array(Math.min(limit, 1024));
+  let lineBytes = 0;
+  let isFirstLine = true;
+  // A CR ends its line at once; the LF of a CRLF pair may arrive at byte 0 of the next chunk.
   let afterCr = false;
   let pending = freshPending();
+  // Bytes of comments/empty lines accumulated without yielding any event; caps keepalive floods.
+  let gapBytes = 0;
+  let finished = false;
+
+  const decodeLine = (bytes: Uint8Array): string => {
+    const decoder = isFirstLine ? bomDecoder : lineDecoder;
+    isFirstLine = false;
+    return decoder.decode(bytes);
+  };
+
+  const appendLineBytes = (slice: Uint8Array): void => {
+    const next = lineBytes + slice.byteLength;
+    if (next > lineBuf.byteLength) {
+      const grown = new Uint8Array(Math.min(limit, Math.max(next, lineBuf.byteLength * 2)));
+      grown.set(lineBuf.subarray(0, lineBytes));
+      lineBuf = grown;
+    }
+    lineBuf.set(slice, lineBytes);
+    lineBytes = next;
+  };
+
   try {
     if (signal?.aborted) return;
-    for (let finished = false; !finished;) {
+    for (;;) {
       let result: ReadableStreamReadResult<Uint8Array>;
       try {
         result = await reader.read();
@@ -83,35 +114,79 @@ export async function* parseSse(
         throw error;
       }
       if (signal?.aborted) return;
-      finished = result.done;
-      const text = decoder.decode(result.value, { stream: !finished });
-      let start = afterCr && text.startsWith('\n') ? 1 : 0;
-      if (text) afterCr = text.endsWith('\r');
-      const breaks = /\r\n?|\n/gu;
-      breaks.lastIndex = start;
-      for (let end = breaks.exec(text); end; end = breaks.exec(text)) {
-        const line = tail + text.slice(start, end.index);
-        start = breaks.lastIndex;
-        tail = '';
-        tailBytes = 0;
-        if (line) applyLine(pending, line, limit);
-        else {
+      if (result.done) {
+        finished = true;
+        break;
+      }
+      const value = result.value;
+      if (!value || value.byteLength === 0) continue;
+      let start = 0;
+      if (afterCr) {
+        afterCr = false;
+        if (value[0] === LF) start = 1;
+      }
+      while (start < value.byteLength) {
+        const remaining = limit - pending.bytes - lineBytes;
+        const scanEnd = Math.min(value.byteLength, start + Math.max(0, remaining));
+        let pos = start;
+        while (pos < scanEnd && value[pos] !== LF && value[pos] !== CR) pos += 1;
+        const found = pos < value.byteLength && (value[pos] === LF || value[pos] === CR);
+        if (!found) {
+          if (pos < value.byteLength) throw new SseLimitError();
+          appendLineBytes(value.subarray(start, pos));
+          break;
+        }
+        const segLen = pos - start;
+        const totalLineBytes = lineBytes + segLen;
+        let line: string;
+        if (totalLineBytes === 0) {
+          line = '';
+          isFirstLine = false;
+        } else if (lineBytes === 0) {
+          line = decodeLine(value.subarray(start, pos));
+        } else {
+          if (segLen > 0) appendLineBytes(value.subarray(start, pos));
+          line = decodeLine(lineBuf.subarray(0, lineBytes));
+          lineBytes = 0;
+        }
+        const term = value[pos];
+        if (term === CR) {
+          if (pos + 1 < value.byteLength) {
+            start = value[pos + 1] === LF ? pos + 2 : pos + 1;
+          } else {
+            afterCr = true;
+            start = pos + 1;
+          }
+        } else {
+          start = pos + 1;
+        }
+
+        if (line) {
+          applyLine(pending, line, totalLineBytes, limit);
+        } else {
           const event = flush(pending);
-          pending = freshPending();
-          if (event) yield event;
-          if (signal?.aborted) return;
+          if (event) {
+            gapBytes = 0;
+            pending = freshPending();
+            yield event;
+            if (signal?.aborted) return;
+          } else {
+            gapBytes += pending.bytes + 1;
+            pending = freshPending();
+            if (gapBytes > limit) throw new SseLimitError();
+          }
         }
       }
-      const rest = text.slice(start);
-      tail += rest;
-      tailBytes += utf8Bytes(rest);
-      if (tailBytes > limit - pending.bytes) throw new SseLimitError();
     }
-    if (tail) applyLine(pending, tail, limit);
+    if (lineBytes > 0) {
+      const line = decodeLine(lineBuf.subarray(0, lineBytes));
+      if (line) applyLine(pending, line, lineBytes, limit);
+    }
     const event = flush(pending);
     if (event) yield event;
   } finally {
     signal?.removeEventListener('abort', onAbort);
-    await reader.cancel().catch(() => undefined);
+    if (!finished) void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }

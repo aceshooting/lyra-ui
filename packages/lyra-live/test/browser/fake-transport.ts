@@ -36,7 +36,7 @@ export function fakeTransport(o: {
 }
 
 /** A `done` event for a turn whose whole reply is `text`. */
-export function doneEvent(prompt: string, text: string): LiveWireEvent {
+export function doneEvent(prompt: string, text: string): Extract<LiveWireEvent, { type: 'done' }> {
   return {
     type: 'done',
     provider: 'fake',
@@ -146,8 +146,8 @@ export function deepMarkup(root: Element | ShadowRoot): string {
 }
 
 /** The element's composer. */
-export function composerOf(element: LyraLiveChatElement): HTMLElement & { value: string; status: string } {
-  const composer = element.shadowRoot?.querySelector<HTMLElement & { value: string; status: string }>('[part~="composer"]');
+export function composerOf(element: LyraLiveChatElement): HTMLElement & { value: string; status: string; updateComplete: Promise<unknown>; strings?: Record<string, unknown> } {
+  const composer = element.shadowRoot?.querySelector<HTMLElement & { value: string; status: string; updateComplete: Promise<unknown>; strings?: Record<string, unknown> }>('[part~="composer"]');
   if (!composer) throw new Error('composer missing');
   return composer;
 }
@@ -222,6 +222,9 @@ export async function loadDeferredParts(this: Mocha.Context): Promise<void> {
     import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
     import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
     import('@aceshooting/lyra-ui/components/lr-button.js'),
+    import('@aceshooting/lyra-ui/components/lr-chat-message.js'),
+    import('@aceshooting/lyra-ui/components/lr-suggestion-chips.js'),
+    import('@aceshooting/lyra-ui/components/lr-typing-indicator.js'),
     import('@aceshooting/lyra-gen/persistence.js'),
     import('@aceshooting/lyra-live/live-chat-export.js'),
     import('@aceshooting/lyra-live/live-chat-save.js'),

@@ -3,7 +3,9 @@
  * and the transcript template (prompts, replies, the collapsible `lr-details` tool-step list and the usage line).
  */
 import { html, nothing, type TemplateResult } from 'lit';
+import { html as staticHtml } from 'lit/static-html.js';
 import { guard } from 'lit/directives/guard.js';
+import { chatMessageTag, copyButtonTag, detailsTag, typingIndicatorTag } from './live-chat-tags.js';
 import type { JsonValue, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import type { LyraLiveStringKey } from './localization.js';
 
@@ -171,11 +173,11 @@ function formatToolList(names: readonly string[], locale: string): string {
 function renderSteps(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
   if (!turn.steps.length) return nothing;
   const names = formatToolList([...new Set(turn.steps.map(step => o.label(step.name)))], o.locale);
-  return html`<lr-details part="steps" class="steps" appearance="filled" size="s" summary=${o.t('liveToolSteps', { tools: names })} .strings=${o.strings}>
+  return staticHtml`<${detailsTag} part="steps" class="steps" appearance="filled" size="s" summary=${o.t('liveToolSteps', { tools: names })} .strings=${o.strings}>
     <ul>
       ${turn.steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span></li>`)}
     </ul>
-  </lr-details>`;
+  </${detailsTag}>`;
 }
 
 function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult | typeof nothing {
@@ -188,24 +190,24 @@ function renderUsage(turn: LiveTurnView, o: TranscriptOptions): TemplateResult |
 
 /** Copy for a message's plain text (a reply's text only, without its tool steps or usage line); revealed on hover or focus. */
 function renderCopy(text: string, strings: LiveStrings): TemplateResult {
-  return html`<lr-copy-button slot="actions" class="copy" size="s" .value=${text} .strings=${strings}></lr-copy-button>`;
+  return staticHtml`<${copyButtonTag} slot="actions" class="copy" size="s" .value=${text} .strings=${strings}></${copyButtonTag}>`;
 }
 
 function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   const running = turn.status === 'running';
   const waiting = running && !turn.reply;
-  return html`
-    <lr-chat-message message-role="user" actions-placement="outside" data-turn=${turn.id} .strings=${o.strings}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt, o.strings)}</lr-chat-message>
+  return staticHtml`
+    <${chatMessageTag} class="message" message-role="user" actions-placement="outside" data-turn=${turn.id} .strings=${o.strings}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt, o.strings)}</${chatMessageTag}>
     ${turn.reply || turn.steps.length || running
-      ? html`<lr-chat-message message-role="assistant" actions-placement="outside" without-announcements status=${running ? 'streaming' : 'sent'} data-turn=${turn.id} .strings=${o.strings}>
+      ? staticHtml`<${chatMessageTag} class="message" message-role="assistant" actions-placement="outside" without-announcements status=${running ? 'streaming' : 'sent'} data-turn=${turn.id} .strings=${o.strings}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
           ${turn.cut ? html`<p class="status" data-cut>${o.t('liveReplyCut')}</p>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
-          ${waiting ? html`<lr-typing-indicator label=${o.t('liveWorking')} .strings=${o.strings}></lr-typing-indicator>` : nothing}
+          ${waiting ? staticHtml`<${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}>` : nothing}
           ${renderUsage(turn, o)}
           ${turn.reply && !running ? renderCopy(turn.reply, o.strings) : nothing}
-        </lr-chat-message>`
+        </${chatMessageTag}>`
       : nothing}
   `;
 }

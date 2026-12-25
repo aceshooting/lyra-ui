@@ -1,0 +1,33 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [
+      "mocha"
+    ],
+    "paths": {
+      "@aceshooting/lyra-live": [
+        "./src/index.ts"
+      ],
+      "@aceshooting/lyra-live/*.js": [
+        "./src/*.ts"
+      ],
+      "@aceshooting/lyra-gen": [
+        "../lyra-gen/src/index.ts"
+      ],
+      "@aceshooting/lyra-gen/*.js": [
+        "../lyra-gen/src/*.ts"
+      ],
+      "#lyra-dev-warning": [
+        "../lyra-ui/src/internal/dev-warning.production.ts"
+      ],
+      "#lyra-dev-attributes": [
+        "../lyra-ui/src/internal/dev-mode-attribute-warning.production.ts"
+      ]
+    }
+  },
+  "include": [
+    "test/browser/**/*.ts"
+  ],
+  "exclude": []
+}

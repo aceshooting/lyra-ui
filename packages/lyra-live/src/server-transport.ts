@@ -314,6 +314,17 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         yield { type: 'error', code };
         return;
       }
+      const pendingApprovals = new Map<string, AbortController>();
+      const abortApproval = (callId: string): void => {
+        const controller = pendingApprovals.get(callId);
+        if (!controller) return;
+        pendingApprovals.delete(callId);
+        controller.abort();
+      };
+      const abortAllApprovals = (): void => {
+        for (const controller of pendingApprovals.values()) controller.abort();
+        pendingApprovals.clear();
+      };
       try {
         for await (const line of readNdjson(abortable(response.body, signal), { maxLineBytes: o.maxLineBytes })) {
           if (signal.aborted) break;
@@ -324,15 +335,28 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
             if (shown) yield shown;
             continue;
           }
+          if (event.type === 'approval-decision') abortApproval(event.callId);
           yield event;
-          if (event.type === 'approval-request' && event.turnId) {
-            await respondApproval(event, signal);
+          if (event.type === 'approval-request' && event.turnId && !signal.aborted) {
+            abortApproval(event.callId);
+            const callController = new AbortController();
+            const onTurnAbort = (): void => callController.abort();
+            signal.addEventListener('abort', onTurnAbort, { once: true });
+            pendingApprovals.set(event.callId, callController);
+            void respondApproval(event, callController.signal)
+              .catch(() => undefined)
+              .finally(() => {
+                signal.removeEventListener('abort', onTurnAbort);
+                if (pendingApprovals.get(event.callId) === callController) pendingApprovals.delete(event.callId);
+              });
             continue;
           }
           if (event.type === 'done' || event.type === 'error') return;
         }
       } catch {
         // A dropped connection; reported below.
+      } finally {
+        abortAllApprovals();
       }
       yield { type: 'error', code: signal.aborted ? 'aborted' : 'network' };
     },

@@ -205,3 +205,49 @@ test('a history answer that is unreadable or no list rejects, over the page fetc
 test('a hostile object that throws while it is read is not mistaken for a malformed record', () => {
   assert.throws(() => check({ usage: { get input(): number { throw new RangeError('trap'); }, output: 1 } }), RangeError);
 });
+
+test('httpConversationStore times out stalled list, read, export and delete requests and aborts their signals', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const runOp = async (invoke: (store: ReturnType<typeof httpConversationStore>) => Promise<unknown>): Promise<void> => {
+    let signal: AbortSignal | null | undefined;
+    const silent = ((_url: string | URL | Request, init?: RequestInit) => {
+      signal = init?.signal;
+      return unanswered();
+    }) as typeof fetch;
+    const store = httpConversationStore('https://example.test', { fetch: silent });
+    const pending = invoke(store);
+    t.mock.timers.tick(29_999);
+    assert.equal(signal?.aborted, false);
+    t.mock.timers.tick(1);
+    await assert.rejects(pending);
+    assert.equal(signal?.aborted, true);
+  };
+  await runOp(store => store.list({ limit: 10, offset: 0 }));
+  await runOp(store => store.read('conversation-1'));
+  await runOp(store => store.export('conversation-1'));
+  await runOp(store => store.delete('conversation-1'));
+});
+
+test('httpConversationStore supports custom timeoutMs, signal, credentials, and cancels delete response body', async () => {
+  const controller = new AbortController();
+  let seenCredentials: RequestCredentials | undefined;
+  let cancelled = false;
+  const spy = (async (_url: string | URL | Request, init?: RequestInit) => {
+    seenCredentials = init?.credentials;
+    if (init?.method === 'DELETE') {
+      return new Response(new ReadableStream<Uint8Array>({
+        pull() { return new Promise(() => undefined); },
+        cancel() { cancelled = true; },
+      }), { status: 200 });
+    }
+    return unanswered();
+  }) as typeof fetch;
+  const store = httpConversationStore('https://example.test', { fetch: spy, credentials: 'include', timeoutMs: 5000, signal: controller.signal });
+  await store.delete('conversation-1');
+  assert.equal(seenCredentials, 'include');
+  assert.equal(cancelled, true, 'delete cancels unread response body');
+
+  const abortedList = store.list({ limit: 5, offset: 0 });
+  controller.abort();
+  await assert.rejects(abortedList);
+});

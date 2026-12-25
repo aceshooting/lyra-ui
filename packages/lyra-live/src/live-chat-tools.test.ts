@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boundedContext, runLiveTool, toolCanvas } from './live-chat-tools.js';
+import { defineTool } from './tools.js';
 import type { JsonValue } from './types.js';
 
 /** A `/tools` route that never answers, as a fetch that only its signal ends. */
@@ -85,4 +86,52 @@ test('a tool step falls back to its table when the view hook throws, and a conte
   const circular: Record<string, JsonValue> = {};
   circular['self'] = circular;
   assert.deepEqual([boundedContext(circular), boundedContext((() => 1) as never), boundedContext('x', 2), boundedContext('x', 3)], [undefined, undefined, false, 'x']);
+});
+
+test('runLiveTool enforces requiresApproval and approveTool on local tools and maps 403 forbidden from server', async () => {
+  let runs = 0;
+  const flagged = defineTool({
+    name: 'purge',
+    description: 'Purge.',
+    inputSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } }, additionalProperties: false },
+    requiresApproval: args => args['dryRun'] !== true,
+    run: async () => {
+      runs += 1;
+      return 'purged';
+    },
+  });
+  const base = { tools: [flagged], conversation: [], signal: new AbortController().signal };
+
+  // Unset approveTool fails closed with forbidden.
+  assert.deepEqual(await runLiveTool('purge', { dryRun: false }, base), { output: 'forbidden', isError: true });
+  // Denied or throwing approveTool fails closed with forbidden.
+  assert.deepEqual(await runLiveTool('purge', { dryRun: false }, { ...base, approveTool: async () => false }), { output: 'forbidden', isError: true });
+  assert.deepEqual(await runLiveTool('purge', { dryRun: false }, { ...base, approveTool: async () => { throw new Error('boom'); } }), { output: 'forbidden', isError: true });
+  assert.equal(runs, 0);
+
+  // Predicate returning false runs without asking approval.
+  assert.deepEqual(await runLiveTool('purge', { dryRun: true }, base), { output: 'purged', isError: false });
+  assert.equal(runs, 1);
+
+  // Explicit approval allows execution.
+  assert.deepEqual(await runLiveTool('purge', { dryRun: false }, { ...base, approveTool: async () => true }), { output: 'purged', isError: false });
+  assert.equal(runs, 2);
+
+  // Abort while awaiting approval resolves with aborted without running tool.
+  const controller = new AbortController();
+  const pending = runLiveTool('purge', { dryRun: false }, {
+    ...base,
+    signal: controller.signal,
+    approveTool: (_req, sig) => new Promise<boolean>(() => { sig.addEventListener('abort', () => undefined, { once: true }); }),
+  });
+  controller.abort();
+  assert.deepEqual(await pending, { output: 'aborted', isError: true });
+  assert.equal(runs, 2);
+
+  // Server 403 {"error":"forbidden"} maps to forbidden, not unauthorized.
+  const forbiddenFetch = (async () => Response.json({ error: 'forbidden' }, { status: 403 })) as typeof fetch;
+  assert.deepEqual(
+    await runLiveTool('purge', {}, { endpoint: '/api/live', fetch: forbiddenFetch, tools: [], conversation: [], signal: new AbortController().signal }),
+    { output: 'forbidden', isError: true },
+  );
 });
