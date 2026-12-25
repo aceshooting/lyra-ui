@@ -19,6 +19,7 @@ import { resolveExportEntry } from './lib/package-exports.mjs';
 import { buildMigrationContract, buildMirrorMap, readRenameLedger } from './migrate-wa.mjs';
 import { readCurrentCompatibilityContext } from './check-published-compatibility.mjs';
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
+import { inspectExportContract } from './component-metadata.mjs';
 import { compareVersions, validateRenameLedger } from './lyra-rename-ledger.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -259,9 +260,11 @@ function namedReadmeUpstream(readme) {
  * Profile `globals` against the real public surface (RFC 0003): a `module` entry's old subpath must
  * be gone from the package exports and its replacement present in the target package's exports, an
  * `export` entry's old name must be absent from its barrel (the root, or a `./components/<family>`
- * barrel) and its replacement exported, and a `locale-key` entry's old key must be gone from the
+ * barrel) and its replacement exported, a `retired-export` name must be absent from its one package
+ * entry, and a `locale-key` entry's old key must be gone from the
  * default strings with its replacement present. `surface` is
- * `{ exports, packages: { [name]: exports }, rootBarrel, barrels: { [module]: text }, stringKeys }`;
+ * `{ exports, packages: { [name]: exports }, rootBarrel, barrels: { [module]: text }, stringKeys,
+ * exportStatus(module, name) }`;
  * a barrel's text includes the modules it re-exports with `export *`.
  */
 export function analyzeGlobalsSurface(renameLedger, surface) {
@@ -278,8 +281,9 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
       if (entry.kind === 'module') {
         const sample = entry.prefix ? 'x.js' : '';
         const from = resolve(entry.from, sample);
-        const to = resolve(entry.to, sample);
         if (patternMatches(surface.exports, from.subpath)) errors.push(`${label}: ${from.subpath} is still exported by ${from.packageName}`);
+        if (entry.to === undefined) continue;
+        const to = resolve(entry.to, sample);
         const target = surface.packages[to.packageName];
         if (!target) errors.push(`${label}: ${to.packageName} is not a workspace package`);
         else if (entry.prefix) {
@@ -301,6 +305,10 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
           if (hasName(barrel, entry.from)) errors.push(`${label}: ${entry.from} is still exported by ${owner}`);
           if (!hasName(barrel, entry.to)) errors.push(`${label}: ${entry.to} is not exported by ${owner}`);
         }
+      } else if (entry.kind === 'retired-export') {
+        const status = surface.exportStatus(entry.module, entry.from);
+        if (status === 'present') errors.push(`${label}: ${entry.from} is still exported by ${entry.module}`);
+        else if (status !== 'absent') errors.push(`${label}: ${entry.module} cannot be inspected`);
       } else if (entry.kind === 'locale-key') {
         // A tag-scoped entry records one component that stopped reading a key others still use.
         if (!entry.tag && surface.stringKeys.has(entry.from)) errors.push(`${label}: the key still exists in the default strings`);
@@ -603,6 +611,7 @@ function readGlobalsSurface() {
   const readJsonFile = (...segments) => JSON.parse(fs.readFileSync(path.join(...segments), 'utf8'));
   const workspace = path.dirname(packageDir);
   const packages = {};
+  const packageJson = readJsonFile(packageDir, 'package.json');
   for (const directory of fs.readdirSync(workspace)) {
     const manifestPath = path.join(workspace, directory, 'package.json');
     if (!fs.existsSync(manifestPath)) continue;
@@ -615,6 +624,7 @@ function readGlobalsSurface() {
     rootBarrel: fs.readFileSync(path.join(packageDir, 'src', 'lyra.ts'), 'utf8'),
     barrels: readFamilyBarrels(packages['@aceshooting/lyra-ui'] ?? {}),
     stringKeys: new Set(readEnglishDefaults(packageDir).raw.keys()),
+    exportStatus: (module, name) => inspectExportContract({ kind: 'function', module, name }, { packageJson }).status,
   };
 }
 

@@ -12,11 +12,12 @@ const exportSpecifier = (entry) => (entry.module === '.' ? LYRA_PACKAGE : `${LYR
  * Profile `globals`: entries no `lr-*` tag owns. A `module` entry rewrites a package specifier where
  * it is provably a specifier (import/export-from, dynamic import, require, CSS @import, `<link href>`
  * and `<script src>`, a `node_modules/...` path, any string in a JSON file) and reports it anywhere
- * else. An `export` entry rewrites a named import or re-export from its barrel (the package root, or
+ * else; without `to` it reports every use. An `export` entry rewrites a named import or re-export from its barrel (the package root, or
  * the `./components/<family>` barrel its `module` names) to `New as Old` (or `New as Local` when
  * already aliased), so no scope analysis is needed, and reports every other use.
  * A `css-property` entry whose `to` is one custom property rewrites the exact name; a prefix or prose
- * guidance reports. A `locale-key` entry only reports.
+ * guidance reports. A `locale-key` entry only reports, and so does a `retired-export` entry, for
+ * imports from its own `module` only.
  */
 export function applyGlobals(text, file, entries, { inComment, inCss, openingTokens, compoundTypeBefore, rewrite, warn }) {
   const modules = entries.filter((entry) => entry.kind === 'module');
@@ -28,7 +29,9 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
   if (modules.length) {
     const inMarkup = (offset) => openingTokens.some((token) => offset >= token.nameEnd && offset < token.end);
     const handle = (entry, specifierStart, specifier, safe) => {
-      if (safe) {
+      if (entry.to === undefined) {
+        review(specifierStart, entry, specifier, `${specifier} is no longer exported: ${entry.summary}`);
+      } else if (safe) {
         rewrite(specifierStart, specifierStart + entry.from.length, entry.to, {
           tag: null, member: specifier, action: 'rewrite-module', target: entry.to,
           message: `Rewrite ${entry.from} to ${entry.to}: ${entry.summary}`,
@@ -94,6 +97,36 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
       const receivers = [...aliases.map(regexEscape), `import\\(\\s*['"]${specifier}['"]\\s*\\)`];
       for (const match of text.matchAll(new RegExp(`(?<![$\\w.])(?:${receivers.join('|')})\\s*\\.\\s*${entry.from}(?![$\\w])`, 'g'))) {
         if (!inComment(match.index)) review(match.index + match[0].lastIndexOf(entry.from), entry, entry.from, `${entry.from} no longer exists: ${entry.summary} Use ${entry.to}.`);
+      }
+    }
+  }
+
+  const retiredExports = entries.filter((entry) => entry.kind === 'retired-export');
+  if (retiredExports.length) {
+    const report = (offset, entry) =>
+      review(offset, entry, entry.from, `${exportSpecifier(entry)} no longer exports ${entry.from}: ${entry.summary}`);
+    const nameIn = (source, name, start) =>
+      [...source.matchAll(new RegExp(`(?<![$\\w])${regexEscape(name)}(?![$\\w])`, 'g'))].find((match) => !inComment(start + match.index));
+    for (const match of text.matchAll(/(['"`])(@aceshooting\/lyra-ui(?:\/[^'"`\s]+)?)\1/g)) {
+      const candidates = inComment(match.index) ? [] : retiredExports.filter((entry) => exportSpecifier(entry) === match[2]);
+      const context = candidates.length ? moduleSpecifierContext(text, match.index) : null;
+      if (!context || context.sideEffect) continue;
+      const before = text.slice(0, match.index);
+      const clause = /\b(?:import|export)\s+(?:type\s+)?(?:[$A-Za-z_][$\w]*\s*,\s*)?\{([^{};]*)\}\s*from\s*$/.exec(before);
+      const everything = /\bexport\s+(?:type\s+)?\*\s*(?:as\s+[$A-Za-z_][$\w]*\s*)?from\s*$/.test(before);
+      for (const entry of candidates) {
+        if (clause) {
+          const start = clause.index + clause[0].indexOf('{') + 1;
+          // Only the imported name counts: `other as retired` binds a name that still exists.
+          for (const part of clause[1].matchAll(/[^,]+/g)) {
+            const partStart = start + part.index;
+            const name = nameIn(part[0].replace(/\sas\s[\s\S]*$/, ''), entry.from, partStart);
+            if (name) report(partStart + name.index, entry);
+          }
+        } else if (everything || nameIn(text, entry.from, 0)) {
+          // A namespace, dynamic import or require() can reach the name anywhere in the file.
+          report(match.index + 1, entry);
+        }
       }
     }
   }

@@ -1,0 +1,151 @@
+// The `lyra-v38` profile. fixtures/lyra-renames/v38-engine.json proves on synthetic components that
+// every kind of 39.0.0 change can be expressed; v38-major-changes.json holds the witnesses of the
+// real entries. A row is { entry, syntax, input, expected?, reports }: `entry` names the ledger entry
+// (`<list> <key fields>`), `expected` is omitted when nothing is rewritten, and `reports` lists every
+// `CODE:member` in source order. Each entry needs at least one row.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { analyzeGlobalsSurface, analyzeRenameLedger } from './check-migration-coverage.mjs';
+import { buildLyraRenameReference } from './build-llms.mjs';
+import {
+  LYRA_RENAME_ORIGINS,
+  createRenameProfiles,
+  emptyRenameLedger,
+  projectRenameLedger,
+  validateRenameLedgerShape,
+} from './lyra-rename-ledger.mjs';
+import { buildMigrationContract, migrateText, parseArgs, readExportDeprecations, readRenameLedger } from './migrate-wa.mjs';
+import {
+  assertFinding,
+  checkedCompatibilityContext,
+  checkedInventory,
+  fixtureDir,
+  packagedCli,
+  readJson,
+  syntheticInventory,
+} from './lyra-rename-ledger-test-fixtures.mjs';
+
+const ORIGIN = 'lyra-v38';
+const FILES = { html: 'a.html', lit: 'a.ts', ts: 'b.ts', react: 'a.tsx', vue: 'a.vue', css: 'a.css' };
+const LISTS = ['renames', 'defaults', 'detailChanges', 'propertyChanges', 'retiredEvents', 'reviews', 'slotContent', 'moduleReviews', 'globals'];
+const engine = readJson(path.join(fixtureDir, 'v38-engine.json'));
+const profileOf = (ledger) => ledger.profiles.find((entry) => entry.origin === ORIGIN);
+
+function engineInventory() {
+  const inventory = syntheticInventory();
+  inventory.components.push(...structuredClone(engine.components));
+  return inventory;
+}
+
+function engineLedger(patch = () => {}) {
+  const ledger = emptyRenameLedger();
+  const profile = profileOf(ledger);
+  Object.assign(profile, structuredClone(engine.profile));
+  patch(profile);
+  return ledger;
+}
+
+const entryKeys = (profile) => LISTS.flatMap((list) => (profile[list] ?? []).map((entry) =>
+  [list, entry.tag, entry.kind, entry.event ?? entry.property ?? entry.attribute ?? entry.from ?? entry.name ?? entry.slot, entry.module]
+    .filter((part) => part !== undefined).join(' ')));
+
+function assertRows(rows, ledger, contract) {
+  const keys = entryKeys(profileOf(ledger));
+  for (const row of rows) assert.ok(keys.includes(row.entry), `no ledger entry is named ${row.entry}`);
+  for (const key of keys) assert.ok(rows.some((row) => row.entry === key), `${key} needs a row in the witness fixture`);
+  for (const { entry, syntax, input, expected = input, reports } of rows) {
+    const label = `${entry} [${syntax}] ${input}`;
+    assert.ok(Object.hasOwn(FILES, syntax), `${label}: unknown syntax`);
+    const migrate = (text) => migrateText(text, contract, { file: FILES[syntax], origin: ORIGIN });
+    const result = migrate(input);
+    assert.equal(result.content, expected, label);
+    assert.deepEqual(result.warnings.map((site) => `${site.warningCode}:${site.upstreamMember}`), reports, label);
+    assert.equal(migrate(result.content).content, expected, `${label}: a rerun is stable`);
+  }
+}
+
+test('every kind of 39.0.0 change is expressed by a valid entry and migrates in every syntax', () => {
+  const inventory = engineInventory();
+  const ledger = engineLedger();
+  assert.deepEqual(analyzeRenameLedger(ledger, inventory).errors.filter((error) => error.includes(ORIGIN)), []);
+  assertRows(engine.rows, ledger, buildMigrationContract(inventory, { renameLedger: ledger }));
+  assert.deepEqual([...new Set(engine.rows.map((row) => row.syntax))].sort(), Object.keys(FILES).sort());
+});
+
+test('every checked-in lyra-v38 entry has a migration witness', () => {
+  const ledger = readRenameLedger();
+  assertRows(readJson(path.join(fixtureDir, 'v38-major-changes.json')), ledger, buildMigrationContract(checkedInventory, {
+    renameLedger: ledger, exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  }));
+});
+
+test('an empty lyra-v38 profile passes the CLI, the validators and the reference builder', () => {
+  const header = profileOf(readRenameLedger());
+  assert.deepEqual([header?.fromMajor, header?.toMajor, header?.aliasRemovalMajor], [38, 39, 40]);
+  assert.equal(parseArgs([`--origin=${ORIGIN}`, '--check', 'src']).origin, ORIGIN);
+  const inventory = syntheticInventory();
+  const empty = emptyRenameLedger();
+  assert.equal(createRenameProfiles(projectRenameLedger(empty, inventory)).get(ORIGIN).isEmpty, true);
+  assert.match(buildLyraRenameReference(empty, inventory).join('\n'), /--origin=lyra-v38[\s\S]*No Lyra 38 names are scheduled to change yet\./);
+  const { scratch, invoke } = packagedCli(empty, inventory);
+  try {
+    const file = path.join(scratch, 'app.html');
+    const source = '<lr-details open></lr-details>\n';
+    fs.writeFileSync(file, source);
+    for (const origin of LYRA_RENAME_ORIGINS) {
+      const result = invoke(`--origin=${origin}`, '--check', file);
+      assert.equal(result.status, 0, `${origin}: ${result.stdout}${result.stderr}`);
+    }
+    assert.equal(fs.readFileSync(file, 'utf8'), source);
+    assert.match(invoke('--help').stdout, /^ {2}--origin=lyra-v38 /m);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('a release validates with the profiles it was published with, and only with those', () => {
+  const check = (count, historicalReleaseMajor) => {
+    const ledger = emptyRenameLedger();
+    ledger.profiles.length = count;
+    return validateRenameLedgerShape(ledger, { historicalReleaseMajor });
+  };
+  for (const [major, count] of [[22, 2], [25, 2], [26, 3], [27, 4], [31, 4], [32, 5], [33, 6], [38, 6], [39, 7]]) {
+    assert.deepEqual(check(count, major), [], `release ${major}`);
+    assertFinding(check(count - 1, major), /profiles must be exactly/);
+  }
+  assertFinding(check(6, null), /lyra-v38/);
+});
+
+test('reportGained and entries without a replacement are shape-validated', () => {
+  const invalid = (patch, pattern) => assertFinding(validateRenameLedgerShape(engineLedger(patch)), pattern);
+  assert.deepEqual(validateRenameLedgerShape(engineLedger()), []);
+  invalid((profile) => { profile.retiredEvents[0].reportGained = false; }, /reportGained must be true when present/);
+  invalid((profile) => { Object.assign(profile.globals[0], { from: '@aceshooting/lyra-ui/demo/', prefix: true }); }, /a prefix entry's from and to must end with a slash/);
+  invalid((profile) => { profile.globals[1].to = 'preloadDemo'; }, /retired-export entries take only/);
+  invalid((profile) => { profile.globals[1].tag = 'lr-demo-grid'; }, /retired-export entries take only/);
+  invalid((profile) => { profile.globals[1].module = './components/../demo.js'; }, /module must be/);
+  invalid((profile) => { delete profile.globals[1].module; }, /module must be/);
+  invalid((profile) => { profile.globals[1].from = 'not-a-name'; }, /from must be an identifier/);
+  invalid((profile) => { profile.globals.push({ ...profile.globals[1] }); }, /duplicate entry/);
+  const twice = engineLedger((profile) => { profile.globals.push({ ...profile.globals[1], module: './components/demo/other.js' }); });
+  assert.deepEqual(validateRenameLedgerShape(twice), [], 'one name may leave several subpaths');
+  assert.match(buildLyraRenameReference(engineLedger(), engineInventory()).join('\n'),
+    /\| retired-export \| `loadDemoEngine \(\.\/components\/demo\/demo-preload\.js\)` \| Removed \| Reported only\./);
+});
+
+test('retired names and subpaths must be gone from the package exports', () => {
+  const ledger = engineLedger();
+  const surface = { exports: {}, packages: {}, rootBarrel: '', stringKeys: new Set(), exportStatus: () => 'absent' };
+  assert.deepEqual(analyzeGlobalsSurface(ledger, surface), []);
+  assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'present' }), /loadDemoEngine is still exported by \.\/components\/demo\/demo-preload\.js/);
+  assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'invalid' }), /cannot be inspected/);
+  assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exports: { './components/demo/demo-loader.js': './x.js' } }), /is still exported by @aceshooting\/lyra-ui/);
+});
+
+test('an inverted boolean without its declared polarity fails the coverage gate', () => {
+  const ledger = engineLedger((profile) => { for (const entry of profile.renames) delete entry.polarity; });
+  assertFinding(analyzeRenameLedger(ledger, engineInventory()).errors, /declare "polarity": "inverted"/);
+});

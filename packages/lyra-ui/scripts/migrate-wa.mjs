@@ -528,7 +528,8 @@ stylesheets, window events and root attributes; review their replacement semanti
 reports removed localization keys, and runs the theme-scopes rule. --origin=lyra-v31 reports
 listeners of events removed in Lyra 32, detail and default changes, with each replacement.
 --origin=lyra-v32 rewrites custom properties folded in Lyra 33 and reports changed property
-semantics. Lyra profiles never rewrite
+semantics. --origin=lyra-v38 migrates names that change from Lyra 38 to Lyra 39 and reports
+changed events, details, values and package exports. Lyra profiles never rewrite
 tags. Run a Lyra profile with the CLI of the installed release, after upgrading.
 
   --dry-run, -n        report changes without writing source files
@@ -542,6 +543,8 @@ tags. Run a Lyra profile with the CLI of the installed release, after upgrading.
   --origin=lyra-v31    report events, details and defaults that change from Lyra 31 to Lyra 32
   --origin=lyra-v32    migrate custom properties and report property semantics that change from
                        Lyra 32 to Lyra 33
+  --origin=lyra-v38    migrate names, and report events, details and exports, that change from
+                       Lyra 38 to Lyra 39
   --rule=theme-scopes  Lyra 27: mark elements whose inline style sets a token-layer input with
                        data-lr-theme-scope; report dynamic inputs, markers in loops, and CSS that
                        sets inputs or shared outputs outside a theme scope (runs without --origin)

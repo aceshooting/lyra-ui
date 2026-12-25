@@ -1078,6 +1078,18 @@ export function migrateRenameText(original, contract, options) {
           });
           continue;
         }
+        // HTML keeps the first of two attributes and drops the rest, so rewriting both could keep the
+        // one that was ignored.
+        if (attributes.filter((candidate) => candidate.rawName === attribute.rawName).length > 1) {
+          warn(start, {
+            tag: owner,
+            member: rule.from,
+            code: POLARITY_REVIEW,
+            target: rule.to,
+            message: `This ${owner} sets ${rule.from} more than once; keep one value, then set ${rule.to} to its inverse by hand.`,
+          });
+          continue;
+        }
         // The true-defaulting converter recognizes only the exact literal 'false'. Trimming or
         // folding case here would invert values that the component still treats as true.
         const value = attribute.value ?? '';

@@ -195,6 +195,18 @@
       "reviews": [],
       "slotContent": [],
       "moduleReviews": []
+    },
+    {
+      "origin": "lyra-v38",
+      "fromMajor": 38,
+      "toMajor": 39,
+      "aliasRemovalMajor": 40,
+      "renames": [],
+      "defaults": [],
+      "detailChanges": [],
+      "reviews": [],
+      "slotContent": [],
+      "moduleReviews": []
     }
   ]
 }

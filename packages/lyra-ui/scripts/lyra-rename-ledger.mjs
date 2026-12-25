@@ -30,6 +30,7 @@ const LYRA_RENAME_PROFILES = Object.freeze([
   Object.freeze({ origin: 'lyra-v26', fromMajor: 26, toMajor: 27, aliasRemovalMajor: 29 }),
   Object.freeze({ origin: 'lyra-v31', fromMajor: 31, toMajor: 32, aliasRemovalMajor: 33 }),
   Object.freeze({ origin: 'lyra-v32', fromMajor: 32, toMajor: 33, aliasRemovalMajor: 34 }),
+  Object.freeze({ origin: 'lyra-v38', fromMajor: 38, toMajor: 39, aliasRemovalMajor: 40 }),
 ]);
 
 export const LYRA_RENAME_ORIGINS = Object.freeze(LYRA_RENAME_PROFILES.map((profile) => profile.origin));
@@ -97,13 +98,15 @@ const AUTHORED_PROFILE_KEYS = ['origin', 'fromMajor', 'toMajor', 'aliasRemovalMa
 
 /**
  * Entries that no `lr-*` tag owns (RFC 0003). `module` rewrites a package specifier (exactly, or by
- * `prefix` minus `except`), `export` re-binds a removed root-barrel name onto its replacement, and
+ * `prefix` minus `except`; without `to` it only reports a subpath that has no one-to-one successor),
+ * `export` re-binds a removed root-barrel name onto its replacement, `retired-export` reports a name
+ * that one package entry (`module`) stopped exporting while other entries may keep it, and
  * `locale-key` reports a removed localization string key (`to` names its replacement and may be
  * omitted when there is none; `tag` scopes it to the one component that stopped reading a key others
  * keep), `css-property` a removed custom property (or prefix of them) and `part` a part whose meaning
  * changed on one component; the last three never edit.
  */
-const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part']);
+const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'retired-export']);
 const EXPORT_BARREL_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*$/;
 /** Structural rules a profile can enable; each is implemented and tested in the codemod. */
 const PROFILE_RULES = Object.freeze(['theme-scopes']);
@@ -177,7 +180,7 @@ function entryLabel(origin, list, entry) {
 
 function sortKey(list, entry) {
   if (list === 'moduleReviews') return moduleReviewKey(entry);
-  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? ''].join('\u0000');
+  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (entry.kind === 'retired-export' ? entry.module : '')].join('\u0000');
   if (list === 'renames') return [entry.tag, entry.kind, entry.from].join('\u0000');
   if (list === 'defaults') return [entry.tag, entry.attribute].join('\u0000');
   if (list === 'detailChanges' || list === 'retiredEvents') return [entry.tag, entry.event].join('\u0000');
@@ -245,11 +248,21 @@ function validateGlobalEntry(findings, label, entry) {
   }
   if (typeof entry.summary !== 'string' || !entry.summary.trim()) findings.push(`${label}: summary text missing`);
   if (!parseVersion(entry.since)) findings.push(`${label}: since must be a version`);
+  if (entry.kind === 'retired-export') {
+    if (['to', 'prefix', 'except', 'tag'].some((field) => Object.hasOwn(entry, field))) {
+      findings.push(`${label}: retired-export entries take only module, from, summary and since; put the guidance in summary`);
+    }
+    if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
+    const entryPoint = typeof entry.module === 'string' && !entry.module.includes('..') &&
+      (entry.module === '.' || EXPORT_BARREL_PATTERN.test(entry.module) || (MODULE_PATH_PATTERN.test(entry.module) && entry.module.endsWith('.js')));
+    if (!entryPoint) findings.push(`${label}: module must be "." or an exact JavaScript package subpath`);
+    return;
+  }
   const optional = entry.kind === 'locale-key';
   if (entry.kind === 'module') {
     const valid = (value) => typeof value === 'string' && PACKAGE_SPECIFIER_PATTERN.test(value) && !value.includes('..');
     if (!valid(entry.from)) findings.push(`${label}: from must be an @aceshooting package specifier`);
-    if (!valid(entry.to)) findings.push(`${label}: to must be an @aceshooting package specifier`);
+    if ((Object.hasOwn(entry, 'to') || entry.prefix) && !valid(entry.to)) findings.push(`${label}: to must be an @aceshooting package specifier`);
     if (valid(entry.from) && entry.from === entry.to) findings.push(`${label}: from and to must differ`);
     if (Object.hasOwn(entry, 'module')) findings.push(`${label}: module entries do not take a module`);
     if (Object.hasOwn(entry, 'prefix') && entry.prefix !== true) findings.push(`${label}: prefix may only be true`);
@@ -404,11 +417,14 @@ function validateDetailFieldEntry(findings, label, entry, projected) {
  * A retired event either follows a published deprecation (its policy record is checked against the
  * released retirement history) or is `direct`: removed in the profile's target major without a
  * published deprecation, which only a major release may do. Both are reported, never rewritten.
+ * `reportGained` also reports unowned listeners of `replacement`, for a component that joins a name
+ * other components already dispatch.
  */
 function validateRetiredEventEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'event', 'replacement', 'summary', 'direct', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'event', 'replacement', 'summary', 'direct', 'reportGained', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   if (Object.hasOwn(entry, 'direct') && entry.direct !== true) findings.push(`${label}: direct must be true when present`);
+  if (Object.hasOwn(entry, 'reportGained') && entry.reportGained !== true) findings.push(`${label}: reportGained must be true when present`);
   validateName(findings, label, 'event', 'event', entry.event);
   validateName(findings, label, 'event', 'replacement', entry.replacement);
   if (entry.event === entry.replacement) findings.push(`${label}: replacement must differ from the retired event`);
@@ -548,7 +564,8 @@ export function validateRenameLedgerShape(ledger, { projected = false, historica
   // A verified published capture can predate the v25 profile even when its package version is
   // 25.x. The captured source and packed projection are compared byte-for-byte by the reader.
   const historicalCount = !Number.isInteger(historicalReleaseMajor) || historicalReleaseMajor < 22 ? 0
-    : historicalReleaseMajor < 26 ? 2 : historicalReleaseMajor < 27 ? 3 : historicalReleaseMajor < 32 ? 4 : 0;
+    : historicalReleaseMajor < 26 ? 2 : historicalReleaseMajor < 27 ? 3 : historicalReleaseMajor < 32 ? 4
+      : historicalReleaseMajor < 33 ? 5 : historicalReleaseMajor < 39 ? 6 : 0;
   const expectedOrigins = historicalCount && JSON.stringify(origins) === JSON.stringify(LYRA_RENAME_ORIGINS.slice(0, historicalCount))
     ? LYRA_RENAME_ORIGINS.slice(0, historicalCount) : LYRA_RENAME_ORIGINS;
   if (JSON.stringify(origins) !== JSON.stringify(expectedOrigins)) {
@@ -1326,12 +1343,16 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
         return exposersOf(kind, from).size > 0 && subset(exposersOf(kind, from), moving) && subset(exposersOf(kind, to), moving);
       },
       /**
-       * For a name that some components newly expose because they renamed onto it: those
+       * For a name that some components newly expose because they renamed onto it, or because a
+       * retired event with `reportGained` names it as its replacement: those
        * components, provided another component already exposed the name before. An existing
        * listener or declaration of that name starts reaching them in the target release.
        */
       gainedOwners(kind, name) {
-        const onto = (renamesByTarget.get(nameKey(kind, name)) ?? []).filter((entry) => !entry.polarity);
+        const onto = [
+          ...(renamesByTarget.get(nameKey(kind, name)) ?? []).filter((entry) => !entry.polarity),
+          ...(kind === 'event' ? data.retiredEvents.filter((entry) => entry.reportGained && entry.replacement === name) : []),
+        ];
         if (!onto.length) return [];
         const gained = new Set(onto.map((entry) => entry.tag));
         const previous = [...exposersOf(kind, name)].filter((tag) => !gained.has(tag));

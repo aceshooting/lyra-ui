@@ -14,3 +14,4 @@ import './lyra-rename-ledger-syntax-test-cases.mjs';
 import './lyra-rename-ledger-cli-test-cases.mjs';
 import './lyra-rename-ledger-retired-events-test-cases.mjs';
 import './lyra-rename-ledger-globals-test-cases.mjs';
+import './lyra-rename-ledger-v38-test-cases.mjs';
