@@ -1084,6 +1084,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     });
   }
 
+  /** The text of every row's copy button, resolved once per render. */
+  private rowCopyLabel = '';
+
   private renderCopyButton(
     value: JsonSnapshotValue,
     label: string,
@@ -1103,7 +1106,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
           void this.copy(value, pathKey);
         }}
       >
-        ${this.copyLabel(pathKey, this.localize('copy'))}
+        ${this.copyLabel(pathKey, this.rowCopyLabel)}
       </button>
     `;
   }
@@ -1212,6 +1215,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.copyable) this.rowCopyLabel = this.localize('copy');
     const wasSource = this.sourceMode;
     this.syncSource();
     if (this.treeSource !== undefined) {

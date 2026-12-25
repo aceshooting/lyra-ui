@@ -50,7 +50,7 @@ function qualifyingToken(value: unknown): string {
 
 function fileNameExtension(value: unknown): string {
   if (typeof value !== 'string') return '';
-  const segment = value.trim().split(/[\\/]/).pop() ?? '';
+  const segment = value.trim().split(/[\\/]/).pop()!;
   const dot = segment.lastIndexOf('.');
   return dot > 0 ? qualifyingToken(segment.slice(dot + 1)) : '';
 }

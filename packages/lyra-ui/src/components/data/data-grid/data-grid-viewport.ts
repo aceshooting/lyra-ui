@@ -164,6 +164,9 @@ export class DataGridViewport<Row> {
       return;
     }
     this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, count);
+    // The body can only reach the new offset once the rows have their new height, so the next render
+    // repeats the move; discarding the old heights had asked it to return to the old position.
+    if (rowHeightChanged) this.pendingMeasurementAnchor = this.lastMeasurementAnchor;
     const targetItem = this.model.displayItemAt(target);
     if (targetItem)
       this.pendingVirtualScroll = Object.freeze({
@@ -905,9 +908,7 @@ export class DataGridViewport<Row> {
       const targetRect = target.getBoundingClientRect();
       const bodyRect = body.getBoundingClientRect();
       const bodyLayoutHeight = this.#layoutBorderBoxHeight(body);
-      const scaleY = bodyLayoutHeight > 0 && bodyRect.height > 0
-        ? finiteRange(bodyRect.height / bodyLayoutHeight, 1, Number.EPSILON)
-        : 1;
+      const scaleY = finiteRange(bodyRect.height / bodyLayoutHeight || 1, 1, Number.EPSILON);
       targetTop = (targetRect.top - bodyRect.top) / scaleY - body.clientTop;
       targetBottom = (targetRect.bottom - bodyRect.top) / scaleY - body.clientTop;
     }
@@ -970,9 +971,7 @@ export class DataGridViewport<Row> {
       this.pendingVirtualScroll = undefined;
       return;
     }
-    const alignmentDelta = Math.abs(layoutDelta) > 0.5
-      ? layoutDelta
-      : precisionDelta;
+    const alignmentDelta = Math.abs(layoutDelta) > 0.5 ? layoutDelta : precisionDelta;
     const previousTop = body.scrollTop;
     const nextTop = finiteRange(
       previousTop + alignmentDelta,
@@ -1039,11 +1038,11 @@ export class DataGridViewport<Row> {
     });
   }
 
-  /** Whether every row shares the uniform fixed row height with no detail panels or custom formatters. */
+  /** Whether every row shares the uniform fixed row height with no detail panels or per-cell callbacks. */
   get isFixedRowHeight(): boolean {
     if (this.host.rowDetail || this.measuredItemHeights.size > 0) return false;
     return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
-      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
+      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined || column.cellAlign !== undefined)
     );
   }
 

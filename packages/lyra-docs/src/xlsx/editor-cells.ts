@@ -330,7 +330,7 @@ export class EditorCells {
     if (this.view) this.view.reportRefusals = false;
     const { rejected } = event.detail, reason = rejected[0]?.message ?? '';
     this.editError = rejected.length > 1 ? this.host.text('xlsxEditorCellsRefused', { count: this.host.count(rejected.length), reason }) : reason;
-    // The grid applies the cells of a paste that can change right after this; the reason for the others stays.
+    // The grid applies the cells of a paste or a cut that can change right after this; the reason for the others stays.
     this.refusedPart = this.editError;
     queueMicrotask(() => { this.refusedPart = null; });
     this.element.requestUpdate();
@@ -338,12 +338,15 @@ export class EditorCells {
 
   /** From here until the grid has handled the event, refused cells are reported. */
   private startReport(): void {
-    const { view } = this, owner = this.element.ownerDocument.defaultView;
-    if (!view || !owner) return;
-    view.reportRefusals = true;
-    owner.setTimeout(() => { view.reportRefusals = false; });
+    if (!this.view) return;
+    this.view.reportRefusals = true;
+    this.endReport();
   }
-  readonly onPasteStart = (): void => {
+  private readonly endReport = (): void => {
+    const { view } = this;
+    this.element.ownerDocument.defaultView?.setTimeout(() => { if (view) view.reportRefusals = false; });
+  };
+  readonly onClipboardStart = (): void => {
     if (this.gridHasFocus && !this.grid?.editingCell && this.canEditSheet) this.startReport();
   };
   private get canEditSheet(): boolean { return this.host.snapshot?.status === 'ready' && !this.element.readOnly && !this.view?.sheet.readOnlyReason; }
@@ -353,6 +356,8 @@ export class EditorCells {
     const { view, grid } = this, position = view?.positionFrom(event.composedPath());
     if (!view || !grid || !position || position.column < 0 || grid.editingCell || event.defaultPrevented) return;
     const key = 'key' in event ? event.key : '', shown = view.read(position.row, position.column);
+    // The grid clears a cut only after the clipboard has taken it, and then tells about the copy.
+    view.reportRefusals = 'key' in event && key.toLowerCase() === 'x' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && this.canEditSheet;
     if ('key' in event && (isComposing(event) || event.ctrlKey || event.metaKey || event.altKey)) return;
     if (key === 'Delete' || key === 'Backspace') { if (this.canEditSheet) this.startReport(); return; }
     const opens = event.type === 'dblclick' || key === 'F2' || (key === 'Enter' && !(event as KeyboardEvent).shiftKey);
@@ -388,7 +393,7 @@ export class EditorCells {
         .locale=${this.host.messageLocale} .strings=${this.element.strings} label=${this.host.text('xlsxEditorGrid', { sheet: view.sheet.name })}
         .maxRows=${XLSX_LIMITS.rows} .columns=${view.columns} .data=${view.rows} ?editable=${this.canEditSheet}
         @lr-cell-range-change=${this.onRangeChange} @lr-cell-click=${this.onCellClick}
-        @lr-cell-edit-request=${this.onGridEditRequest} @lr-cell-edit-invalid=${this.onGridEditInvalid}
+        @lr-cell-edit-request=${this.onGridEditRequest} @lr-cell-edit-invalid=${this.onGridEditInvalid} @lr-copy=${this.endReport} @lr-copy-error=${this.endReport}
         @keydown=${{ handleEvent: this.onGridActivate, capture: true }} @dblclick=${{ handleEvent: this.onGridActivate, capture: true }}></${dataGridTag}>`)}
       <${tabGroupTag} part="sheets" placement="bottom" aria-label=${this.host.text('xlsxEditorSheets')} .locale=${this.host.messageLocale} .strings=${this.element.strings}
         .active=${live(`sheet-${view.sheet.index}`)} @lr-tab-show=${(event: CustomEvent<{ name: string }>) => { this.showSheet(Number(event.detail.name.slice(6)), false); }}>

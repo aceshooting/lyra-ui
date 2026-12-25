@@ -457,7 +457,8 @@ rules and no colors except a timeline's marker and rail (below).
 own stylesheet uses** — `--lr-chart-height` / `--lr-size-280px` for the chart family,
 `--lr-map-height` for `lr-map`, `--lr-canvas-reserved-height` for graph/canvas surfaces,
 `--lr-flag-aspect-ratio` for `lr-flag`, `--lr-form-control-height` for the field controls,
-`--lr-checkbox-label-indent` and `--lr-icon-button-size` for `lr-checkbox`, `--lr-badge-min-height`,
+`--lr-checkbox-label-indent` and `--lr-icon-button-size` for `lr-checkbox`,
+`--lr-radio-label-indent` and `--lr-radio-circle-size` for `lr-radio`, `--lr-progress-track-height` for `lr-progress-bar`, `--lr-badge-min-height`,
 `--lr-badge-padding-inline` and `--lr-badge-font-size` for `lr-badge`, `--lr-chat-composer-padding`
 for `lr-chat-composer` (plus its `--lr-line-height-normal` textarea line under
 `actions-layout="below"`), and so on.
@@ -465,15 +466,20 @@ for `lr-chat-composer` (plus its `--lr-line-height-normal` textarea line under
 Covered tags: the chart family, `lr-map`, `lr-flag`, `lr-flow-canvas`, `lr-graph`,
 `lr-knowledge-graph-explorer`, the inline form-control row (`lr-input`, `lr-number-input`,
 `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-color-picker`, `lr-button`,
-`lr-icon-button`), `lr-checkbox`, `lr-badge`, `lr-chat-composer`, the vertical flow
-`lr-timeline`/`lr-timeline-item` pair, and the tab trio `lr-tab-group`/`lr-tab`/`lr-tab-panel`.
+`lr-icon-button`), `lr-checkbox`, `lr-radio`, `lr-radio-button`,
+`lr-progress-bar`, `lr-badge`, `lr-chat-composer`, the vertical flow
+`lr-timeline`/`lr-timeline-item` pair, the tab trio `lr-tab-group`/`lr-tab`/`lr-tab-panel`,
+`lr-card`, `lr-table`, `lr-stat`, `lr-callout`, `lr-empty`, `lr-icon` and `lr-option` (hidden, as in
+a closed list). A card reserves its padding, border and slotted header and footer regions, not
+slotted media. A table reserves its header and one row, because its rows arrive as properties: set
+`min-block-size` on a table that is known to have more.
 A timeline is the one reservation that paints color: its markers and rail, from the
 `--lr-timeline-marker-*`/`--lr-timeline-rail-*` tokens, plus CSS-counter step numbers for an
 `ordered` timeline, so a static page reads as a complete list before upgrade. Before upgrade a tab group lays its descriptors out as one
 row of tab-sized boxes and shows only the panel that will be shown (the one marked `active`, else
 the first), for the default top `placement`. The text-bearing reservations (`lr-checkbox`,
 `lr-badge`, the tab trio) also set `font-family: var(--lr-font)`, as every defined Lyra host does,
-because the reserved box is measured from the same text. The badge and checkbox reservations cover
+because the reserved box is measured from the same text. The badge, checkbox and radio reservations cover
 their default `m` size; a non-default `size` reserves the default footprint. That is the point of shipping it rather than documenting measured pixel values: a hand-written
 reservation rots silently the moment a component's default changes, whereas these track it, and
 theming a component through its documented custom property re-themes its reservation with it.

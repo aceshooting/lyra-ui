@@ -1196,9 +1196,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     await this.updateComplete;
     if (!current()) return false;
     const list = this.transcriptList();
-    if (!list) return false;
-    await list.updateComplete;
-    if (!current() || typeof list.scrollToIndex !== 'function') return false;
+    await list?.updateComplete;
+    if (!current() || typeof list?.scrollToIndex !== 'function') return false;
     list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
     return current();
   }

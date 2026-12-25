@@ -2,7 +2,7 @@ import { collectionSupport } from './collection-snapshot.js';
 import { html, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from './announcer.js';
-import { isAccessibilityVisible } from './accessibility-visibility.js';
+import { isAccessibilityVisible } from './accessibility-exposure.js';
 import type { LyraElement } from './lyra-element.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
 import { SnapshotProperty } from './collection-source-tracker.js';

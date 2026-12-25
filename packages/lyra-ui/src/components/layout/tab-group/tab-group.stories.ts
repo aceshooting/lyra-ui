@@ -676,6 +676,14 @@ export const TabMetricsTokens: Story = {
   `,
 };
 
+/** Long labels end in an ellipsis once a tab reaches its maximum width. */
+export const CappedTabWidth: Story = {
+  render: () => html`<lr-tab-group aria-label="Open documents" style="--lr-tab-group-tab-max-inline-size: 10rem">
+    <lr-tab panel="report">Quarterly report with regional details</lr-tab><lr-tab panel="notes">Notes</lr-tab>
+    <lr-tab-panel name="report">Report</lr-tab-panel><lr-tab-panel name="notes">Notes</lr-tab-panel>
+  </lr-tab-group>`,
+};
+
 export const CenteredTabs: Story = {
   render: () => html`<lr-tab-group style="--lr-tab-group-tablist-justify:center">
     <lr-tab panel="overview">Overview</lr-tab><lr-tab panel="details">Details</lr-tab>

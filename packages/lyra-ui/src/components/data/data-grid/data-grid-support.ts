@@ -106,6 +106,7 @@ const DATA_GRID_COLUMN_PROPERTIES = [
   'field',
   'label',
   'align',
+  'cellAlign',
   'width',
   'minWidth',
   'maxWidth',
@@ -141,6 +142,7 @@ const DATA_GRID_COLUMN_PROPERTIES = [
 
 const DATA_GRID_COLUMN_CALLBACK_PROPERTIES = new Set<string>([
   'formatter',
+  'cellAlign',
   'cellTitle',
   'value',
   'comparator',
@@ -187,6 +189,10 @@ const DATA_GRID_AGGREGATIONS = new Set<string>([
 
 type DataGridColumnProperty = (typeof DATA_GRID_COLUMN_PROPERTIES)[number];
 
+export function isCellAlignment(value: unknown): value is NonNullable<DataGridColumn['align']> {
+  return value === 'left' || value === 'center' || value === 'right' || value === 'start' || value === 'end';
+}
+
 /** Returns whether an admitted own data value can reach every later column use safely. */
 function isSafeColumnPropertyValue(
   property: DataGridColumnProperty,
@@ -222,13 +228,7 @@ function isSafeColumnPropertyValue(
     case 'editorOptions':
       return isRuntimeArray(value);
     case 'align':
-      return (
-        value === 'left' ||
-        value === 'center' ||
-        value === 'right' ||
-        value === 'start' ||
-        value === 'end'
-      );
+      return isCellAlignment(value);
     case 'sortFn':
       return typeof value === 'string' && DATA_GRID_SORT_ALGORITHMS.has(value);
     case 'sortUndefined':

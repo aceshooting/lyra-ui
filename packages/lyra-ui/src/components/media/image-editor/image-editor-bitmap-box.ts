@@ -24,8 +24,8 @@ export function editorBitmapBox(canvas: HTMLCanvasElement) {
   const [x = '50%', y = '50%'] = style.objectPosition.match(/calc\([^)]*\)|[^\s]+/g) ?? [];
   const offset = (length: number, value: string) => {
     if (!value.startsWith('calc(')) return value.endsWith('%') ? length * px(value) / 100 : px(value);
-    const terms = value.slice(5, -1).replaceAll(' ', '').match(/[+-]?[\d.]+(?:px|%)/g) ?? [];
-    return terms.reduce((sum, term) => sum + (term.endsWith('%') ? length * px(term) / 100 : px(term)), 0);
+    const terms = value.slice(5, -1).replaceAll(' ', '').matchAll(/[+-]?[\d.]+(?:px|%)/g);
+    return Array.from(terms, match => match[0]).reduce((sum, term) => sum + (term.endsWith('%') ? length * px(term) / 100 : px(term)), 0);
   };
   return { x: box.left + (insetX + offset(contentWidth - width, x)) * scaleX,
     y: box.top + (insetY + offset(contentHeight - height, y)) * scaleY, width: width * scaleX, height: height * scaleY };

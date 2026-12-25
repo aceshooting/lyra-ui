@@ -5,7 +5,7 @@ import type { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } f
 import type { formatCsvNumber, localeDecimalMark } from '../../../internal/csv.js';
 import type { callerFormatted } from '../../../internal/caller-format.js';
 import type { finiteInteger } from '../../../internal/numbers.js';
-import type { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import type { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import type { activeTint } from '../../../internal/interactive-control.styles.js';
 import type { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import type { columnValue } from './data-grid-processing.js';

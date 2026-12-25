@@ -516,6 +516,11 @@ export const styles = css`
     contain: layout style paint;
   }
 
+  /* The row has the height, its divider included; the cells fill it. */
+  [part~="row"]:not([data-fixed-height]) > [part~="cell"] {
+    min-block-size: 0;
+  }
+
   [part~="row"][data-fixed-height] > [part~="cell"] {
     contain: strict;
   }
@@ -574,6 +579,15 @@ export const styles = css`
   [part~="footer-cell"][data-align="end"] {
     justify-content: flex-end;
     text-align: end;
+  }
+
+  /* The end of the cell, also for text that sets its own direction. */
+  :host(:dir(rtl)) [part~="cell"][data-align="start"] {
+    text-align: right;
+  }
+
+  :host(:dir(rtl)) [part~="cell"][data-align="end"] {
+    text-align: left;
   }
 
   [data-pin="left"] {

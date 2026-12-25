@@ -316,7 +316,9 @@ The tab buttons themselves take `--lr-tab-group-tab-padding` (default
 `var(--lr-space-s) var(--lr-space-xs)`), `--lr-tab-group-tab-font-size` (default `inherit`),
 `--lr-tab-group-tab-min-block-size` (default `auto`, for a taller touch-friendly strip),
 `--lr-tab-group-tab-flex` (default `0 0 auto`; set `1 1 0%` for equal-width tabs),
-`--lr-tab-group-tab-justify` (default `normal`; set `center` to centre equal-width labels), and
+`--lr-tab-group-tab-justify` (default `normal`; set `center` to centre equal-width labels),
+`--lr-tab-group-tab-max-inline-size` (default `none`; caps each tab of a horizontal strip, where a
+longer label ends in an ellipsis and stays the full accessible name), and
 `--lr-tab-group-tab-white-space` (default `nowrap`; set `normal` to wrap long labels); because the
 group renders the real tab button, these are set on the group or an ancestor, not on `<lr-tab>`.
 `--lr-tab-group-tablist-wrap` (default `nowrap`, or `wrap` under `overflow="wrap"`) sets

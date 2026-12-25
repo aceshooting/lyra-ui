@@ -142,6 +142,26 @@ corrects itself on the next update, so a slotted override lands one frame after 
 browser-only mount is unaffected and renders the final result the first time. Layout/observer/canvas/media work
 begins after hydration, and remote content is client-only.
 
+### Edits made before hydration
+
+A visitor can type into a server-rendered native control before the component's script arrives.
+Hydration keeps that text, the caret and the focus. Once the first render is complete, the component
+receives the native `input` event (and `change` and `blur` when the visitor has already left the
+control), so the value, `FormData`, validity and dirty state are those of ordinary typing and the
+usual `input` and `lr-input` events reach your listeners. The same holds for native checkboxes,
+ranges, selects and picked files inside a component. A different value assigned before the first
+update wins over the edit; assigning the value the server rendered does not discard it. Listeners
+added after the first update miss the event, so read `value` when you attach late.
+
+### Data the server did not have
+
+An object or a filled array assigned to a property without an attribute (`items`, `data`, `options`)
+after the definition loads but before the first update is newer than plain server markup. The
+element then renders on the client in the same shadow root instead of hydrating. When a Lit server
+template bound the property, hydration adopts the served nodes as before. If the first browser render
+does not fit the server markup for another reason, the element also renders on the client, restores
+focus, and the development build warns once per tag (`lyra-hydration:mismatch`).
+
 **Localized server output.** The server renderer gives a component no ancestors, so an ancestor
 `lang` (`<html lang="fr">`, `<div lang="fr">`) reaches only the browser. The server resolves
 messages and number/date formats from the host's own `locale`/`lang`, else the active locale. To

@@ -105,7 +105,9 @@
     },
     {
       "id": "theming-shadcn--shadcn",
-      "profile": "standard"
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "A checked radio or checkbox now keeps the height of an unchecked one, so the radio rows of the reference form move by about one pixel (0.08% of the pixels) in light, dark and RTL. Everything else matches the approved captures, which are retained. The moved rows await human visual review, with no baseline promotion."
     },
     {
       "id": "theming-shadcn--gemstone-accent",

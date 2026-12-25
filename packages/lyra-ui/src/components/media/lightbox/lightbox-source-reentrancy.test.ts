@@ -44,7 +44,7 @@ for (const redirect of ['navigate', 'index', 'same-index', 'source'] as const) {
   });
 }
 
-for (const metadata of ['images', 'count'] as const) {
+for (const metadata of ['revision', 'images', 'count'] as const) {
   it(`preserves a nonzero requested index when the source ${metadata} getter replaces the binding`, async () => {
     const el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${indexed()} .index=${500_000}></lr-lightbox>`);
     await ready(el, 500_000);
@@ -54,7 +54,7 @@ for (const metadata of ['images', 'count'] as const) {
     let replaced = false;
     const replace = (): void => { if (!replaced) { replaced = true; el.imageSource = next; } };
     const view = { get count() { if (metadata === 'count') replace(); return 1_000_000; }, itemAt: (index: number) => record(index, 'Superseded') };
-    el.imageSource = { revision: 2, get images() { if (metadata === 'images') replace(); return view; } };
+    el.imageSource = { get revision() { if (metadata === 'revision') replace(); return 2; }, get images() { if (metadata === 'images') replace(); return view; } };
     await ready(el, 500_000, 'Newest');
     expect(el.index).to.equal(500_000);
     expect(el.imageSource === next).to.equal(true);

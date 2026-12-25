@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import type { LyraChartFormatterContext } from './chart-host.js';
 
 // Grouped charts import this on first use; loading it here keeps a slow host out of the waits below.
 before(async () => { await import('./chart-sync.js'); });
@@ -216,4 +217,24 @@ it('supports formatter, legendText, part="legend-text", and legend-display in po
   chart.legendDisplay = 'label';
   await chart.updateComplete;
   expect(details()).to.deep.equal([]);
+});
+
+it('gives a formatter the share of a slice on the plot, in the table and in the spoken text', async () => {
+  const seen = new Map<string, Array<number | undefined>>();
+  const formatter = ({ surface, value, percentage }: LyraChartFormatterContext): string => {
+    seen.set(surface, [...(seen.get(surface) ?? []), percentage]);
+    return `${value} (${percentage})`;
+  };
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="pie" .labels=${['A', 'B', 'C']} .formatter=${formatter}
+    .datasets=${[{ label: 'Share', data: [1, 3, -4] }]}></lr-lite-chart>`);
+  await waitUntil(() => slices(el).length === 2);
+  expect([...el.shadowRoot!.querySelector('tbody')!.rows].map(row => row.cells[1]!.textContent!.replace(/[\u2066-\u2069]/gu, '').trim()))
+    .to.deep.equal(['1 (0.125)', '3 (0.375)', '-4 (0.5)']);
+  expect(slices(el)[1]!.querySelector('title')?.textContent).to.include('0.375');
+  await focusByKeyboard(slices(el)[0]!);
+  await waitUntil(() => seen.get('spoken')?.includes(0.125));
+  seen.clear();
+  el.type = 'bar';
+  await el.updateComplete;
+  expect([...seen.values()].flat().every(share => share === undefined), 'no share without slices').to.equal(true);
 });

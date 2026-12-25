@@ -78,6 +78,8 @@ export const styles = css`
     inset-block-end: 0;
     border-radius: var(--lr-time-strip-segment-radius, 0);
     min-inline-size: var(--lr-time-strip-segment-min-inline-size, 0);
+  }
+  [part='segment']:where([data-adjacent]) {
     border-inline-end: var(--lr-time-strip-segment-separator, none);
   }
   [part='annotation'] {

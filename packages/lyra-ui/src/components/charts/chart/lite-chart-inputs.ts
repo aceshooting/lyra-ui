@@ -8,7 +8,22 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { boundChartSeriesValues, chartSeriesExtent, chartSeriesValueLimit, isNumericTypedArray, LONG_CHART_SNAPSHOT_CEILINGS, type LyraNumericTypedArray } from './chart-series-bounds.js';
 import type { LiteChartHost, LyraLiteChartSeries } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
-import { LiteChartStreamBuffer, canUseLiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
+import { canUseLiteChartStreamBuffer } from './lite-chart-eligibility.js';
+import type { LiteChartStreamBuffer } from './lite-chart-stream-buffer.js';
+
+type StreamBufferClass = typeof LiteChartStreamBuffer;
+let streamBufferClass: StreamBufferClass | undefined;
+let streamBufferLoad: Promise<void> | undefined;
+
+/** Loads the ring buffer once per page. Never rejects; a failed load is forgotten, so another chart asks again. */
+export function loadLiteChartStreamBuffer(
+  load: () => Promise<{ readonly LiteChartStreamBuffer: StreamBufferClass }> = () => import('./lite-chart-stream-buffer.js'),
+): Promise<void> {
+  return (streamBufferLoad ??= load().then(
+    (module) => { streamBufferClass = module.LiteChartStreamBuffer; },
+    () => { streamBufferLoad = undefined; },
+  ));
+}
 
 function safeIsArray(value: unknown): value is readonly unknown[] {
   try {
@@ -71,6 +86,7 @@ export class LiteChartInputs {
   datasetsTruncated = false;
   hasTypedArrayData = false;
   streamBuffer?: LiteChartStreamBuffer;
+  #streamBufferRequested = false;
   readonly datasetsSources = new CollectionSourceTracker();
 
   /** Materializes any active ring-buffer streams back into owned snapshots and clears the buffer. */
@@ -315,13 +331,20 @@ export class LiteChartInputs {
       ? limit
       : canUseLiteChartStreamBuffer(this.host, this.model, maxPoints, priorCount);
 
+    let buffer = existing;
     if (streamCapacity > 0) {
-      let buffer = existing;
-      if (!buffer) {
-        buffer = new LiteChartStreamBuffer(streamCapacity, this._labels, this._datasets);
-      } else if (buffer.capacity !== streamCapacity) {
-        buffer = buffer.resize(streamCapacity);
+      if (buffer) {
+        if (buffer.capacity !== streamCapacity) buffer = buffer.resize(streamCapacity);
+      } else if (streamBufferClass) {
+        buffer = new streamBufferClass(streamCapacity, this._labels, this._datasets);
+      } else if (!this.#streamBufferRequested) {
+        // Until it is there, and for good when it cannot load, the snapshot path below keeps the
+        // same data. One request per chart: a stream must not repeat a failing one on every tick.
+        this.#streamBufferRequested = true;
+        void loadLiteChartStreamBuffer();
       }
+    }
+    if (buffer) {
       const { dropped: pushDropped, count } = buffer.push(label, values, this.host.ownerDocument?.defaultView);
       const dropped = Math.max(pushDropped, priorCount + 1 - count);
       this.recordStreamBufferState(buffer);

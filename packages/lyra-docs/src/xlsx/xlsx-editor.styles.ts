@@ -90,10 +90,9 @@ export const styles = css`
   }
   /* Numbers, dates and formulas keep their own direction. */
   :host(:dir(rtl)) [part='grid']::part(cell), :host(:dir(rtl)) [part='grid']::part(cell-editor),
-  :host(:dir(rtl)) [part='formula-input']::part(textarea) {
-    unicode-bidi: plaintext;
-    text-align: right;
-  }
+  :host(:dir(rtl)) [part='formula-input']::part(textarea) { unicode-bidi: plaintext; }
+  :host(:dir(rtl)) [part='grid']::part(cell-editor),
+  :host(:dir(rtl)) [part='formula-input']::part(textarea) { text-align: right; }
   :host(:dir(rtl)) [part='grid']::part(cell) { display: block; align-content: center; }
   [part='sheets'] {
     flex: none;

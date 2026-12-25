@@ -5,6 +5,7 @@ import {
 import { registryForRoot } from './internal/definition-registry.js';
 import { escapeHtml } from './internal/escape-html.js';
 import { tag } from './internal/prefix.js';
+import { SERVER_TEXTAREA_TEXT, withServerTextareaText } from './internal/server-textarea.js';
 
 /** How a Lyra component participates in the initial server response. */
 export type LyraSsrMode = 'render-and-hydrate' | 'client-render';
@@ -84,9 +85,6 @@ export const LYRA_SSR_CLIENT_RENDER_REASONS = Object.freeze({
   [tag('file-tree')]: reason('document-focus', 'reads document focus while constructing its initial tree state'),
   [tag('mind-map')]: reason('computed-style', 'resolves live computed token units for its initial SVG geometry'),
   [tag('page-rail')]: reason('browser-constructor', 'checks rendered nodes against HTMLElement during its first update'),
-  [tag('progress-bar')]: reason('shadow-dom-query', 'derives its visible label from rendered shadow content'),
-  [tag('radio')]: reason('browser-constructor', 'resolves a composed radio-group ancestor in its constructor'),
-  [tag('radio-button')]: reason('browser-constructor', 'resolves a composed radio-group ancestor in its constructor'),
   [tag('realtime-session')]: reason('browser-constructor', 'checks a rendered root against ShadowRoot during its first update'),
   [tag('source-list')]: reason('mutation-observer', 'creates its slotted-source observer in the constructor'),
   [tag('source-picker')]: reason('shadow-dom-query', 'queries rendered source controls during its first update'),
@@ -349,6 +347,9 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('flow-canvas')]: {
     layoutMeasurement: 'after-hydration', // recomputes rendered node/edge geometry from measured container size
   },
+  [tag('radio-button')]: {
+    layoutMeasurement: 'after-hydration', // the owning group joins adjacent buttons from rendered rects
+  },
   [tag('toggle-group')]: {
     layoutMeasurement: 'after-hydration', // joined runs are measured from rendered rects
     observers: 'after-hydration', // group size/appearance/tab-stop projection is driven by Mutation/ResizeObservers
@@ -544,6 +545,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-poll-status',
   'lr-popover',
   'lr-popup',
+  'lr-progress-bar',
   'lr-progress-ring',
   'lr-prompt-input',
   'lr-prompt-queue',
@@ -551,6 +553,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-provenance-panel',
   'lr-push-to-talk',
   'lr-radial-bar',
+  'lr-radio',
   'lr-radio-group',
   'lr-duration-input',
   'lr-recurrence-input',
@@ -978,7 +981,10 @@ function collectLyraHosts(root: ParentNode): Element[] {
 export function lyraSsrElementRenderers<T extends LyraLitElementRendererConstructor>(
   litElementRenderer: T,
 ): [typeof LyraSsrFallbackRenderer, T] {
-  const parent = litElementRenderer.prototype as { connectedCallback?: () => void };
+  const parent = litElementRenderer.prototype as {
+    connectedCallback?: () => void;
+    renderShadow?: (renderInfo: unknown) => unknown;
+  };
   // A class expression may only extend a type parameter whose construct signature is a single
   // rest parameter, which `LyraLitElementRendererConstructor`'s `new (tagName: string)` is not.
   // Widening locally keeps the public signature honest (`T` in, `T` out) — same idiom as the
@@ -988,6 +994,13 @@ export function lyraSsrElementRenderers<T extends LyraLitElementRendererConstruc
     connectedCallback(): void {
       prepareLyraElementForSsr((this as unknown as { element?: unknown }).element);
       parent.connectedCallback?.call(this);
+    }
+
+    renderShadow(renderInfo: unknown): unknown {
+      const result = parent.renderShadow?.call(this, renderInfo);
+      const { element } = this as unknown as { element?: { [SERVER_TEXTAREA_TEXT]?: () => string } };
+      const text = element?.[SERVER_TEXTAREA_TEXT]?.();
+      return text ? withServerTextareaText(result, text) : result;
     }
   }
   return [LyraSsrFallbackRenderer, LyraRenderAndHydrateRenderer as unknown as T];

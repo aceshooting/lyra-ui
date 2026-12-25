@@ -18,6 +18,7 @@ import { flowStatusVariantPaint, normalizeFlowStatusVariant } from '../../../int
 import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './flow-minimap.styles.js';
 import { WHEEL_NOTCH_PX, wheelZoomDelta } from '../../../internal/wheel-zoom.js';
+import { finiteNumber } from '../../../internal/numbers.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_flowMinimapInstructions, LYRA_DEFAULT_flowMinimapLabel, LYRA_DEFAULT_flowMinimapSourceUnavailable, LYRA_DEFAULT_flowMinimapViewport, LYRA_DEFAULT_flowMinimapViewportChanged } from '../../../internal/default-strings/data.generated.js';
@@ -273,8 +274,7 @@ export class LyraFlowMinimap extends LyraElement {
       computed.getPropertyValue('--lr-border-width-thin').trim(),
       { host: this },
     );
-    this.baseBorderPx =
-      border !== undefined && Number.isFinite(border) && border >= 0 ? border : 0;
+    this.baseBorderPx = Math.max(0, finiteNumber(border as number, 0));
   }
 
   override disconnectedCallback(): void {

@@ -418,7 +418,7 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
   const cssWidth = Math.max(1, Math.floor(finiteNumber(options.cssWidth, 320)));
   const cssHeight = Math.max(FLAME_ROW_PITCH, (tree.maxDepth + 1) * FLAME_ROW_PITCH);
   const ownerView = host.ownerDocument.defaultView;
-  const dpr = Math.max(1, finiteNumber(ownerView?.devicePixelRatio ?? 1, 1));
+  const dpr = Math.max(1, finiteNumber(ownerView?.devicePixelRatio as number, 1));
 
   const allocation = resolveBoundedCanvasAllocation({
     cssWidth,

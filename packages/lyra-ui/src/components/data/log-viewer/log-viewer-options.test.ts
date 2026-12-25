@@ -36,6 +36,20 @@ describe('<lr-log-viewer> controls that can be left out', () => {
     await expect(el).to.be.accessible();
   });
 
+  it('ignores a press on export or copy in the same task that takes them away', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
+    const events: string[] = [];
+    for (const type of ['lr-log-export', 'lr-log-copy']) el.addEventListener(type, () => events.push(type));
+    await withClipboard({ writeText: async () => { events.push('written'); } }, async () => {
+      el.withoutExport = el.withoutCopy = true;
+      part(el, 'export-button')!.click();
+      part(el, 'copy-button')!.click();
+      await elementUpdated(el);
+    });
+    expect(events).to.deep.equal([]);
+    expect(has(el, 'export-button', 'copy-button')).to.deep.equal([false, false]);
+  });
+
   it('leaves out the toolbar without taking "/" or clearing a search the application set', async () => {
     const el = await fixture<LyraLogViewer>(html`
       <lr-log-viewer without-toolbar search="ed" .entries=${ENTRIES}></lr-log-viewer>

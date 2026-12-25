@@ -3,7 +3,8 @@ import type { AnnouncementSinkController } from '../../../internal/announcer.js'
 import { SourceRequestController } from '../../../internal/source-request-controller.js';
 import type { LyraSpatialBounds, LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
-import { prepareChartModel, revealSeriesPoint, type LyraChartPreparedData } from './chart-prepared-data.js';
+import { prepareChartModel, type LyraChartPreparedData } from './chart-prepared-data.js';
+import { revealSeriesPoint } from './chart-prepared-reveal.js';
 import type { ChartModel } from './chart-model.js';
 import type { ChartSpatialPlot } from './chart-spatial-plot.js';
 import type { ChartSurface } from './chart-surface.js';

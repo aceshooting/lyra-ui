@@ -3,13 +3,8 @@ import { nextFrame } from '../../../../test/frames.js';
 import { renderedNodeCount } from '../../../../test/scale-budgets.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
-import {
-  LiteChartStreamBuffer,
-  canDirectStreamLiteCanvas,
-  canUseLiteChartStreamBuffer,
-  isLiteChartCanvasEligible,
-  resolveStreamCanvasGeometry,
-} from './lite-chart-stream-buffer.js';
+import { canDirectStreamLiteCanvas, canUseLiteChartStreamBuffer, isLiteChartCanvasEligible } from './lite-chart-eligibility.js';
+import { LiteChartStreamBuffer, resolveStreamCanvasGeometry } from './lite-chart-stream-buffer.js';
 import type { LyraLiteChartSeries } from './lite-chart-host.js';
 
 async function mount(template: ReturnType<typeof html>): Promise<LyraLiteChart> {

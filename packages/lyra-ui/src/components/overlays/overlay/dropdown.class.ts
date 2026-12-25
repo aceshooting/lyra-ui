@@ -320,7 +320,9 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     super.connectedCallback();
     // Both menu shapes reset transient open state while detached. Popover deliberately preserves
     // its own `open` value across a drag/drop reparent, so rejoin the contained controller to that
-    // state even when reconnecting did not schedule a Lit update of its own.
+    // state even when reconnecting did not schedule a Lit update of its own. The first connection
+    // is collected from firstUpdated().
+    if (!this.hasUpdated) return;
     void this.updateComplete.then(() => {
       if (this.contentSlot) this.collectConsumerMenuFromSlot(this.contentSlot);
     });

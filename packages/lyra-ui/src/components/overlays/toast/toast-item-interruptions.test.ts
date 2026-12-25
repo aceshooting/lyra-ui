@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-toast-item.js';
 import '../../lr-toast.js';
 import type { LyraToastItem } from '../../lr-toast-item.js';
@@ -77,5 +77,36 @@ describe('lr-toast-item interrupted lifecycles', () => {
     expect(el.hasAttribute('data-toast-queued')).to.equal(true);
     await aTimeout(0);
     expect(el.parentElement === null).to.equal(true);
+  });
+
+  it('never shows an item removed while an extended update is still pending', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-toast-item') as LyraToastItem;
+    const extension = el as unknown as { getUpdateComplete(): Promise<boolean> };
+    const settle = extension.getUpdateComplete.bind(el);
+    let hold: Promise<void> | undefined;
+    let release!: () => void;
+    extension.getUpdateComplete = async () => { const done = await settle(); await hold; return done; };
+    let shows = 0;
+    el.duration = 0;
+    el.addEventListener('lr-show', () => { shows++; });
+    // Registered first, so the update is held by the time the item's own frame arrives.
+    requestAnimationFrame(() => { hold = new Promise((resolve) => { release = resolve; }); });
+    wrapper.append(el);
+    await nextFrame();
+    await nextFrame();
+    el.remove();
+    release();
+    await nextFrame();
+    expect([shows, visible(el)]).to.deep.equal([0, false]);
+  });
+
+  it('settles a second hide() after the item has already gone', async () => {
+    const el = await shown();
+    await el.hide();
+    let requests = 0;
+    el.addEventListener('lr-hide', () => { requests++; });
+    await el.hide();
+    expect([el.isConnected, requests]).to.deep.equal([false, 0]);
   });
 });

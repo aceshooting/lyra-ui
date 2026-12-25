@@ -212,3 +212,21 @@ it('keeps the built-in logarithmic plot usable when every bin color zone is inva
   await waitUntil(() => getComputedStyle(bars()[0]!).fill === 'rgb(20, 79, 181)');
   expect(bars().map(bar => bar.height.baseVal.value)).to.deep.equal(heights);
 });
+
+it('exports the builtin plot as PNG once the current view has rendered', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" bins="2" style="width: 320px" .values=${[1, 2, 3]}></lr-histogram>`);
+  const plot = () => el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart');
+  await waitUntil(() => plot()?.shadowRoot?.querySelectorAll('[part~="bar"]').length === 2);
+  expect(el.exportData('png').startsWith('data:image/png')).to.equal(true);
+  el.bins = 3;
+  expect(el.exportData('png')).to.equal('');
+  await waitUntil(() => plot()!.shadowRoot!.querySelectorAll('[part~="bar"]').length === 3);
+  expect(el.exportData('png').startsWith('data:image/png')).to.equal(true);
+  // A move within one task keeps the rendered plot.
+  const before = plot();
+  const wrapper = document.createElement('div');
+  el.replaceWith(wrapper);
+  wrapper.append(el);
+  await el.updateComplete;
+  expect(plot() === before).to.equal(true);
+});

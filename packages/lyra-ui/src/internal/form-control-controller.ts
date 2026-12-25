@@ -2,6 +2,7 @@ import type { LitElement } from 'lit';
 import { AnchoredValidityController, resolveValidityAnchor } from './anchored-validity.js';
 import { attachInternalsSafely } from './element-internals.js';
 import { setCustomState } from './custom-states.js';
+import { installServerControlSupport } from './server-control-edits.js';
 import { installCustomErrorProperty } from './direct-form-associated.js';
 import { installInteractionOnInvalid, installInvalidEventAlias, withStaticValidityCheck } from './invalid-event-alias.js';
 
@@ -111,6 +112,7 @@ export class FormControlController extends AnchoredValidityController {
   private readonly disabledState: () => boolean;
 
   constructor(private readonly host: FormControlHost, options: FormControlOptions = {}) {
+    installServerControlSupport();
     const internals = attachInternalsSafely(host);
     super(host, internals, () => resolveValidityAnchor(host));
     this.formInternals = internals;

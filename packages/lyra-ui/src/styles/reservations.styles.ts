@@ -84,6 +84,85 @@ export const reservationStyles: CSSResult = css`
       margin-block: calc((var(--_lr-reserved-checkbox-target) - var(--_lr-reserved-checkbox-box)) / 2);
     }
 
+    lr-radio:not(:defined) {
+      display: inline-flex;
+      align-items: center;
+      max-inline-size: 100%;
+      font-family: var(--lr-font);
+      font-size: var(--lr-radio-label-font-size, var(--lr-font-size-md-sm, 0.875rem));
+    }
+    lr-radio:not(:defined):not([appearance='button'])::before {
+      --_lr-reserved-radio-target: var(--lr-icon-button-size, var(--lr-theme-icon-button-size, 2.25rem));
+      --_lr-reserved-radio-circle: var(
+        --lr-radio-circle-size,
+        min(
+          var(--_lr-reserved-radio-target),
+          calc(var(--lr-form-control-height, var(--lr-theme-form-control-height-m, 2.25rem)) * 0.7)
+        )
+      );
+      content: '';
+      flex: none;
+      inline-size: var(--lr-radio-label-indent, calc(var(--_lr-reserved-radio-circle) + var(--lr-space-s, 0.5rem)));
+      block-size: var(--_lr-reserved-radio-circle);
+      margin-block: calc((var(--_lr-reserved-radio-target) - var(--_lr-reserved-radio-circle)) / 2);
+    }
+
+    :is(lr-radio-button, lr-radio[appearance='button']):not(:defined) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      min-inline-size: var(--lr-size-1-5rem, 1.5rem);
+      max-inline-size: 100%;
+      min-block-size: max(
+        var(--lr-form-control-height, var(--lr-theme-form-control-height-m, 2.25rem)),
+        var(--lr-size-1-5rem, 1.5rem)
+      );
+      padding-inline: var(--lr-form-control-padding-inline, var(--lr-space-m, 0.75rem));
+      border: var(--lr-border-width-thin, 1px) solid transparent;
+      font-family: var(--lr-font);
+      font-size: var(
+        --lr-form-control-font-size,
+        var(--lr-theme-form-control-font-size, var(--lr-font-size-m, 0.875rem))
+      );
+      line-height: var(--lr-line-height-snug, 1.375);
+    }
+
+    lr-progress-bar:not(:defined) {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--lr-space-s, 0.5rem);
+      row-gap: var(--lr-space-xs, 0.25rem);
+      font-family: var(--lr-font);
+      font-size: var(--lr-font-size-sm, 0.8125rem);
+    }
+    lr-progress-bar:not(:defined)::after {
+      content: '';
+      flex: 0 0 100%;
+      block-size: var(
+        --lr-progress-track-height,
+        var(
+          --lr-progress-height,
+          var(--track-height, var(--height, var(--_lr-reserved-progress-track, var(--lr-size-1rem, 1rem))))
+        )
+      );
+    }
+    lr-progress-bar[size='2xs']:not(:defined) {
+      --_lr-reserved-progress-track: var(--lr-size-0-25rem, 0.25rem);
+    }
+    lr-progress-bar[size='xs']:not(:defined) {
+      --_lr-reserved-progress-track: var(--lr-size-0-375rem, 0.375rem);
+    }
+    lr-progress-bar:is([size='s'], [size='small']):not(:defined) {
+      --_lr-reserved-progress-track: var(--lr-size-0-625rem, 0.625rem);
+    }
+    lr-progress-bar:is([size='l'], [size='large']):not(:defined) {
+      --_lr-reserved-progress-track: var(--lr-size-1-25rem, 1.25rem);
+    }
+    lr-progress-bar[size='xl']:not(:defined) {
+      --_lr-reserved-progress-track: var(--lr-size-1-5rem, 1.5rem);
+    }
+
     lr-badge:not(:defined) {
       display: inline-flex;
       align-items: center;

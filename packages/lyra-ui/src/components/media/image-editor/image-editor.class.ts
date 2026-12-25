@@ -914,9 +914,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private historyFrom(event: Event, action: 'undo' | 'redo'): void {
     const button = this.toolbarButtons().find(item => item === event.target);
     if (action === 'undo') this.undo(); else this.redo();
-    if (!button) return;
     void this.updateComplete.then(() => {
-      if (!button.disabled || !this.isConnected) return;
+      if (!button?.disabled || !this.isConnected) return;
       const root = this.renderRoot as ShadowRoot;
       if (root.activeElement && root.activeElement !== button) return;
       this.toolbarButtons().find(item => item.tabIndex === 0 && !item.disabled)?.focus();

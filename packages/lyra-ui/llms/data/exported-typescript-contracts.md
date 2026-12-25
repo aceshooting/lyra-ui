@@ -154,6 +154,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly field?: string;
     readonly label?: string;
     readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
+    readonly cellAlign?: (row: Row) => DataGridColumn<Row>['align'];
     readonly width?: number;
     readonly minWidth?: number;
     readonly maxWidth?: number;

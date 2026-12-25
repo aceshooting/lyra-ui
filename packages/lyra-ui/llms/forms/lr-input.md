@@ -128,6 +128,8 @@ at `m`); `l` and `xl` keep their 40px and 56px heights.
   programmatic display/parse callbacks for custom text formatting
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins when both
   are set. `withLabel`/`withHint` (`with-label`/`with-hint`) provide optional SSR slot-presence hints
+- Text typed into the server-rendered field before hydration becomes the value; see
+  [Edits made before hydration](../shared/frameworks-and-ssr.md#edits-made-before-hydration)
 - `errorText: string = ''` (attribute `error-text`) — consumer validation text; the field never
   renders its own `validationMessage`. While invalid after interaction the host carries
   `data-invalid`, the attribute every Lyra field publishes next to

@@ -93,6 +93,16 @@ export const styles = css`
   [part="label"][hidden] {
     display: none;
   }
+  /* Server markup, slots not resolved: a row gap before a zero-height last line takes the place of
+     the margin, and flex only applies it when real content forms a line above. */
+  [part="label"][data-unresolved] {
+    margin-block-end: 0;
+    row-gap: var(--lr-space-xs);
+  }
+  [part="label"][data-unresolved]::after {
+    content: '';
+    flex: 0 0 100%;
+  }
   @keyframes lr-progress-slide {
     from {
       inline-size: 40%;

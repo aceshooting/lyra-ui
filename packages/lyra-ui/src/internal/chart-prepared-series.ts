@@ -1,5 +1,5 @@
 import type { LyraNumericDomain, LyraObservationCounts, LyraSeriesSample } from '../utilities/data-preparation.js';
-import { sourceCount, sourceRevision } from './source-request-controller.js';
+import { sourceCount, sourceRevision } from './source-values.js';
 
 export const MAX_PREPARED_LABEL_UNITS = 1024;
 export const MAX_PREPARED_METADATA_UNITS = 65536;

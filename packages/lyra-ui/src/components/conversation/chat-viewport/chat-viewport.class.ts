@@ -119,10 +119,11 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  * `bottomThreshold` from the end -- a scroll caused by this component's own programmatic scrolling,
  * or by a layout shift, never releases it. Reaching the bottom again by any means re-engages `follow`.
  *
- * **First layout.** With `follow` engaged, a slotted transcript opens at its last message, or at the
- * unread divider when `unreadStartIndex` is set. It stays at the divider while the messages present
- * at that point get their final height, until the reader scrolls, a message is added or removed, or
- * the host changes `unreadStartIndex`, `follow` or the scroll position through a method.
+ * **First layout.** With `follow` engaged, a transcript opens at its last message, or at the first
+ * unread one when `unreadStartIndex` is set: at the unread divider, or at that row of a slotted
+ * virtual list. It stays there while the messages present at that point get their final height, until
+ * the reader scrolls, a message is added or removed, or the host changes `unreadStartIndex`, `follow`
+ * or the scroll position through a method.
  *
  * **Reading position.** While `follow` is released, slotted content added or resized above the
  * reader leaves the first visible message in place, also at the very start of the transcript. The
@@ -323,6 +324,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private landed = false;
   /** Where the view was put at the unread divider while `landing`. */
   private landingPosition?: { readonly top: number; readonly height: number };
+  /** Row count of the slotted virtual list when it was put at its first unread row. */
+  private landingCount?: number;
   /** Scroll height at the last scroll to the end. */
   private followedHeight?: number;
   private readingAnchor?: ReadingAnchor;
@@ -530,7 +533,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
           : (this.pendingScrollBehavior ?? motionScrollBehavior(this));
         this.pendingScrollBehavior = undefined;
         if (!wasMounting) this.landing = false;
-        this.performScrollToEnd(behavior);
+        if (!wasMounting || !this.landAtUnreadRow()) this.performScrollToEnd(behavior);
       } else if (wasMounting) {
         this.trackReadingAnchor();
       }
@@ -585,6 +588,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       if (unreadStartIndex >= virtualCount(list)) return false;
       this.clearKeyboardScrollIntent();
       this.clearUserIntent();
+      this.landing = !this.landed;
       list.scrollToIndex(unreadStartIndex, { align: 'start', behavior });
       return true;
     }
@@ -616,7 +620,30 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         return;
       }
     }
-    this.performScrollToEnd('auto');
+    if (!this.landAtUnreadRow()) this.performScrollToEnd('auto');
+  }
+
+  /** Opens a slotted virtual list at its first unread row. `false` when the end is the place to be. */
+  private landAtUnreadRow(): boolean {
+    const list = this.listenedVirtualList;
+    const count = list ? virtualCount(list) : 0;
+    if (!this.landing || !list || count === 0) return false;
+    const unread = this.effectiveUnreadStartIndex;
+    if (unread === null || unread >= count || (this.landed && this.landingCount !== count)) {
+      this.landed = true;
+      this.landing = false;
+      return false;
+    }
+    this.landed = true;
+    this.landingCount = count;
+    this.setReadingAnchor(undefined);
+    list.scrollToIndex(unread, { align: 'start', behavior: 'auto' });
+    const el = list.scrollContainer;
+    if (el) {
+      this.landingPosition = { top: el.scrollTop, height: el.scrollHeight };
+      this.reachedEdges = this.edgesOf(el);
+    }
+    return true;
   }
 
   private edgesOf(el: HTMLElement): { start: boolean; end: boolean } {
@@ -642,6 +669,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const el = this.scrollEl;
     const content = this.contentEl;
     if (!el || !content || this.listenedVirtualList) return;
+    // An empty transcript has no reading position, so nothing needs a layout.
+    if (!this.readingAnchor && this.messageElements.length === 0) return;
     const { scrollTop } = el;
     const contentHeight = content.offsetHeight;
     const view = el.getBoundingClientRect();
@@ -1316,7 +1345,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         this.contentMutationObserver.observe(spacer, { attributeFilter: ['style', 'data-item-count'] });
         // Reconnect may have missed a count change while the observer was detached.
         this.requestUpdate();
-        if (this.follow) this.performScrollToEnd('auto');
+        if (this.follow) this.followLayout();
       }, () => {});
     } else {
       const content = this.contentEl;

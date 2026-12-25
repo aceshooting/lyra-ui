@@ -449,9 +449,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       : issue.code === 'operator-not-allowed'
         ? 'operator-select'
         : 'value';
-    let target = row?.querySelector<HTMLElement>(`[part="${part}"]`) ?? null;
+    let target = row?.querySelector<HTMLElement>(`[part="${part}"]`);
     if (!target || target.matches('span')) {
-      target = row?.querySelector<HTMLElement>('[part="operator-select"]') ?? null;
+      target = row?.querySelector<HTMLElement>('[part="operator-select"]');
     }
     target?.focus();
     return false;

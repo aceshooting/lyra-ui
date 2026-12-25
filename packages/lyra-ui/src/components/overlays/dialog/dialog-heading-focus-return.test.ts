@@ -9,6 +9,21 @@ const motionless = '--lr-duration-base: 0ms; --lr-duration-fast: 0ms; --show-dur
 const headingWrapper = (el: LyraDialog): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
 const activeId = (): string => document.activeElement?.id ?? '';
 
+for (const tag of ['lr-dialog', 'lr-drawer'] as const) for (const [removed, expected] of [['two', 'three'], ['three', 'two'], ['all', 'add']] as const) {
+  it(`${tag} returns focus near an opener that is removed with the close (${removed})`, async () => {
+    const wrapper = await fixture<HTMLElement>(`<main><section><button id="add">Add</button><ul>
+      ${['one', 'two', 'three'].map(id => `<li><button id="${id}">Delete ${id}</button></li>`).join('')}</ul></section>
+      <${tag} label="Delete" style="${motionless}"><button id="confirm">Confirm</button></${tag}></main>`);
+    const el = wrapper.querySelector<LyraDialog>(tag)!;
+    await focusByKeyboard(wrapper.querySelector<HTMLElement>(`#${removed === 'all' ? 'one' : removed}`)!);
+    await el.show();
+    const closed = el.hide();
+    wrapper.querySelector(removed === 'all' ? 'ul' : `li:has(#${removed})`)!.remove();
+    await closed;
+    await waitUntil(() => activeId() === expected, `focus went to ${activeId() || document.activeElement?.localName}`);
+  });
+}
+
 for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
   describe(`${tag} label-slot heading semantics`, () => {
     it('renders a neutral block wrapper with the default heading semantics and unchanged type', async () => {

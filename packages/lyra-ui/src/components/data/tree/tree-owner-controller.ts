@@ -46,6 +46,18 @@ export interface TreeItemOwnerContext {
   readonly focusOwner?: (item: HTMLElement) => void;
 }
 
+/** An expand or collapse whose after-event is still to come. @internal */
+export interface TreeItemMotion {
+  readonly expanded: boolean;
+  readonly pending: () => boolean;
+  /** Ends the motion without its after-event. */
+  readonly end: () => void;
+  readonly report: () => void;
+}
+
+/** The latest motion of each item, for a tree that takes the item out of its place. @internal */
+export const treeItemMotions = new WeakMap<HTMLElement, TreeItemMotion>();
+
 interface TreeItemOwner extends HTMLElement {
   selected: boolean;
   requestUpdate(): unknown;

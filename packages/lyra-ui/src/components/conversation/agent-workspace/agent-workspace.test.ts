@@ -1504,3 +1504,18 @@ it('parses composer-spellcheck="FALSE" as false in any letter case', async () =>
   await composer.updateComplete;
   expect(textarea.getAttribute('spellcheck')).to.equal('true');
 });
+
+it('forwards fenceRenderers to messages with and without parts, and leaves it unset by default', async () => {
+  const text = '```diagram\na-b\n```';
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace .messages=${[
+    { id: 'parts', role: 'assistant', text: '', parts: [{ id: 'answer', type: 'text', text }] },
+    { id: 'text', role: 'assistant', text },
+  ]}></lr-agent-workspace>`);
+  type Forwarding = HTMLElement & { fenceRenderers?: unknown };
+  const targets = () => ['lr-message-parts', 'lr-markdown'].map(name => el.shadowRoot!.querySelector<Forwarding>(name)!.fenceRenderers);
+  expect(targets()).to.deep.equal([undefined, undefined]);
+  const renderers = { diagram: () => null };
+  el.fenceRenderers = renderers;
+  await el.updateComplete;
+  expect(targets().map(value => value === renderers)).to.deep.equal([true, true]);
+});

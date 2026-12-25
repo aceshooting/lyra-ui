@@ -4,6 +4,7 @@ import { property } from 'lit/decorators.js';
 import { closeIcon } from '../../../internal/icons.js';
 import {
   applyComposedFocusRepair,
+  captureActiveFocusRepair,
   captureComposedFocusRepair,
   nearestExternalFocusTarget,
   type ComposedFocusRepairSnapshot,
@@ -14,7 +15,6 @@ import { tag } from '../../../internal/prefix.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { finiteDuration } from '../../../internal/numbers.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
@@ -326,7 +326,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private hovering = false;
   private focused = false;
   private focusReturnTarget?: HTMLElement;
-  private pendingFocusRepair?: ComposedFocusRepairSnapshot;
+  private pendingFocusRepair?: ComposedFocusRepairSnapshot | null;
   private toastPromise?: Promise<void>;
   private toastResolve?: () => void;
   private toastAfterHide?: (event: Event) => void;
@@ -403,14 +403,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
 
   override disconnectedCallback(): void {
     this.autoHide.detachVisibility();
-    const activeElement = deepActiveElement(this.ownerDocument);
-    if (
-      !this.pendingFocusRepair &&
-      activeElement &&
-      typeof (activeElement as HTMLElement).focus === 'function'
-    ) {
-      this.pendingFocusRepair = captureComposedFocusRepair(this, activeElement as HTMLElement) ?? undefined;
-    }
+    this.pendingFocusRepair ??= captureActiveFocusRepair(this);
     const toastConnectionGeneration = ++this.toastConnectionGeneration;
     const transitionBelongedToToast = Boolean(this.toastPromise);
     this.transitionToken++;
@@ -792,11 +785,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     ) {
       this.focusReturnTarget = previous;
     }
-    const activeElement = deepActiveElement(this.ownerDocument);
-    this.pendingFocusRepair =
-      activeElement && typeof (activeElement as HTMLElement).focus === 'function'
-        ? captureComposedFocusRepair(this, activeElement as HTMLElement) ?? undefined
-        : undefined;
+    this.pendingFocusRepair = captureActiveFocusRepair(this);
     this.focused = true;
     this.clearAutoHide();
   };

@@ -1,15 +1,10 @@
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import type { ChartSyncController, ChartSyncPresentation } from './chart-sync.js';
 
 type Presentation = (label: string, sourceIndex?: number) => ChartSyncPresentation | undefined;
 type PendingUpdate = { name: string; compatible: boolean; invalidateOwner: boolean };
 
-let controllerModule: Promise<typeof import('./chart-sync.js')> | undefined;
-function loadController(): Promise<typeof import('./chart-sync.js')> {
-  return controllerModule ??= import('./chart-sync.js').catch((error: unknown) => {
-    controllerModule = undefined;
-    throw error;
-  });
-}
+const loadController = /* @__PURE__ */ mapFeatureLoader(() => import('./chart-sync.js'));
 
 /** Keeps the ungrouped chart path free of the synchronization controller. */
 export class LazyChartSyncController {

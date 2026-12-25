@@ -110,14 +110,15 @@ export class WorkbookState {
     const stale = write ? stored.kind === 'formula' : !!record && this.model.dependencies.isStale(record);
     if (stored.kind === 'formula') {
       const formulaHidden = style.hidden && sheet.protected, text = formulaHidden || !stored.text ? '' : `=${readableFormula(stored.text)}`;
+      const result = stale || record!.value === null ? null : this.result(record!);
       return Object.freeze({ ...address, kind: 'formula', value: formulaHidden ? null : Object.freeze({ formula: text.slice(1) }),
-        display: stale || record!.value === null ? text : this.display(this.result(record!), format),
-        editText: text, stale: stale || record!.value === null, formulaHidden, refusal });
+        display: result ? this.display(result, format) : text,
+        editText: text, stale: !result, formulaHidden, numeric: result?.kind === 'number', refusal });
     }
     // The other cells of an array lose their values together with the formula's.
     const shown = stale ? blank : stored, value = this.publicValue(shown, format);
     return Object.freeze({ ...address, kind: shown.kind === 'number' && typeof value === 'object' ? 'date' : shown.kind, value,
-      display: this.display(shown, format), editText: this.editText(shown, format), stale, formulaHidden: false, refusal });
+      display: this.display(shown, format), editText: this.editText(shown, format), stale, formulaHidden: false, numeric: shown.kind === 'number', refusal });
   }
   private publicValue(value: StoredValue, format: NumberFormat): XlsxCellValue {
     switch (value.kind) {

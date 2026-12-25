@@ -1,5 +1,5 @@
 import { isMarkdownFenceCloser, matchMarkdownFenceLine, type MarkdownFenceLine } from './markdown-fence.js';
-import { extendsText } from '../../../internal/text-prefix.js';
+import { extendsText, ownText } from '../../../internal/text-prefix.js';
 
 const MARKDOWN_FALLBACK_BLOCK_RUN_MAX = 128;
 const MARKDOWN_FALLBACK_INLINE_RUN_MAX = 128;
@@ -37,7 +37,7 @@ export class MarkdownFallbackCodeScanner {
 
   get scannedCodeUnits(): number { return this.examined; }
 
-  reset(): void {
+  reset(): null {
     this.source = '';
     this.lineStart = this.scannedTo = this.proseStart = this.blockStart = 0;
     this.fence = null;
@@ -50,6 +50,7 @@ export class MarkdownFallbackCodeScanner {
     this.committed.length = 0;
     this.lastResult = null;
     this.resetProbe();
+    return null;
   }
 
   segments(content: string): readonly MarkdownFallbackSegment[] | null {
@@ -140,7 +141,7 @@ export class MarkdownFallbackCodeScanner {
   }
 
   private commit(kind: MarkdownFallbackSegmentKind, start: number, end: number): void {
-    if (end > start) this.committed.push({ kind, text: this.source.slice(start, end) });
+    if (end > start) this.committed.push({ kind, text: ownText(this.source.slice(start, end)) });
   }
 
   private finishLine(end: number): void {

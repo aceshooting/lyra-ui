@@ -26,6 +26,7 @@ import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warnin
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
@@ -47,17 +48,17 @@ import {
   type LyraChartChromeLegendPosition,
 } from './chart-chrome.js';
 import type { LyraChartFormatter, LyraChartLegendDisplay } from './chart.class.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { LiteChartModel, normalizeLiteChartAxisScale, normalizeLiteChartScale, normalizeLiteChartType, MAX_SCROLL_CONTENT_WIDTH, type InteractiveMark } from './lite-chart-model.js';
 import type { LiteChartZoom } from './lite-chart-zoom.js';
 import { LiteChartPlot, pointerSvgPosition, type LiteChartPreparedModule } from './lite-chart-plot.js';
-import { LiteChartInputs, overridesSharedInputLimit } from './lite-chart-inputs.js';
+import { loadLiteChartStreamBuffer, LiteChartInputs, overridesSharedInputLimit } from './lite-chart-inputs.js';
 import { LiteChartLabelFit } from './lite-chart-label-fit.js';
 import { LiteChartTable } from './lite-chart-table.js';
 import { exportLiteChartData, exportLiteChartStandaloneSvg } from './lite-chart-export.js';
 import { renderLiteChartLegend } from './lite-chart-legend.js';
 import { LiteChartObserver, resolvedValueAxisGutter } from './lite-chart-observer.js';
-import { canDirectStreamLiteCanvas, isLiteChartCanvasEligible, resolveStreamCanvasGeometry } from './lite-chart-stream-buffer.js';
+import { canDirectStreamLiteCanvas, isLiteChartCanvasEligible } from './lite-chart-eligibility.js';
 import type { CanvasHitResult, LiteChartCanvasFast, LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 import type {
   LyraLiteChartAxisScale,
@@ -131,11 +132,13 @@ const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scro
 const LITE_CHART_RENDERER = literalSetConverter<LyraLiteChartRenderer>(['auto', 'svg', 'canvas'], 'auto');
 const LITE_CHART_LEGEND_DISPLAY = literalSetConverter<LyraChartLegendDisplay>(['auto', 'label', 'value', 'percentage', 'value-percentage'], 'auto');
 
-let canvasFastCtor: (typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast'] | undefined;
-let canvasFastLoad: Promise<(typeof import('./lite-chart-canvas-fast.js'))['LiteChartCanvasFast']> | undefined;
+// The ring buffer comes along: a canvas chart paints an appended point straight from it.
+const loadCanvasFast = /* @__PURE__ */ mapFeatureLoader(async () => {
+  const [canvas] = await Promise.all([import('./lite-chart-canvas-fast.js'), loadLiteChartStreamBuffer()]);
+  return canvas;
+});
 let zoomCtor: typeof LiteChartZoom | undefined;
-let preparedModule: LiteChartPreparedModule | undefined;
-let preparedModuleLoad: Promise<LiteChartPreparedModule> | undefined;
+const loadPreparedModule = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-prepared.js'));
 /** `requestUpdate()` arguments for a streamed point. Without the new value Lit reads `datasets`, which copies every point. */
 const STREAM_UPDATE = ['datasets', undefined, undefined, true, true] as const;
 const EMPTY_MARKS: readonly InteractiveMark[] = Object.freeze([]);
@@ -403,12 +406,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   #ensureZoom(onReady?: () => void): void {
+    if (!this.zoom && zoomCtor) this.zoom = this.#createZoom(zoomCtor);
     if (this.zoom) {
-      onReady?.();
-      return;
-    }
-    if (zoomCtor) {
-      this.zoom = this.#createZoom(zoomCtor);
       onReady?.();
       return;
     }
@@ -431,7 +430,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   // @renderController LiteChartPlot
   private readonly plot = new LiteChartPlot(this, this.model, {
     zoom: () => this.zoom,
-    preparedModule: () => preparedModule,
+    preparedModule: () => loadPreparedModule.loaded,
     selectedMark: () => this.activeMarkIndex,
     activate: (dataset, index) => this.emitPoint(dataset, index),
     activateCategory: mark => this.#emitCategory(mark),
@@ -464,15 +463,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   #preparedPendingLoad?: Promise<void>;
 
   #ensurePreparedModule(rerender: boolean): Promise<LiteChartPreparedModule | undefined> {
-    if (preparedModule) return Promise.resolve(preparedModule);
-    preparedModuleLoad ??= import('./lite-chart-prepared.js').then(
-      (mod) => (preparedModule = mod),
-      (error) => {
-        preparedModuleLoad = undefined;
-        throw error;
-      },
-    );
-    const load = preparedModuleLoad.then((mod) => {
+    if (loadPreparedModule.loaded) return Promise.resolve(loadPreparedModule.loaded);
+    const load = loadPreparedModule().then((mod) => {
       if (rerender && this.isConnected) this.requestUpdate();
       return mod;
     }, () => undefined);
@@ -513,7 +505,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Resolves one original source position and adds a bounded isolated overlay. */
   async revealSourcePoint(ref: LyraSeriesPointRef): Promise<boolean> {
     if (!this.isConnected || !ref || typeof ref.seriesId !== 'string') return false;
-    const mod = preparedModule ?? await this.#ensurePreparedModule(false);
+    const mod = loadPreparedModule.loaded ?? await this.#ensurePreparedModule(false);
     if (!mod || !this.isConnected) return false;
     if (this.model.dirty) await this.updateComplete;
     if (!this.isConnected) return false;
@@ -543,17 +535,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   #showTimeReading(time?: number): void {
     const output = this.renderRoot.querySelector<HTMLElement>('[part="time-readout"]');
     if (!output) return;
-    if (time === undefined || !this.model.prepared?.series || !this.timeComparison || this.withoutTooltip || !preparedModule) {
+    if (time === undefined || !this.model.prepared?.series || !this.timeComparison || this.withoutTooltip || !loadPreparedModule.loaded) {
       output.textContent = '';
       return;
     }
-    const text = preparedModule.formatTimeComparisonReading(this.model, this.timeComparison, this.timeZone, time, this.effectiveLocale);
+    const text = loadPreparedModule.loaded.formatTimeComparisonReading(this.model, this.timeComparison, this.timeZone, time, this.effectiveLocale);
     if (output.textContent !== text) output.textContent = text;
   }
 
   #comparisonPointer(event: PointerEvent): void {
     const bounds = this.plot.comparisonBounds;
-    if (!bounds || !bounds.width) return;
+    if (!bounds?.width) return;
     const position = pointerSvgPosition(this.svgEl, event);
     if (!position) return;
     const fraction = (position.x - bounds.left) / bounds.width;
@@ -741,7 +733,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   /** Point-count threshold above which `renderer="auto"` switches eligible dense plots to Canvas 2D. */
-  // numeric-guard-exempt: isLiteChartCanvasEligible() in lite-chart-stream-buffer.ts normalizes canvasThreshold through finiteCount().
+  // numeric-guard-exempt: isLiteChartCanvasEligible() in lite-chart-eligibility.ts normalizes canvasThreshold through finiteCount().
   @property({ converter: blankNumberConverter(1_000), attribute: 'canvas-threshold' })
   canvasThreshold = 1_000;
 
@@ -944,7 +936,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const geom = this.#canvasGeometry;
     const canvas = this.canvasEl;
     if (!buffer || !geom || !canvas || !this.isConnected) return;
-    const next = resolveStreamCanvasGeometry(geom, buffer, this.model.seriesVisibility().indexes, this.withoutZeroBaseline);
+    const next = buffer.canvasGeometry(geom, this.model.seriesVisibility().indexes, this.withoutZeroBaseline);
     this.#canvasGeometry = next.geometry;
     if (this.#canvasFast) {
       this.#canvasFast.paintStream(canvas, this.#canvasGeometry, buffer, this.model, this, this.#canvasPaintOptions());
@@ -1129,16 +1121,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (!this.hasUpdated) this.#keepHydratedFitGeometry = this.renderSlotPresence(false);
     this.seedFirstRenderState(() => { this.#refreshFitMeasurementAvailability(); });
     const marksChanged = this.model.changed || markKeys.some(name => changed.has(name));
-    if (this.#isCanvasEligible() && !canvasFastCtor && !canvasFastLoad) {
-      canvasFastLoad = import('./lite-chart-canvas-fast.js').then(
-        (mod) => (canvasFastCtor = mod.LiteChartCanvasFast),
-        (error) => {
-          canvasFastLoad = undefined;
-          throw error;
-        },
-      );
-      void canvasFastLoad.catch(() => {});
-    }
+    if (this.#isCanvasEligible()) void loadCanvasFast().catch(() => {});
     const recordCount = model.recordCount();
     if (marksChanged && !changed.has('xRange') && this.#zoomRecordCount > 0 && recordCount !== this.#zoomRecordCount) {
       this.model.followZoomData(this.#zoomRecordCount, recordCount, 0);
@@ -1291,19 +1274,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.#paintCanvas();
       return;
     }
-    if (canvasFastCtor) {
-      this.#canvasFast = new canvasFastCtor(this);
+    if (loadCanvasFast.loaded) {
+      this.#canvasFast = new loadCanvasFast.loaded.LiteChartCanvasFast(this);
       this.#paintCanvas();
       return;
     }
-    canvasFastLoad ??= import('./lite-chart-canvas-fast.js').then(
-      (mod) => (canvasFastCtor = mod.LiteChartCanvasFast),
-      (error) => {
-        canvasFastLoad = undefined;
-        throw error;
-      },
-    );
-    const pending = canvasFastLoad.then((Ctor) => {
+    const pending = loadCanvasFast().then(({ LiteChartCanvasFast: Ctor }) => {
       if (!this.isConnected || !this.#canvasGeometry || !this.canvasEl) return;
       this.#canvasFast ??= new Ctor(this);
       this.#paintCanvas();

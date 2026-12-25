@@ -16,10 +16,8 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import {
-  isAccessibilitySubtreeExcluded,
-  isAriaTrue,
-} from '../../../internal/accessibility-visibility.js';
+import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
+import { isAriaTrue } from '../../../internal/aria-values.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/overlay-stack.js';
 import {

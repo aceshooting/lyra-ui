@@ -10,7 +10,7 @@ import { showChartActiveDatum } from './chart-active-datum.js';
 import { MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { sampleChartTableIndexes } from './chart-table-sampling.js';
 import type { ChartHit, RuntimeChart } from './chart-types.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { chartKeyboardStep } from './chart-spatial-model.js';
 import { chartDatumNumericValue, chartDatasetValue, chartDatasetValues } from './chart-dataset-values.js';
 import type { ChartHost, LyraChartDatumActivateDetail, LyraChartEventMap } from './chart-host.js';

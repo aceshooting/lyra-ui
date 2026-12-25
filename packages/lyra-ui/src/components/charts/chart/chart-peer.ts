@@ -10,9 +10,10 @@ export function warnChartPeer(key: string, message: string, error?: unknown): vo
 }
 
 export function warnChartPeerImport(peer: string, error: unknown, tag = 'lr-chart'): void {
-  if (!DEV_DIAGNOSTICS) return;
-  const message = classifyOptionalPeerImportError(error) === 'missing'
-    ? `install it with pnpm add ${peer}`
-    : 'a later request will try again';
-  warnChartPeer(`${tag}:${peer}:import`, `<${tag}> could not load ${peer}: ${message}`, error);
+  if (DEV_DIAGNOSTICS) {
+    const message = classifyOptionalPeerImportError(error) === 'missing'
+      ? `install it with pnpm add ${peer}`
+      : 'a later request will try again';
+    warnChartPeer(`${tag}:${peer}:import`, `<${tag}> could not load ${peer}: ${message}`, error);
+  }
 }

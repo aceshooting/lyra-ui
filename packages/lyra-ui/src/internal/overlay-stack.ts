@@ -18,7 +18,7 @@ import {
   isComposedFocusAvailable,
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
-import { shouldIgnoreNavigationKey } from './list-navigation.js';
+import { shouldIgnoreNavigationKey } from './key-guards.js';
 import {
   leaseInlineStyleProperty,
   type InlineStylePropertyLease,

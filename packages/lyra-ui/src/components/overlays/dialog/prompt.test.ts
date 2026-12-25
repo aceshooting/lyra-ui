@@ -290,3 +290,15 @@ it('resolves the current value, not a vetoed submission, when a later close conf
   void dialog.close('confirm');
   expect(await result).to.equal('Second');
 });
+
+it('submits once when Enter repeats while the prompt is closing', async () => {
+  const validated: string[] = [];
+  const answer = prompt({ title: 'Rename', label: 'Name', value: 'first', validate: (value) => { validated.push(value); return undefined; } });
+  const dialog = await getMountedDialog();
+  const field = await ready(dialog);
+  const enter = () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  enter();
+  enter();
+  expect(await answer).to.equal('first');
+  expect(validated).to.deep.equal(['first']);
+});

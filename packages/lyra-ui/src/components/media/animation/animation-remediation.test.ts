@@ -3,6 +3,7 @@ import '../../lr-animation.js';
 import type { LyraAnimation } from '../../lr-animation.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { setAnimation } from '../../../utilities/animation-registry.js';
+import { resolveCatalogAnimation } from './animation-catalog.js';
 
 for (const reduced of [false, true]) {
   it(`creates one initial playing animation and start lifecycle (reduced motion ${reduced})`, async () => {
@@ -327,4 +328,13 @@ describe('lr-animation remediation', () => {
     await el.updateComplete;
     expect(el.timingPreset).to.equal('custom');
   });
+});
+
+it('gives every corner rotation its own movement and turn', () => {
+  for (const [prefix, offscreen] of [['rotateIn', 0], ['rotateOut', 1]] as const) {
+    const transforms = ['', 'DownLeft', 'DownRight', 'UpLeft', 'UpRight']
+      .map(corner => String(resolveCatalogAnimation(`${prefix}${corner}`)![offscreen]!['transform']));
+    expect(new Set(transforms).size, prefix).to.equal(5);
+    expect(transforms.map(transform => transform.includes('rotate(-45deg)')), prefix).to.deep.equal([false, true, false, true, false]);
+  }
 });

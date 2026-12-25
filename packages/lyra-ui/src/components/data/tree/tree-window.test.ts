@@ -73,6 +73,24 @@ describe('large data trees', () => {
     expect(tree.selectedItems.map((row) => row.nodeId)).to.deep.equal(['f1-3']);
   });
 
+  it('reports the end of a motion that the switch to the windowed form cuts short', async () => {
+    const small: LyraTreeNodeData[] = folders(3, 3);
+    const { tree } = await mount(small, (rows) => html`<lr-tree label="Rows" style="--show-duration: 5s; --hide-duration: 5s" .data=${rows}></lr-tree>`);
+    item(tree, 'f1')!.expand();
+    await settled(tree);
+    const after: string[] = [];
+    for (const type of ['lr-after-expand', 'lr-after-collapse'] as const) tree.addEventListener(type, (event) => after.push(`${type} ${event.detail.item.nodeId}`));
+    item(tree, 'f0')!.expand();
+    item(tree, 'f1')!.collapse();
+    await twoFrames();
+    tree.data = [...small, ...flat(TREE_WINDOW_THRESHOLD)];
+    await settled(tree);
+    expect(windowed(tree)).to.equal(true);
+    await waitUntil(() => after.includes('lr-after-expand f0') && after.includes('lr-after-collapse f1'), 'both motions are reported');
+    await twoFrames();
+    expect(after.filter((entry) => entry.endsWith('f0'))).to.have.length(1);
+  });
+
   it('exposes every row as a flat treeitem with its logical position', async () => {
     const { tree } = await mount(folders(20, 49, { expanded: true }));
     const leaf = item(tree, 'f0-2')!;

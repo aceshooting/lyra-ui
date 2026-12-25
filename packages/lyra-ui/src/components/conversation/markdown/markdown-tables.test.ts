@@ -43,6 +43,26 @@ describe('GFM table wrapper', () => {
       await el.updateComplete;
       expect(names()).to.deep.equal(['Tableau 1', 'Tableau 2']);
     });
+    it(`${name} localizes each table name once while tables keep streaming in`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const el = document.createElement(name) as LyraMarkdown;
+      const naming = el as unknown as { localize(key: string, fallback?: string, values?: Record<string, unknown>): string };
+      const localize = naming.localize.bind(el);
+      let named = 0;
+      naming.localize = (key, fallback, values) => {
+        if (key === 'markdownTableRegionIndexed' && values?.['index'] !== '') named++;
+        return localize(key, fallback, values);
+      };
+      el.streaming = true;
+      host.append(el);
+      const names = () => [...el.shadowRoot!.querySelectorAll('[part="table-wrapper"]')].map((wrapper) => wrapper.getAttribute('aria-label'));
+      for (let count = 1; count <= 8; count++) {
+        el.content += `| A |\n| - |\n| ${count} |\n\ntext\n\n`;
+        await waitUntil(() => names().length === count && !names().includes(null));
+      }
+      expect(names()).to.deep.equal(Array.from({ length: 8 }, (_, index) => `Table ${index + 1}`));
+      expect(named).to.equal(8);
+    });
     it(`${name} leaves unwrapped tables and forged generic wrappers unchanged`, async () => {
       const host = await fixture<HTMLElement>(html`<div></div>`);
       const el = document.createElement(name) as LyraMarkdown;

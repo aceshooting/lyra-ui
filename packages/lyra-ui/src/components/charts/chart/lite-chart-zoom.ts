@@ -5,7 +5,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LyraLiteChartZoomDetail } from './lite-chart-host.js';
 import { pointerSvgPosition, type LiteChartModel, type InteractiveMark } from './lite-chart-model.js';
@@ -142,17 +142,16 @@ export class LiteChartZoom {
 
   /** The nearest rendered category to a pointer, or undefined outside the plot when `inside`. */
   #indexAt(event: PointerEvent | MouseEvent, inside: boolean): number | undefined {
-    if (!this.hitRows.length) return undefined;
     const position = this.pointerSvgPosition(event);
     if (!position) return undefined;
     const plot = this.bounds;
     if (inside && (position.x < plot.x || position.x > plot.x + plot.width ||
       position.y < plot.y || position.y > plot.y + plot.height)) return undefined;
-    let best = this.hitRows[0]!;
+    let best = this.hitRows[0];
     for (const row of this.hitRows) {
-      if (Math.abs(row[1] - position.x) < Math.abs(best[1] - position.x)) best = row;
+      if (Math.abs(row[1] - position.x) < Math.abs(best![1] - position.x)) best = row;
     }
-    return best[0];
+    return best?.[0];
   }
 
   /** Client pixels between adjacent categories of the rendered window, or 0 when unknown. */
@@ -244,7 +243,7 @@ export class LiteChartZoom {
         this.selection = null;
       } else if (this.model.zoomResettable && !isEditableKeyEventTarget(event)) {
         event.preventDefault();
-        const hadFocusedMark = shadowFocusTarget(this.host)?.hasAttribute('data-mark-index') ?? false;
+        const hadFocusedMark = shadowFocusTarget(this.host)?.hasAttribute('data-mark-index');
         if (this.reset() && hadFocusedMark) this.controls.refocus();
       }
       return;
@@ -407,13 +406,6 @@ export class LiteChartZoom {
     event.preventDefault();
     return true;
   }
-
-  readonly clickCapture = {
-    handleEvent: (event: MouseEvent) => {
-      this.consumeSuppressedClick(event);
-    },
-    capture: true,
-  };
 
   /** The overview strip: a whole-range sparkline, the shown window and its three sliders. */
   renderOverview(count: number, plotX: number, plotW: number): TemplateResult | typeof nothing {

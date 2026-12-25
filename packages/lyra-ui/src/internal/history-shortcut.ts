@@ -1,4 +1,4 @@
-import { isHandledOrComposingKey } from './list-navigation.js';
+import { isHandledOrComposingKey } from './key-guards.js';
 
 /** Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y redo. Composition, Alt chords and keys an
  *  earlier listener already claimed are not history shortcuts. */

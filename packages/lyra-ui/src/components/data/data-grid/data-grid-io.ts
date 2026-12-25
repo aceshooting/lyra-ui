@@ -457,7 +457,7 @@ export function applyCellPatches<Row>(
     const nextRow = updatedRows.get(rowKey)!;
     const rawValue = columnValue(column, nextRow);
     const formatted = callerFormatted(column.formatter, [rawValue, nextRow], () => safeText(rawValue));
-    if (typeof formatted !== 'string') {
+    if (typeof formatted !== 'string' || column.cellAlign) {
       needsRender = true;
       continue;
     }

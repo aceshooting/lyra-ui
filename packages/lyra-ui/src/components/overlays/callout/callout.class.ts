@@ -5,7 +5,7 @@ import {
 } from '../../../internal/announcer.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
 import { SlottedAnnouncementController } from '../../../internal/announcement-text.js';
 import {

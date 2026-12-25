@@ -16,7 +16,7 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
-import { isAriaTrue } from '../../../internal/accessibility-visibility.js';
+import { isAriaTrue } from '../../../internal/aria-values.js';
 import {
   acquireAriaOwnership,
   type AriaOwnershipLease,

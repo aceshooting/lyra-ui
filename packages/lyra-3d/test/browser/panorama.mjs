@@ -197,7 +197,16 @@ async function seek(video, time) {
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { cleanup(); reject(new Error(`Native seek timed out: ${JSON.stringify({ target: time, native: nativeVideoState(video) })}`)); }, 10000);
     const cleanup = () => { clearTimeout(timer); video.removeEventListener('seeked', done); video.removeEventListener('error', failed); };
+    let ignored = 0;
     const done = () => {
+      // WebKit can drop a paused seek: `seeked` arrives in the same turn as `seeking`, still at the
+      // old time. The position is the fixture's precondition, so ask again before judging it.
+      if (Math.abs(video.currentTime - time) > 0.01 && ignored < 3) {
+        ignored += 1;
+        video.addEventListener('seeked', done, { once: true });
+        video.currentTime = time;
+        return;
+      }
       cleanup();
       if (video.readyState < 2 || Math.abs(video.currentTime - time) > 0.01) reject(new Error(`Native seek did not reach ${time}: ${video.currentTime}`));
       else resolve();

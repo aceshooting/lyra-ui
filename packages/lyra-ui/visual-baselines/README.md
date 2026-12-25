@@ -32,7 +32,7 @@ happens to have installed are all pinned (see `../scripts/visual-regression.mjs`
 comment). The font substitution gap alone once cascaded into a 3.6% diff for word-cloud's
 spiral-search layout. The configured matrix is 132 stories and 385 live captures, spanning
 light, dark, and RTL plus targeted forced-colors and narrow axes. While human review is pending,
-102 captures compare with retained tracked baselines and 283 are semantic, nonblank, or
+99 captures compare with retained tracked baselines and 286 are semantic, nonblank, or
 painted-pixel evidence only. `manifest.json` computes
 that matrix and records every exemption. The CI step (`.github/workflows/ci.yml`) remains blocking:
 semantic errors, console errors, missing reviewed baselines, and mismatches outside an explicit
@@ -105,7 +105,7 @@ blocking `new` result; an evidence-only capture runs its assertions and stays un
 
 The runner expands the 132 stories into 385 capture axes before partitioning. Its three CI shards
 contain 129, 128, and 128 captures. The blocking unit/config tests prove the shards are deterministic,
-disjoint, exhaustive, and balanced without changing the 102 retained-baseline plus 283
+disjoint, exhaustive, and balanced without changing the 99 retained-baseline plus 286
 evidence-only policy.
 
 Before any PNG is compared or retained as evidence, the harness recursively checks rendered shadow

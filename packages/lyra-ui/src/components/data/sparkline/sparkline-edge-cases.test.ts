@@ -190,3 +190,20 @@ describe('lr-sparkline edge cases', () => {
     }
   });
 });
+
+it('reads a small list once, so one that fails afterwards still renders', async () => {
+  let reads = 0;
+  const once = new Proxy([1, 5, 3], {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/u.test(key) && ++reads > 3) throw new Error('read again');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline .values=${once}></lr-sparkline>`);
+  const line = () => el.shadowRoot!.querySelector('[part="line"]')?.getAttribute('d') ?? '';
+  const drawn = line();
+  expect(drawn).to.not.equal('');
+  el.curve = 'step';
+  await el.updateComplete;
+  expect(line()).to.not.equal(drawn);
+});

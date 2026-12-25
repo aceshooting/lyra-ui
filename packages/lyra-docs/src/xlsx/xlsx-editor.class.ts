@@ -173,7 +173,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.addEventListener('keydown', this.onKeyDown);
     const view = this.ownerDocument.defaultView;
     // Before the grid's own listener, which sits on the document.
-    view?.addEventListener('paste', this.cells.onPasteStart, true);
+    for (const type of ['paste', 'cut']) view?.addEventListener(type, this.cells.onClipboardStart, true);
     if (view?.ResizeObserver) { this.resizes = new view.ResizeObserver(entries => { this.cells.fit(entries.at(-1)!.contentRect.width); }); this.resizes.observe(this); }
   }
 
@@ -181,7 +181,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.supersedeSource();
     for (const type of innerEvents) this.renderRoot.removeEventListener(type, stopInnerEvent);
     this.removeEventListener('keydown', this.onKeyDown);
-    this.ownerDocument.defaultView?.removeEventListener('paste', this.cells.onPasteStart, true);
+    for (const type of ['paste', 'cut']) this.ownerDocument.defaultView?.removeEventListener(type, this.cells.onClipboardStart, true);
     this.resizes?.disconnect();
     this.resizes = null;
     this.wasDisconnected = this.session !== null || this.wasDisconnected;

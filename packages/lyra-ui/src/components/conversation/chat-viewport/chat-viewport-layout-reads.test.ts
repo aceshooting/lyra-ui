@@ -167,3 +167,15 @@ describe('following a stream', () => {
     }
   });
 });
+
+it('reads no geometry for the reading position of an empty transcript', async () => {
+  const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:300px"></lr-chat-viewport>`);
+  await twoFrames();
+  const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  const { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+  let reads = 0;
+  Object.defineProperty(content, 'offsetHeight', { configurable: true, get() { reads += 1; return get!.call(content) as number; } });
+  el.follow = false;
+  await el.updateComplete;
+  expect(reads).to.equal(0);
+});

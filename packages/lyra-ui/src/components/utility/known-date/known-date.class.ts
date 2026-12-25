@@ -881,9 +881,10 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   }
 
   private announceVisibleError(): void {
-    if (!this.errorAnnouncementsArmed || !isAccessibilityVisible(this)) return;
+    if (!this.errorAnnouncementsArmed) return;
     const message = this.visibleErrorText();
-    if (message === this.lastVisibleError) return;
+    // The visibility check reads computed style, so only a changed message pays for it.
+    if (message === this.lastVisibleError || !isAccessibilityVisible(this)) return;
     this.lastVisibleError = message;
     if (message) this.errorAnnouncementSink.announceAssertive(message);
   }

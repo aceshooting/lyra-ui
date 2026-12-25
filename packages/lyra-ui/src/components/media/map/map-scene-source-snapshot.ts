@@ -159,7 +159,7 @@ function sameMetadata(first: SourceMetadata, second: SourceMetadata): boolean {
 
 function intrinsicGetter(prototype: object, name: PropertyKey): ((value: unknown) => unknown) | undefined {
   const get = Object.getOwnPropertyDescriptor(prototype, name)?.get;
-  return get ? (value: unknown) => Reflect.apply(get, value, []) as unknown : undefined;
+  return get && ((value: unknown) => Reflect.apply(get, value, []) as unknown);
 }
 
 const arrayBufferLength = intrinsicGetter(ArrayBuffer.prototype, 'byteLength')!;

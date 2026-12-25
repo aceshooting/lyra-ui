@@ -326,14 +326,19 @@ export const styles = css`
     flex: var(--lr-tab-group-tab-flex, 0 0 auto);
     justify-content: var(--lr-tab-group-tab-justify, normal);
     white-space: var(--lr-tab-group-tab-white-space, nowrap);
+    max-inline-size: var(--lr-tab-group-tab-max-inline-size, none);
     /* Rich lr-tab content and its optional close action share one flex row. */
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
     ${interactiveTransition}
   }
+  /* An uncapped label is as wide as its content, so this cuts nothing until a tab is narrower. Only
+     the inline axis clips: a badge or marker may still stand above the label. */
   [data-tab-label] {
     min-inline-size: 0;
+    overflow-x: clip;
+    text-overflow: ellipsis;
   }
   /* Its own hook, not the shared --lr-color-text token: recoloring the selected tab must never
      repaint hovered-unselected tabs. :where() leaves only :hover, so this is (0,1,0), below the

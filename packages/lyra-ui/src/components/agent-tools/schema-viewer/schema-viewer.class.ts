@@ -169,12 +169,13 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
 
   /** Clone-owned recursive schema snapshot. Reassign a new record after changing any branch.
    *  Bounded and depth-clamped; a malformed branch is omitted from the snapshot and named in the
-   *  view, without discarding admitted siblings. A non-array `required` lists no names. */
+   *  view, without discarding admitted siblings. A non-array `required` lists no names. The
+   *  schemas `true` and `false` are accepted and read back as `{}` and `{ not: {} }`. */
   @property({ attribute: false })
   get schema(): JsonSchemaNode | null {
     return this.schemaValue;
   }
-  set schema(value: JsonSchemaNode | null) {
+  set schema(value: JsonSchemaNode | boolean | null) {
     if (value === this.lastSchemaInput || (value !== null && value === this.schemaValue)) return;
     this.lastSchemaInput = value;
     const previous = this.schemaValue;

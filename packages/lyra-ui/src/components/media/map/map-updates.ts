@@ -142,9 +142,7 @@ export class MapUpdates {
           view.renderRoot.querySelector<HTMLElement>('[part="initialization-activate"]'),
           view.containerEl,
         ]
-      : parent
-        ? [...parent.children].filter((child): child is HTMLElement => isHtmlElement(child) && child.localName === 'button')
-        : [];
+      : [...parent?.children ?? []].filter((child): child is HTMLElement => isHtmlElement(child) && child.localName === 'button');
     for (const candidate of candidates) {
       if (!usable(candidate)) continue;
       candidate.focus({ preventScroll: true });

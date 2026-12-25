@@ -109,12 +109,7 @@ export interface LyraLightboxEventMap {
 }
 
 function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction): void {
-  const ownerWindow = ownerDocument.defaultView;
-  if (ownerWindow) {
-    ownerWindow.queueMicrotask(callback);
-    return;
-  }
-  void Promise.resolve().then(callback);
+  (ownerDocument.defaultView ?? globalThis).queueMicrotask(callback);
 }
 
 /**

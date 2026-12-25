@@ -222,3 +222,6 @@ wins over the shadow stylesheet regardless of specificity.
 
 `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
 reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
+
+`fenceRenderers?: MarkdownFenceRenderers` (property only) forwards to the Markdown of every message,
+with or without `parts`; see `lr-markdown`. Unset shows fenced blocks as code.

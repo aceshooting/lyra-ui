@@ -75,7 +75,7 @@ test('sparse reads return what exists, in row order, with edits', async () => {
   assert.deepEqual([sheets.value[0]!.rowCount, sheets.value[0]!.columnCount, sheets.value.length], [5, 3, 2]);
   const one = session.readCells({ sheet: 0, startRow: 0, startColumn: 1, endRow: 0, endColumn: 1 });
   assert(one.ok);
-  assert.deepEqual(one.value.cells, [{ sheet: 0, row: 0, column: 1, kind: 'formula', value: { formula: 'A1*2' }, display: '=A1*2', editText: '=A1*2', stale: true, formulaHidden: false, refusal: null }]);
+  assert.deepEqual(one.value.cells, [{ sheet: 0, row: 0, column: 1, kind: 'formula', value: { formula: 'A1*2' }, display: '=A1*2', editText: '=A1*2', stale: true, formulaHidden: false, numeric: false, refusal: null }]);
   const range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 };
   for (const bad of [null, { ...range, sheet: 2 }, { ...range, startRow: 1 }, { ...range, startColumn: 1 }, { ...range, endRow: XLSX_LIMITS.rows }, { ...range, endColumn: 0.5 }, { ...range, startRow: -1 }]) assert.deepEqual(session.readCells(bad as XlsxRange), { ok: false, code: 'invalid-option' });
 });

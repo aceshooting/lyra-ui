@@ -277,6 +277,46 @@ describe('lr-map chrome, attribution, scale, and legend tokens', () => {
     expect(inner.getBoundingClientRect().left).to.be.at.least(toggle.getBoundingClientRect().right - 1);
   });
 
+  it('turns the credits into a round button that opens as a panel, and the scale into centred text, with tokens only', async () => {
+    const { map, root } = await mountChrome();
+    const attrib = query<HTMLDetailsElement>(root, '.maplibregl-ctrl-attrib');
+    const toggle = query<HTMLElement>(attrib, '.maplibregl-ctrl-attrib-button');
+    const inner = query<HTMLElement>(attrib, '.maplibregl-ctrl-attrib-inner');
+    inner.textContent = 'Survey credits and a long list of data providers. '.repeat(4);
+    const tokens = {
+      '--lr-map-attribution-toggle-size': '36px', '--lr-map-attribution-radius': '18px', '--lr-map-attribution-compact-padding': '0',
+      '--lr-map-attribution-expanded-padding': '4px 8px', '--lr-map-attribution-max-inline-size': '240px',
+      '--lr-map-scale-bar-display': 'none', '--lr-map-scale-min-inline-size': '110px',
+    };
+    for (const [name, value] of Object.entries(tokens)) map.style.setProperty(name, value);
+
+    for (const dir of ['ltr', 'rtl']) {
+      map.dir = dir;
+      attrib.open = false;
+      attrib.classList.remove('maplibregl-compact-show');
+      const closed = attrib.getBoundingClientRect();
+      expect([closed.width, closed.height, getComputedStyle(attrib).borderTopLeftRadius], dir).to.deep.equal([36, 36, '18px']);
+
+      attrib.open = true;
+      attrib.classList.add('maplibregl-compact-show');
+      const [panel, button, credits, frame] = [attrib, toggle, inner, map].map(el => el.getBoundingClientRect());
+      expect(panel!.width).to.be.within(200, 240);
+      expect(panel!.height).to.be.greaterThan(60);
+      expect(Math.abs(panel!.bottom - closed.bottom), 'the panel grows from the corner').to.be.below(1);
+      expect(Math.abs(dir === 'ltr' ? panel!.right - closed.right : panel!.left - closed.left)).to.be.below(1);
+      expect(dir === 'ltr' ? credits!.right <= button!.left + 0.5 : credits!.left >= button!.right - 0.5, 'credits beside the button').to.equal(true);
+      expect(panel!.left >= frame!.left && panel!.right <= frame!.right && panel!.top >= frame!.top).to.equal(true);
+    }
+
+    const scale = query<HTMLElement>(root, '[part~="scale"]');
+    expect(getComputedStyle(scale, '::after').display).to.equal('none');
+    const range = document.createRange();
+    range.selectNodeContents(scale);
+    const [label, pill] = [range, scale].map(item => item.getBoundingClientRect());
+    expect((label!.left + label!.right) / 2).to.be.closeTo((pill!.left + pill!.right) / 2, 1);
+    expect((label!.top + label!.bottom) / 2).to.be.closeTo((pill!.top + pill!.bottom) / 2, 1);
+  });
+
   it('applies legendTitle, tabular-nums, legend-toggle-inline-size, multi-card legend-stack, and legendAvoidElements', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div style="position:relative;inline-size:480px;block-size:360px">

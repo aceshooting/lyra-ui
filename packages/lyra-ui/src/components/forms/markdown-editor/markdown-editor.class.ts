@@ -1,3 +1,4 @@
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { TextareaWidthObserver, clearTextareaFit, fitTextareaToContent } from '../../../internal/textarea-auto-size.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import {
@@ -846,6 +847,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     const stop = Math.min(Math.max(this.activeTool, 0), count - 1);
     let index = -1;
     const mode = this.effectiveMode;
+    const words = this.shortcutWords();
     return html`<div part="header">
       <div part="toolbar" role="toolbar" aria-label=${this.localize('markdownEditorToolbar')}
         @keydown=${this.onToolbarKeyDown} @focusin=${this.onToolbarFocusIn}>
@@ -859,7 +861,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
                   tabStop: index === stop,
                   disabled,
                   isMac: this.shortcutIsMac,
-                  words: this.shortcutWords,
+                  words: () => words,
                   onMouseDown: this.keepSourceFocus,
                   onClick: this.onActionClick,
                 });
@@ -918,6 +920,11 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
         @lr-error=${this.onPreviewEvent}
       ></${renderer}>
     </div>`;
+  }
+
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.value;
   }
 
   override render(): TemplateResult {

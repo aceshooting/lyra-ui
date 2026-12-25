@@ -250,6 +250,29 @@ it('announces a newly shown validation error once through a pre-mounted assertiv
   expect(sink.childElementCount, 'reconnect does not replay the existing error').to.equal(0);
 });
 
+it('reads no style for the error announcement while the error stays the same', async () => {
+  const el = await fixture<LyraKnownDate>(html`<lr-known-date locale="en-GB"></lr-known-date>`);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  await el.updateComplete;
+  let reads = 0;
+  const { getComputedStyle } = window;
+  window.getComputedStyle = (element, pseudo) => {
+    if (element === el) reads += 1;
+    return getComputedStyle.call(window, element, pseudo);
+  };
+  try {
+    for (let index = 0; index < 10; index += 1) {
+      el.hint = `Hint ${index}`;
+      await el.updateComplete;
+    }
+    const unchanged = reads;
+    el.errorText = 'Choose another date.';
+    await el.updateComplete;
+    expect(reads, 'a new error is still checked').to.be.greaterThan(unchanged);
+    expect(unchanged).to.equal(0);
+  } finally { window.getComputedStyle = getComputedStyle; }
+});
+
 it('announces only newly visible accessible text from the slotted error', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement;
   const el = document.createElement('lr-known-date') as LyraKnownDate;

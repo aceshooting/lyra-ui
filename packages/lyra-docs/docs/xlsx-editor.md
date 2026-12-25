@@ -106,7 +106,7 @@ These cells and files cannot be edited, and the editor says why:
 - files with a digital signature and files in the Strict Open XML format, which open read-only;
 - `.xls`, `.xlsb`, `.ods` and files with a password, which do not open.
 
-A paste changes the cells that can be edited and counts the others, with the reason.
+A paste, a cut or a clear changes the cells that can be edited and counts the others, with the reason.
 
 Formulas use English function names and commas. References to other workbooks, servers and programs are
 refused, as are dynamic arrays, table references and references over several sheets.
@@ -114,8 +114,8 @@ refused, as are dynamic arrays, table references and references over several she
 Not supported yet:
 
 - Rows, columns and sheets cannot be added, removed, moved, resized or renamed. Formats cannot be changed.
-- Fonts, colors, borders, alignment, charts and pictures are kept in the file but not shown.
+- Fonts, colors, borders, alignment, charts and pictures are kept in the file but not shown. Numbers and
+  dates are always at the end of the cell, other contents at the start.
 - Merged areas are not drawn as one cell, and frozen rows scroll. Frozen columns stay in place while they take at
   most half of the width.
-- Cutting a range leaves the cells that cannot be edited, without a message.
 - Hidden rows, columns and sheets are kept and not shown.

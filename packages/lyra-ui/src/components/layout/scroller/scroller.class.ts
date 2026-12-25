@@ -5,7 +5,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { chevronIcon } from '../../../internal/icons.js';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -143,9 +143,13 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   /** Accessible name of the scroll viewport. A present host aria-label takes precedence. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
-  @state() private atStart = false;
-  @state() private atEnd = false;
-  @state() private measured = false;
+  // Not reactive: a measurement renders only when it blocks or frees an edge.
+  private atStart = false;
+  private atEnd = false;
+  private measured = false;
+  /** Before the first measurement both edges count as reached. */
+  private get startBlocked(): boolean { return !this.measured || this.atStart; }
+  private get endBlocked(): boolean { return !this.measured || this.atEnd; }
   @query('[part="viewport"]') private viewport?: HTMLElement;
   private readonly scrollerInternals = attachInternalsSafely(this);
   private readonly onViewportFocusChange = (event: FocusEvent): void => {
@@ -207,7 +211,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     this.edgeUpdatePending = false;
     this.scrollFrame.cancel();
     this.resizeObserver.disconnect();
-    this.measured = false;
+    this.setMeasurement(false, this.atStart, this.atEnd);
   }
 
   private scheduleEdgeUpdate(): void {
@@ -254,6 +258,14 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     };
   }
 
+  private setMeasurement(measured: boolean, atStart: boolean, atEnd: boolean): void {
+    const { startBlocked, endBlocked } = this;
+    this.measured = measured;
+    this.atStart = atStart;
+    this.atEnd = atEnd;
+    if (startBlocked !== this.startBlocked || endBlocked !== this.endBlocked) this.requestUpdate();
+  }
+
   private updateEdges = (): void => this.syncEdges(false);
 
   private syncEdges(emitForPositionChange: boolean): void {
@@ -262,9 +274,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
       !this.measured ||
       detail.scrollStart !== this.atStart ||
       detail.scrollEnd !== this.atEnd;
-    this.measured = true;
-    this.atStart = detail.scrollStart;
-    this.atEnd = detail.scrollEnd;
+    this.setMeasurement(true, detail.scrollStart, detail.scrollEnd);
     if (changed || emitForPositionChange) this.emit('lr-scroll', detail);
   }
 
@@ -350,14 +360,14 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
             part="control previous"
             type="button"
             aria-label=${this.localize('scrollPrevious')}
-            ?disabled=${!this.measured || this.atStart}
+            ?disabled=${this.startBlocked}
             @click=${() => this.scrollByDirection(-1)}
             @dblclick=${() => this.scrollToEdge('start')}
           ><span part="previous-glyph" aria-hidden="true">${chevronIcon()}</span></button>`
         : nothing}<div class="viewport-wrap"><span
           part="start-shadow"
           aria-hidden="true"
-          ?hidden=${!this.measured || this.withoutShadow || this.atStart}
+          ?hidden=${this.withoutShadow || this.startBlocked}
         ></span><div
           part="viewport"
           role="region"
@@ -369,13 +379,13 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
         ><div part="content"><slot @slotchange=${this.onSlotChange}></slot></div></div><span
           part="end-shadow"
           aria-hidden="true"
-          ?hidden=${!this.measured || this.withoutShadow || this.atEnd}
+          ?hidden=${this.withoutShadow || this.endBlocked}
         ></span></div>${this.controls
         ? html`<button
             part="control next"
             type="button"
             aria-label=${this.localize('scrollNext')}
-            ?disabled=${!this.measured || this.atEnd}
+            ?disabled=${this.endBlocked}
             @click=${() => this.scrollByDirection(1)}
             @dblclick=${() => this.scrollToEdge('end')}
           ><span part="next-glyph" aria-hidden="true">${chevronIcon()}</span></button>`

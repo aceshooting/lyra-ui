@@ -1,7 +1,7 @@
 import { resolveBoundedCanvasAllocation } from './canvas.js';
-import { readCanvasRgba, toRgbaString } from './canvas-color.js';
+import { readCanvasRgba, toRgbaString } from './canvas-rgba.js';
 import { firstStrongDirection } from './first-strong-direction.js';
-import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-snapshot.js';
+import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-encode.js';
 
 /**
  * Paints a rendered inline `<svg>` onto a 2D canvas from its live DOM and computed styles.

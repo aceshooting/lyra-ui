@@ -136,7 +136,7 @@ export const mapLayersControlStyles = css`
   }
   .map-layers-icon { inline-size: var(--lr-size-1rem); block-size: var(--lr-size-1rem); }
   @media (forced-colors: active) {
-    .map-layers-trigger-icon {
+    span.map-layers-trigger-icon {
       forced-color-adjust: none;
     }
     details:where(:not([inert])) > [part='layers-trigger']:where(:not(:focus-visible)):is(:hover, :active),

@@ -156,6 +156,8 @@ function sampleValues(data: string, values: unknown): SparklineSample {
       catch { plainProto = false; }
       if (plainProto) {
         const arr = array as readonly unknown[];
+        // Rendering reads the copy, so a list that fails on a later read cannot break it.
+        const copy: number[] = [];
         let min = Number.POSITIVE_INFINITY;
         let max = Number.NEGATIVE_INFINITY;
         let allFinite = true;
@@ -168,13 +170,14 @@ function sampleValues(data: string, values: unknown): SparklineSample {
             }
             if (entry < min) min = entry;
             if (entry > max) max = entry;
+            copy.push(entry);
           }
         } catch {
           allFinite = false;
         }
         if (allFinite) {
           return {
-            values: arr as readonly number[],
+            values: copy,
             positions: undefined,
             count: length,
             min: length ? min : 0,
@@ -357,15 +360,11 @@ function buildSampledLinePaths(
 }
 
 function normalizeAppearance(value: unknown): LyraSparklineAppearance {
-  return value === 'gradient' || value === 'line' || value === 'solid'
-    ? value
-    : 'solid';
+  return value === 'gradient' || value === 'line' ? value : 'solid';
 }
 
 function normalizeCurve(value: unknown): LyraSparklineCurve {
-  return value === 'natural' || value === 'step' || value === 'linear'
-    ? value
-    : 'linear';
+  return value === 'natural' || value === 'step' ? value : 'linear';
 }
 
 /**

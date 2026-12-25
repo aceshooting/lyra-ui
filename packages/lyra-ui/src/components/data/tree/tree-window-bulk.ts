@@ -1,6 +1,7 @@
 import type { LyraTreeItem } from './tree-item.class.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import type { LyraTreeNodeData } from './tree-types.js';
+import { treeItemMotions } from './tree-owner-controller.js';
 import type { TreeWindow, TreeWindowRow } from './tree-window.js';
 
 type RowEvent = 'expand' | 'after-expand' | 'collapse' | 'after-collapse';
@@ -69,4 +70,30 @@ export function collapseTreeWindow(
     emit('collapse', item);
     if (!item.expanded) emit('after-collapse', item);
   }
+}
+
+/**
+ * Ends the motions in progress before the rows leave their branches. The returned function sends the
+ * after-events still owed, once the rows have their place in the window.
+ */
+export function interruptMotions(
+  items: readonly LyraTreeItem[],
+  emit: EmitRow,
+  current: () => TreeWindow | false | undefined,
+): () => void {
+  const owed = items.flatMap((item) => {
+    const motion = treeItemMotions.get(item);
+    if (!motion?.pending()) return [];
+    motion.end();
+    return [{ item, motion }];
+  });
+  return () => {
+    const window = current();
+    if (!window) return;
+    for (const { item, motion } of owed) {
+      if (window.get(item.nodeId)?.expanded !== motion.expanded) continue;
+      if (item.isConnected) motion.report();
+      else emit(motion.expanded ? 'after-expand' : 'after-collapse', item);
+    }
+  };
 }

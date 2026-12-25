@@ -32,6 +32,11 @@ const docs = (story: string) => ({ docs: { description: { story } } });
 
 export const CompactAttribution: Story = { render: controls.compactCredits };
 
+export const RoundAttributionAndTextScale: Story = {
+  parameters: docs('Tokens alone turn the credits into a round button that opens as a panel in its corner, and the scale into centred text without a ruler.'),
+  render: controls.roundCredits,
+};
+
 export const DeclaredAttributionOrder: Story = {
   parameters: docs('With `controls.attribution.attributionOrder: \'declared\'` the custom credits lead in array order, followed by each style source credit in declaration order; a source credit whose text repeats a custom credit is dropped. Image exports use the same order. Without it, the renderer orders credits by markup length.'),
   render: controls.creditOrder,

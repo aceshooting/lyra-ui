@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
@@ -90,6 +91,10 @@ const DECISION_LABEL_KEY: Record<PermissionRuleDecision, string> = {
  * @since 22.0.0
  */
 export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

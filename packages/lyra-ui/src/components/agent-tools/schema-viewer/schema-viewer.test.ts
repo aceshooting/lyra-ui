@@ -381,7 +381,7 @@ it('rolls back a rejected deep branch so later valid siblings reclaim its node b
       'properties'
     )
   ).to.equal(false);
-  expect(snapshotProperties['valid']!.type).to.equal('number');
+  expect((snapshotProperties['valid'] as JsonSchemaNode).type).to.equal('number');
   expect(Object.keys(snapshotProperties).length).to.equal(3);
 });
 
@@ -1448,8 +1448,8 @@ it('scans a sparse constraint array once however many nodes and renders share it
       { type: 'string', examples: shared, default: { nested: shared } },
     ])),
   } as unknown as JsonSchemaNode;
-  const retained = el.schema!.properties!['p0']!.examples as readonly unknown[];
-  expect(el.schema!.properties!['p39']!.examples === retained, 'the snapshot keeps the alias').to.equal(true);
+  const retained = (el.schema!.properties!['p0'] as JsonSchemaNode).examples as readonly unknown[];
+  expect((el.schema!.properties!['p39'] as JsonSchemaNode).examples === retained, 'the snapshot keeps the alias').to.equal(true);
   expect(retained.length).to.equal(50_000);
   try {
     const first = await countArrayAndRecordReads([retained], async () => {
@@ -1485,7 +1485,7 @@ it('does not walk every empty position of many distinct sparse constraint arrays
     type: 'object',
     properties: Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`p${index}`, { examples: sparse(index) }])),
   } as unknown as JsonSchemaNode;
-  const retained = Object.values(el.schema!.properties!).map((node) => node.examples as readonly unknown[]);
+  const retained = Object.values(el.schema!.properties!).map((node) => (node as JsonSchemaNode).examples as readonly unknown[]);
   try {
     const counts = await countArrayAndRecordReads(retained, async () => {
       document.body.append(el);
@@ -1539,8 +1539,8 @@ it('indexes a shared required array once across nodes and selection updates', as
       properties: { query: { type: 'string' }, optional: { type: 'number' } },
     }])),
   };
-  const retained = el.schema!.properties!['p0']!.required!;
-  expect(el.schema!.properties!['p29']!.required === retained, 'the snapshot keeps the alias').to.equal(true);
+  const retained = (el.schema!.properties!['p0'] as JsonSchemaNode).required!;
+  expect((el.schema!.properties!['p29'] as JsonSchemaNode).required === retained, 'the snapshot keeps the alias').to.equal(true);
   const badges = (): number => el.shadowRoot!.querySelectorAll('[data-path$="/properties/query"] [part="required"]').length;
   try {
     const counts = await countArrayAndRecordReads([retained], async () => {

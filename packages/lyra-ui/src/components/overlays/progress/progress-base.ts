@@ -85,7 +85,7 @@ export abstract class LyraProgressBase extends LyraElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.recomputeVisibleLabelText();
-    else this.seedFirstRenderState(() => this.recomputeVisibleLabelText());
+    else this.seedFirstRenderState(this.sampleVisibleLabelText);
   }
 
   /** A MutationObserver stays bound to the window that built it, so adoption rebuilds it in the new realm. */
@@ -94,12 +94,19 @@ export abstract class LyraProgressBase extends LyraElement {
     this.labelTextObserver.adopted();
   }
 
+  /** The label observer also samples between connection and the first update. A hydrating render
+   *  must not see that text: it would adopt the server's attributes as if they already matched. */
   private recomputeVisibleLabelText(): void {
+    if (this.hydratingRender) this.seedFirstRenderState(this.sampleVisibleLabelText);
+    else this.sampleVisibleLabelText();
+  }
+
+  private readonly sampleVisibleLabelText = (): void => {
     const next = this.computeVisibleLabelText();
     if (next === this.cachedVisibleLabelText) return;
     this.cachedVisibleLabelText = next;
     this.requestUpdate();
-  }
+  };
 
   protected get safeMax(): number {
     return progressSafeMax(this.max);

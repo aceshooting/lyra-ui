@@ -1,6 +1,7 @@
 import type { LyraToastOptions } from './toast.class.js';
 import type { LyraToastItem } from './toast-item.class.js';
 import { getToastRegion } from './toast-region.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 
 export type { LyraToastOptions } from './toast.class.js';
@@ -12,8 +13,6 @@ export interface ToastHandle {
   dismiss: () => void;
 }
 
-let elementsRegistered: Promise<void> | undefined;
-
 /**
  * Dynamically imports and registers `<lr-toast>`/`<lr-toast-item>` exactly once. Deferred to the
  * first actual `toast()` call so merely importing this helper (or the package root, which
@@ -21,18 +20,11 @@ let elementsRegistered: Promise<void> | undefined;
  * only actually showing a toast does. Idempotent and safe to race: every caller shares the same
  * pending/settled promise.
  */
-function registerToastElements(): Promise<void> {
-  elementsRegistered ??= Promise.all([import('./toast.class.js'), import('./toast-item.class.js')]).then(
-    ([{ LyraToast }, { LyraToastItem }]) => {
-      defineElement('toast-item', LyraToastItem);
-      defineElement('toast', LyraToast);
-    },
-  ).catch((error: unknown) => {
-    elementsRegistered = undefined;
-    throw error;
-  });
-  return elementsRegistered;
-}
+const registerToastElements = /* @__PURE__ */ mapFeatureLoader(async (): Promise<void> => {
+  const [{ LyraToast }, { LyraToastItem }] = await Promise.all([import('./toast.class.js'), import('./toast-item.class.js')]);
+  defineElement('toast-item', LyraToastItem);
+  defineElement('toast', LyraToast);
+});
 
 /**
  * Show a toast. Ergonomic convenience over `<lr-toast>.create()` that mounts

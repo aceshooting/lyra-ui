@@ -106,7 +106,8 @@ menuItem.addEventListener('click', () => {
   focus moved elsewhere in the meantime is never taken back. It also covers an opener that loses
   focus while the host reacts to the close. When the opener sat in a popup that has closed since,
   such as a dropdown's menu row, focus goes to that popup's own return target (the dropdown
-  trigger). When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
+  trigger). When the opener was removed, such as a deleted row's button, focus goes to the control that
+  took its place, else to the nearest one around it. When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
   `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
   `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
@@ -213,8 +214,9 @@ The close button is one native `<button>` painted from the shared `--lr-icon-but
 four of its part names style the same painted surface. Importing `<lr-dialog>` or `<lr-drawer>` does
 not register `<lr-icon-button>`; import that component where an application uses it.
 
-**The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls,
-so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
+**The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls
+(the panel itself clips with `overflow: hidden`, so header and footer stay in view without a rule of
+your own), so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
 becomes a gratuitous stop, and so does a body set to `--lr-dialog-body-overflow: hidden`, which
 hands scrolling to its content. Resize and content changes update the body's tabindex as its overflow
 changes; `<lr-drawer>` uses the same behavior.

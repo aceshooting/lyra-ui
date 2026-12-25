@@ -1,6 +1,6 @@
 import type { PropertyValues } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';

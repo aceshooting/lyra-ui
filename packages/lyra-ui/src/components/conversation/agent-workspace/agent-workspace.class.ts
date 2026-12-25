@@ -5,7 +5,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { reuseSnapshot } from '../../../internal/snapshot-reuse.js';
-import type { MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import type { MarkdownFenceRenderers, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -228,6 +228,10 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   /** Forwarded to each message's `<lr-message-parts>`; see `lr-markdown`'s `streamingRender`. */
   @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
+
+  /** `<lr-markdown>`'s `fenceRenderers`, forwarded to the Markdown of every message: renders fenced
+   *  code blocks of the given languages, such as diagrams. Unset shows code blocks. */
+  @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
 
   /** Accessible name and visible heading for the workspace. */
   @property() label?: string;
@@ -586,8 +590,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   protected renderMessageBody(message: ChatMessage): TemplateResult {
     return message.parts?.length
-      ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender}></lr-message-parts>`
-      : html`<lr-markdown .strings=${this.strings}
+      ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender} .fenceRenderers=${this.fenceRenderers}></lr-message-parts>`
+      : html`<lr-markdown .strings=${this.strings} .fenceRenderers=${this.fenceRenderers}
           .content=${message.text ?? ''}
           @lr-render-error=${this.stopOwnedEvent}
           @lr-highlight-activate=${this.stopOwnedEvent}

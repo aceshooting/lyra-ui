@@ -1,4 +1,5 @@
-import { composedParentElement, isAccessibilityVisible } from './accessibility-visibility.js';
+import { isAccessibilityVisible } from './accessibility-exposure.js';
+import { composedParentElement } from './active-element.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 
 /**

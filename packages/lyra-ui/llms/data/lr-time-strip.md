@@ -119,8 +119,8 @@ to change the height of each row, `--lr-time-strip-track-bg` (default `transpare
 `--lr-time-strip-track-radius` (default `0`) to style the primary track (under
 `forced-colors: active`, `[part="track"]` automatically paints a `Canvas` fill and `CanvasText`
 border), `--lr-time-strip-segment-border` (default `transparent`) for the default segment inset border,
-`--lr-time-strip-segment-separator` (default `none`) for an inline-end border shorthand separating
-adjacent solid segments, `--lr-time-strip-segment-radius` (default `0`) for segment corner radius,
+`--lr-time-strip-segment-separator` (default `none`) for a border shorthand between two segments
+that touch (none after the last one or before a gap; outlined segments keep their own border), `--lr-time-strip-segment-radius` (default `0`) for segment corner radius,
 `--lr-time-strip-segment-min-inline-size` (default `0`) for a minimum segment width,
 `--lr-time-strip-band-color` (default `var(--lr-color-text)`) and `--lr-time-strip-band-height`
 (default `var(--lr-space-2xs)`) for secondary intervals, `--lr-time-strip-mark-border` (default

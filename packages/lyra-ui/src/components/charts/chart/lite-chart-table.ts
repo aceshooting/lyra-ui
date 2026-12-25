@@ -30,6 +30,7 @@ export class LiteChartTable {
       seriesLabel: context.seriesLabel ?? undefined,
       axis: 'y',
       ...(context.kind === 'total' ? { statistic: 'total' as const } : {}),
+      ...(context.datasetIndex === null ? {} : this.model.sliceShare(context.datasetIndex, value)),
     }) ?? callerFormatterText(this.host.tableCellFormatter, value, context) ??
       formatChartValue(value, this.model.view.locale(), numberFormat);
   }
@@ -70,6 +71,7 @@ export class LiteChartTable {
       label: mark.label,
       seriesLabel: series,
       axis: 'y',
+      ...model.sliceShare(mark.datasetIndex, mark.value),
     }) ?? model.resolvePointText(mark.label, mark.value, mark.datasetIndex, mark.index);
     if (custom) {
       return {

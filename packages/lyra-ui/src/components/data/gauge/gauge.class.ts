@@ -95,7 +95,6 @@ function abbreviateSvgText(value: string, maxCharacters: number): string {
 }
 
 function measureBBox(el: SVGTextElement): DOMRect | null {
-  if (typeof el.getBBox !== 'function') return null;
   try {
     return el.getBBox();
   } catch {
@@ -369,11 +368,11 @@ export class LyraGauge extends LyraElement {
     for (const caption of this.#observedCaptions) {
       if (typeof caption.getBBox !== 'function') continue;
       const isValue = caption.getAttribute('part') === 'value';
-      const source = isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
+      const source = this.#captionText(isValue);
       let available = observedHostWidth;
       if (!round && this.#observedCaptions.length > 1) {
         const other = this.#observedCaptions.find(text => text !== caption)!;
-        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.#displayText;
+        const otherSource = this.#captionText(!isValue);
         const otherBox = measureBBox(other);
         const reserved = otherBox === null
           ? 0
@@ -403,6 +402,11 @@ export class LyraGauge extends LyraElement {
     return true;
   }
 
+  /** The full text of the value caption or of the label caption. */
+  #captionText(isValue: boolean): string {
+    return isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
+  }
+
   #fitCaptions(observedHostWidth?: number): void {
     if (!this.isConnected) return;
     let width: number;
@@ -420,11 +424,11 @@ export class LyraGauge extends LyraElement {
     for (const caption of this.#observedCaptions) {
       if (typeof caption.getBBox !== 'function') continue;
       const isValue = caption.getAttribute('part') === 'value';
-      const source = isValue ? this.#displayText : normalizeLabel(this.label) ?? '';
+      const source = this.#captionText(isValue);
       let available = width;
       if (!round && this.#observedCaptions.length > 1) {
         const other = this.#observedCaptions.find(text => text !== caption)!;
-        const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.#displayText;
+        const otherSource = this.#captionText(!isValue);
         const otherBox = measureBBox(other);
         const reserved = otherBox === null
           ? 0

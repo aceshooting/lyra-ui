@@ -23,8 +23,8 @@ export const loadedLayerEngine = () =>
   loadMapOwnedFeatureRuntime.loaded?.layerEngine ??
   loadMapDrawingRuntime.loaded?.layerEngine;
 
-/** Whether a `dataLayers` value has rows to project; an empty or non-array value needs no runtime. */
-function dataLayersRequested(value: unknown): boolean {
+/** Whether a list value has rows to project; an empty or non-array value needs no runtime. */
+export function listRequested(value: unknown): boolean {
   try {
     return Array.isArray(value) && (readOwnArrayLength(value) ?? 0) > 0;
   } catch {
@@ -155,7 +155,7 @@ export class MapLayerInputs {
     if (this.load || this.loadFailed) return;
     const finish = (): void => {
       if (this.load === load) this.load = undefined;
-      if (dataLayersRequested(host.dataLayers)) host.requestUpdate('dataLayers', EMPTY_CANONICAL_MAP_DATA_LAYERS);
+      if (listRequested(host.dataLayers)) host.requestUpdate('dataLayers', EMPTY_CANONICAL_MAP_DATA_LAYERS);
       if (isSafeNonArrayObject(host.choropleth)) host.requestUpdate('choropleth', null);
       if (host.isConnected) this.session.engine.tryConstructMap();
     };
@@ -175,7 +175,7 @@ export class MapLayerInputs {
   /** Whether a requested `dataLayers` or `choropleth` cannot be shown because its runtime failed to load. */
   runtimeUnavailable(): boolean {
     return this.loadFailed && !loadMapDataLayerRuntime.loaded &&
-      (dataLayersRequested(this.host.dataLayers) || isSafeNonArrayObject(this.host.choropleth));
+      (listRequested(this.host.dataLayers) || isSafeNonArrayObject(this.host.choropleth));
   }
 
   /** Projects both inputs, which starts their runtime when needed; true while it is still loading. */
@@ -207,7 +207,7 @@ export class MapLayerInputs {
     if (Object.is(source, this.dataLayersSource) && base === this.#dataLayersBase && origin === this.#dataLayersOrigin) return this.dataLayers;
     const runtime = loadMapDataLayerRuntime.loaded;
     // Until the projection runtime arrives the map shows no rows; its arrival re-runs this update.
-    if (!runtime && dataLayersRequested(source)) { this.#requestRuntime(); return EMPTY_CANONICAL_MAP_DATA_LAYERS; }
+    if (!runtime && listRequested(source)) { this.#requestRuntime(); return EMPTY_CANONICAL_MAP_DATA_LAYERS; }
     this.dataLayersSource = source;
     this.#dataLayersBase = base; this.#dataLayersOrigin = origin;
     const model = runtime?.projectMapDataLayers(source, base, origin) ?? { ok: true, geojson: EMPTY_CANONICAL_MAP_DATA_LAYERS, external: [] };

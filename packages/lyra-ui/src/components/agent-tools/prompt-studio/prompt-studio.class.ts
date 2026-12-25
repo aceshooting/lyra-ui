@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -147,6 +148,10 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @since 7.0.0
  */
 export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

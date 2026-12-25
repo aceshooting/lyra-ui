@@ -136,6 +136,21 @@ test('ignores mutually exclusive state negations, distinct parts, and unrelated 
   assert.deepEqual(findings, []);
 });
 
+test('accepts a covering rule that removes the fill, except under HighlightText', () => {
+  const findings = (color) => analyzeForcedColorsStylesheet(`
+    import { css } from 'lit';
+    export const styles = css\`
+      [part="mark"]:hover { background: var(--lr-color-brand-quiet); }
+      @media (forced-colors: active) {
+        [part="mark"] { background: transparent; forced-color-adjust: none; ${color} }
+        [part="mark"]:hover { background: transparent; }
+      }
+    \`;
+  `, 'transparent.styles.ts').findings.length;
+  assert.equal(findings('color: CanvasText;'), 0);
+  assert.equal(findings('color: HighlightText;'), 1);
+});
+
 test('honours inline forced-colors-contrast-ok opt-out comments', () => {
   const source = `
     import { css } from 'lit';

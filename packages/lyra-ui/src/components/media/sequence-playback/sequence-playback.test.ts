@@ -139,6 +139,8 @@ it('holds its frame while the document is hidden and resumes when it is visible 
     expect(steps, 'no step while hidden').to.deep.equal([]);
     expect(el.currentIndex).to.equal(0);
     expect(el.playing).to.equal(true);
+    // A change that keeps the page hidden resumes nothing.
+    setVisibility('hidden');
     setVisibility('visible');
     await waitUntil(() => steps.length > 0, 'playback resumes once visible');
     el.pause();

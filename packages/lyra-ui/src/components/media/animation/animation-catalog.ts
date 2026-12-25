@@ -172,6 +172,11 @@ const DIRECTION_VECTORS: Readonly<Record<string, Vector>> = {
   BottomRight: [1, 1],
   TopLeft: [-1, -1],
   TopRight: [1, -1],
+  // The corner turns move the way `Down` and `Up` do.
+  DownLeft: [-1, -1],
+  DownRight: [1, -1],
+  UpLeft: [-1, 1],
+  UpRight: [1, 1],
 };
 
 function vectorFor(suffix: string): Vector {
@@ -331,9 +336,8 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
       return enterExit(true, { transform: 'translateX(-100%) rotate(-120deg)' });
     case 'rollOut':
       return enterExit(false, { transform: 'translateX(100%) rotate(120deg)' });
-    default:
-      return undefined;
   }
+  return undefined;
 }
 
 function buildAnimationCatalog(): LyraAnimationCatalog {

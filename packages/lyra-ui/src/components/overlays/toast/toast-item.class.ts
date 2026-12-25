@@ -23,6 +23,7 @@ import { deepActiveElementIn as deepActiveElement } from '../../../internal/acti
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
+  captureActiveFocusRepair,
   captureComposedFocusRepair,
   focusFirstAvailable,
   isActionableElement,
@@ -65,7 +66,7 @@ const TOAST_VARIANT = variantConverter('neutral');
 
 const CLOSE_LABEL_GRAPHEME_LIMIT = 40;
 
-function isAssertiveVariant(variant: LyraToastVariant): boolean {
+function isAssertiveVariant(variant: LyraToastVariant | undefined): boolean {
   return variant === 'danger' || variant === 'warning';
 }
 
@@ -294,7 +295,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   private cancelHideAnimation?: () => void;
   private hovering = false;
   private focused = false;
-  private pendingFocusRepair?: ComposedFocusRepairSnapshot;
+  private pendingFocusRepair?: ComposedFocusRepairSnapshot | null;
   private focusReturnTarget?: HTMLElement;
   private messageObserver?: MutationObserver;
   private labelReferenceCleanups: Array<() => void> = [];
@@ -390,7 +391,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       const urgencyChanged =
         changed.has('variant') &&
         isAssertiveVariant(this.variant) !==
-          isAssertiveVariant(previousVariant ?? 'neutral');
+          isAssertiveVariant(previousVariant);
       if (urgencyChanged) {
         // Preserve the prior urgency contract when a displayed toast changes
         // severity, but announce only the normalized message rather than the
@@ -719,18 +720,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   }
 
   override disconnectedCallback(): void {
-    const activeElement = deepActiveElement(this.ownerDocument);
-    if (
-      !this.pendingFocusRepair &&
-      !this.hiding &&
-      this.hasAttribute('data-visible') &&
-      activeElement &&
-      typeof (activeElement as HTMLElement).focus === 'function'
-    ) {
-      this.pendingFocusRepair =
-        captureComposedFocusRepair(this, activeElement as HTMLElement) ??
-        undefined;
-    }
+    if (!this.pendingFocusRepair && !this.hiding && this.hasAttribute('data-visible'))
+      this.pendingFocusRepair = captureActiveFocusRepair(this);
     super.disconnectedCallback();
     this.removeEventListener('slotchange', this.onMessageSlotChange);
     this.detachVisibilityListener();
@@ -840,13 +831,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     ) {
       this.focusReturnTarget = previous;
     }
-    const activeElement = deepActiveElement(this.ownerDocument);
-    this.pendingFocusRepair =
-      activeElement &&
-      typeof (activeElement as HTMLElement).focus === 'function'
-        ? captureComposedFocusRepair(this, activeElement as HTMLElement) ??
-          undefined
-        : undefined;
+    this.pendingFocusRepair = captureActiveFocusRepair(this);
     this.focused = true;
     this.pauseTimer();
   };
@@ -863,9 +848,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         if (this.isConnected && this.parentElement === parent)
           this.pendingFocusRepair = undefined;
       };
-      const view = this.ownerDocument.defaultView;
-      if (view) view.queueMicrotask(clearIfStillOwned);
-      else queueMicrotask(clearIfStillOwned);
+      (this.ownerDocument.defaultView ?? globalThis).queueMicrotask(clearIfStillOwned);
     } else if (next?.nodeType === 1) this.pendingFocusRepair = undefined;
     this.focused = false;
     if (!this.hovering && !this.hiding) this.resumeTimer();

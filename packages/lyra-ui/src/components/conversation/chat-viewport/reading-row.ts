@@ -15,7 +15,7 @@ const MAX_WRAPPERS = 8;
 /** A box with more element children than this is a wrapper whatever text it also holds. */
 const MAX_TEXT_CHECK = 32;
 
-const childrenOf = (row: Element): HTMLElement[] => Array.from(row.children) as HTMLElement[];
+const childrenOf = (row: ParentNode): HTMLElement[] => Array.from(row.children) as HTMLElement[];
 const styleOf = (row: Element): CSSStyleDeclaration | undefined => row.ownerDocument.defaultView?.getComputedStyle(row);
 
 /** Replaces wrappers without a box of their own (a slot, `display: contents`) by what they hold. */
@@ -46,11 +46,15 @@ function firstRowBelow(rows: readonly HTMLElement[], edge: number, from: number)
   return low;
 }
 
+/** Where the rows inside `row` are: its open shadow root when it is given no content of its own. */
+const contentOf = (row: HTMLElement): HTMLElement | ShadowRoot =>
+  row.shadowRoot && row.childElementCount === 0 && !row.textContent?.trim() ? row.shadowRoot : row;
+
 /** Whether the row only groups others: it neither scrolls by itself nor has text of its own. */
-function isWrapper(row: HTMLElement): boolean {
-  if (row.childElementCount === 0 || /auto|scroll/.test(styleOf(row)?.overflowY ?? '')) return false;
-  return row.childElementCount > MAX_TEXT_CHECK ||
-    !Array.from(row.childNodes).some(node => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== '');
+function isWrapper(row: HTMLElement, content: HTMLElement | ShadowRoot = row): boolean {
+  if (content.childElementCount === 0 || /auto|scroll/.test(styleOf(row)?.overflowY ?? '')) return false;
+  return content.childElementCount > MAX_TEXT_CHECK ||
+    !Array.from(content.childNodes).some(node => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== '');
 }
 
 /** A row that never is what the reader reads: a button, also alone in a box, or one the scrolling
@@ -90,8 +94,9 @@ export function findReadingRow(rows: readonly HTMLElement[], view: DOMRect, dept
   if (!content) return list[first] && { element: list[first], above: [], isMessage: false };
   const { element } = content;
   const alone = list.length === content.above.length + 1;
-  if (depth < MAX_DEPTH && (alone || element.getBoundingClientRect().height > view.height) && isWrapper(element)) {
-    const inner = findReadingRow(childrenOf(element), view, depth + 1);
+  const inside = contentOf(element);
+  if (depth < MAX_DEPTH && (alone || element.getBoundingClientRect().height > view.height) && isWrapper(element, inside)) {
+    const inner = findReadingRow(childrenOf(inside), view, depth + 1);
     if (inner && inner.element.getBoundingClientRect().top < view.bottom) {
       return { ...inner, above: [...content.above, ...inner.above] };
     }

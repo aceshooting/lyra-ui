@@ -75,7 +75,7 @@ import {
   normalizeChartChromeLegendPosition,
   type LyraChartChromeLegendPosition,
 } from './chart-chrome.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { chartKeyboardStep } from './chart-spatial-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -663,9 +663,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return series?.color ? this.canvasTokens.resolve(series.color, fallback) : fallback;
   }
 
+  #ownStyle(): CSSStyleDeclaration {
+    return this.ownerWindow?.getComputedStyle(this) ?? this.style;
+  }
+
   #readSeriesColorOverrides(
     kind: 'fill' | 'border',
-    computed: CSSStyleDeclaration = this.ownerWindow?.getComputedStyle(this) ?? this.style,
+    computed: CSSStyleDeclaration = this.#ownStyle(),
   ): readonly string[] {
     const overrides: string[] = [];
     for (let slot = 1; slot <= 8; slot++) {
@@ -725,7 +729,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.forcedColorSurface = undefined;
     const theme = this.themeColors();
     const palette = this.canvasTokens.palette();
-    const computed = this.ownerWindow?.getComputedStyle(this) ?? this.style;
+    const computed = this.#ownStyle();
     const fillOverrides = this.#readSeriesColorOverrides('fill', computed);
     const borderOverrides = this.#readSeriesColorOverrides('border', computed);
     const forced = Boolean(this.ownerWindow && forcedColorsActive(this.ownerWindow));

@@ -91,7 +91,7 @@ export interface LyraChartFormatterContext {
   readonly axis?: LyraChartFormatterAxis;
   /**
    * Fraction in [0, 1] of the represented total. DOM legends use their represented entries.
-   * For pie, doughnut and polar-area tooltip and table cells, the denominator is the sum of
+   * For the tooltip, table and spoken text of a pie, doughnut or polar-area slice, the denominator is the sum of
    * absolute sampled slice values in the same dataset, including hidden slices. A zero total
    * gives zero. Null and non-finite slices do not contribute.
    */

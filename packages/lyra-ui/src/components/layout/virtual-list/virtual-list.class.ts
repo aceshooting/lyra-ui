@@ -475,7 +475,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #lastRenderedAnchor: number | null = null;
   #lastRenderedStickyKey = '';
 
-  @state() protected viewportHeight = 0;
+  /** Not reactive: a new height renders only when it changes the rendered window. */
+  protected viewportHeight = 0;
   protected renderUnmeasuredWindow = true;
 
   private compositionVersion = 0;
@@ -672,15 +673,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (!metrics) return;
     const previousScrollTop = this.#containerScrollTop;
     const previousStickyLine = this.#stickyLine;
-    if (this.viewportHeight !== metrics.viewportHeight) {
-      this.viewportHeight = metrics.viewportHeight;
-    }
+    const resized = this.viewportHeight !== metrics.viewportHeight;
+    this.viewportHeight = metrics.viewportHeight;
     if (this.#containerScrollTop !== metrics.scrollTop) {
       this.#containerScrollTop = metrics.scrollTop;
     }
     this.#resolveStickyOffset();
     this.#noteRawScrollTop(metrics.rawScrollTop);
-    if (previousScrollTop !== this.#containerScrollTop || previousStickyLine !== this.#stickyLine) {
+    if (resized || previousScrollTop !== this.#containerScrollTop || previousStickyLine !== this.#stickyLine) {
       this.#handleScrollPositionChange(false);
     }
   }
@@ -1220,7 +1220,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         if (widthChanged || this.viewportHeight !== height) {
           this.#measurements.beginResizeDelivery();
           if (widthChanged) this.#pendingViewportWidth = baseEntry.contentRect.width;
-          if (this.viewportHeight !== height) this.viewportHeight = height;
+          if (this.viewportHeight !== height) {
+            this.viewportHeight = height;
+            this.#handleScrollPositionChange(false);
+          }
         }
       });
       this.#containerResizeObserver = observer;
@@ -1314,14 +1317,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#scrollFrame.schedule(() => {
       const previousScrollTop = this.#containerScrollTop;
       const previousStickyLine = this.#stickyLine;
+      const previousViewportHeight = this.viewportHeight;
       let scrollTop: number;
       if (this.#externalMetricsPending) {
         this.#externalMetricsPending = false;
         const current = this.scrollGeometry.readScrollMetrics();
         if (!current) return;
-        if (this.viewportHeight !== current.viewportHeight) {
-          this.viewportHeight = current.viewportHeight;
-        }
+        this.viewportHeight = current.viewportHeight;
         scrollTop = current.scrollTop;
         this.#noteRawScrollTop(current.rawScrollTop);
       } else {
@@ -1337,7 +1339,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#containerScrollTop = scrollTop;
       const moved = previousScrollTop !== scrollTop;
       if (moved) this.#releaseHoldAfterForeignMove(previousScrollTop, scrollTop);
-      if (moved || previousStickyLine !== this.#stickyLine) {
+      if (
+        moved ||
+        previousStickyLine !== this.#stickyLine ||
+        previousViewportHeight !== this.viewportHeight
+      ) {
         this.#handleScrollPositionChange(moved);
       }
     });

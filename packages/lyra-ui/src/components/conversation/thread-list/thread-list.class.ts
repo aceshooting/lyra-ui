@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPageSource } from '../../../data-sources.js';
 import type { SourcePageState } from '../../../internal/source-page-controller.js';
@@ -388,6 +389,10 @@ export interface LyraThreadListEventMap {
  * @since 4.0.0
  */
 export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

@@ -95,9 +95,8 @@ class FlatDisplayIndexLookup {
   constructor(readonly byKey: KeyLookupMap<number>) {}
 
   private decode(itemKey: string): DataGridKey | undefined {
-    if (itemKey.startsWith('row:string:')) return itemKey.slice(11);
-    if (itemKey.startsWith('row:number:')) return Number(itemKey.slice(11));
-    return undefined;
+    const key = itemKey.slice(11);
+    return itemKey.startsWith('row:number:') ? Number(key) : itemKey.startsWith('row:string:') ? key : undefined;
   }
 
   get(itemKey: string): number | undefined {

@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -174,6 +175,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @cssprop [--lr-table-cell-overflow=visible] - `overflow` of body cells (defaults to `hidden` on `truncate: true` columns).
  * @cssprop [--lr-table-cell-text-overflow=clip] - `text-overflow` of body cells (defaults to `ellipsis` on `truncate: true` columns).
  * @cssprop [--lr-table-cell-white-space=inherit] - `white-space` of body cells (per-column `truncate` and `wrap` take precedence).
+ * @cssprop [--lr-table-numeric-font-family=inherit] - Font family of end-aligned body, footer, group-footer, and row-total cells, for example `var(--lr-font-mono)`.
  * @cssprop [--lr-table-numeric-variant=tabular-nums] - `font-variant-numeric` applied to end-aligned body, footer, group-footer, and row-total cells.
  * @cssprop [--lr-table-header-text-transform=inherit] - Header label casing.
  * @cssprop [--lr-table-header-letter-spacing=inherit] - Header label tracking.
@@ -266,6 +268,10 @@ const DEFAULT_PAGE_SIZE = 100;
 export class LyraTable<T = unknown, K extends string | number = string | number> extends LyraElement<
   LyraTableEventMap<T, K>
 > {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

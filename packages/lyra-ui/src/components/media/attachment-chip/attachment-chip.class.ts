@@ -392,7 +392,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     if (file === undefined || file === null) return undefined;
     const cached = this.fileFactsCache;
     if (cached && cached.source === file) return cached;
-    const facts = readFileFacts(file, this.ownerDocument?.defaultView ?? undefined);
+    const facts = readFileFacts(file, this.ownerDocument?.defaultView);
     this.fileFactsCache = facts;
     return facts;
   }

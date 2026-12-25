@@ -124,20 +124,9 @@ export function drawChartBands(chart: BandChart, opacity: () => number): void {
         run = [];
       }
       const low = lower[row];
-      if (
-        !point ||
-        point.skip ||
-        !finite(low) ||
-        (logarithmic && !(low > 0)) ||
-        !finite(point.x) ||
-        !finite(point.y)
-      ) {
-        if (run.length) runs.push(run);
-        run = [];
-        return;
-      }
-      const base = scale.getPixelForValue(low);
-      if (!finite(base)) {
+      const plotted = point && !point.skip && finite(low) && !(logarithmic && low <= 0) && finite(point.x) && finite(point.y);
+      const base = plotted ? scale.getPixelForValue(low) : undefined;
+      if (!plotted || !finite(base)) {
         if (run.length) runs.push(run);
         run = [];
         return;

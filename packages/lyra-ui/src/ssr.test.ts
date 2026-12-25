@@ -97,8 +97,8 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const values = Object.values(LYRA_SSR_STATIC_SAFETY);
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
-    expect(staticSafeCount).to.equal(271);
-    expect(hydrationRequiredCount).to.equal(73);
+    expect(staticSafeCount).to.equal(273);
+    expect(hydrationRequiredCount).to.equal(74);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
   });
 
@@ -230,8 +230,8 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
   });
 
   it('returns undefined for a client-render tag, which carries no separate classification', () => {
-    expect(LYRA_SSR_CLIENT_RENDER_TAGS).to.include('lr-radio');
-    expect(getLyraSsrStaticSafety('lr-radio')).to.equal(undefined);
+    expect(LYRA_SSR_CLIENT_RENDER_TAGS).to.include('lr-tree');
+    expect(getLyraSsrStaticSafety('lr-tree')).to.equal(undefined);
   });
 
   it('classifies the combined date and time field with its client-rendered date editor', () => {
@@ -368,7 +368,7 @@ describe('diagnoseLyraHydration', () => {
   // Client-render tag (present in LYRA_SSR_CLIENT_RENDER_REASONS), shadow root attached, resolved
   // updateComplete -> exercises the same neutral 'ready' status; `mode` distinguishes the tier.
   customElements.define(
-    'lr-radio',
+    'lr-tree',
     class extends HTMLElement {
       readonly updateComplete = Promise.resolve();
 
@@ -455,13 +455,13 @@ describe('diagnoseLyraHydration', () => {
   });
 
   it('reports ready for a registered client-render tag and keeps its mode separate', async () => {
-    expect(LYRA_SSR_CLIENT_RENDER_TAGS).to.include('lr-radio');
+    expect(LYRA_SSR_CLIENT_RENDER_TAGS).to.include('lr-tree');
     const { container, cleanup } = withContainer();
     try {
-      container.append(document.createElement('lr-radio'));
+      container.append(document.createElement('lr-tree'));
       const diagnostics = await diagnoseLyraHydration(container);
       expect(diagnostics.length).to.equal(1);
-      expect(diagnostics[0]?.tag).to.equal('lr-radio');
+      expect(diagnostics[0]?.tag).to.equal('lr-tree');
       expect(diagnostics[0]?.mode).to.equal('client-render');
       expect(diagnostics[0]?.status).to.equal('ready');
     } finally {
@@ -533,14 +533,14 @@ describe('diagnoseLyraHydration', () => {
       const shell = document.createElement('div');
       const shellRoot = shell.attachShadow({ mode: 'open' });
       const badge = document.createElement('lr-badge');
-      const radio = document.createElement('lr-radio');
+      const radio = document.createElement('lr-tree');
       badge.shadowRoot!.append(radio);
       shellRoot.append(badge);
       container.append(shell);
 
       const diagnostics = await diagnoseLyraHydration(container);
 
-      expect(diagnostics.map(({ tag }) => tag)).to.deep.equal(['lr-badge', 'lr-radio']);
+      expect(diagnostics.map(({ tag }) => tag)).to.deep.equal(['lr-badge', 'lr-tree']);
       expect(new Set(diagnostics.map(({ element }) => element)).size).to.equal(diagnostics.length);
     } finally {
       cleanup();
@@ -608,54 +608,54 @@ describe('LyraSsrFallbackRenderer', () => {
   });
 
   it('has no-op connectedCallback, attributeChangedCallback, and setProperty hooks', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     expect(renderer.connectedCallback()).to.equal(undefined);
     expect(renderer.attributeChangedCallback('checked', null, 'true')).to.equal(undefined);
     expect(renderer.setProperty('checked', true)).to.equal(undefined);
   });
 
   it('opens a shadow root and renders nothing for either shadow or light DOM', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     expect(renderer.shadowRootOptions).to.deep.equal({ mode: 'open' });
     expect(renderer.renderShadow({})).to.equal(undefined);
     expect(renderer.renderLight({})).to.equal(undefined);
   });
 
   it('stores attribute names lowercased and renders a bare name for an empty-string value', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     renderer.setAttribute('CHECKED', '');
     expect(renderer.renderAttributes()).to.deep.equal([' checked']);
   });
 
   it('escapes &, ", <, and > when rendering a non-empty attribute value', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     renderer.setAttribute('data-label', `a&b"c<d>e`);
     expect(renderer.renderAttributes()).to.deep.equal([' data-label="a&amp;b&quot;c&lt;d&gt;e"']);
   });
 
   it('escapes a single quote so the value is safe in either attribute quoting', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     renderer.setAttribute('data-label', `it's`);
     expect(renderer.renderAttributes()).to.deep.equal([' data-label="it&#39;s"']);
   });
 
   it('renders every set attribute, in insertion order', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     renderer.setAttribute('Value', 'a');
     renderer.setAttribute('Disabled', '');
     expect(renderer.renderAttributes()).to.deep.equal([' value="a"', ' disabled']);
   });
 
   it('exposes an inert per-instance element placeholder for event-target stack balancing', () => {
-    const first = new LyraSsrFallbackRenderer('lr-radio');
-    const second = new LyraSsrFallbackRenderer('lr-radio');
+    const first = new LyraSsrFallbackRenderer('lr-tree');
+    const second = new LyraSsrFallbackRenderer('lr-tree');
     expect(typeof first.element.getRootNode).to.equal('function');
     expect(first.element.getRootNode() === undefined).to.equal(true);
     expect(first.element === second.element).to.equal(false);
   });
 
   it('delegates the server event path through its placeholder when no DOM shim is installed', () => {
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     const placeholder = renderer.element as unknown as {
       __eventTargetParent?: unknown;
       __captureEventListeners: Map<string, unknown>;
@@ -673,7 +673,7 @@ describe('LyraSsrFallbackRenderer', () => {
 
   it('pops itself from customElementHostStack in renderShadow without disturbing unrelated hosts', () => {
     const outer = { tagName: 'lr-outer' };
-    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const renderer = new LyraSsrFallbackRenderer('lr-tree');
     const hostStack: unknown[] = [outer, renderer];
 
     expect(renderer.renderShadow({ customElementHostStack: hostStack })).to.equal(undefined);
@@ -780,7 +780,7 @@ describe('lyraSsrElementRenderers', () => {
 });
 
 it('answers the event protocol from its placeholder without a DOM shim', () => {
-  const placeholder = new LyraSsrFallbackRenderer('lr-radio').element as unknown as {
+  const placeholder = new LyraSsrFallbackRenderer('lr-tree').element as unknown as {
     __host?: { __shadowRoot?: unknown };
     dispatchEvent(event: Event): boolean;
     getRootNode(): unknown;

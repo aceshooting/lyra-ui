@@ -340,8 +340,7 @@ function sourceRange(h: HeatmapSourceHost, tile: LyraHeatmapTile): void {
 async function sourceActivate(h: HeatmapSourceHost, row: number, col: number, origin: HeatmapSelectionSource = 'keyboard'): Promise<void> {
   const controller = h.matrixController!;
   const source = h.matrixSource, epoch = controller.requests.epoch;
-  if (!source) return;
-  const cell = await controller.exact(row, col);
+  const cell = source && await controller.exact(row, col);
   if (!cell || !sourceCurrent(h, source, epoch)) return;
   const cellInteractive = h.cellInteractive;
   if (!sourceCurrent(h, source, epoch)) return;

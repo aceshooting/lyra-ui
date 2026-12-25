@@ -77,3 +77,26 @@ describe('data-grid shared column tracks', () => {
     }
   }
 });
+
+it('aligns one cell with cellAlign and keeps the column alignment without a usable answer', async () => {
+  const mount = async (cellAlign?: DataGridColumn<Row>['cellAlign']) => {
+    const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid label="Mixed" .rowKey=${'id'} .data=${rows}
+      .columns=${[{ field: 'value', label: 'N', align: 'center', valueSetter: (row: Row, value: unknown) => ({ ...row, value }) as Row, ...(cellAlign ? { cellAlign } : {}) }]}></lr-data-grid>`);
+    const shown = () => [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[role="columnheader"], [role="gridcell"]')].map((cell) => cell.dataset['align']);
+    return { grid, shown };
+  };
+  expect((await mount()).shown()).to.deep.equal(['center', 'center', 'center', 'center']);
+  const { grid, shown } = await mount((row) => {
+    if (row.value === 2) throw new Error('unreadable');
+    return row.value > 2 ? 'end' : undefined;
+  });
+  expect(shown()).to.deep.equal(['center', 'center', 'center', 'end']);
+  grid.updateCells([{ rowKey: 'a', columnId: 'value', value: 9 }]);
+  await grid.updateComplete;
+  expect(shown()).to.deep.equal(['center', 'end', 'center', 'end']);
+  grid.dir = 'rtl';
+  grid.columns = grid.columns.map((column) => ({ ...column, align: 'start' }));
+  await grid.updateComplete;
+  expect([...grid.shadowRoot!.querySelectorAll('[role="gridcell"]')].map((cell) => getComputedStyle(cell).textAlign), 'a side, whatever direction the text has')
+    .to.deep.equal(['left', 'right', 'left']);
+});

@@ -9,7 +9,7 @@ import { callerFormatted } from '../../../internal/caller-format.js';
 import { formatCsvNumber, localeDecimalMark, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { activeTint, focusRingOffsetInsetOffset } from '../../../internal/interactive-control.styles.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import { finiteInteger } from '../../../internal/numbers.js';

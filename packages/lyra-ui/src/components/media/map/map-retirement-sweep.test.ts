@@ -1,8 +1,11 @@
 import { aTimeout, expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import type { FeatureCollection } from 'geojson';
+import { sceneMarker, scenePath } from '../../../../test/map-scene-admission-fixtures.js';
 import { ControlMapEngine, FakeMapControl } from '../../../../test/map-control-engine.js';
 import '../../lr-map.js';
+import '../../lr-map-anchor.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
+import { MapDrawing } from './map-drawing.js';
 
 // A native engine can call back into the application from any of its methods, and the application may
 // remove the map there. These tests remove it at every distinct call the component makes and require
@@ -91,9 +94,18 @@ class RetiringMarker {
 
 class RetiringPopup {
   setText(): this { return this; }
+  setHTML(): this { return this; }
   isOpen(): boolean { return false; }
   on(): this { return this; }
   getElement(): undefined { return undefined; }
+}
+
+const icon = (id: string, size = 4) => ({ id, width: size, height: size, pixelRatio: 1, source: { kind: 'svg' as const,
+  markup: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}"/></svg>` } });
+function triangle() {
+  const state = new MapDrawing('polygon');
+  for (const point of [[0, 0], [5, 0], [0, 5]]) state.add(point);
+  return state.complete().state;
 }
 
 const observerDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
@@ -143,7 +155,8 @@ type Run = () => Promise<unknown>;
 async function callSites(run: Run): Promise<string[]> {
   const sites = new Set<string>();
   observe = name => { sites.add(site(name)); };
-  try { await run(); } finally { observe = undefined; }
+  // A change may load a module first, so its calls can come after the map reported itself idle.
+  try { await run(); await waitUntil(() => sites.size > 2); } finally { observe = undefined; }
   return [...sites];
 }
 
@@ -170,6 +183,7 @@ async function removeAt(at: string, target: () => LyraMap, run: Run): Promise<Re
   };
   try {
     await run();
+    await waitUntil(() => removed).catch(() => undefined);
     await aTimeout(0);
   } finally { observe = undefined; }
   return { at, contentAfter, released: !removed || target().map === undefined && (peer === undefined || peer.removed) };
@@ -250,11 +264,78 @@ describe('lr-map removal during native engine calls', () => {
         peer.fire('mouseout');
       },
     },
+    'draws, undoes and completes a line': {
+      before: element => { loaded(element); element.drawMode = 'line'; element.drawingSticky = true; },
+      change: element => {
+        const peer = native(element);
+        for (const lng of [1, 2, 3]) peer.fire('click', { point: { x: 1, y: 2 }, lngLat: { lng, lat: 1 } });
+        peer.fire('mousemove', { point: { x: 5, y: 5 }, lngLat: { lng: 4, lat: 2 } });
+        element.undoDrawing();
+        element.completeDrawing();
+        element.cancelDrawing();
+      },
+    },
+    'edits a completed shape and swaps the style': {
+      before: element => {
+        loaded(element);
+        element.addEventListener('lr-map-load', () => { element.editDrawing(triangle()); }, { once: true });
+      },
+      change: element => {
+        element.editDrawing(triangle());
+        native(element).jumpTo({ center: [2, 2], zoom: 4 });
+        element.mapStyle = { ...STYLE, name: 'Next' };
+        element.cancelDrawing();
+      },
+    },
+    'moves the camera with open anchors and markers': {
+      before: element => {
+        loaded(element);
+        const anchor = document.createElement('lr-map-anchor') as HTMLElement & { lngLat: unknown; open: boolean };
+        anchor.lngLat = [1, 1]; anchor.open = true; anchor.innerHTML = '<button>Open</button>';
+        element.append(anchor);
+      },
+      change: element => {
+        element.jumpTo({ center: [3, 3], zoom: 5 });
+        element.flyTo({ center: [4, 4], zoom: 6 });
+        element.fitToData();
+        native(element).jumpTo({ center: [5, 5], zoom: 3 }, { originalEvent: new Event('wheel') });
+        element.markers = [{ id: 'm', lngLat: [1, 0], label: 'Moved' }, { id: 'n', lngLat: [2, 0], label: 'New', unsafeHtml: '<b>Details</b>' }];
+        element.selectedMarkerId = 'n';
+      },
+    },
+    'replaces a scene of lines and markers': {
+      before: element => { loaded(element); element.scene = { objects: [scenePath('route'), sceneMarker('stop')] }; },
+      change: element => { element.scene = { objects: [{ ...scenePath('route'), color: 'rgb(1, 2, 3)' }, sceneMarker('stop', 4), sceneMarker('next', 5)] }; },
+    },
+    'replaces images, an image provider and the style that asks for them': {
+      before: element => {
+        loaded(element);
+        element.images = [icon('pin')];
+        element.imageProvider = id => icon(id);
+        element.overlays = { sources: [{ id: 'shapes', source: { type: 'geojson', data: POINTS } }],
+          layers: [{ layer: { id: 'shapes', type: 'symbol', source: 'shapes', layout: { 'icon-image': 'pin' } } }] };
+      },
+      change: element => {
+        native(element).fire('styleimagemissing', { id: 'lazy' });
+        element.images = [icon('pin', 8), icon('second')];
+        element.overlays = { sources: [{ id: 'other', source: { type: 'geojson', data: AREA } }],
+          layers: [{ layer: { id: 'other', type: 'line', source: 'other' } }] };
+      },
+    },
+    'changes projection, terrain, basemap states and interactive layers': {
+      before: element => { loaded(element); element.coordinateMenu = true; },
+      change: element => {
+        element.projection = 'globe';
+        element.setFeatureState({ origin: 'overlay', source: 'shapes', id: 'r' }, { hover: true });
+        element.interactiveBasemapLayers = [{ layerId: 'places' }];
+        element.choropleth = { sourceId: 'regions', geojson: AREA, field: 'pop', stops: [[0, '#000000'], [9, '#ffffff']] };
+        element.controls = { attribution: true, navigation: true, layers: { toggles: [{ id: 'shapes', label: 'Shapes', layerIds: ['shapes'] }] } } as never;
+      },
+    },
   };
   const sweep = async (remount: boolean, target: () => LyraMap, start: () => Promise<unknown>, run: Run): Promise<void> => {
     if (!remount) await start();
     const sites = await callSites(run);
-    expect(sites.length).to.be.greaterThan(2);
     fixtureCleanup();
     const failures: Retirement[] = [];
     for (const at of sites) {

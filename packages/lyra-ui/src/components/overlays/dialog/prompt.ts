@@ -1,4 +1,5 @@
 import type { DialogCloseReason } from './dialog.class.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
@@ -53,21 +54,14 @@ const ACTION_ATTRIBUTE = `data-${tag('prompt-action')}`;
 const FIELD_ATTRIBUTE = `data-${tag('prompt-field')}`;
 const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin-block: 0 var(--lr-space-m); margin-inline: 0; color: var(--lr-color-text-quiet); }`;
 
-let inputRegistered: Promise<void> | undefined;
-
 /** Loads and registers everything a prompt renders; see `registerTransientElements()`. */
-function registerPromptElements(): Promise<void> {
-  inputRegistered ??= Promise.all([
+const registerPromptElements = /* @__PURE__ */ mapFeatureLoader(async (): Promise<void> => {
+  const [{ LyraInput }] = await Promise.all([
     import('../../forms/input/input.class.js'),
     registerTransientElements(),
-  ]).then(([{ LyraInput }]) => {
-    defineElement('input', LyraInput);
-  }).catch((error: unknown) => {
-    inputRegistered = undefined;
-    throw error;
-  });
-  return inputRegistered;
-}
+  ]);
+  defineElement('input', LyraInput);
+});
 
 /**
  * Ask for one line of text in a modal, resolving the submitted string, or `null` when the prompt

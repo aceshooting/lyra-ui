@@ -950,14 +950,13 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
       const iterator = values.call(value);
       const files: File[] = [];
       let entries = 0;
-      while (entries <= MAX_DROPPED_FOLDER_ENTRIES) {
+      for (;;) {
         const next = iterator.next();
         if (next.done) return files;
         if (entries === MAX_DROPPED_FOLDER_ENTRIES) return undefined;
         entries += 1;
         if (isFileValue(next.value, this.ownerDocument.defaultView)) files.push(next.value);
       }
-      return undefined;
     } catch {
       return undefined;
     }

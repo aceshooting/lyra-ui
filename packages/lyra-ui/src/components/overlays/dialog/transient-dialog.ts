@@ -1,4 +1,5 @@
 import type { LyraDialog } from './dialog.class.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraString } from '../../../internal/localization-runtime.js';
@@ -23,25 +24,18 @@ export interface TransientDialogOptions {
   className?: string | undefined;
 }
 
-let elementsRegistered: Promise<void> | undefined;
-
 /** Imports and registers `<lr-dialog>` and `<lr-button>` once, on the first call, so importing a
  *  helper (or the package root, which re-exports both) never pulls the element classes into an
  *  eagerly loaded bundle. Concurrent calls share the pending import; a failed one is retried by the
  *  next call. */
-export function registerTransientElements(): Promise<void> {
-  elementsRegistered ??= Promise.all([
+export const registerTransientElements: () => Promise<void> = /* @__PURE__ */ mapFeatureLoader(async () => {
+  const [dialog, button] = await Promise.all([
     import('./dialog.class.js'),
     import('../../forms/button/button.class.js'),
-  ]).then(([dialog, button]) => {
-    defineElement('dialog', dialog.LyraDialog);
-    defineElement('button', button.LyraButton);
-  }).catch((error: unknown) => {
-    elementsRegistered = undefined;
-    throw error;
-  });
-  return elementsRegistered;
-}
+  ]);
+  defineElement('dialog', dialog.LyraDialog);
+  defineElement('button', button.LyraButton);
+});
 
 /** Builds a closed dialog for `ownerDocument` that removes itself after its exit animation. Call
  *  {@link registerTransientElements} first. `elements` names every tag the helper renders. */

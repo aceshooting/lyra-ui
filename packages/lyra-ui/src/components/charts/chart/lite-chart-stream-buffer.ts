@@ -4,22 +4,31 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { finiteCount } from '../../../internal/numbers.js';
-import {
-  chartSeriesValueLimit,
-  isNumericTypedArray,
-  type LyraNumericTypedArray,
-} from './chart-series-bounds.js';
-import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit, scanSeriesExtrema, type SeriesExtrema } from './chart-table-sampling.js';
-import type { LiteChartHost, LyraLiteChartScale, LyraLiteChartSeries, LyraLiteChartType } from './lite-chart-host.js';
+import { isNumericTypedArray, type LyraNumericTypedArray } from './chart-series-bounds.js';
+import { scanSeriesExtrema, type SeriesExtrema } from './chart-table-sampling.js';
+import { STREAM_BLOCK_SIZE as BLOCK_SIZE } from './lite-chart-eligibility.js';
+import type { LyraLiteChartSeries } from './lite-chart-host.js';
 import { niceDomain } from './lite-chart-scale.js';
 
 type StorageKind = 'f64' | 'f32' | 'array';
 
-const BLOCK_SHIFT = 8;
-const BLOCK_SIZE = 1 << BLOCK_SHIFT;
+const BLOCK_SHIFT = Math.log2(BLOCK_SIZE);
 const EMPTY_DATA = Object.freeze([]);
 const MAX_KNOWN_EXTREMA = 4_096;
+
+interface StreamCanvasGeometry {
+  readonly kind: 'line' | 'bar' | 'scatter';
+  readonly lo: number;
+  readonly hi: number;
+  readonly endIndex: number;
+  readonly plotW: number;
+  readonly slot: number;
+}
+
+interface StreamCanvasUpdate<T> {
+  readonly geometry: T;
+  readonly domainChanged: boolean;
+}
 
 interface SeriesBlockIndex {
   readonly blockMin: Float64Array;
@@ -28,32 +37,6 @@ interface SeriesBlockIndex {
   globalMin: number;
   globalMax: number;
   globalFinite: number;
-}
-
-/**
- * Returns the bounded ring-buffer capacity when `<lr-lite-chart>.appendData()` can stream through
- * a zero-copy columnar ring buffer, or `0` when the chart must use the standard append path.
- */
-export function canUseLiteChartStreamBuffer(
-  host: Pick<LiteChartHost, 'datasets' | 'zoomable' | 'withOverview'>,
-  model: { readonly polar: boolean; readonly type: LyraLiteChartType; readonly preparedActive: boolean },
-  maxPoints: number,
-  domainLength: number,
-): number {
-  if (model.preparedActive) return 0;
-  if (model.polar || model.type === 'scatter') return 0;
-  const datasets = host.datasets;
-  if (datasets.length === 0) return 0;
-  for (let i = 0; i < datasets.length; i += 1) {
-    const series = datasets[i]!;
-    if (Array.isArray(series.colors) || Array.isArray(series.points)) return 0;
-  }
-  const long = host.zoomable || host.withOverview;
-  const bound = chartSeriesValueLimit(datasets.length, 1, long);
-  const requested = Math.max(0, finiteCount(maxPoints, 0));
-  if (requested > 0) return Math.min(requested, bound);
-  // Keep small unbounded charts lightweight; switch to the ring buffer once streams grow large.
-  return domainLength >= BLOCK_SIZE ? bound : 0;
 }
 
 /** Joins the extrema of two adjacent ranges. */
@@ -358,6 +341,11 @@ export class LiteChartStreamBuffer {
     return { dropped: evicting ? 1 : 0, count: this.#count };
   }
 
+  /** {@link resolveStreamCanvasGeometry} for this buffer, so the chart needs no import of this module. */
+  canvasGeometry<T extends StreamCanvasGeometry>(geom: T, visibleSeriesIndexes: readonly number[], withoutZeroBaseline: boolean): StreamCanvasUpdate<T> {
+    return resolveStreamCanvasGeometry(geom, this, visibleSeriesIndexes, withoutZeroBaseline);
+  }
+
   /** Creates a resized ring buffer retaining the newest entries up to `nextCapacity`. */
   resize(nextCapacity: number): LiteChartStreamBuffer {
     const target = Math.max(1, Math.floor(nextCapacity));
@@ -418,95 +406,13 @@ export class LiteChartStreamBuffer {
   }
 }
 
-/** Whether `<lr-lite-chart>` should use the Canvas 2D mark layer for the current inputs and renderer mode. */
-export function isLiteChartCanvasEligible(
-  host: LiteChartHost & { readonly loading: boolean },
-  model: {
-    readonly polar: boolean;
-    readonly type: LyraLiteChartType;
-    readonly preparedActive: boolean;
-    readonly categoryInteraction: boolean;
-    zoomWindow(): { readonly start: number; readonly end: number } | null;
-    recordCount(): number;
-    seriesVisibility(): { readonly indexes: readonly number[] };
-  },
-  preparedInvalid: boolean,
-  hasTypedArrayData: boolean,
-): boolean {
-  if (host.renderer === 'svg') return false;
-  if (host.loading || preparedInvalid) return false;
-  if (model.polar || host.layout === 'scroll' || model.preparedActive) return false;
-  if (model.type === 'bar' && (host.barX !== undefined || model.categoryInteraction)) return false;
-  if (host.renderer === 'canvas') return true;
-  const threshold = finiteCount(host.canvasThreshold, 1_000);
-  const zoom = model.zoomWindow();
-  const windowLen = zoom ? zoom.end - zoom.start + 1 : model.recordCount();
-  const visibleSeries = model.seriesVisibility().indexes.length;
-  const totalPoints = windowLen * visibleSeries;
-  if (totalPoints <= threshold) return false;
-  return (
-    hasTypedArrayData ||
-    threshold !== 1_000 ||
-    normalizeChartRecordLimit(host.maxRecords, MAX_LITE_CHART_RECORDS) > threshold ||
-    model.type === 'scatter' ||
-    (model.type === 'line' && (totalPoints > 10_000 || (!host.zoomable && !host.withOverview && totalPoints > 2_000)))
-  );
-}
-
-/** Whether a streamed `appendData()` tick can repaint Canvas 2D directly with zero Lit re-render. */
-export function canDirectStreamLiteCanvas(
-  host: LiteChartHost & { readonly isConnected: boolean; readonly loading: boolean; readonly withLegend: boolean },
-  model: {
-    readonly preparedActive: boolean;
-    effectiveYScale(): LyraLiteChartScale;
-    zoomWindow(): { readonly start: number; readonly end: number } | null;
-  },
-  geom: { readonly kind: 'line' | 'bar' | 'scatter' } | undefined,
-  canvasEl: HTMLCanvasElement | undefined,
-  preparedInvalid: boolean,
-  dataTableVisible: boolean,
-): boolean {
-  return (
-    host.isConnected &&
-    geom !== undefined &&
-    canvasEl !== undefined &&
-    (geom.kind === 'line' || geom.kind === 'bar') &&
-    !host.loading &&
-    !preparedInvalid &&
-    !model.preparedActive &&
-    !dataTableVisible &&
-    !host.withOverview &&
-    model.zoomWindow() === null &&
-    (!host.withLegend ||
-      host.legendDisplay === 'label' ||
-      (host.legendDisplay === 'auto' && !host.formatter && !host.legendText)) &&
-    !(typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '') &&
-    host.annotations.length === 0 &&
-    host.categoryBands.length === 0 &&
-    host.missingCategories.length === 0 &&
-    host.xRange === null &&
-    host.defaultWindow === null &&
-    model.effectiveYScale() === 'linear' &&
-    (geom.kind !== 'bar' || !host.stacked)
-  );
-}
-
 /** Computes updated canvas geometry for a streaming ring-buffer frame and reports whether Y ticks changed. */
-export function resolveStreamCanvasGeometry<
-  T extends {
-    readonly kind: 'line' | 'bar' | 'scatter';
-    readonly lo: number;
-    readonly hi: number;
-    readonly endIndex: number;
-    readonly plotW: number;
-    readonly slot: number;
-  },
->(
+export function resolveStreamCanvasGeometry<T extends StreamCanvasGeometry>(
   geom: T,
   buffer: LiteChartStreamBuffer,
   visibleSeriesIndexes: readonly number[],
   withoutZeroBaseline: boolean,
-): { readonly geometry: T; readonly domainChanged: boolean } {
+): StreamCanvasUpdate<T> {
   const bounds = buffer.domainMinMax(visibleSeriesIndexes);
   const domain = niceDomain(
     bounds.hasFinite ? bounds.lo : 0,

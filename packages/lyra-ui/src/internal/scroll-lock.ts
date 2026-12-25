@@ -27,6 +27,12 @@ function viewportOverflowElement(doc: Document, root: HTMLElement, computed: CSS
     propagatesOverflow(computed) && propagatesOverflow(view.getComputedStyle(body)) ? body : root;
 }
 
+/** Width of the viewport's scrollbar, or `undefined` while a lock already holds the page. Needs a layout. */
+export function scrollbarWidthOf(doc: Document): number | undefined {
+  const root = doc.documentElement;
+  return root && !states.has(doc) ? (doc.defaultView?.innerWidth ?? 0) - root.clientWidth : undefined;
+}
+
 /**
  * Ref-counted scroll lock, scoped to a given `Document` (defaults to the
  * caller's own top-level `document`) so it also works for content rendered
@@ -42,20 +48,27 @@ function viewportOverflowElement(doc: Document, root: HTMLElement, computed: CSS
  * open/close/open sequence).
  */
 export function lockScroll(doc: Document = document): () => void {
+  return acquireScrollLock(doc);
+}
+
+/** {@link lockScroll} for a caller that read {@link scrollbarWidthOf} before its own writes, so the
+ *  lock does not force a layout between them. */
+export function acquireScrollLock(doc: Document, knownScrollbarWidth?: number): () => void {
   const root = doc.documentElement;
   // An empty document has no root to lock.
   if (!root) return () => undefined;
   let state = states.get(doc);
   if (!state) {
     const view = doc.defaultView;
-    const scrollbarWidth = (view?.innerWidth ?? 0) - root.clientWidth;
+    const scrollbarWidth = knownScrollbarWidth ?? (view?.innerWidth ?? 0) - root.clientWidth;
     // Read every computed value before the overflow write, which would force a second style pass.
     const computed = view?.getComputedStyle(root);
     // A `scrollbar-gutter: stable` root keeps its gutter reserved under `overflow: hidden`, so
     // there is no removed scrollbar to compensate for; padding would narrow the page instead.
     const stableGutter = computed?.getPropertyValue('scrollbar-gutter').trim().startsWith('stable') === true;
-    const currentPadding = parseFloat(computed?.paddingInlineEnd ?? '') || 0;
     const compensates = scrollbarWidth > 0 && view && !stableGutter;
+    // The computed padding needs a layout, unlike the other values.
+    const currentPadding = compensates ? parseFloat(computed?.paddingInlineEnd ?? '') || 0 : 0;
     // Compensation writes to the root anyway, so the lock joins it there.
     const locked = compensates ? root : viewportOverflowElement(doc, root, computed);
     const overflow = leaseInlineStyleProperty(locked, 'overflow', 'hidden');

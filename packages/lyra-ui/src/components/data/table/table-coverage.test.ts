@@ -245,3 +245,71 @@ describe('lr-table coverage backfill', () => {
     expect(persisted.priorityColumnsVisible).to.equal(true);
   });
 });
+
+describe('lr-table row identity and input edges', () => {
+  const table = async (setup: Partial<LyraTable<Record<string, unknown>>>): Promise<LyraTable<Record<string, unknown>>> => {
+    const el = await fixture<LyraTable<Record<string, unknown>>>(html`<lr-table aria-label="Edges" .rowKey=${(row: { id: string }) => row.id}
+      .columns=${[{ key: 'value', label: 'Value', sortable: true, resizable: true, width: '120px', cell: (row: { value: unknown }) => String(row.value) }]}
+    ></lr-table>`);
+    Object.assign(el, setup);
+    await el.updateComplete;
+    return el;
+  };
+  const cells = (el: LyraTable<Record<string, unknown>>): string[] =>
+    [...el.shadowRoot!.querySelectorAll('tbody td[data-col-key="value"]')].map((cell) => cell.textContent!.trim());
+
+  it('sorts whole numbers beyond the safe range exactly and keeps equal rows in order', async () => {
+    const big = 9_007_199_254_740_993n;
+    const el = await table({ rows: [{ id: 'a', value: big }, { id: 'b', value: big - 1n }, { id: 'c', value: big }],
+      sortKey: 'value', sortDir: 'asc' });
+    expect(cells(el)).to.deep.equal([`${big - 1n}`, `${big}`, `${big}`]);
+    expect([...el.shadowRoot!.querySelectorAll<HTMLElement>('tbody tr')].map((row) => row.dataset['rowKey']!.slice(-1))).to.deep.equal(
+      ['b', 'a', 'c']);
+  });
+
+  it('removes only the row attributes that the next map no longer names', async () => {
+    const el = await table({ rows: [{ id: 'a', value: 1 }], rowAttributes: () => ({ 'data-kept': '1', 'data-dropped': '1' }) });
+    el.rowAttributes = () => ({ 'data-kept': '2' });
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelector('tbody tr')!;
+    expect([row.getAttribute('data-kept'), row.hasAttribute('data-dropped')]).to.deep.equal(['2', false]);
+  });
+
+  it('ignores a second pointer while a column is resized', async () => {
+    const el = await table({ rows: [{ id: 'a', value: 1 }] });
+    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+    // Synthetic pointers have no browser-owned capture.
+    handle.setPointerCapture = () => {};
+    handle.releasePointerCapture = () => {};
+    const send = (target: EventTarget, type: string, pointerId: number, clientX: number): void => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX }));
+    };
+    const widths: number[] = [];
+    el.addEventListener('lr-column-resize', (event) => widths.push(event.detail.width));
+    send(handle, 'pointerdown', 31, 100);
+    send(window, 'pointermove', 32, 400);
+    send(window, 'pointerup', 32, 400);
+    expect(widths).to.deep.equal([]);
+    expect(handle.hasAttribute('data-resizing')).to.equal(true);
+    send(window, 'pointermove', 31, 130);
+    send(window, 'pointerup', 31, 130);
+    expect(widths.length).to.be.greaterThan(0);
+    expect(handle.hasAttribute('data-resizing')).to.equal(false);
+  });
+
+  it('keeps the rows read before the limit when a source refuses to close', async () => {
+    let closed = 0;
+    const endless = {
+      [Symbol.iterator]: () => ({
+        index: 0,
+        next() { this.index += 1; return { done: false, value: { id: `r${this.index}`, value: this.index } }; },
+        return() { closed += 1; throw new Error('still open'); },
+      }),
+    };
+    const el = await table({ maxRows: 2 });
+    el.rows = endless as unknown as Record<string, unknown>[];
+    await el.updateComplete;
+    expect(cells(el).length).to.be.at.most(2);
+    expect(closed).to.be.at.most(1);
+  });
+});

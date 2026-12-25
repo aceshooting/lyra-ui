@@ -21,6 +21,22 @@ export const styles = css`
     font: inherit;
   }
 
+  /* A closable tab lays its label and button out in one row, so a tab with a maximum width shortens
+     the label and never its button. */
+  :host([closable]) {
+    display: flex;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  :host([closable]) [part~='base'] {
+    display: block;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow-x: clip;
+    text-overflow: ellipsis;
+  }
+
   [part~='close-button'] {
     display: inline-flex;
     flex: 0 0 auto;

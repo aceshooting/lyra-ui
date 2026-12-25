@@ -341,7 +341,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   older surface-specific hooks, which remain available as compatibility fallbacks.
   Every surface names this chart's single value scale as `axis: 'y'`, and the `visual` surface now
   carries the category `index` as well as the series, so one formatter written against
-  `lr-chart`'s dual-axis context serves both components unchanged.
+  `lr-chart`'s dual-axis context serves both components unchanged. On pie and doughnut charts the
+  visual, table and spoken contexts of a slice also carry `percentage`: its share, from 0 to 1, of
+  the sum of the absolute finite values in the same dataset.
 - `tableCellFormatter?: LyraLiteChartTableCellFormatter` (attribute: false) — formats each finite
   numeric cell in the built-in multi-series accessible table. The callback receives `(value,
   context)`, where `context` is `{ kind: 'value' | 'total'; datasetIndex: number | null; index:
@@ -581,6 +583,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   shift down with their categories, and entries left entirely outside the window are removed;
   label and category-ID references are unchanged. `appendData()` is inactive while `preparedData`
   is supplied.
+  The buffer behind long streams loads at the first append on an SVG chart and together with the
+  canvas renderer on a canvas chart. Until it is there, or when it cannot load, appends redraw the
+  chart through its normal update; the data and every public property are the same either way.
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
 `@aceshooting/lyra-ui/utilities/data-preparation.js`, or supply a compatible bounded descriptor.

@@ -33,6 +33,7 @@ import { isSlotElement } from '../../../internal/slot-content.js';
 import { headingText, isTextExcluded, labelledByReferences } from '../../../internal/visible-text.js';
 import { idReferenceRecordsMatter } from '../../../internal/id-reference-records.js';
 import { requestLayoutPass } from '../../../internal/layout-pass.js';
+import { scrollbarWidthOf } from '../../../internal/scroll-lock.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { registerDeclarativeOverlay } from '../../../internal/declarative-overlay-action.js';
@@ -136,7 +137,8 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * `lr-hide`, `lr-close` or `lr-after-hide`), again once the exit animation has finished and one
  * animation frame has passed. That second pass only acts while focus is still inside the dialog or
  * has fallen to `<body>` -- focus moved elsewhere in the meantime is never taken back -- and when
- * the opener still cannot take focus, focus is left where it is. An opener inside a popup that has
+ * the opener still cannot take focus, focus is left where it is. An opener that was removed hands
+ * the return to the control nearest to where it was. An opener inside a popup that has
  * closed since, such as a dropdown's menu row, hands the return to that popup's own target (the
  * dropdown trigger). A reopen, or a disconnect, abandons the second pass.
  * The panel resolves `dialog.show`/`dialog.hide` through the public animation registry; the
@@ -542,6 +544,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  exit animation actually finishes (`settleTransition()`'s `'lr-after-hide'` branch), or right
    *  away on disconnect/reopen, since nothing is left to visually protect in either case. */
   private pendingScrollLockRelease?: () => void;
+  /** Read in `willUpdate()` for the lock the same update takes. */
+  private scrollbarWidth?: number;
   private readonly hostDescription = new HostDescription(
     this,
     () => this.renderRoot.querySelector<HTMLElement>('[role="dialog"]'),
@@ -659,6 +663,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (changed.has('open')) {
       this.flushPendingScrollLockRelease();
       if (this.open) {
+        // Read while the page is still laid out: after the render below it would force one layout.
+        if (this.modalSurface && this.isConnected) this.scrollbarWidth = scrollbarWidthOf(this.ownerDocument);
         cancelDeferredFocusReturn(this);
         this.focusReturnOpener = captureFocusReturnOpener(this);
       } else {
@@ -730,21 +736,22 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.hostDescription.sync();
     const opening = changed.has('open') && this.open && this.isConnected;
     const native = opening && this.modalSurface && this.nativeModal.requested;
-    // Initial focus depends on the body's tab stop, so an opening measures it at once. A later update
-    // only affects the next Tab press: it shares one measurement before the next paint.
+    const presents = opening && this.modalSurface;
+    // Initial focus depends on the body's tab stop, so an opening measures it at once; a modal one
+    // after entering the top layer, which needs a layout of its own. A later update only affects the
+    // next Tab press: it shares one measurement before the next paint.
     if (opening || changed.has('contained') || !this.open) {
-      if (!native && (this.open || this.bodyFocusable)) this.syncBodyTabIndex();
+      if (!presents && (this.open || this.bodyFocusable)) this.syncBodyTabIndex();
     } else this.requestBodyTabIndex();
-    if (opening && this.modalSurface) {
+    if (presents) {
       const fresh = !this.overlay?.isActive();
       if (fresh) this.activateOverlay();
       else if (this.externalModalDepth === 0) this.overlay?.resume();
       this.modalPresentation.show();
-      if (native) {
-        if (fresh && this.externalModalDepth === 0) this.overlay?.resume();
-        this.syncBodyTabIndex();
-      }
+      if (native && fresh && this.externalModalDepth === 0) this.overlay?.resume();
+      this.syncBodyTabIndex();
     }
+    this.scrollbarWidth = undefined;
     this.armBodyOverflowObserver();
     if (opening) {
       if (this.modalSurface) this.focusInitial();
@@ -1407,6 +1414,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         return this.initialFocusDecision;
       },
       lockScroll: true,
+      scrollbarWidth: this.scrollbarWidth,
       suspendWhenUnrendered: true,
     });
     if (this.externalModalDepth > 0) this.overlay.suspend();

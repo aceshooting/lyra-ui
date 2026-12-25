@@ -302,7 +302,7 @@ export class TableView<T> {
               if (left === null) return 1;
               if (right === null) return -1;
               const cmp = collator!.compare(left, right);
-              return cmp === 0 ? 0 : cmp * dir;
+              return cmp * dir;
             }
           : (a: Decorated, b: Decorated): number => {
               const left = a.value;
@@ -323,7 +323,7 @@ export class TableView<T> {
                 typeof left === 'string' ? left : String(left),
                 typeof right === 'string' ? right : String(right)
               );
-              return cmp === 0 ? 0 : cmp * dir;
+              return cmp * dir;
             };
     if (groupBy === undefined) {
       decorated.sort(compare);

@@ -431,11 +431,11 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   /** The control the current mode owns. A same-task mode change can leave the outgoing control
    *  rendered until the next update; it is never the target of host focus() or click(). */
-  private get primaryControl(): HTMLButtonElement | null {
+  private get primaryControl(): HTMLButtonElement | null | undefined {
     if (!this.tracksActionLabel) return null;
     return this.renderRoot?.querySelector<HTMLButtonElement>(
       this.removable ? '[part="remove-button"]' : '[part="toggle-button"]'
-    ) ?? null;
+    );
   }
 
   override focus(options?: FocusOptions): void {

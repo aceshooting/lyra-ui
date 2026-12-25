@@ -961,7 +961,7 @@ function isRuntimeHelper(rootFile, candidate, sourceRoot) {
  * class file itself.
  *
  * Without that condition every helper in the graph leaked its incidental literals: `internal/a11y.ts`
- * re-exports `accessibility-visibility.ts`, whose `visibility === 'collapse'`,
+ * re-exports `accessibility-exposure.ts`, whose `visibility === 'collapse'`,
  * `localName !== 'details'` and `hasAttribute('open')` checks made `collapse`/`details`/`open` look
  * like reachable message keys for every component that touches a11y helpers -- e.g.
  * `lr-typing-indicator`, which only ever localizes `thinking`.

@@ -5,7 +5,7 @@ import { activeElementIn } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { admitGraphNodeRenderer, LyraGraphNodeMesh, LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from './graph-node-renderer.js';
 import { yieldViewerTask } from '../../../internal/resource-loader.js';
-import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { observeAncestorFences } from '../../../internal/engine-admission.js';
 import {
   Engine3dSelection,

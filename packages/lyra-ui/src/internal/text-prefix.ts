@@ -6,3 +6,10 @@
 export function extendsText(text: string, prefix: string): boolean {
   return text.length >= prefix.length && text.slice(0, prefix.length) === prefix;
 }
+
+/** A copy of `text` that does not keep the string it was cut from alive. Engines store a longer
+ *  slice as a reference to its parent, so one slice kept from every version of a growing document
+ *  would retain every version. */
+export function ownText(text: string): string {
+  return ` ${text}`.slice(1);
+}

@@ -226,20 +226,15 @@ export function createFileTypeMetadataRegistry(
   };
 
   for (const entry of BUILTIN_ENTRIES) install(entry, 'builtin');
-  let count = 0;
   try {
-    for (const entry of boundedIterable(entries, MAX_MIME_TYPES)) {
-      if (count >= MAX_MIME_TYPES) break;
-      install(entry, 'consumer');
-      count += 1;
-    }
+    for (const entry of boundedIterable(entries, MAX_MIME_TYPES)) install(entry, 'consumer');
   } catch {
     // A hostile iterable cannot corrupt the built-in snapshot.
   }
 
   const suffixes = Object.freeze(
     [...byExtension.keys()].sort(
-      (a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0),
+      (a, b) => b.length - a.length || (a < b ? -1 : 1),
     ),
   );
   return Object.freeze({

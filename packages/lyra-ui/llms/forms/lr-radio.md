@@ -2,6 +2,11 @@
 
 A form-associated single-choice control. Use it alone or inside `lr-radio-group`.
 
+**Server rendering:** `render-and-hydrate`, static-safe. Inside a server-rendered `lr-radio-group`
+the radio takes its checked, disabled, required and size state from the group, whose `value` decides
+the selection. In a group without a `value`, or alone, its own `checked` attribute does. A server
+that renders each element on its own, without its ancestors, needs `checked` on the selected radio.
+
 Value event details capture the user’s edit. Disabling or removing the control from an `input`
 listener does not cancel the toggle it reports: `lr-input`, `change` and `lr-change` still follow,
 carrying that captured edit.

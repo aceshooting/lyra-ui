@@ -155,11 +155,12 @@ export class AnchoredValidityController implements ReactiveController {
     // inside hostUpdated(). This microtask runs before updateComplete settles.
     queueMicrotask(() => {
       if (token !== this.refreshToken || revision !== this.revision) return;
-      if (this.apply()) return;
+      const message = this.message();
+      if (this.apply(message)) return;
       // Nested custom controls may render one microtask after their parent.
       // Retry once so an outer form can anchor inside that nested shadow tree.
       queueMicrotask(() => {
-        if (token === this.refreshToken && revision === this.revision) this.apply();
+        if (token === this.refreshToken && revision === this.revision) this.apply(message);
       });
     });
   }
@@ -168,15 +169,17 @@ export class AnchoredValidityController implements ReactiveController {
     return Object.values(this.flags).some(Boolean);
   }
 
+  /** The text for the current state, in the host's current language. A valid state has none. */
+  private message(): string {
+    if (this.customMessage) return this.customMessage;
+    if (!this.isInvalid()) return '';
+    const message = typeof this.intrinsicMessage === 'function' ? this.intrinsicMessage() : this.intrinsicMessage;
+    return message.trim() ? message : resolveValidationMessage(this.validityHost);
+  }
+
   /** Returns true when an invalid state was installed with a real anchor. */
-  private apply(): boolean {
+  private apply(message = this.message()): boolean {
     const invalid = this.isInvalid();
-    let message = this.customMessage || (typeof this.intrinsicMessage === 'function'
-      ? this.intrinsicMessage()
-      : this.intrinsicMessage);
-    if (invalid && !this.customMessage && !message.trim()) {
-      message = resolveValidationMessage(this.validityHost);
-    }
     const anchor = invalid ? this.getAnchor() : undefined;
     if (anchor?.isConnected) {
       try {

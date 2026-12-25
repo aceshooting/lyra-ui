@@ -1,3 +1,4 @@
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -1302,6 +1303,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         })}
         >${rows}</span
       >`;
+  }
+
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.value;
   }
 
   private renderDiagnostics(): TemplateResult | typeof nothing {

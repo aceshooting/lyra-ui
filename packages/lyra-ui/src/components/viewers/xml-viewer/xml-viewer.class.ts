@@ -500,6 +500,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const wasSource = this.sourceController.sourceMode;
     this.sourceController.syncSource();
     super.willUpdate(changed);
+    if (this.copyable) this.rowCopyLabel = this.localize('copy');
     if (this.treeSource !== undefined) {
       this.sourceController.sourceMode = true;
       this.clearLegacyTreeCaches();
@@ -907,6 +908,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return feedback ? this.localize(feedback.ok ? 'copied' : 'copyFailed') : rest;
   }
 
+  /** The text of every row's copy button, resolved once per render. */
+  private rowCopyLabel = '';
+
   private renderCopyButton(getNode: () => Node, name: string, key: string): TemplateResult | typeof nothing {
     if (!this.copyable) return nothing;
     const label = this.copyButtonLabel(key, this.localize('xmlViewerCopyNode', undefined, { name }));
@@ -920,7 +924,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
           this.copySerializedXml(getNode(), key);
         }}
       >
-        ${this.copyButtonLabel(key, this.localize('copy'))}
+        ${this.copyButtonLabel(key, this.rowCopyLabel)}
       </button>
     `;
   }

@@ -553,13 +553,19 @@ export function nearestExternalFocusTarget(owner: Element): HTMLElement | null {
  *  thunk `candidate` is resolved only then, so an expensive lookup is skipped otherwise. */
 export function captureComposedFocusRepair(
   owner: Element,
-  candidate: HTMLElement | null | (() => HTMLElement | null),
+  candidate: HTMLElement | null | undefined | (() => HTMLElement | null),
 ): ComposedFocusRepairSnapshot | null {
   const activeElement = deepActiveElementIn(owner.ownerDocument);
   if (!activeElement || !composedContains(owner, activeElement)) return null;
   const resolved = typeof candidate === 'function' ? candidate() : candidate;
   if (!resolved || resolved.ownerDocument !== owner.ownerDocument) return null;
   return { activeElement, candidate: resolved, document: owner.ownerDocument, owner };
+}
+
+/** Captures the focused element inside `owner` as its own repair target, for an owner that comes back. */
+export function captureActiveFocusRepair(owner: Element): ComposedFocusRepairSnapshot | null {
+  const active = deepActiveElementIn(owner.ownerDocument) as HTMLElement | null;
+  return typeof active?.focus === 'function' ? captureComposedFocusRepair(owner, active) : null;
 }
 
 /**

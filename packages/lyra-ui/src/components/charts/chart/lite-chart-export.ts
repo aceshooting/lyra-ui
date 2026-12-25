@@ -1,4 +1,4 @@
-import { readCanvasRgba } from '../../../internal/canvas-color.js';
+import { readCanvasRgba } from '../../../internal/canvas-rgba.js';
 import { callerFormatterCell } from '../../../internal/chart-number-format.js';
 import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox } from '../../../internal/svg-raster.js';

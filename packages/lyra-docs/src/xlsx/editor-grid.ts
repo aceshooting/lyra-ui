@@ -38,7 +38,7 @@ export interface GridCell {
 export class SheetView {
   rows: readonly GridRow[] = [];
   columns: readonly DataGridColumn<GridRow>[] = [];
-  /** Set while the grid handles a paste or a clear: refused cells then take part and are reported, not left out in silence. */
+  /** Set while the grid handles a paste, a cut or a clear: refused cells then take part and are reported, not left out in silence. */
   reportRefusals = false;
   private readonly visibleColumns: number[] = [];
   private readonly widths: number[] = [];
@@ -71,6 +71,7 @@ export class SheetView {
         ...(this.pinned && column < sheet.frozenColumns ? { pinned: 'start' as const } : {}),
         value: ({ row }) => this.read(row, column).editText,
         formatter: (_, { row }) => this.read(row, column).display,
+        cellAlign: ({ row }) => this.read(row, column).cell?.numeric ? 'end' : undefined,
         editable: ({ row }) => this.reportRefusals || this.editable(row, column),
         // The session holds the values, so a changed row only needs to be a new object.
         valueSetter: ({ row }) => ({ row }),

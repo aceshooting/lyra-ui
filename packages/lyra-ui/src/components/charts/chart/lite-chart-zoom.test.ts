@@ -436,6 +436,23 @@ describe('lr-lite-chart x zoom', () => {
     expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
   });
 
+  it('ignores a press on the overview once the data shrank to one record', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:420px"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part="overview-window"]') !== null);
+    const band = root(chart).querySelector('[part="overview-window"]')!;
+    let zooms = 0;
+    chart.addEventListener('lr-zoom', () => { zooms++; });
+    chart.labels = ['Mon'];
+    chart.datasets = [{ label: 'Intake', data: [4] }];
+    const press = new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, isPrimary: true, clientX: band.getBoundingClientRect().left + 5 });
+    band.dispatchEvent(press);
+    expect(press.defaultPrevented, 'no drag starts').to.equal(false);
+    await chart.updateComplete;
+    expect(zooms).to.equal(0);
+    expect(root(chart).querySelector('[part="overview-window"]') === null).to.equal(true);
+  });
+
   it('mixes custom overview window fill on hover without bleeding author colors under forced colors', async () => {
     const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line"
       style="width:420px; --lr-lite-chart-overview-window-fill: rgb(40, 80, 120)"
@@ -516,5 +533,42 @@ describe('lr-lite-chart x zoom', () => {
     await chart.updateComplete;
     expect(internals.zoom.overviewPathsMemo!.paths === initialPaths).to.equal(false);
     expect(internals.zoom.overviewPathsMemo!.paths).to.have.length(1);
+  });
+});
+
+describe('lr-lite-chart zoom with too little data', () => {
+  const pointer = (type: string, target: Element, clientX: number, init: PointerEventInit = {}): void => {
+    target.dispatchEvent(new PointerEvent(type, { pointerId: 71, isPrimary: true, bubbles: true, composed: true, cancelable: true,
+      button: type === 'pointermove' ? -1 : 0, buttons: 1, clientX, clientY: target.getBoundingClientRect().top + 20, ...init }));
+  };
+
+  it('ignores a pan and an overview drag once one category is left', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 6 }}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part~="overview-window"]') !== null, 'overview');
+    const ranges: unknown[] = [];
+    chart.addEventListener('lr-zoom', event => ranges.push(event.detail));
+    const svg = root(chart).querySelector('[part="svg"]') ?? root(chart).querySelector('svg')!;
+    const box = svg.getBoundingClientRect();
+    const strip = root(chart).querySelector<HTMLElement>('[part~="overview-window"]')!.parentElement!;
+    pointer('pointerdown', svg, box.left + 300, { shiftKey: true });
+    pointer('pointermove', svg, box.left + 310, { shiftKey: true });
+    pointer('pointerdown', strip.querySelector('[part~="overview-window"]')!, box.left + 300);
+    chart.labels = ['Only'];
+    chart.datasets = [{ label: 'Intake', data: [4] }];
+    pointer('pointermove', svg, box.left + 200, { shiftKey: true });
+    pointer('pointermove', strip, box.left + 200);
+    strip.querySelector('[part~="overview-handle-start"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await chart.updateComplete;
+    expect(ranges).to.deep.equal([]);
+    await waitUntil(() => pointIndexes(chart).length > 0, 'the remaining category');
+    expect(pointIndexes(chart)).to.deep.equal([0]);
+  });
+
+  it('shows every category for a default window that is not a range', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} .defaultWindow=${'last' as never}></lr-lite-chart>`);
+    await waitUntil(() => pointIndexes(chart).length > 0, 'points');
+    expect(pointIndexes(chart)).to.have.length(labels.length);
   });
 });

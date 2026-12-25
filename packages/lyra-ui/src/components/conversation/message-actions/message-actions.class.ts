@@ -263,9 +263,10 @@ export interface LyraMessageActionsEventMap {
  *   set, `detail.stage` tells the early `'rating'` from the later `'details'`. Its frozen detail includes a nonblank
  *   `submissionId`; when prevented, pass that exact ID to `finalizePendingSubmit()` or
  *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
- * @event lr-feedback-withdraw-request - Bubbles unchanged from the embedded `lr-message-feedback`
- *   when `feedback-withdrawable` is set. Frozen `detail: { rating, submissionId }`. Slotted
- *   collisions are contained at the slot boundary.
+ * @event lr-feedback-withdraw-request - Cancelable. Bubbles unchanged from the embedded
+ *   `lr-message-feedback` when `feedback-withdrawable` is set. Frozen
+ *   `detail: { rating, submissionId }`; when prevented, pass that ID to `finalizePendingSubmit()` or
+ *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
  * @cssprop [--lr-message-actions-gap=var(--lr-space-2xs)] - Gap between message actions.
  * @csspart base - The toolbar (`role="toolbar"`).
  * @csspart copy-button - The embedded `lr-copy-button`.

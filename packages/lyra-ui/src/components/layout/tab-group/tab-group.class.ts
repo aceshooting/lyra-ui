@@ -239,6 +239,8 @@ export interface LyraTabGroupEventMap {
  *   `[part="tab"]` (for example `center` with equal-width tabs).
  * @cssprop [--lr-tab-group-tab-white-space=nowrap] - `white-space` of each `[part="tab"]`. Set
  *   `normal` to let tab labels wrap onto multiple lines.
+ * @cssprop [--lr-tab-group-tab-max-inline-size=none] - Maximum inline size of each horizontal tab. A
+ *   longer single-line label ends in an ellipsis and stays the tab's full accessible name.
  * @cssprop [--lr-scroll-fade-size=2rem] - Width of the fade at each horizontal scroll edge. The
  *   fade is applied only while the tablist actually overflows, so a row that fits is never dimmed.
  * @cssprop [--lr-tab-group-selected-color=var(--lr-color-brand)] - Text color of the selected tab.

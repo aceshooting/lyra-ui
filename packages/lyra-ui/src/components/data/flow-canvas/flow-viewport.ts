@@ -73,9 +73,9 @@ export class FlowViewport {
   panY = 0;
   zoom = 1;
   surface?: HTMLElement;
-  #worldEl?: HTMLElement;
-  #backgroundEl?: HTMLElement;
-  #edgesEl?: SVGElement;
+  #worldEl?: HTMLElement | null;
+  #backgroundEl?: HTMLElement | null;
+  #edgesEl?: SVGElement | null;
   #wheelMeasure: { rect: ViewportMeasure; rtl: boolean } | null = null;
   #wheelMeasureRaf: OwnedAnimationFrame | null = null;
   #pan?: {
@@ -93,9 +93,9 @@ export class FlowViewport {
 
   attach(surface: HTMLElement, world: HTMLElement | null): void {
     this.surface = surface;
-    this.#worldEl = world ?? undefined;
-    this.#backgroundEl = surface.querySelector<HTMLElement>('[part="background"]') ?? undefined;
-    this.#edgesEl = world?.querySelector<SVGElement>('[part="edges"]') ?? undefined;
+    this.#worldEl = world;
+    this.#backgroundEl = surface.querySelector<HTMLElement>('[part="background"]');
+    this.#edgesEl = world?.querySelector<SVGElement>('[part="edges"]');
     surface.addEventListener('wheel', this.#onWheel, { passive: false });
     surface.addEventListener('keydown', this.#onKeyDown);
   }

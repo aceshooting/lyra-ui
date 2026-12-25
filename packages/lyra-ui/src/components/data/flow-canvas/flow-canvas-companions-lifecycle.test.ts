@@ -499,3 +499,33 @@ it('rejects a retired companion frame without clearing the adopted owner frame',
     state.requestOwnerAnimationFrame = original;
   }
 });
+
+it('ends a keyboard connection when focus moves to another node or its nodes go away', async () => {
+  const el = (await fixture(html`<lr-flow-canvas connectable style="width:400px;height:300px" .nodes=${nodes}></lr-flow-canvas>`)) as LyraFlowCanvas;
+  const connections: unknown[] = [];
+  el.addEventListener('lr-connect', event => connections.push(event.detail));
+  const press = (id: string, key: string) =>
+    nodeControl(el, id).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const start = async (): Promise<void> => {
+    nodeControl(el, 'a').focus();
+    press('a', 'c');
+    await el.updateComplete;
+  };
+  await start();
+  nodeControl(el, 'b').focus();
+  nodeControl(el, 'a').focus();
+  press('a', 'Enter');
+  expect(connections, 'leaving the source ended the connection').to.have.length(0);
+  await start();
+  el.nodes = [nodes[0]!];
+  await el.updateComplete;
+  press('a', 'ArrowDown');
+  press('a', 'Enter');
+  expect(connections, 'no target is left').to.have.length(0);
+  el.nodes = nodes;
+  await el.updateComplete;
+  press('a', 'Escape');
+  await start();
+  press('a', 'Enter');
+  expect(connections).to.have.length(1);
+});

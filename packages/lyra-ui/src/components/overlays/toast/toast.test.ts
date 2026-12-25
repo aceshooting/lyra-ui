@@ -1015,7 +1015,7 @@ it('is accessible once a toast item is showing inside it', async () => {
   const region = (await fixture(html`<lr-toast></lr-toast>`)) as LyraToast;
   const item = await region.create('Accessible toast', { duration: 0 });
   await oneEvent(item, 'lr-after-show');
-  expect(getComputedStyle(item.toastItemElement!).opacity).to.equal('1');
+  await waitUntil(() => getComputedStyle(item.toastItemElement!).opacity === '1', 'the toast stays translucent');
   await nextFrame();
   await expect(region).to.be.accessible();
 });

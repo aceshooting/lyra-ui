@@ -114,4 +114,54 @@ describe('lr-tab-group tab tokens', () => {
     expect(getComputedStyle(tabs[0]!).whiteSpace).to.equal('normal');
     expect(tabs[0]!.getBoundingClientRect().width).to.be.closeTo(tabs[1]!.getBoundingClientRect().width, 2);
   });
+
+  it('caps horizontal tabs with --lr-tab-group-tab-max-inline-size and shortens the label, in both directions', async () => {
+    const labels = (el: LyraTabGroup) => Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[data-tab-label]'));
+    const widths = (el: LyraTabGroup) => Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tab"]'), tab => Math.round(tab.getBoundingClientRect().width));
+    const long = 'A document name that is much longer than one tab should be';
+    for (const dir of ['ltr', 'rtl']) {
+      const el = await mount();
+      el.dir = dir;
+      const tabs = el.querySelectorAll('lr-tab');
+      tabs[0]!.textContent = long;
+      tabs[1]!.textContent = 'B';
+      await el.updateComplete;
+      const free = widths(el);
+      expect(free[0], 'no limit while unset').to.be.greaterThan(200);
+      expect(labels(el).every(label => label.scrollWidth <= label.clientWidth + 1), 'nothing cut while unset').to.equal(true);
+
+      el.style.setProperty('--lr-tab-group-tab-max-inline-size', '120px');
+      expect(widths(el)).to.deep.equal([120, free[1]]);
+      const [label] = labels(el);
+      const tab = tabOf(el).getBoundingClientRect();
+      const clip = label!.getBoundingClientRect();
+      expect(clip.left >= tab.left && clip.right <= tab.right, 'the label stays inside its tab').to.equal(true);
+      expect(label!.scrollWidth).to.be.greaterThan(label!.clientWidth);
+      expect([getComputedStyle(label!).overflowX, getComputedStyle(label!).textOverflow]).to.deep.equal(['clip', 'ellipsis']);
+      await expect(el).to.be.accessible();
+
+      el.style.setProperty('--lr-tab-group-tab-white-space', 'normal');
+      expect(label!.scrollWidth, 'a wrapping label is not cut').to.be.at.most(label!.clientWidth + 1);
+    }
+  });
+
+  it('keeps the close button of a capped tab in view and shortens only its label', async () => {
+    for (const [dir, placement] of [['ltr', 'top'], ['rtl', 'top'], ['ltr', 'start']] as const) {
+      const el = await mount('--lr-tab-group-tab-max-inline-size: 120px; --lr-tab-group-vertical-nav-max-inline-size: 120px');
+      el.dir = dir;
+      el.placement = placement;
+      const descriptor = el.querySelector('lr-tab')!;
+      descriptor.closable = true;
+      descriptor.textContent = 'A document name that is much longer than one tab should be';
+      await descriptor.updateComplete;
+      await el.updateComplete;
+      const [tab, close, label] = [tabOf(el), ...['close-button', 'base'].map(name => descriptor.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!)];
+      const [outer, button, text] = [tab!, close!, label!].map(item => item.getBoundingClientRect());
+      expect(outer!.width, placement).to.be.at.most(120.5);
+      expect(button!.width).to.be.greaterThan(20);
+      expect(button!.left >= outer!.left && button!.right <= outer!.right, `${dir} ${placement}`).to.equal(true);
+      expect(dir === 'ltr' ? text!.right <= button!.left : text!.left >= button!.right).to.equal(true);
+      expect(label!.scrollWidth).to.be.greaterThan(label!.clientWidth);
+    }
+  });
 });

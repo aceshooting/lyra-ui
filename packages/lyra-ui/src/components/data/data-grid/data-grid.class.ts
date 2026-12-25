@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
@@ -363,6 +364,10 @@ const DATA_GRID_CHILDREN = {
 export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   LyraDataGridEventMap<Row>
 > {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

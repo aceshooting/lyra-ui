@@ -36,6 +36,7 @@ import {
   TREE_ITEM_RELEASE,
   treeItemBulkMotion,
   treeItemDataExpansion,
+  treeItemMotions,
   treeItemOwnerContext,
   type TreeItemBulkMotion,
   type TreeBulkMotionStyle,
@@ -945,6 +946,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.isConnected &&
       this.expanded === expanded &&
       this.ownerDocument.defaultView === owner;
+    const report = (): void => {
+      treeItemMotions.delete(this);
+      this.emit(expanded ? 'lr-after-expand' : 'lr-after-collapse', { item: this });
+    };
+    treeItemMotions.set(this, { expanded, pending: isCurrent, end: () => this.endLifecycle(), report });
     const finish = (): void => {
       this.cancelLifecycleTimer();
       if (!isCurrent()) return;
@@ -958,12 +964,12 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
             !this._collapsing &&
             this.ownerDocument.defaultView === owner
           ) {
-            this.emit('lr-after-collapse', { item: this });
+            report();
           }
         });
         return;
       }
-      this.emit(expanded ? 'lr-after-expand' : 'lr-after-collapse', { item: this });
+      report();
     };
     const applyMotion = (animationNode: HTMLElement | null, style: TreeBulkMotionStyle | null): void => {
       if (!animationNode || !style || style.duration === 0 || style.animationName === 'none') {

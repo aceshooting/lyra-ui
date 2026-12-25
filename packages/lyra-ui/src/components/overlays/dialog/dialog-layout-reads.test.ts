@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-dialog.js';
 import '../../lr-drawer.js';
@@ -54,6 +55,27 @@ describe('dialog layout reads', () => {
       expect(reads.take().body, 'a closed body is not measured').to.equal(0);
     });
   }
+
+  it('forces one layout to open a modal: the scrollbar is read before the first write', async () => {
+    const dialog = await fixture<LyraDialog>(html`<lr-dialog label="Details"><p>Short text</p></lr-dialog>`);
+    await twoFrames();
+    const reads: string[] = [];
+    const root = document.documentElement;
+    const { get } = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!;
+    Object.defineProperty(root, 'clientWidth', { configurable: true, get() {
+      reads.push(dialog.shadowRoot!.querySelector('[role="dialog"]') ? 'after render' : 'before render');
+      return get!.call(root) as number;
+    } });
+    try {
+      await dialog.show();
+      expect(reads).to.deep.equal(['before render']);
+      expect(pageOverflow()).to.equal('hidden');
+    } finally {
+      delete (root as { clientWidth?: number }).clientWidth;
+      await dialog.close();
+    }
+    expect(pageOverflow()).to.not.equal('hidden');
+  });
 
   it('measures the body once per frame for any number of updates while open', async () => {
     const dialog = await fixture<LyraDialog>(html`<lr-dialog open label="Details"><p>Short text</p></lr-dialog>`);

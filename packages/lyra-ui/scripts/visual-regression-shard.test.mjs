@@ -28,8 +28,8 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
 
   assert.equal(new Set(captures.map(({ story }) => story.id)).size, 132);
   assert.equal(captures.length, 385);
-  assert.equal(evidenceOnly.length, 283);
-  assert.equal(captures.length - evidenceOnly.length, 102);
+  assert.equal(evidenceOnly.length, 286);
+  assert.equal(captures.length - evidenceOnly.length, 99);
 });
 
 test('enrolls the exact required canaries on their intended visual axes', () => {

@@ -1,6 +1,6 @@
 import { markdownFenceClosePattern, parseMarkdownFenceOpener } from './markdown-fence.js';
 import { Slugger } from '../../../internal/slugger.js';
-import { extendsText } from '../../../internal/text-prefix.js';
+import { extendsText, ownText } from '../../../internal/text-prefix.js';
 import type { MarkdownCodeBlockRecord } from './markdown-code-header.js';
 import type { MarkdownParserCapabilities, MarkdownLexicalState, MarkdownDefinition, MarkdownLexToken, MarkdownHeadingItem, PendingHighlight } from './markdown-shared.js';
 
@@ -26,7 +26,8 @@ interface MarkdownProgressiveRender {
 interface MarkdownProgressiveBlock extends Omit<MarkdownProgressiveRender, 'rawHtml' | 'pendingKeys'> {
   pendingKeys: Array<Pick<PendingHighlight, 'key'>>;
   definitions: Definitions;
-  source: string;
+  /** Whether its source holds a `[`, so a changed link definition can change its output. */
+  mayReference: boolean;
   start: number;
   end: number;
   evidenceEnd: number;
@@ -374,7 +375,7 @@ export class MarkdownProgressiveSession {
       }
       Object.assign(this.committedDefinitions, this.definitions);
       if (previousDefinitions !== JSON.stringify(this.definitions)) {
-        this.blocks.forEach((block, index) => { if (block.source.includes('[')) this.invalidate(index); });
+        this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
       }
       this.plan = [];
       this.planIndex = 0;
@@ -397,7 +398,7 @@ export class MarkdownProgressiveSession {
       this.committedDefinitions = cloneDefinitions(lexer.tokens.links);
       this.definitions = cloneDefinitions(this.committedDefinitions);
       if (previousDefinitions !== JSON.stringify(this.definitions)) {
-        this.blocks.forEach((block, index) => { if (block.source.includes('[')) this.invalidate(index); });
+        this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
       }
     }
     this.sluggerDirty = true;
@@ -545,7 +546,7 @@ export class MarkdownProgressiveSession {
       this.memo.clear();
       this.definitionChanges++;
       if (eof || this.definitionChanges <= MARKDOWN_PROGRESSIVE_REF_RECOMPUTE_MAX) {
-        this.blocks.forEach((block, index) => { if (block.source.includes('[')) this.invalidate(index); });
+        this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
       } else this.deferredDefinitions = true;
     }
     this.plan = plan;
@@ -563,7 +564,7 @@ export class MarkdownProgressiveSession {
       this.plan = [];
       this.planIndex = 0;
       this.lastCompleteEnd = -1;
-      if (this.deferredDefinitions) this.blocks.forEach((block, index) => { if (block.source.includes('[')) this.invalidate(index); });
+      if (this.deferredDefinitions) this.blocks.forEach((block, index) => { if (block.mayReference) this.invalidate(index); });
     }
     const limit = eof || unlimited ? Infinity : MARKDOWN_PROGRESSIVE_GROUP_RENDERS_PER_FRAME;
     let rendered = 0, committed = 0;
@@ -595,7 +596,7 @@ export class MarkdownProgressiveSession {
           continue;
         }
         const prefix = this.recordOffset(index);
-        const result = this.options.render(old.source, this.rawSlice(old.start, old.end), this.definitions, state, slugger, prefix);
+        const result = this.options.render(ownText(this.normalized.text.slice(old.start, old.end)), this.rawSlice(old.start, old.end), this.definitions, state, slugger, prefix);
         const { rawHtml: _rawHtml, pendingKeys, ...retained } = result;
         this.blocks[index] = { ...old, ...retained, pendingKeys: pendingKeys.map(({ key }) => ({ key })), seedState: { ...state } };
         this.changed(index);
@@ -616,7 +617,7 @@ export class MarkdownProgressiveSession {
         let finished = false;
         while (lastIndex < this.plan.length && rendered < limit) {
           const last = this.plan[lastIndex]!;
-          const source = this.normalized.text.slice(first.start, last.end);
+          const source = ownText(this.normalized.text.slice(first.start, last.end));
           if (!eof && !unlimited && committed > 0 && committed + source.length > MARKDOWN_PROGRESSIVE_COMMIT_MAX) return;
           const previous = this.blocks.at(-1);
           const state = previous?.state ?? { inLink: false, inRawBlock: false };
@@ -636,7 +637,7 @@ export class MarkdownProgressiveSession {
           const { rawHtml: _rawHtml, pendingKeys, ...retained } = cached.result;
           const block: MarkdownProgressiveBlock = {
             ...retained, pendingKeys: pendingKeys.map(({ key }) => ({ key })), definitions: Object.create(null) as Definitions,
-            source, start: first.start, end: last.end,
+            mayReference: source.includes('['), start: first.start, end: last.end,
             evidenceEnd: this.normalized.rawOffset(Math.max(...this.plan.slice(this.planIndex, lastIndex + 1).map(candidate => candidate.evidenceEnd))),
             eofOnly: this.plan.slice(this.planIndex, lastIndex + 1).some((candidate) => candidate.eofOnly),
             balanced, seedState: { ...state },
@@ -673,7 +674,7 @@ export class MarkdownProgressiveSession {
   }
 
   private rawSlice(start: number, end: number): string {
-    return this.source.slice(this.normalized.rawOffset(start), this.normalized.rawOffset(end));
+    return ownText(this.source.slice(this.normalized.rawOffset(start), this.normalized.rawOffset(end)));
   }
 
   /** Renders the unsettled end from the source `complete` makes of it. `undefined` when it can only

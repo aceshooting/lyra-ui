@@ -258,11 +258,14 @@ export class MapAnchorController {
 
   #captureReturnTarget(wrapper: HTMLElement): void {
     const active = deepActiveElement(this.host.element.ownerDocument);
-    if (!active || composedContains(wrapper, active)) return;
+    if (active && !composedContains(wrapper, active)) this.#keepReturnTarget(active);
+  }
+
+  #keepReturnTarget(element: Element): void {
     try {
-      const descriptor = getInheritedPropertyDescriptor(active, 'focus');
+      const descriptor = getInheritedPropertyDescriptor(element, 'focus');
       if (descriptor && Object.hasOwn(descriptor, 'value') && typeof descriptor.value === 'function') {
-        this.#returnTarget = active as HTMLElement;
+        this.#returnTarget = element as HTMLElement;
         this.overlay?.updateRestoreFocusTo(this.#returnTarget);
       }
     } catch { /* A missing focus capability does not create a return target. */ }
@@ -274,7 +277,7 @@ export class MapAnchorController {
     if (this.#requestingClose || !wrapper || !this.#isOpen()) return false;
     const requestEpoch = this.#epoch, map = host.map(), coordinates = host.request();
     const detail = Object.freeze({ reason } satisfies LyraMapAnchorCloseDetail);
-    const repair = captureComposedFocusRepair(wrapper, this.#returnTarget ?? null);
+    const repair = captureComposedFocusRepair(wrapper, this.#returnTarget);
     if (requestEpoch !== this.#epoch || !this.#isOpen()) return false;
     this.#requestingClose = true;
     try { if (host.requestClose?.(detail) === false) return false; }
@@ -489,12 +492,7 @@ export class MapAnchorController {
     const wrapper = this.host.wrapper(), previous = event.relatedTarget, view = this.#view();
     if (wrapper && view && !(isElementNode(previous) && composedContains(wrapper, previous))) this.raise();
     if (!wrapper || !view || !isElementNode(previous) || previous.ownerDocument !== this.host.element.ownerDocument || composedContains(wrapper, previous)) return;
-    try {
-      const descriptor = getInheritedPropertyDescriptor(previous, 'focus');
-      if (descriptor && Object.hasOwn(descriptor, 'value') && typeof descriptor.value === 'function') {
-        this.#returnTarget = previous as HTMLElement; this.overlay?.updateRestoreFocusTo(this.#returnTarget);
-      }
-    } catch { /* An unavailable previous focus target is not retained. */ }
+    this.#keepReturnTarget(previous);
   }
 
   /** The anchor's container-relative pixel position while its safe own coordinates are on screen. */

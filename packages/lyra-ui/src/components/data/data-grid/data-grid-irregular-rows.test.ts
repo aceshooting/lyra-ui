@@ -63,3 +63,21 @@ it('offers only the readable options of a select editor and keeps an unlisted va
   expect(el.stopEditing()).to.equal(true);
   expect(el.data[1]!.team).to.equal('B');
 });
+
+it('shows a row that the data repeats once, with and without a row key', async () => {
+  const [ada, lin] = items();
+  const data = [ada!, lin!, ada!];
+  for (const rowKey of [undefined, 'id', (row: Item) => row.id]) {
+    const el = await dataGrid<Item>(html`<lr-data-grid label="Repeated" .rowKey=${rowKey} .columns=${columns} .data=${data}></lr-data-grid>`);
+    expect(cells(el), String(rowKey)).to.deep.equal(['Ada', 'Lin']);
+  }
+});
+
+it('replaces a cell of an expanded grouped grid in place', async () => {
+  const el = await dataGrid<Item>(html`<lr-data-grid label="Grouped" row-key="id" .columns=${columns} .data=${items()} .groupBy=${'team'}></lr-data-grid>`);
+  el.expandAllRows();
+  await el.updateComplete;
+  expect(el.updateCells([{ rowKey: 3, columnId: 'name', value: 'Hopper' }])).to.equal(1);
+  await el.updateComplete;
+  expect(el.getProcessedRows().map(row => row.name)).to.include('Hopper');
+});

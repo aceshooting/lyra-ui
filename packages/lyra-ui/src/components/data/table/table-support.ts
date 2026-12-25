@@ -85,7 +85,7 @@ const TABLE_PART_NAME_SET: ReadonlySet<string> = new Set(TABLE_PART_NAMES);
 /** The names in a normalized `cellPart` result (see `cellContentPartNames`) that collide with one
  *  of the table's own parts. */
 export function reservedCellPartNames(names: string): string[] {
-  return names ? names.split(' ').filter((name) => TABLE_PART_NAME_SET.has(name)) : [];
+  return names.split(' ').filter((name) => TABLE_PART_NAME_SET.has(name));
 }
 
 /** One `rowAttributes(row, index)` value: a string or finite number is written as text, `true`

@@ -207,11 +207,14 @@ in the public stress suite.
    opts out.
 5. **One layout read per frame while resizing `lr-table` columns by keyboard.** Dropped: each key press
    already causes only one layout.
-6. **Leaner grid and chart entries.** In the public bundle comparison `lr-data-grid` measures about
-   221 KiB gzipped and `lr-lite-chart` about 136 KiB, two to six times the smallest full-featured
-   alternatives. Editing, grouping, export and column menus in the grid, and zoom, streaming and the
-   data table in the chart, are candidates for separately registered features. Breaking because a
-   single import no longer enables everything; the `lyra-v38` profile must add the feature imports.
+6. **Leaner grid and chart entries.** Implemented without separate feature imports, so one import still
+   enables everything. Before its first render `lr-data-grid` downloads about 98 KiB gzipped,
+   `lr-lite-chart` 105 KiB and `lr-chart` 108 KiB (without its Chart.js peer), including the shared
+   runtime of about 39 KiB that every page pays once. Grid export, editing, grouping, selection, column
+   gestures and header panels, and the lite chart's zoom, canvas renderer, PNG snapshots and streaming
+   buffer, load on first use. The larger totals of a public bundle comparison add up every chunk, also
+   those a page never requests. Most of what is left cannot move without a break: synchronous methods
+   such as `exportData()` of the chart and `getState()` of the grid would have to return promises.
 
 Each changed default needs a `lyra-v38` review entry, unchanged keyboard, selection, find and
 screen-reader behaviour, and before/after measurements on the workloads above.

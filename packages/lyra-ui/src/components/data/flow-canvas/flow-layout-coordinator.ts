@@ -252,7 +252,7 @@ export class FlowLayoutCoordinator {
       if (entry.target === this.camera.surface) {
         if (this.hooks.hasSource() || this.#hasFitOnce) this.flushFraming();
         if (this.hooks.hasSource()) this.source.requestScene();
-        this.scheduleGeometryRefresh();
+        if (!this.model.visibleFor(this.camera.surface)) this.scheduleGeometryRefresh();
         this.scheduleCompanionNotify(false);
         continue;
       }
@@ -265,7 +265,8 @@ export class FlowLayoutCoordinator {
       const width = box ? box.inlineSize : entry.contentRect.width;
       const height = box ? box.blockSize : entry.contentRect.height;
       const prev = this.measuredSizes.get(id);
-      if (!prev || prev.width !== width || prev.height !== height) {
+      // The layout pass measured whole pixels, so its size and this one can differ by the rounding.
+      if (!prev || Math.abs(prev.width - width) > 0.5 || Math.abs(prev.height - height) > 0.5) {
         this.measuredSizes.set(id, { width, height });
         (entry.target as HTMLElement).style.containIntrinsicSize = `auto ${width}px auto ${height}px`;
         changedIds.push(id);
@@ -301,10 +302,11 @@ export class FlowLayoutCoordinator {
   }
 
   scheduleGeometryRefresh(): void {
-    if (!this.host.isConnected || this.geometryRaf != null) return;
+    // A pending layout pass selects the visible items again itself.
+    if (!this.host.isConnected || this.geometryRaf != null || this.layoutRaf != null) return;
     this.geometryRaf = this.hooks.requestOwnerAnimationFrame(() => {
       this.geometryRaf = null;
-      if (this.host.isConnected) this.hooks.onViewportRevision();
+      if (this.host.isConnected && this.layoutRaf == null) this.hooks.onViewportRevision();
     });
   }
 
@@ -352,6 +354,7 @@ export class FlowLayoutCoordinator {
       if (!this.host.isConnected) return;
       if (!this.hooks.listShown()) this.measureNodeWrappers();
       this.#runAutoLayoutIfNeeded();
+      this.hooks.onViewportRevision();
       this.host.requestUpdate();
       this.flushFraming();
       if (!this.#hasFitOnce) this.#hasFitOnce = this.applyFit(DEFAULT_FIT_PADDING, true);

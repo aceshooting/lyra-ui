@@ -7,7 +7,9 @@ import {
   SHARED_LIVE_REGION_ATTRIBUTE,
 } from './native-modal-context.js';
 import { finiteDuration } from './numbers.js';
-import { composedParentElement, isAccessibilityVisible, isAriaTrue } from './accessibility-visibility.js';
+import { isAccessibilityVisible } from './accessibility-exposure.js';
+import { composedParentElement } from './active-element.js';
+import { isAriaTrue } from './aria-values.js';
 
 /** Options for a single `Announcer.announce()` call. */
 export interface AnnounceOptions {

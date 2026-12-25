@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil, nextFrame } from '@open-wc/testing';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
+import { twoFrames } from '../../../../test/frames.js';
 import { measurementAccess } from '../../../../test/data-grid.js';
 
 describe('data grid measured row shrink', () => {
@@ -57,4 +58,25 @@ describe('data grid measured row shrink', () => {
     expect(grid.shadowRoot!.querySelector('[part~="header-cell"][data-column-id="id"]')!.getBoundingClientRect().width).to.be.at.most(90);
     expect(widths['name']).to.be.greaterThan(300);
   });
+});
+
+it('gives formatter rows the height of --row-height and reaches a row after that height changes', async () => {
+  type Item = { id: number; name: string };
+  const grid = await fixture<LyraDataGrid<Item>>(html`<lr-data-grid label="Rows" row-key="id"
+    style="--row-height: 60px; --max-height: 300px"
+    .data=${Array.from({ length: 300 }, (_, id) => ({ id, name: `Row ${id}` }))}
+    .columns=${[{ field: 'name', label: 'Name', formatter: (value: unknown) => html`<b>${value}</b>` }]}></lr-data-grid>`);
+  const body = grid.shadowRoot!.querySelector('[part~="body"]')!;
+  const box = (index: number) => grid.shadowRoot!.querySelector(`[part~="row"][data-visible-index="${index}"]`)?.getBoundingClientRect();
+  const atTop = (index: number) => Math.abs((box(index)?.top ?? NaN) - body.getBoundingClientRect().top) <= 1;
+  await twoFrames();
+  expect(box(0)!.height).to.equal(60);
+  grid.scrollToIndex(150, { align: 'start' });
+  await waitUntil(() => atTop(150), 'row 150 is at the top');
+  grid.style.setProperty('--row-height', '120px');
+  grid.scrollToIndex(250, { align: 'start' });
+  await waitUntil(() => atTop(250), 'row 250 is at the top once the rows are higher');
+  await twoFrames();
+  expect(atTop(250)).to.equal(true);
+  expect(box(250)!.height).to.equal(120);
 });

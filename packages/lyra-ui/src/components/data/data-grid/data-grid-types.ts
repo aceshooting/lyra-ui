@@ -141,6 +141,9 @@ export interface DataGridColumn<Row = Record<string, unknown>> {
   readonly field?: string;
   readonly label?: string;
   readonly align?: 'left' | 'center' | 'right' | 'start' | 'end';
+  /** Alignment of one body cell, for a column that mixes texts and numbers. `undefined` keeps
+   *  `align`, which the header and footer always follow. */
+  readonly cellAlign?: (row: Row) => DataGridColumn<Row>['align'];
   readonly width?: number;
   readonly minWidth?: number;
   readonly maxWidth?: number;

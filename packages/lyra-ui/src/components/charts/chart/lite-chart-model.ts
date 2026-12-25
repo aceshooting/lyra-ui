@@ -410,6 +410,29 @@ export class LiteChartModel {
     return dash.length ? dash.join(' ') : 'none';
   }
 
+  readonly #sliceTotals = new WeakMap<object, { readonly maximum: number; readonly total: number }>();
+
+  /** The share of one pie or doughnut slice for a caller's formatter; nothing on other charts. */
+  sliceShare(datasetIndex: number, value: number): { readonly percentage: number } | undefined {
+    const series = this.polar ? this.datasets[datasetIndex] : undefined;
+    if (!series) return undefined;
+    let totals = this.#sliceTotals.get(series);
+    if (!totals) {
+      // Scaled by the largest slice, so that the sum cannot overflow.
+      let maximum = 0;
+      let total = 0;
+      for (const entry of series.data) {
+        if (typeof entry === 'number' && Number.isFinite(entry)) maximum = Math.max(maximum, Math.abs(entry));
+      }
+      for (const entry of series.data) {
+        if (maximum && typeof entry === 'number' && Number.isFinite(entry)) total += Math.abs(entry) / maximum;
+      }
+      totals = { maximum, total };
+      this.#sliceTotals.set(series, totals);
+    }
+    return { percentage: totals.total ? Math.abs(value) / totals.maximum / totals.total : 0 };
+  }
+
   /** Dispatches to the host-provided `pointText` formatter when set, otherwise `undefined` (the
    *  caller falls back to its own built-in template) — mirrors `lr-heatmap`'s `resolveCellText()`. */
   resolvePointText(
@@ -426,6 +449,7 @@ export class LiteChartModel {
       label,
       seriesLabel: this.seriesMeta(datasetIndex)?.label,
       axis: 'y',
+      ...this.sliceShare(datasetIndex, value),
     }) ?? callerFormatterText(this.host.pointText, label, value, datasetIndex);
   }
 

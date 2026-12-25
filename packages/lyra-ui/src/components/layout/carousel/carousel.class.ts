@@ -15,7 +15,7 @@ import {
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,
-} from '../../../internal/accessibility-visibility.js';
+} from '../../../internal/accessibility-exposure.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedAccessibilityText } from '../../../internal/announcement-text.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';

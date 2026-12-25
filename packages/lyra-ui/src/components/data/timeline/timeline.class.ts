@@ -629,12 +629,11 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private layoutContentInlineSize(): number {
     const width = layoutAxisExtent(this, 'width').size;
     const view = this.ownerDocument?.defaultView;
-    if (!view) return width;
-    const style = view.getComputedStyle(this);
+    const style = view?.getComputedStyle(this);
     const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
     let inset = 0;
     for (const edge of edges) {
-      const value = Number.parseFloat(style[edge]);
+      const value = Number.parseFloat(style?.[edge] as string);
       if (Number.isFinite(value)) inset += value;
     }
     return width - inset;
@@ -646,8 +645,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     const width = this.measuredInlineSize;
     if (!Number.isFinite(width) || width <= 0) return false;
     const view = this.ownerDocument?.defaultView;
-    if (!view) return false;
-    const fontSize = Number.parseFloat(view.getComputedStyle(this).fontSize);
+    const fontSize = Number.parseFloat(view?.getComputedStyle(this).fontSize as string);
     if (!Number.isFinite(fontSize) || fontSize <= 0) return false;
     return width >= Math.max(1, this.slottedCount) * fontSize * AUTO_ROW_ITEM_EMS;
   }
@@ -1176,7 +1174,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
 
   /** Whether an item carries author-authored inline declarations beyond our own time-scale props. */
   private hasAuthorInlineStyle(item: LyraTimelineItem): boolean {
-    const ownProps = (this.writtenOffsets.has(item) ? 1 : 0) + (this.writtenLanes.has(item) ? 1 : 0);
+    const ownProps = Number(this.writtenOffsets.has(item)) + Number(this.writtenLanes.has(item));
     return item.style.length > ownProps;
   }
 

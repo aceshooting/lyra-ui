@@ -129,6 +129,8 @@ const suites = {
       await editor(page).evaluate(element => { element.setAttribute('locale', 'de'); return element.updateComplete; });
       await until(page, () => text(page, 'B2'), 'German number', '1.234.567,89');
       assert.equal(await text(page, 'C2'), '1.1.2024');
+      // Numbers, dates and numeric results are at the end of the cell, texts at the start.
+      assert.deepEqual(await Promise.all(['A2', 'B2', 'C2', 'E2'].map(name => cell(page, name).evaluate(node => node.dataset.align))), ['start', 'end', 'end', 'end']);
       // A number may break into two lines, but no part of it may be cut off.
       assert.equal(await cell(page, 'B2').evaluate(node => node.scrollWidth <= node.clientWidth), true, 'the whole number is visible');
       await select(page, 'D5');
@@ -255,6 +257,17 @@ const suites = {
       await select(page, 'B9');
       await page.keyboard.press('Delete');
       await until(page, () => textOf(page, 'edit-error'), 'reason for one cell', await page.evaluate(() => window.__xlsxTest.strings.xlsxEditorMergedCell));
+    });
+    await check('a cut clears the cells that can change and counts the others with the reason', async () => {
+      await mount(page);
+      // The clipboard answers later, as a real one does.
+      await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise(resolve => { setTimeout(resolve, 50); }) } }); });
+      await select(page, 'A9');
+      await page.keyboard.press('Shift+ArrowRight');
+      await page.keyboard.press('Shift+ArrowRight');
+      await page.keyboard.press('ControlOrMeta+X');
+      await until(page, () => textOf(page, 'edit-error'), 'count and reason', 'Cells not changed: 2. This cell is part of a merged area. Edit the first cell of the area.');
+      await until(page, () => value(page, 'A9'), 'cut', null);
     });
   },
 
@@ -490,6 +503,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
         return left(0) < left(1);
       });
       assert.equal(order, true, 'the minus sign stays before the number');
+      assert.deepEqual(await Promise.all(['A2', 'B5'].map(name => cell(page, name).evaluate(node => getComputedStyle(node).textAlign))), ['right', 'left'], 'text at the start, a number at the end');
       await assertNoAxeViolations(page, id);
       await picture(page, 'xlsx-rtl');
     });

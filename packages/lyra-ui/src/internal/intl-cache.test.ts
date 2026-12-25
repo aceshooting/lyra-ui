@@ -5,6 +5,7 @@ import {
   getDisplayNames,
   getListFormat,
   getNumberFormat,
+  getPlainNumberFormat,
   getPluralRules,
   getRelativeTimeFormat,
   getSegmenter,
@@ -474,4 +475,10 @@ it('refuses to cache a large options bag that exposes a formatter option through
   expect(getNumberFormat('en', options) === first).to.equal(false);
   const plain = { ...noise, style: 'percent' } as Intl.NumberFormatOptions;
   expect(getNumberFormat('en', plain) === getNumberFormat('en', plain)).to.equal(true);
+});
+
+it('shares one formatter between the plain and the inspecting lookup', () => {
+  expect(getPlainNumberFormat('de-CH') === getNumberFormat('de-CH')).to.equal(true);
+  const options = { maximumFractionDigits: 1 };
+  expect(getPlainNumberFormat('de-CH', options) === getNumberFormat('de-CH', { ...options })).to.equal(true);
 });

@@ -118,6 +118,14 @@ describe('lr-table numeric variant, cell-editor min-inline-size and cell white-s
     expect(cs(el, '[part="row-total-cell"]').fontVariantNumeric).to.equal('tabular-nums');
     expect(cs(el, '[part="cell"][data-col-key="name"]').fontVariantNumeric, 'start-aligned column untouched').to.equal('normal');
 
+    const numeric = ['[part="cell"][data-col-key="score"]', '[part="footer-cell"][data-col-key="score"]', '[part="group-footer-cell"][data-col-key="score"]', '[part="row-total-cell"]'];
+    const text = '[part="cell"][data-col-key="name"]';
+    const inherited = cs(el, text).fontFamily;
+    expect(numeric.map(selector => cs(el, selector).fontFamily), 'inherited while unset').to.deep.equal(numeric.map(() => inherited));
+    el.style.setProperty('--lr-table-numeric-font-family', 'monospace');
+    expect(numeric.map(selector => cs(el, selector).fontFamily)).to.deep.equal(numeric.map(() => 'monospace'));
+    expect([cs(el, text).fontFamily, cs(el, '[part="header-cell"][data-col-key="score"]').fontFamily], 'text cells and headers keep theirs').to.deep.equal([inherited, inherited]);
+
     el.style.setProperty('--lr-table-numeric-variant', 'lining-nums');
     expect(cs(el, '[part="cell"][data-col-key="score"]').fontVariantNumeric).to.equal('lining-nums');
     expect(cs(el, '[part="footer-cell"][data-col-key="score"]').fontVariantNumeric).to.equal('lining-nums');

@@ -302,3 +302,17 @@ it('shows point colour values without a name for an explicitly empty color label
   await el.updateComplete;
   expect(tableCells(el).join('|')).to.contain('Color scale');
 });
+
+it('colors only the data points of a scale and ignores ids that cannot name a point', async () => {
+  const el = await scatter('color-scale="sequential"', (chart) => {
+    chart.selectedPoints = ['a', Number.NaN, null, 3] as never;
+    chart.pinnedPoints = 'a' as never;
+  });
+  const colors = (index: number): unknown => runtime(el)!.data.datasets[index]!.pointBackgroundColor;
+  expect((colors(0) as string[])).to.have.length(3);
+  el.datasets = [...series, { label: 'Plain', points: [{ id: 'p', x: 1, y: 2 }] }];
+  await el.updateComplete;
+  await waitUntil(() => runtime(el)?.data.datasets.length === 2);
+  expect(Array.isArray(colors(0))).to.equal(true);
+  expect(Array.isArray(colors(1))).to.equal(false);
+});

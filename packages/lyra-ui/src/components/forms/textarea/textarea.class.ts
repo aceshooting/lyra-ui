@@ -1,3 +1,4 @@
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { TextareaWidthObserver, clearTextareaFit, fitTextareaToContent } from '../../../internal/textarea-auto-size.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
@@ -11,7 +12,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import {
@@ -910,6 +911,11 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) this.settledDebounce.flush();
   };
+
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.value;
+  }
 
   override render(): TemplateResult {
     const supporting = {

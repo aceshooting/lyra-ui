@@ -1,6 +1,6 @@
 import { scheduleFrameOrHidden } from './owner-animation-frame.js';
-import { focusFirstAvailable } from './focus-navigation.js';
-import { composedContains } from './composed-tree.js';
+import { firstComposedFocusTarget, focusFirstAvailable } from './focus-navigation.js';
+import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
 import { deepActiveElementIn } from './active-element.js';
 
@@ -44,18 +44,52 @@ export function closedOverlayTargetsFor(opener: HTMLElement | null | undefined):
   return (opener && closedOverlayTargets.get(opener)?.()) ?? [];
 }
 
+interface OpenerSurroundings {
+  readonly parent: Element;
+  readonly next: Element | null;
+  readonly previous: Element | null;
+}
+const openerSurroundings = new WeakMap<HTMLElement, readonly OpenerSurroundings[]>();
+
+function recordOpenerSurroundings(opener: HTMLElement): void {
+  const { body, documentElement } = opener.ownerDocument;
+  const surroundings: OpenerSurroundings[] = [];
+  let child: Element = opener;
+  for (let parent = flattenedParentElement(child); parent && parent !== body && parent !== documentElement;
+    parent = flattenedParentElement(child)) {
+    surroundings.push({ parent, next: child.nextElementSibling, previous: child.previousElementSibling });
+    child = parent;
+  }
+  openerSurroundings.set(opener, surroundings);
+}
+
+/** For an opener that was removed while its surface was open: the control that took its place, else
+ *  the nearest one around it. */
+function targetNearRemoved(opener: HTMLElement, host: HTMLElement): HTMLElement | null {
+  for (const { parent, next, previous } of openerSurroundings.get(opener) ?? []) {
+    for (const root of [next, previous, parent]) {
+      if (!root?.isConnected || root.ownerDocument !== host.ownerDocument || composedContains(host, root)) continue;
+      const target = firstComposedFocusTarget(root);
+      if (target && !composedContains(host, target)) return target;
+    }
+  }
+  return null;
+}
+
 /** The element that held focus outside `host` when it opened -- the component's return target --
  *  or `null` when focus was on nothing focusable or already inside `host`. */
 export function captureFocusReturnOpener(host: HTMLElement): HTMLElement | null {
   const doc = host.ownerDocument;
-  const active = deepActiveElement(doc);
-  return active &&
-    active !== doc.body &&
-    active !== doc.documentElement &&
-    typeof (active as HTMLElement).focus === 'function' &&
-    !composedContains(host, active)
-    ? (active as HTMLElement)
-    : null;
+  const active = deepActiveElement(doc) as HTMLElement | null;
+  if (
+    !active ||
+    active === doc.body ||
+    active === doc.documentElement ||
+    typeof active.focus !== 'function' ||
+    composedContains(host, active)
+  ) return null;
+  recordOpenerSurroundings(active);
+  return active;
 }
 
 /** One close's deferred focus return -- see `DeferredFocusReturn.schedule()`. */
@@ -103,7 +137,8 @@ export interface DeferredFocusReturnRequest {
  * `stranded` names. Focus the user or host deliberately moved elsewhere in the meantime is never
  * taken back. It then focuses the first candidate that can hold focus -- never `<body>` or the
  * document element, where lost focus already sits -- or invokes the optional component-owned
- * fallback when none can. One bounded pass, not a poll.
+ * fallback when none can. Without such a fallback, an opener that was removed hands lost focus to the
+ * control nearest to where it was. One bounded pass, not a poll.
  *
  * `cancel()` -- and a later `schedule()` -- abandons a pending pass. Call it when the overlay
  * reopens, closes again, or the component disconnects.
@@ -144,10 +179,10 @@ class DeferredFocusReturn {
         (request.stranded ? request.stranded(active) : composedContains(host, active));
       if (!stranded) return;
       let candidates: readonly FocusReturnCandidate[];
+      // Focus that landed on an unrelated control is not pulled to a closed overlay's trigger.
+      const lost = !active || active === doc.body || active === doc.documentElement || composedContains(host, active);
       try {
         const own = request.candidates();
-        // Focus that landed on an unrelated control is not pulled to a closed overlay's trigger.
-        const lost = !active || active === doc.body || active === doc.documentElement || composedContains(host, active);
         candidates = lost ? [...own, ...own.flatMap(closedOverlayTargetsFor)] : own;
       } catch {
         // A resolver must not throw out of a deferred frame callback.
@@ -160,7 +195,12 @@ class DeferredFocusReturn {
         c !== doc.body && c !== doc.documentElement && (!c || c.ownerDocument === doc));
       // Focus already sits on the preferred target: nothing to repair.
       if (active && returnable.find(Boolean) === active) return;
-      if (!focusFirstAvailable(returnable)) request.fallback?.();
+      if (focusFirstAvailable(returnable)) return;
+      if (request.fallback) request.fallback();
+      else if (lost) {
+        const removed = candidates.find((candidate) => candidate && !candidate.isConnected);
+        if (removed) focusFirstAvailable(targetNearRemoved(removed, host));
+      }
     };
     void (async () => {
       // A failed update still ends the close; the pass then decides on the live state.

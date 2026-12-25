@@ -332,11 +332,9 @@ export const styles = css`
   /* filter: brightness() multiplies every channel: it lightened a dark highlight, did nothing to a
      white one, and, applying to the whole subtree, dragged [part='highlight-label']'s text with
      the box. Mixing the fill toward --lr-color-mix-partner always moves, and moves only that. */
-  /* forced-colors-contrast-ok: forced-colors rules below keep background transparent over the image and paint Highlight edges */
   [part="highlight"]:hover {
     background: ${hoverFill('var( --lr-image-viewer-highlight-fill, var(--_lr-image-viewer-highlight-fill) )')};
   }
-  /* forced-colors-contrast-ok: forced-colors rules below keep background transparent over the image and paint Highlight edges */
   [part="highlight"]:active {
     background: ${activeFill('var( --lr-image-viewer-highlight-fill, var(--_lr-image-viewer-highlight-fill) )')};
   }

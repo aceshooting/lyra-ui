@@ -17,7 +17,6 @@ let anchorAvoidModule: AnchorAvoidModule | undefined;
 let anchorAvoidPromise: Promise<AnchorAvoidModule | undefined> | undefined;
 
 function loadAnchorAvoid(): Promise<AnchorAvoidModule | undefined> {
-  if (anchorAvoidModule) return Promise.resolve(anchorAvoidModule);
   if (!anchorAvoidPromise) {
     anchorAvoidPromise = import('./map-anchor-avoid.js').then(
       mod => { anchorAvoidModule = mod; return mod; },

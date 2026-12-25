@@ -3,7 +3,7 @@ import { literalSetConverter } from './converters.js';
 import { snapshotPublicCollection } from './collection-snapshot.js';
 import { isObjectValue, readOwnDataValue } from './data-descriptors.js';
 import { finiteRange } from './numbers.js';
-import { shouldIgnoreNavigationKey } from './list-navigation.js';
+import { shouldIgnoreNavigationKey } from './key-guards.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-warning.js';
 import { ENGINE_3D_CONTRACT, engine3dContractViolation, isEngine3dModule, type Engine3dInstance, type Engine3dLoader, type Engine3dModule } from './engine-3d-loader.js';
 import { createOptionalPeerLoader } from './optional-peer-capabilities.js';

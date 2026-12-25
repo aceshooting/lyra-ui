@@ -422,6 +422,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private readonly boundLocalize = this.localize.bind(this);
   private tableRegionLabel: string | undefined;
   private tableRegionStrings: unknown;
+  /** Localized names by ordinal, so a further table does not localize them all again; entry 0 is
+   *  the pattern and locale they were made from. */
+  private tableRegionNames: string[] = [];
   private hasTableWrappers = false;
   private readonly fallbackCode = new MarkdownFallbackCodeScanner();
   private deps?: MarkdownDeps;
@@ -713,10 +716,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       if (tablesChanged || labelKey !== this.tableRegionLabel || this.strings !== this.tableRegionStrings) {
         this.tableRegionLabel = labelKey;
         this.tableRegionStrings = this.strings;
-        const format = getNumberFormat(this.effectiveLocale);
-        labelMarkdownTableWrappers(this.contentRoot(), (index, total) => total > 1
-          ? this.localize('markdownTableRegionIndexed', undefined, { index: format.format(index) })
-          : tableLabel);
+        labelMarkdownTableWrappers(this.contentRoot(), (index, total) => {
+          if (total === 1) return tableLabel;
+          if (index === 1) {
+            const key = `${this.localize('markdownTableRegionIndexed', undefined, { index: '' })}\n${this.effectiveLocale}`;
+            if (key !== this.tableRegionNames[0]) this.tableRegionNames = [key];
+          }
+          return this.tableRegionNames[index] ??= this.localize('markdownTableRegionIndexed', undefined, { index: getNumberFormat(this.effectiveLocale).format(index) });
+        });
       }
     }
     const remembered = this.rememberedFocus;
@@ -1396,7 +1403,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       sanitized: normalizeMarkdownHtmlMode(this.htmlMode) === 'sanitize',
       renderedHtml: this.renderedHtml,
       fallbackSegments: !progressiveRendering && this.renderedHtml === null
-        ? this.fallbackCode.segments(this.content ?? '') : null,
+        ? this.fallbackCode.segments(this.content ?? '') : this.fallbackCode.reset(),
       progressive: progressiveRendering ? { blocks: this.renderedBlocks, tail: this.streamingTail, view: this.liveView, revision: this.progressiveRevision, changedFrom } : null,
       hostAriaLabel: this.getAttribute('aria-label'),
       isDarkTheme: this.isDarkTheme,

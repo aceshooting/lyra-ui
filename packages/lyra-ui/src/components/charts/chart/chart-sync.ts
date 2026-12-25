@@ -1,6 +1,6 @@
 import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { adoptChartSyncStyles } from './chart-sync-style-adoption.js';
 
 /** Peer-neutral, document-scoped coordination for categorical chart interaction. */

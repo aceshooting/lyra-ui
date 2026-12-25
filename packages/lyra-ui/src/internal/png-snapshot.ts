@@ -1,4 +1,8 @@
-import { readCanvasRgba, resolveCanvasColor, toRgbaString } from './canvas-color.js';
+import { resolveCanvasColor } from './canvas-color.js';
+import { readCanvasRgba, toRgbaString } from './canvas-rgba.js';
+import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-encode.js';
+
+export { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-encode.js';
 
 /** Plot bitmap dimensions in pixels. Omitted dimensions use the corresponding allocated plot dimension. */
 export interface LyraChartSnapshotOptions {
@@ -10,12 +14,6 @@ export interface LyraChartSnapshotOptions {
    *  `color-mix()` included). Omitted, the PNG keeps a transparent background. */
   readonly background?: string | undefined;
 }
-
-/** Largest bitmap side and area a chart PNG export allocates. */
-export const PNG_SNAPSHOT_MAX_DIMENSION = 16384;
-export const PNG_SNAPSHOT_MAX_PIXELS = 16777216;
-
-const PNG_PREFIX = 'data:image/png;base64,';
 
 const disconnected = () => new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
 
@@ -37,35 +35,6 @@ function resolveSnapshotBackground(host: Element, background: unknown): string |
   const rgba = computed ? readCanvasRgba(host.ownerDocument, computed) : undefined;
   if (!rgba) throw new RangeError('The snapshot background must be a CSS color.');
   return toRgbaString(rgba);
-}
-
-/** Frees a temporary canvas's backing store without waiting for garbage collection. */
-export function releaseCanvas(canvas: HTMLCanvasElement): void {
-  canvas.width = 0;
-  canvas.height = 0;
-}
-
-/** Encodes a finished snapshot, first painting `background` under it when one is supplied. */
-export function encodeSnapshotPng(image: HTMLCanvasElement, background?: string): string {
-  let output = image;
-  try {
-    if (background !== undefined) {
-      output = image.ownerDocument.createElement('canvas');
-      output.width = image.width;
-      output.height = image.height;
-      const context = output.getContext('2d');
-      if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
-      context.fillStyle = background;
-      context.fillRect(0, 0, output.width, output.height);
-      context.drawImage(image, 0, 0);
-    }
-    const data = output.toDataURL('image/png');
-    if (!data.startsWith(PNG_PREFIX) || data.length <= PNG_PREFIX.length)
-      throw new DOMException('The canvas could not encode a PNG.', 'OperationError');
-    return data;
-  } finally {
-    if (output !== image) releaseCanvas(output);
-  }
 }
 
 /** Appends a rendered legend under the plot bitmap; loaded only when a snapshot asks for it. */

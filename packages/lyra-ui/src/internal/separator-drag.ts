@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isModifiedOrComposingKey } from './list-navigation.js';
+import { isModifiedOrComposingKey } from './key-guards.js';
 import { capturePointer, releasePointer, togglePointerGesture } from './pointer-capture.js';
 
 export type SeparatorAxis = 'inline' | 'block';

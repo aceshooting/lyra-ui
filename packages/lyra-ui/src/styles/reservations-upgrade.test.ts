@@ -22,7 +22,8 @@ after(() => {
   for (const link of loadedLinks) link.remove();
 });
 
-const TAGS = ['lr-badge', 'lr-checkbox', 'lr-chat-composer', 'lr-tab-group', 'lr-tab', 'lr-tab-panel'] as const;
+const TAGS = ['lr-badge', 'lr-checkbox', 'lr-chat-composer', 'lr-tab-group', 'lr-tab', 'lr-tab-panel',
+  'lr-radio', 'lr-radio-button', 'lr-progress-bar'] as const;
 type Box = { x: number; y: number; w: number; h: number };
 
 function box(el: Element): Box {
@@ -31,10 +32,11 @@ function box(el: Element): Box {
 }
 
 const MEASURED = ['#first-group', '#first-group-after', '#active-group', '#active-group-after', 'lr-checkbox',
-  '#checkbox-after', 'lr-badge', '#badge-line', 'lr-chat-composer', '#composer-after', '#composer-below', '#composer-below-after'] as const;
+  '#checkbox-after', 'lr-badge', '#badge-line', 'lr-chat-composer', '#composer-after', '#composer-below', '#composer-below-after',
+  'lr-radio', '#radio-after', '#radio-as-button', 'lr-radio-button', '#radio-button-after', '#bar', '#bar-labelled', '#bar-small', '#bar-after'] as const;
 
 describe('reservations.css upgrade shift', () => {
-  it('reserves tab group, tab, tab panel, checkbox, badge and chat composer (inline and below) at their upgraded size', async function () {
+  it('reserves tab group, tab, tab panel, checkbox, badge, radio, radio button, progress bar and chat composer (inline and below) at their upgraded size', async function () {
     oncePerPage(this);
     await loadStylesheet('tokens-root.css');
     await loadStylesheet('reservations.css');
@@ -60,6 +62,13 @@ describe('reservations.css upgrade shift', () => {
         <p id="composer-after">after</p>
         <lr-chat-composer id="composer-below" actions-layout="below"></lr-chat-composer>
         <p id="composer-below-after">after</p>
+        <lr-radio value="a">Basic</lr-radio><span id="radio-after">after</span>
+        <div><lr-radio id="radio-as-button" appearance="button" value="b">Pro</lr-radio></div>
+        <div><lr-radio-button value="c">Team</lr-radio-button><span id="radio-button-after">after</span></div>
+        <lr-progress-bar id="bar" value="40"></lr-progress-bar>
+        <lr-progress-bar id="bar-labelled" value="40">Uploading</lr-progress-bar>
+        <lr-progress-bar id="bar-small" size="xs" value="40"></lr-progress-bar>
+        <p id="bar-after">after</p>
       </div>
     `);
     for (const tagName of TAGS) expect(customElements.get(tagName) === undefined, `${tagName} must start undefined`).to.equal(true);
@@ -76,6 +85,9 @@ describe('reservations.css upgrade shift', () => {
       import('../components/lr-checkbox.js'),
       import('../components/lr-badge.js'),
       import('../components/lr-chat-composer.js'),
+      import('../components/lr-radio.js'),
+      import('../components/lr-radio-button.js'),
+      import('../components/lr-progress-bar.js'),
     ]);
     await waitUntil(() => TAGS.every((tagName) => customElements.get(tagName)), 'definitions did not load', { timeout: 5000 });
     for (const el of root.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(TAGS.join(','))) {
@@ -198,6 +210,56 @@ describe('reservations.css upgrade shift', () => {
       for (const key of ['x', 'y', 'w', 'h'] as const) {
         const tolerance = selector === '#ic' && key === 'y' ? 2 : 1;
         if (Math.abs(a[key] - b[key]) > tolerance) shifts.push(`${selector} ${key}: reserved ${a[key]}, upgraded ${b[key]}`);
+      }
+    }
+    expect(shifts).to.deep.equal([]);
+  });
+
+  it('reserves lr-card, lr-stat, lr-flag and an lr-table of one row close to their upgraded boxes', async function () {
+    oncePerPage(this);
+    await loadStylesheet('tokens-root.css');
+    await loadStylesheet('reservations.css');
+    const root = await fixture<HTMLElement>(html`
+      <div style="inline-size: 480px; font-size: 16px">
+        <lr-card id="card">Card text.</lr-card>
+        <p id="card-after">after card</p>
+        <lr-card id="regions"><div slot="header">Title</div>Card text.<div slot="footer">Footer</div></lr-card>
+        <p id="regions-after">after regions</p>
+        <lr-card id="spaced" style="--spacing: 20px; --border-width: 3px">Card text.</lr-card>
+        <p id="spaced-after">after spaced</p>
+        <lr-stat id="stat" label="Total" value="10"></lr-stat>
+        <p id="stat-after">after stat</p>
+        <lr-stat id="wide-stat" orientation="horizontal" label="Total" value="10"></lr-stat>
+        <p id="flag-line"><lr-flag id="flag" label="Lebanon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'/%3E"></lr-flag> Lebanon</p>
+        <lr-table id="table" aria-label="Names"></lr-table>
+        <p id="table-after">after table</p>
+      </div>
+    `);
+    const tags = ['lr-card', 'lr-stat', 'lr-flag', 'lr-table'];
+    for (const tagName of tags) expect(customElements.get(tagName) === undefined, `${tagName} must start undefined`).to.equal(true);
+    const table = root.querySelector('#table') as HTMLElement & { columns: unknown; rows: unknown };
+    const selectors = Array.from(root.querySelectorAll('[id]'), el => `#${el.id}`);
+    const snapshot = (): Record<string, Box> => Object.fromEntries(selectors.map(selector => [selector, box(root.querySelector(selector)!)]));
+    const before = snapshot();
+
+    await Promise.all([
+      import('../components/lr-card.js'),
+      import('../components/lr-stat.js'),
+      import('../components/lr-flag.js'),
+      import('../components/lr-table.js'),
+    ]);
+    table.columns = [{ key: 'name', label: 'Name', cell: (row: { name: string }) => row.name }];
+    table.rows = [{ name: 'Alpha' }];
+    for (const el of root.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(tags.join(','))) await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const upgraded = snapshot();
+
+    const shifts: string[] = [];
+    for (const selector of selectors) {
+      const [a, b] = [before[selector]!, upgraded[selector]!];
+      // A shift accumulates down the page, so each box is judged by its size only.
+      for (const key of ['w', 'h'] as const) {
+        if (Math.abs(a[key] - b[key]) > 2) shifts.push(`${selector} ${key}: reserved ${a[key]}, upgraded ${b[key]}`);
       }
     }
     expect(shifts).to.deep.equal([]);

@@ -442,7 +442,7 @@ function applyDataLayerRange(
     const id = `${sourceId}${suffix}`, native = map.getLayer(id);
     requireCurrentUpdate(current);
     if (!native) continue;
-    const min = Math.max(layer.minZoom, suffix === '-label' ? layer.label?.minZoom ?? 0 : 0), max = layer.maxZoom;
+    const min = Math.max(layer.minZoom, (suffix === '-label' && layer.label?.minZoom) || 0), max = layer.maxZoom;
     const rawMin = mapOwnValue(native, 'minzoom'), rawMax = mapOwnValue(native, 'maxzoom');
     const oldMin = typeof rawMin === 'number' ? rawMin : 0, oldMax = typeof rawMax === 'number' ? rawMax : 24;
     if (min !== oldMin || max !== oldMax) changes.push({ id, min, max, oldMin, oldMax });

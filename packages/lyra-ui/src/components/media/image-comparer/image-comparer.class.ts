@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
@@ -87,6 +88,10 @@ const IMAGE_COMPARER_ORIENTATION = horizontalOrientationConverter;
  * @since 4.0.0
  */
 export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {

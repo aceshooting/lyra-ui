@@ -198,6 +198,7 @@ export class LyraTileMap extends LyraElement {
     const caption = normalizeLabel(this.label);
     const name = normalizeLabel(authored) ?? caption ?? this.localize('map');
     const plotName = authored === '' ? undefined : name;
+    const noData = this.localize('noData');
     const heading = this.valueLabel === '' ? '' : normalizeLabel(this.valueLabel) ?? this.localize('chartTableValue');
     return html`<figure part="base">
       <figcaption>${caption ?? ''}</figcaption>
@@ -207,7 +208,7 @@ export class LyraTileMap extends LyraElement {
           const region = values.get(code);
           const text = resolved.get(code);
           const title = this.localize('chartValueLabel', undefined, {
-            label: cellNames.get(code) ?? code, value: text?.value ?? this.localize('noData'),
+            label: cellNames.get(code) ?? code, value: text?.value ?? noData,
           });
           // Text sizes are viewBox user units, like the squares, so a code stays inside its square at any text zoom.
           return svg`<g transform=${`translate(${col * 24} ${row * 24})`}>${nativeSvgTitle(title)}
@@ -215,7 +216,7 @@ export class LyraTileMap extends LyraElement {
               fill=${region ? tileColor(region.value, min, max) : 'var(--lr-color-surface)'}></rect>
             <text x="12" y="12" text-anchor="middle" dominant-baseline="central" font-size="7" stroke-width="1.5">${code.slice(0, 3)}</text></g>`;
         })}
-      </svg><div part="legend"><span>${heading}</span><bdi>${minText}</bdi><span class="ramp"></span><bdi>${maxText}</bdi></div>` : html`<p part="empty">${this.localize('noData')}</p>`}
+      </svg><div part="legend"><span>${heading}</span><bdi>${minText}</bdi><span class="ramp"></span><bdi>${maxText}</bdi></div>` : html`<p part="empty">${noData}</p>`}
       ${ranked.length ? html`<div class=${this.withDataTable ? '' : 'accessible-table'}><table part="table"><caption>${name}</caption>
         <thead><tr><th scope="col">${this.localize('chartTableName')}</th><th scope="col">${heading}</th></tr></thead>
         <tbody>${ranked.map(row => html`<tr><th scope="row"><bdi>${resolved.get(row.code)!.name}</bdi></th><td><bdi>${resolved.get(row.code)!.value}</bdi></td></tr>`)}</tbody>

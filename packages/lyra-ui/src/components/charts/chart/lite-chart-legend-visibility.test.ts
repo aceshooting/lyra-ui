@@ -124,6 +124,8 @@ it('renders timeComparison bands with data-encoding="band", dashed swatches, leg
       bands: [
         { lower: 'lo', upper: 'hi', label: 'P10–P90', opacity: 0.3, legend: true },
         { lower: 'lo', upper: 'hi', label: 'Background range', opacity: 0.1 },
+        { lower: 'lo', upper: 'hi', label: ' ', legend: true },
+        { lower: 'lo', upper: 'gone', label: 'Unknown bound', legend: true },
       ],
     }}
   ></lr-lite-chart>`);

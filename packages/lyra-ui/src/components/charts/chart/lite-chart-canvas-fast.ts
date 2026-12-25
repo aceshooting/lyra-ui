@@ -1,6 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { forcedColorEncoding } from './chart-forced-colors.js';

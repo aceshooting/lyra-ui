@@ -20,6 +20,8 @@ export type { LyraProgressVariant };
  * indicator's semantic palette from the library's shared semantic grid (`neutral` through
  * `danger`), defaulting to `brand`.
  *
+ * Server rendering: `render-and-hydrate` and static-safe, like `<lr-progress-ring>`.
+ *
  * @customElement lr-progress-bar
  * @slot - Label content, visible independently of `with-value`; live visible accessible text stays
  * synchronized through forwarding slots.
@@ -102,12 +104,15 @@ export class LyraProgressBar extends LyraProgressBase {
     const label = this.resolvedLabel;
     // Slotted text the server cannot sample stays exposed until the browser resolves it; the
     // percentage only joins the row while determinate.
-    const hasVisibleLabel = this.renderSlotPresence(Boolean(this.cachedVisibleLabelText)) ||
-      (this.withValue && !this.indeterminate);
+    const hasValue = this.withValue && !this.indeterminate;
+    const hasSlotted = Boolean(this.cachedVisibleLabelText);
+    const hasVisibleLabel = this.renderSlotPresence(hasSlotted) || hasValue;
+    // Nobody knows yet whether the exposed row has content, so an empty one must take no space.
+    const unresolved = hasVisibleLabel && !hasSlotted && !hasValue;
     return html`<div part="base progress-bar" role="progressbar" aria-label=${label}
       aria-valuemin="0" aria-valuemax=${this.safeMax} aria-valuenow=${this.progressValueNow}
       aria-valuetext=${this.progressValueText}>
-      <div part="label" ?hidden=${!hasVisibleLabel}><slot></slot><slot name="label"></slot>${this.withValue && !this.indeterminate ? html`<span>${this.formattedPercent}</span>` : nothing}</div>
+      <div part="label" ?hidden=${!hasVisibleLabel} ?data-unresolved=${unresolved}><slot></slot><slot name="label"></slot>${hasValue ? html`<span>${this.formattedPercent}</span>` : nothing}</div>
       <div part="track"><div part="indicator" style=${styleMap(this.indeterminate ? {} : { 'inline-size': `${this.percent}%` })}></div></div>
     </div>`;
   }

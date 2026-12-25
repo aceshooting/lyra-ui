@@ -46,10 +46,8 @@ import {
   literalSetConverter,
   omittedEmptyStringConverter,
 } from '../../../internal/converters.js';
-import {
-  isAccessibilitySubtreeExcluded,
-  isAriaTrue,
-} from '../../../internal/accessibility-visibility.js';
+import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
+import { isAriaTrue } from '../../../internal/aria-values.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/overlay-stack.js';
 import {
@@ -674,7 +672,9 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   }
 
   private syncRadios(preferred?: LyraRadio): void {
-    if (this.syncingRadios) return;
+    // The server cannot see the radios. They read `value` from here, so it must survive a sync that
+    // would find none.
+    if (this.syncingRadios || typeof Node === 'undefined') return;
     this.syncingRadios = true;
     try {
       const radios = this.radios();

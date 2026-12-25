@@ -3,7 +3,7 @@ import { getActiveNativeModal, isPageHelperRegion } from './native-modal-context
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import type { DeferredFocusReturnPass } from './deferred-focus-return.js';
 import { RenderedStateController } from './rendered-state.js';
-import { lockScroll } from './scroll-lock.js';
+import { acquireScrollLock } from './scroll-lock.js';
 import {
   acquireOverlayRoutingSuspension,
   activateOverlayStack,
@@ -49,6 +49,9 @@ export interface OverlayActivationOptions {
   suspendWhenUnrendered?: boolean | undefined;
   /** Ref-counts a document scroll lock for exactly as long as this entry is registered. */
   lockScroll?: boolean | undefined;
+  /** The scrollbar width read with `scrollbarWidthOf()` earlier in the same task, for the first
+   *  lock only. A later registration reads it again. */
+  scrollbarWidth?: number | undefined;
   /** Resolved after the synchronous focus return of a restoring close: the deferred pass for a
    *  target the host only re-shows afterward, or `undefined` to skip it. A pass still pending for
    *  the host is abandoned by every activation and deactivation. */
@@ -479,6 +482,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   let releaseScrollLock: (() => void) | undefined;
   let renderedState: RenderedStateController | undefined;
   let explicitlySuspended = false;
+  let { scrollbarWidth } = options;
   const coreHandle = activateOverlayStack({
     ...options,
     initiallySuspended: options.suspendWhenUnrendered === true,
@@ -486,7 +490,8 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     trapFocus: options.trapFocus !== false,
     onRegistered: (doc) => {
       if (modal) releaseModalState = retainModalState(doc);
-      if (options.lockScroll) releaseScrollLock = lockScroll(doc);
+      if (options.lockScroll) releaseScrollLock = acquireScrollLock(doc, scrollbarWidth);
+      scrollbarWidth = undefined;
     },
     onUnregistered: (_doc, deferResourceRelease) => {
       const releaseModal = releaseModalState;
@@ -523,6 +528,8 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     });
     renderedState.start();
   }
+  // Only a registration within this call may use the reading: the page can change before a later one.
+  scrollbarWidth = undefined;
 
   return {
     focusInitial: () => {

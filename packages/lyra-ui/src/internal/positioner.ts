@@ -1056,8 +1056,7 @@ function placeImpl(
     ? anchor as Element
     : (anchor as VirtualAnchor).contextElement;
   const scrollTargets = new Set<EventTarget>([
-    ...(reference ? getOverflowAncestors(reference) : []),
-    ...getOverflowAncestors(popup),
+    ...anchoredOverflowAncestors(reference, popup),
     ...(visualViewport ? [visualViewport] : []),
   ]);
   for (const target of scrollTargets) {
@@ -1096,6 +1095,25 @@ function placeImpl(
   visualViewport?.addEventListener('resize', updateFromVisualViewport);
 
   return session;
+}
+
+/** Every scroll container around the anchor or the popup. The two usually share most ancestors, so
+ *  one chain that contains the other is read alone. */
+function anchoredOverflowAncestors(reference: Element | undefined, popup: HTMLElement): readonly EventTarget[] {
+  if (!reference) return getOverflowAncestors(popup);
+  const contains = (element: Element, target: Element): boolean => {
+    const parent = fixedContainingBlockParentNode(target);
+    let node = fixedContainingBlockParentNode(element);
+    while (node !== parent) {
+      const next = fixedContainingBlockParentNode(node);
+      if (next === node) return false;
+      node = next;
+    }
+    return true;
+  };
+  if (contains(reference, popup)) return getOverflowAncestors(reference);
+  if (contains(popup, reference)) return getOverflowAncestors(popup);
+  return [...getOverflowAncestors(reference), ...getOverflowAncestors(popup)];
 }
 
 function isWindowLike(value: Element | Window): value is Window {
@@ -1146,10 +1164,13 @@ export function placeAnchoredSurfaceSession(
   validatePlaceInput(anchor, opts);
   const bridge = opts.hoverBridge;
   const fixed = (opts.strategy ?? 'fixed') === 'fixed';
-  const escape = (element: HTMLElement, eligible: boolean): void => {
-    if (isLibraryPromotedAndShowing(element)) return;
-    if (eligible && (opts.topLayer || needsTopLayerEscape(element))) promoteToTopLayer(element, popup);
+  /** Returns true when `element` was tested and no ancestor traps it. */
+  const escape = (element: HTMLElement, eligible: boolean, untrapped = false): boolean => {
+    if (isLibraryPromotedAndShowing(element)) return false;
+    const escapes = eligible && (opts.topLayer || (!untrapped && needsTopLayerEscape(element)));
+    if (escapes) promoteToTopLayer(element, popup);
     else stripStaleTopLayer(element);
+    return eligible && !escapes;
   };
   const referenceHidden = hide({ strategy: 'referenceHidden' });
   const referenceElement =
@@ -1164,8 +1185,10 @@ export function placeAnchoredSurfaceSession(
     releaseTopLayer(popup);
   }
   // Shown first, so the bridge stacks under the popup.
-  if (bridge) escape(bridge, true);
-  escape(popup, fixed);
+  const bridgeUntrapped = bridge ? escape(bridge, true) : false;
+  // An untrapped bridge was not promoted, so nothing ran since; the same parent gives the same answer.
+  escape(popup, fixed, bridgeUntrapped && bridge !== undefined &&
+    fixedContainingBlockParentNode(bridge) === fixedContainingBlockParentNode(popup));
   return placeImpl(anchor, popup, opts, {
     beforeCompute() {
       if (bridge) escape(bridge, true);

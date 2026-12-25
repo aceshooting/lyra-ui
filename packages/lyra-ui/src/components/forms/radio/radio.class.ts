@@ -2,7 +2,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
@@ -18,6 +18,7 @@ import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
@@ -95,6 +96,9 @@ let uncheckingStandalonePeers = false;
  * Host `aria-describedby` references resolve onto the internal radio, including button appearance,
  * and track live target changes, reconnect and document adoption. Explicit `checked` assignments
  * mark live state dirty even when unchanged; later default changes affect live state only after reset.
+ *
+ * Server rendering: `render-and-hydrate`. Inside a server-rendered `<lr-radio-group>` the radio takes
+ * its checked, disabled, required and size state from the group; elsewhere from its own attributes.
  *
  * @customElement lr-radio
  * @slot - Label content, including forwarded or element-only visuals.
@@ -313,6 +317,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   private _tabbable = true;
   private _buttonRunPosition: RadioButtonRunPosition = 'standalone';
   private groupOwner: RadioGroupController | null = null;
+  /** The group this radio is rendered inside on the server, where no light-DOM query exists. */
+  private serverGroup: (HTMLElement & RadioGroupController & { value: string; required: boolean }) | null = null;
   private standaloneRoot?: Document | ShadowRoot;
   private standaloneForm: HTMLFormElement | null = null;
   private standaloneName = '';
@@ -634,7 +640,24 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   override blur(): void {
     this[VALIDITY_ANCHOR]()?.blur();
   }
+  /** The server has no slot changes or group sync, so a radio reads its group's state itself. The
+   *  group's `value` decides; without one, the radio's own `checked` attribute stands. */
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (typeof Node !== 'undefined') return;
+    const group = serverSlotOwner(this, tag('radio-group')) as typeof this.serverGroup;
+    if (!group) return;
+    this.serverGroup = group;
+    const selects = group.value !== '' || group.getAttribute('value') === '';
+    if (selects) this.checked = group.value === this.value;
+    this.setGroupDisabled(group.disabled);
+    this.setGroupRequired(group.required && !group.disabled);
+    this.setGroupSize(group.size ?? null);
+    this.setGroupTabbable(this.checked || !selects);
+  }
+
   private currentGroup(): RadioGroupController | null {
+    if (this.serverGroup) return this.serverGroup;
     // Construction and nested Lit SSR happen before usable light-DOM ancestry exists. Defer
     // ownership discovery until connection, and tolerate partial DOM shims with no `closest()`.
     if (!this.isConnected) return null;
@@ -851,30 +874,37 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** One interactive node for both appearances: an `appearance` change patches it in place, so a
    *  focused radio keeps focus and emits no `blur`. Only its parts and children differ. */
   private renderControl(button: boolean): TemplateResult {
-    const disabled = this.effectiveDisabled;
+    // The group's state reaches the browser's radio before or after this first render, depending on
+    // which definition loads first. A hydrating render therefore leaves the server's attributes
+    // alone and reads its parts from them; the label sample always queues the next render, which
+    // writes the current ones.
+    const served = this.hydratingRender ? this.renderRoot.querySelector('[role="radio"]') : null;
+    const state = <T>(value: T): T | typeof noChange => (served ? noChange : value);
+    const disabled = served ? served.getAttribute('aria-disabled') === 'true' : this.effectiveDisabled;
+    const checked = served ? served.getAttribute('aria-checked') === 'true' : this.checked;
     const parts = (button
-      ? ['base', 'button', 'control', this.checked ? 'checked button--checked' : '', disabled ? 'disabled' : '']
+      ? ['base', 'button', 'control', checked ? 'checked button--checked' : '', disabled ? 'disabled' : '']
       : ['base', disabled ? 'disabled' : '']
     ).filter(Boolean).join(' ');
     return html`
       <span part=${parts} data-run=${button ? this.buttonRunPosition : nothing} role="radio"
-        tabindex=${disabled || !this._tabbable ? '-1' : '0'}
-        aria-checked=${this.checked ? 'true' : 'false'}
-        aria-disabled=${disabled ? 'true' : 'false'}
-        aria-required=${this.effectiveRequired ? 'true' : 'false'}
-        aria-invalid=${this.invalid ? 'true' : 'false'}
+        tabindex=${state(disabled || !this._tabbable ? '-1' : '0')}
+        aria-checked=${state(checked ? 'true' : 'false')}
+        aria-disabled=${state(disabled ? 'true' : 'false')}
+        aria-required=${state(this.effectiveRequired ? 'true' : 'false')}
+        aria-invalid=${state(this.invalid ? 'true' : 'false')}
         aria-label=${hostAriaLabel(this) ?? nothing}
         @click=${this.onClick} @keydown=${this.onKeyDown} @focus=${this.onFocus} @blur=${this.onBlur}>
-        ${button ? this.renderButtonContent() : this.renderIndicatorContent()}
+        ${button ? this.renderButtonContent() : this.renderIndicatorContent(checked)}
       </span>
     `;
   }
 
-  private renderIndicatorContent(): TemplateResult {
-    const controlParts = ['circle', 'control', this.checked ? 'checked control--checked' : '']
+  private renderIndicatorContent(checked: boolean): TemplateResult {
+    const controlParts = ['circle', 'control', checked ? 'checked control--checked' : '']
       .filter(Boolean).join(' ');
     return html`
-      <span part=${controlParts}>${this.checked ? html`<span part="dot checked-icon"></span>` : nothing}</span>
+      <span part=${controlParts}>${checked ? html`<span part="dot checked-icon"></span>` : nothing}</span>
       <span part="label" ?hidden=${!this.renderSlotPresence(this.hasLabel)}><slot @slotchange=${this.labelController.onSlotChange}></slot></span>
     `;
   }

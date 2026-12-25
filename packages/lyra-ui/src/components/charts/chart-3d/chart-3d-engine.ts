@@ -1,7 +1,7 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { ReactiveControllerHost } from 'lit';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { observeAdmission } from '../../../internal/engine-admission.js';
 import { ENGINE_STYLE_MEDIA_QUERIES, resolveEngineStyle, type EngineStyle } from '../../../internal/engine-style.js';
 import { createEngine3dLoader, type Engine3dInstance } from '../../../internal/engine-3d-loader.js';
@@ -84,7 +84,7 @@ export class Chart3dEngineController {
   ) { this.#refreshFrame = new OwnedFrame(host); }
 
   /** Disposes a renderer exactly once; a throwing peer disposer still retires ownership. */
-  #dispose(engine: Engine3dInstance | undefined): void {
+  #dispose(engine: Engine3dInstance | undefined | null): void {
     if (!engine || this.#disposed.has(engine)) return;
     this.#disposed.add(engine);
     try {
@@ -268,7 +268,7 @@ export class Chart3dEngineController {
     try {
       engine = await chart3dPointsLoader.create();
       if (!current()) {
-        this.#dispose(engine ?? undefined);
+        this.#dispose(engine);
         return;
       }
       if (!engine) {
@@ -366,7 +366,7 @@ export class Chart3dEngineController {
       if (current()) this.callbacks.changed();
     } catch (error) {
       if (current()) this.#fail(engine3dFailureReason(error));
-      else this.#dispose(engine ?? undefined);
+      else this.#dispose(engine);
     }
   }
 

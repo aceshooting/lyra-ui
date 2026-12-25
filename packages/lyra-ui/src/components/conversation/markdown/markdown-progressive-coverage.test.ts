@@ -191,8 +191,9 @@ describe('MarkdownProgressiveSession state transitions', () => {
     drain(value);
 
     expect(value.failed).to.equal(false);
-    expect(value.blocks[0]!.source).to.equal(`${first}\n\n`);
-    expect(value.blocks.at(-1)!.source).to.include('replacement');
+    const texts = value.blocks.map((block) => value.source.slice(block.start, block.end));
+    expect(texts[0]).to.equal(`${first}\n\n`);
+    expect(texts.at(-1)).to.include('replacement');
   });
 
   it('reports no live tail when only blank space follows the last settled group', () => {

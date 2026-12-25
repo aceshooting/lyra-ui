@@ -174,7 +174,7 @@ function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | unde
  * @cssprop [--lr-time-strip-track-bg=transparent] - Background fill of the primary track behind segments.
  * @cssprop [--lr-time-strip-track-radius=0] - Corner radius of the primary track.
  * @cssprop [--lr-time-strip-segment-border=transparent] - Default inset border color of segments and legend swatches when neither the segment nor its kind declares `edgeColor`.
- * @cssprop [--lr-time-strip-segment-separator=none] - Inline-end border shorthand separating adjacent solid segments.
+ * @cssprop [--lr-time-strip-segment-separator=none] - Border shorthand between two segments that touch, drawn at the end of the first. Outlined segments keep their own border.
  * @cssprop [--lr-time-strip-segment-radius=0] - Corner radius of each segment.
  * @cssprop [--lr-time-strip-segment-min-inline-size=0] - Minimum inline size of each segment.
  * @cssprop [--lr-time-strip-band-color=var(--lr-color-text)] - Color of secondary intervals and their legend swatch.
@@ -485,6 +485,9 @@ export class LyraTimeStrip extends LyraElement {
     });
     const packed = this.laneMode === 'pack' ? packTimeStripLanes(rows) : undefined;
     const laneCount = packed?.count ?? 1;
+    // Two sums that name the same time can differ in their last bits.
+    const boundary = (index: number, offset: number) => `${packed?.lanes[index] ?? 0} ${Math.round(offset * 1e9)}`;
+    const starts = new Set(rows.map(({ range }, index) => boundary(index, range.offset)));
     const data = rows.map(({ segment, range }, index) => {
       const kind = kinds.get(segment.kind)!;
       const lane = packed?.lanes[index] ?? 0;
@@ -504,6 +507,7 @@ export class LyraTimeStrip extends LyraElement {
       variants.set(appearance.swatchKey, appearance);
       const detail = this.localize('timeStripSegment', undefined, { label, start, end });
       return { kind, category, label, shortLabel, start, end, detail, appearance, lane,
+        adjacent: range.width > 0 && starts.has(boundary(index, range.offset + range.width)),
         center: range.offset + range.width / 2, offset: range.offset, paint: {
         insetInlineStart: `${range.offset * 100}%`, inlineSize: `${range.width * 100}%`,
         insetBlockEnd: `${(laneCount - lane - 1) * 100 / laneCount}%`,
@@ -609,7 +613,7 @@ export class LyraTimeStrip extends LyraElement {
           ${guard([data, active], () => data.map((row, i) =>
             // hit-area-exempt: each inspectable mark must preserve its numeric width and intervening gaps.
             html`<div part="segment" role="listitem" tabindex=${i === active ? 0 : -1}
-            aria-label=${row.detail} data-style=${row.appearance.style} data-encoding=${row.appearance.encoding ?? nothing} ?data-hatch=${Boolean(row.appearance.hatchLabel)} style=${styleMap(row.paint)}
+            aria-label=${row.detail} data-style=${row.appearance.style} data-encoding=${row.appearance.encoding ?? nothing} ?data-hatch=${Boolean(row.appearance.hatchLabel)} ?data-adjacent=${row.adjacent} style=${styleMap(row.paint)}
             @pointerleave=${(event: PointerEvent) => {
               if (!event.relatedTarget || event.relatedTarget !== this.renderRoot.querySelector('[role="tooltip"]')) this.hovered = null;
             }}

@@ -271,6 +271,18 @@ it('gives each data-table activation button a public part and the minimum hit ar
   expect(button.getBoundingClientRect().height).to.be.at.least(minimum - 0.5);
 });
 
+it('activates a point from its data-table button only, not from the row heading beside it', async () => {
+  const el = await fixture<LyraChart>(html`<lr-chart with-data-table .labels=${['A']}
+    .datasets=${[{ label: 'Units', data: [1] }]}></lr-chart>`);
+  await waitUntil(() => !!el.chart);
+  let activations = 0;
+  el.addEventListener('lr-point-activate', () => { activations++; });
+  el.shadowRoot!.querySelector<HTMLElement>('[part="data-table"] tbody th')!.click();
+  expect(activations).to.equal(0);
+  el.shadowRoot!.querySelector<HTMLElement>('[part~="data-table-button"]')!.click();
+  expect(activations).to.equal(1);
+});
+
 it('defers spatial controller creation until a spatial source is assigned', async () => {
   const el = await fixture<LyraChart>(html`<lr-chart type="scatter"></lr-chart>`);
   const points = [{ id: 'p', seriesId: 's', x: 1, y: 1, sourceIndex: 0 }];

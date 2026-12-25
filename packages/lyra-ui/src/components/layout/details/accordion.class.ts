@@ -11,7 +11,7 @@ import {
   deepActiveElementIn,
 } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-visibility.js';
+import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
   LyraElement,

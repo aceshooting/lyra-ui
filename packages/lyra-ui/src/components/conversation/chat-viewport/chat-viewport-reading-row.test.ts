@@ -45,10 +45,18 @@ async function mount(rows: readonly HTMLElement[], top = 0): Promise<{ el: LyraC
 const button = () => box('button', 30, 'Show earlier messages');
 const dateLine = (style = '') => box('div', 20, 'Today', style);
 
+/** One application element that renders the whole transcript in its own shadow root. */
+const shadowed = (rows: readonly HTMLElement[]): HTMLElement => {
+  const host = box('div', 0);
+  host.attachShadow({ mode: 'open' }).append(document.createElement('style'), wrap(rows));
+  return host;
+};
+
 /** Each shape: the direct children of the viewport for the given messages. */
 const shapes: Record<string, (rows: HTMLElement[]) => HTMLElement[]> = {
   'one wrapper': rows => [wrap(rows, 'display:flex;flex-direction:column;gap:8px')],
   'one wrapper without a box': rows => [wrap(rows, 'display:contents')],
+  'one element with its own shadow root': rows => [shadowed(rows)],
   'a button before direct messages': rows => [button(), ...rows],
   'a button before a wrapper': rows => [wrap([button()]), wrap(rows)],
   'a wrapper with a date line first': rows => [wrap([dateLine(), ...rows])],
@@ -76,7 +84,7 @@ describe('the reading position in a transcript with wrappers and other rows', ()
   }
 
   it('holds plain rows below a button and inside one wrapper', async () => {
-    for (const build of [shapes['a button before direct messages']!, shapes['one wrapper']!, shapes['a button before a wrapper']!]) {
+    for (const build of [shapes['one element with its own shadow root']!, shapes['a button before direct messages']!, shapes['one wrapper']!, shapes['a button before a wrapper']!]) {
       const rows = list(20, plain);
       const { scroll } = await mount(build(rows));
       const before = offsetIn(scroll, rows[0]!);
@@ -207,6 +215,13 @@ describe('findReadingRow', () => {
     expect(await find(html`<div id="box" style="height:300px;overflow:auto">${rows}</div>`)).to.equal('box||false');
     expect(await find(html`<div id="box">Text ${rows}</div>`)).to.equal('box||false');
     expect(await find(html`<div id="box" style="padding-block-start:250px">${rows}</div>`)).to.equal('box||false');
+  });
+
+  it('keeps an element whose content is its own text, whatever its shadow root holds', async () => {
+    const host = await fixture<HTMLElement>(html`<div style="height:300px">Text</div>`);
+    host.id = 'host';
+    host.attachShadow({ mode: 'open' }).append(wrap([document.createElement('slot')]));
+    expect(findReadingRow([host], host.getBoundingClientRect())!.element.id).to.equal('host');
   });
 
   it('looks through a forwarded slot', async () => {

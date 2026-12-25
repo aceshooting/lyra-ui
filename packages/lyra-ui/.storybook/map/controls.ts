@@ -18,6 +18,12 @@ export const compactCredits = () => html`
       style="inline-size: min(100%, 24rem); block-size: 18rem"></lr-map>
   `;
 
+export const roundCredits = () => html`
+    <lr-map label="Map with a round credits button" .mapStyle=${offlineStyle}
+      .controls=${{ scale: true, attribution: { compact: true, initialExpanded: false, customAttribution: ['Local survey contributors', 'Regional elevation data'] } }}
+      style="inline-size: min(100%, 32rem); block-size: 18rem; --lr-map-attribution-toggle-size: 2.25rem; --lr-map-attribution-radius: 1.125rem; --lr-map-attribution-compact-padding: 0; --lr-map-attribution-expanded-padding: var(--lr-space-xs) var(--lr-space-s); --lr-map-attribution-max-inline-size: 20rem; --lr-map-scale-bar-display: none; --lr-map-scale-radius: var(--lr-radius-pill)"></lr-map>
+  `;
+
 export const creditOrder = () => html`
     <lr-map label="Map with ordered credits" .mapStyle=${offlineStyle}
       .controls=${{ attribution: { compact: false, attributionOrder: 'declared', customAttribution: [

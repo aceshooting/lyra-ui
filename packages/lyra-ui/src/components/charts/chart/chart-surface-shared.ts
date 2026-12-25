@@ -10,8 +10,7 @@ export function createReducedMotionWatch(host: Element, redraw: () => void) {
   };
   return {
     arm(): void {
-      if (stop) return;
-      stop = observeReducedMotion(host, () => {
+      stop ??= observeReducedMotion(host, () => {
         if (host.isConnected) redraw();
       });
     },

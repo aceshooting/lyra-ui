@@ -1,3 +1,4 @@
+import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -840,6 +841,11 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     return html`<span part="start" ?hidden=${!this.slots.has('start')}>
       <slot name="start"></slot>
     </span>`;
+  }
+
+  /** @internal */
+  [SERVER_TEXTAREA_TEXT](): string {
+    return this.value;
   }
 
   override render(): TemplateResult {

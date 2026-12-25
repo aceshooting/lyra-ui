@@ -165,9 +165,11 @@ it('applies segment separator, radius, and min-inline-size tokens while preservi
         --lr-time-strip-segment-min-inline-size: 10px;
       "
       .kinds=${kinds}
-      .segments=${[{ start: 0, end: 1, kind: 'work' }, { start: 1, end: 50, kind: 'travel' }]}
+      .segments=${[{ start: 0, end: 1, kind: 'work' }, { start: 1, end: 50, kind: 'travel' }, { start: 60, end: 70, kind: 'work' }]}
     ></lr-time-strip>
   `);
+  expect([...themed.shadowRoot!.querySelectorAll('[part="segment"]')].map(part => getComputedStyle(part).borderInlineEndStyle),
+    'only between segments that touch').to.deep.equal(['solid', 'none', 'none']);
   const seg = themed.shadowRoot!.querySelector<HTMLElement>('[part="segment"]')!;
   const style = getComputedStyle(seg);
   expect(style.borderInlineEndStyle).to.equal('solid');

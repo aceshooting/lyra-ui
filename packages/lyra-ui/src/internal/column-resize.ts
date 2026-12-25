@@ -1,4 +1,4 @@
-import { isModifiedOrComposingKey } from './list-navigation.js';
+import { isModifiedOrComposingKey } from './key-guards.js';
 import { capturePointer, releasePointer, togglePointerGesture } from './pointer-capture.js';
 
 /** Shared interaction math for vertical column separators. The component owns its width storage

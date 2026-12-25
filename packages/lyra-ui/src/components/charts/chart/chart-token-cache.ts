@@ -85,8 +85,13 @@ export class ChartTokenCache {
     return rawValue ? this.resolve(rawValue, fallback) : fallback;
   }
 
+  /** The scope's live style; one running draw shares a single declaration. */
+  #style(): CSSStyleDeclaration {
+    return (this.#draw ? this.sync() : this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope)) ?? this.scope.style;
+  }
+
   styleColor(name: string, fallback: string): string {
-    const value = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style).getPropertyValue(name).trim();
+    const value = this.#style().getPropertyValue(name).trim();
     return this.resolveProperty(name, value, fallback);
   }
 
@@ -117,7 +122,7 @@ export class ChartTokenCache {
   }
 
   styleNumber(name: string, fallbackToken: string | undefined, fallback: number): number {
-    const computed = (this.scope.ownerDocument?.defaultView?.getComputedStyle(this.scope) ?? this.scope.style);
+    const computed = this.#style();
     const value =
       computed.getPropertyValue(name).trim() || (fallbackToken ? computed.getPropertyValue(fallbackToken).trim() : '');
     return this.resolveNumberValue(name, fallbackToken, value, fallback);
@@ -147,18 +152,19 @@ export class ChartTokenCache {
 
   /** Records only the inputs used by a successful canvas draw. */
   rememberTheme(): void {
+    const computed = this.#draw?.computed;
     this.#draw = undefined;
     this.#colorVariables = new Set(this.#drawColorVariables);
-    this.#themeSnapshot = this.#themeFingerprint();
+    this.#themeSnapshot = this.#themeFingerprint(computed);
     for (const key of this.values.keys()) {
       if (!this.#drawCacheKeys.has(key)) this.values.delete(key);
     }
   }
 
-  #themeFingerprint(): string | undefined {
+  #themeFingerprint(live?: CSSStyleDeclaration): string | undefined {
     const view = this.scope.ownerDocument?.defaultView;
     if (!view?.getComputedStyle) return undefined;
-    const computed = view.getComputedStyle(this.scope);
+    const computed = live ?? view.getComputedStyle(this.scope);
     const root = this.scope.ownerDocument.documentElement;
     const names = [...THEME_TOKENS, ...this.#colorVariables];
     const values = names.map(name => computed.getPropertyValue(name));

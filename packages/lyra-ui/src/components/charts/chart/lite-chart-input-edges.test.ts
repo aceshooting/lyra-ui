@@ -261,3 +261,38 @@ describe('lr-lite-chart retained marks and measured labels', () => {
     expect(csv).to.include('Beta,34');
   });
 });
+
+describe('lr-lite-chart arrays that cannot be read', () => {
+  const unreadable = <T>(entries: T[]): T[] =>
+    new Proxy(entries, { getOwnPropertyDescriptor() { throw new Error('unreadable'); } });
+
+  it('keeps the readable series, labels and colours', async () => {
+    const el = await mount(html`<lr-lite-chart style="width:300px" .labels=${['A', 'B']}
+      .datasets=${[{ label: 'S', data: new Float64Array([1, 2]), colors: unreadable(['red', 'blue']) }]}></lr-lite-chart>`);
+    expect(marks(el)).to.equal(2);
+    el.labels = unreadable(['A', 'B']);
+    await el.updateComplete;
+    expect(el.labels).to.deep.equal([]);
+    el.datasets = unreadable([{ label: 'S', data: new Float64Array([1, 2]) }]);
+    await el.updateComplete;
+    expect(el.datasets).to.deep.equal([]);
+    expect(marks(el)).to.equal(0);
+  });
+});
+
+it('places prepared categories edge-aligned, reversed and banded by category id', async () => {
+  const el = await mount(html`<lr-lite-chart type="bar" category-alignment="edge" reverse-categories style="width:400px"
+    .categoryBands=${[{ start: 'b', end: 'c', label: 'Late' }]}
+    .preparedData=${{
+      kind: 'categories', revision: 'edge', aggregation: 'sum', counts: { sourceCount: 3, validCount: 3, invalidCount: 0 },
+      categories: ['a', 'b', 'c'].map(id => ({ id, label: id.toUpperCase() })), categoryCounts: [1, 1, 1],
+      series: [{ id: 's', label: 'Metric', values: [12, 34, 20] }],
+    }}></lr-lite-chart>`);
+  await waitUntil(() => marks(el) === 3, 'prepared bars');
+  const x = [...el.shadowRoot!.querySelectorAll('[part="bar"]')]
+    .sort((a, b) => Number(a.getAttribute('data-index')) - Number(b.getAttribute('data-index')))
+    .map(bar => bar.getBoundingClientRect().left);
+  expect(x[0]).to.be.greaterThan(x[1]!);
+  expect(x[1]).to.be.greaterThan(x[2]!);
+  expect(el.shadowRoot!.querySelectorAll('[part~="category-band"]').length).to.equal(1);
+});

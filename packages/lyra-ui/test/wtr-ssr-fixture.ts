@@ -260,6 +260,8 @@ function outline(root: Node): string[] {
       lines.push(`${indent}  #shadow-root`);
       for (const child of node.shadowRoot.childNodes) visit(child, depth + 2);
     }
+    // A textarea's text child is its served default, like a served `value`; the live value is above.
+    if (node instanceof HTMLTextAreaElement) return;
     for (const child of node.childNodes) visit(child, depth + 1);
   };
   for (const child of root.childNodes) visit(child, 0);

@@ -1583,9 +1583,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     tabStop: boolean,
     disabled: boolean,
     pressed: boolean | undefined,
+    words: FormatShortcutWords,
   ): TemplateResult {
     const label = this.localize(ACTION_LABELS[action]);
-    const meta = richTextToolbarButtonMeta(action, this.shortcutIsMac, this.shortcutWords);
+    const meta = richTextToolbarButtonMeta(action, this.shortcutIsMac, () => words);
     const pressedPart = pressed ? ' toolbar-button-pressed' : '';
     return html`<button
       type="button"
@@ -1634,6 +1635,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       const firstEnabled = buttonStates.findIndex((entry) => !entry.disabled);
       ownTabStop = firstEnabled >= 0 ? firstEnabled : (actions.length > 0 ? 0 : -1);
     }
+    const words = this.shortcutWords();
     return html`<div part="header">
       ${actions.length > 0
         ? html`<div part="toolbar" role="toolbar" aria-label=${this.localize('richTextEditorToolbar')} aria-controls="content"
@@ -1649,6 +1651,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
                   index === ownTabStop,
                   actionDisabled,
                   pressed,
+                  words,
                 ),
               )}
             </div>

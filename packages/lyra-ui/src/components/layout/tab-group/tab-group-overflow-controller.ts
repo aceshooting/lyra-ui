@@ -15,7 +15,7 @@ import {
   resolveListMove,
   shouldIgnoreNavigationKey,
 } from '../../../internal/list-navigation.js';
-import { isHostLayoutRendered } from '../../../internal/accessibility-visibility.js';
+import { isHostLayoutRendered } from '../../../internal/accessibility-exposure.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { chevronIcon, menuIcon } from '../../../internal/icons.js';
 import { layoutScale } from '../../../internal/layout-scale.js';

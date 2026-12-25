@@ -88,6 +88,8 @@ export interface XlsxCell extends XlsxCellAddress {
   readonly stale: boolean;
   /** True for a formula that a protected sheet hides. */
   readonly formulaHidden: boolean;
+  /** True while a number or a date is shown, also as the result of a formula. */
+  readonly numeric: boolean;
   /** Null when the cell can be edited, else the reason to give. */
   readonly refusal: XlsxRefusalCode | null;
 }

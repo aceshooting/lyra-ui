@@ -1,7 +1,7 @@
 import type { ReactiveControllerHost } from 'lit';
 import { deferredPlace } from './anchored-overlay-runtime.js';
 import { isKeyboardFocusEvent } from './focus-modality.js';
-import { shouldIgnoreNavigationKey } from './list-navigation.js';
+import { shouldIgnoreNavigationKey } from './key-guards.js';
 import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { OwnedTimeout } from './owned-timer.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';

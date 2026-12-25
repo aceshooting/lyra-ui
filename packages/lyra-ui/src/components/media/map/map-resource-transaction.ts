@@ -1,19 +1,10 @@
-import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import type { MapExternalSourceEffects } from './map-external-source-effects.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { loadMapOwnedFeatureRuntime } from './map-feature-loader.js';
 import type { MapHost, MapServices } from './map-session-context.js';
-import { EMPTY_CANONICAL_MAP_DATA_LAYERS, loadedLayerEngine, ownedFeaturesRequested, UNPROJECTED_MAP_VALUE } from './map-layer-inputs.js';
+import { EMPTY_CANONICAL_MAP_DATA_LAYERS, listRequested, loadedLayerEngine, ownedFeaturesRequested, UNPROJECTED_MAP_VALUE } from './map-layer-inputs.js';
 
 type MapOwnedFeatures = InstanceType<NonNullable<typeof loadMapOwnedFeatureRuntime.loaded>['MapOwnedFeatures']>;
-
-function basemapInteractionsRequested(value: unknown): boolean {
-  try {
-    return Array.isArray(value) && (readOwnArrayLength(value) ?? 0) > 0;
-  } catch {
-    return true;
-  }
-}
 
 declare module './map-session-context.js' {
   interface MapServices { readonly resources: MapResourceTransaction; }
@@ -97,7 +88,7 @@ export class MapResourceTransaction {
       this.optionalStarted || this.externalStarted ||
       model.overlayGroups.size > 0 ||
       ownedFeaturesRequested(overlays, images, styleOverrides) ||
-      basemapInteractionsRequested(host.interactiveBasemapLayers);
+      listRequested(host.interactiveBasemapLayers);
     const hasFailure = model.invalidModel || model.runtimeUnavailable() || geojson.length > 0 || model.canonicalChoropleth !== undefined;
     if (!needsOwned && !hasFailure) {
       // Bare-map synchronous fast path: no data layers, choropleth, overlays, images, overrides,

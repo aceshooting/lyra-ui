@@ -160,7 +160,7 @@ export class AvCueSourceController {
             return values;
           } catch (error) {
             if (current(request.signal)) {
-              this.pageFailure = !this.unavailable || this.pageFailure;
+              if (!this.unavailable) this.pageFailure = true;
               this.unavailable = true;
               this.options.changed();
             }

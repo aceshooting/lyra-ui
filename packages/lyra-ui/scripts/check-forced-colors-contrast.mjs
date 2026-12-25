@@ -70,6 +70,13 @@ function forcedColorsRestoresContrast(rule) {
   );
 }
 
+/** A removed fill shows the surface behind it, which suits every text color but `HighlightText`. */
+function forcedColorsRemovesFill(rule, anchor) {
+  if (!rule.inForcedColors || getBackgroundDecl(rule)?.value.trim().toLowerCase() !== 'transparent') return false;
+  const color = getColorDecl(rule) ?? getColorDecl(anchor);
+  return !(color && HIGHLIGHT_TEXT_RE.test(color.value));
+}
+
 function splitIntoCompoundSegments(selectorAst) {
   const segments = [];
   let current = [];
@@ -455,10 +462,10 @@ function cascadeBeats(challenger, defender) {
   return false;
 }
 
-function isCoveredByForcedColorsInteractionRule(hoverRule, hoverInfo, pointerState, fcRules, fcInfos) {
+function isCoveredByForcedColorsInteractionRule(hoverRule, hoverInfo, pointerState, anchor, fcRules, fcInfos) {
   for (let index = 0; index < fcRules.length; index += 1) {
     const candidate = fcRules[index];
-    if (!forcedColorsRestoresContrast(candidate)) continue;
+    if (!forcedColorsRestoresContrast(candidate) && !forcedColorsRemovesFill(candidate, anchor)) continue;
     const info = fcInfos[index];
     if (!info.subject.pointerStates.has(pointerState) && !info.host.pointerStates.has(pointerState)) continue;
     if (!selectorsCanMatchSameElement(info, hoverInfo)) continue;
@@ -574,7 +581,7 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
       if (!genericForcedColorsMatchesTarget(fcInfo, hoverInfo, attrToParts)) continue;
 
       const uncoveredStates = [...pointerStates].filter(
-        (state) => !isCoveredByForcedColorsInteractionRule(hoverRule, hoverInfo, state, fcAllRules, fcAllInfos),
+        (state) => !isCoveredByForcedColorsInteractionRule(hoverRule, hoverInfo, state, fcRule, fcAllRules, fcAllInfos),
       );
       if (uncoveredStates.length === 0) continue;
 

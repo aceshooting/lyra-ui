@@ -1,11 +1,11 @@
 import { tag } from './prefix.js';
 
+export { composedParentElement } from './active-element.js';
 export {
-  composedParentElement,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,
-} from './accessibility-visibility.js';
+} from './accessibility-exposure.js';
 
 const NEXT_ID_STATE = Symbol.for('@aceshooting/lyra-ui.next-id-state.v1');
 

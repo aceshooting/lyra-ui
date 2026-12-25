@@ -346,6 +346,15 @@ export function getNumberFormat(
   );
 }
 
+/**
+ * {@link getNumberFormat} for plain option literals the library writes itself: the same cache entry,
+ * without the option inspection a caller-owned bag needs. Every component carries this one.
+ */
+export function getPlainNumberFormat(locale: string, options?: Readonly<Intl.NumberFormatOptions>): Intl.NumberFormat {
+  const safeLocale = resolveIntlLocale(locale);
+  return getCached(numberFormatCache, cacheKey(safeLocale, options), () => new Intl.NumberFormat(safeLocale, options));
+}
+
 const messageNumberOptions = Object.assign(Object.create(null) as Intl.NumberFormatOptions, {
   maximumFractionDigits: 20,
   useGrouping: false,

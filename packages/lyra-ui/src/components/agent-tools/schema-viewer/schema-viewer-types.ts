@@ -1,14 +1,15 @@
+/** A JSON Schema. A sub-schema can also be `true`, which allows any value, or `false`, which allows none. */
 export interface JsonSchemaNode {
   readonly $ref?: string;
-  readonly $defs?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly definitions?: Readonly<Record<string, JsonSchemaNode>>;
+  readonly $defs?: Readonly<Record<string, JsonSchemaNode | boolean>>;
+  readonly definitions?: Readonly<Record<string, JsonSchemaNode | boolean>>;
   readonly type?: string | readonly string[];
   readonly title?: string;
   readonly description?: string;
-  readonly properties?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly patternProperties?: Readonly<Record<string, JsonSchemaNode>>;
-  readonly additionalProperties?: boolean | JsonSchemaNode;
-  readonly items?: JsonSchemaNode | readonly JsonSchemaNode[];
+  readonly properties?: Readonly<Record<string, JsonSchemaNode | boolean>>;
+  readonly patternProperties?: Readonly<Record<string, JsonSchemaNode | boolean>>;
+  readonly additionalProperties?: JsonSchemaNode | boolean;
+  readonly items?: JsonSchemaNode | boolean | readonly (JsonSchemaNode | boolean)[];
   readonly required?: readonly string[];
   readonly enum?: readonly unknown[];
   readonly const?: unknown;
@@ -19,12 +20,12 @@ export interface JsonSchemaNode {
   readonly exclusiveMaximum?: number | boolean;
   readonly uniqueItems?: boolean;
   readonly deprecated?: boolean;
-  readonly oneOf?: readonly JsonSchemaNode[];
-  readonly anyOf?: readonly JsonSchemaNode[];
-  readonly allOf?: readonly JsonSchemaNode[];
-  readonly not?: JsonSchemaNode;
-  readonly if?: JsonSchemaNode;
-  readonly then?: JsonSchemaNode;
-  readonly else?: JsonSchemaNode;
+  readonly oneOf?: readonly (JsonSchemaNode | boolean)[];
+  readonly anyOf?: readonly (JsonSchemaNode | boolean)[];
+  readonly allOf?: readonly (JsonSchemaNode | boolean)[];
+  readonly not?: JsonSchemaNode | boolean;
+  readonly if?: JsonSchemaNode | boolean;
+  readonly then?: JsonSchemaNode | boolean;
+  readonly else?: JsonSchemaNode | boolean;
   readonly [key: string]: unknown;
 }

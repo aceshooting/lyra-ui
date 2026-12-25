@@ -12,6 +12,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { renderForcedColorPattern } from './chart-forced-colors.js';
 import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
 import { visibleCategoryLabelIndexes, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
@@ -37,21 +38,10 @@ import type { LiteChartZoom } from './lite-chart-zoom.js';
 import type { LiteChartCanvasGeometry } from './lite-chart-canvas-fast.js';
 
 export type LiteChartPreparedModule = typeof import('./lite-chart-prepared.js');
-interface LiteChartScatterModule {
-  readonly renderScatterPlot: (
-    plot: LiteChartPlot,
-    measuredWidth: number,
-    h: number,
-    awaitingFitMeasurement: boolean,
-    suppressMarks?: boolean,
-  ) => { width: number; canvasGeometry: LiteChartCanvasGeometry | undefined; content: unknown };
-}
 type LiteChartAnnotationsModule = typeof import('./lite-chart-annotations.js');
 
-let cachedScatterModule: LiteChartScatterModule | undefined;
-let scatterModuleLoad: Promise<LiteChartScatterModule> | undefined;
-let cachedAnnotationsModule: LiteChartAnnotationsModule | undefined;
-let annotationsModuleLoad: Promise<LiteChartAnnotationsModule> | undefined;
+const loadScatter = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-scatter.js'));
+const loadAnnotations = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-annotations.js'));
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -156,7 +146,7 @@ export class LiteChartPlot {
   }
 
   get annotationsModule(): LiteChartAnnotationsModule | undefined {
-    return cachedAnnotationsModule;
+    return loadAnnotations.loaded;
   }
 
   pendingScatterLoad?: Promise<void>;
@@ -175,15 +165,8 @@ export class LiteChartPlot {
   }
 
   ensureScatter(onReady: () => void): void {
-    if (cachedScatterModule || this.pendingScatterLoad) return;
-    scatterModuleLoad ??= import('./lite-chart-scatter.js').then(
-      (mod) => (cachedScatterModule = mod),
-      (error) => {
-        scatterModuleLoad = undefined;
-        throw error;
-      },
-    );
-    const pending = scatterModuleLoad
+    if (loadScatter.loaded || this.pendingScatterLoad) return;
+    const pending = loadScatter()
       .then(() => { onReady(); }, () => undefined)
       .finally(() => {
         if (this.pendingScatterLoad === pending) this.pendingScatterLoad = undefined;
@@ -192,15 +175,8 @@ export class LiteChartPlot {
   }
 
   ensureAnnotations(onReady: () => void): void {
-    if (cachedAnnotationsModule || this.pendingAnnotationsLoad) return;
-    annotationsModuleLoad ??= import('./lite-chart-annotations.js').then(
-      (mod) => (cachedAnnotationsModule = mod),
-      (error) => {
-        annotationsModuleLoad = undefined;
-        throw error;
-      },
-    );
-    const pending = annotationsModuleLoad
+    if (loadAnnotations.loaded || this.pendingAnnotationsLoad) return;
+    const pending = loadAnnotations()
       .then(() => { onReady(); }, () => undefined)
       .finally(() => {
         if (this.pendingAnnotationsLoad === pending) this.pendingAnnotationsLoad = undefined;
@@ -214,10 +190,10 @@ export class LiteChartPlot {
     awaitingFitMeasurement: boolean,
     suppressMarks = false,
   ): { width: number; canvasGeometry: LiteChartCanvasGeometry | undefined; content: unknown } {
-    if (!cachedScatterModule) {
+    if (!loadScatter.loaded) {
       return { width: measuredWidth, canvasGeometry: undefined, content: nothing };
     }
-    return cachedScatterModule.renderScatterPlot(this, measuredWidth, h, awaitingFitMeasurement, suppressMarks);
+    return loadScatter.loaded.renderScatterPlot(this, measuredWidth, h, awaitingFitMeasurement, suppressMarks);
   }
 
   comparisonBounds?: { left: number; width: number; min: number; max: number };

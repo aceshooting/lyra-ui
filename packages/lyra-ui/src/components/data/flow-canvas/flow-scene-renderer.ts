@@ -280,7 +280,9 @@ export function flowNodeRenderer(
     const decoration = flowDecorationOf(decorations, node.id);
     return guard(
       [node, resolved, index, selected, decoration, orientation, connectTargetId === node.id, renderEpoch, describedBy],
-      () => html`<div
+      () => {
+        const name = nodeAccessibleText(node);
+        return html`<div
         part="node"
         data-node-id=${node.id}
         ${guard([nodeId], () => trackNodeWrapper(nodeId, bindNodeWrapper))}
@@ -288,7 +290,7 @@ export function flowNodeRenderer(
         data-connect-target=${node.id === connectTargetId ? '' : nothing}
         data-selected=${selected ? '' : nothing}
         role="group"
-        aria-label=${nodeAccessibleText(node)}
+        aria-label=${name}
         aria-disabled=${node.disabled ? 'true' : nothing}
         style=${styleMap(resolved ? { transform: `translate(${resolved.x}px,${resolved.y}px)` } : {})}
         @click=${(e: MouseEvent) => {
@@ -307,7 +309,7 @@ export function flowNodeRenderer(
           type="button"
           ?disabled=${node.disabled === true}
           tabindex=${active ? '0' : '-1'}
-          aria-label=${nodeAccessibleText(node)}
+          aria-label=${name}
           aria-pressed=${selected ? 'true' : 'false'}
           aria-describedby=${describedBy ?? nothing}
           @click=${(e: MouseEvent) => {
@@ -335,7 +337,8 @@ export function flowNodeRenderer(
             handles: !list,
           })}
         </slot>
-      </div>`,
+      </div>`;
+      },
     );
   };
 }

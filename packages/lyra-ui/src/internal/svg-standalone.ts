@@ -1,4 +1,4 @@
-import { readCanvasRgba } from './canvas-color.js';
+import { readCanvasRgba } from './canvas-rgba.js';
 import { svgRasterBox } from './svg-raster.js';
 
 /**

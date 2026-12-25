@@ -5,6 +5,10 @@ The same single-choice control as `lr-radio`, rendered as a button instead of a 
 For exactly-one choices in button chrome, prefer this inside `lr-radio-group` over `lr-toggle-group`,
 whose `aria-pressed` toggles convey no exclusivity and can be cleared.
 
+**Server rendering:** `render-and-hydrate`, with the group's state as described for `lr-radio`. It
+is `hydration-required`: adjacent buttons in a horizontal group keep four rounded corners until the
+group has measured which of them touch.
+
 An explicit live `checked` assignment marks the state dirty even if its boolean value is unchanged.
 For example, assigning `checked = false` to an already-unchecked radio prevents a later
 `defaultChecked = true` from selecting it until form reset. Pristine default propagation and

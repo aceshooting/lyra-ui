@@ -3,7 +3,7 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { columnValue } from './data-grid-processing.js';
 import type { DataGridCellContextMenuDetail, DataGridColumn } from './data-grid-types.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { displayItemKey, arrayHasKey, isElementValue, type DataDisplayRow } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';

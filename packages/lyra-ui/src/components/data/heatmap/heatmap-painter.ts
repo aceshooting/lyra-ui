@@ -7,6 +7,7 @@ import { normalizeBucketCount } from './heatmap-limits.js';
 import { callerLabel, quartileBucket } from './calendar-grid.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { finiteRange } from '../../../internal/numbers.js';
 import { HeatmapLabelCache } from './heatmap-label-cache.js';
 import {
   PAD_LEFT,
@@ -310,7 +311,7 @@ export class HeatmapPainter {
       grayText,
       stops,
       sample: (t: number) => {
-        const clamped = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+        const clamped = finiteRange(t, 0, 0, 1);
         const scaled = clamped * 3;
         const segment = Math.min(2, Math.floor(scaled));
         return mixRgb(stops[segment]!, stops[segment + 1]!, scaled - segment);

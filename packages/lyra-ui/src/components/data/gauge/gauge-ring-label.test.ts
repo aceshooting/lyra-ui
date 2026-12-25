@@ -2,6 +2,16 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-gauge.js';
 import type { LyraGauge } from '../../lr-gauge.js';
 
+// Every letter of this font is half an em wide, so a caption has the same width on every system.
+const arabic = "--lr-font: 'Lyra Arabic Test'";
+let arabicFont: FontFace;
+before(async () => {
+  const { href } = new URL('../../../../test/fixtures/arabic-widths.ttf', import.meta.url);
+  arabicFont = await new FontFace('Lyra Arabic Test', `url("${href}")`).load();
+  document.fonts.add(arabicFont);
+});
+after(() => { document.fonts.delete(arabicFont); });
+
 const CENTER = 50;
 const INNER_RADIUS = 35;
 
@@ -18,7 +28,7 @@ for (const shape of ['ring', 'radial'] as const) for (const [width, direction, s
     const value = '72 Prozent';
     const el = await fixture<LyraGauge>(html`<lr-gauge shape=${shape} value="72" .label=${name}
       dir=${direction} .valueText=${value}
-      style=${`inline-size: ${width}px; ${scaled ? 'font-size: 24px' : ''}`}></lr-gauge>`);
+      style=${`inline-size: ${width}px; ${scaled ? 'font-size: 24px' : ''}${direction === 'rtl' ? arabic : ''}`}></lr-gauge>`);
     const caption = el.shadowRoot!.querySelector<SVGTextElement>('[part="label"]')!;
     await waitUntil(() => captionFits(caption), 'caption stays within the inner arc');
     const valuePart = el.shadowRoot!.querySelector<SVGTextElement>('[part="value"]')!;
@@ -44,7 +54,7 @@ function lineBox(line: SVGTextContentElement): { left: number; right: number; to
 
 for (const [shape, direction, label] of [['ring', 'ltr', 'Budget used'], ['radial', 'rtl', 'استهلاك الكهرباء']] as const) {
   it(`takes two lines for a ${direction} label that is too long for one in the ${shape} shape`, async () => {
-    const el = await fixture<LyraGauge>(html`<lr-gauge shape=${shape} dir=${direction} value="80" value-text="80%" .label=${label}></lr-gauge>`);
+    const el = await fixture<LyraGauge>(html`<lr-gauge shape=${shape} dir=${direction} value="80" value-text="80%" .label=${label} style=${direction === 'rtl' ? arabic : ''}></lr-gauge>`);
     const part = (name: string) => el.shadowRoot!.querySelector<SVGTextElement>(`[part="${name}"]`)!;
     const lines = () => [...el.shadowRoot!.querySelectorAll<SVGTextElement>('[part="label"]')];
     await waitUntil(() => lines().length === 2, 'the label breaks');

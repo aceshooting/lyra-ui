@@ -77,7 +77,7 @@ export const NamesWhatIsNotShown: Story = {
         options: { type: 'object', properties: { force: { type: 'boolean' }, target: { type: 'string' } } },
       },
       unevaluatedProperties: false,
-    } as unknown as JsonSchemaNode}
+    } as JsonSchemaNode}
     .issues=${[{ path: '/properties/confirm', message: 'This property is not declared.', severity: 'warning' }]}
   ></lr-json-schema-viewer>`,
 };

@@ -309,13 +309,13 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hintLoadFailed) this.hintLoadFailed = false;
+    this.hintLoadFailed = false;
     if (this.hasUpdated) this.requestUpdate();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('hintMode') && this.hintLoadFailed) this.hintLoadFailed = false;
+    if (changed.has('hintMode')) this.hintLoadFailed = false;
     if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
       if (this.hintMode !== 'tooltip') {
         this.hintLoadGeneration += 1;

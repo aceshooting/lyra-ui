@@ -130,7 +130,7 @@ test('an unlocked cell of a protected sheet can be edited, but a hidden formula 
   const open = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1"><protection locked="0"/></xf>', hidden = open.replace('locked="0"', 'locked="0" hidden="1"');
   const input = (protection: string): WorkbookInput => ({ styles: [open, hidden], sheets: [{ rows: row(1, number('A1', 1, ' s="1"') + formula('B1', 'A1*2', 2, ' s="2"') + number('C1', 1, ' s="2"')), after: protection }] });
   const session = await openSession(workbook(input('<sheetProtection sheet="1"/>')));
-  assert.deepEqual({ ...cellAt(session, 'B1') }, { sheet: 0, row: 0, column: 1, kind: 'formula', value: null, display: '2', editText: '', stale: false, formulaHidden: true, refusal: 'locked-cell' });
+  assert.deepEqual({ ...cellAt(session, 'B1') }, { sheet: 0, row: 0, column: 1, kind: 'formula', value: null, display: '2', editText: '', stale: false, formulaHidden: true, numeric: true, refusal: 'locked-cell' });
   commit(session, edit('A1', 5), edit('C1', 6));
   assert.deepEqual([cellAt(session, 'B1')!.display, cellAt(session, 'B1')!.stale], ['', true]);
   const free = await openSession(workbook(input('')));

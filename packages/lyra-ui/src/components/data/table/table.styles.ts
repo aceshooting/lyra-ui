@@ -690,6 +690,7 @@ export const styles = css`
   }
   [part='cell'][data-align='end'] {
     text-align: end;
+    font-family: var(--lr-table-numeric-font-family, inherit);
     font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   [part='row-total-cell'] {
@@ -697,6 +698,7 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-table-cell-border-color, var(--lr-color-border-subtle));
     font-weight: var(--lr-font-weight-semibold);
     text-align: end;
+    font-family: var(--lr-table-numeric-font-family, inherit);
     font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   [part='cell'][data-heat] {
@@ -875,6 +877,7 @@ export const styles = css`
   }
   [part='footer-cell'][data-align='end'] {
     text-align: end;
+    font-family: var(--lr-table-numeric-font-family, inherit);
     font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   /* A pinned footer cell paints the footer's own surface, so body cells scrolled under it stay hidden. */
@@ -900,6 +903,7 @@ export const styles = css`
   }
   [part='group-footer-cell'][data-align='end'] {
     text-align: end;
+    font-family: var(--lr-table-numeric-font-family, inherit);
     font-variant-numeric: var(--lr-table-numeric-variant, tabular-nums);
   }
   /* The transparent default would show cells scrolled under a pinned subtotal cell. */

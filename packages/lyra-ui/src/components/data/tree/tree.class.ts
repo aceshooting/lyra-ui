@@ -47,7 +47,7 @@ import type { LyraTreeItem } from './tree-item.class.js';
 // Keep the public exports here. Shared types live in tree-types to avoid a cycle with tree-item.
 import type { TreeBadge, LyraTreeNodeData, LyraTreePointerReorderDetail, TreeSelection } from './tree-types.js';
 import { TREE_MAX_RENDER_DEPTH } from './tree-types.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import {
@@ -55,7 +55,7 @@ import {
   normalizeTreeData,
 } from './tree-data-normalize.js';
 import { TREE_WINDOW_THRESHOLD, TreeWindow, TreeWindowRow } from './tree-window.js';
-import { collapseTreeWindow, expandTreeWindow } from './tree-window-bulk.js';
+import { collapseTreeWindow, expandTreeWindow, interruptMotions } from './tree-window-bulk.js';
 import {
   applyTreeHierarchyContext,
   collectAllTreeNodes,
@@ -630,6 +630,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       return false;
     });
     if (!find(data)) return false;
+    const keepsFocus = captureFocusContinuity(this);
     await this.updateComplete;
     const current = (): boolean => this.isConnected && this.treeSource === undefined;
     for (const item of chain.slice(0, -1)) {
@@ -640,7 +641,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       branch.expand();
       await this.updateComplete;
     }
-    if (!current()) return false;
+    if (!current() || !(keepsFocus() || composedContains(this, deepActiveElementIn(this.ownerDocument)))) return false;
     const target = this.visibleNodes().find((node) => node.nodeId === id);
     return target ? this.focusNode(target) : false;
   }
@@ -970,6 +971,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingPointerReorder = undefined;
     this.pointerOrder.cancel();
     if (wanted) {
+      this.owedMotions = interruptMotions(this.allNodeElements(), (name, item) => this.emitRow(name, item), () => this.isConnected && this.window);
       this.window = new TreeWindow(this, {
         expansion: this.dataExpansion,
         declaredChildCount: this.readDeclaredChildCount,
@@ -992,6 +994,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     this.activeNode = undefined;
   }
+
+  private owedMotions?: () => void;
 
   private syncWindow(window: TreeWindow): void {
     const nested = this.nodeElements.filter((node) => !window.rowOf(node));
@@ -1050,6 +1054,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.treeSource !== undefined) { this.announceSource(); return; }
+    if (this.owedMotions) void this.updateComplete.then(this.owedMotions);
+    this.owedMotions = undefined;
     // A batch of descendant attribute changes only affects the touched roots. Changes to the tree
     // itself can alter every root's selection, identity or position.
     const targeted = changed.size === 0 && this.hasAuthoredItems && this.dirtyConfigureRoots.size > 0;
@@ -1401,11 +1407,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const origin = path[0] as Partial<Element> | undefined;
     if (origin?.nodeType === 1 && origin.localName === tag('tree-item')) {
       const treeTag = tag('tree');
-      for (const target of path) {
-        if (target === this) return origin as LyraTreeItem;
-        if ((target as Partial<Element>).localName === treeTag) return undefined;
-      }
-      return undefined;
+      const owner = path.find((target) => target === this || (target as Partial<Element>).localName === treeTag);
+      return owner === this ? origin as LyraTreeItem : undefined;
     }
     const id = (e as CustomEvent<{ nodeId?: string }>).detail?.nodeId;
     const node = this.allNodes().find((candidate) => candidate.nodeId === id);

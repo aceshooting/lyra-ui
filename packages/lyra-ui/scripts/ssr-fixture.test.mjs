@@ -321,7 +321,7 @@ test('public SSR states include boolean unions, explicit false, enums, and no du
 test('client-render fallback placeholder is a working event target for nested server connectedCallback dispatches', async () => {
   const { LitElement } = await import('lit');
   const { lyraSsrElementRenderers } = await import('@aceshooting/lyra-ui/ssr.js');
-  await import('@aceshooting/lyra-ui/components/lr-progress-bar.js');
+  await import('@aceshooting/lyra-ui/components/lr-tree.js');
   const requestType = 'lyra-ssr-probe-request';
   class ProbeProvider extends LitElement {
     received = [];
@@ -350,7 +350,7 @@ test('client-render fallback placeholder is a working event target for nested se
   try {
     const customElementHostStack = [];
     const markup = await collectResult(render(html`<lyra-ssr-probe-provider
-      ><lr-progress-bar value="40"><lyra-ssr-probe-consumer data-probe="nested"></lyra-ssr-probe-consumer></lr-progress-bar
+      ><lr-tree label="Tree"><lyra-ssr-probe-consumer data-probe="nested"></lyra-ssr-probe-consumer></lr-tree
       ><lyra-ssr-probe-consumer data-probe="sibling"></lyra-ssr-probe-consumer
     ></lyra-ssr-probe-provider>`, {
       elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
@@ -359,7 +359,7 @@ test('client-render fallback placeholder is a working event target for nested se
     assert.equal(providers.length, 1);
     assert.deepEqual(providers[0].received, ['nested', 'sibling'], 'both requests reach the outer provider');
     assert.deepEqual(customElementHostStack, [], 'no renderer is left on the host stack');
-    assert.match(markup, /<lr-progress-bar[^>]*value="40"/);
+    assert.match(markup, /<lr-tree[^>]*label="Tree"/);
     assert.doesNotMatch(markup, /<lyra-ssr-probe-consumer data-probe="sibling"[^>]*defer-hydration/,
       'a following sibling does not inherit a leaked host context');
   } finally {

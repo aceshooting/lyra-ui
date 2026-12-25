@@ -199,3 +199,7 @@ it('resolves exact right-closed and left-closed bucket indices including boundar
   expect(binValues([0, 0.27, 0.3], 10, 'en', 'right')[8]!.count).to.equal(1);
   expect(binValues([-Number.MAX_VALUE, 0, Number.MAX_VALUE], 2, 'en', 'right').map((b) => b.count)).to.deep.equal([2, 1]);
 });
+
+it('yields no buckets for values that are not an array', () => {
+  for (const values of [null, undefined, 'abc', { length: 2 }]) expect(binValues(values as never, 4)).to.deep.equal([]);
+});

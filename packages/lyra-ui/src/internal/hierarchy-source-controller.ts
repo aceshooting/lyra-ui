@@ -10,7 +10,7 @@ import { SourceWindowController, type SourceWindowSlot } from './source-window-c
 import { DeferredTeardown } from './deferred-teardown.js';
 import { yieldViewerTask } from './resource-loader.js';
 import { deepActiveElementIn, shadowFocusTarget } from './active-element.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from './list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from './key-guards.js';
 import { requireOwnDataValue } from './data-descriptors.js';
 
 /** Reads only an own data descriptor; hierarchy values never invoke authored getters. */

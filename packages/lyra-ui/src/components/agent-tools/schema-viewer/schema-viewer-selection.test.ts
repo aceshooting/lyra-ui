@@ -90,7 +90,7 @@ it('rolls back schema branches whose own descriptors become unreadable during en
   expect(element.schema?.default).to.equal(undefined);
   expect(element.schema?.examples).to.equal(undefined);
   expect(element.schema?.allOf).to.equal(undefined);
-  expect(element.schema?.anyOf?.[0]?.properties).to.equal(undefined);
+  expect((element.schema?.anyOf?.[0] as JsonSchemaNode).properties).to.equal(undefined);
   expect(element.schema?.properties?.['rejected']).to.equal(undefined);
   expect(element.shadowRoot!.textContent).to.contain('Later usable sibling');
   expect(element.shadowRoot!.textContent).not.to.contain('discarded');
@@ -110,8 +110,8 @@ it('omits unsupported nested keyword values while preserving sparse positions an
   expect(Object.hasOwn(element.schema?.examples ?? [], '0')).to.equal(false);
   expect(element.schema?.examples?.[1]).to.equal('safe example');
   expect(element.schema?.properties?.['rejected']).to.equal(undefined);
-  expect(element.schema?.properties?.['safe']?.type).to.equal('string');
-  expect(element.schema?.anyOf?.[0]?.properties).to.equal(undefined);
+  expect((element.schema?.properties?.['safe'] as JsonSchemaNode).type).to.equal('string');
+  expect((element.schema?.anyOf?.[0] as JsonSchemaNode).properties).to.equal(undefined);
 });
 
 const text = (el: LyraJsonSchemaViewer): string => el.shadowRoot!.textContent ?? '';

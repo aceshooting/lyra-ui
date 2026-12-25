@@ -1,3 +1,4 @@
+import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -205,6 +206,10 @@ export type {
  * @since 38.3.0
  */
 export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
+  static {
+    installServerControlSupport();
+  }
+
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -865,7 +870,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private stepSearchMatch(direction: 1 | -1): void {
     const total = this.filteredCount;
-    const base = this.activeMatchIndex >= 0 ? this.activeMatchIndex : 0;
+    const base = Math.max(0, this.activeMatchIndex);
     const nextIndex = (base + direction + total) % total;
     this.activeMatchIndex = nextIndex;
     this.focusedIndex = nextIndex;

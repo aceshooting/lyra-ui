@@ -79,7 +79,7 @@ write fulfills (bubbles/composed already, not re-emitted). A failed write surfac
 `lr-copy-error` with frozen
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported' | 'denied' | 'failed'`.
 `lr-feedback-change`/`lr-feedback-submit-request`/`lr-feedback-withdraw-request` — bubble unchanged
-from the embedded `lr-message-feedback`; the frozen submit/withdraw details include `submissionId`
+from the embedded `lr-message-feedback`; both requests are cancelable, and the frozen submit/withdraw details include `submissionId`
 (and `stage` on submits while `feedback-immediate-rating` is set),
 which is the value to pass to either settlement method. A colliding event from an
 arbitrary slotted child is contained at that slot boundary rather than being mistaken for a

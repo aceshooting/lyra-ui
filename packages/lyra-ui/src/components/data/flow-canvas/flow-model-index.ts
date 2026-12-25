@@ -68,6 +68,8 @@ export class FlowModelIndex {
 
   #visibleGeometry?: Map<string, ResolvedFlowNode>;
   #visibleViewport = -1;
+  #visibleWidth = -1;
+  #visibleHeight = -1;
   hasUnpositionedNodes = false;
   readonly #nodeModelOrder = new Map<string, number>();
   readonly #edgeModelOrder = new Map<string, number>();
@@ -202,6 +204,11 @@ export class FlowModelIndex {
     if (edge) { reserved.add(edge.source); reserved.add(edge.target); }
   }
 
+  /** Whether the visible items were last selected for the size `surface` has now. */
+  visibleFor(surface: HTMLElement): boolean {
+    return this.#visibleWidth === surface.clientWidth && this.#visibleHeight === surface.clientHeight;
+  }
+
   selectRenderedGeometry(
     resolved: Map<string, ResolvedFlowNode>,
     camera: FlowViewport,
@@ -223,6 +230,8 @@ export class FlowModelIndex {
       this.#visibleViewport = viewportRevision;
       const width = camera.surface?.clientWidth || this.host.clientWidth;
       const height = camera.surface?.clientHeight || this.host.clientHeight;
+      this.#visibleWidth = width;
+      this.#visibleHeight = height;
       const left = -camera.panX / camera.zoom, top = -camera.panY / camera.zoom;
       const bounds = { left, top, right: left + width / camera.zoom, bottom: top + height / camera.zoom };
       this.#baseVisibleNodes = width && height ? this.nodeViewportIndex!.query(bounds) : this.inputs.nodes();

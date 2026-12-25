@@ -144,7 +144,7 @@ changing borrowed row content or callback-dependent external state in place.
 - `withoutSortRemoval: boolean = false` (`without-sort-removal`, reflected).
 - `withSearch: boolean = false` (`with-search`, reflected).
 
-`DataGridColumn<Row>` accepts `id`, dot-path `field`, `label`, `align`, numeric `width` /
+`DataGridColumn<Row>` accepts `id`, dot-path `field`, `label`, `align`, `cellAlign(row)`, numeric `width` /
 `minWidth` / `maxWidth`, `flex`, `formatter(value, row)`, `cellTitle(row)`, computed `value(row)`,
 `sortable`, `sortFn`, `comparator`, `sortDescFirst`, `sortUndefined`, `searchable`, `filterable`,
 `filterType`, `filterFn`, `hidden`, `hideable`, `resizable`, `movable`, `pinnable`, `pinned`,
@@ -153,6 +153,8 @@ changing borrowed row content or callback-dependent external state in place.
 action column: its formatter receives `undefined`, and it is not sorted or searched by default.
 An omitted or explicitly blank (or whitespace-only) `label` both render the same humanized
 `field`/`id` fallback for the header cell — only a non-blank `label` overrides it.
+`cellAlign(row)` aligns one body cell in a column that mixes texts and numbers; `undefined` keeps
+`align`, which the header and footer always follow.
 `cellTitle(row) => string | undefined` mirrors `<lr-table>`'s `columns[].cellTitle`, setting the
 native `title` for ellipsized text or a timestamp behind relative text. Returning `undefined` or
 `''` omits `title`, preserving an ancestor's tooltip.

@@ -15,6 +15,7 @@ import {
   arrayHasKey,
   checkableControl,
   safeText,
+  isCellAlignment,
   normalizePinSide,
   normalizedGroupBy,
   valueControl,
@@ -271,7 +272,7 @@ export class DataGridBody<Row> {
     const key = `${rowPosition}:${columnId}`;
     const handle = this.#cellHandles.get(key);
     if (!handle || !handle.node.isConnected) {
-      if (handle) this.#cellHandles.delete(key);
+      this.#cellHandles.delete(key);
       return false;
     }
     handle.set(text);
@@ -323,6 +324,11 @@ export class DataGridBody<Row> {
   #renderCellValue(column: DataGridColumn<Row>, row: Row): unknown {
     const value = columnValue(column, row);
     return callerFormatted(column.formatter, [value, row], () => safeText(value));
+  }
+
+  #cellAlignment(column: DataGridColumn<Row>, row: Row): NonNullable<DataGridColumn['align']> {
+    const own = column.cellAlign ? callerFormatted(column.cellAlign, [row], () => undefined) : undefined;
+    return isCellAlignment(own) ? own : column.align ?? 'start';
   }
 
   #renderExpandButton(
@@ -455,7 +461,7 @@ export class DataGridBody<Row> {
               data-row-position=${rowPosition}
               data-column-position=${columnPosition}
               data-column-id=${id}
-              data-align=${column.align ?? 'start'}
+              data-align=${this.#cellAlignment(column, item.row)}
               data-pin=${pin || nothing}
               title=${callerFormattedOptionalText(column.cellTitle, [item.row], () => undefined) || nothing}
               style=${styleMap(this.tracks.columnStyle(column, id))}

@@ -72,7 +72,7 @@ function isTiffHint(safeSrc: string, name: string): boolean {
   if (/^data:image\/tiff(?:[;,]|$)/i.test(safeSrc)) return true;
   if (/\.tiff?$/i.test(name.trim())) return true;
   if (/^(?:data|blob):/i.test(safeSrc)) return false;
-  const pathname = safeSrc.split(/[?#]/, 1)[0] ?? '';
+  const pathname = safeSrc.split(/[?#]/, 1)[0]!;
   return /\.tiff?$/i.test(pathname);
 }
 

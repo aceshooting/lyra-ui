@@ -357,6 +357,39 @@ describe("virtual mode", () => {
     expect(list.shadowRoot!.activeElement === list.scrollContainer).to.equal(true);
   });
 
+  it('opens at the first unread row, keeps it while rows are measured, and follows a new one', async () => {
+    const height = (index: number) => 30 + (index % 4) * 25;
+    const items = Array.from({ length: 60 }, (_, index) => index);
+    const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:200px" unread-start-index="30">
+      <lr-virtual-list .items=${items} .keyFunction=${(item: unknown) => item as number}
+        .renderItem=${(item: unknown) => html`<div data-row=${item} style=${`height:${height(item as number)}px`}>row ${item}</div>`}></lr-virtual-list>
+    </lr-chat-viewport>`);
+    const list = el.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    const top = (): number => {
+      const row = list.shadowRoot!.querySelector('[data-row="30"]') ?? list.querySelector('[data-row="30"]');
+      return row ? row.getBoundingClientRect().top - list.scrollContainer!.getBoundingClientRect().top : NaN;
+    };
+    await waitUntil(() => Math.abs(top()) <= 2, 'the first unread row is at the top');
+    for (let frame = 0; frame < 6; frame++) await nextFrame();
+    expect(top()).to.be.closeTo(0, 2);
+    expect(el.follow).to.equal(true);
+    list.items = [...items, 60];
+    await waitUntil(() => distanceFromEnd(list.scrollContainer!) <= 1, 'a new row is followed');
+  });
+
+  it('releases follow when the reader leaves the first unread row', async () => {
+    const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:120px" unread-start-index="10">
+      <lr-virtual-list row-height="40" .items=${Array.from({ length: 50 }, (_, index) => index)}
+        .renderItem=${(item: unknown) => html`row ${item}`} .keyFunction=${(item: unknown) => item as number}></lr-virtual-list>
+    </lr-chat-viewport>`);
+    const base = el.querySelector<LyraVirtualList>('lr-virtual-list')!.scrollContainer!;
+    await waitUntil(() => Math.abs(base.scrollTop - 400) <= 1);
+    await nextFrame();
+    base.scrollTop = 600;
+    await waitUntil(() => !el.follow);
+    expect(base.scrollTop).to.be.closeTo(600, 1);
+  });
+
   it("counts and scrolls a list fed through source", async () => {
     const el = (await fixture(html`
       <lr-chat-viewport style="block-size:120px" unread-start-index="45">
@@ -371,7 +404,7 @@ describe("virtual mode", () => {
     const list = el.querySelector("lr-virtual-list") as LyraVirtualList;
     await nextFrame();
     const base = list.scrollContainer!;
-    expect(distanceFromEnd(base)).to.be.at.most(1);
+    await waitUntil(() => Math.abs(base.scrollTop - 45 * 40) <= 1, 'opens at the first unread row');
 
     el.follow = false;
     await el.updateComplete;

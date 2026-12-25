@@ -43,7 +43,9 @@ describe('lr-json-schema-viewer names what it does not show', () => {
     el.selectedPath = '/oneOf/1';
     await el.updateComplete;
     expect(nodeAt(el, '/oneOf/1').getAttribute('part')).to.contain('node-selected');
-    el.schema = false as unknown as JsonSchemaNode;
+    const { definitions, items, not }: JsonSchemaNode = { definitions: { any: true }, items: [false], not: false };
+    expect([definitions, items, not]).to.deep.equal([{ any: true }, [false], false]);
+    el.schema = false;
     await el.updateComplete;
     expect(type('')).to.equal('No value allowed');
   });
