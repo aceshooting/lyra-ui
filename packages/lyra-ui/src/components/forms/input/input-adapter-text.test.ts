@@ -1,0 +1,49 @@
+import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import '../../lr-input.js';
+import type { LyraInput } from '../../lr-input.js';
+import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
+
+restoreLyraLocaleAfterEach();
+const native = (el: LyraInput): HTMLInputElement => el.shadowRoot!.querySelector('input')!;
+const digits = (text: string): string => text.replace(/\D/g, '');
+
+async function type(el: LyraInput, text: string): Promise<void> {
+  el.focus();
+  await sendKeys({ type: text });
+  await el.updateComplete;
+}
+
+describe('lr-input formatting adapters while typing', () => {
+  it('removes a rejected character from the field although the value did not change', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Code" .parseValue=${digits} .formatValue=${(value: string) => value}></lr-input>`);
+    await type(el, '12');
+    expect([el.value, native(el).value]).to.deep.equal(['12', '12']);
+    await type(el, 'x');
+    expect([el.value, native(el).value]).to.deep.equal(['12', '12']);
+    await type(el, '3');
+    expect([el.value, native(el).value, native(el).selectionStart]).to.deep.equal(['123', '123', 3]);
+  });
+
+  it('stops a pending settled event when debouncing is switched off', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Find" debounce="40"></lr-input>`);
+    const settled: string[] = [];
+    el.addEventListener('lr-input-settled', (event) => settled.push((event as CustomEvent<{ value: string }>).detail.value));
+    await type(el, 'a');
+    (el as unknown as { debounce: number }).debounce = 0;
+    await type(el, 'b');
+    await aTimeout(90);
+    expect(settled).to.deep.equal([]);
+    expect(el.value).to.equal('ab');
+  });
+
+  it('still explains an unparsable number, even when every override is blank', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Count" type="number"></lr-input>`);
+    await type(el, '1e');
+    expect(el.checkValidity()).to.equal(false);
+    expect(el.validationMessage.trim()).to.not.equal('');
+    el.strings = { valueInvalid: ' ' };
+    await el.updateComplete;
+    expect(el.validationMessage.trim()).to.not.equal('');
+  });
+});

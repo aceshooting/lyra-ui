@@ -3617,6 +3617,7 @@
           "src/components/viewers/archive-viewer/archive-viewer-frame-edge.test.ts",
           "src/components/viewers/archive-viewer/archive-viewer-hidden-text.test.ts",
           "src/components/viewers/archive-viewer/archive-viewer-load-lifecycle.test.ts",
+          "src/components/viewers/archive-viewer/archive-viewer-names-and-selection.test.ts",
           "src/components/viewers/archive-viewer/archive-viewer-quote-anchors.test.ts",
           "src/components/viewers/archive-viewer/archive-viewer-register.test.ts",
           "src/components/viewers/archive-viewer/archive-viewer-search.test.ts",
@@ -8602,6 +8603,7 @@
         "tests": [
           "src/components/forms/button/button-barred-validity.test.ts",
           "src/components/forms/button/button-forced-colors.test.ts",
+          "src/components/forms/button/button-icon-only-changes.test.ts",
           "src/components/forms/button/button-icon-only-live-resize.test.ts",
           "src/components/forms/button/button-label-activation.test.ts",
           "src/components/forms/button/button-label-layout.test.ts",
@@ -11832,6 +11834,7 @@
         "tests": [
           "src/components/conversation/chat-viewport/chat-viewport-async-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-boundaries.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-follow-focus.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-input-boundaries.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-layout-tokens.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-million-scale.test.ts",
@@ -19379,6 +19382,7 @@
           "src/components/data/data-grid/data-grid-request-authority-scale.test.ts",
           "src/components/data/data-grid/data-grid-request-ownership.test.ts",
           "src/components/data/data-grid/data-grid-review.test.ts",
+          "src/components/data/data-grid/data-grid-row-identity-edges.test.ts",
           "src/components/data/data-grid/data-grid-scale.test.ts",
           "src/components/data/data-grid/data-grid-selection.test.ts",
           "src/components/data/data-grid/data-grid-server.test.ts",
@@ -21124,7 +21128,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/diagram-viewer/diagram-renderer.ts",
-              "line": 168,
+              "line": 169,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21161,6 +21165,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/viewers/diagram-viewer/diagram-fence.test.ts",
+          "src/components/viewers/diagram-viewer/diagram-renderer-fallbacks.test.ts",
           "src/components/viewers/diagram-viewer/diagram-viewer-interactions.test.ts",
           "src/components/viewers/diagram-viewer/diagram-viewer.test.ts"
         ],
@@ -21648,6 +21653,7 @@
           "src/components/utility/diff-view/diff-line-diff.test.ts",
           "src/components/utility/diff-view/diff-view-boundaries.test.ts",
           "src/components/utility/diff-view/diff-view-highlight-resolution.test.ts",
+          "src/components/utility/diff-view/diff-view-interrupted-search.test.ts",
           "src/components/utility/diff-view/diff-view-layout.test.ts",
           "src/components/utility/diff-view/diff-view-rendering.test.ts",
           "src/components/utility/diff-view/diff-view-scale.test.ts",
@@ -22812,6 +22818,7 @@
           "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
           "src/components/viewers/document-viewer/document-viewer-kinds.test.ts",
           "src/components/viewers/document-viewer/document-viewer-links-and-sync.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-passive-links.test.ts",
           "src/components/viewers/document-viewer/document-viewer-pdf-layout.test.ts",
           "src/components/viewers/document-viewer/document-viewer-remediation.test.ts",
           "src/components/viewers/document-viewer/document-viewer.test.ts",
@@ -23010,6 +23017,7 @@
           "src/components/viewers/docx-viewer/docx-viewer-get-heading-tree.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-hardening.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-load-lifecycle.test.ts",
+          "src/components/viewers/docx-viewer/docx-viewer-many-highlights.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-register.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-remediation.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-scroll-anchor-highlights.test.ts",
@@ -24502,6 +24510,7 @@
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
+          "src/components/layout/menu/menu-submenu-controller-guards.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
           "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
@@ -24695,6 +24704,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -24928,6 +24938,7 @@
           "src/components/viewers/ebook-viewer/ebook-loader.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-adversarial-rendition-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-behavior.test.ts",
+          "src/components/viewers/ebook-viewer/ebook-viewer-chapter-frames.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-hardening.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-edges.test.ts",
@@ -25526,6 +25537,7 @@
           "src/components/viewers/email-viewer/email-viewer-register.test.ts",
           "src/components/viewers/email-viewer/email-viewer-remediation.test.ts",
           "src/components/viewers/email-viewer/email-viewer-sanitization.test.ts",
+          "src/components/viewers/email-viewer/email-viewer-superseded-msg.test.ts",
           "src/components/viewers/email-viewer/email-viewer-transport-ownership.test.ts",
           "src/components/viewers/email-viewer/email-viewer.test.ts"
         ],
@@ -25950,6 +25962,7 @@
           "src/components/forms/emoji-picker/emoji-picker-scale.test.ts",
           "src/components/forms/emoji-picker/emoji-picker-search-sizing.test.ts",
           "src/components/forms/emoji-picker/emoji-picker-virtualized-scroll-handling.test.ts",
+          "src/components/forms/emoji-picker/emoji-picker-window-edges.test.ts",
           "src/components/forms/emoji-picker/emoji-picker.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -30913,6 +30926,7 @@
           "src/components/data/gantt/gantt-public-methods.test.ts",
           "src/components/data/gantt/gantt-responsive.test.ts",
           "src/components/data/gantt/gantt-scale.test.ts",
+          "src/components/data/gantt/gantt-unmeasured-allocation.test.ts",
           "src/components/data/gantt/gantt-zoom.test.ts",
           "src/components/data/gantt/gantt.test.ts"
         ],
@@ -31500,6 +31514,7 @@
           "src/components/viewers/geojson-view/geojson-view.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-data.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-hardening.test.ts",
+          "src/components/viewers/geojson-view/geojson-viewer-nesting-and-description.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-proto-key.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -31841,6 +31856,7 @@
           "src/components/retrieval/graph/graph-canvas-coverage.test.ts",
           "src/components/retrieval/graph/graph-canvas-drag-scale.test.ts",
           "src/components/retrieval/graph/graph-canvas-draw-boundaries.test.ts",
+          "src/components/retrieval/graph/graph-canvas-pick-fallbacks.test.ts",
           "src/components/retrieval/graph/graph-canvas-picking.test.ts",
           "src/components/retrieval/graph/graph-canvas-scale.test.ts",
           "src/components/retrieval/graph/graph-canvas-shapes.test.ts",
@@ -36015,6 +36031,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -36653,6 +36670,7 @@
           "src/components/utility/json-viewer/json-viewer-coverage-backfill.test.ts",
           "src/components/utility/json-viewer/json-viewer-coverage.test.ts",
           "src/components/utility/json-viewer/json-viewer-imperative-search-api.test.ts",
+          "src/components/utility/json-viewer/json-viewer-interrupted-navigation.test.ts",
           "src/components/utility/json-viewer/json-viewer-layout.test.ts",
           "src/components/utility/json-viewer/json-viewer-limits.test.ts",
           "src/components/utility/json-viewer/json-viewer-remediation.test.ts",
@@ -41238,6 +41256,7 @@
           "src/components/conversation/markdown/markdown-document-controls.test.ts",
           "src/components/conversation/markdown/markdown-fallback-code.test.ts",
           "src/components/conversation/markdown/markdown-fence-renderers.test.ts",
+          "src/components/conversation/markdown/markdown-fence-withdrawal.test.ts",
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
@@ -41262,6 +41281,7 @@
           "src/components/conversation/markdown/markdown-shared.test.ts",
           "src/components/conversation/markdown/markdown-shiki-dark-theme.test.ts",
           "src/components/conversation/markdown/markdown-shiki-highlighting.test.ts",
+          "src/components/conversation/markdown/markdown-streaming-fallbacks.test.ts",
           "src/components/conversation/markdown/markdown-streaming-math.test.ts",
           "src/components/conversation/markdown/markdown-streaming-render.test.ts",
           "src/components/conversation/markdown/markdown-streaming.test.ts",
@@ -41483,6 +41503,7 @@
           "src/components/conversation/markdown/markdown-document-controls.test.ts",
           "src/components/conversation/markdown/markdown-fallback-code.test.ts",
           "src/components/conversation/markdown/markdown-fence-renderers.test.ts",
+          "src/components/conversation/markdown/markdown-fence-withdrawal.test.ts",
           "src/components/conversation/markdown/markdown-fence.property.test.ts",
           "src/components/conversation/markdown/markdown-language-loaders.test.ts",
           "src/components/conversation/markdown/markdown-link-routing.test.ts",
@@ -41507,6 +41528,7 @@
           "src/components/conversation/markdown/markdown-shared.test.ts",
           "src/components/conversation/markdown/markdown-shiki-dark-theme.test.ts",
           "src/components/conversation/markdown/markdown-shiki-highlighting.test.ts",
+          "src/components/conversation/markdown/markdown-streaming-fallbacks.test.ts",
           "src/components/conversation/markdown/markdown-streaming-math.test.ts",
           "src/components/conversation/markdown/markdown-streaming-render.test.ts",
           "src/components/conversation/markdown/markdown-streaming.test.ts",
@@ -43014,6 +43036,7 @@
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
+          "src/components/layout/menu/menu-submenu-controller-guards.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
           "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
@@ -43284,6 +43307,7 @@
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
+          "src/components/layout/menu/menu-submenu-controller-guards.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
           "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
@@ -43498,6 +43522,7 @@
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
+          "src/components/layout/menu/menu-submenu-controller-guards.test.ts",
           "src/components/layout/menu/menu-submenu-lifecycle.test.ts",
           "src/components/layout/menu/menu-submenu-ownership.test.ts",
           "src/components/layout/menu/menu-top-layer.test.ts",
@@ -46067,6 +46092,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -47584,6 +47610,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -47930,8 +47957,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/openapi-viewer/openapi-viewer-links.test.ts",
-              "test": "collapses into one disclosure in a narrow container and closes after a jump",
+              "file": "src/components/viewers/openapi-viewer/openapi-navigation-scroll.test.ts",
+              "test": "closes the narrow list after a choice and returns focus to its button",
               "kind": "320px allocation test signal"
             }
           ]
@@ -48024,8 +48051,10 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/openapi-viewer/openapi-navigation-scroll.test.ts",
           "src/components/viewers/openapi-viewer/openapi-reference-behavior.test.ts",
           "src/components/viewers/openapi-viewer/openapi-reference.property.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-request-body.test.ts",
           "src/components/viewers/openapi-viewer/openapi-schema-pages.property.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-document.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-limits.test.ts",
@@ -48900,6 +48929,7 @@
           "src/components/viewers/page-rail/page-rail-fallbacks.test.ts",
           "src/components/viewers/page-rail/page-rail-hardening.test.ts",
           "src/components/viewers/page-rail/page-rail-remediation.test.ts",
+          "src/components/viewers/page-rail/page-rail-superseded-focus.test.ts",
           "src/components/viewers/page-rail/page-rail-thumbnail-lifecycle.test.ts",
           "src/components/viewers/page-rail/page-rail.test.ts",
           "src/components/viewers/page-rail/page-viewer-snapshot.test.ts"
@@ -49767,6 +49797,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-behavior.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-coverage-annotation-actions.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-coverage.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-editor-focus.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-examples.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-fit-compact-toolbar.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-forms.test.ts",
@@ -49778,6 +49809,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-page-layout.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-reveal-races.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-search.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-text-cache.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-transport-ownership.test.ts",
@@ -56449,6 +56481,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -59093,6 +59126,7 @@
           "src/components/forms/rich-text-editor/rich-text-editor-editing.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor-extensions.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor-mention.test.ts",
+          "src/components/forms/rich-text-editor/rich-text-editor-sole-table.test.ts",
           "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
           "src/components/forms/rich-text-editor/rich-text-engine.test.ts",
           "src/components/forms/rich-text-editor/rich-text-heading-levels.test.ts"
@@ -63424,6 +63458,7 @@
           "src/components/agent-tools/span-waterfall/span-waterfall-source-scale.test.ts",
           "src/components/agent-tools/span-waterfall/span-waterfall-source-validation.test.ts",
           "src/components/agent-tools/span-waterfall/span-waterfall-virtual-scroll.test.ts",
+          "src/components/agent-tools/span-waterfall/span-waterfall-zero-viewport.test.ts",
           "src/components/agent-tools/span-waterfall/span-waterfall.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -68220,6 +68255,7 @@
           "src/components/data/table/table-sticky-overlay.test.ts",
           "src/components/data/table/table-structure.test.ts",
           "src/components/data/table/table-theme-tokens.test.ts",
+          "src/components/data/table/table-unfocusable-more-target.test.ts",
           "src/components/data/table/table-w13-tokens.test.ts",
           "src/components/data/table/table-w13b-tokens.test.ts",
           "src/components/data/table/table.test.ts"
@@ -68503,8 +68539,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/task-list/task-list-owner-realm.test.ts",
-              "test": "admits a partly malformed plan",
+              "file": "src/components/agent-tools/task-list/task-list-collapsed-viewport.test.ts",
+              "test": "returns focus to a moved row whose ID needs escaping when CSS.escape is unavailable",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -68625,6 +68661,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/task-list/task-list-collapsed-viewport.test.ts",
           "src/components/agent-tools/task-list/task-list-owner-realm.test.ts",
           "src/components/agent-tools/task-list/task-list-ranged-focus.test.ts",
           "src/components/agent-tools/task-list/task-list-reorderable.test.ts",
@@ -70139,6 +70176,7 @@
           "src/components/forms/input/field-appearance-parity.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
+          "src/components/forms/input/input-adapter-text.test.ts",
           "src/components/forms/input/input-adornment-allocation.test.ts",
           "src/components/forms/input/input-change-request.test.ts",
           "src/components/forms/input/input-constraint-validity.test.ts",
@@ -71470,6 +71508,7 @@
           "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
+          "src/components/overlays/toast/toast-item-interruptions.test.ts",
           "src/components/overlays/toast/toast-item-remediation.test.ts",
           "src/components/overlays/toast/toast-item-transitions.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
@@ -71663,6 +71702,7 @@
           "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
+          "src/components/overlays/toast/toast-item-interruptions.test.ts",
           "src/components/overlays/toast/toast-item-remediation.test.ts",
           "src/components/overlays/toast/toast-item-transitions.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
@@ -73278,6 +73318,7 @@
           "src/components/agent-tools/tool-param-form/tool-param-form-array-guards.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-bounded-hostile-input.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-coverage-fractional-bounds.test.ts",
+          "src/components/agent-tools/tool-param-form/tool-param-form-disabled-focus.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-elicitation.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-form-participation.test.ts",
           "src/components/agent-tools/tool-param-form/tool-param-form-membership-cost.test.ts",
@@ -74737,6 +74778,7 @@
           "src/components/agent-tools/trace-tree/trace-tree-source-scale.test.ts",
           "src/components/agent-tools/trace-tree/trace-tree-source-staleness.test.ts",
           "src/components/agent-tools/trace-tree/trace-tree-virtual-scroll.test.ts",
+          "src/components/agent-tools/trace-tree/trace-tree-window-edges.test.ts",
           "src/components/agent-tools/trace-tree/trace-tree.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -75613,6 +75655,7 @@
           "src/components/data/tree/tree-lifecycle.test.ts",
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
+          "src/components/data/tree/tree-operations-boundaries.test.ts",
           "src/components/data/tree/tree-pointer-edges.test.ts",
           "src/components/data/tree/tree-pointer-guards.test.ts",
           "src/components/data/tree/tree-pointer-reorder.test.ts",
@@ -75875,6 +75918,7 @@
           "src/components/data/tree/tree-lifecycle.test.ts",
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
+          "src/components/data/tree/tree-operations-boundaries.test.ts",
           "src/components/data/tree/tree-pointer-edges.test.ts",
           "src/components/data/tree/tree-pointer-guards.test.ts",
           "src/components/data/tree/tree-pointer-reorder.test.ts",
@@ -77505,6 +77549,7 @@
           "src/components/layout/virtual-list/virtual-list-indexed-measurement.test.ts",
           "src/components/layout/virtual-list/virtual-list-layout-fallback.test.ts",
           "src/components/layout/virtual-list/virtual-list-light-dom-projection.test.ts",
+          "src/components/layout/virtual-list/virtual-list-measured-offsets.test.ts",
           "src/components/layout/virtual-list/virtual-list-notification-disconnect.test.ts",
           "src/components/layout/virtual-list/virtual-list-observer-delivery.test.ts",
           "src/components/layout/virtual-list/virtual-list-panel-fixes.test.ts",
@@ -78995,6 +79040,7 @@
           "src/components/viewers/xml-viewer/xml-viewer-search.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-source-edges.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-source-scale.test.ts",
+          "src/components/viewers/xml-viewer/xml-viewer-virtual-rows.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer-yield.test.ts",
           "src/components/viewers/xml-viewer/xml-viewer.test.ts"
         ],
@@ -79186,6 +79232,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/media/zoomable-frame/zoomable-frame-boundaries.test.ts",
+          "src/components/media/zoomable-frame/zoomable-frame-opaque-document.test.ts",
           "src/components/media/zoomable-frame/zoomable-frame-remediation.test.ts",
           "src/components/media/zoomable-frame/zoomable-frame.test.ts"
         ],
