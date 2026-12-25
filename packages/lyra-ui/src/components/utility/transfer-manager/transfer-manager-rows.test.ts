@@ -101,7 +101,7 @@ describe('lr-transfer-manager rows', () => {
     expect(count(row(el, 'bare'), '[part="progress"], [part="metrics"]')).to.equal(0);
     const check = row(el, 'check');
     expect(part<HTMLProgressElement>(check, 'progress')!.position).to.equal(-1);
-    expect(part(check, 'bytes')!.textContent).to.match(/1.* of 1/);
+    expect(part(check, 'bytes')!.textContent).to.match(/1.* of \u20681/);
     expect(count(el.shadowRoot!, '[part="eta"], [part="rate"]')).to.equal(0);
     await expect(el).to.be.accessible();
   });
@@ -167,12 +167,12 @@ describe('lr-transfer-manager focus after a row is removed', () => {
   const removable = (id: string): LyraTransfer => file(id, { allowedActions: ['remove'] });
 
   for (const embedded of [false, true]) {
-    it(`continues on the same action, then the previous row, then a resting place (embedded ${embedded})`, async () => {
+    it(`continues on the next row, then the previous row, then a resting place (embedded ${embedded})`, async () => {
       const el = await mount(['a', 'b', 'c'].map(removable), embedded);
       await focusByKeyboard(row(el, 'b').querySelector<HTMLButtonElement>('button')!);
       el.transfers = [removable('a'), removable('c')];
       await el.updateComplete;
-      expect(focused(el)).to.equal('action:c:clear');
+      expect(focused(el)).to.equal('item:c');
       el.transfers = [file('a', { allowedActions: [] })];
       await el.updateComplete;
       expect(focused(el)).to.equal('item:a');
@@ -211,11 +211,86 @@ describe('lr-transfer-manager focus after a row is removed', () => {
     await focusByKeyboard(row(el, 'a').querySelector<HTMLButtonElement>('button')!);
     el.transfers = [removable('b'), removable('c')];
     await el.updateComplete;
-    expect(focused(el)).to.equal('action:b:clear');
+    expect(focused(el)).to.equal('item:b');
     el.transfers = [removable('c')];
     await el.updateComplete;
     expect(focused(el)).to.equal('light:next');
     expect(asked).to.deep.equal(['a', 'b']);
+  });
+
+  it('never moves focus onto cancel, remove or a custom action', async () => {
+    const running = (id: string, allowedActions: LyraTransfer['allowedActions'], extra: Partial<LyraTransfer> = {}) =>
+      file(id, { status: 'active', allowedActions, ...extra });
+    const custom = [{ id: 'erase', label: 'Erase file' }];
+    const el = await mount([running('a', ['pause', 'cancel']), running('b', ['cancel'], { actions: custom }), running('c', ['pause', 'cancel'])]);
+    const requests: string[] = [];
+    for (const type of ['lr-transfer-cancel', 'lr-transfer-clear', 'lr-transfer-action'] as const) el.addEventListener(type, () => requests.push(type));
+    const button = (id: string, action: string) => row(el, id).querySelector<HTMLButtonElement>(`[data-action="${action}"], [data-custom-action="${action}"]`)!;
+
+    // The focused action goes away, and only cancel is left in the row.
+    await focusByKeyboard(button('a', 'pause'));
+    el.transfers = [running('a', ['cancel']), running('b', ['cancel'], { actions: custom }), running('c', ['pause', 'cancel'])];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('item:a');
+    await sendKeys({ press: 'Enter' });
+    // A safe action takes it instead.
+    await focusByKeyboard(button('c', 'pause'));
+    el.transfers = [running('a', ['cancel']), running('b', ['cancel'], { actions: custom }), file('c', { status: 'paused', allowedActions: ['cancel', 'resume'] })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('action:c:resume');
+    // The row goes away while its cancel, or a custom action, has focus.
+    await focusByKeyboard(button('a', 'cancel'));
+    el.transfers = [running('b', ['cancel'], { actions: custom }), running('d', ['cancel'], { actions: custom })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('item:b');
+    await focusByKeyboard(button('b', 'erase'));
+    el.transfers = [running('d', ['cancel'], { actions: custom })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('item:d');
+    await sendKeys({ press: 'Enter' });
+    expect(requests).to.deep.equal([]);
+  });
+
+  it('continues with pause on the next row, and leaves no tab stop on a row whose button keeps focus', async () => {
+    const el = await mount(['a', 'b'].map(id => file(id, { status: 'active' })));
+    await focusByKeyboard(row(el, 'a').querySelector<HTMLButtonElement>('[data-action="pause"]')!);
+    el.transfers = [file('b', { status: 'active' })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('action:b:pause');
+    await focusByKeyboard(row(el, 'b').querySelector<HTMLButtonElement>('[data-action="cancel"]')!);
+    el.transfers = [file('b', { status: 'active', bytesDone: 10, allowedActions: ['cancel'] })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('action:b:cancel');
+    expect(row(el, 'b').hasAttribute('tabindex')).to.equal(false);
+  });
+
+  it('does not move focus from a vanished queue action to cancel all', async () => {
+    const el = await mount([file('a', { status: 'active' })]);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="bulk-actions"] [data-action="pause"]')!);
+    el.transfers = [file('a', { status: 'active', allowedActions: ['cancel'] })];
+    await el.updateComplete;
+    expect(focused(el)).to.equal('disclosure');
+  });
+
+  it('moves focus from a rendered button that goes away or is disabled to its row, not to its neighbor', async () => {
+    let content = html`<button id="save">Save</button><button id="erase">Erase</button>`;
+    const el = await mount([file('a', { status: 'active' }), file('b', { status: 'active' })]);
+    el.renderContent = transfer => transfer.id === 'b' ? content : nothing;
+    await el.updateComplete;
+    const save = () => row(el, 'b').querySelector<HTMLButtonElement>('#save')!;
+    await focusByKeyboard(save());
+    content = html`<button id="save" disabled>Save</button><button id="erase">Erase</button>`;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(focused(el)).to.equal('item:b');
+    content = html`<button id="save">Save</button><button id="erase">Erase</button>`;
+    el.requestUpdate();
+    await el.updateComplete;
+    await focusByKeyboard(save());
+    content = html`<button id="erase">Erase</button>`;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(focused(el)).to.equal('item:b');
   });
 
   it('leaves focus alone when the person has moved on or left the row', async () => {

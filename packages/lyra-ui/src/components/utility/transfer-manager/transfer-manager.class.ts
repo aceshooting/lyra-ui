@@ -4,16 +4,21 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { bdi } from '../../../internal/bidi.js';
-import { literalSetConverter } from '../../../internal/converters.js';
-import { finiteDuration } from '../../../internal/numbers.js';
+import { autoIsolate, bdi } from '../../../internal/bidi.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
 import { byteFormat, formatByteAmount, formatByteSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
+import type { LyraPaginationChangeDetail } from '../../data/pagination/pagination.class.js';
+import { rowFocusTarget, safeAction, staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
 import {
   canTransferRowAction, eligibleTransferIds, isTransferRowActionEnabled, normalizeTransfers, sampleTransfers, totalTransferMetrics,
   transferMetrics, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
@@ -40,6 +45,7 @@ export interface LyraTransferManagerEventMap {
   'lr-transfer-retry': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-clear': CustomEvent<LyraTransferActionDetail>;
   'lr-transfer-action': CustomEvent<LyraTransferCustomActionDetail>;
+  'lr-page-change': CustomEvent<LyraPaginationChangeDetail>;
 }
 
 const ACTIONS = ['pause', 'resume', 'cancel', 'retry'] as const;
@@ -56,8 +62,9 @@ const STATUS_LABEL = {
   queued: 'statusPending', active: 'statusRunning', paused: 'transferManagerPaused', done: 'statusSuccess',
   error: 'statusError', cancelled: 'transferManagerCancelled',
 } as const;
-const ENABLED_BUTTON = 'button:not(:disabled):not([aria-disabled="true"])';
+const ACTION_ICON = { pause: pauseIcon, resume: playIcon, cancel: closeIcon, retry: retryIcon, clear: trashIcon } as const;
 const PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 1000;
 const placementConverter = literalSetConverter<LyraTransferPlacement>(['header', 'floating'], 'header');
 
 /**
@@ -74,19 +81,24 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * `omittedCount` reports that number to the application.
  *
  * When the row holding focus is removed, focus moves to the target named by `focusAfterRemoval`,
- * else to the next row (the same action there, or the row itself), else to the previous row, else to
- * the disclosure or the region.
+ * else to the next row, else to the previous row, else to the disclosure or the region. In a row it
+ * goes to the same action when that is pause, resume or retry, and else to the row itself: moved focus
+ * never lands on cancel, remove or a custom action, where another Enter could do harm.
  *
  * @customElement lr-transfer-manager
  * @slot content-<id> - Dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive or
  *   rich content under that transfer's row, such as a form that finishes the upload. It replaces the
  *   `renderContent` output of the same row and is shown while the row is.
+ * @slot icon-<id> - Dynamic, one per transfer id (e.g. `slot="icon-photo-7"`). Decorative icon before
+ *   the transfer's name, such as its file type; hidden from assistive technology.
  * @event lr-transfer-pause - Requests pausing queued or active transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-resume - Requests resuming paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-cancel - Requests cancelling queued, active or paused transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-retry - Requests retrying failed or cancelled transfers. Detail contains eligible ids in input order.
  * @event lr-transfer-clear - Requests removing completed, failed or cancelled transfers from the queue. Detail contains eligible ids in input order.
  * @event lr-transfer-action - Requests a custom per-row action supplied in `transfer.actions`. Detail is `{ transferId, actionId }`.
+ * @event lr-page-change - The reader opened another page of `with-pagination`. Detail is
+ *   `{ page, pageSize, offset }`; `page` already has the new value.
  * @csspart base - The named transfer region.
  * @csspart header - The disclosure header.
  * @csspart disclosure - The expand or collapse button.
@@ -107,7 +119,8 @@ const placementConverter = literalSetConverter<LyraTransferPlacement>(['header',
  * @csspart progress - A transfer's native progress indicator.
  * @csspart item-actions - Available actions for one transfer.
  * @csspart action - A transfer action or the button revealing additional rows.
- * @csspart action-icon - Optional decorative leading icon inside a custom row action button.
+ * @csspart action-icon - Decorative icon inside a row action button.
+ * @csspart pagination - The page controls shown by `with-pagination` for more than one page.
  * @csspart limit - The notice counting transfers left out beyond the admission limit.
  * @csspart empty - The empty queue message.
  * @cssprop [--lr-transfer-manager-z-index=var(--lr-layer-popover)] - Stacking layer of the floating manager (`placement="floating"`).
@@ -156,7 +169,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-transfer-pause', 'lr-transfer-resume', 'lr-transfer-cancel', 'lr-transfer-retry', 'lr-transfer-clear',
-    'lr-transfer-action',
+    'lr-transfer-action', 'lr-page-change',
   ]);
   // Every ID array is freshly allocated and frozen before dispatch; retain the complete selection.
   // Keep the protected override shape compatible with subclasses that configure the original events.
@@ -221,6 +234,21 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     this.requestUpdate('placement', old);
   }
 
+  /** Show the built-in actions of a row as icons. Their label stays in the accessible name and the
+   *  tooltip. Custom actions have their own `iconOnly`; the actions for the whole queue keep text. */
+  @property({ type: Boolean, reflect: true, attribute: 'actions-icon-only' }) actionsIconOnly = false;
+
+  /** Show one page of rows at a time with page controls, instead of adding rows with "Show more". The
+   *  summary, the actions for the whole queue and the announcements still cover every transfer. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-pagination' }) withPagination = false;
+
+  /** The page shown by `with-pagination`, counted from 1. It follows the page controls, and becomes
+   *  the last page when the queue shrinks below it. */
+  @property({ converter: blankNumberConverter(1) }) page = 1;
+
+  /** Rows on one page, and rows that "Show more" adds; from 1 to 1000. */
+  @property({ converter: blankNumberConverter(PAGE_SIZE), attribute: 'page-size' }) pageSize = PAGE_SIZE;
+
   @state() private visibleCount = PAGE_SIZE;
   private samples: ReadonlyMap<string, TransferSample> = new Map();
   private summary = totalTransferMetrics(this.rows, this.samples);
@@ -237,32 +265,36 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private seenOmitted = 0;
   /** The first row index a "Show more" activation revealed, for focus repair. */
   private revealedFrom = 0;
+  /** Whether this update removes the page controls while they hold focus. */
+  private pagerHadFocus = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
 
   private readonly rowFocus: TransferRowFocusController;
 
   constructor() {
     super();
+    // The neighbors of a vanished button may be cancel or remove, so only the targets named here are tried.
     repairControlFocusOnUpdate(this, control => {
+      if (control.isConnected && !control.matches(':disabled')) return [];
+      // A button in content from `renderContent` belongs to its row, which the row focus controller knows.
+      if (!control.matches('[part~="action"], [part="disclosure"]')) return [];
       const id = control.dataset['transferId'];
       const disclosure = this.renderRoot.querySelector<HTMLButtonElement>('[part="disclosure"]');
-      const firstAction = (row?: HTMLElement): HTMLButtonElement | null | undefined => row?.querySelector<HTMLButtonElement>(ENABLED_BUTTON);
       if (!this.listHidden && id !== undefined) {
         const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(item => item.dataset['id'] === id);
         // Focus leaving with its row is repaired by the row focus controller.
-        return row ? [firstAction(row), disclosure] : [];
+        return row ? [rowFocusTarget(row), disclosure] : [];
       }
       if (!this.listHidden && control.hasAttribute('data-more')) {
-        const revealed = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].slice(this.revealedFrom);
-        const actions = revealed.map(firstAction);
-        const [first] = revealed;
-        return [...actions, first && !actions.some(Boolean) ? staticFocusTarget(first) : undefined, disclosure];
+        const first = this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')[this.revealedFrom];
+        return [first && rowFocusTarget(first), disclosure];
       }
       if (!this.listHidden && control.dataset['action']) {
-        return [this.renderRoot.querySelector<HTMLButtonElement>(`[part="bulk-actions"] ${ENABLED_BUTTON}`), disclosure ?? this.restingTarget];
+        const bulk = this.renderRoot.querySelector('[part="bulk-actions"]');
+        return [bulk && safeAction(bulk), disclosure ?? this.restingTarget];
       }
       return [disclosure ?? this.restingTarget];
-    });
+    }, { siblings: false });
     this.rowFocus = new TransferRowFocusController(this, {
       has: id => this.rows.some(row => row.id === id),
       named: id => this.focusAfterRemoval?.(id),
@@ -279,6 +311,16 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   }
 
   private get listHidden(): boolean { return this.collapsed && !this.embedded; }
+
+  private get rowsPerPage(): number { return finiteInteger(this.pageSize, PAGE_SIZE, 1, MAX_PAGE_SIZE); }
+
+  private get shownPage(): number {
+    return finiteInteger(this.page, 1, 1, Math.max(1, Math.ceil(this.rows.length / this.rowsPerPage)));
+  }
+
+  private get pagerShown(): boolean {
+    return this.withPagination && !this.listHidden && this.rows.length > this.rowsPerPage;
+  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -310,15 +352,24 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     super.willUpdate(changed);
     if (changed.has('transfers')) {
       this.sample();
-      this.visibleCount = Math.max(PAGE_SIZE, Math.min(this.visibleCount, this.rows.length));
+      this.visibleCount = Math.max(this.rowsPerPage, Math.min(this.visibleCount, this.rows.length));
     }
-    if (this.listHidden && (changed.has('collapsed') || changed.has('embedded'))) this.visibleCount = PAGE_SIZE;
+    if (changed.has('pageSize') || (this.listHidden && (changed.has('collapsed') || changed.has('embedded')))) {
+      this.visibleCount = this.rowsPerPage;
+    }
+    // An empty queue may still be loading, so it leaves the page the application asked for.
+    if (this.withPagination && this.rows.length > 0) this.page = this.shownPage;
+    this.pagerHadFocus = !this.pagerShown && this.hasUpdated && shadowFocusTarget(this)?.getAttribute('part') === 'pagination';
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.namesIcons) ensureLazyChildren(this, 'transfer-manager');
+    if (this.namesIcons || this.pagerShown) ensureLazyChildren(this, 'transfer-manager');
     if (!this.isConnected) return;
+    if (this.pagerHadFocus) {
+      const row = this.renderRoot.querySelector<HTMLElement>('[part="item"]');
+      focusFirstAvailable(row ? staticFocusTarget(row) : this.restingTarget);
+    }
     // The first observation after connecting is silent, so mounting never announces. Afterwards a
     // row entering done or error is announced, including one that arrives already finished; the
     // map holds only live rows, so a cleared id that returns is announced again.
@@ -329,10 +380,12 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }
     if (!changed.has('transfers')) return;
     for (const row of this.rows) {
+      if (row.announce === false) continue;
       const before = previous.get(row.id);
       // A finished row whose own status text changes reads differently, so it is announced again.
       if (before?.status === row.status && (row.statusText === undefined || before.statusText === row.statusText)) continue;
-      const politeness = row.status === 'done' ? 'polite' : row.status === 'error' ? 'assertive' : undefined;
+      const politeness = row.status === 'error' ? 'assertive'
+        : row.status === 'done' || (row.announce && before) ? 'polite' : undefined;
       if (!politeness) continue;
       this.announcements.announce(this.localize('connectorManagerStatusChanged', undefined, {
         name: row.name, status: row.statusText ?? this.localize(STATUS_LABEL[row.status]),
@@ -400,10 +453,14 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const label = row ? this.localize(ACTION_LABEL[action]) : this.localize(BULK_LABEL[action]);
     // Not natively disabled: the action that was just activated keeps focus while its request is pending.
     const disabled = row ? !isTransferRowActionEnabled(row, action) : !this.enabledBulkActions.has(action);
+    const name = row ? this.localize('transferManagerItemAction', undefined, { action: label, name: row.name }) : nothing;
+    const iconOnly = row !== undefined && this.actionsIconOnly;
     return html`<button type="button" part="action" data-action=${action} data-transfer-id=${row?.id ?? nothing}
       aria-disabled=${String(disabled)}
-      aria-label=${row ? this.localize('transferManagerItemAction', undefined, { action: label, name: row.name }) : nothing}
-      @click=${() => this.requestAction(action, row?.id)}>${label}</button>`;
+      aria-label=${name} title=${iconOnly ? name : nothing} ?data-icon-only=${iconOnly}
+      @click=${() => this.requestAction(action, row?.id)}>${
+      iconOnly ? html`<span part="action-icon" aria-hidden="true">${ACTION_ICON[action]()}</span>` : label
+    }</button>`;
   }
 
   private customActionButton(custom: LyraTransferCustomAction, row: LyraTransfer): TemplateResult {
@@ -440,20 +497,22 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     return formatByteAmount(this.effectiveLocale, result.amount, result);
   }
 
+  /** Amounts and the messages around them are isolated: an amount such as "1,2 Mo/s" would otherwise
+   *  be reordered in a page of the other direction. */
   private metrics(value: TransferMetrics): TemplateResult {
     const locale = this.effectiveLocale;
-    const done = formatByteSize(value.bytesDone, locale);
+    const done = autoIsolate(formatByteSize(value.bytesDone, locale));
     const bytes = value.bytesTotal === undefined ? done : this.localize('transferManagerBytes', undefined, {
-      done, total: formatByteSize(value.bytesTotal, locale),
+      done, total: autoIsolate(formatByteSize(value.bytesTotal, locale)),
     });
     const measured = value.active && !this.rateStale;
     const rate = !measured || value.bytesPerSecond === undefined ? undefined : this.rate(value.bytesPerSecond);
     const eta = !value.active ? undefined : !measured || value.etaSeconds === undefined ? this.localize('transferManagerUnknownEta')
-      : this.localize('transferManagerEta', undefined, { duration: this.duration(value.etaSeconds) });
-    return html`<div part="metrics"><span part="bytes">${bytes}</span>${
-      rate === undefined ? nothing : html`<span part="rate">${rate}</span>`
+      : this.localize('transferManagerEta', undefined, { duration: autoIsolate(this.duration(value.etaSeconds)) });
+    return html`<div part="metrics"><span part="bytes">${autoIsolate(bytes)}</span>${
+      rate === undefined ? nothing : html`<span part="rate">${autoIsolate(rate)}</span>`
     }${
-      eta === undefined ? nothing : html`<span part="eta">${eta}</span>`
+      eta === undefined ? nothing : html`<span part="eta">${autoIsolate(eta)}</span>`
     }</div>`;
   }
 
@@ -462,7 +521,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const content = this.renderContent?.(row) ?? nothing;
     return html`<li part="item" data-id=${row.id} data-status=${row.status}
       aria-posinset=${index + 1} aria-setsize=${this.rows.length}
-    ><bdi part="name">${row.name}</bdi><span part="status" data-status-variant=${row.statusVariant ?? nothing}>${
+    ><div class="title"><slot name=${`icon-${row.id}`} aria-hidden="true"></slot><bdi part="name">${row.name}</bdi></div><span part="status" data-status-variant=${row.statusVariant ?? nothing}>${
       row.statusText === undefined ? this.localize(STATUS_LABEL[row.status]) : bdi(row.statusText)
     }</span>${
       row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing
@@ -477,15 +536,28 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   private renderList(): TemplateResult {
     const count = this.rows.length;
-    const more = Math.min(PAGE_SIZE, count - this.visibleCount);
+    const size = this.rowsPerPage;
+    const start = this.withPagination ? (this.shownPage - 1) * size : 0;
+    const end = this.withPagination ? start + size : this.visibleCount;
+    const more = this.withPagination ? 0 : Math.min(size, count - this.visibleCount);
     return html`${count ? html`<ul part="list" role="list" @focusin=${this.rowFocus.onFocusin} @focusout=${this.rowFocus.onFocusout}>${
-      repeat(this.rows.slice(0, this.visibleCount), row => row.id, (row, index) => this.renderRow(row, index))
+      repeat(this.rows.slice(start, end), row => row.id, (row, index) => this.renderRow(row, start + index))
     }</ul>` : this.embedded ? nothing : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
-      more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>${
+      more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += size; }}>${
         this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
       }</button>` : nothing
-    }`;
+    }${this.pagerShown ? html`<lr-pagination part="pagination" format="compact" with-summary .strings=${this.strings}
+      .page=${this.shownPage} .pageSize=${size} .total=${count} @lr-page-change=${this.onPageChange}
+      @lr-before-page-change=${stopChildEvent} @lr-activate=${stopChildEvent}
+      @focus=${stopChildEvent} @blur=${stopChildEvent}></lr-pagination>` : nothing}`;
   }
+
+  private onPageChange = (event: CustomEvent<LyraPaginationChangeDetail>): void => {
+    event.stopPropagation();
+    const { page, pageSize, offset } = event.detail;
+    this.page = page;
+    this.emit('lr-page-change', Object.freeze({ page, pageSize, offset }));
+  };
 
   override render(): TemplateResult {
     const label = hostAriaLabel(this) ?? this.localize('transferManagerLabel');
@@ -504,10 +576,10 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
       aria-controls="panel" aria-description=${action}
       @click=${() => { this.collapsed = !this.collapsed; }}
-    ><span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${countLabel}${
+    ><span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${bdi(countLabel)}${
       // The single space keeps the count and percentage separate words in the accessible name; the
       // flex gap already separates them visually, so it never renders.
-      percent === undefined ? nothing : html` <span>${percent}</span>`
+      percent === undefined ? nothing : html` <span>${bdi(percent)}</span>`
     }</button></div><div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>${
       this.collapsed || !count ? nothing : this.metrics(this.summary)
     }</div>${limit}<div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${

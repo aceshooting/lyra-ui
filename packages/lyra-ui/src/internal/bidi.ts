@@ -16,6 +16,12 @@ export function ltrIsolate(text: string): string {
   return `${LRI}${text}${PDI}`;
 }
 
+/** The string counterpart of `isolateText()` for a localized message and the values put into it: the
+ *  run takes the direction of its own first strong character, skipping nested isolates. */
+export function autoIsolate(text: string): string {
+  return `\u2068${text}\u2069`;
+}
+
 /** Caller data of unknown type isolated with `dir="auto"`; nullish renders nothing. */
 export function bdi(text: unknown): TemplateResult {
   return html`<bdi dir="auto">${text === null || text === undefined ? '' : String(text)}</bdi>`;

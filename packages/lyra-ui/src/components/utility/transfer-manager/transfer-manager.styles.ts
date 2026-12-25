@@ -86,6 +86,14 @@ export const styles = css`
   [part='item'] + [part='item'] {
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+  .title ::slotted(*) { flex: 0 0 auto; }
+  [part='name'] { flex: 1 1 auto; min-inline-size: 0; }
   [part='name'] { font-weight: var(--lr-font-weight-semibold); }
   /* no-hover-state: a row or the region only receives focus from script after a removal; neither is a control. */
   [part='item']:focus-visible, [part='base']:focus-visible { ${focusRingInwardMax} }
@@ -111,6 +119,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-2xs);
   }
+  [part='pagination'] { padding-block-start: var(--lr-space-s); }
   [part='empty'] {
     margin: 0;
     padding-block: var(--lr-space-s);

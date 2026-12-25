@@ -7,7 +7,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 interface HeldRowFocus {
   readonly id: string;
   readonly target: Element;
-  /** Selector of the same action in another row, when focus was on a row action. */
+  /** Selector of the same action in another row, when focus was on one that is safe to repeat. */
   readonly action?: string;
 }
 
@@ -22,11 +22,23 @@ export interface TransferRowFocusOptions {
 
 const isRow = (node: EventTarget): node is HTMLElement => isHtmlElement(node) && node.getAttribute('part') === 'item';
 
+/** Actions that may receive moved focus: pressing Enter once more loses nothing. Cancel, remove and an
+ *  application's own actions, whose effect is unknown, never do. */
+const SAFE_ACTION = ':is([data-action="pause"], [data-action="resume"], [data-action="retry"])';
+const ENABLED = ':not(:disabled, [aria-disabled="true"])';
+
+/** The first enabled action in `container` that may receive moved focus. */
+export function safeAction(container: ParentNode): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`button${SAFE_ACTION}${ENABLED}`);
+}
+
+/** Where moved focus goes in a row that stays: a safe action, else the row itself. */
+export function rowFocusTarget(row: HTMLElement): HTMLElement {
+  return safeAction(row) ?? staticFocusTarget(row);
+}
+
 function actionSelector(target: Element): string | undefined {
-  if (!isHtmlElement(target)) return undefined;
-  const { action, customAction } = target.dataset;
-  return action !== undefined ? `[data-action="${CSS.escape(action)}"]`
-    : customAction !== undefined ? `[data-custom-action="${CSS.escape(customAction)}"]` : undefined;
+  return target.matches(SAFE_ACTION) ? `[data-action="${target.getAttribute('data-action')!}"]${ENABLED}` : undefined;
 }
 
 /** Makes a non-interactive element focusable from script until it loses the focus it is about to get. */
@@ -92,7 +104,9 @@ export class TransferRowFocusController implements ReactiveController {
     if (!held) return;
     const rows = new Map(this.rows().map(row => [row.dataset['id']!, row]));
     const kept = rows.get(held.id);
-    if (kept && held.target.isConnected) return;
+    // Slotted controls belong to the application, which may disable one only for a moment.
+    const disabled = held.target.getRootNode() === this.host.renderRoot && held.target.matches(':disabled');
+    if (kept && held.target.isConnected && !disabled) return;
     this.held = undefined;
     const doc = this.host.ownerDocument;
     const active = deepActiveElementIn(doc);
@@ -111,8 +125,7 @@ export class TransferRowFocusController implements ReactiveController {
       .find(id => rows.has(id));
     const next = neighbor === undefined ? rows.values().next().value : rows.get(neighbor);
     if (next) {
-      // The same action continues a run of removals; any other action could be triggered by accident.
-      if (held.action && focusFirstAvailable(next.querySelector<HTMLElement>(`${held.action}:not(:disabled)`))) return;
+      if (held.action && focusFirstAvailable(next.querySelector<HTMLElement>(held.action))) return;
       focusFirstAvailable(staticFocusTarget(next));
       return;
     }

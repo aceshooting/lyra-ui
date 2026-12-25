@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import '../../lr-icon.js';
 import '../../lr-transfer-manager.js';
 import type {
   LyraTransfer,
@@ -128,6 +129,30 @@ const folder: readonly LyraTransfer[] = [
   { id: 'cover', name: 'Cover photo.jpg', status: 'active', statusText: 'Checking', indeterminate: true,
     bytesDone: 3_600_000, bytesTotal: 3_600_000, disabledActions: ['pause', 'cancel'] },
 ];
+
+const uploads: readonly LyraTransfer[] = Array.from({ length: 48 }, (_, index) => ({
+  id: `upload-${index}`, name: `Photo ${index + 1}.jpg`, status: index < 3 ? 'active' : 'queued',
+  bytesDone: index < 3 ? 900_000 : 0, bytesTotal: 3_600_000, announce: true,
+}));
+
+/** One page of rows at a time, icon buttons, an icon for the first file, and announced pauses. */
+export const PagesAndIcons: Story = {
+  render: () => html`
+    <lr-transfer-manager
+      with-pagination
+      page-size="5"
+      actions-icon-only
+      .transfers=${uploads}
+      @lr-transfer-pause=${updateQueue}
+      @lr-transfer-resume=${updateQueue}
+      @lr-transfer-cancel=${updateQueue}
+      @lr-transfer-retry=${updateQueue}
+      @lr-transfer-clear=${updateQueue}
+    >
+      <lr-icon slot="icon-upload-0" name="file"></lr-icon>
+    </lr-transfer-manager>
+  `,
+};
 
 export const EmbeddedInForm: Story = {
   render: () => html`

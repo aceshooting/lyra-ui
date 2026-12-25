@@ -41,6 +41,11 @@ export interface LyraTransfer {
   readonly statusText?: string;
   /** Semantic tone of the status text. Omitted keeps the plain text color. */
   readonly statusVariant?: LyraVariant;
+  /** Which changes of this row are announced to assistive technology. Omitted: entering `done` or
+   *  `error`, and a changed `statusText` there. `true` adds every other change of `status` or
+   *  `statusText`, such as "Paused". `false` announces nothing, for example while the application
+   *  loads finished rows. */
+  readonly announce?: boolean;
   readonly bytesDone: number;
   readonly bytesTotal?: number;
   /** Set `false` to leave out this row's progress bar. */
@@ -162,6 +167,7 @@ function projectTransfer(row: unknown): LyraTransfer | undefined {
   const disabledActions = projectAllowedActions(readOwnDataValue(row, 'disabledActions'));
   const statusText = readOwnDataValue(row, 'statusText');
   const variant = readOwnDataValue(row, 'statusVariant');
+  const announce = readOwnDataValue(row, 'announce');
   const statusVariant = LYRA_VARIANT_VALUES.find(value => value === variant);
   const actions = projectCustomActions(readOwnDataValue(row, 'actions'));
   const bytesTotal = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? finiteCount(total) : undefined;
@@ -172,6 +178,7 @@ function projectTransfer(row: unknown): LyraTransfer | undefined {
     ...(typeof detail === 'string' ? { detail } : {}),
     ...(typeof statusText === 'string' && statusText.trim() ? { statusText } : {}),
     ...(statusVariant === undefined ? {} : { statusVariant }),
+    ...(typeof announce === 'boolean' ? { announce } : {}),
     ...(readOwnDataValue(row, 'showProgress') === false ? { showProgress: false } : {}),
     ...(readOwnDataValue(row, 'showMetrics') === false ? { showMetrics: false } : {}),
     ...(readOwnDataValue(row, 'indeterminate') === true ? { indeterminate: true } : {}),
