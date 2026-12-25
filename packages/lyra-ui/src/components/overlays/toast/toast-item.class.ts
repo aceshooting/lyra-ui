@@ -617,6 +617,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         !this.admitted ||
         this.hiding
       ) {
+        // Nothing else resets it for an item whose first update ran while it was detached.
+        if (generation === this.showGeneration) this.showScheduled = false;
         return;
       }
       this.showFrame.schedule(() => {

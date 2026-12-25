@@ -99,7 +99,8 @@ const MAX_LABEL_CHARS = 80;
 const FLOWCHART_HEADER_RE = /^(?:flowchart|graph)(?:\s+(TD|TB|BT|LR|RL))?\s*;?$/i;
 const SEQUENCE_HEADER_RE = /^sequenceDiagram\s*;?$/i;
 const PARTICIPANT_RE = /^(?:participant|actor)\s+([A-Za-z0-9_.-]+)(?:\s+as\s+(.+))?$/i;
-const SEQUENCE_MSG_RE = /^([A-Za-z0-9_.-]+)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_.-]+)\s*:\s*(.*)$/;
+// The sender is matched lazily: its name may contain `-`, which would otherwise take a dash of `-->>`.
+const SEQUENCE_MSG_RE = /^([A-Za-z0-9_.-]+?)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_.-]+)\s*:\s*(.*)$/;
 const NODE_ID_RE = /^[A-Za-z0-9_.-]+$/;
 
 const FORBIDDEN_SVG_TAGS: ReadonlySet<string> = new Set([

@@ -209,10 +209,12 @@ export class MarkdownFenceController implements ReactiveController {
   private commit(mount: FenceMount, content: MarkdownFenceContent, deferred: boolean): void {
     const empty = content === undefined || content === null || content === nothing;
     if (empty && !mount.shown && !mount.part) return;
+    // Read before rendering: clearing the output removes a focused element inside it.
+    const hadFocus = empty && composedContains(mount.output, activeFocusFromHost(this.host));
     mount.part = render(empty ? nothing : content, mount.root);
     mount.part.setConnected(this.host.isConnected);
     if (empty === !mount.shown) return;
-    if (empty) this.hide(mount);
+    if (empty) this.hide(mount, hadFocus);
     else this.show(mount);
     this.options.changed(deferred);
   }
@@ -226,8 +228,7 @@ export class MarkdownFenceController implements ReactiveController {
     if (hadFocus) this.options.getContentRoot()?.focus({ preventScroll: true });
   }
 
-  private hide(mount: FenceMount): void {
-    const hadFocus = composedContains(mount.output, activeFocusFromHost(this.host));
+  private hide(mount: FenceMount, hadFocus: boolean): void {
     mount.output.remove();
     mount.code.hidden = false;
     mount.shown = false;
