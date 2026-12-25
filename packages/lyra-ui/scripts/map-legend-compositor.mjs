@@ -79,6 +79,8 @@ try {
       const legend = map.locator('[part="legend"]');
       const disclosure = map.locator('[part="legend-disclosure"]');
       const rows = map.locator('[part~="legend-toggle"]');
+      // The legend renders after the style has loaded, so its rows can still be missing here.
+      await rows.nth(11).waitFor({ state: 'attached' });
       assert.equal(await rows.count(), 12);
       const lightLegendBackground = await legend.evaluate(element => getComputedStyle(element).backgroundColor);
 
