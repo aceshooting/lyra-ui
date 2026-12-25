@@ -80,6 +80,7 @@
 - d39d18c: - A collapsed `lr-widget` with `fill-body` hides its body again.
 - 6d37368: - `lr-toast-item` is shown when it is added again after it was removed before its first render finished. It used to stay hidden.
   - `lr-diagram-viewer` draws `B-->>A` and `B-->A` in sequence diagrams as dashed arrows from `B`. Without spaces around the arrow they were solid and came from an extra participant "B-".
+- daed860: - `lr-trace-tree` and `lr-span-waterfall` with more than 1,000 rows stay where the reader scrolled when the focused row leaves the visible part. They used to jump back to that row.
 
 ## 38.3.0
 
