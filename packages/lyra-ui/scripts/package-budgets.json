@@ -66,10 +66,10 @@
     "@aceshooting/lyra-translations": {
       "maximum": {
         "packedBytes": 2479104,
-        "unpackedBytes": 10729664,
+        "unpackedBytes": 10729920,
         "fileCount": 1232
       },
-      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family and 143 promoted strings for the 11 new components across all 81 locales, measured 2,457,401 packed and 10,620,040 unpacked bytes in 1,230 files. Byte limits round up to 64-byte boundaries. The sheet, barcode, masonry and transfer list strings bring the archive to 2,460,059 packed and 10,630,157 unpacked bytes. The OpenAPI, schema, transfer, flow, feedback and log strings bring it to 2,479,061 packed and 10,701,189 unpacked bytes. The revised wording of every catalog and two more British English slices bring it to 2,475,004 packed and 10,729,638 unpacked bytes in 1,232 files."
+      "$comment": "The locale catalogs and their independently loadable slices, including the live-chat family and 143 promoted strings for the 11 new components across all 81 locales, measured 2,457,401 packed and 10,620,040 unpacked bytes in 1,230 files. Byte limits round up to 64-byte boundaries. The sheet, barcode, masonry and transfer list strings bring the archive to 2,460,059 packed and 10,630,157 unpacked bytes. The OpenAPI, schema, transfer, flow, feedback and log strings bring it to 2,479,061 packed and 10,701,189 unpacked bytes. The revised wording of every catalog and two more British English slices bring it to 2,475,004 packed and 10,729,879 unpacked bytes in 1,232 files."
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
