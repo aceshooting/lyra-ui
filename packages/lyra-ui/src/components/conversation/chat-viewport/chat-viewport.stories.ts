@@ -62,6 +62,29 @@ export const LoadOlderHistory: Story = {
   },
 };
 
+/** All messages sit in one centred column below a button; the first visible one keeps its place. */
+export const ShowEarlierButton: Story = {
+  render: () => {
+    let page = 0;
+    const showEarlier = (event: Event): void => {
+      const column = (event.currentTarget as HTMLElement).nextElementSibling!;
+      page += 1;
+      column.prepend(...Array.from({ length: 5 }, (_, i) =>
+        Object.assign(document.createElement('p'), { textContent: `Earlier message ${page}.${i + 1}` })));
+    };
+    return html`
+      <div style="block-size:240px;border:1px solid var(--lr-color-border);">
+        <lr-chat-viewport .follow=${false}>
+          <button type="button" @click=${showEarlier}>Show earlier messages</button>
+          <div style="display:grid;gap:8px;inline-size:min(100%, 32rem);margin-inline:auto;">
+            ${Array.from({ length: 12 }, (_, i) => bubble(`Message ${i + 1}`))}
+          </div>
+        </lr-chat-viewport>
+      </div>
+    `;
+  },
+};
+
 export const PoliteAnnouncements: Story = {
   render: () => html`
     <div style="block-size:220px;border:1px solid var(--lr-color-border);">

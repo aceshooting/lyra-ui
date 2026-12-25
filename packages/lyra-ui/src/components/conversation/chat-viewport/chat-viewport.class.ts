@@ -19,6 +19,7 @@ import type {
   LyraVirtualListIndexedSource,
 } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './chat-viewport.styles.js';
+import { findReadingRow, isInTranscript } from './reading-row.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   literalSetConverter,
@@ -79,6 +80,9 @@ interface SettlingNodeEntry {
 /** The message held in place while `follow` is released, and where it was last seen. */
 interface ReadingAnchor {
   readonly message: HTMLElement;
+  /** Rows shown above the message that are no messages. Their own growth, such as an expanded tool
+   *  call, moves the message; rows inserted between them and the message do not. */
+  readonly above: { readonly row: HTMLElement; height: number }[];
   /** Distance from the scroll container's top edge to the message's top edge. */
   offset: number;
   scrollTop: number;
@@ -123,7 +127,8 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  * **Reading position.** While `follow` is released, slotted content added or resized above the
  * reader leaves the first visible message in place, also at the very start of the transcript. The
  * browser's native scroll anchoring does this where it acts; the component does it where it does
- * not: at scroll offset 0, and at any offset in a browser without working native anchoring.
+ * not: at scroll offset 0, and at any offset in a browser without working native anchoring. Messages
+ * are found inside wrapper elements too, and a button or date line above them does not take their place.
  *
  * The internal log defaults to `live="off"`, which avoids announcing every streaming token. Consumers
  * that append complete messages at an announcement-safe cadence can opt into `polite` or `assertive`;
@@ -620,52 +625,53 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.correctedTop = undefined;
   }
 
-  /** Remembers the first visible message. Native scroll anchoring stays in charge of it except at
-   *  offset 0, where it never acts, and in an engine where it was seen not to act. */
+  /** Remembers the message at the reading position. Native scroll anchoring stays in charge of it
+   *  except at offset 0, where it never acts, and in an engine where it was seen not to act. */
   private trackReadingAnchor(): void {
     const el = this.scrollEl;
     const content = this.contentEl;
     if (!el || !content || this.listenedVirtualList) return;
     const { scrollTop } = el;
     const contentHeight = content.offsetHeight;
+    const view = el.getBoundingClientRect();
     const anchor = this.readingAnchor;
     if (anchor) {
       const moved = scrollTop - anchor.scrollTop;
       if (Math.abs(moved) < 1) return;
-      if (anchor.owned && contentHeight !== anchor.contentHeight) {
-        // Scrolled after a change that is not corrected yet: keep the message, follow the scroll.
-        anchor.offset -= moved;
+      if (anchor.owned && contentHeight !== anchor.contentHeight && this.followUncorrectedScroll(anchor, moved, view)) {
+        // Scrolled after a change that is not corrected yet.
         anchor.scrollTop = scrollTop;
         return;
       }
     }
-    const top = el.getBoundingClientRect().top;
-    const message = this.firstMessageBelow(top + 1);
-    this.setReadingAnchor(message && {
-      message,
-      offset: message.getBoundingClientRect().top - top,
+    const reading = findReadingRow(this.messageElements, view);
+    this.setReadingAnchor(reading && {
+      message: reading.element,
+      above: reading.above.map(row => ({ row, height: row.getBoundingClientRect().height })),
+      offset: reading.element.getBoundingClientRect().top - view.top,
       scrollTop,
       contentHeight,
       owned: scrollTop < 1 || this.nativeAnchoringInert,
     });
   }
 
-  /** First rendered message whose bottom edge is below `edge`, by binary search. */
-  private firstMessageBelow(edge: number): HTMLElement | undefined {
-    const messages = this.messageElements;
-    let low = 0;
-    let high = messages.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      // A hidden or empty message has no usable position; judge by the next one that has.
-      let probe = middle;
-      let rect = messages[probe]!.getBoundingClientRect();
-      while (rect.height === 0 && probe + 1 < high) rect = messages[++probe]!.getBoundingClientRect();
-      if (rect.height > 0 && rect.bottom > edge) high = middle;
-      else low = probe + 1;
+  /**
+   * Takes a scroll into account that arrived together with a change of the transcript; `false` when
+   * the remembered message no longer stands for the position. A reader's scroll is relative, so it
+   * moves the message's place. The application's own scroll is absolute: one that brought the message
+   * back near its old place already is the correction, and one that went elsewhere sets a new place.
+   */
+  private followUncorrectedScroll(anchor: ReadingAnchor, moved: number, view: DOMRect): boolean {
+    const left = Math.abs(anchor.message.getBoundingClientRect().top - view.top - anchor.offset);
+    const length = Math.abs(moved);
+    const restored = left < length - 1 && left < view.height;
+    const byReader = this.pendingUserIntent || this.keyboardScrollIntent !== undefined || this.scrollbarDragActive;
+    // The momentum of a touch scroll goes on without a gesture, in steps shorter than half the view.
+    if (byReader || (!restored && length <= view.height / 2)) {
+      anchor.offset -= moved;
+      return true;
     }
-    while (messages[low]?.getBoundingClientRect().height === 0) low++;
-    return messages[low];
+    return restored;
   }
 
   /** Runs after layout and before paint: puts the remembered message back where the reader had it. */
@@ -674,25 +680,30 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const contentHeight = this.contentEl?.offsetHeight;
     if (!el || !contentHeight) return;
     const anchor = this.readingAnchor;
-    if (!anchor || !this.messageElements.includes(anchor.message)) {
-      this.setReadingAnchor(undefined);
-      this.trackReadingAnchor();
-      return;
-    }
+    const rect = anchor?.message.getBoundingClientRect();
+    const view = el.getBoundingClientRect();
     const before = el.scrollTop;
-    const moved = before - anchor.scrollTop;
-    if (!anchor.owned && Math.abs(moved) >= 1) {
-      // Native anchoring already corrected this change, or the reader scrolled: start from here.
+    const moved = anchor ? before - anchor.scrollTop : 0;
+    if (
+      !anchor || !rect?.height || !isInTranscript(this.messageElements, anchor.message) ||
+      // Native anchoring already corrected this change, or the reader or the application scrolled. The
+      // event of such a scroll may still be to come.
+      (Math.abs(moved) >= 1 && !(anchor.owned && this.followUncorrectedScroll(anchor, moved, view)))
+    ) {
       this.setReadingAnchor(undefined);
       this.trackReadingAnchor();
       return;
     }
-    // A scroll whose event is still to come belongs to the reader or the host.
-    anchor.offset -= moved;
-    const delta = anchor.message.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.offset;
+    for (const above of anchor.above) {
+      const height = above.row.isConnected ? above.row.getBoundingClientRect().height : 0;
+      if (height > 0) anchor.offset += height - above.height;
+      above.height = height;
+    }
+    const delta = rect.top - view.top - anchor.offset;
     if (Math.abs(delta) >= 1) {
       if (!anchor.owned) {
-        this.nativeAnchoringInert = true;
+        // Native anchoring may hold a row above the message instead, and is then not to blame.
+        if (anchor.above.length === 0) this.nativeAnchoringInert = true;
         this.setReadingAnchor({ ...anchor, owned: true });
         this.keepReadingPosition();
         return;
