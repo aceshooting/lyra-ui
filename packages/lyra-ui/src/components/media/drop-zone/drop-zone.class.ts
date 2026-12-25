@@ -79,7 +79,8 @@ export interface LyraDropZoneEventMap {
  * re-resolved when the root's elements or ids change.
  *
  * **Only file drags are claimed.** A text or link drag, and every drag while `disabled`, keeps its
- * native behavior, so an input or textarea inside the region still accepts ordinary drops.
+ * native behavior, so an input or textarea inside the region still accepts ordinary drops. For a zone
+ * that is disabled for a moment only, `block-when-disabled` keeps a dropped file from replacing the page.
  *
  * The drag-session mechanics (nested-depth tracking, accept/reject preview, legacy File System API
  * folder traversal) are the exact ones `lr-file-input` uses, shared through
@@ -173,6 +174,10 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   /** Disables drag/drop handling entirely, leaving every drag's native behavior in place; the
    *  wrapped content keeps its own interactivity. Defaults to `false`. */
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** While `disabled`, keeps a dropped file from opening in place of the page: the browser's own
+   *  action for file drags is suppressed and the pointer shows that no drop is taken. No overlay
+   *  shows and no `lr-files` fires; text and link drags stay native. Defaults to `false`. */
+  @property({ type: Boolean, reflect: true, attribute: 'block-when-disabled' }) blockWhenDisabled = false;
   /** Accepts more than one file per drop, and enables recursive folder-drop traversal -- same
    *  contract as `lr-file-input`'s `multiple`. Defaults to `false`; opt in for batches or folders. */
   @property({ type: Boolean, reflect: true, converter: falseDefaultBooleanConverter }) multiple = false;
@@ -303,6 +308,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
     this.internals = attachInternalsSafely(this);
     this.dropSession = new DropSessionController(this, {
       isDisabled: () => this.disabled,
+      blocksWhileDisabled: () => this.blockWhenDisabled,
       previewRejects: (items) => this.classify(items as unknown as File[], true).rejected.length > 0,
       onStateChange: () => {
         this.dragState = this.dropSession.state;

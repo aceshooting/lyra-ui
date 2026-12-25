@@ -11,6 +11,8 @@ export interface DropSessionHost extends ReactiveControllerHost {
 export interface DropSessionCallbacks {
   /** Whether the host currently refuses drag/drop input (own or fieldset-cascaded disabled). */
   isDisabled(): boolean;
+  /** Whether a disabled `fileDragsOnly` host still keeps a dropped file from opening in the page. */
+  blocksWhileDisabled?(): boolean;
   /** Preview classification for a dragenter/dragover payload: item-shaped values exposing only
    *  `.kind`/`.type` (never real `File` data -- sizes and names aren't available pre-drop). Return
    *  `true` to preview the session as a reject. */
@@ -181,10 +183,10 @@ export class DropSessionController implements ReactiveController {
   }
 
   /** Whether this drag is one the controller acts on. Without `fileDragsOnly`, every drag (and its
-   *  browser default) is claimed; with it, only a file drag over an enabled host. */
+   *  browser default) is claimed; with it, only a file drag over a host that is enabled or blocks. */
   private claims(e: DragEvent): boolean {
     if (!this.options.fileDragsOnly) return true;
-    return !this.callbacks.isDisabled() && dragCarriesFiles(e.dataTransfer);
+    return (!this.callbacks.isDisabled() || this.callbacks.blocksWhileDisabled?.() === true) && dragCarriesFiles(e.dataTransfer);
   }
 
   /** Current preview/outcome state. */
@@ -212,9 +214,15 @@ export class DropSessionController implements ReactiveController {
     this.callbacks.onStateChange();
   }
 
+  /** Suppresses the browser default; a blocking host also shows that it takes no drop. */
+  private suppress(e: DragEvent): void {
+    e.preventDefault();
+    if (this.options.fileDragsOnly && this.callbacks.isDisabled() && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  }
+
   onDragEnter = (e: DragEvent): void => {
     if (!this.claims(e)) return;
-    e.preventDefault();
+    this.suppress(e);
     if (this.callbacks.isDisabled()) return;
     this.counter++;
     const items: DataTransferItem[] = [];
@@ -235,7 +243,7 @@ export class DropSessionController implements ReactiveController {
     // the whole page to the dropped file), even while disabled -- only classification/emission is
     // gated on disabled.
     if (!this.claims(e)) return;
-    e.preventDefault();
+    this.suppress(e);
   };
 
   onDragLeave = (e: DragEvent): void => {

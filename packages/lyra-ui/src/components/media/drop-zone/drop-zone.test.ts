@@ -764,6 +764,31 @@ it('leaves every drag native while disabled, file drags included', async () => {
   expect(el.dragging).to.equal(false);
 });
 
+it('block-when-disabled keeps a dropped file from opening while disabled, also for a target', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <lr-drop-zone disabled block-when-disabled><div>region</div></lr-drop-zone>
+    <div id="blocked-region"></div>
+    <lr-drop-zone for="blocked-region" disabled block-when-disabled></lr-drop-zone>
+  </div>`);
+  const [wrapping, targeting] = root.querySelectorAll<LyraDropZone>('lr-drop-zone');
+  let fired = 0;
+  root.addEventListener('lr-files', () => { fired++; });
+  for (const region of [wrapping!.querySelector('div')!, root.querySelector<HTMLElement>('#blocked-region')!]) {
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      const files = dragWith(region, type, [makeFile('a.txt')]);
+      expect(files.defaultPrevented, type).to.equal(true);
+      if (type !== 'drop') expect(files.dataTransfer!.dropEffect, type).to.equal('none');
+      expect(dragWith(region, type, 'hello').defaultPrevented, `${type} text`).to.equal(false);
+    }
+  }
+  await wrapping!.updateComplete;
+  expect([wrapping!.dragging, targeting!.dragging, fired]).to.deep.equal([false, false, 0]);
+  wrapping!.disabled = false;
+  const result = oneEvent(wrapping!, 'lr-files');
+  dragWith(wrapping!.querySelector('div')!, 'drop', [makeFile('a.txt')]);
+  expect((await result).detail.files.length).to.equal(1);
+});
+
 it('leaves a text drag over a wrapped textarea native and shows no overlay', async () => {
   const el = await fixture<LyraDropZone>(html`<lr-drop-zone><textarea></textarea></lr-drop-zone>`);
   const area = el.querySelector('textarea')!;

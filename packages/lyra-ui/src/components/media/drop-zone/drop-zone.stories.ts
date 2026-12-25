@@ -187,3 +187,12 @@ export const NarrowRTL: Story = {
     </div>
   `,
 };
+
+/** Disabled for a moment, for example while an answer is written: a dropped file does not replace the page. */
+export const BlockedWhileDisabled: Story = {
+  render: () => html`<lr-drop-zone disabled block-when-disabled>
+    <div style="border: 1px solid var(--lr-color-border); border-radius: var(--lr-radius); padding: var(--lr-space-m);">
+      <textarea aria-label="Draft" style="inline-size: 100%; box-sizing: border-box;">An unsaved draft stays here.</textarea>
+    </div>
+  </lr-drop-zone>`,
+};
