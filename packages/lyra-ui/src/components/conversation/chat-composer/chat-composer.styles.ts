@@ -75,6 +75,20 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--lr-chat-composer-chips-gap, var(--lr-space-xs));
+    box-sizing: border-box;
+    max-block-size: var(--lr-chat-composer-chips-max-block-size, none);
+  }
+  /* Set while the chips do not fit. The padding keeps focus rings clear of the clipped edge. */
+  [part='chips'].scrolls {
+    flex-shrink: 0;
+    margin: calc(-1 * var(--lr-space-2xs));
+    padding: var(--lr-space-2xs);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  [part='chips']:focus-visible {
+    outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
+    outline-offset: calc(-1 * var(--lr-focus-ring-width));
   }
   [part='chips'][hidden] {
     display: none;

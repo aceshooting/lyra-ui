@@ -140,7 +140,12 @@ example under `@media (pointer: coarse)`.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use
-`var(--lr-space-xs)` in both toolbar placements. Spacing inside the draft and action row follows
+`var(--lr-space-xs)` in both toolbar placements.
+`--lr-chat-composer-chips-max-block-size` (default `none`) limits the height of the chips tray, for
+example `min(30dvh, 10rem)`, so many attachments do not push the draft and the send button away.
+Chips that do not fit scroll inside the tray. It is then a focusable region named "Attachments", and a
+chip that is added or gets keyboard focus is scrolled fully into view. Put each chip in the `chips`
+slot itself, not in one wrapper around them, so an added chip can be recognised. Spacing inside the draft and action row follows
 its own layout. `--lr-chat-composer-focus-shadow`
 (default `inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)`) is the
 `frame="plain"` focus underline painted on `[part="base"]:focus-within` — override it to reshape the

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-chat-composer.js';
+import '../../lr-attachment-chip.js';
 import type { LyraChatComposer } from '../../lr-chat-composer.js';
 
 const meta: Meta = {
@@ -383,5 +384,21 @@ export const RoundSendButton: Story = {
       placeholder="Message the assistant…"
       style="max-width: 32rem; display: block; margin-block-end: 1rem; --lr-chat-composer-action-radius: 50%; --lr-chat-composer-action-size: var(--lr-size-2-5rem); --lr-chat-composer-send-glyph-offset-inline: calc(var(--lr-size-1px) * -1); --lr-chat-composer-send-glyph-offset-block: var(--lr-size-1px);"
     ></lr-chat-composer>`)}
+  `,
+};
+
+/** Many attachments scroll inside a limited tray, so the draft and the send button stay in place. */
+export const LimitedAttachmentTray: Story = {
+  render: () => html`
+    <lr-chat-composer
+      placeholder="Message the assistant…"
+      style="max-inline-size: 24rem; --lr-chat-composer-chips-max-block-size: 7rem"
+    >
+      ${Array.from({ length: 12 }, (_, index) => html`<lr-attachment-chip
+        slot="chips"
+        removable
+        name=${`measurements-of-the-north-building-${index + 1}.pdf`}
+      ></lr-attachment-chip>`)}
+    </lr-chat-composer>
   `,
 };

@@ -29,6 +29,7 @@ import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './chat-composer.styles.js';
+import { ChipsTrayController } from './chips-tray.js';
 import { normalizeChatComposerStatus, type ChatComposerStatus } from '../../../internal/chat-composer-status.js';
 export { CHAT_COMPOSER_STATUSES, normalizeChatComposerStatus } from '../../../internal/chat-composer-status.js';
 export type { ChatComposerStatus } from '../../../internal/chat-composer-status.js';
@@ -220,6 +221,8 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   draft text inside the textarea. Raise it for a taller one-line field on touch screens.
  * @cssprop [--lr-chat-composer-chips-gap=var(--lr-space-xs)] - CSS gap between attachment chips
  *   and between wrapped chip rows inside `[part="chips"]`. Toolbar items use `--lr-space-xs`.
+ * @cssprop [--lr-chat-composer-chips-max-block-size=none] - Largest height of `[part="chips"]`. Chips
+ *   that do not fit scroll inside it, and the tray is then a keyboard-reachable region.
  * @cssprop [--lr-chat-composer-focus-shadow=inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)] -
  *   The `frame="plain"` focus affordance painted on `[part="base"]:focus-within`, replacing the
  *   card's border-color shift with an underline since there is no border left to recolor under
@@ -449,6 +452,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   @state() private touched = false;
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
+  @query('[part="chips"]') private chipsEl?: HTMLElement;
   private readonly nativeText = new NativeTextSync();
   private descriptionLease?: ResolvedAriaRelationshipLease;
   private readonly resizeFrame = new OwnedFrame(this);
@@ -483,6 +487,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.requestUpdate('toolbarPlacement', undefined);
     this.requestUpdate('toolbarAlign', undefined);
     installInteractionOnInvalid(this, () => { this.touched = true; });
+    new ChipsTrayController(this, () => this.chipsEl ?? null, () => this.localize('promptInputAttachments'));
   }
 
   /** The internal native textarea for integrations that require direct DOM access. */
