@@ -251,3 +251,64 @@ test('a refused or aborted body read settles even when the stream never finishes
   assert.deepEqual(await Promise.race([aborted, timeout]), { ok: false, code: 'aborted' });
   assert.deepEqual(await Promise.race([limited, timeout]), { ok: false, code: 'resource-limit' });
 });
+
+test('hostile AbortSignal own getters/methods, spoofed byteLength and negative Content-Length never escape or bypass ceilings', async () => {
+  // Genuine AbortSignal whose own properties throw must still settle cleanly via native brand accessors.
+  const controller = new AbortController();
+  Object.defineProperty(controller.signal, 'aborted', { get() { throw new Error('hostile aborted getter'); } });
+  Object.defineProperty(controller.signal, 'addEventListener', { value() { throw new Error('hostile addEventListener'); } });
+  Object.defineProperty(controller.signal, 'removeEventListener', { value() { throw new Error('hostile removeEventListener'); } });
+  const { fetch: okFetch } = recordingFetch(() => new Response(new Uint8Array([4, 5])));
+  assert.deepEqual(await fetchDocxBytes('https://x.test/a.docx', { fetch: okFetch, signal: controller.signal }), {
+    ok: true,
+    value: new Uint8Array([4, 5]),
+  });
+
+  // Aborting a hostile AbortSignal mid-request still cancels via native EventTarget methods.
+  const midController = new AbortController();
+  Object.defineProperty(midController.signal, 'aborted', { get() { throw new Error('hostile aborted'); } });
+  Object.defineProperty(midController.signal, 'addEventListener', { value() { throw new Error('hostile add'); } });
+  Object.defineProperty(midController.signal, 'removeEventListener', { value() { throw new Error('hostile remove'); } });
+  const pendingAbort = fetchDocxBytes('https://x.test/a.docx', {
+    signal: midController.signal,
+    fetch: (() => new Promise<Response>(() => {})) as typeof globalThis.fetch,
+  });
+  midController.abort();
+  assert.deepEqual(await pendingAbort, { ok: false, code: 'aborted' });
+
+  // A Uint8Array chunk with a spoofed own byteLength=0 cannot bypass the byte ceiling or misreport as fetch-failed.
+  const oversized = new Uint8Array(DOCX_LIMITS.inputBytes + 1);
+  Object.defineProperty(oversized, 'byteLength', { value: 0 });
+  const spoofedStream = chunked([oversized]);
+  assert.deepEqual(
+    await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => new Response(spoofedStream.body)) as typeof globalThis.fetch }),
+    { ok: false, code: 'resource-limit' },
+  );
+
+  // A bodyless response with negative, signed, hex or scientific Content-Length is refused before arrayBuffer().
+  for (const header of ['-1', '-0', '+5', '0x10', '1e1', '1.5']) {
+    let reads = 0;
+    const response = {
+      ok: true, status: 200, url: '', body: null, headers: new Headers({ 'content-length': header }),
+      arrayBuffer: async () => { reads++; return new ArrayBuffer(1); },
+    } as unknown as Response;
+    assert.deepEqual(
+      await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => response) as typeof globalThis.fetch }),
+      { ok: false, code: 'resource-limit' },
+      `Content-Length: ${header}`,
+    );
+    assert.equal(reads, 0, `Content-Length: ${header} must not start arrayBuffer()`);
+  }
+
+  // A bodyless ArrayBuffer with spoofed own byteLength=0 is still caught via intrinsic ArrayBuffer.prototype.byteLength.
+  const spoofedBuffer = new ArrayBuffer(DOCX_LIMITS.inputBytes + 1);
+  Object.defineProperty(spoofedBuffer, 'byteLength', { value: 0 });
+  const spoofedResponse = {
+    ok: true, status: 200, url: '', body: null, headers: new Headers({ 'content-length': '1' }),
+    arrayBuffer: async () => spoofedBuffer,
+  } as unknown as Response;
+  assert.deepEqual(
+    await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => spoofedResponse) as typeof globalThis.fetch }),
+    { ok: false, code: 'resource-limit' },
+  );
+});

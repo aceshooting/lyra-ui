@@ -104,7 +104,15 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
   const harfBuzz = await realpath(path.join(path.dirname(coreRequire.resolve('harfbuzzjs')), 'harfbuzz.js'));
   await withPreparedSource(lock, scripts, async directory => {
     const source = path.join(directory, 'packages/core');
+    const sinksFile = path.join(source, 'src/store/package/sinks.ts');
+    const clipboardImagesFile = path.join(source, 'src/editor/clipboard-html-images.ts');
+    const packageStoreFile = path.join(source, 'src/store/store/tree-package-store.ts');
+    const treeSessionFile = path.join(source, 'src/binding/tree-session.ts');
     let harfBuzzTransforms = 0;
+    let sinksTransforms = 0;
+    let clipboardImageTransforms = 0;
+    let packageStoreTransforms = 0;
+    let treeSessionTransforms = 0;
     const outputFiles = new Set();
     const bundledPackages = new Map();
     await build({
@@ -125,14 +133,160 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
           }
         },
         transform(code, id) {
-          if (path.resolve(id.split('?')[0]) !== harfBuzz) return;
-          const needle = 'new URL("harfbuzz.wasm",import.meta.url).href';
-          assert.equal(code.split(needle).length - 1, 1, 'Upstream HarfBuzz URL expression changed');
-          harfBuzzTransforms++;
-          return {
-            code: `import{resolveHarfBuzzWasmBinaryUrl as resolveDocxWasmUrl}from${JSON.stringify(path.join(source, 'src/layout/harfbuzz-wasm-binary.ts'))};${code.replace(needle, () => 'resolveDocxWasmUrl(new URL("harfbuzz.wasm?no-inline",import.meta.url).href)')}`,
-            map: null,
-          };
+          const cleanId = path.resolve(id.split('?')[0]);
+          if (cleanId === harfBuzz) {
+            const needle = 'new URL("harfbuzz.wasm",import.meta.url).href';
+            assert.equal(code.split(needle).length - 1, 1, 'Upstream HarfBuzz URL expression changed');
+            harfBuzzTransforms++;
+            return {
+              code: `import{resolveHarfBuzzWasmBinaryUrl as resolveDocxWasmUrl}from${JSON.stringify(path.join(source, 'src/layout/harfbuzz-wasm-binary.ts'))};${code.replace(needle, () => 'resolveDocxWasmUrl(new URL("harfbuzz.wasm?no-inline",import.meta.url).href)')}`,
+              map: null,
+            };
+          }
+          if (cleanId === sinksFile) {
+            // Align engine hyperlink sanitization with Lyra's DOCX admission policy (`isSafeDocxHyperlink`).
+            const needle = `export function sanitizeHref(raw: string): HrefProjection {
+  const cleaned = raw.replace(/[\\t\\n\\r]/g, '').trim();
+  // TAB, LF, and CR are stripped above; any other C0 control or DEL is refused, because a
+  // browser drops a leading control and reads \`\\x01javascript:\` as \`javascript:\`.
+  if (CONTROL_RE.test(cleaned)) return { ok: false, inert: true };
+  const m = SCHEME_RE.exec(cleaned);
+  if (m && !HREF_SCHEMES.has(m[1].toLowerCase())) return { ok: false, inert: true };
+  if (hasMalformedAuthority(cleaned)) return { ok: false, inert: true };
+  return { ok: true, href: cleaned };
+}`;
+            assert.equal(code.split(needle).length - 1, 1, 'Upstream sanitizeHref changed');
+            sinksTransforms++;
+            return {
+              code: code.replace(needle, () => `export function sanitizeHref(raw: string): HrefProjection {
+  const cleaned = raw.replace(/[\\t\\n\\r]/g, '').trim();
+  if (!cleaned || !isValidXmlText(cleaned) || /[\\x00-\\x20\\x7f\\\\]/.test(cleaned)) return { ok: false, inert: true };
+  if (cleaned.startsWith('#')) return { ok: true, href: cleaned };
+  try {
+    const url = new URL(cleaned);
+    if (((url.protocol === 'https:' || url.protocol === 'http:') && Boolean(url.hostname) && !url.username && !url.password) || url.protocol === 'mailto:') {
+      return { ok: true, href: cleaned };
+    }
+  } catch { /* Reject unparseable URLs. */ }
+  return { ok: false, inert: true };
+}`),
+              map: null,
+            };
+          }
+          if (cleanId === clipboardImagesFile) {
+            // Restrict clipboard HTML image projection to admitted raster formats with valid headers.
+            const reNeedle = `const DATA_IMAGE_RE =
+  /^data:image\\/(?:png|jpeg|jpg|gif|bmp|webp|svg\\+xml|tiff|tif|x-emf|emf|x-wmf|wmf);base64,([A-Za-z0-9+/=]+)$/i;
+
+const IMAGE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpeg'],
+  ['image/gif', 'gif'],
+  ['image/bmp', 'bmp'],
+  ['image/webp', 'webp'],
+  ['image/svg+xml', 'svg'],
+  ['image/tiff', 'tiff'],
+  ['image/x-emf', 'emf'],
+  ['image/x-wmf', 'wmf'],
+]);`;
+            const headerNeedle = `  const header =
+    sniffed === 'image/png' ||
+    sniffed === 'image/jpeg' ||
+    sniffed === 'image/gif' ||
+    sniffed === 'image/bmp' ||
+    sniffed === 'image/webp'
+      ? validateRasterHeader(bytes, sniffed)
+      : null;`;
+            assert.equal(code.split(reNeedle).length - 1, 1, 'Upstream clipboard image table changed');
+            assert.equal(code.split(headerNeedle).length - 1, 1, 'Upstream clipboard image header check changed');
+            clipboardImageTransforms++;
+            return {
+              code: code
+                .replace(reNeedle, () => `const DATA_IMAGE_RE = /^data:image\\/(?:png|jpeg|jpg|gif);base64,([A-Za-z0-9+/=]+)$/i;
+
+const IMAGE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpeg'],
+  ['image/gif', 'gif'],
+]);`)
+                .replace(headerNeedle, () => `  const header =
+    sniffed === 'image/png' || sniffed === 'image/jpeg' || sniffed === 'image/gif'
+      ? validateRasterHeader(bytes, sniffed)
+      : null;
+  if (header === null) return;`),
+              map: null,
+            };
+          }
+          if (cleanId === packageStoreFile) {
+            // Expose history-stack snapshot/restore so rolled-back batches never leave partial edits on Redo.
+            const needle = `  private publishSynthetic(
+    origin: string,
+    impact: ImpactClass,
+    story: TreeStoryRef,
+    created: readonly string[],
+    local?: TreeModelChange
+  ): TreeModelChange {
+    this.commitCounter += 1;
+    const change = syntheticPackageChange(
+      this.commitCounter,
+      this.packageRev,
+      origin,
+      local?.impact ?? impact,
+      story,
+      created,
+      local
+    );
+    this.publish(change);
+    return change;
+  }
+}`;
+            assert.equal(code.split(needle).length - 1, 1, 'Upstream TreePackageStore tail changed');
+            packageStoreTransforms++;
+            return {
+              code: code.replace(needle, () => `${needle.slice(0, -1)}
+  lyraSnapshotHistory() {
+    return {
+      undoOrder: this.undoOrder.slice(),
+      redoOrder: this.redoOrder.slice(),
+      body: this.body.checkpoint(),
+      stories: [...this.stories.entries()].map(([name, store]) => [name, store, store.checkpoint()] as const),
+    };
+  }
+
+  lyraRestoreHistory(snapshot: ReturnType<TreePackageStore['lyraSnapshotHistory']>): void {
+    this.closeHistoryGroups();
+    this.undoOrder.length = 0;
+    this.undoOrder.push(...snapshot.undoOrder);
+    this.redoOrder.length = 0;
+    this.redoOrder.push(...snapshot.redoOrder);
+    this.body.restoreHistoryStacks(snapshot.body);
+    const restored = new Set<string>();
+    for (const [name, store, checkpoint] of snapshot.stories) {
+      restored.add(name);
+      if (this.pkg.parts.has(name)) this.stories.set(name, store);
+      store.restoreHistoryStacks(checkpoint);
+    }
+    for (const [name, store] of this.stories) {
+      if (!restored.has(name)) store.restoreHistoryStacks({ undoStack: [], redoStack: [] });
+    }
+    this.evictUnreachableStories();
+  }
+}`),
+              map: null,
+            };
+          }
+          if (cleanId === treeSessionFile) {
+            const needle = `      canUndo: () => packageStore.canUndo,
+      canRedo: () => packageStore.canRedo,`;
+            assert.equal(code.split(needle).length - 1, 1, 'Upstream TreeSession history bindings changed');
+            treeSessionTransforms++;
+            return {
+              code: code.replace(needle, () => `${needle}
+      lyraSnapshotHistory: () => packageStore.lyraSnapshotHistory(),
+      lyraRestoreHistory: (snapshot: unknown) => packageStore.lyraRestoreHistory(snapshot as never),`),
+              map: null,
+            };
+          }
         },
         generateBundle(_options, bundle) {
           for (const [file, entry] of Object.entries(bundle)) {
@@ -204,15 +358,16 @@ export async function buildEngine({ outputRoot = path.join(root, 'dist') } = {})
                 { name: 'chart-edit', test: /[/\\]store[/\\]package[/\\]chart-edit[/\\]/, tags: ['$initial'], includeDependenciesRecursively: false },
               ],
             },
-            banner: chunk => chunk.name.startsWith('metafile-')
-              ? '/*! emf-converter (Apache-2.0). Browser modules bundled for distribution. See THIRD_PARTY_NOTICES.md. */'
-              : '',
             comments: { annotation: true, legal: true },
           },
         },
       },
     });
     assert.equal(harfBuzzTransforms, 1, 'Required HarfBuzz loader transform did not run exactly once');
+    assert.equal(sinksTransforms, 1, 'Required hyperlink sanitizer transform did not run exactly once');
+    assert.equal(clipboardImageTransforms, 1, 'Required clipboard image sanitizer transform did not run exactly once');
+    assert.equal(packageStoreTransforms, 1, 'Required package history snapshot transform did not run exactly once');
+    assert.equal(treeSessionTransforms, 1, 'Required tree session history binding transform did not run exactly once');
     const outputAssets = [];
     for (const file of [...outputFiles].sort()) {
       const bytes = await readFile(path.join(outputRoot, 'engine', file));

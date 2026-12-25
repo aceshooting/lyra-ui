@@ -136,3 +136,48 @@ test('the custom-scheme origin rule reads the owner window location, not the mod
   assert.equal(h.requests[0]!.url, 'app://host/editor/files/a.docx');
   assert.deepEqual(await h.openUrl('app://other/a.docx'), { ok: false, code: 'invalid-option' });
 });
+
+test('unsafe openUrl, oversized open(bytes) and vetoed newDocument do not cancel an active openUrl download', async () => {
+  const first = pending();
+  const h = remote(() => first.promise);
+  const activeDownload = h.openUrl('https://x.test/active.docx');
+  await flush();
+  assert.equal(h.requests[0]!.signal.aborted, false);
+  assert.equal(h.i['openingFile'], true);
+
+  // Unsafe URL is refused before cancelling the active download.
+  assert.deepEqual(await h.openUrl('javascript:alert(1)'), { ok: false, code: 'invalid-option' });
+  assert.equal(h.requests[0]!.signal.aborted, false, 'unsafe openUrl must not abort active download');
+
+  // Oversized Uint8Array is refused before cancelling the active download.
+  assert.deepEqual(
+    await (h.i['open'] as (bytes: Uint8Array) => Promise<DocxResult<unknown>>).call(h.i, new Uint8Array(DOCX_LIMITS.inputBytes + 1)),
+    { ok: false, code: 'resource-limit' },
+  );
+  assert.equal(h.requests[0]!.signal.aborted, false, 'oversized open(bytes) must not abort active download');
+
+  // Vetoed newDocument on dirty content does not cancel the active download.
+  h.i['currentSnapshot'] = { status: 'ready', dirty: true, revision: { documentId: 'd', value: 1 } };
+  h.i['mount'] = { querySelectorAll: () => [{ textContent: 'unsaved', querySelector: () => null }] };
+  h.i['emit'] = () => ({ defaultPrevented: true });
+  assert.deepEqual(
+    await (h.i['newDocument'] as () => Promise<DocxResult<unknown>>).call(h.i),
+    { ok: false, code: 'aborted' },
+  );
+  assert.equal(h.requests[0]!.signal.aborted, false, 'vetoed newDocument must not abort active download');
+
+  first.resolve(new Response(new Uint8Array([1, 2])));
+  assert.deepEqual(await activeDownload, { ok: true, value: { documentId: 'remote', value: 0 } });
+});
+
+test('openUrl handles a genuine AbortSignal with hostile own addEventListener/removeEventListener properties', async () => {
+  const controller = new AbortController();
+  Object.defineProperty(controller.signal, 'aborted', { get() { throw new Error('hostile'); } });
+  Object.defineProperty(controller.signal, 'addEventListener', { value() { throw new Error('hostile'); } });
+  Object.defineProperty(controller.signal, 'removeEventListener', { value() { throw new Error('hostile'); } });
+  const h = remote(() => new Response(new Uint8Array([1, 2, 3])));
+  assert.deepEqual(await h.openUrl('https://x.test/a.docx', { signal: controller.signal }), {
+    ok: true,
+    value: { documentId: 'remote', value: 0 },
+  });
+});

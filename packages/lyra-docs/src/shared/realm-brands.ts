@@ -7,6 +7,8 @@ const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint
 const typedArrayLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype) as object, 'byteLength')!.get!;
 const arrayBufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
 const abortSignalAborted = typeof AbortSignal === 'function' ? Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted')!.get! : () => false;
+const eventTargetAddListener = typeof EventTarget === 'function' ? EventTarget.prototype.addEventListener : null;
+const eventTargetRemoveListener = typeof EventTarget === 'function' ? EventTarget.prototype.removeEventListener : null;
 
 /** True for a `Uint8Array` created in any realm. */
 export function isUint8Array(value: unknown): value is Uint8Array {
@@ -25,6 +27,11 @@ export function isArrayBuffer(value: unknown): value is ArrayBuffer {
   catch { return false; }
 }
 
+/** Intrinsic byte length of a brand-checked `ArrayBuffer`, bypassing own property overrides. */
+export function arrayBufferByteLength(buffer: ArrayBuffer): number {
+  return Reflect.apply(arrayBufferLength, buffer, []) as number;
+}
+
 /** True for an `AbortSignal` created in any realm; platform brand checks do not depend on the realm. */
 export function isAbortSignal(value: unknown): value is AbortSignal {
   if (!value || typeof value !== 'object' || typeof AbortSignal !== 'function') return false;
@@ -36,4 +43,11 @@ export function isAbortSignal(value: unknown): value is AbortSignal {
 export function isSignalAborted(signal: AbortSignal | undefined): boolean {
   if (!signal) return false;
   return Boolean(Reflect.apply(abortSignalAborted, signal, []));
+}
+
+/** Attach a once-only abort listener using native `EventTarget` methods, bypassing caller-defined properties. */
+export function listenAbortSignal(signal: AbortSignal, listener: () => void): () => void {
+  if (!eventTargetAddListener || !eventTargetRemoveListener) return () => {};
+  Reflect.apply(eventTargetAddListener, signal, ['abort', listener, { once: true }]);
+  return () => { Reflect.apply(eventTargetRemoveListener, signal, ['abort', listener]); };
 }

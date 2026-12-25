@@ -150,6 +150,7 @@ export class EditorTools {
    */
   recoverLostFocus(selectors: readonly string[], still: () => boolean, fromDocument = false): void {
     const owner = this.doc.session, sequence = this.doc.sourceReadSequence, doc = this.host.ownerDocument;
+    if (!doc) return;
     const isLost = (): boolean => {
       const active = doc.activeElement;
       let lost = !active || active === doc.body || active === doc.documentElement || (fromDocument && Boolean(this.doc.mount?.contains(active)));

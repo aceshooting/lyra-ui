@@ -1,27 +1,34 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 
+const DISABLED_METAFILE = '\0lyra-docx-disabled-metafile';
+const DISABLED_TIFF = '\0lyra-docx-disabled-tiff';
+
+/**
+ * Stub out optional metafile (`emf-converter`) and TIFF (`utif2`) decoders that the Lyra DOCX
+ * adapter never invokes: `eigenpal-adapter.ts` supplies a raster-only `imageDecodePort` (keeping
+ * Windows metafiles as unparsed placeholders) and `admission.ts` rejects TIFF images before open.
+ */
 export function metafileChunks(files) {
   const entry = files.get('browser.mjs');
   assert(entry, 'Missing locked browser entry for emf-converter');
-  const locked = new Set(files.values());
 
   return {
     plugin: {
       name: 'lyra-docx-metafile-chunks',
       enforce: 'pre',
-      resolveId(id, importer) {
-        if (id === 'emf-converter') return entry;
-        if (!locked.has(importer)) return;
-        const file = path.resolve(path.dirname(importer), id);
-        assert(id.startsWith('./') && locked.has(file), `Unlocked metafile module: ${id}`);
-        return file;
+      resolveId(id) {
+        if (id === 'emf-converter') return DISABLED_METAFILE;
+        if (id === 'utif2') return DISABLED_TIFF;
+      },
+      load(id) {
+        if (id === DISABLED_METAFILE) {
+          return 'export async function convertMetafileToDataUrl() { return null; }\n';
+        }
+        if (id === DISABLED_TIFF) {
+          return 'const disabled = { decode() { return []; }, decodeImage() {}, toRGBA8() { return new Uint8Array(0); } };\nexport default disabled;\n';
+        }
       },
     },
-    // Preserve the upstream browser graph and avoid recombining its large decoder tables.
-    groups: [...locked].map(file => ({
-      name: file === entry ? 'metafile-browser' : `metafile-${path.basename(file, '.mjs')}`,
-      test: id => id === file,
-    })),
+    groups: [],
   };
 }

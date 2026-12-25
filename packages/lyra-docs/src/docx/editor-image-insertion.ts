@@ -143,12 +143,21 @@ export class EditorImageInsertion {
         code === 'stale-selection' || code === 'stale-revision' ? 'docxEditorImageInsertStale' : 'docxEditorImageInsertRefused');
   }
 
+  private recoverInsertionFocus(): void {
+    this.tools.recoverLostFocus([
+      '[part="image-insert-trigger"]:not([disabled])',
+      '[part="toolbar"] [data-tool-key]:not([disabled])',
+      '[part="commands-button"]:not([disabled])',
+    ], () => this.phase === 'idle');
+  }
+
   private refuseImageInsertion(code: DocxRefusalCode, owner: DocxSession | null, generation: number): void {
     if (!this.host.isConnected || this.doc.session !== owner || this.insertionGeneration !== generation) return;
     this.cancelImageInsertion(false);
     if (!this.host.isConnected || this.doc.session !== owner || this.insertionGeneration !== generation + 1) return;
     this.insertionError = code;
     this.doc.assertiveSink?.announce(this.insertionFeedback(code));
+    this.recoverInsertionFocus();
   }
 
   private readImageInsertionFile = async (event: Event): Promise<void> => {
@@ -234,7 +243,10 @@ export class EditorImageInsertion {
       this.insertionError = result.ok ? null : result.code;
       if (result.ok) this.doc.politeSink?.announce(this.doc.localize('docxEditorImageInserted'));
       else this.doc.assertiveSink?.announce(this.insertionFeedback(result.code));
-      if (result.ok && restoreFocus && this.host.isConnected && this.doc.session === owner && this.insertionGeneration === generation) this.host.focusEditor();
+      if (restoreFocus && this.host.isConnected && this.doc.session === owner && this.insertionGeneration === generation) {
+        if (result.ok) this.host.focusEditor();
+        else this.recoverInsertionFocus();
+      }
     };
     void pending.then(complete, () => complete(refused('engine-failed')));
   }

@@ -296,3 +296,52 @@ test('session.previewEdits delegates to engine.previewBatch, refuses fallback bl
   );
   h.session.destroy();
 });
+
+test('session.previewEdits merges distinct readFragment target IDs addressing the same paragraph into one unique hunk', async () => {
+  const h = await opened();
+  const tokenA = {}, tokenB = {};
+  let call = 0;
+  h.engine.fragment = request => {
+    if (request.token) {
+      return {
+        ok: true,
+        value: {
+          start: 0, blockCount: 1, next: null, truncated: false,
+          blocks: [{ token: request.token, index: 0, kind: 'paragraph', styleId: 'Normal', headingLevel: null, text: 'Shared paragraph', textTruncated: false }],
+        },
+      };
+    }
+    const token = call++ === 0 ? tokenA : tokenB;
+    return {
+      ok: true,
+      value: {
+        start: 0, blockCount: 1, next: null, truncated: false,
+        blocks: [{ token, index: 0, kind: 'paragraph', styleId: 'Normal', headingLevel: null, text: 'Shared paragraph', textTruncated: false }],
+      },
+    };
+  };
+  h.engine.paragraphStyles = () => ({
+    items: [{ id: 'Normal', label: 'Normal', outlineLevel: null }, { id: 'Heading1', label: 'Heading 1', outlineLevel: 1 }],
+    truncated: false,
+  });
+
+  const firstId = value(h.session.readFragment()).blocks[0]!.id!;
+  const secondId = value(h.session.readFragment()).blocks[0]!.id!;
+  assert.notEqual(firstId, secondId, 'two readFragment() calls mint distinct opaque target IDs');
+
+  const steps: DocxBatchStep[] = [
+    { edit: { type: 'paragraph-style', styleId: 'Heading1' }, target: firstId },
+    { edit: { type: 'alignment', value: 'center' }, target: secondId },
+  ];
+  const preview = h.session.previewEdits(steps, { expectedRevision: h.revision });
+  assert.equal(preview.ok, true);
+  if (!preview.ok) return;
+  assert.equal(preview.value.changes.length, 1, 'both aliases merge into one change bucket with a unique hunk ID');
+  const change = preview.value.changes[0]!;
+  assert.equal(change.id, 'block-0');
+  assert.deepEqual(change.stepIndexes, [0, 1]);
+  assert.equal(change.afterState['paragraph-style'], 'Heading1');
+  assert.equal(change.afterState['alignment'], 'center');
+  assert.deepEqual(filterDocxBatchByReviewDecisions(preview.value, steps, { 'block-0': 'keep' }), steps);
+  h.session.destroy();
+});

@@ -179,9 +179,17 @@ export class EditorDocumentPanels {
       lease?.release();
     }
     if (!this.doc.commandOwnerCurrent(owner, sequence) || generation !== this.panelGeneration) return;
-    if (!result.ok) { this.doc.reportEditRefusal(result.code); return; }
+    const isDecision = typeof action !== 'string' && action.type === 'review-decision';
+    const focusTargets = isDecision
+      ? ['[part="review-items"] [part="review-decision"]:not([disabled])', '[part="review-items"] [part="review-target"]:not([disabled])',
+        '[part="review-text"]:not([disabled])', '[part="document-panel-heading"]']
+      : ['[part="review-text"]:not([disabled])', '[part="review-items"] [part="review-decision"]:not([disabled])',
+        '[part="document-panel-heading"]'];
+    const recover = () => this.tools.recoverLostFocus(focusTargets, () => this.documentPanel === 'review' && generation === this.panelGeneration);
+    if (!result.ok) { this.doc.reportEditRefusal(result.code); recover(); return; }
     this.doc.clearEditError();
     this.reviewText = '';
+    recover();
     // Public execution already refreshed the report, including changes with an unchanged snapshot.
   }
 
@@ -244,8 +252,8 @@ export class EditorDocumentPanels {
         ${report.trackingSupported || report.enabled ? staticHtml`<${buttonTag} part="review-track" size="s" appearance="quiet" .pressed=${report.enabled}
           ?disabled=${!this.reviewActionAvailable(track)} @click=${() => this.runReviewAction(track)}>
           ${localize(report.enabled ? 'docxEditorReviewTrackOff' : 'docxEditorReviewTrackOn')}</${buttonTag}>` : html`<p>${localize('docxEditorReviewTrackingUnavailable')}</p>`}
-        ${report.enabled ? html`<p>${localize('docxEditorReviewTracking', undefined, { author: report.author ?? '' })}</p>` : nothing}
-        ${reply ? html`<p>${localize('docxEditorReviewReplying', undefined, { author: reply.author })}</p>` : nothing}
+        ${report.enabled ? html`<p>${localize('docxEditorReviewTracking', undefined, { author: report.author ? `\u2068${report.author}\u2069` : '' })}</p>` : nothing}
+        ${reply ? html`<p>${localize('docxEditorReviewReplying', undefined, { author: `\u2068${reply.author}\u2069` })}</p>` : nothing}
         <${textareaTag} .strings=${this.host.strings} part="review-text" size="s" label=${localize('docxEditorReviewText')} maxlength=${DOCX_REVIEW_LIMITS.text}
           .value=${this.reviewText} ?disabled=${!available}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.reviewText = event.detail.value; }}></${textareaTag}>

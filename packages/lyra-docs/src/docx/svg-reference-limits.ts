@@ -8,9 +8,9 @@ export const MAX_SVG_USE_CLONES = 100_000;
 export const MAX_SVG_USE_DEPTH = 256;
 const MAX_CHEAP_GRADIENT_ELEMENTS = 256;
 
-const LOCAL_FRAGMENT = /^#[A-Za-z_][\w:.-]*$/;
-const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url\([ \t\n\r\f]*(['"]?)#([A-Za-z_][\w:.-]*)\1[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
-const ANY_LOCAL_FRAGMENT_URL = /url\([ \t\n\r\f]*(['"]?)#([A-Za-z_][\w:.-]*)\1[ \t\n\r\f]*\)/gi;
+const LOCAL_FRAGMENT = /^#[^\x00-\x20]+$/;
+const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)\x27|\x22#([^\x22]+)\x22|#([^ \t\n\r\f)\x27\x22]+))[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
+const ANY_LOCAL_FRAGMENT_URL = /url[ \t\n\r\f]*\([ \t\n\r\f]*(?:\x27#([^\x27]+)\x27|\x22#([^\x22]+)\x22|#([^ \t\n\r\f)\x27\x22]+))[ \t\n\r\f]*\)/gi;
 
 const NON_INHERITED_FRAGMENT_ATTRIBUTES = new Set([
   'clip-path',
@@ -66,7 +66,7 @@ function trimUrl(value: string): string {
 function localUrl(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
   const match = LOCAL_FRAGMENT_URL.exec(value);
-  return match ? match[2]! : undefined;
+  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
 function countTokens(pattern: RegExp, value: string): number {
@@ -119,7 +119,10 @@ export function extractSvgStyleFragmentIds(strippedCss: string): string[] {
   const ids: string[] = [];
   ANY_LOCAL_FRAGMENT_URL.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = ANY_LOCAL_FRAGMENT_URL.exec(strippedCss)) !== null) ids.push(match[2]!);
+  while ((match = ANY_LOCAL_FRAGMENT_URL.exec(strippedCss)) !== null) {
+    const id = match[1] ?? match[2] ?? match[3];
+    if (id) ids.push(id);
+  }
   return ids;
 }
 
@@ -155,8 +158,7 @@ export function recordSvgElement(
     if (name === 'points') { points = attr.value; continue; }
     if (name === 'style') { styleAttr = attr.value; continue; }
     if (NON_INHERITED_FRAGMENT_ATTRIBUTES.has(name)) {
-      const target = localUrl(attr.value);
-      if (target) nonInheritedUrls.push(target);
+      for (const target of extractSvgStyleFragmentIds(stripCssComments(attr.value))) nonInheritedUrls.push(target);
       continue;
     }
     if (INHERITED_REFERENCE_SET.has(name)) inherited.set(name as InheritedReference, attr.value);
@@ -227,7 +229,7 @@ function collectReferences(node: SvgNodeRecord, context: InheritedContext | unde
   const references: SvgReference[] = [];
   const use = node.localName === 'use';
   for (const href of node.hrefs) {
-    if (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href)) {
+    if (href.length > 1 && (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href))) {
       references.push({ id: href.slice(1), clone: use, times: 1 });
     }
   }

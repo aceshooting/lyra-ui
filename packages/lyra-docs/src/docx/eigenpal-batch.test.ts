@@ -188,3 +188,35 @@ test('a package beyond the digest budget is refused before any write', () => {
   assert.deepEqual(run, { result: { ok: false, code: 'resource-limit', step: null, rolledBack: false }, fault: false });
   assert.deepEqual(h.f.commands, []);
 });
+
+test('a rolled-back batch restores the pre-batch history snapshot so refused partial steps never leak onto Redo', () => {
+  const h = engine();
+  const redoStack: string[] = ['prior-redo-entry'];
+  let restoredCalls = 0;
+  Object.defineProperty(h.editor, 'surface', {
+    configurable: true,
+    value: {
+      session: {
+        lyraSnapshotHistory: () => ({ redo: [...redoStack] }),
+        lyraRestoreHistory: (snap: { redo: string[] }) => {
+          restoredCalls++;
+          redoStack.length = 0;
+          redoStack.push(...snap.redo);
+        },
+      },
+    },
+  });
+  const baseExec = h.editor.exec.bind(h.editor);
+  h.editor.exec = ((command: EditorCommand, options?: Parameters<typeof baseExec>[1]) => {
+    const res = baseExec(command, options);
+    if (command.type === 'undo' && res.ok) redoStack.push('refused-partial-step');
+    else if (res.ok && res.changed) redoStack.length = 0;
+    return res;
+  }) as typeof h.editor.exec;
+
+  h.f.refuseExec = 1;
+  const run = runEigenpalBatch(h.editor, [style('Title', 'p1'), style('Quote', 'p2')], okGuard, h.current, original);
+  assert.deepEqual(run, { result: { ok: false, code: 'unsupported', step: 1, rolledBack: true }, fault: false });
+  assert.equal(restoredCalls, 1, 'history snapshot is restored after verified rollback');
+  assert.deepEqual(redoStack, ['prior-redo-entry'], 'refused partial step is purged and prior redo entry is preserved');
+});

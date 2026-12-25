@@ -103,14 +103,12 @@ test('the store entry loads independently of the editor layout', async () => {
   for (const file of layout) assert(!store.has(file), `Store eagerly loads editor layout: ${file}`);
 });
 
-test('the full metafile decoder stays outside the initial engine imports', async () => {
-  const decoder = provenance.assets.filter(asset => path.basename(asset.file).startsWith('metafile-'));
-  assert(decoder.some(({ file }) => file.startsWith('metafile-browser-')), 'Missing the browser decoder entry');
-  assert(decoder.some(({ file }) => file.startsWith('metafile-jpeg-cmyk-')), 'Missing the separate JPEG color tables');
-  assert(decoder.some(({ file }) => file.startsWith('metafile-gdi-font-engine-')), 'Missing the separate GDI font engine');
-  const initial = await staticClosure('core.js', 'store.js');
-  for (const { file } of decoder) {
-    assert(!initial.has(file), `Eager metafile decoder chunk: ${file}`);
-    assert.match(await readFile(path.join(directory, file), 'utf8'), /emf-converter \(Apache-2\.0\)\. Browser modules bundled/u);
-  }
+test('unreachable metafile and TIFF decoder chunks are omitted from the engine distribution', () => {
+  const metafileAssets = provenance.assets.filter(asset => path.basename(asset.file).startsWith('metafile-'));
+  const tiffAssets = provenance.assets.filter(asset => path.basename(asset.file).startsWith('UTIF-'));
+  assert.deepEqual(metafileAssets, [], 'Unreachable emf-converter chunks must not ship');
+  assert.deepEqual(tiffAssets, [], 'Unreachable UTIF TIFF decoder chunks must not ship');
+  const names = new Set(provenance.bundledPackages.map(pkg => pkg.name));
+  assert.equal(names.has('emf-converter'), false, 'emf-converter must not be bundled');
+  assert.equal(names.has('utif2'), false, 'utif2 must not be bundled');
 });

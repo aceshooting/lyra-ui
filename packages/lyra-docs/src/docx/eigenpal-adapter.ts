@@ -1,5 +1,7 @@
 import type { DocxEditorConfig, DocxEditorInstance, SelectionPin } from '@docx-editor.dev/core';
 import { isDocxImageAction, isDocxTableAction, normalizeDocxAction } from './commands.js';
+import { hasDocxFragmentAttribute, sanitizeClipboardHtml, sanitizeClipboardHtmlSync } from './clipboard-sanitize.js';
+import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import { captureImageIntent, copyImage, qualifyImageCommand } from './eigenpal-images.js';
 import { selectImageTarget } from './eigenpal-image-navigation.js';
 import { preflightImageInsertion } from './eigenpal-image-insertion.js';
@@ -82,6 +84,7 @@ export async function openEigenpalDocument(
   let compositionVersion = 0;
   let saving = false;
   let executingGuarded = false;
+  let pasteSequence = 0;
   let insertionOwner: object | null = null;
   let releaseInsertion: (() => void) | null = null;
   let nativeSettling = false;
@@ -284,6 +287,75 @@ export async function openEigenpalDocument(
     'pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'compositionstart']) {
     listen(name, blockedInput, true);
   }
+  const invokeSurfacePaste = (
+    surface: NonNullable<DocxEditorInstance['surface']>,
+    plain: string,
+    html: string | null,
+  ): void => {
+    const target = surface as NonNullable<DocxEditorInstance['surface']> & {
+      pasteRichPrepared?: (text: string, markup: string | null) => Promise<unknown>;
+      pasteRich?: (text: string, markup: string | null) => unknown;
+    };
+    if (typeof target.pasteRichPrepared === 'function') void target.pasteRichPrepared(plain, html);
+    else target.pasteRich?.(plain, html);
+  };
+  const dispatchSanitizedHtml = (plain: string, html: string): void => {
+    const active = editor;
+    const surface = active?.surface;
+    if (!active || !surface) return;
+    if (!hasDocxFragmentAttribute(html)) {
+      const sanitized = sanitizeClipboardHtmlSync(html);
+      if (plain || sanitized) invokeSurfacePaste(surface, plain, sanitized);
+      return;
+    }
+    const generation = active.mountGeneration;
+    const revision = surface.session.packageRevision();
+    const currentSelection = surface.state().selection;
+    const anchor = { ...currentSelection.anchor };
+    const head = { ...currentSelection.head };
+    const token = ++pasteSequence;
+    void sanitizeClipboardHtml(html, operation.signal).then(sanitized => {
+      if (destroyed || fault || operation.readOnly || saving || executingGuarded || composing || !owned()) return;
+      if (token !== pasteSequence || editor !== active || active.surface !== surface || active.mountGeneration !== generation) return;
+      if (surface.session.packageRevision() !== revision) return;
+      const now = surface.state().selection;
+      if (now.anchor.paragraphId !== anchor.paragraphId || now.anchor.offset !== anchor.offset ||
+          now.head.paragraphId !== head.paragraphId || now.head.offset !== head.offset) return;
+      if (!plain && !sanitized) return;
+      invokeSurfacePaste(surface, plain, sanitized);
+    });
+  };
+  listen('paste', event => {
+    if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
+    const clipboard = (event as ClipboardEvent).clipboardData;
+    if (!clipboard) return;
+    const plain = clipboard.getData('text/plain') ?? '';
+    const html = clipboard.getData('text/html') ?? '';
+    if (!html) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dispatchSanitizedHtml(plain, html);
+  }, true);
+  listen('drop', event => {
+    if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
+    const transfer = (event as DragEvent).dataTransfer;
+    if (!transfer) return;
+    const plain = transfer.getData('text/plain') ?? '';
+    const html = transfer.getData('text/html') ?? '';
+    if (!html) return;
+    if (!hasDocxFragmentAttribute(html)) {
+      const sanitized = sanitizeClipboardHtmlSync(html);
+      if (sanitized === html) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const surface = editor?.surface;
+      if (surface && (plain || sanitized)) invokeSurfacePaste(surface, plain, sanitized);
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dispatchSanitizedHtml(plain, html);
+  }, true);
   listen('beforeinput', event => {
     if (destroyed) return;
     nativeSettling = true;
@@ -721,14 +793,46 @@ export async function openEigenpalDocument(
             if (!prepared.ok) return prepared;
             const left = Math.min(move.start, move.before);
             const right = Math.max(move.end, move.before);
-            const excerpts = inspection.blockExcerpts(left, right);
-            if (!excerpts.ok) return excerpts;
-            const beforeBlocks = excerpts.value;
+            const span = right - left;
+            if (span <= DOCX_FRAGMENT_LIMITS.blocks) {
+              const excerpts = inspection.blockExcerpts(left, right);
+              if (!excerpts.ok) return excerpts;
+              const beforeBlocks = excerpts.value;
+              if (!prepared.value) {
+                return { ok: true, value: { moved: false, beforeBlocks, afterBlocks: beforeBlocks } };
+              }
+              const middle = move.before < move.start ? move.start - left : move.end - left;
+              const afterBlocks = [...beforeBlocks.slice(middle), ...beforeBlocks.slice(0, middle)];
+              return { ok: true, value: { moved: true, beforeBlocks, afterBlocks } };
+            }
+            const middle = move.before < move.start ? move.start : move.end;
+            const headSpan = middle - left;
+            const tailSpan = right - middle;
+            const half = Math.floor(DOCX_FRAGMENT_LIMITS.blocks / 2);
+            const headLimit = headSpan <= half ? headSpan : Math.max(half, DOCX_FRAGMENT_LIMITS.blocks - Math.min(tailSpan, half));
+            const tailLimit = Math.max(2, DOCX_FRAGMENT_LIMITS.blocks - headLimit);
+            const sampleSlice = (from: number, to: number, limit: number) => {
+              const count = to - from;
+              if (count <= limit) return inspection.blockExcerpts(from, to);
+              const leading = Math.ceil(limit / 2);
+              const trailing = Math.max(1, limit - leading);
+              const head = inspection.blockExcerpts(from, from + leading);
+              if (!head.ok) return head;
+              const tail = inspection.blockExcerpts(to - trailing, to);
+              if (!tail.ok) return tail;
+              const omitted = count - leading - trailing;
+              const marker = Object.freeze({ index: -1, kind: 'ellipsis' as const, excerpt: `… (${omitted} blocks omitted)` });
+              return { ok: true as const, value: Object.freeze([...head.value, marker, ...tail.value]) };
+            };
+            const headSample = sampleSlice(left, middle, headLimit);
+            if (!headSample.ok) return headSample;
+            const tailSample = sampleSlice(middle, right, tailLimit);
+            if (!tailSample.ok) return tailSample;
+            const beforeBlocks = Object.freeze([...headSample.value, ...tailSample.value]);
             if (!prepared.value) {
               return { ok: true, value: { moved: false, beforeBlocks, afterBlocks: beforeBlocks } };
             }
-            const middle = move.before < move.start ? move.start - left : move.end - left;
-            const afterBlocks = [...beforeBlocks.slice(middle), ...beforeBlocks.slice(0, middle)];
+            const afterBlocks = Object.freeze([...tailSample.value, ...headSample.value]);
             return { ok: true, value: { moved: true, beforeBlocks, afterBlocks } };
           },
         });

@@ -554,6 +554,10 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     [part='image-handle']:is(:hover, :active) { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+    [part='error'], [part='edit-error'] {
+      border-inline-start: var(--lr-border-width-thick) solid Highlight;
+      font-weight: var(--lr-font-weight-semibold);
+    }
   }
 
   /* no-pressed-state: pressing the page places the caret or starts a selection, which is its own feedback; the hover edge only marks the editable surface. */
@@ -603,6 +607,7 @@ export const styles = css`
     margin: 0;
     padding: var(--lr-space-s);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border);
+    border-inline-start: var(--lr-border-width-thick) solid var(--lr-color-danger);
     color: var(--lr-color-danger);
     background: var(--lr-docx-editor-bg, var(--lr-color-surface));
     overflow-wrap: anywhere;

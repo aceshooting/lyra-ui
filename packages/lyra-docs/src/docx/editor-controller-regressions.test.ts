@@ -451,3 +451,190 @@ test('EditorOverlays skips scroll frames without overlays and reuses measured ch
   assert.equal(titleMeasures, 1, 'scroll reposition at unchanged width reuses cached chrome without re-measuring');
   liveSession.destroy();
 });
+
+test('EditorTables re-captures formatting intent on non-stale refusal and renders a cancel button with focus recovery', async () => {
+  const { session: liveSession, engine, f } = await opened();
+  engine.inspect = () => ({
+    selection: 'caret', composing: false,
+    formatting: { paragraphStyleId: null, alignment: null, fontFamily: null, fontSizePoints: null, color: null, bulletList: false, numberedList: false },
+    table: { rows: 3, columns: 3, rowIndex: 0, columnIndex: 0 },
+    image: null, imageReady: false,
+  });
+  f.emit('state');
+  const refusals: DocxRefusalCode[] = [];
+  let recovered = 0;
+  const { i, stub } = editor({
+    session: liveSession,
+    currentSnapshot: liveSession.snapshot(),
+    renderRoot: { querySelector: () => null },
+  });
+  stub('localize', resolveEnglish);
+  stub('can', () => ({ enabled: true }));
+  stub('reportEditRefusal', (code: DocxRefusalCode) => { refusals.push(code); });
+  stub('recoverLostFocus', () => { recovered++; });
+  const tables = i.tables as unknown as {
+    formattingOpen: boolean;
+    formattingIntent: { valid(s: unknown): boolean; execute(s: unknown, a: unknown): Promise<DocxResult<DocxRevision>> } | null;
+    prepareFormatting(): void;
+    runFormatting(action: unknown): Promise<void>;
+    render(): Template;
+  };
+  tables.formattingOpen = true;
+  tables.formattingIntent = {
+    valid: () => true,
+    execute: async () => refusal('unsupported'),
+  };
+  await tables.runFormatting({ type: 'table-width', widthPoints: 30 });
+  assert.deepEqual(refusals, ['unsupported']);
+  assert.equal(recovered, 1, 'focus recovery runs on refusal');
+  assert.equal(tables.formattingIntent?.valid(liveSession), true, 'fresh intent is re-captured so open dialog stays interactive');
+  assert.equal(JSON.stringify(tables.render()).includes('table-format-cancel'), true, 'explicit cancel button renders in formatting dialog');
+  liveSession.destroy();
+});
+
+test('EditorDocumentPanels recovers focus after review actions and isolates review authors with bidi controls', async () => {
+  const revision: DocxRevision = { documentId: 'doc', value: 1 };
+  const owner = session({
+    snapshot: () => ({ status: 'ready', revision, selection: { kind: 'caret', version: 1 }, composing: false, readOnly: false, activity: null }),
+  });
+  const recoveredSelectors: (readonly string[])[] = [];
+  const { i, stub } = editor({
+    session: owner,
+    currentSnapshot: { status: 'ready', revision, selection: { kind: 'caret', version: 1 }, composing: false, readOnly: false, activity: null },
+  });
+  stub('can', () => ({ enabled: true }));
+  stub('localize', resolveEnglish);
+  stub('execute', async (): Promise<DocxResult<DocxRevision>> => ({ ok: true, value: { documentId: 'doc', value: 2 } }));
+  stub('recoverLostFocus', (selectors: readonly string[]) => { recoveredSelectors.push(selectors); });
+  const panels = i.panels as unknown as {
+    documentPanel: string | null;
+    reviewReport: unknown;
+    reviewReplyId: string | null;
+    runReviewAction(action: unknown): Promise<void>;
+    renderReviewPanel(): Template;
+  };
+  panels.documentPanel = 'review';
+  panels.reviewReplyId = 'c1';
+  panels.reviewReport = {
+    revision,
+    items: [{ id: 'c1', kind: 'comment', text: 'Note', author: 'אדם', readOnly: false, orphaned: false, navigable: true }],
+    truncated: false, hasUnsupported: false, trackingSupported: true, enabled: true, author: 'אדם',
+  };
+
+  const rendered = JSON.stringify(panels.renderReviewPanel());
+  assert.equal(rendered.includes('\u2068אדם\u2069'), true, 'tracking and reply authors use FSI/PDI bidi isolation');
+
+  await panels.runReviewAction({ type: 'review-decision', id: 'c1', decision: 'delete' });
+  assert.equal(recoveredSelectors.length, 1, 'review action triggers focus recovery');
+  assert.match(recoveredSelectors[0]![0]!, /review-decision/u);
+});
+
+test('disposeSession disconnects EditorOverlays, startImageDrag releases lease on setPointerCapture throw, and chartControlSession clears on disconnect', async () => {
+  const { session: liveSession } = await opened();
+  let disconnects = 0;
+  let cancelledFrames = 0;
+  const { i, stub } = editor({
+    session: liveSession,
+    imageFrameRequest: 9,
+    chartLayer: { clip: { left: 0, top: 0, width: 10, height: 10 }, charts: [] },
+    imageClip: { left: 0, top: 0, width: 10, height: 10, frame: { left: 0, top: 0, width: 10, height: 10 } },
+  } as never);
+  Object.defineProperty(i, 'ownerDocument', {
+    value: { defaultView: { cancelAnimationFrame: () => { cancelledFrames++; } } },
+    configurable: true,
+  });
+  const overlays = i.overlays as unknown as {
+    imageFrameObserver: { disconnect(): void } | null;
+    surfaceObserver: { disconnect(): void } | null;
+    chartControlSession: unknown;
+    imageDrag: unknown;
+    startImageDrag(event: PointerEvent, handle: 'se'): void;
+  };
+  overlays.imageFrameObserver = { disconnect() { disconnects++; } };
+  overlays.surfaceObserver = { disconnect() { disconnects++; } };
+  overlays.chartControlSession = liveSession;
+  stub('clearEditingDrafts', () => {});
+
+  (i['disposeSession'] as () => void)();
+  assert.equal(disconnects, 2, 'disposeSession disconnects both ResizeObservers');
+  assert.equal(cancelledFrames, 1, 'disposeSession cancels pending animation frame');
+  assert.equal(overlays.chartControlSession, null, 'disconnect releases retained session reference');
+  assert.equal(i.overlays.chartLayer, null);
+
+  // startImageDrag releases selection lease if setPointerCapture throws.
+  let released = 0;
+  const dragSession = session({
+    snapshot: () => ({
+      status: 'ready', readOnly: false, composing: false, activity: null,
+      revision: { documentId: 'd', value: 1 }, selection: { kind: 'other', version: 1 },
+      image: { widthPoints: 100, heightPoints: 50 },
+    }),
+    retainSelection: () => ({ ok: true, value: { release() { released++; } } }),
+  });
+  const dragHost = editor({
+    session: dragSession,
+    currentSnapshot: dragSession.snapshot(),
+    imageClip: { left: 0, top: 0, width: 100, height: 50, frame: { left: 0, top: 0, width: 100, height: 50 } },
+  } as never);
+  dragHost.stub('can', () => ({ enabled: true }));
+  const dragOverlays = dragHost.i.overlays as unknown as {
+    imageDrag: unknown;
+    startImageDrag(event: PointerEvent, handle: 'se'): void;
+  };
+  dragOverlays.startImageDrag({
+    button: 0, isPrimary: true, pointerId: 7, clientX: 50, clientY: 50,
+    preventDefault() {}, stopPropagation() {},
+    currentTarget: { setPointerCapture() { throw new Error('NotFoundError'); } },
+  } as unknown as PointerEvent, 'se');
+  assert.equal(released, 1, 'selection lease released when setPointerCapture throws');
+  assert.equal(dragOverlays.imageDrag, null, 'no active drag left behind');
+});
+
+test('EditorOverlays clears chartControlSession after a failed lite-chart chunk load so a later sync can retry', async () => {
+  const { provideDocumentControls } = await import('./editor-controls.js');
+  const chart: DocxChartModel = {
+    type: 'bar', stacked: false, title: 'Q1', labels: ['A'], series: [{ label: 'S1', data: [1] }],
+  };
+  const { session: liveSession, engine } = await opened();
+  engine.charts = () => [{ drawingId: 'd1', model: chart }];
+  const savedCustomElements = Object.getOwnPropertyDescriptor(globalThis, 'customElements');
+  Object.defineProperty(globalThis, 'customElements', { configurable: true, value: { get: () => undefined } });
+  let attempts = 0;
+  provideDocumentControls({
+    'lite-chart': async () => {
+      attempts++;
+      if (attempts === 1) throw new Error('transient network error');
+    },
+  });
+  try {
+    const rect = { left: 0, top: 0, width: 400, height: 300 };
+    const documentPart = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0 };
+    const viewport = { getBoundingClientRect: () => rect, clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 };
+    const drawing = { getAttribute: () => 'd1', getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 80 }) };
+    const { i } = editor({
+      session: liveSession,
+      currentSnapshot: liveSession.snapshot(),
+      mount: {
+        querySelector: (selector: string) => selector === '[data-lr-docx-viewport]' ? viewport : null,
+        querySelectorAll: (selector: string) => selector === '[data-drawing-node-id]' ? [drawing] : [],
+      },
+      renderRoot: {
+        querySelector: (selector: string) => selector === '[part="document"]' ? documentPart : null,
+        querySelectorAll: () => [],
+      },
+    });
+    const overlays = i.overlays as unknown as { chartControlSession: unknown; syncCharts(): void };
+    overlays.syncCharts();
+    await flush();
+    assert.equal(attempts, 1);
+    assert.equal(overlays.chartControlSession, null, 'failed chart load clears chartControlSession for retry');
+    overlays.syncCharts();
+    await flush();
+    assert.equal(attempts, 2, 'subsequent sync retries lite-chart load');
+  } finally {
+    provideDocumentControls({ 'lite-chart': async () => {} });
+    if (savedCustomElements) Object.defineProperty(globalThis, 'customElements', savedCustomElements);
+    else delete (globalThis as Record<string, unknown>)['customElements'];
+    liveSession.destroy();
+  }
+});

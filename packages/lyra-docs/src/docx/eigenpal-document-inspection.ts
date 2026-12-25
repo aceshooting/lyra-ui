@@ -574,7 +574,12 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         for (let index = clampedStart; index < clampedEnd && items.length < fragmentLimits.blocks; index++) {
           const block = blocks[index]!, name = elementName(block);
           const kind: DocxFragmentBlockKind = name === wordName('p') ? 'paragraph' : name === wordName('tbl') ? 'table' : 'other';
-          const content = budget.text > 0 && budget.nodes > 0 ? blockText(block, { nodes: Math.min(budget.nodes, 2000), text: Math.min(budget.text, 160) }) : { text: '' };
+          const blockNodes = Math.min(budget.nodes, 2000);
+          const blockTextCap = Math.min(budget.text, 160);
+          const sliceBudget: FragmentBudget = { nodes: blockNodes, text: blockTextCap };
+          const content = blockTextCap > 0 && blockNodes > 0 ? blockText(block, sliceBudget) : { text: '' };
+          budget.nodes = Math.max(0, budget.nodes - (blockNodes - sliceBudget.nodes));
+          budget.text = Math.max(0, budget.text - (blockTextCap - sliceBudget.text));
           items.push(Object.freeze({ index, kind, excerpt: content.text }));
         }
         if (!valid()) return refusal('stale-selection');

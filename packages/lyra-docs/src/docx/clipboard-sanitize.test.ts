@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  decodeBoundedBase64,
+  hasDocxFragmentAttribute,
+  sanitizeClipboardHtml,
+  sanitizeClipboardHtmlSync,
+  type ClipboardHtmlParser,
+} from './clipboard-sanitize.js';
+import { pngFile } from '../../test/png-fixtures.js';
+import { docxFixture } from '../../test/admission-fixtures.js';
+
+interface FakeElement {
+  readonly tagName: string;
+  readonly attrs: Map<string, string>;
+  removed: boolean;
+  textContent: string;
+  hasAttribute(name: string): boolean;
+  getAttribute(name: string): string | null;
+  removeAttribute(name: string): void;
+  remove(): void;
+}
+
+/** Minimal inert HTML parser double for Node unit tests of `clipboard-sanitize.ts`. */
+function miniHtmlParser(html: string): Document {
+  const elements: FakeElement[] = [];
+  const tagPattern = /<([a-z][a-z0-9-]*)([^>]*)>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(html)) !== null) {
+    const tagName = match[1]!.toLowerCase();
+    const attrText = match[2] ?? '';
+    const attrs = new Map<string, string>();
+    const attrPattern = /([a-z0-9:-]+)(?:\s*=\s*(?:\x22([^\x22]*)\x22|\x27([^\x27]*)\x27|([^\s>]+)))?/gi;
+    let attrMatch: RegExpExecArray | null;
+    while ((attrMatch = attrPattern.exec(attrText)) !== null) {
+      attrs.set(attrMatch[1]!.toLowerCase(), attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? '');
+    }
+    const element: FakeElement = {
+      tagName,
+      attrs,
+      removed: false,
+      textContent: '',
+      hasAttribute: name => attrs.has(name.toLowerCase()),
+      getAttribute: name => attrs.get(name.toLowerCase()) ?? null,
+      removeAttribute: name => { attrs.delete(name.toLowerCase()); },
+      remove() { this.removed = true; },
+    };
+    elements.push(element);
+  }
+  const visibleText = html.replace(/<[^>]*>/g, '');
+  const serialize = () => elements
+    .filter(el => !el.removed)
+    .map(el => {
+      const attrs = [...el.attrs.entries()].map(([k, v]) => ` ${k}="${v}"`).join('');
+      return `<${el.tagName}${attrs}>`;
+    })
+    .join('') + visibleText;
+  const matchSelector = (el: FakeElement, selector: string): boolean => {
+    if (el.removed) return false;
+    return selector.split(',').some(part => {
+      const trimmed = part.trim();
+      if (trimmed === '*') return true;
+      const bracket = /^([a-z0-9-]*)?\[([^\]]+)\]$/i.exec(trimmed);
+      if (bracket) {
+        const tag = bracket[1]?.toLowerCase();
+        const attr = bracket[2]!.toLowerCase();
+        return (!tag || el.tagName === tag) && el.attrs.has(attr);
+      }
+      return el.tagName === trimmed.toLowerCase();
+    });
+  };
+  const body = {
+    get textContent() { return visibleText; },
+    get innerHTML() { return serialize(); },
+    querySelector: (selector: string) => elements.find(el => matchSelector(el, selector)) ?? null,
+    querySelectorAll: (selector: string) => elements.filter(el => matchSelector(el, selector)),
+  };
+  return {
+    head: { children: [] },
+    body,
+    documentElement: { get outerHTML() { return serialize(); } },
+    querySelectorAll: (selector: string) => elements.filter(el => matchSelector(el, selector)),
+  } as unknown as Document;
+}
+
+const parser: ClipboardHtmlParser = html => miniHtmlParser(html);
+
+const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
+
+function minimalValidDocx(): Uint8Array {
+  return docxFixture({
+    'word/document.xml': '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      + '<w:body><w:p><w:r><w:t>Safe fragment</w:t></w:r></w:p></w:body></w:document>',
+  });
+}
+
+function hostileSvgDocx(): Uint8Array {
+  return docxFixture({
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Default Extension="svg" ContentType="image/svg+xml"/>'
+      + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    'word/_rels/document.xml.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/xss.svg"/></Relationships>',
+    'word/media/xss.svg': '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>',
+    'word/document.xml': '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      + '<w:body><w:p><w:r><w:t>Bad</w:t></w:r></w:p></w:body></w:document>',
+  });
+}
+
+test('decodeBoundedBase64 validates padding, alphabet and byte ceiling before allocating', () => {
+  const sample = new Uint8Array([0, 1, 2, 254, 255]);
+  assert.deepEqual(decodeBoundedBase64(toBase64(sample), 16), sample);
+  assert.equal(decodeBoundedBase64(toBase64(sample), 4), null, 'exceeds maxBytes');
+  assert.equal(decodeBoundedBase64('not!base64==', 64), null, 'invalid characters');
+  assert.equal(decodeBoundedBase64('abc', 64), null, 'non-multiple-of-4 length');
+  assert.equal(decodeBoundedBase64('', 64), null, 'empty input');
+});
+
+test('sanitizeClipboardHtmlSync strips SVG, WebP, BMP, TIFF, malformed rasters and unsafe links while preserving valid PNG and safe links', () => {
+  const svgB64 = toBase64(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>'));
+  const webpB64 = toBase64(Uint8Array.from([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]));
+  const bmpB64 = toBase64(Uint8Array.from([0x42, 0x4d, 0, 0, 0, 0]));
+  const validPngB64 = toBase64(pngFile());
+
+  assert.equal(sanitizeClipboardHtmlSync(`<img src="data:image/svg+xml;base64,${svgB64}">`, false, parser), null);
+  assert.equal(sanitizeClipboardHtmlSync(`<img src="data:image/webp;base64,${webpB64}">`, false, parser), null);
+  assert.equal(sanitizeClipboardHtmlSync(`<img src="data:image/bmp;base64,${bmpB64}">`, false, parser), null);
+  assert.equal(sanitizeClipboardHtmlSync('<svg onload="alert(1)"></svg>', false, parser), null);
+
+  const mixed = sanitizeClipboardHtmlSync(
+    `<p>Keep me</p><img src="data:image/svg+xml;base64,${svgB64}"><img src="data:image/png;base64,${validPngB64}">`,
+    false,
+    parser,
+  );
+  assert.ok(mixed !== null);
+  assert.equal(mixed.includes('svg+xml'), false);
+  assert.equal(mixed.includes('image/png'), true);
+  assert.equal(mixed.includes('Keep me'), true);
+
+  const credentialedHref = ['https://', 'user', ':', 'pass', '@host.test/'].join('');
+  for (const unsafeHref of ['tel:123', 'ftp://files.test/a', credentialedHref, '/relative/path', 'javascript:alert(1)']) {
+    const cleaned = sanitizeClipboardHtmlSync(`<a href="${unsafeHref}">Click</a>`, false, parser);
+    assert.ok(cleaned !== null);
+    assert.equal(cleaned.includes('href='), false, `unsafe href stripped: ${unsafeHref}`);
+    assert.equal(cleaned.includes('Click'), true, `link text preserved: ${unsafeHref}`);
+  }
+
+  for (const safeHref of ['https://example.test/doc', 'http://example.test/', 'mailto:user@example.test', '#heading-1']) {
+    const html = `<a href="${safeHref}">Safe</a>`;
+    assert.equal(sanitizeClipboardHtmlSync(html, false, parser), html, `safe href preserved: ${safeHref}`);
+  }
+});
+
+test('sanitizeClipboardHtml admits valid data-docx-fragment ZIPs and strips hostile or malformed fragments', async () => {
+  const validHtml = `<div data-docx-fragment="${toBase64(minimalValidDocx())}" data-docx-fragment-end="open">Safe fragment</div>`;
+  assert.equal(hasDocxFragmentAttribute(validHtml), true);
+  assert.equal(await sanitizeClipboardHtml(validHtml, undefined, parser), validHtml);
+
+  const hostileHtml = `<div data-docx-fragment="${toBase64(hostileSvgDocx())}" data-docx-cut="0123456789abcdef0123456789abcdef"></div>`;
+  assert.equal(await sanitizeClipboardHtml(hostileHtml, undefined, parser), null);
+
+  const hostileWithText = `<div data-docx-fragment="${toBase64(hostileSvgDocx())}">Fallback text</div>`;
+  const cleaned = await sanitizeClipboardHtml(hostileWithText, undefined, parser);
+  assert.ok(cleaned !== null);
+  assert.equal(hasDocxFragmentAttribute(cleaned), false, 'rejected fragment attribute is scrubbed');
+  assert.equal(cleaned.includes('Fallback text'), true);
+
+  const corrupted = '<div data-docx-fragment="AAAA">Safe</div>';
+  const cleanedCorrupted = await sanitizeClipboardHtml(corrupted, undefined, parser);
+  assert.ok(cleanedCorrupted !== null);
+  assert.equal(hasDocxFragmentAttribute(cleanedCorrupted), false);
+});

@@ -162,6 +162,25 @@ export class EditorTables {
     this.formattingIntent = captureTableToolIntent(this.doc.session);
   }
 
+  private closeFormatting(returnToEditor: boolean): void {
+    const owner = this.doc.session;
+    const popover = this.tools.findEditorPopover('table-format-popover');
+    this.formattingOpen = false;
+    this.releaseFormattingIntent();
+    if (!popover) return;
+    const version = owner?.snapshot().selection.version;
+    const focus = this.tools.trackFocusReturn();
+    returnFocusAfterHide(
+      popover.hide({ focusTrigger: false }), focus,
+      () => this.host.isConnected && this.doc.session === owner && !popover.open &&
+        owner?.snapshot().selection.version === version,
+      () => {
+        if (returnToEditor) this.host.focusEditor();
+        else this.host.renderRoot.querySelector<HTMLElement>('[part="table-format-trigger"]')?.focus();
+      },
+    );
+  }
+
   private async runFormatting(action: DocxTableAction): Promise<void> {
     const owner = this.doc.session, intent = this.formattingIntent, sequence = this.doc.sourceReadSequence;
     if (!intent?.valid(owner)) return;
@@ -169,17 +188,21 @@ export class EditorTables {
     if (!this.doc.commandOwnerCurrent(owner, sequence) || this.formattingIntent !== intent) return;
     this.doc.syncSession();
     if (!this.doc.commandOwnerCurrent(owner, sequence) || this.formattingIntent !== intent) return;
-    if (!result.ok) { this.doc.reportEditRefusal(result.code); return; }
+    if (!result.ok) {
+      this.doc.reportEditRefusal(result.code);
+      if (result.code !== 'stale-selection' && result.code !== 'stale-revision' && result.code !== 'destroyed') {
+        this.formattingIntent = captureTableToolIntent(owner);
+      } else {
+        this.formattingIntent = null;
+      }
+      this.tools.recoverLostFocus(
+        ['[part="table-format-cancel"]:not([disabled])', '[part="table-format-trigger"]:not([disabled])'],
+        () => this.formattingOpen,
+      );
+      return;
+    }
     this.doc.clearEditError();
-    intent.release();
-    this.formattingIntent = null;
-    this.formattingOpen = false;
-    const popover = this.tools.findEditorPopover('table-format-popover');
-    if (!popover) return;
-    const version = owner?.snapshot().selection.version;
-    const focus = this.tools.trackFocusReturn();
-    returnFocusAfterHide(popover.hide({ focusTrigger: false }), focus, () => this.host.isConnected && this.doc.session === owner &&
-      !popover.open && owner?.snapshot().selection.version === version, () => this.host.focusEditor());
+    this.closeFormatting(true);
   }
 
   private renderFormatting(): TemplateResult {
@@ -254,7 +277,11 @@ export class EditorTables {
         <${inputTag} .strings=${this.host.strings} part="table-border-color" size="s" label=${localize('docxEditorTableBorderColor')} maxlength="7"
           .value=${this.borderColor} ?disabled=${!valid || this.borderStyle === 'none'}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.borderColor = event.detail.value; }}></${inputTag}>
-        ${apply(border, 'docxEditorTableApplyBorders', 'table-border-apply')}
+        <div part="table-format-actions">
+          ${apply(border, 'docxEditorTableApplyBorders', 'table-border-apply')}
+          <${buttonTag} part="table-format-cancel" size="s" appearance="quiet"
+            @click=${() => this.closeFormatting(false)}>${localize('docxEditorCancel')}</${buttonTag}>
+        </div>
       </div>
     </${popoverTag}><span class="tooltips">${this.tools.renderTooltip('table-format')}</span>`;
   }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
 import { editor, flush, refusal, session, type EditorState } from '../../test/docx-editor-harness.js';
 import { settleCommand } from './editor-tools.js';
+import { innerEvents } from './editor-keyboard.js';
 import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 /**
@@ -1027,6 +1028,9 @@ test('an edit refused by an already lost session does not report the loss again'
 });
 
 test('events of the editor\'s own controls are contained, those of slotted content are not', () => {
+  for (const nativeEvent of ['input', 'change', 'beforeinput', 'invalid'] as const) {
+    assert.equal((innerEvents as readonly string[]).includes(nativeEvent), true, `innerEvents contains native ${nativeEvent}`);
+  }
   const { i } = editor();
   const stop = i.keyboard.stopInnerEvent as ((event: unknown) => void) | undefined;
   assert.equal(typeof stop, 'function');
@@ -1036,4 +1040,24 @@ test('events of the editor\'s own controls are contained, those of slotted conte
     stop!({ composedPath: () => [{ getRootNode: root }], stopPropagation: () => { stopped++; } });
     assert.equal(stopped, stops, name);
   }
+});
+
+test('refused New or Open falls back to commands-button when file-actions hides file buttons', async () => {
+  const focused: string[] = [];
+  const { i, stub } = editor({ sourceReadSequence: 0 });
+  stub('newDocument', async () => { i.sourceReadSequence += 1; return refusal('open-failed'); });
+  i.renderRoot = {
+    querySelector: (selector: string) => selector === '[part="commands-button"]:not([disabled])'
+      ? { hasAttribute: () => false, focus: () => { focused.push(selector); } }
+      : null,
+  };
+  i.newFromToolbar();
+  await flush();
+  assert.deepEqual(focused, ['[part="commands-button"]:not([disabled])']);
+
+  focused.length = 0;
+  stub('open', async () => { i.sourceReadSequence += 1; return refusal('invalid-document'); });
+  i.onFileSelected({ currentTarget: { value: 'a.docx', files: { item: () => ({ name: 'a.docx' }) } } });
+  await flush();
+  assert.deepEqual(focused, ['[part="commands-button"]:not([disabled])']);
 });

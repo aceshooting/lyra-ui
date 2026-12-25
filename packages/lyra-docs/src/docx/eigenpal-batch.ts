@@ -79,15 +79,24 @@ function packageFingerprint(pkg: Package, maxNodes: number = DOCX_BATCH_LIMITS.f
 const refusal = (code: DocxRefusalCode, step: number | null, rolledBack = false): DocxEngineBatchResult =>
   Object.freeze({ ok: false, code, step, rolledBack });
 
+interface HistorySnapshotSession {
+  lyraSnapshotHistory?: () => unknown;
+  lyraRestoreHistory?: (snapshot: unknown) => void;
+}
+
 /**
  * Run a prepared plan synchronously inside one engine history group. On a refused step, undo each undo
- * unit the batch started, then require the package digest to match the pre-batch digest; a mismatch is a
+ * unit the batch started, verify the package digest matches the pre-batch digest, and restore the
+ * pre-batch undo/redo stacks so refused partial edits never leak onto Redo. A digest mismatch is a
  * fault. `guard` re-validates ownership around every write. Selection is restored when a step moved it.
  */
 export function runEigenpalBatch(editor: DocxEditorInstance, steps: readonly DocxBatchPlanStep[],
   guard: () => DocxResult<void>, currentPackage: () => Package, selection: Selection | null): DocxBatchRun {
   const before = packageFingerprint(currentPackage());
   if (before === null) return { result: refusal('resource-limit', null), fault: false };
+  const historySession = editor.surface?.session as unknown as HistorySnapshotSession | undefined;
+  const historySnapshot = typeof historySession?.lyraSnapshotHistory === 'function'
+    ? historySession.lyraSnapshotHistory() : undefined;
   const restoreSelection = () => {
     if (!selection) return;
     try {
@@ -134,6 +143,9 @@ export function runEigenpalBatch(editor: DocxEditorInstance, steps: readonly Doc
       if (!editor.exec({ type: 'undo' }).ok) return { result: refusal('engine-failed', failure.step), fault: true };
     }
     if (packageFingerprint(currentPackage()) !== before) return { result: refusal('engine-failed', failure.step), fault: true };
+    if ((wrote || units > 0) && historySnapshot !== undefined && typeof historySession?.lyraRestoreHistory === 'function') {
+      historySession.lyraRestoreHistory(historySnapshot);
+    }
   } catch { return { result: refusal('engine-failed', failure.step), fault: true }; }
   restoreSelection();
   return { result: refusal(failure.code, failure.step, wrote || units > 0), fault: false };

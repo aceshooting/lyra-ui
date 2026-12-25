@@ -11,8 +11,8 @@ import { DOCX_LIMITS } from './commands.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import type { DocxEditPreviewResult } from './edit-preview.js';
 import type { DocxReviewReport } from './review-types.js';
-import { fetchDocxBytesIn, type DocxDocumentLocation } from './remote-source.js';
-import { isAbortSignal, isArrayBuffer, isSignalAborted, isUint8Array, uint8ArrayByteLength } from '../shared/realm-brands.js';
+import { fetchDocxBytesIn, isSafeDocxUrlIn, type DocxDocumentLocation } from './remote-source.js';
+import { arrayBufferByteLength, isAbortSignal, isArrayBuffer, isSignalAborted, isUint8Array, listenAbortSignal, uint8ArrayByteLength } from '../shared/realm-brands.js';
 import type {
   DocxAction, DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSaveReceipt, DocxSerializationOptions,
   DocxSelectionLease, DocxSession, DocxSnapshot, DocxSource, DocxImageDescription, DocxImageDirection, DocxImageSource,
@@ -33,12 +33,13 @@ import { EditorDocumentPanels } from './editor-document-panels.js';
 import { EditorCommands } from './editor-commands.js';
 import { EditorKeyboard, documentControls, innerEvents } from './editor-keyboard.js';
 import {
-  documentToolsPlacements, editorErrorMessage, editorStatusText, hasUnsavedDocumentContent, literalConverter,
+  documentToolsPlacements, editorErrorMessage, editorStatusText, fileActionsConverter, hasUnsavedDocumentContent, literalConverter,
   normalizeLiteral, normalizedReflectedAttribute, normalizeZoom, renderDiscardConfirm, renderEditorZoom,
   renderFileActionGroup, renderNavigationBar, requestedFileTools, toolbarDensities, toolbarLayouts, toolbarPlacements,
   validateOpenOptions, zoomConverter,
   type DocxDocumentToolsPlacement, type DocxEditorZoom, type DocxToolbarDensity, type DocxToolbarLayout, type DocxToolbarPlacement,
 } from './editor-chrome.js';
+import { defaultFileActions } from './editor-icons.js';
 import { commandPaletteTag } from './editor-tags.js';
 
 export type {
@@ -296,6 +297,7 @@ const stopEvent = (event: Event) => event.stopPropagation();
  * @csspart table-border-width - Requested border width.
  * @csspart table-border-color - Requested border color.
  * @csspart table-border-apply - Applies borders.
+ * @csspart table-format-cancel - Closes the table formatting dialog.
  * @csspart image-replace-trigger - Opens the byte replacement file picker.
  * @csspart image-replace-file - Native replacement image file picker.
  * @csspart image-replace-status - Localized replacement progress or refusal.
@@ -347,7 +349,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   @property({ reflect: true, useDefault: true, converter: literalConverter(toolbarDensities, 'default') }) density: DocxToolbarDensity = 'default';
 
   /** Space-separated toolbar buttons in the order New, Open, Save. An empty list hides the group. */
-  @property({ attribute: 'file-actions', reflect: true, useDefault: true }) fileActions = 'new open save';
+  @property({ attribute: 'file-actions', reflect: true, useDefault: true, converter: fileActionsConverter }) fileActions = defaultFileActions;
 
   /** Place document navigation tools above the toolbar or after insertion tools in its first row. */
   @property({ attribute: 'document-tools-placement', reflect: true, useDefault: true, converter: literalConverter(documentToolsPlacements, 'separate') }) documentToolsPlacement: DocxDocumentToolsPlacement = 'separate';
@@ -372,6 +374,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private unsubscribeSession: (() => void) | null = null;
   private toolbarSelection: DocxSelectionLease | null = null;
   @state() private openInProgress = false;
+  private pendingFilename: string | null = null;
   private sourceReadSequence = 0;
   /** Cancels the in-flight `openUrl()` request when a newer source supersedes it. */
   private remoteLoad: AbortController | null = null;
@@ -474,18 +477,19 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.hint = null;
     this.currentSnapshot = null;
     this.openInProgress = false;
+    this.pendingFilename = null;
     this.openingFile = false;
     this.localError = null;
     this.wasDisconnected = true;
     this.pendingAction = null;
     this.clearEditingDrafts();
-    this.emit('lr-change', { snapshot: null });
     this.politeSink?.release();
     this.politeSink = null;
     this.assertiveSink?.release();
     this.assertiveSink = null;
     this.announcementsArmed = false;
     super.disconnectedCallback();
+    this.emit('lr-change', { snapshot: null });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -548,11 +552,12 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   snapshot(): Readonly<DocxSnapshot> | null { return this.currentSnapshot; }
 
   private editorLabel(): string {
-    return this.getAttribute('aria-label') ?? this.localize('docxEditorLabel');
+    const label = this.getAttribute('aria-label')?.trim();
+    return label || this.localize('docxEditorLabel');
   }
 
   private disposeSession(): void {
-    this.overlays.cancelImageDrag();
+    this.overlays.disconnect();
     this.toolbarSelection?.release();
     this.toolbarSelection = null;
     this.paragraphPaint?.disconnect();
@@ -595,6 +600,12 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (!this.isConnected || this.session !== owner || this.currentSnapshot !== previous || owner.snapshot() !== next) return;
     this.panels.releaseStaleIntent(next);
     this.currentSnapshot = next;
+    if (this.openInProgress && (next.status === 'ready' || next.status === 'error' || next.status === 'destroyed')) {
+      this.openInProgress = false;
+      this.openingFile = false;
+      if (next.status === 'ready' && this.pendingFilename !== null) this.filename = this.pendingFilename;
+      this.pendingFilename = null;
+    }
     if (next.status !== 'ready') {
       this.paragraphPaint?.disconnect();
       this.paragraphPaint = null;
@@ -663,7 +674,23 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (this.announcementsArmed) this.assertiveSink?.announce(this.errorMessage(code));
   }
 
-  private async load(source: DocxSource, filename: string, signal?: AbortSignal): Promise<DocxResult<DocxRevision>> {
+  private confirmReplaceDirty(kind: DocxSource['kind']): DocxResult<void> {
+    if (!this.hasUnsavedContent()) return { ok: true, value: undefined };
+    const priorSession = this.session;
+    const priorSnapshot = this.currentSnapshot;
+    const priorMount = this.mount;
+    const event = this.emit('lr-before-open', {
+      kind,
+      currentRevision: this.currentSnapshot?.revision ?? null,
+    }, { cancelable: true });
+    if (event.defaultPrevented) return refused('aborted');
+    if (!this.isConnected || this.mount !== priorMount) return refused('destroyed');
+    if (this.session !== priorSession || this.currentSnapshot !== priorSnapshot || this.openInProgress)
+      return refused('busy');
+    return { ok: true, value: undefined };
+  }
+
+  private async load(source: DocxSource, filename: string, signal?: AbortSignal, confirmed = false): Promise<DocxResult<DocxRevision>> {
     if (signal !== undefined && !isAbortSignal(signal)) {
       this.reportError('invalid-option');
       return refused('invalid-option');
@@ -671,24 +698,20 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (this.openInProgress) return refused('busy');
     if (!this.isConnected || !this.mount) return refused('invalid-mount');
     if (isSignalAborted(signal)) return refused('aborted');
-    if (source.kind === 'docx' && uint8ArrayByteLength(source.bytes) > maxInputBytes) {
-      this.reportError('resource-limit');
-      return refused('resource-limit');
+    if (source.kind === 'docx') {
+      if (uint8ArrayByteLength(source.bytes) > maxInputBytes) {
+        this.reportError('resource-limit');
+        return refused('resource-limit');
+      }
+      try { source = { kind: 'docx', bytes: new Uint8Array(source.bytes) }; }
+      catch { return refused('invalid-option'); }
     }
-    if (this.hasUnsavedContent()) {
-      const priorSession = this.session;
-      const priorSnapshot = this.currentSnapshot;
-      const priorMount = this.mount;
-      const event = this.emit('lr-before-open', {
-        kind: source.kind,
-        currentRevision: this.currentSnapshot?.revision ?? null,
-      }, { cancelable: true });
-      if (event.defaultPrevented) return refused('aborted');
-      if (!this.isConnected || this.mount !== priorMount) return refused('destroyed');
-      if (this.session !== priorSession || this.currentSnapshot !== priorSnapshot || this.openInProgress)
-        return refused('busy');
+    if (!confirmed) {
+      const allowed = this.confirmReplaceDirty(source.kind);
+      if (!allowed.ok) return allowed;
     }
     this.openInProgress = true;
+    this.pendingFilename = filename;
     void loadDocumentControls(...documentControls);
     this.localError = null;
     this.wasDisconnected = false;
@@ -703,6 +726,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     });
     if (!created.ok) {
       this.openInProgress = false;
+      this.pendingFilename = null;
       this.reportError(created.code);
       return created;
     }
@@ -715,6 +739,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     catch { result = refused('open-failed'); }
     if (this.session !== session) return refused('destroyed');
     this.openInProgress = false;
+    this.pendingFilename = null;
     this.syncSession();
     if (result.ok) this.filename = filename;
     else if (result.code === 'aborted') {
@@ -745,9 +770,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       if (this.openInProgress) return refused('busy');
       if (!this.isConnected || !this.mount) return refused('invalid-mount');
       if (isSignalAborted(signal)) return refused('aborted');
+      if (uint8ArrayByteLength(input) > maxInputBytes) {
+        this.reportError('resource-limit');
+        return refused('resource-limit');
+      }
+      let bytes: Uint8Array;
+      try { bytes = new Uint8Array(input); }
+      catch { return refused('invalid-option'); }
+      const allowed = this.confirmReplaceDirty('docx');
+      if (!allowed.ok) return allowed;
       this.supersedeSource();
       this.openingFile = false;
-      return this.load({ kind: 'docx', bytes: input }, name ?? '', signal);
+      return this.load({ kind: 'docx', bytes }, name ?? '', signal, true);
     }
     let size: unknown, readBuffer: unknown, inputName: unknown;
     try {
@@ -775,7 +809,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         this.reportError('open-failed');
         return refused('open-failed');
       }
-      if (buffer.byteLength > maxInputBytes) {
+      if (arrayBufferByteLength(buffer) > maxInputBytes) {
         this.reportError('resource-limit');
         return refused('resource-limit');
       }
@@ -812,17 +846,21 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const view = this.ownerDocument?.defaultView;
     if (!this.isConnected || !this.mount || !view || typeof view.fetch !== 'function') return refused('invalid-mount');
     if (isSignalAborted(signal)) return refused('aborted');
+    // The owner window's location decides the custom-scheme origin rule, as its fetch performs the request.
+    let place: DocxDocumentLocation | null = null;
+    try { place = view.location ?? null; }
+    catch { place = null; }
+    if (!isSafeDocxUrlIn(url, this.ownerDocument.baseURI, place)) {
+      this.reportError('invalid-option');
+      return refused('invalid-option');
+    }
     const sourceRead = this.supersedeSource();
     const controller = new AbortController();
     const abort = () => controller.abort();
-    signal?.addEventListener('abort', abort, { once: true });
+    const unlistenAbort = signal ? listenAbortSignal(signal, abort) : null;
     this.remoteLoad = controller;
     this.openingFile = true;
     try {
-      // The owner window's location decides the custom-scheme origin rule, as its fetch performs the request.
-      let place: DocxDocumentLocation | null = null;
-      try { place = view.location ?? null; }
-      catch { place = null; }
       const fetched = await fetchDocxBytesIn(url, { signal: controller.signal, baseUrl: this.ownerDocument.baseURI,
         fetch: view.fetch.bind(view) }, place);
       if (isSignalAborted(signal) || sourceRead !== this.sourceReadSequence || !this.isConnected) return refused('aborted');
@@ -832,7 +870,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       }
       return await this.load({ kind: 'docx', bytes: fetched.value }, name ?? '', signal);
     } finally {
-      signal?.removeEventListener('abort', abort);
+      unlistenAbort?.();
       if (this.remoteLoad === controller) this.remoteLoad = null;
       if (sourceRead === this.sourceReadSequence) this.openingFile = false;
     }
@@ -849,9 +887,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     if (this.openInProgress) return refused('busy');
     if (!this.isConnected || !this.mount) return refused('invalid-mount');
     if (isSignalAborted(signal)) return refused('aborted');
+    const allowed = this.confirmReplaceDirty('blank');
+    if (!allowed.ok) return allowed;
     this.supersedeSource();
     this.openingFile = false;
-    return this.load({ kind: 'blank' }, '', signal);
+    return this.load({ kind: 'blank' }, '', signal, true);
   }
 
   /** Whether `command` can run against the current selection, with a reason when it cannot;
@@ -1075,13 +1115,25 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     else this.openFilePicker();
   }
 
+  private focusFileActionFallback(primarySelector: string): void {
+    const selectors = [primarySelector, '[part="file-actions"] > :not([disabled])', '[part="commands-button"]:not([disabled])'];
+    for (const selector of selectors) {
+      const target = this.renderRoot.querySelector<HTMLElement>(selector);
+      if (target && !target.hasAttribute?.('disabled')) {
+        target.focus();
+        return;
+      }
+    }
+    this.tools.recoverLostFocus(selectors, () => this.pendingAction === null);
+  }
+
   private newFromToolbar(): void {
     const sourceRead = this.sourceReadSequence + 1;
     void this.newDocument().then(async result => {
       await this.updateComplete;
       if (!this.isConnected || sourceRead !== this.sourceReadSequence) return;
       if (result.ok) this.focusEditor();
-      else this.renderRoot.querySelector<HTMLElement>('[part="new-button"]')?.focus();
+      else this.focusFileActionFallback('[part="new-button"]');
     });
   }
 
@@ -1110,7 +1162,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         await this.updateComplete;
         if (!this.isConnected || sourceRead !== this.sourceReadSequence) return;
         if (result.ok) this.focusEditor();
-        else this.renderRoot.querySelector<HTMLElement>('[part="open-button"]')?.focus();
+        else this.focusFileActionFallback('[part="open-button"]');
       });
     }
   };
@@ -1269,7 +1321,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         ${hasError ? html`<p part="error">${this.errorMessage()}</p>` : nothing}
         ${this.editError ? html`<p part="edit-error">${localize('docxEditorEditUnavailable')}</p>` : nothing}
         <div part="status">
-          <span part="filename">${this.filename || localize('docxEditorUntitled')}</span>
+          <span part="filename">${this.filename ? html`<bdi>${this.filename}</bdi>` : localize('docxEditorUntitled')}</span>
           <span part="state">${status}</span>
           ${renderEditorZoom({
             strings: this.strings,

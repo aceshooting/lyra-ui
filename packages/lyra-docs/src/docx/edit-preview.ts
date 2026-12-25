@@ -163,6 +163,7 @@ function changeLabel(target: DocxEditPreviewTarget, kind: DocxEditPreviewKind): 
 
 function renderMoveLines(blocks: readonly PreviewBlockSummary[]): string {
   return blocks.map(block => {
+    if (block.index < 0) return block.excerpt;
     const label = block.excerpt ? block.excerpt : `[${block.kind}]`;
     return `${block.index + 1}. ${label}`;
   }).join('\n');
@@ -291,7 +292,7 @@ export function buildEditPreview(
       after,
       beforeState: Object.freeze({ start: move.start, end: move.end, before: move.before }),
       afterState: Object.freeze({ start: move.start, end: move.end, before: move.before, moved }),
-      changed: moved && before !== after,
+      changed: moved,
     });
     return Object.freeze({
       ok: true,
@@ -305,6 +306,7 @@ export function buildEditPreview(
   }
 
   const buckets = new Map<string, MutableChangeBucket>();
+  const targetKeyAlias = new Map<string, string>();
   const bucketOrder: MutableChangeBucket[] = [];
   let activeKey: string | null = null;
   let selectionMoved = false;
@@ -340,33 +342,43 @@ export function buildEditPreview(
     let bucket: MutableChangeBucket;
     if (step.target !== undefined) {
       const targetId = step.targetId ?? `target-${index}`;
-      const key = `block:${targetId}`;
-      const existing = buckets.get(key);
-      if (existing) {
-        bucket = existing;
+      const aliasedKey = targetKeyAlias.get(targetId);
+      const aliased = aliasedKey ? buckets.get(aliasedKey) : undefined;
+      if (aliased) {
+        bucket = aliased;
+        activeKey = aliasedKey!;
       } else {
         const inspected = reader.paragraphState(step.target, index);
         if (!inspected.ok) return batchRefusal(inspected.code, index);
-        const initial = paragraphStateToRecord(inspected.value);
-        bucket = {
-          id: inspected.value.blockIndex !== null ? `block-${inspected.value.blockIndex}` : `block-${targetId}`,
-          kind: 'paragraph-format',
-          target: Object.freeze({
-            kind: 'block',
-            id: targetId,
-            blockIndex: inspected.value.blockIndex,
-            excerpt: inspected.value.excerpt,
-          }),
-          stepIndexes: [],
-          operations: [],
-          initial,
-          current: { ...initial },
-          touched: new Set(),
-        };
-        buckets.set(key, bucket);
-        bucketOrder.push(bucket);
+        const canonicalKey = inspected.value.blockIndex !== null
+          ? `block-index:${inspected.value.blockIndex}`
+          : `block:${targetId}`;
+        targetKeyAlias.set(targetId, canonicalKey);
+        const existing = buckets.get(canonicalKey);
+        if (existing) {
+          bucket = existing;
+        } else {
+          const initial = paragraphStateToRecord(inspected.value);
+          bucket = {
+            id: inspected.value.blockIndex !== null ? `block-${inspected.value.blockIndex}` : `block-${targetId}`,
+            kind: 'paragraph-format',
+            target: Object.freeze({
+              kind: 'block',
+              id: targetId,
+              blockIndex: inspected.value.blockIndex,
+              excerpt: inspected.value.excerpt,
+            }),
+            stepIndexes: [],
+            operations: [],
+            initial,
+            current: { ...initial },
+            touched: new Set(),
+          };
+          buckets.set(canonicalKey, bucket);
+          bucketOrder.push(bucket);
+        }
+        activeKey = canonicalKey;
       }
-      activeKey = key;
       selectionMoved = true;
     } else {
       if (!selectionMoved) {

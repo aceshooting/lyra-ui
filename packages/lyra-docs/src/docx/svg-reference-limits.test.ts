@@ -139,3 +139,38 @@ test('handles presentation-value inheritance termination, unknown expressions, i
   const nestedCost = evaluateSvgReferenceCost(nestedPassed.root);
   assert.ok(nestedCost > 0 && Number.isFinite(nestedCost), `expected finite positive cost, got ${nestedCost}`);
 });
+
+test('accounts for multi-token presentation attributes and non-NCName SVG2 IDs', () => {
+  // Multi-token mask/filter/clip-path presentation attributes must extract every url(#...) reference.
+  const levels = ['<g id="u0"><rect/><rect/><rect/><rect/></g>'];
+  for (let i = 1; i <= 10; i++) {
+    levels.push(`<g id="u${i}"><use href="#u${i - 1}"/><use href="#u${i - 1}"/><use href="#u${i - 1}"/><use href="#u${i - 1}"/></g>`);
+  }
+  const maskBomb = parseSvg(`<defs>${levels.join('')}<mask id="m"><use href="#u10"/></mask></defs><rect mask="url(#m) alpha"/>`);
+  assert.equal(withinSvgReferenceLimits(maskBomb.root), false, 'mask="url(#m) alpha" must detect amplified clones');
+
+  const multiFilterCycle = parseSvg('<defs><filter id="f"><feImage href="#f"/></filter></defs><rect filter="url(#f) opacity(1)"/>');
+  assert.equal(evaluateSvgReferenceCost(multiFilterCycle.root), Infinity, 'filter="url(#f) opacity(1)" must detect cycle');
+
+  const dualFilter = parseSvg('<defs><filter id="f1"><feImage href="#f1"/></filter><filter id="f2"><feOffset/></filter></defs><rect filter="url(#f2) url(#f1)"/>');
+  assert.equal(evaluateSvgReferenceCost(dualFilter.root), Infinity, 'second url(#...) token in filter attribute must be recorded');
+
+  const clipFillBox = parseSvg('<defs><clipPath id="c"><use href="#c"/></clipPath></defs><rect clip-path="url(#c) fill-box"/>');
+  assert.equal(evaluateSvgReferenceCost(clipFillBox.root), Infinity, 'clip-path="url(#c) fill-box" must detect cycle');
+
+  const commentedMask = parseSvg('<defs><mask id="m"><use href="#m"/></mask></defs><rect mask="url(/*c*/#m) alpha"/>');
+  assert.equal(evaluateSvgReferenceCost(commentedMask.root), Infinity, 'CSS comment inside multi-token attribute is stripped first');
+
+  // Numeric and Unicode SVG2 IDs must be tracked across attributes, hrefs and <style>.
+  const numericMask = parseSvg('<defs><mask id="1"><use href="#1"/></mask></defs><rect mask="url(#1)"/>');
+  assert.equal(evaluateSvgReferenceCost(numericMask.root), Infinity, 'numeric ID in mask="url(#1)"');
+
+  const numericFeImage = parseSvg('<defs><filter id="1"><feImage href="#1"/></filter></defs><rect filter="url(#1)"/>');
+  assert.equal(evaluateSvgReferenceCost(numericFeImage.root), Infinity, 'numeric ID in feImage href="#1"');
+
+  const unicodeStyle = parseSvg('<defs><filter id="α"><feImage href="#α"/></filter></defs><style>rect { filter: url(#α); }</style><rect/>');
+  assert.equal(evaluateSvgReferenceCost(unicodeStyle.root, unicodeStyle.styleIds), Infinity, 'Unicode ID in <style> url(#α)');
+
+  const unicodeFill = parseSvg('<defs><pattern id="α"><rect fill="url(#α)"/></pattern></defs><rect fill="url(#α)"/>');
+  assert.equal(evaluateSvgReferenceCost(unicodeFill.root), Infinity, 'Unicode ID in fill="url(#α)"');
+});

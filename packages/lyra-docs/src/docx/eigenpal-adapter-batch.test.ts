@@ -11,12 +11,16 @@ const node = (id: string, localName: string, children: unknown[] = [], attribute
   attributes: Object.entries(attributes).map(([localName, value]) => ({ localName, namespaceUri: W, value })),
 });
 /** An adapter over a two-paragraph package whose paragraph-style writes and undo the fake engine applies. */
-async function batchHarness(options: { readOnly?: boolean } = {}) {
+async function batchHarness(options: { readOnly?: boolean; paragraphCount?: number } = {}) {
   const h = harness();
-  let revision = 0, owned = true, styles = ['Normal', 'Normal'], lastGroup: object | null = null;
+  const count = options.paragraphCount ?? 2;
+  let revision = 0, owned = true, styles = Array.from({ length: count }, () => 'Normal'), lastGroup: object | null = null;
   const undo: string[][] = [];
   const build = () => {
-    const paragraphs = styles.map((style, index) => node(`p${index + 1}`, 'p', [node(`r${index}-${revision}`, 'pPr', [node(`s${index}-${revision}`, 'pStyle', [], { val: style })])]));
+    const paragraphs = styles.map((style, index) => node(`p${index + 1}`, 'p', [
+      node(`r${index}-${revision}`, 'pPr', [node(`s${index}-${revision}`, 'pStyle', [], { val: style })]),
+      node(`run${index}-${revision}`, 'r', [node(`t${index}-${revision}`, 't', [{ kind: 'textValue', id: `tv${index}-${revision}`, value: `Paragraph ${index + 1}` }])]),
+    ]));
     const body = { ...node('b', 'body', paragraphs), kind: 'body' };
     const part = { name: '/word/document.xml', contentType: 'main', root: { ...node('d', 'document', [body]), kind: 'document' } };
     return { mainDocumentPart: part.name, parts: new Map([[part.name, part]]), partBytes: new Map(), relationships: new Map() };
@@ -223,4 +227,28 @@ test('previewBatch computes targeted paragraph and block-move diffs without flus
 
   assert.deepEqual(h.styles(), ['Normal', 'Normal'], 'package styles untouched');
   assert.deepEqual([h.f.groups, h.f.flushes, h.f.commands.length, h.events.length], [0, 0, 0, 0], 'zero engine mutations or events');
+});
+
+test('previewBatch preserves >64-block backward and forward move-blocks diffs without dropping changes', async () => {
+  const h = await batchHarness({ paragraphCount: 75 });
+  const rev = { documentId: 'doc-75', value: 0 };
+
+  const backward = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 70, end: 72, before: 0 } }]);
+  assert.equal(backward.ok, true);
+  if (!backward.ok) return;
+  assert.equal(backward.value.hasChanges, true, 'backward move >64 blocks must report hasChanges=true');
+  assert.equal(backward.value.changes[0]!.changed, true);
+  assert.notEqual(backward.value.changes[0]!.before, backward.value.changes[0]!.after);
+  assert.match(backward.value.changes[0]!.after, /^71\. Paragraph 71/u, 'moved tail appears first in after');
+  assert.match(backward.value.changes[0]!.before, /omitted/u, 'omitted middle range shows ellipsis');
+
+  const forward = h.port.previewBatch(rev, [{ edit: { type: 'move-blocks', start: 0, end: 2, before: 70 } }]);
+  assert.equal(forward.ok, true);
+  if (!forward.ok) return;
+  assert.equal(forward.value.hasChanges, true, 'forward move >64 blocks must report hasChanges=true');
+  assert.equal(forward.value.changes[0]!.changed, true);
+  assert.notEqual(forward.value.changes[0]!.before, forward.value.changes[0]!.after);
+  assert.match(forward.value.changes[0]!.before, /^1\. Paragraph 1/u);
+  assert.match(forward.value.changes[0]!.after, /^3\. Paragraph 3/u, 'displaced blocks shift ahead in after');
+  assert.match(forward.value.changes[0]!.after, /2\. Paragraph 2$/u, 'moved blocks land at destination');
 });

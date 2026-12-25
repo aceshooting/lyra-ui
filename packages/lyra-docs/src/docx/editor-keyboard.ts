@@ -19,6 +19,7 @@ export const documentControls = ['checkbox', 'color-picker', 'swatch-picker', 't
  * palette, chart painters and icons) can raise. Events from consumer-slotted icons pass through.
  */
 export const innerEvents = [
+  'input', 'change', 'beforeinput', 'invalid',
   'lr-input', 'lr-input-settled', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide',
   'lr-after-hide', 'lr-activate', 'lr-select', 'lr-filter', 'lr-create', 'lr-clear', 'lr-invalid',
   'lr-option-change', 'lr-options-request', 'lr-options-error', 'lr-source-error', 'lr-retry-request', 'lr-query-change',

@@ -52,6 +52,12 @@ export const zoomConverter = {
   toAttribute(value: DocxEditorZoom): string { return String(normalizeZoom(value)); },
 };
 
+/** Restores the default file actions when `file-actions` is removed, while keeping `file-actions=""` empty. */
+export const fileActionsConverter = {
+  fromAttribute(value: string | null): string { return value === null ? defaultFileActions : value; },
+  toAttribute(value: unknown): string { return typeof value === 'string' ? value : ''; },
+};
+
 /** Normalized reflected attribute string for layout and zoom attributes, or null when not managed. */
 export function normalizedReflectedAttribute(name: string, value: string): string | null {
   switch (name) {

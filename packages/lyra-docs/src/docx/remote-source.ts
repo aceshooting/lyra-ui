@@ -1,4 +1,4 @@
-import { fetchDocumentBytes, type DocumentLocation, type RemoteFetchOptions } from '../shared/remote-source.js';
+import { fetchDocumentBytes, safeDocumentFetchUrl, type DocumentLocation, type RemoteFetchOptions } from '../shared/remote-source.js';
 import { DOCX_LIMITS } from './commands.js';
 import type { DocxResult } from './types.js';
 
@@ -30,4 +30,12 @@ export function fetchDocxBytes(url: string, options: DocxFetchOptions = {}): Pro
 /** `fetchDocxBytes()` for a requesting realm, whose `location` is `place`. Component-internal. */
 export function fetchDocxBytesIn(url: string, options: DocxFetchOptions, place: DocxDocumentLocation | null | undefined): Promise<DocxResult<Uint8Array>> {
   return fetchDocumentBytes(url, options, place, DOCX_REMOTE_LIMITS);
+}
+
+/** Validate a DOCX fetch URL before cancelling any active source. Component-internal. */
+export function isSafeDocxUrlIn(url: unknown, baseUrl: string | undefined, place: DocxDocumentLocation | null | undefined): boolean {
+  let base: unknown = baseUrl;
+  try { base ??= place?.href; }
+  catch { base = undefined; }
+  return safeDocumentFetchUrl(url, typeof base === 'string' ? base : undefined, place) !== null;
 }

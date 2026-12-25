@@ -65,8 +65,9 @@ export class EditorOverlays {
 
   disconnect(): void {
     this.cancelImageDrag();
-    this.host.ownerDocument.defaultView?.cancelAnimationFrame(this.imageFrameRequest);
+    this.host.ownerDocument?.defaultView?.cancelAnimationFrame(this.imageFrameRequest);
     this.imageFrameRequest = 0;
+    this.chartControlSession = null;
     this.imageFrameObserver?.disconnect();
     this.imageFrameObserver = null;
     this.observedImage = null;
@@ -160,7 +161,13 @@ export class EditorOverlays {
     if (placements.length && session && this.chartControlSession !== session && !customElements.get(tag('lite-chart'))) {
       this.chartControlSession = session;
       void loadDocumentControls('lite-chart').then(([loaded]) => {
-        if (loaded && this.host.isConnected && this.doc.session === session && this.chartLayer && customElements.get(tag('lite-chart'))) this.scheduleImageFrame();
+        if (!loaded) {
+          if (this.chartControlSession === session) this.chartControlSession = null;
+          return;
+        }
+        if (this.host.isConnected && this.doc.session === session && this.chartLayer && customElements.get(tag('lite-chart'))) this.scheduleImageFrame();
+      }, () => {
+        if (this.chartControlSession === session) this.chartControlSession = null;
       });
     }
     const surface = placements.length ? this.doc.mount?.querySelector('[data-lr-docx-surface]') ?? null : null;
@@ -261,7 +268,12 @@ export class EditorOverlays {
     const intent = captureImageToolIntent(this.doc.session);
     if (!intent) return;
     const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture?.(event.pointerId);
+    try {
+      target.setPointerCapture?.(event.pointerId);
+    } catch {
+      intent.release();
+      return;
+    }
     this.imageDrag = { pointerId: event.pointerId, handle, x: event.clientX, y: event.clientY, start: { ...frame }, intent };
     this.imagePreview = { ...frame, ...intent.image };
   }

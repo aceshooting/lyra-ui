@@ -205,3 +205,36 @@ test('insertion feedback names the limit, invalid and unsupported causes, then a
   assert.deepEqual(expected.map(([code]) => i.insertion.insertionFeedback(code)), expected.map(([, key]) => key));
   for (const [code, key] of expected) assert.ok(Object.hasOwn(DOCX_EDITOR_STRINGS, key), `${code}: ${key} has English text`);
 });
+
+test('image insertion refusals and failed dispatch recover lost focus to trigger or toolbar fallback', async () => {
+  const ctx = pickerEditor({ size: 5 * 1024 * 1024 });
+  const recovered: (readonly string[])[] = [];
+  ctx.stub('recoverLostFocus', (selectors: readonly string[]) => { recovered.push(selectors); });
+  await ctx.pick();
+  assert.equal(recovered.length, 1, 'refuseImageInsertion triggers lost-focus recovery');
+  assert.match(recovered[0]![0]!, /image-insert-trigger/u);
+
+  const owner = session({ snapshot: () => ({ selection: { version: 1 }, activity: null }) });
+  const dispatchRecovered: (readonly string[])[] = [];
+  const { i, stub } = editor({
+    session: owner,
+    phase: 'draft',
+    insertionGeneration: 1,
+    insertionBytes: imageInsertionBytes('png'),
+    insertionWidth: '48',
+    insertionHeight: '24',
+    insertionIntent: {
+      valid: () => true,
+      dispatch: async () => ({ ok: false, code: 'engine-failed' }),
+    },
+    renderRoot: { querySelector: () => null },
+  });
+  stub('canInsertImage', () => ({ enabled: true }));
+  stub('localize', (key: string) => key);
+  stub('beginFocusReturn', () => ({ cancelled: false, cancel() {} }));
+  stub('recoverLostFocus', (selectors: readonly string[]) => { dispatchRecovered.push(selectors); });
+  (i.insertion as unknown as { dispatch(): void }).dispatch();
+  await flush();
+  assert.equal(dispatchRecovered.length, 1, 'failed dispatch triggers lost-focus recovery');
+  assert.match(dispatchRecovered[0]![0]!, /image-insert-trigger/u);
+});

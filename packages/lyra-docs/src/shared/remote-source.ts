@@ -1,5 +1,5 @@
 import { ownDataRecord } from '../shared/own-data-record.js';
-import { isAbortSignal, isArrayBuffer, isUint8Array } from '../shared/realm-brands.js';
+import { arrayBufferByteLength, isAbortSignal, isArrayBuffer, isSignalAborted, isUint8Array, listenAbortSignal, uint8ArrayByteLength } from '../shared/realm-brands.js';
 
 /** Bounds of one download. The chunk ceiling bounds per-read work for a hostile stream of tiny chunks. */
 export type RemoteLimits = Readonly<{ bytes: number; chunks: number }>;
@@ -69,7 +69,7 @@ function fetchable(url: string, place: DocumentLocation | null | undefined): boo
  * so an executable scheme never reaches a URL sink, and again after resolution against `base`.
  * Relative input needs an absolute base: a web one, or the document's own custom-scheme origin.
  */
-function safeDocumentFetchUrl(url: unknown, base: string | undefined, place: DocumentLocation | null | undefined): string | null {
+export function safeDocumentFetchUrl(url: unknown, base: string | undefined, place: DocumentLocation | null | undefined): string | null {
   if (typeof url !== 'string') return null;
   const trimmed = url.trim();
   if (!trimmed || !fetchable(trimmed, place)) return null;
@@ -96,12 +96,12 @@ class ReadRefusal extends Error {
 
 /** Settles with the promise, or rejects as aborted as soon as the signal aborts. */
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new ReadRefusal('aborted'));
+  if (isSignalAborted(signal)) return Promise.reject(new ReadRefusal('aborted'));
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(new ReadRefusal('aborted'));
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(value => { signal.removeEventListener('abort', abort); resolve(value); },
-      (error: unknown) => { signal.removeEventListener('abort', abort); reject(error); });
+    const unlisten = listenAbortSignal(signal, abort);
+    promise.then(value => { unlisten(); resolve(value); },
+      (error: unknown) => { unlisten(); reject(error); });
   });
 }
 
@@ -112,19 +112,20 @@ function cancelBody(response: Response): void {
 
 async function readBounded(response: Response, signal: AbortSignal, limits: RemoteLimits): Promise<Uint8Array> {
   const limit = limits.bytes;
-  const advertised = Number(response.headers?.get('content-length'));
-  if (Number.isFinite(advertised) && advertised > limit) {
+  const declared = response.headers?.get('content-length');
+  const validDeclared = typeof declared === 'string' && /^\s*\d+\s*$/.test(declared);
+  const advertised = validDeclared ? Number(declared) : NaN;
+  if (validDeclared && (!Number.isSafeInteger(advertised) || advertised > limit)) {
     cancelBody(response);
     throw new ReadRefusal('resource-limit');
   }
   if (!response.body) {
-    // Nothing can stop a whole-buffer read midway, so only a declared, in-ceiling length is trusted to start one.
-    const declared = response.headers?.get('content-length');
-    if (typeof declared !== 'string' || declared.trim() === '' || !Number.isFinite(advertised)) throw new ReadRefusal('resource-limit');
+    // Nothing can stop a whole-buffer read midway, so only a declared, non-negative, in-ceiling length is trusted to start one.
+    if (!validDeclared) throw new ReadRefusal('resource-limit');
     const buffer = await untilAborted(response.arrayBuffer(), signal);
     if (!isArrayBuffer(buffer)) throw new ReadRefusal('fetch-failed');
-    if (buffer.byteLength > limit) throw new ReadRefusal('resource-limit');
-    return new Uint8Array(buffer.slice(0));
+    if (arrayBufferByteLength(buffer) > limit) throw new ReadRefusal('resource-limit');
+    return new Uint8Array(new Uint8Array(buffer));
   }
   const reader = response.body.getReader();
   let output = new Uint8Array(0), total = 0, chunks = 0;
@@ -140,15 +141,16 @@ async function readBounded(response: Response, signal: AbortSignal, limits: Remo
       let next: ReadableStreamReadResult<Uint8Array>;
       try { next = await untilAborted(reader.read(), signal); }
       catch (error) { return await stop(error instanceof ReadRefusal ? error.code : 'fetch-failed'); }
-      if (signal.aborted) return await stop('aborted');
+      if (isSignalAborted(signal)) return await stop('aborted');
       if (next.done) break;
       const value = next.value;
       if (!isUint8Array(value)) return await stop('fetch-failed');
       if (++chunks > limits.chunks) return await stop('resource-limit');
-      const size = total + value.byteLength;
+      const chunkLength = uint8ArrayByteLength(value);
+      const size = total + chunkLength;
       if (size > limit) return await stop('resource-limit');
       if (size > output.byteLength) {
-        let capacity = Math.max(output.byteLength, Math.min(limit, Math.max(1024, value.byteLength)));
+        let capacity = Math.max(output.byteLength, Math.min(limit, Math.max(1024, chunkLength)));
         while (capacity < size) capacity = Math.min(limit, Math.max(size, capacity * 2));
         const grown = new Uint8Array(capacity);
         grown.set(output.subarray(0, total));
@@ -184,10 +186,10 @@ export async function fetchDocumentBytes(url: string, options: RemoteFetchOption
   catch { base = undefined; }
   const target = safeDocumentFetchUrl(url, typeof base === 'string' ? base : undefined, place);
   if (target === null) return refused('invalid-option');
-  if (signal?.aborted) return refused('aborted');
+  if (isSignalAborted(signal)) return refused('aborted');
   const controller = new AbortController();
   const abort = () => controller.abort();
-  signal?.addEventListener('abort', abort, { once: true });
+  const unlisten = signal ? listenAbortSignal(signal, abort) : null;
   let response: Response | undefined;
   try {
     let candidate: unknown;
@@ -211,7 +213,7 @@ export async function fetchDocumentBytes(url: string, options: RemoteFetchOption
     if (response) cancelBody(response);
     return refused(controller.signal.aborted ? 'aborted' : 'fetch-failed');
   } finally {
-    signal?.removeEventListener('abort', abort);
+    unlisten?.();
     controller.abort();
   }
 }

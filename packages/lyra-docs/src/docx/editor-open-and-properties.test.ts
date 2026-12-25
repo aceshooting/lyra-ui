@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { editor, flush, session } from '../../test/docx-editor-harness.js';
 import { DOCX_LIMITS } from './commands.js';
+import { LyraDocxEditor } from './docx-editor.class.js';
+import { fileActionsConverter } from './editor-chrome.js';
+import { styles } from './docx-editor.styles.js';
 import type { DocxRefusalCode, DocxResult, DocxRevision } from './types.js';
 
 function openableEditor() {
@@ -191,4 +194,124 @@ test('reflected layout enums and zoom normalize invalid attribute and property w
   assert.equal(element.toolbarLayout, 'auto');
   assert.equal(element.toolbarPlacement, 'inline');
   assert.equal(element.documentToolsPlacement, 'separate');
+});
+
+test('open refuses detached Uint8Array without destroying live document or setting localError', async () => {
+  const h = openableEditor();
+  const ab = new ArrayBuffer(8);
+  const detached = new Uint8Array(ab);
+  structuredClone(ab, { transfer: [ab] });
+  const beforeSeq = h.i.sourceReadSequence;
+  const result = await (h.i['open'] as (input: Uint8Array) => Promise<DocxResult<DocxRevision>>).call(h.i, detached);
+  assert.deepEqual(result, { ok: false, code: 'invalid-option' });
+  assert.equal(h.i.session, h.liveSession, 'live session must remain intact');
+  assert.equal(h.disposed(), 0, 'live session must not be destroyed');
+  assert.equal(h.i.sourceReadSequence, beforeSeq, 'active source must not be superseded');
+  assert.deepEqual(h.reported, [], 'detached buffer refusal must not clobber live error state');
+});
+
+test('removing file-actions attribute restores default new open save while empty attribute hides group', () => {
+  assert.equal(fileActionsConverter.fromAttribute(null), 'new open save');
+  assert.equal(fileActionsConverter.fromAttribute('save'), 'save');
+  assert.equal(fileActionsConverter.fromAttribute(''), '');
+
+  assert.ok(LyraDocxEditor.observedAttributes.includes('file-actions'));
+  const { i } = editor();
+  const element = i as unknown as {
+    fileActions: string;
+    attributeChangedCallback(name: string, old: string | null, value: string | null): void;
+  };
+  element.attributeChangedCallback('file-actions', null, 'save');
+  assert.equal(element.fileActions, 'save');
+  element.attributeChangedCallback('file-actions', 'save', null);
+  assert.equal(element.fileActions, 'new open save');
+  element.attributeChangedCallback('file-actions', null, '');
+  assert.equal(element.fileActions, '');
+});
+
+test('syncSession clears openInProgress, openingFile and applies pending filename before emitting lr-ready', () => {
+  const readyRevision: DocxRevision = { documentId: 'doc-ready', value: 0 };
+  const readySnapshot = {
+    status: 'ready', activity: null, revision: readyRevision, dirty: false, readOnly: false, composing: false,
+    formatting: { paragraphStyleId: null, alignment: null, fontFamily: null, fontSizePoints: null, color: null, bulletList: false, numberedList: false },
+    table: null, image: null, selection: { kind: 'caret', version: 0 }, commands: {}, error: null,
+  };
+  const owner = session({ snapshot: () => readySnapshot });
+  const observed: { event: string; openInProgress: boolean; openingFile: boolean; filename: string }[] = [];
+  const { i, stub } = editor({
+    session: owner,
+    currentSnapshot: { ...readySnapshot, status: 'opening', revision: null },
+    openInProgress: true,
+    openingFile: true,
+    filename: '',
+    pendingFilename: 'Quarterly.docx',
+  } as never);
+  stub('emit', (name: string) => {
+    observed.push({
+      event: name,
+      openInProgress: i.openInProgress,
+      openingFile: Boolean(i['openingFile']),
+      filename: String(i['filename']),
+    });
+    return { defaultPrevented: false };
+  });
+  (i['syncSession'] as () => void)();
+  assert.deepEqual(observed.filter(entry => entry.event === 'lr-change' || entry.event === 'lr-ready'), [
+    { event: 'lr-change', openInProgress: false, openingFile: false, filename: 'Quarterly.docx' },
+    { event: 'lr-ready', openInProgress: false, openingFile: false, filename: 'Quarterly.docx' },
+  ]);
+});
+
+test('disconnectedCallback releases sinks before emitting lr-change so synchronous reconnect keeps fresh sinks', () => {
+  const released: string[] = [];
+  const freshPolite = { announce() {}, release() { released.push('fresh-polite'); } };
+  const freshAssertive = { announce() {}, release() { released.push('fresh-assertive'); } };
+  const oldPolite = { announce() {}, release() { released.push('old-polite'); } };
+  const oldAssertive = { announce() {}, release() { released.push('old-assertive'); } };
+  const { i, stub } = editor({
+    politeSink: oldPolite,
+    assertiveSink: oldAssertive,
+    announcementsArmed: true,
+    renderRoot: { removeEventListener() {}, querySelector: () => null },
+  });
+  stub('removeEventListener', () => {});
+  stub('disposeSession', () => {});
+  stub('emit', () => {
+    // Simulate synchronous re-attach during lr-change: fresh sinks and armed flag are installed.
+    i.politeSink = freshPolite;
+    i.assertiveSink = freshAssertive;
+    i.announcementsArmed = true;
+    return { defaultPrevented: false };
+  });
+  (i['disconnectedCallback'] as () => void)();
+  assert.deepEqual(released, ['old-polite', 'old-assertive'], 'only prior sinks are released');
+  assert.equal(i.politeSink, freshPolite, 'reconnected polite sink survives');
+  assert.equal(i.assertiveSink, freshAssertive, 'reconnected assertive sink survives');
+  assert.equal(i.announcementsArmed, true, 'reconnected announcements stay armed');
+});
+
+test('blank aria-label falls back to localized editor label, error banners have forced-colors cue, and filename uses bdi', () => {
+  const { i, stub } = editor();
+  stub('localize', (key: string) => key === 'docxEditorLabel' ? 'Document editor' : key);
+  let attr: string | null = null;
+  (i as unknown as { getAttribute(name: string): string | null }).getAttribute = () => attr;
+  const editorLabel = () => (i['editorLabel'] as () => string)();
+  assert.equal(editorLabel(), 'Document editor');
+  attr = '';
+  assert.equal(editorLabel(), 'Document editor');
+  attr = '   ';
+  assert.equal(editorLabel(), 'Document editor');
+  attr = '  Contract draft  ';
+  assert.equal(editorLabel(), 'Contract draft');
+
+  // Verify forced-colors error banner rule exists in styles.
+  assert.match(styles.cssText, /@media \(forced-colors: active\)[\s\S]*\[part='error'\],\s*\[part='edit-error'\][\s\S]*border-inline-start/u);
+
+  // Verify filename wraps non-empty names in <bdi> during render().
+  stub('can', () => ({ enabled: true }));
+  stub('canReplaceImage', () => ({ enabled: false }));
+  stub('canInsertImage', () => ({ enabled: false }));
+  i['filename'] = 'report.docx';
+  const rendered = JSON.stringify(i.render());
+  assert.equal(rendered.includes('<bdi>'), true, 'non-empty filename is wrapped in <bdi>');
 });
