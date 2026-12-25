@@ -71,12 +71,12 @@ export async function auditComponentDocs(context, baseUrl, entries) {
 
         for (const matrix of matrices) {
           await auditPage.setViewportSize({ width: matrix.width, height: matrix.height });
-          await auditPage.evaluate((direction) => {
+          const setDirection = () => auditPage.evaluate((direction) => {
             document.documentElement.dir = direction;
             document.documentElement.dataset.lyraDirection = direction;
           }, matrix.direction);
 
-          const layout = await auditPage.evaluate(async (ownedTag) => {
+          const measureLayout = () => auditPage.evaluate(async (ownedTag) => {
             // Let direction changes and ResizeObserver callbacks schedule their updates.
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const updatePromises = [...document.querySelectorAll('*')]
@@ -149,6 +149,14 @@ export async function auditComponentDocs(context, baseUrl, entries) {
               directionDataset: document.documentElement.dataset.lyraDirection,
             };
           }, expectedTag);
+
+          // A story that renders late writes the direction of its own globals back to the page.
+          let layout;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            await setDirection();
+            layout = await measureLayout();
+            if (layout.direction === matrix.direction && layout.directionDataset === matrix.direction) break;
+          }
 
           const pageFailures = [];
           if (layout.direction !== matrix.direction || layout.directionDataset !== matrix.direction) {
