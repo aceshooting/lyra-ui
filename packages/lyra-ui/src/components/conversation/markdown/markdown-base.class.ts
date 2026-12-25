@@ -415,6 +415,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private mathFailureReported = false;
   private readonly highlightCache = sharedHighlightCache;
   private completedHighlights = new Map<string, string>();
+  /** Highlighted output the latest render read. The next highlight pass keeps it available, because
+   *  the results of that pass can push it out of the page-wide cache. */
+  private usedHighlights = new Map<string, string>();
   private highlightToken = 0;
   private streamingRenderRaf?: number;
   private readonly streamingRenderFrames =
@@ -521,6 +524,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.rememberedFocus = undefined;
     this.highlightToken++;
     this.completedHighlights = new Map();
+    this.usedHighlights = new Map();
     this.failedHighlightKeys.clear();
     this.warmedStreamingLanguages.clear();
     this.codeBlocks = [];
@@ -585,6 +589,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (markdownHighlightConfigChanged(changed)) {
       this.failedHighlightKeys.clear();
       this.completedHighlights = new Map();
+      this.usedHighlights = new Map();
       this.warmedStreamingLanguages.clear();
     }
     if (!progressive) this.resetProgressiveMarkdown();
@@ -802,6 +807,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (!deps) return;
     const mode = normalizeMarkdownHtmlMode(this.htmlMode);
     const session = this.progressiveSession;
+    this.usedHighlights = new Map();
     session?.update(this.content ?? '');
     session?.step(true, true);
     this.codeBlocks = [];
@@ -816,7 +822,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       const mathFailed = session.hadMathFallback && this.markdownVariant.katexState.isConfirmedMissing();
       session.suspend();
       if (mathFailed) this.reportMathFailure();
-      if (pending.length > 0 && !this.withoutSyntaxHighlighting) void this.highlightPending(pending);
+      this.requestHighlights(pending);
       return;
     }
     const outcome = renderMarkdownDocument({
@@ -847,7 +853,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.codeHeader.setBlocks(this.codeBlocks);
     if (adopt) session.suspend();
     if (outcome.mathFailed) this.reportMathFailure();
-    if (outcome.pendingKeys.length > 0 && !this.withoutSyntaxHighlighting) void this.highlightPending(outcome.pendingKeys);
+    this.requestHighlights(outcome.pendingKeys);
   }
 
   private warmStreamingFenceLanguages(): void {
@@ -920,6 +926,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   }
 
   private renderProgressiveMarkdown(): void {
+    this.usedHighlights = new Map();
     const previous = this.progressiveSession;
     if (!previous || this.progressiveRebuild) {
       this.progressiveSession = this.createProgressiveSession(previous);
@@ -940,7 +947,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.syncProgressiveMarkdown();
     if (!session.pending) this.completedHighlights = new Map();
     const pending = session.nextHighlight();
-    if (pending && !this.withoutSyntaxHighlighting) void this.highlightPending([pending]);
+    this.requestHighlights(pending ? [pending] : []);
     if (session.pending) this.scheduleStreamingRender();
   }
 
@@ -996,7 +1003,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   }
 
   private getCachedHighlight(key: string): string | undefined {
-    return this.completedHighlights.get(key) ?? getCachedHighlight(this.highlightCache, this.grammarCacheKey(key));
+    const highlighted = this.completedHighlights.get(key) ?? getCachedHighlight(this.highlightCache, this.grammarCacheKey(key));
+    if (highlighted !== undefined) this.usedHighlights.set(key, highlighted);
+    return highlighted;
   }
 
   private setCachedHighlight(key: string, html: string): boolean {
@@ -1006,6 +1015,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       html,
       HIGHLIGHT_CACHE_MAX
     );
+  }
+
+  private requestHighlights(pending: PendingHighlight[]): void {
+    if (pending.length > 0 && !this.withoutSyntaxHighlighting) void this.highlightPending(pending);
+    else this.usedHighlights = new Map();
   }
 
   private async highlightPending(
@@ -1041,14 +1055,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
     try {
       await processPendingHighlights(work, tokenizeOne);
-      // A result this batch itself pushed out of `completed` (the document's highlighted output
-      // exceeds the cache budget) stays plain for this configuration instead of cycling through
-      // tokenization again on the render below.
-      for (const { key } of work) {
-        if (isCurrent() && !completed.has(key) && this.getCachedHighlight(key) === undefined) {
-          addFailedHighlightKey(this.failedHighlightKeys, key);
-        }
-      }
     } catch {
       // tokenizePendingHighlight()'s own layers (loadShikiHighlighter()/loadShikiHighlighterCore()'s
       // load-time capability validation, shikiHasLoadedLanguage()'s tolerant check,
@@ -1075,12 +1081,26 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       for (const { key } of work) if (this.inFlightHighlightKeys.get(key) === token) this.inFlightHighlightKeys.delete(key);
     }
     if (!isCurrent()) return;
-    for (const [key, html] of completed) setCachedHighlight(this.completedHighlights, key, html);
+    this.retainDocumentHighlights(work, completed);
     if (this.progressiveSession) {
       this.progressiveSession.invalidateHighlights(work.map(({ key }) => key));
       if (this.streaming) this.scheduleStreamingRender();
       else this.renderMarkdown();
     } else this.renderMarkdown();
+  }
+
+  /** Hands the next render this pass's results together with the output the document already shows,
+   *  within the cache budget. What fits neither here nor in the page-wide cache stays plain for this
+   *  configuration: tokenizing it again would only push out another fence of the same document. */
+  private retainDocumentHighlights(work: readonly PendingHighlight[], completed: ReadonlyMap<string, string>): void {
+    const used = this.usedHighlights;
+    // Already shown output goes in last, so it is the last to be evicted.
+    for (const source of [completed, used]) {
+      for (const [key, html] of source) setCachedHighlight(this.completedHighlights, key, html);
+    }
+    for (const key of new Set([...work.map((item) => item.key), ...used.keys()])) {
+      if (this.getCachedHighlight(key) === undefined) addFailedHighlightKey(this.failedHighlightKeys, key);
+    }
   }
 
   private parseMarkdown(marked: MarkedModule, pendingKeys: PendingHighlight[], headingTreeOut: MarkdownHeadingItem[]): { html: string; hadMathFallback: boolean } {
