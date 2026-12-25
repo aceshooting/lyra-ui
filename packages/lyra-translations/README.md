@@ -31,8 +31,8 @@ setLyraLocale('fr');
 Each locale also has one slice per component family for smaller bundles, for example
 `@aceshooting/lyra-translations/fr/forms.js`. `locales.json` in `@aceshooting/lyra-ui` lists every
 locale with its exact import specifiers, direction and coverage. A regional catalog that only
-records its differences from English ships only the slices that differ: `en-GB` has no `charts`,
-`layout`, `overlays` or `utility` slice, so import `en-GB.js` or a slice that `locales.json` lists.
+records its differences from English ships only the slices that differ: `en-GB` has no `layout`
+or `overlays` slice, so import `en-GB.js` or a slice that `locales.json` lists.
 The package exports only the paths that `locales.json` lists, so TypeScript reports any other
 locale or slice. For a bare `import '…/fr.js'` that needs `noUncheckedSideEffectImports`, which is on by
 default from TypeScript 6.

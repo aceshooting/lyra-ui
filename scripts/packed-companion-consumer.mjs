@@ -89,7 +89,7 @@ for (const specifier of ['translations/fr.js', 'custom-elements.json'].map((subp
   try { resolved = import.meta.resolve(specifier); } catch { resolved = undefined; }
   if (resolved) throw new Error(specifier + ' must not resolve from lyra-ui');
 }
-for (const subpath of ['en-GB/charts.js', 'nonexistent.js', 'fr.d.ts']) {
+for (const subpath of ['en-GB/layout.js', 'nonexistent.js', 'fr.d.ts']) {
   const refusal = await import('@aceshooting/lyra-translations/' + subpath).then(() => 'loaded', (error) => error.code);
   if (refusal !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw new Error(subpath + ' must not be exported: ' + refusal);
 }

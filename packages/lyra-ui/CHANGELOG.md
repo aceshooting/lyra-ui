@@ -78,6 +78,8 @@
   - This was an AI-assisted review; no native speaker has checked the result. Applications that compare or test exact translated texts may need to update them.
 - d39d18c: - `lr-tree-select` no longer takes keyboard focus or emits `lr-after-hide` when it is first rendered closed.
 - d39d18c: - A collapsed `lr-widget` with `fill-body` hides its body again.
+- 6d37368: - `lr-toast-item` is shown when it is added again after it was removed before its first render finished. It used to stay hidden.
+  - `lr-diagram-viewer` draws `B-->>A` and `B-->A` in sequence diagrams as dashed arrows from `B`. Without spaces around the arrow they were solid and came from an extra participant "B-".
 
 ## 38.3.0
 
