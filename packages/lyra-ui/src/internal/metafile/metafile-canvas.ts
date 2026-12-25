@@ -10,6 +10,7 @@ import {
   mapPoint,
   matrixScale,
   MAX_POINTS,
+  MAX_TEXT_CHARACTERS,
   multiply,
   VectorDrawing,
   type Matrix,
@@ -189,6 +190,8 @@ export class MetafileCanvas {
   private readonly records = new BinaryWorkBudget(MAX_METAFILE_RECORDS, 'The metafile contains too many records.');
   /** Charged before a point list is read; one record can otherwise fill memory with points that draw nothing. */
   readonly points = new BinaryWorkBudget(MAX_POINTS, 'The metafile contains too many points.');
+  /** Charged before a text record is decoded or its advance array is allocated. */
+  readonly textCharacters = new BinaryWorkBudget(MAX_TEXT_CHARACTERS, 'The metafile contains too much text.');
   /** Device units a displayed pixel covers; thinner pens still draw one pixel wide. */
   hairline = 1;
   /** Drawing records the reader does not support, so an empty result can be told from a blank picture. */

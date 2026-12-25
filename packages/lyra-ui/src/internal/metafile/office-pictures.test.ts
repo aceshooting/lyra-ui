@@ -75,3 +75,21 @@ it('gives the page a turn between slow pictures', async () => {
   expect(order).to.deep.equal(['picture', 'page', 'picture']);
   expect(pictures.every((picture) => picture.drawn)).to.equal(true);
 });
+
+it('avoids huge upfront allocations on untrusted inflated sizes and stops when stale during inflate', async () => {
+  const forged: StoredPicture = { format: 'emf', bytes: new Uint8Array(50), size: 64 * 1024 * 1024, drawn: null };
+  const multiSliceEmf = buildEmf(Array.from({ length: 1_200 }, (_, i) => emfRecord(43, longs(i % 40, 0, (i % 40) + 10, 10))));
+  const large = stored(metafileBlip(0xf01a, multiSliceEmf));
+  await drawStoredPictures([forged, large], document, live);
+  expect(forged.drawn).to.equal(null);
+  expect(large.drawn?.mimeType).to.equal('image/svg+xml');
+
+  const cancelled = stored(metafileBlip(0xf01a, multiSliceEmf));
+  let calls = 0;
+  await drawStoredPictures([cancelled], document, () => {
+    calls += 1;
+    // Flip stale once inflate has started awaiting chunks.
+    return calls >= 3;
+  });
+  expect(cancelled.drawn).to.equal(null);
+});

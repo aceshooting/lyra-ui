@@ -42,6 +42,7 @@ function drawExtendedText(canvas: MetafileCanvas, record: BinaryReader): void {
   const start = boxed ? 22 : 14;
   const box = boxed ? [record.i16(14), record.i16(16), record.i16(18), record.i16(20)] as const : null;
   const bytes = record.slice(start, count);
+  canvas.textCharacters.spend(count);
   const advances = start + count + (count & 1);
   const spacing = record.has(advances, count * 2)
     ? Array.from({ length: count }, (_value, index) => record.i16(advances + index * 2))
@@ -214,7 +215,9 @@ export function parseWmf(bytes: Uint8Array, document: Document, budget = new Met
       }
       case 0x0521: {
         const count = record.u16(6);
-        const text = decodeFontText(state.font.encoding, record.slice(8, count));
+        const textBytes = record.slice(8, count);
+        canvas.textCharacters.spend(count);
+        const text = decodeFontText(state.font.encoding, textBytes);
         canvas.text(text, reversedPoint(record, 8 + count + (count & 1)), [], null);
         break;
       }

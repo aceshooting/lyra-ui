@@ -788,7 +788,11 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     if (this.notesTask) return this.notesTask;
     const viewer = this.currentViewer();
     const source = this.notesSource;
-    if (!viewer || !source) return Promise.resolve();
+    if (!viewer) return Promise.resolve();
+    if (!source) {
+      if (this.notesStatus === 'idle') this.notesStatus = 'unavailable';
+      return Promise.resolve();
+    }
     const abort = new AbortController();
     this.notesAbort = abort;
     this.notesStatus = 'loading';
@@ -1325,12 +1329,12 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       await drawStoredPictures(deck.storedPictures, this.ownerDocument, () => this.isLoadStale(token));
       if (this.isLoadStale(token)) return;
     }
-    await this.mountPresentation(buffer, token, (container, view) => mountPptDeck(deck, container, view));
+    await this.mountPresentation(undefined, token, (container, view) => mountPptDeck(deck, container, view));
   }
 
   /** Opens a presentation into the container; `open` resolves `null` when its load went stale. */
   private async mountPresentation(
-    buffer: ArrayBuffer,
+    buffer: ArrayBuffer | undefined,
     token: ViewerSourceToken,
     open: (
       container: HTMLElement,

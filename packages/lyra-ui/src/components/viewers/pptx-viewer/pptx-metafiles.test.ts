@@ -1,6 +1,8 @@
 import { expect } from '@open-wc/testing';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { buildEmf, emfRecord, longs, TINY_PNG } from '../../../../test/legacy-office-fixtures.js';
+import { assembleZip, zipEntry } from '../archive-viewer/fixtures/zip-builder.js';
+import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
 import { drawPptxMetafiles } from './pptx-metafiles.js';
 import { pptxMetafileEntries } from './pptx-resource-guard.js';
 
@@ -60,4 +62,48 @@ it('keeps an archive comment and links without a target, and stops when nobody w
   expect([strFromU8(after[bare]!), strFromU8(after[broken]!)]).to.deep.equal(['<Relationships><Relationship/></Relationships>', '<Relationships>']);
   const source = bytes.slice().buffer;
   expect(await drawPptxMetafiles(source, pptxMetafileEntries(source)!, document, LIMITS, () => true)).to.equal(source);
+});
+
+it('rejects duplicate entries, avoids .svg name collisions, enforces rewritten rels ceiling, and honours late stale checks', async () => {
+  const relXml = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Target="../media/a.emf"/></Relationships>`;
+  const duplicateSource = assembleZip([
+    await zipEntry('ppt/slides/slide1.xml', '<p:sld xmlns:p="p"/>'),
+    await zipEntry(RELATIONSHIPS, relXml),
+    await zipEntry('ppt/media/a.emf', EMF),
+    await zipEntry('ppt/media/a.emf', EMF),
+  ]);
+  const permissiveArchive = assertZipArchiveMetadataWithinLimits(duplicateSource, {
+    description: 'PPTX',
+    maxEntries: 100,
+    maxUncompressedBytes: 1_000_000,
+    permissiveLayout: true,
+  })!;
+  expect(await drawPptxMetafiles(duplicateSource, permissiveArchive, document, LIMITS, () => false)).to.equal(duplicateSource);
+
+  const colliding = zipSync({
+    'ppt/slides/slide1.xml': strToU8('<p:sld xmlns:p="p"/>'),
+    [RELATIONSHIPS]: strToU8(relXml),
+    'ppt/media/a.emf': EMF,
+    'ppt/media/a.emf.svg': strToU8('<svg id="existing"/>'),
+  }).slice().buffer;
+  expect(await draw(colliding)).to.equal(colliding);
+
+  const longRels = build({ 'a.emf': EMF });
+  const drawnOnce = unzipSync(new Uint8Array(await draw(longRels)));
+  const svgLen = drawnOnce['ppt/media/a.emf.svg']!.length;
+  const relsLen = drawnOnce[RELATIONSHIPS]!.length;
+  // Cap entry size between the SVG size and a padded rewritten .rels length to exercise the rels cap.
+  const paddedRels = zipSync({
+    'ppt/slides/slide1.xml': strToU8('<p:sld xmlns:p="p"/>'),
+    [RELATIONSHIPS]: strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Target="../media/a.emf"/><!--${'x'.repeat(svgLen + 200)}--></Relationships>`),
+    'ppt/media/a.emf': EMF,
+  }).slice().buffer;
+  expect(await draw(paddedRels, { ...LIMITS, maxEntryUncompressedBytes: Math.max(svgLen, relsLen) + 50 })).to.equal(paddedRels);
+
+  let staleChecks = 0;
+  const lateStale = await drawPptxMetafiles(longRels, pptxMetafileEntries(longRels)!, document, LIMITS, () => {
+    staleChecks += 1;
+    return staleChecks >= 2;
+  });
+  expect(lateStale).to.equal(longRels);
 });

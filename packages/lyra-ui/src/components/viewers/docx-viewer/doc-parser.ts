@@ -71,7 +71,7 @@ const MAX_COLUMNS = 256;
 const MAX_FIELD_DEPTH = 256;
 const MAX_PICTURES = 500;
 /** Every picture is in the page at once, so repeats count. */
-const MAX_TOTAL_PICTURE_BYTES = 40 * 1024 * 1024;
+export const MAX_TOTAL_PICTURE_BYTES = 40 * 1024 * 1024;
 const MAX_PICTURE_RECORDS = 100_000;
 
 const PICTURE_HEADER_BYTES = 0x44;
@@ -89,14 +89,18 @@ interface Piece {
 
 /** The text pieces, in reading order, clipped to the main document. */
 function readPieces(document: BinaryReader, clx: BinaryReader, characters: number): Piece[] {
+  const budget = new BinaryWorkBudget(MAX_PIECES, 'The Word document contains too many text pieces.');
   let offset = 0;
   // Property blocks precede the piece table; each step moves at least three bytes.
-  while (clx.u8(offset) === 1) offset += 3 + clx.u16(offset + 1);
+  while (clx.u8(offset) === 1) {
+    budget.spend();
+    offset += 3 + clx.u16(offset + 1);
+  }
   if (clx.u8(offset) !== 2) throw new BinaryFormatError('The Word document has no piece table.');
   const table = clx.sub(offset + 5, clx.u32(offset + 1));
   const count = Math.floor((table.length - 4) / 12);
   if (count < 1) throw new BinaryFormatError('The Word document has an empty piece table.');
-  new BinaryWorkBudget(MAX_PIECES, 'The Word document contains too many text pieces.').spend(count);
+  budget.spend(count);
   const pieces: Piece[] = [];
   let position = table.u32(0);
   if (position !== 0) throw new BinaryFormatError('The Word piece table does not start at the first character.');
@@ -258,7 +262,7 @@ export function parseDoc(buffer: ArrayBuffer): DocContent {
     pictureBudget.spend();
     const picture = pictureAt(format.picture);
     if (!picture) return;
-    pictureBytes.spend(picture.bytes.length);
+    pictureBytes.spend(isStoredPicture(picture) ? Math.max(picture.bytes.length, picture.size) : picture.bytes.length);
     runBudget.spend();
     runs.push({ format, text: '', picture });
   };

@@ -1,7 +1,10 @@
 import type { BinaryReader } from '../binary-reader.js';
 import { rasterPicture, type RasterPicture } from '../office-art.js';
+import { LyraResourceLimitError } from '../resource-loader.js';
 import { MAX_BITMAP_PIXELS, type MetafileBudget } from './metafile-budget.js';
 import { encodePng, type PixelImage } from './png-encoder.js';
+
+const MAX_JPEG_SEGMENTS = 4_096;
 
 const CORE_HEADER_BYTES = 12;
 const INFO_HEADER_BYTES = 40;
@@ -52,39 +55,104 @@ function field(mask: number): (pixel: number) => number {
   return (pixel) => Math.round(((pixel & mask) >>> shift) * 255 / largest);
 }
 
+/** Decoded pixel count declared by a validated PNG or JPEG picture. */
+function rasterPicturePixels(picture: RasterPicture): number {
+  const { bytes } = picture;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (picture.mimeType === 'image/png') {
+    return bytes.length >= 24 ? view.getUint32(16) * view.getUint32(20) : 0;
+  }
+  let offset = 2;
+  for (let step = 0; step < MAX_JPEG_SEGMENTS && offset + 9 <= bytes.length; step += 1) {
+    if (bytes[offset] !== 0xff) return 0;
+    const marker = bytes[offset + 1]!;
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return view.getUint16(offset + 5) * view.getUint16(offset + 7);
+    }
+    const length = view.getUint16(offset + 2);
+    if (length < 2) return 0;
+    offset += 2 + length;
+  }
+  return 0;
+}
+
+/** Validates an embedded PNG or JPEG against the bitmap pixel ceiling and charges the shared metafile budget. */
+export function budgetedRasterPicture(
+  bytes: Uint8Array,
+  budget: MetafileBudget,
+  declaredPixels = 0,
+): RasterPicture | null {
+  const picture = rasterPicture(bytes);
+  if (!picture) return null;
+  const actualPixels = rasterPicturePixels(picture);
+  if (!(actualPixels > 0) || actualPixels > MAX_BITMAP_PIXELS) return null;
+  budget.bitmaps.spend();
+  budget.pixels.spend(Math.max(declaredPixels, actualPixels));
+  return picture;
+}
+
 /** Expands run-length encoded rows into one palette index per pixel, bottom row first. */
-function expandRuns(source: Uint8Array, width: number, height: number, nibbles: boolean): Uint8Array {
+function expandRuns(
+  source: Uint8Array,
+  width: number,
+  height: number,
+  nibbles: boolean,
+  budget: MetafileBudget,
+): Uint8Array {
   const indexes = new Uint8Array(width * height);
+  const maxSteps = width * height * 2 + height * 2 + 1_024;
   let x = 0;
   let y = 0;
   let at = 0;
-  const put = (value: number): void => {
-    if (x < width && y < height) indexes[y * width + x] = value;
-    x += 1;
-  };
-  // Every step reads two bytes, and one step writes at most 255 pixels.
+  let steps = 0;
+  // Every step reads two bytes; offscreen runs clamp in O(1) and steps are capped against the bitmap size.
   while (at + 1 < source.length && y < height) {
+    steps += 1;
+    if (steps > maxSteps) throw new LyraResourceLimitError('The bitmap run-length encoding contains too many steps.');
+    if ((steps & 0xfff) === 0) budget.checkTime();
     const count = source[at]!;
     const value = source[at + 1]!;
     at += 2;
     if (count > 0) {
-      for (let index = 0; index < count; index += 1) put(!nibbles ? value : index % 2 === 0 ? value >> 4 : value & 15);
+      const writable = Math.min(count, Math.max(0, width - x));
+      if (writable > 0) {
+        const base = y * width + x;
+        if (!nibbles) {
+          indexes.fill(value, base, base + writable);
+        } else {
+          const high = value >> 4;
+          const low = value & 15;
+          for (let index = 0; index < writable; index += 1) {
+            indexes[base + index] = (index & 1) === 0 ? high : low;
+          }
+        }
+      }
+      x = Math.min(width, x + count);
     } else if (value === 0) {
       x = 0;
       y += 1;
     } else if (value === 1) break;
     else if (value === 2) {
-      x += source[at] ?? 0;
+      x = Math.min(width, x + (source[at] ?? 0));
       y += source[at + 1] ?? 0;
       at += 2;
     } else {
-      for (let index = 0; index < value; index += 1) {
-        const byte = source[at + (nibbles ? index >> 1 : index)] ?? 0;
-        put(!nibbles ? byte : index % 2 === 0 ? byte >> 4 : byte & 15);
+      const writable = Math.min(value, Math.max(0, width - x));
+      if (writable > 0) {
+        const base = y * width + x;
+        for (let index = 0; index < writable; index += 1) {
+          const byte = source[at + (nibbles ? index >> 1 : index)] ?? 0;
+          indexes[base + index] = !nibbles ? byte : (index & 1) === 0 ? byte >> 4 : byte & 15;
+        }
       }
+      x = Math.min(width, x + value);
       // Literal pixels are padded to an even number of bytes.
       const bytes = nibbles ? Math.ceil(value / 2) : value;
-      at += bytes + bytes % 2;
+      at += bytes + (bytes & 1);
     }
   }
   return indexes;
@@ -125,16 +193,15 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
 
   if (compression === JPEG || compression === PNG) {
     const size = reader.u32(header + 20) || available;
-    const content = size <= available ? rasterPicture(reader.slice(start, size)) : null;
+    const content = size <= available ? budgetedRasterPicture(reader.slice(start, size), budget, width * height) : null;
     if (!content) return null;
-    budget.bitmaps.spend();
-    budget.pixels.spend(width * height);
     return { width, height, topDown: true, content };
   }
 
   const runs = (compression === RLE8 && depth === 8) || (compression === RLE4 && depth === 4);
   const masked = (compression === BIT_FIELDS || compression === ALPHA_BIT_FIELDS) && (depth === 16 || depth === 32);
   if (!(runs || masked || compression === 0) || ![1, 4, 8, 16, 24, 32].includes(depth)) return null;
+  if (masked && !reader.has(header + INFO_HEADER_BYTES, 12)) return null;
   const stride = Math.ceil(width * depth / 32) * 4;
   if (!runs && available < stride * height) return null;
   const indexed = depth <= 8;
@@ -156,7 +223,7 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
       }
     }
   }
-  const expanded = runs ? expandRuns(reader.slice(start, available), width, height, depth === 4) : null;
+  const expanded = runs ? expandRuns(reader.slice(start, available), width, height, depth === 4, budget) : null;
   const masks = masked
     ? [0, 4, 8].map((offset) => reader.u32(header + INFO_HEADER_BYTES + offset))
     : [0x7c00, 0x3e0, 0x1f];
@@ -222,7 +289,7 @@ export function cropPixels(image: PixelImage, x: number, y: number, width: numbe
 
 /** A picture browsers can show, charged to the output of the document. */
 export function finishedPicture(content: PixelImage | RasterPicture, budget: MetafileBudget): RasterPicture {
-  const picture = 'rgba' in content ? { mimeType: 'image/png' as const, bytes: encodePng(content) } : content;
-  budget.output.spend(picture.bytes.length);
-  return picture;
+  if ('rgba' in content) return { mimeType: 'image/png', bytes: encodePng(content, budget) };
+  budget.output.spend(content.bytes.length);
+  return content;
 }

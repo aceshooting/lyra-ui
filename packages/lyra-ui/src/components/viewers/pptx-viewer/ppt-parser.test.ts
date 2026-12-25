@@ -203,6 +203,61 @@ describe('PowerPoint binary presentations', () => {
     expect(read(5)).to.equal('LyraResourceLimitError');
   });
 
+  it('rejects duplicate slide persist IDs and budgets zero-count style runs', () => {
+    const slidePersistDup = buildPpt({
+      slides: [{ shapes: [pptShape(FULL, { text: { type: 4, text: 'One' } })] }, { shapes: [pptShape(FULL, { text: { type: 4, text: 'Two' } })] }],
+      patch: (file) => {
+        // Locate SLIDE_PERSIST (0x03f3) records and copy the first persist ID onto the second.
+        const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+        const offsets: number[] = [];
+        for (let at = 0; at + 12 <= file.length; at += 2) {
+          if (view.getUint16(at + 2, true) === 0x03f3 && view.getUint32(at + 4, true) === 20) offsets.push(at);
+        }
+        expect(offsets.length).to.be.at.least(2);
+        writeLong(file, offsets[1]! + 8, view.getUint32(offsets[0]! + 8, true));
+      },
+    });
+    expect(failureOf(() => parsePpt(slidePersistDup))).to.equal('BinaryFormatError');
+
+    // 200,001 zero-count paragraph style entries (10 bytes each) must hit MAX_RUNS without hanging.
+    const zeroCountStyles = new Uint8Array(200_005 * 10);
+    const overRuns = buildPpt({
+      slides: [{ shapes: [pptShape(FULL, { text: { type: 4, text: 'a', style: zeroCountStyles } })] }],
+    });
+    expect(failureOf(() => parsePpt(overRuns))).to.equal('LyraResourceLimitError');
+  });
+
+  it('enforces shape limits on outline texts and multi-text boxes, charges inflated BLIP size, and keeps extreme group transforms finite', () => {
+    const manyOutline = Array.from({ length: 2_001 }, () => ({ type: 4, text: 'x' }));
+    expect(failureOf(() => parsePpt(buildPpt({ slides: [{ outline: manyOutline }] }))), 'outline texts')
+      .to.equal('LyraResourceLimitError');
+
+    const multiText = container(0xf004, container(0xf00d, ...Array.from({ length: 2_001 }, () => concat(
+      record(0x0f9f, longs(4)),
+      record(0x0fa8, latin('x')),
+    ))));
+    expect(failureOf(() => parsePpt(buildPpt({ slides: [{ shapes: [multiText] }] }))), 'multi-text box')
+      .to.equal('LyraResourceLimitError');
+
+    // Compressed EMF BLIP declaring a 12 MiB inflated size repeated 4 times exceeds 40 MiB at parse time.
+    const compressedBlip = metafileBlip(0xf01a, buildEmf([]), 12 * 1024 * 1024);
+    const shape = pptShape(FULL, { picture: 1 });
+    expect(failureOf(() => parsePpt(buildPpt({
+      pictures: [compressedBlip],
+      slides: [{ shapes: [shape, shape, shape, shape] }],
+    }))), 'compressed BLIP inflated size').to.equal('LyraResourceLimitError');
+
+    // Deeply nested group transforms that overflow double must never yield NaN or Infinity boxes.
+    let extreme = pptChild([0, 0, 1_000_000_000, 1_000_000_000], 'Deep');
+    for (let depth = 0; depth < 30; depth += 1) {
+      extreme = pptGroup([0, 0, 1_000_000_000, 1_000_000_000], [1, 1], extreme);
+    }
+    const deck = parsePpt(buildPpt({ slides: [{ shapes: [extreme] }] }));
+    for (const s of deck.slides[0]!) {
+      expect(Object.values(s.box).every(Number.isFinite)).to.equal(true);
+    }
+  });
+
   it('ends damaged presentations in a bounded error or a deck', () => {
     const spec: PptSpec = {
       pictures: [pictureEntry()],

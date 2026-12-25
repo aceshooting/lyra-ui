@@ -1,7 +1,9 @@
 import { LyraResourceLimitError } from './resource-loader.js';
+import { resolveTarget } from './zip-part-reader.js';
 import {
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
+  verifyZipEntries,
   zipEntryLookupNames,
   type VerifiedZipEntry,
   type ZipArchiveGuardOptions,
@@ -110,8 +112,11 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
   const relationshipParts: { name: string; chunks: Uint8Array[] }[] = [];
   let relationshipBytes = 0;
 
+  const verifiedEntries = guardOptions.verifiedEntries ?? (verifyZipEntries(source, guardOptions) ?? undefined);
+  const sharedGuardOptions = verifiedEntries ? { ...guardOptions, verifiedEntries } : guardOptions;
+
   await assertZipArchiveWithinLimits(source, {
-    ...guardOptions,
+    ...sharedGuardOptions,
     createInspector: (entry) => {
       const counter = countNodes(entry);
       if (!counter) {
@@ -149,8 +154,13 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
     for (const name of zipEntryLookupNames(part.name)) {
       const match = RELATIONSHIP_PART_NAME.exec(name);
       if (!match) continue;
+      const base = match[1] ?? '';
       for (const target of targets) {
-        for (const lookup of zipEntryLookupNames(joinPartPath(match[1] ?? '', target))) candidates.add(lookup);
+        // Check both raw path join and URI-resolved targets (query/fragment, %xx, and `\`) so every
+        // path form a reader can open is node-counted and UTF-8 checked.
+        for (const candidate of [joinPartPath(base, target), resolveTarget(base, target)]) {
+          for (const lookup of zipEntryLookupNames(candidate)) candidates.add(lookup);
+        }
       }
     }
   }
@@ -159,7 +169,7 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
 
   countEveryEntry = true;
   await assertZipArchiveWithinLimits(source, {
-    ...guardOptions,
+    ...sharedGuardOptions,
     inspectOnlySelected: true,
     createInspector: (entry) => {
       if (!uncounted.has(entry.name)) return undefined;

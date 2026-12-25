@@ -199,6 +199,27 @@ describe('Windows metafiles', () => {
       .to.equal('LyraResourceLimitError');
     expect(failureOf(() => wmf([], { end: false }))).to.equal('BinaryFormatError');
   });
+
+  it('rejects oversized EMF and WMF text character counts before decoding or allocating advances', () => {
+    // EMF EMR_EXTTEXTOUTA with 1,000,001 bytes of text and an advances offset pointing past it.
+    const count = 1_000_001;
+    const textStart = 76;
+    const textBytes = new Uint8Array(count);
+    const padded = (count + 3) & ~3;
+    const emfBody = new Uint8Array(textStart - 8 + padded);
+    const view = new DataView(emfBody.buffer);
+    view.setUint32(44 - 8, count, true);
+    view.setUint32(48 - 8, textStart, true);
+    view.setUint32(52 - 8, 0, true);
+    view.setUint32(72 - 8, textStart + padded, true);
+    emfBody.set(textBytes, textStart - 8);
+    expect(failureOf(() => emf([emfRecord(83, emfBody)]))).to.equal('LyraResourceLimitError');
+
+    // WMF cumulative META_TEXTOUT exceeding 1,000,000 characters across records.
+    const chunk = new Uint16Array(10_000).fill(0x4141);
+    const repeated = wmfRecord(0x0521, 20_000, ...chunk, 0, 0);
+    expect(failureOf(() => wmf(Array.from({ length: 51 }, () => repeated)))).to.equal('LyraResourceLimitError');
+  });
 });
 
 it('ends damaged metafiles in a bounded error or a drawing', () => {

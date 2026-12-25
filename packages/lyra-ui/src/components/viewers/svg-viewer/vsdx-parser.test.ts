@@ -245,4 +245,37 @@ describe('Visio drawings', () => {
     const svg = await parse({ pages: [{ shapes: shape(visioCells({ PinX: 'NaN', PinY: '1e999', Width: 'x', Height: '-1', Angle: 'Infinity' }) + RECTANGLE) }] });
     expect(svg.outerHTML).to.not.match(/NaN|Infinity/);
   });
+
+  it('rejects oversized pages and masters with LyraResourceLimitError and enforces XML limits through URI-encoded targets', async () => {
+    const hugePadding = ' '.repeat(8 * 1024 * 1024 + 64);
+    const oversizedPage = `<PageContents>${hugePadding}${shape(BOX + RECTANGLE)}</PageContents>`;
+    expect(await failure({ pages: [{ shapes: '' }], parts: { 'visio/pages/page1.xml': oversizedPage } }), 'oversized page')
+      .to.equal('LyraResourceLimitError');
+    const oversizedMaster = `<MasterContents>${hugePadding}${shape(BOX + RECTANGLE, 'ID="5"')}</MasterContents>`;
+    expect(
+      await failure({
+        masters: [shape(BOX + RECTANGLE, 'ID="5"')],
+        pages: [{ shapes: shape('', 'ID="1" Master="0"') }],
+        parts: { 'visio/masters/master1.xml': oversizedMaster },
+      }),
+      'oversized master',
+    ).to.equal('LyraResourceLimitError');
+
+    const kinds = 'http://schemas.microsoft.com/visio/2010/relationships';
+    for (const target of ['page%31.bin?q=1', '\\visio\\pages\\page1.bin#frag']) {
+      const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + `<Relationship Id="rId1" Type="${kinds}/page" Target="${target}"/>`
+        + '</Relationships>';
+      expect(
+        await failure({
+          pages: [{ shapes: '' }],
+          parts: {
+            'visio/pages/_rels/pages.xml.rels': rels,
+            'visio/pages/page1.bin': '<PageContents>\0</PageContents>',
+          },
+        }),
+        target,
+      ).to.equal('LyraResourceLimitError');
+    }
+  });
 });

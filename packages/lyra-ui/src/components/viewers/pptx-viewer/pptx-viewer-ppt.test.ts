@@ -99,3 +99,14 @@ it('lays slides out by fraction, marks a match and renders independent thumbnail
   adapter.destroy();
   expect(container.childElementCount).to.equal(0);
 });
+
+it('does not retain the raw binary buffer for notes and reports notes unavailable when shown', async () => {
+  const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer show-notes></lr-pptx-viewer>`);
+  const loaded = oneEvent(el, 'lr-load');
+  el.data = deck();
+  await loaded;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="notes-unavailable"]') !== null);
+  expect((el as unknown as { notesSource?: ArrayBuffer }).notesSource).to.equal(undefined);
+  expect(el.shadowRoot!.querySelector('[part="notes"]')?.getAttribute('aria-busy')).to.equal('false');
+  expect(await el.getSlideNotes(0)).to.equal(null);
+});

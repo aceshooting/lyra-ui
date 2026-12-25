@@ -1,5 +1,6 @@
 import { BinaryFormatError, BinaryWorkBudget } from '../../../internal/binary-reader.js';
-import { assertOoxmlPartsWithinLimits } from '../../../internal/ooxml-part-guard.js';
+import { assertOoxmlPartsWithinLimits, type VerifiedZipEntry } from '../../../internal/ooxml-part-guard.js';
+import { verifyZipEntries } from '../../../internal/zip-resource-guard.js';
 import {
   directoryOf,
   parseXml,
@@ -535,7 +536,12 @@ class VisioPackage {
   private readonly reader: ZipPartReader;
   private readonly parser: DOMParser | null;
 
-  constructor(source: ArrayBuffer, document: Document, signal: AbortSignal | undefined) {
+  constructor(
+    source: ArrayBuffer,
+    document: Document,
+    signal: AbortSignal | undefined,
+    verifiedEntries: readonly VerifiedZipEntry[] | undefined,
+  ) {
     const parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
     this.parser = typeof parser === 'function' ? new parser() : null;
     this.reader = new ZipPartReader(source, {
@@ -545,6 +551,8 @@ class VisioPackage {
       maxPartBytes: MAX_PART_BYTES,
       maxTotalBytes: MAX_READ_BYTES,
       signal,
+      verifiedEntries,
+      throwOnLimit: true,
     });
   }
 
@@ -585,18 +593,20 @@ function pageSize(sheet: Element | undefined): { width: number; height: number; 
  * and layers are left out.
  */
 export async function parseVsdx(source: ArrayBuffer, document: Document, signal?: AbortSignal): Promise<SVGSVGElement> {
+  const guardOptions = {
+    description: 'Visio',
+    maxEntries: MAX_ENTRIES,
+    maxUncompressedBytes: MAX_EXPANDED_BYTES,
+    signal,
+  };
+  const verifiedEntries = verifyZipEntries(source, guardOptions) ?? undefined;
   await assertOoxmlPartsWithinLimits(source, {
-    guardOptions: {
-      description: 'Visio',
-      maxEntries: MAX_ENTRIES,
-      maxUncompressedBytes: MAX_EXPANDED_BYTES,
-      signal,
-    },
+    guardOptions: { ...guardOptions, verifiedEntries },
     partName: /\.(?:xml|rels)$/i,
     isPartType: (type) => XML_PART_TYPE.test(type),
     maxNodes: MAX_XML_NODES,
   });
-  const archive = new VisioPackage(source, document, signal);
+  const archive = new VisioPackage(source, document, signal, verifiedEntries);
   const packageParts = await archive.read([PACKAGE_RELATIONSHIPS]);
   const roots = archive.targets(relationshipsIn(packageParts.get(PACKAGE_RELATIONSHIPS) ?? null), '', 'document');
   const documentPart = roots.values().next().value ?? DOCUMENT_PART;

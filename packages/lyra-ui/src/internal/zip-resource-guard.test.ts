@@ -1,11 +1,14 @@
 import { expect } from '@open-wc/testing';
 import JSZip from 'jszip';
 import { expectResourceLimit } from '../../test/zip-fixtures.js';
+import { assembleZip, zipEntry } from '../components/viewers/archive-viewer/fixtures/zip-builder.js';
 import { LyraResourceLimitError } from './resource-loader.js';
+import { ZipPartReader } from './zip-part-reader.js';
 import {
   assertZipArchiveMetadataWithinLimits,
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
+  verifyZipEntries,
   type VerifiedZipEntry,
 } from './zip-resource-guard.js';
 
@@ -311,4 +314,74 @@ it('reports an oversized verified entry and too many verified entries before rea
   ]) {
     await expectResourceLimit(() => assertZipArchiveWithinLimits(new ArrayBuffer(0), { ...limits, ...options }));
   }
+});
+
+describe('duplicate entry rejection and ZipPartReader limits', () => {
+  it('rejects exact and normalized duplicate entry names in strict mode while keeping permissive listings open', async () => {
+    const first = await zipEntry('ppt/media/a.emf', 'one');
+    const exactDup = await zipEntry('ppt/media/a.emf', 'two');
+    const dotDup = await zipEntry('ppt/media/./a.emf', 'two');
+    const slashDup = await zipEntry('ppt\\media\\a.emf', 'two');
+
+    for (const [label, second] of [['exact', exactDup], ['dot segment', dotDup], ['backslash', slashDup]] as const) {
+      const source = assembleZip([first, second]);
+      expect(
+        () => assertZipArchiveMetadataWithinLimits(source, { description: 'PPTX', maxEntries: 10, maxUncompressedBytes: 10_000 }),
+        label,
+      ).to.throw(LyraResourceLimitError, /duplicate entry names/);
+      await expectResourceLimit(() => assertZipArchiveWithinLimits(source, {
+        description: 'PPTX',
+        maxEntries: 10,
+        maxUncompressedBytes: 10_000,
+      }));
+    }
+
+    const permissive = assertZipArchiveMetadataWithinLimits(assembleZip([first, exactDup]), {
+      description: 'ZIP',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+      permissiveLayout: true,
+    });
+    expect(permissive!.entries.length).to.equal(2);
+  });
+
+  it('reuses cached verified entries in ZipPartReader and enforces throwOnLimit when configured', async () => {
+    const small = await zipEntry('a.xml', '<a/>');
+    const big = await zipEntry('b.xml', 'x'.repeat(200));
+    const source = assembleZip([small, big]);
+    const verified = verifyZipEntries(source, { description: 'test', maxEntries: 10, maxUncompressedBytes: 10_000 });
+    expect(verified?.length).to.equal(2);
+
+    const silent = new ZipPartReader(source, {
+      description: 'test',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+      maxPartBytes: 50,
+      maxTotalBytes: 100,
+      verifiedEntries: verified ?? undefined,
+    });
+    const silentParts = await silent.read(new Set(['a.xml', 'b.xml']));
+    expect([...silentParts.keys()]).to.deep.equal(['a.xml']);
+
+    const strictSingle = new ZipPartReader(source, {
+      description: 'test',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+      maxPartBytes: 50,
+      maxTotalBytes: 500,
+      throwOnLimit: true,
+    });
+    await expectResourceLimit(async () => { await strictSingle.read(new Set(['b.xml'])); });
+
+    const strictTotal = new ZipPartReader(source, {
+      description: 'test',
+      maxEntries: 10,
+      maxUncompressedBytes: 10_000,
+      maxPartBytes: 250,
+      maxTotalBytes: 150,
+      throwOnLimit: true,
+    });
+    expect((await strictTotal.read(new Set(['a.xml']))).has('a.xml')).to.equal(true);
+    await expectResourceLimit(async () => { await strictTotal.read(new Set(['b.xml'])); });
+  });
 });

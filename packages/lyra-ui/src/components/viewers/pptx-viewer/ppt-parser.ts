@@ -86,7 +86,11 @@ const MAX_PICTURES = 2_000;
 /** Entries can name the same stored bytes, and each one becomes its own image. */
 const MAX_PICTURE_BYTES = 40 * 1024 * 1024;
 /** A slide shows all its pictures at once, so repeats count. */
-const MAX_SLIDE_PICTURE_BYTES = 40 * 1024 * 1024;
+export const MAX_SLIDE_PICTURE_BYTES = 40 * 1024 * 1024;
+
+function pictureByteCost(picture: OfficePicture): number {
+  return isStoredPicture(picture) ? Math.max(picture.bytes.length, picture.size) : picture.bytes.length;
+}
 
 const TITLE_BOX: PptBox = { x: 0.05, y: 0.04, width: 0.9, height: 0.17 };
 const BODY_BOX: PptBox = { x: 0.05, y: 0.23, width: 0.9, height: 0.7 };
@@ -219,6 +223,7 @@ class PptReader {
 
   private readSlideList(list: OfficeRecord): SlideEntry[] {
     const slideBudget = new BinaryWorkBudget(MAX_SLIDES, 'The presentation contains too many slides.');
+    const seenPersists = new Set<number>();
     const entries: SlideEntry[] = [];
     let group: OfficeRecord[] = [];
     const finish = (): void => {
@@ -232,7 +237,10 @@ class PptReader {
       }
       finish();
       slideBudget.spend();
-      entries.push({ persist: this.source.u32(record.start), texts: [] });
+      const persist = this.source.u32(record.start);
+      if (seenPersists.has(persist)) throw new BinaryFormatError('The presentation repeats a slide reference.');
+      seenPersists.add(persist);
+      entries.push({ persist, texts: [] });
     }
     finish();
     return entries;
@@ -268,7 +276,7 @@ class PptReader {
     if (picture === undefined) {
       if (this.pictures.size >= MAX_PICTURES) return null;
       picture = pictureOrNull(() => readFileBlock(this.source, block, this.pictureStream));
-      if (picture) this.pictureBytes.spend(picture.bytes.length);
+      if (picture) this.pictureBytes.spend(pictureByteCost(picture));
       this.pictures.set(index, picture);
     }
     return picture;
@@ -287,6 +295,10 @@ class PptReader {
     const stack: { record: OfficeRecord; transform: GroupTransform; depth: number }[] = root
       ? [{ record: root, transform: IDENTITY, depth: 0 }]
       : [];
+    const spendShape = (): void => {
+      slideShapes.spend();
+      this.shapeBudget.spend();
+    };
     while (stack.length > 0) {
       const { record, transform, depth } = stack.pop()!;
       if (record.type === ART_GROUP) {
@@ -300,13 +312,13 @@ class PptReader {
         continue;
       }
       if (record.type !== ART_SHAPE) continue;
-      slideShapes.spend();
-      this.shapeBudget.spend();
-      shapes.push(...this.readShape(record, transform, entry.texts, shown, pictureBytes));
+      const before = shapes.length;
+      this.readShape(record, transform, entry.texts, shown, pictureBytes, shapes, spendShape);
+      if (shapes.length === before) spendShape();
     }
     // Outline text no shape refers to still belongs to the slide.
     for (const text of entry.texts) {
-      if (!shown.has(text)) shapes.push(...this.textShape(text, null));
+      if (!shown.has(text)) this.appendTextShape(text, null, shapes, spendShape);
     }
     return shapes;
   }
@@ -344,16 +356,26 @@ class PptReader {
     const height = reader.i32(12) - top;
     const scaleX = width === 0 ? 0 : (rect.right - rect.left) / width;
     const scaleY = height === 0 ? 0 : (rect.bottom - rect.top) / height;
-    return { scaleX, scaleY, x: rect.left - left * scaleX, y: rect.top - top * scaleY };
+    const x = rect.left - left * scaleX;
+    const y = rect.top - top * scaleY;
+    if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY) || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return outer;
+    }
+    return { scaleX, scaleY, x, y };
   }
 
   private box(rect: Rect): PptBox {
-    const fraction = (value: number, size: number): number => Math.min(10, Math.max(-10, value / size));
+    const fraction = (value: number, size: number): number =>
+      Number.isFinite(value) ? Math.min(10, Math.max(-10, value / size)) : 0;
+    const left = Number.isFinite(rect.left) ? rect.left : 0;
+    const top = Number.isFinite(rect.top) ? rect.top : 0;
+    const right = Number.isFinite(rect.right) ? rect.right : left;
+    const bottom = Number.isFinite(rect.bottom) ? rect.bottom : top;
     return {
-      x: fraction(Math.min(rect.left, rect.right), this.width),
-      y: fraction(Math.min(rect.top, rect.bottom), this.height),
-      width: fraction(Math.abs(rect.right - rect.left), this.width),
-      height: fraction(Math.abs(rect.bottom - rect.top), this.height),
+      x: fraction(Math.min(left, right), this.width),
+      y: fraction(Math.min(top, bottom), this.height),
+      width: fraction(Math.abs(right - left), this.width),
+      height: fraction(Math.abs(bottom - top), this.height),
     };
   }
 
@@ -363,20 +385,22 @@ class PptReader {
     outline: readonly TextParts[],
     shown: Set<TextParts>,
     pictureBytes: BinaryWorkBudget,
-  ): PptShape[] {
+    shapes: PptShape[],
+    spendShape: () => void,
+  ): void {
     const parts = this.children(record);
     const flags = parts.find((part) => part.type === ART_SHAPE_FLAGS);
-    if (flags && this.source.u32(flags.start + 4) & SHAPE_DELETED) return [];
+    if (flags && this.source.u32(flags.start + 4) & SHAPE_DELETED) return;
     const rect = this.anchor(parts, transform);
     const box = rect && this.box(rect);
-    const shapes: PptShape[] = [];
     const picture = this.shapePicture(parts);
     if (picture && box) {
-      pictureBytes.spend(picture.bytes.length);
+      pictureBytes.spend(pictureByteCost(picture));
+      spendShape();
       shapes.push({ box, picture });
     }
     const textBox = parts.find((part) => part.type === ART_TEXT_BOX);
-    if (!textBox) return shapes;
+    if (!textBox) return;
     const records = this.children(textBox);
     const reference = records.find((part) => part.type === OUTLINE_REFERENCE);
     const texts = reference
@@ -386,9 +410,8 @@ class PptReader {
       // A repeated reference would multiply one text across thousands of shapes.
       if (shown.has(text)) continue;
       shown.add(text);
-      shapes.push(...this.textShape(text, box));
+      this.appendTextShape(text, box, shapes, spendShape);
     }
-    return shapes;
   }
 
   private shapePicture(parts: readonly OfficeRecord[]): OfficePicture | null {
@@ -404,13 +427,14 @@ class PptReader {
     return null;
   }
 
-  private textShape(parts: TextParts, box: PptBox | null): PptShape[] {
-    if (!parts.text.trim()) return [];
+  private appendTextShape(parts: TextParts, box: PptBox | null, shapes: PptShape[], spendShape: () => void): void {
+    if (!parts.text.trim()) return;
+    spendShape();
     const [kind, size] = TEXT_TYPES[parts.type] ?? ['other', 18];
-    return [{
+    shapes.push({
       box: box ?? (kind === 'title' ? TITLE_BOX : BODY_BOX),
       text: { kind, size, paragraphs: readPptParagraphs(parts.text, parts.style, this.runs) },
-    }];
+    });
   }
 }
 

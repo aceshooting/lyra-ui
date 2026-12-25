@@ -165,6 +165,7 @@ function readFormatRuns<Format>(
   // n + 1 positions followed by n page numbers.
   const count = Math.max(0, Math.floor((pages.length - 4) / 8));
   for (let index = 0; index < count; index += 1) {
+    budget.spend();
     const number = pages.u32((count + 1) * 4 + index * 4) & 0x3fffff;
     const page = document.sub(number * PAGE_BYTES, PAGE_BYTES);
     const entries = page.u8(PAGE_BYTES - 1);

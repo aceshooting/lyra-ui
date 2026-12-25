@@ -4,6 +4,7 @@ import { buildCfbf } from '../../../../test/cfbf-fixture.js';
 import { buildDoc, buildEmf, concat, damage, docPicture, failureOf, longs, record, TINY_PNG, words, writeLong, type DocSpec } from '../../../../test/legacy-office-fixtures.js';
 import { metafileBlip } from '../../../../test/metafile-fixtures.js';
 import { propertyRuns } from '../../../../test/property-options.js';
+import { parseCfbf, readRootStream } from '../../../internal/cfbf.js';
 import { buildDocContent } from './doc-content.js';
 import { parseDoc } from './doc-parser.js';
 
@@ -177,6 +178,45 @@ describe('Word binary documents', () => {
     expect(failure((_file, table, clx) => { table[clx] = 1; }), 'only property blocks').to.equal('BinaryFormatError');
     expect(failureOf(() => parseDoc(buildCfbf([]))), 'no document').to.equal('BinaryFormatError');
     expect(failureOf(() => parseDoc(buildDoc({ paragraphs: [{ text: `${'\x13'.repeat(300)}\r` }] }))), 'nested fields').to.equal('BinaryFormatError');
+  });
+
+  it('caps repeated inflated/drawn metafile picture bytes and budgets clx property blocks', () => {
+    const bigBlip = metafileBlip(0xf01a, buildEmf([]), 12 * 1024 * 1024);
+    const props = [...concat(property(0x0855, 1), property(0x6a03, 0, 0, 0, 0))];
+    expect(failureOf(() => parseDoc(buildDoc({
+      paragraphs: [paragraph('\x01\x01\x01\x01')],
+      runs: [{ length: 4, properties: props }],
+      data: docPicture(undefined, bigBlip),
+    }))), 'inflated BLIP bytes during parse').to.equal('LyraResourceLimitError');
+
+    const entry = metafileBlip(0xf01a, buildEmf([]));
+    const { blocks, storedPictures } = parseDoc(buildDoc({
+      paragraphs: [paragraph('\x01'.repeat(21))],
+      runs: [{ length: 21, properties: props }],
+      data: docPicture(undefined, entry),
+    }));
+    storedPictures[0]!.drawn = { mimeType: 'image/svg+xml', bytes: new Uint8Array(2 * 1024 * 1024) };
+    expect(failureOf(() => buildDocContent(document, blocks)), 'rendered SVG bytes during build')
+      .to.equal('LyraResourceLimitError');
+
+    // A clx filled with >200,000 empty grpprl blocks [1, 0, 0] must fail on budget instead of spinning.
+    const manyGrpprl = new Uint8Array(200_005 * 3);
+    for (let i = 0; i < manyGrpprl.length; i += 3) manyGrpprl[i] = 1;
+    const baseArchive = parseCfbf(buildDoc({ paragraphs: [paragraph('x')] }), 'Word');
+    const wordDoc = readRootStream(baseArchive, 'WordDocument')!.slice();
+    const tableStream = readRootStream(baseArchive, '1Table')!;
+    const extendedTable = concat(tableStream, manyGrpprl);
+    // PIECE_TABLE is pair index 33 in the header location table; point it at manyGrpprl.
+    const longsAt = 34 + new DataView(wordDoc.buffer).getUint16(32, true) * 2;
+    const longCount = new DataView(wordDoc.buffer).getUint16(longsAt, true);
+    const pairsAt = longsAt + 2 + longCount * 4 + 2;
+    writeLong(wordDoc, pairsAt + 33 * 8, tableStream.length);
+    writeLong(wordDoc, pairsAt + 33 * 8 + 4, manyGrpprl.length);
+    const grpprlDoc = buildCfbf([
+      { name: 'WordDocument', type: 2, data: wordDoc },
+      { name: '1Table', type: 2, data: extendedTable },
+    ]);
+    expect(failureOf(() => parseDoc(grpprlDoc)), 'empty clx grpprl blocks').to.equal('LyraResourceLimitError');
   });
 
   it('ends damaged documents in a bounded error or a document', () => {

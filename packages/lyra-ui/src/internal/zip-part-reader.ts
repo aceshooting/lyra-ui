@@ -1,6 +1,9 @@
+import { LyraResourceLimitError } from './resource-loader.js';
 import {
   assertZipArchiveWithinLimits,
+  verifyZipEntries,
   zipEntryLookupNames,
+  type VerifiedZipEntry,
   type ZipEntryInfo,
   type ZipEntryInspector,
 } from './zip-resource-guard.js';
@@ -15,6 +18,10 @@ export interface ZipPartLimits {
   /** Combined ceiling for every part one reader keeps. */
   readonly maxTotalBytes: number;
   readonly signal?: AbortSignal | undefined;
+  /** Pre-validated entry table shared with an earlier guard pass to avoid re-parsing headers. */
+  readonly verifiedEntries?: readonly VerifiedZipEntry[] | undefined;
+  /** Throw `LyraResourceLimitError` when a wanted part exceeds `maxPartBytes` or `maxTotalBytes`. */
+  readonly throwOnLimit?: boolean | undefined;
 }
 
 /** One entry of an OOXML relationships part. */
@@ -118,20 +125,30 @@ export function relationshipsIn(doc: Document | null): OoxmlRelationship[] {
 export class ZipPartReader {
   private total = 0;
   private namesCollected = false;
+  private verifiedEntries: readonly VerifiedZipEntry[] | undefined;
   private readonly lookupCache = new Map<string, readonly string[]>();
   readonly names = new Set<string>();
 
-  constructor(private readonly source: ArrayBuffer, private readonly limits: ZipPartLimits) {}
+  constructor(private readonly source: ArrayBuffer, private readonly limits: ZipPartLimits) {
+    this.verifiedEntries = limits.verifiedEntries;
+  }
 
-  /** Reads the wanted parts; a part over a ceiling, or absent, is missing from the result. */
+  /** Reads the wanted parts; absent parts are omitted, and oversized parts either omit or throw per `throwOnLimit`. */
   async read(wanted: ReadonlySet<string>): Promise<Map<string, Uint8Array>> {
     const parts = new Map<string, Uint8Array>();
     if (wanted.size === 0 && this.namesCollected) return parts;
-    await assertZipArchiveWithinLimits(this.source, {
+    const baseOptions = {
       description: this.limits.description,
       maxEntries: this.limits.maxEntries,
       maxUncompressedBytes: this.limits.maxUncompressedBytes,
       ...(this.limits.signal ? { signal: this.limits.signal } : {}),
+    };
+    if (!this.verifiedEntries) {
+      this.verifiedEntries = verifyZipEntries(this.source, baseOptions) ?? undefined;
+    }
+    await assertZipArchiveWithinLimits(this.source, {
+      ...baseOptions,
+      ...(this.verifiedEntries ? { verifiedEntries: this.verifiedEntries } : {}),
       inspectOnlySelected: true,
       createInspector: (entry) => this.inspect(entry, wanted, parts),
     });
@@ -149,7 +166,16 @@ export class ZipPartReader {
       for (const name of lookups) this.names.add(name);
     }
     const name = lookups.find((lookup) => wanted.has(lookup));
-    if (name === undefined || parts.has(name) || entry.uncompressedBytes > this.limits.maxPartBytes) return undefined;
+    if (name === undefined || parts.has(name)) return undefined;
+    if (entry.uncompressedBytes > this.limits.maxPartBytes) {
+      if (this.limits.throwOnLimit) {
+        throw new LyraResourceLimitError(`The ${this.limits.description} archive contains an oversized part.`);
+      }
+      return undefined;
+    }
+    if (this.limits.throwOnLimit && this.total + entry.uncompressedBytes > this.limits.maxTotalBytes) {
+      throw new LyraResourceLimitError(`The ${this.limits.description} archive parts are too large to read.`);
+    }
     const chunks: Uint8Array[] = [];
     let bytes = 0;
     let fits = true;
@@ -161,6 +187,9 @@ export class ZipPartReader {
         if (bytes > this.limits.maxPartBytes || this.total > this.limits.maxTotalBytes) {
           fits = false;
           chunks.length = 0;
+          if (this.limits.throwOnLimit) {
+            throw new LyraResourceLimitError(`The ${this.limits.description} archive parts are too large to read.`);
+          }
           return;
         }
         chunks.push(chunk.slice());

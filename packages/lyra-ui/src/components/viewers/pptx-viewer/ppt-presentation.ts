@@ -1,5 +1,6 @@
+import { BinaryWorkBudget } from '../../../internal/binary-reader.js';
 import { pictureDataUrl, shownPicture } from '../../../internal/office-art.js';
-import type { PptDeck, PptShape } from './ppt-parser.js';
+import { MAX_SLIDE_PICTURE_BYTES, type PptDeck, type PptShape } from './ppt-parser.js';
 import type {
   PptxFitMode,
   PptxTextSearchResult,
@@ -19,7 +20,7 @@ function shapeText(shape: PptShape): string {
 }
 
 function percent(fraction: number): string {
-  return `${Math.round(fraction * 100_000) / 1_000}%`;
+  return `${Number.isFinite(fraction) ? Math.round(fraction * 100_000) / 1_000 : 0}%`;
 }
 
 function appendRun(document: Document, parent: Element, run: PptRun, points: number, slideWidth: number): void {
@@ -35,7 +36,13 @@ function appendRun(document: Document, parent: Element, run: PptRun, points: num
   parent.append(span);
 }
 
-function buildShape(document: Document, shape: PptShape, index: number, deck: PptDeck): HTMLElement {
+function buildShape(
+  document: Document,
+  shape: PptShape,
+  index: number,
+  deck: PptDeck,
+  pictureBytes: BinaryWorkBudget,
+): HTMLElement {
   const element = document.createElement('div');
   element.dataset['pptShape'] = String(index);
   const { style } = element;
@@ -49,6 +56,7 @@ function buildShape(document: Document, shape: PptShape, index: number, deck: Pp
     const picture = shownPicture(shape.picture);
     // The empty box keeps the place of the shape in the slide, which search results count on.
     if (!picture) return element;
+    pictureBytes.spend(picture.bytes.length);
     const image = document.createElement('img');
     image.alt = '';
     image.src = pictureDataUrl(picture);
@@ -84,6 +92,16 @@ function buildShape(document: Document, shape: PptShape, index: number, deck: Pp
   return element;
 }
 
+function assertSlidePictureLimits(deck: PptDeck): void {
+  for (const shapes of deck.slides) {
+    const pictureBytes = new BinaryWorkBudget(MAX_SLIDE_PICTURE_BYTES, 'The pictures of a presentation slide are too large.');
+    for (const shape of shapes) {
+      const picture = shape.picture && shownPicture(shape.picture);
+      if (picture) pictureBytes.spend(picture.bytes.length);
+    }
+  }
+}
+
 function buildSlide(document: Document, deck: PptDeck, index: number): HTMLElement {
   const slide = document.createElement('div');
   const { style } = slide;
@@ -94,7 +112,8 @@ function buildSlide(document: Document, deck: PptDeck, index: number): HTMLEleme
   style.background = 'var(--lr-color-surface)';
   style.color = 'var(--lr-color-text)';
   style.lineHeight = 'var(--lr-line-height-compact)';
-  deck.slides[index]!.forEach((shape, at) => slide.append(buildShape(document, shape, at, deck)));
+  const pictureBytes = new BinaryWorkBudget(MAX_SLIDE_PICTURE_BYTES, 'The pictures of a presentation slide are too large.');
+  deck.slides[index]!.forEach((shape, at) => slide.append(buildShape(document, shape, at, deck, pictureBytes)));
   return slide;
 }
 
@@ -104,6 +123,7 @@ export function mountPptDeck(
   container: HTMLElement,
   view: { fit: PptxFitMode; zoomPercent: number },
 ): PptxViewerAdapter {
+  assertSlidePictureLimits(deck);
   const listeners = new Set<(event: PptxViewerAdapterEvent) => void>();
   let { fit, zoomPercent } = view;
   let current = 0;

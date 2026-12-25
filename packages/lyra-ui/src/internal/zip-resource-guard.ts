@@ -1,38 +1,22 @@
 import { updateCrc32 } from './crc32.js';
 import { isAbortError, LyraResourceLimitError } from './resource-loader.js';
+import {
+  parseZipStructure,
+  ZIP_COMPRESSION_DEFLATE,
+  ZIP_COMPRESSION_STORE,
+  zipEntryLookupNames,
+  ZipStructureError,
+  type ParsedZipRecord,
+  type ParsedZipStructure,
+} from './zip-resource-guard-parser.js';
 
-const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
-const ZIP_CENTRAL_FILE_SIGNATURE = 0x02014b50;
-const ZIP_END_SIGNATURE = 0x06054b50;
-const ZIP64_U16 = 0xffff;
-const ZIP64_U32 = 0xffffffff;
-const ZIP_COMPRESSION_STORE = 0;
-const ZIP_COMPRESSION_DEFLATE = 8;
-const ZIP_FLAG_ENCRYPTED = 0x0001;
-const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008;
-const ZIP_DATA_DESCRIPTOR_SIGNATURE = 0x08074b50;
-const ZIP_EXTRA_ZIP64 = 0x0001;
-const ZIP_EXTRA_UNICODE_PATH = 0x7075;
-const ZIP_EXTRA_AES = 0x9901;
+export { zipEntryLookupNames };
+
 // Bounded input views cap what one decoder step can expand.
 const INFLATE_INPUT_SLICE_BYTES = 16 * 1024;
 const STORED_YIELD_BYTES = 4 * 1024 * 1024;
 const STORED_YIELD_ENTRIES = 250;
 const XML_TAG_OPEN = 0x3c;
-/** Little-endian halves of the OLE compound file signature `D0 CF 11 E0 A1 B1 1A E1`. */
-const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
-const COMPOUND_FILE_SIGNATURE_END = 0xe11ab1a1;
-/** General-purpose bit 11: the entry name is UTF-8. */
-const ZIP_FLAG_UTF8 = 0x800;
-/** Code page 437, bytes 0x80 to 0xff. */
-const CP437_UPPER =
-  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
-
-function decodeCp437(bytes: Uint8Array): string {
-  let text = '';
-  for (const byte of bytes) text += byte < 0x80 ? String.fromCharCode(byte) : CP437_UPPER[byte - 0x80]!;
-  return text;
-}
 
 function yieldStoreSlice(): Promise<void> {
   return new Promise((resolve) => {
@@ -83,17 +67,6 @@ export interface ZipArchiveGuardOptions {
   createInspector?: (entry: ZipEntryInfo) => ZipEntryInspector | undefined;
 }
 
-interface ParsedZipEntry extends ZipEntryInfo {
-  dir: boolean;
-  flags: number;
-  compression: number;
-  crc: number;
-  nameOffset: number;
-  nameLength: number;
-  localOffset: number;
-  dataOffset: number;
-}
-
 /** Immutable central-directory entry metadata safe to expose without an archive peer. */
 interface ZipArchiveEntryMetadata extends ZipEntryInfo {
   readonly dir: boolean;
@@ -103,12 +76,6 @@ interface ZipArchiveEntryMetadata extends ZipEntryInfo {
 export interface ZipArchiveMetadata {
   readonly entries: readonly ZipArchiveEntryMetadata[];
   readonly totalUncompressedBytes: number;
-}
-
-interface ParsedZipArchiveMetadata {
-  view: DataView;
-  directoryOffset: number;
-  entries: ParsedZipEntry[];
 }
 
 export interface XmlComplexityLimits {
@@ -134,23 +101,6 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw abortError();
 }
 
-/** JSZip 3.8+ entry-name normalisation: drops "." and inner empty segments, resolves "..". */
-function resolveArchivePath(path: string): string {
-  const parts = path.split('/');
-  const resolved: string[] = [];
-  parts.forEach((part, index) => {
-    if (part === '.' || (part === '' && index !== 0 && index !== parts.length - 1)) return;
-    if (part === '..') resolved.pop();
-    else resolved.push(part);
-  });
-  return resolved.join('/');
-}
-
-/** Names a peer may resolve an entry under: stored, JSZip-normalised, and with `\` as `/`. */
-export function zipEntryLookupNames(name: string): string[] {
-  return [...new Set([name, resolveArchivePath(name), resolveArchivePath(name.replace(/\\/g, '/'))])];
-}
-
 function isElementNameStart(byte: number): boolean {
   return (byte >= 0x61 && byte <= 0x7a)
     || (byte >= 0x41 && byte <= 0x5a)
@@ -161,14 +111,6 @@ function isElementNameStart(byte: number): boolean {
 
 function isElementNameByte(byte: number): boolean {
   return isElementNameStart(byte) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2e;
-}
-
-function bytesEqual(source: ArrayBuffer, first: number, second: number, length: number): boolean {
-  const bytes = new Uint8Array(source);
-  for (let index = 0; index < length; index++) {
-    if (bytes[first + index] !== bytes[second + index]) return false;
-  }
-  return true;
 }
 
 /** Scanner position: in text, just after `<`, or inside an element name. */
@@ -425,303 +367,67 @@ export function createXmlComplexityInspectorFactory(
   };
 }
 
-/** Extra fields may only restate the measured name and sizes (peers rename and resize by them). */
-function assertExtraFields(
-  source: ArrayBuffer,
-  view: DataView,
-  start: number,
-  length: number,
-  entry: {
-    nameOffset: number;
-    nameLength: number;
-    compressedBytes: number;
-    uncompressedBytes: number;
-    localOffset: number;
-  },
-  description: string,
-): void {
-  const end = start + length;
-  let offset = start;
-  while (offset + 4 <= end) {
-    const id = view.getUint16(offset, true);
-    const fieldLength = view.getUint16(offset + 2, true);
-    const dataOffset = offset + 4;
-    if (dataOffset + fieldLength > end) {
-      throw new LyraResourceLimitError(`The ${description} archive is malformed.`);
+function mapZipStructureError(error: unknown, description: string): never {
+  if (error instanceof ZipStructureError) {
+    switch (error.code) {
+      case 'aborted': throw abortError();
+      case 'zip64': throw new LyraResourceLimitError(`ZIP64 ${description} archives are not supported.`);
+      case 'zip64-or-malformed': throw new LyraResourceLimitError(`The ${description} archive is malformed or uses ZIP64.`);
+      case 'multi-disk': throw new LyraResourceLimitError(`Multi-disk ${description} archives are not supported.`);
+      case 'too-many-entries': throw new LyraResourceLimitError(`The ${description} archive contains too many entries.`);
+      case 'oversized-entry': throw new LyraResourceLimitError(`The ${description} archive contains an oversized entry.`);
+      case 'too-large': throw new LyraResourceLimitError(`The expanded ${description} archive is too large.`);
+      case 'invalid-name': throw new LyraResourceLimitError(`The ${description} archive has an invalid entry name.`);
+      case 'duplicate-entry': throw new LyraResourceLimitError(`The ${description} archive is malformed: duplicate entry names.`);
+      case 'encrypted': throw new LyraResourceLimitError(`Encrypted ${description} entries are not supported.`);
+      case 'inconsistent-sizes': throw new LyraResourceLimitError(`The ${description} archive has inconsistent entry sizes.`);
+      case 'malformed': throw new LyraResourceLimitError(`The ${description} archive is malformed.`);
     }
-    if (id === ZIP_EXTRA_AES) {
-      throw new LyraResourceLimitError(`Encrypted ${description} entries are not supported.`);
-    }
-    if (id === ZIP_EXTRA_ZIP64) {
-      const declared = [entry.uncompressedBytes, entry.compressedBytes, entry.localOffset];
-      // Only this field's own data holds 8-byte slots (uncompressed size, compressed size,
-      // relative header offset); a valid 28-byte field appends a 4-byte disk number, so never
-      // read past this field's end.
-      const fieldEnd = dataOffset + fieldLength;
-      for (let slot = 0; slot < declared.length; slot++) {
-        const at = dataOffset + slot * 8;
-        if (at + 8 > fieldEnd) break;
-        const value = view.getUint32(at, true) + view.getUint32(at + 4, true) * 2 ** 32;
-        if (value !== 0 && value !== declared[slot]) {
-          throw new LyraResourceLimitError(`The ${description} archive is malformed or uses ZIP64.`);
-        }
-      }
-    }
-    if (
-      id === ZIP_EXTRA_UNICODE_PATH
-      && (fieldLength < 5 || (view.getUint8(dataOffset) === 1 && (
-        fieldLength - 5 !== entry.nameLength
-        || !bytesEqual(source, dataOffset + 5, entry.nameOffset, entry.nameLength)
-      )))
-    ) {
-      throw new LyraResourceLimitError(`The ${description} archive is malformed.`);
-    }
-    offset = dataOffset + fieldLength;
   }
+  throw error;
 }
 
 function parseZipArchiveMetadata(
   source: ArrayBuffer,
   options: ZipArchiveGuardOptions,
-): ParsedZipArchiveMetadata | null {
-  throwIfAborted(options.signal);
-  if (source.byteLength < 4) {
-    if (options.allowNonZip) return null;
-    throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  }
-  const view = new DataView(source);
-  const firstSignature = view.getUint32(0, true);
-  // A valid empty ZIP consists only of its end-of-central-directory record. It has no local-file
-  // record to place at byte zero, but still has a strict byte-zero archive signature unless
-  // permissiveLayout explicitly admits a preamble before the first entry.
-  if (!options.permissiveLayout && firstSignature !== ZIP_LOCAL_FILE_SIGNATURE && firstSignature !== ZIP_END_SIGNATURE) {
-    if (options.allowNonZip) {
-      // A compound document (.xls) is dispatched on its own signature and never opened as a ZIP, yet
-      // Excel stores its theme as a complete embedded package, so the scan below would reject it.
-      if (firstSignature === COMPOUND_FILE_SIGNATURE && source.byteLength >= 8 && view.getUint32(4, true) === COMPOUND_FILE_SIGNATURE_END) {
-        return null;
-      }
-      // Legacy non-ZIP formats may deliberately share this guard, but a ZIP signature appearing
-      // after byte zero is not such a format: it is a prefixed/polyglot ZIP and must not bypass the
-      // archive ceilings merely because the first four bytes describe something else.
-      for (let offset = 1; offset <= source.byteLength - 4; offset++) {
-        const signature = view.getUint32(offset, true);
-        if (signature === ZIP_LOCAL_FILE_SIGNATURE || signature === ZIP_END_SIGNATURE) {
-          throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-        }
-      }
-      return null;
-    }
-    throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  }
-
-  const minimumEndOffset = Math.max(0, source.byteLength - 65_557);
-  let endOffset = -1;
-  for (let offset = source.byteLength - 22; offset >= minimumEndOffset; offset--) {
-    if (
-      view.getUint32(offset, true) === ZIP_END_SIGNATURE
-      && offset + 22 + view.getUint16(offset + 20, true) === source.byteLength
-    ) {
-      endOffset = offset;
-      break;
-    }
-  }
-  if (endOffset < 0) throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  // Peers open the last end-record signature, so none may follow this one.
-  for (let offset = endOffset + 1; offset <= source.byteLength - 4; offset++) {
-    if (view.getUint32(offset, true) === ZIP_END_SIGNATURE) {
-      throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-    }
-  }
-
-  const entryCount = view.getUint16(endOffset + 10, true);
-  const entriesOnDisk = view.getUint16(endOffset + 8, true);
-  const directorySize = view.getUint32(endOffset + 12, true);
-  const directoryOffset = view.getUint32(endOffset + 16, true);
-  if (entryCount === ZIP64_U16 || directorySize === ZIP64_U32 || directoryOffset === ZIP64_U32) {
-    throw new LyraResourceLimitError(`ZIP64 ${options.description} archives are not supported.`);
-  }
-  if (
-    view.getUint16(endOffset + 4, true) !== 0
-    || view.getUint16(endOffset + 6, true) !== 0
-    || entriesOnDisk !== entryCount
-  ) {
-    throw new LyraResourceLimitError(`Multi-disk ${options.description} archives are not supported.`);
-  }
-  if (entryCount > options.maxEntries) {
-    throw new LyraResourceLimitError(`The ${options.description} archive contains too many entries.`);
-  }
-  // JSZip re-bases every offset by a gap before the end record.
-  if (directoryOffset + directorySize !== endOffset) {
-    throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  }
-
-  const entries: ParsedZipEntry[] = [];
-  const utf8 = new TextDecoder('utf-8', { fatal: true });
-  let offset = directoryOffset;
-  let declaredBytes = 0;
-  for (let index = 0; index < entryCount; index++) {
-    throwIfAborted(options.signal);
-    if (offset + 46 > endOffset || view.getUint32(offset, true) !== ZIP_CENTRAL_FILE_SIGNATURE) {
-      throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-    }
-    const compressedBytes = view.getUint32(offset + 20, true);
-    const uncompressedBytes = view.getUint32(offset + 24, true);
-    const localOffset = view.getUint32(offset + 42, true);
-    const nameLength = view.getUint16(offset + 28, true);
-    const extraLength = view.getUint16(offset + 30, true);
-    const commentLength = view.getUint16(offset + 32, true);
-    const nextOffset = offset + 46 + nameLength + extraLength + commentLength;
-    if (
-      compressedBytes === ZIP64_U32
-      || uncompressedBytes === ZIP64_U32
-      || localOffset === ZIP64_U32
-      || nextOffset > directoryOffset + directorySize
-    ) {
-      throw new LyraResourceLimitError(`The ${options.description} archive is malformed or uses ZIP64.`);
-    }
-    declaredBytes += uncompressedBytes;
-    if (options.maxEntryBytes !== undefined && uncompressedBytes > options.maxEntryBytes) {
-      throw new LyraResourceLimitError(`The ${options.description} archive contains an oversized entry.`);
-    }
-    if (declaredBytes > options.maxUncompressedBytes) {
-      throw new LyraResourceLimitError(`The expanded ${options.description} archive is too large.`);
-    }
-    const nameBytes = new Uint8Array(source, offset + 46, nameLength);
-    let name: string;
-    try {
-      name = utf8.decode(nameBytes);
-    } catch {
-      // Without the UTF-8 flag a name is CP437 (APPNOTE 4.4.4); a listing shows it, while a document
-      // package stays strict because every peer would have to resolve the same name.
-      if (!options.permissiveLayout || (view.getUint16(offset + 8, true) & ZIP_FLAG_UTF8) !== 0) {
-        throw new LyraResourceLimitError(`The ${options.description} archive has an invalid entry name.`);
-      }
-      name = decodeCp437(nameBytes);
-    }
-    if (!name || name.includes('\0')) {
-      throw new LyraResourceLimitError(`The ${options.description} archive has an invalid entry name.`);
-    }
-    assertExtraFields(
-      source,
-      view,
-      offset + 46 + nameLength,
-      extraLength,
-      { nameOffset: offset + 46, nameLength, compressedBytes, uncompressedBytes, localOffset },
-      options.description,
-    );
-    const externalAttributes = view.getUint32(offset + 38, true);
-    const unixMode = externalAttributes >>> 16;
-    entries.push({
-      name,
-      dir: name.endsWith('/')
-        || (externalAttributes & 0x10) !== 0
-        || (unixMode & 0xf000) === 0x4000,
-      flags: view.getUint16(offset + 8, true),
-      compression: view.getUint16(offset + 10, true),
-      crc: view.getUint32(offset + 16, true),
-      compressedBytes,
-      uncompressedBytes,
-      nameOffset: offset + 46,
-      nameLength,
-      localOffset,
-      dataOffset: -1,
+): ParsedZipStructure | null {
+  try {
+    return parseZipStructure(new Uint8Array(source), {
+      maxEntries: options.maxEntries,
+      maxUncompressedBytes: options.maxUncompressedBytes,
+      ...(options.maxEntryBytes !== undefined ? { maxEntryBytes: options.maxEntryBytes } : {}),
+      ...(options.allowNonZip !== undefined ? { allowNonZip: options.allowNonZip } : {}),
+      ...(options.permissiveLayout !== undefined ? { permissiveLayout: options.permissiveLayout } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     });
-    offset = nextOffset;
+  } catch (error) {
+    mapZipStructureError(error, options.description);
   }
-  if (offset !== directoryOffset + directorySize) {
-    throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  }
-
-  assertLocalRecords(source, view, directoryOffset, entries, options);
-  return { view, directoryOffset, entries };
 }
 
-/** Local headers must restate their central records (peers read them) and entries may not overlap. */
-function assertLocalRecords(
+function toVerifiedZipEntry(entry: ParsedZipRecord): VerifiedZipEntry {
+  return Object.freeze({
+    name: entry.name,
+    compressedBytes: entry.compressedBytes,
+    uncompressedBytes: entry.uncompressedBytes,
+    compression: entry.compression,
+    crc: entry.crc,
+    localOffset: entry.localOffset,
+    dataOffset: entry.dataOffset,
+  });
+}
+
+/**
+ * Validates classic single-disk ZIP central and local headers once and returns reusable
+ * pre-validated entries so follow-up passes do not re-parse the archive structure.
+ */
+export function verifyZipEntries(
   source: ArrayBuffer,
-  view: DataView,
-  directoryOffset: number,
-  entries: ParsedZipEntry[],
   options: ZipArchiveGuardOptions,
-): void {
-  const malformed = (): LyraResourceLimitError =>
-    new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
-  const strict = !options.permissiveLayout;
-  /** Where each entry's record ends, including its data descriptor, under the strict layout. */
-  const recordEnds = new Map<ParsedZipEntry, number>();
-  for (const entry of entries) {
-    if (
-      entry.localOffset + 30 > directoryOffset
-      || view.getUint32(entry.localOffset, true) !== ZIP_LOCAL_FILE_SIGNATURE
-    ) {
-      throw malformed();
-    }
-    const localFlags = view.getUint16(entry.localOffset + 6, true);
-    if (((entry.flags | localFlags) & ZIP_FLAG_ENCRYPTED) !== 0) {
-      throw new LyraResourceLimitError(`Encrypted ${options.description} entries are not supported.`);
-    }
-    // A sequential reader takes the local flags, a directory reader the central ones.
-    if (strict && localFlags !== entry.flags) throw malformed();
-    const localNameLength = view.getUint16(entry.localOffset + 26, true);
-    const localExtraLength = view.getUint16(entry.localOffset + 28, true);
-    const dataOffset = entry.localOffset + 30 + localNameLength + localExtraLength;
-    if (
-      dataOffset + entry.compressedBytes > directoryOffset
-      || localNameLength !== entry.nameLength
-      || !bytesEqual(source, entry.localOffset + 30, entry.nameOffset, localNameLength)
-    ) {
-      throw malformed();
-    }
-    const descriptor = ((entry.flags | localFlags) & ZIP_FLAG_DATA_DESCRIPTOR) !== 0;
-    for (const [field, expected] of [
-      [14, entry.crc],
-      [18, entry.compressedBytes],
-      [22, entry.uncompressedBytes],
-    ] as const) {
-      const actual = view.getUint32(entry.localOffset + field, true);
-      if (actual !== expected && !(descriptor && actual === 0)) throw malformed();
-    }
-    assertExtraFields(
-      source,
-      view,
-      entry.localOffset + 30 + localNameLength,
-      localExtraLength,
-      entry,
-      options.description,
-    );
-    entry.dataOffset = dataOffset;
-    if (strict) {
-      let end = dataOffset + entry.compressedBytes;
-      if (descriptor) {
-        // A sequential reader takes the sizes from the descriptor, so it must restate the central
-        // record. Its signature is optional, and an unsigned descriptor's CRC may equal it: prefer
-        // the signed form when it matches.
-        const restates = (at: number): boolean => at + 12 <= directoryOffset
-          && view.getUint32(at, true) === entry.crc
-          && view.getUint32(at + 4, true) === entry.compressedBytes
-          && view.getUint32(at + 8, true) === entry.uncompressedBytes;
-        if (end + 4 <= directoryOffset && view.getUint32(end, true) === ZIP_DATA_DESCRIPTOR_SIGNATURE && restates(end + 4)) end += 16;
-        else if (restates(end)) end += 12;
-        else throw malformed();
-      }
-      recordEnds.set(entry, end);
-    }
-  }
-  const ordered = [...entries].sort((first, second) => first.localOffset - second.localOffset);
-  for (let index = 1; index < ordered.length; index++) {
-    const previous = ordered[index - 1]!;
-    if (previous.dataOffset + previous.compressedBytes > ordered[index]!.localOffset) throw malformed();
-  }
-  if (!strict) return;
-  // No bytes a sequential reader could take for another record: from byte zero, each record is
-  // followed directly by the next and the last by the central directory.
-  let expected = 0;
-  for (const entry of ordered) {
-    if (entry.localOffset !== expected) throw malformed();
-    expected = recordEnds.get(entry)!;
-  }
-  if (expected !== directoryOffset) throw malformed();
+): readonly VerifiedZipEntry[] | null {
+  const metadata = parseZipArchiveMetadata(source, options);
+  if (!metadata) return null;
+  return Object.freeze(metadata.entries.map(toVerifiedZipEntry));
 }
 
 /**

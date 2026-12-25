@@ -98,3 +98,11 @@ it('gives text without a stored format the plain one', () => {
   // A tab list whose stated counts lie past the end of the properties.
   expect(paragraph(concat(OUTLINE, words(0xc615), [255]))).to.deep.equal({ ...PLAIN_PARAGRAPH, outline: 3 });
 });
+
+it('budgets empty formatting pages in the outer page loop', () => {
+  const emptyPage = new Uint8Array(512);
+  const count = 200_001;
+  const pageTable = new Uint8Array((count + 1) * 4 + count * 4);
+  expect(failureOf(() => readCharacterRuns(new BinaryReader(emptyPage), new BinaryReader(pageTable))))
+    .to.equal('LyraResourceLimitError');
+});

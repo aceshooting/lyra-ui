@@ -115,11 +115,13 @@ function readStyles<Style extends { readonly count: number }>(
   start: number,
   length: number,
   read: (reader: BinaryReader, offset: number) => { style: Style; end: number },
+  runs: BinaryWorkBudget,
 ): { styles: Style[]; end: number } {
   const styles: Style[] = [];
   let offset = start;
   let covered = 0;
   while (covered < length && offset < reader.length) {
+    runs.spend();
     const { style, end } = read(reader, offset);
     if (style.count > 0) styles.push(style);
     covered += style.count;
@@ -155,8 +157,8 @@ export function readPptParagraphs(text: string, atom: BinaryReader | null, runs:
   if (atom) {
     try {
       // Styles also cover an implicit final paragraph mark.
-      const read = readStyles(atom, 0, text.length + 1, readParagraphStyle);
-      const { styles } = readStyles(atom, read.end, text.length + 1, readCharacterStyle);
+      const read = readStyles(atom, 0, text.length + 1, readParagraphStyle, runs);
+      const { styles } = readStyles(atom, read.end, text.length + 1, readCharacterStyle, runs);
       paragraphStyles = read.styles;
       characterStyles = styles;
     } catch (error) {

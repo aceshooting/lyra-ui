@@ -99,6 +99,7 @@ function drawText(canvas: MetafileCanvas, record: BinaryReader, wide: boolean): 
     canvas.text('', point(record, 36), [], background);
     return;
   }
+  canvas.textCharacters.spend(count);
   const { encoding } = canvas.state.font;
   const wideContent = wide ? wideText.decode(bytes) : '';
   const content = !wide

@@ -83,3 +83,17 @@ it('searches the text of all slides and outlines one match at a time', async () 
   const long = mount(deckOf([text('other', paragraph([run('x'.repeat(20_000))]))])).adapter;
   expect(long.searchText('x').length, 'one more than the viewer keeps').to.equal(10_001);
 });
+
+it('caps cumulative rendered picture bytes per slide and guards non-finite box fractions', () => {
+  const largeSvg = { mimeType: 'image/svg+xml' as const, bytes: new Uint8Array(2 * 1024 * 1024) };
+  const metafile = { format: 'emf' as const, bytes: new Uint8Array(64), size: 0, drawn: largeSvg };
+  const oversizedSlide = Array.from({ length: 21 }, (): PptShape => ({ box, picture: metafile }));
+  expect(() => mount(deckOf([], oversizedSlide))).to.throw('The pictures of a presentation slide are too large.');
+
+  const { container } = mount(deckOf([{
+    box: { x: Number.NaN, y: Number.POSITIVE_INFINITY, width: Number.NEGATIVE_INFINITY, height: Number.NaN },
+    text: { kind: 'other', size: 18, paragraphs: [paragraph([run('Safe')])] },
+  }]));
+  const shape = container.querySelector<HTMLElement>('[data-ppt-shape]')!;
+  expect([shape.style.left, shape.style.top, shape.style.width, shape.style.minHeight]).to.deep.equal(['0%', '0%', '0%', '0%']);
+});

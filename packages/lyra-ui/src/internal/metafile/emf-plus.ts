@@ -1,6 +1,6 @@
 import { BinaryFormatError, BinaryReader } from '../binary-reader.js';
-import { rasterPicture, type RasterPicture } from '../office-art.js';
-import { restoreAlpha } from './dib-decoder.js';
+import type { RasterPicture } from '../office-art.js';
+import { budgetedRasterPicture, restoreAlpha } from './dib-decoder.js';
 import type { MetafileCanvas } from './metafile-canvas.js';
 import { MAX_BITMAP_PIXELS, type MetafileBudget } from './metafile-budget.js';
 import { encodePng } from './png-encoder.js';
@@ -40,8 +40,8 @@ function readImage(object: BinaryReader, budget: MetafileBudget): RasterPicture 
   const [width, height, stride] = [object.i32(8), object.i32(12), object.i32(16)];
   const start = 28;
   if (object.u32(24) === 1) {
-    const picture = rasterPicture(object.slice(start, object.length - start));
-    if (picture) budget.bitmaps.spend();
+    const picture = budgetedRasterPicture(object.slice(start, object.length - start), budget);
+    if (picture) budget.output.spend(picture.bytes.length);
     return picture;
   }
   const format = PIXEL_FORMATS[object.u32(20)];
@@ -62,7 +62,7 @@ function readImage(object: BinaryReader, budget: MetafileBudget): RasterPicture 
       else rgba[to + 3] = format.alpha === 'straight' ? bytes[from + 3]! : 255;
     }
   }
-  return { mimeType: 'image/png', bytes: encodePng({ width, height, rgba }) };
+  return { mimeType: 'image/png', bytes: encodePng({ width, height, rgba }, budget) };
 }
 
 /**
@@ -87,11 +87,12 @@ export function drawEmfPlusImages(
   const draw = (slot: number, points: readonly [Point, Point, Point]): void => {
     const object = objects.get(slot);
     if (!object) return;
+    const cached = images.has(object);
     let picture = images.get(object);
-    if (picture === undefined) images.set(object, picture = readImage(object, canvas.budget));
+    if (!cached) images.set(object, picture = readImage(object, canvas.budget));
     if (!picture) return;
-    // Every repetition writes the whole picture again.
-    canvas.budget.output.spend(picture.bytes.length);
+    // The first draw was charged when encoding or reading the image; every repetition writes it again.
+    if (cached) canvas.budget.output.spend(picture.bytes.length);
     const [origin, right, bottom] = points.map((point) => mapPoint(world, point)) as [Point, Point, Point];
     canvas.drawing.image(picture, [origin, right, bottom]);
     corners.push(origin, right, bottom, [right[0] + bottom[0] - origin[0], right[1] + bottom[1] - origin[1]]);

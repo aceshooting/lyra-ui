@@ -291,3 +291,96 @@ it('stops a drawing that runs out of time', () => {
   writeLong(forged, 4, 0x10000);
   expect(decodeDib(new BinaryReader(forged), { header: 0, bits: null }, new MetafileBudget())).to.equal(null);
 });
+
+describe('bitmap and PNG hardening regressions', () => {
+  const pngWithDimensions = (width: number, height: number): Uint8Array => {
+    const bytes = TINY_PNG.slice();
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    view.setUint32(16, width, false);
+    view.setUint32(20, height, false);
+    return bytes;
+  };
+  const plus = (type: number, flags: number, data: Uint8Array): Uint8Array => concat(words(type, flags), longs(12 + data.length, data.length), data);
+  const comment = (...records: Uint8Array[]): Uint8Array => {
+    const data = concat(...records);
+    return emfRecord(70, concat(longs(data.length + 4, 0x2b464d45), data));
+  };
+  const floats = (...values: number[]): Uint8Array => new Uint8Array(new Float32Array(values).buffer);
+
+  it('caps excessive offscreen RLE runs instead of amplifying CPU', () => {
+    const palette = [[0, 0, 0, 0], [255, 0, 0, 0]] as const;
+    const hugeRuns = new Uint8Array(4_000);
+    for (let i = 0; i < hugeRuns.length; i += 2) {
+      hugeRuns[i] = 0xff;
+      hugeRuns[i + 1] = 0x01;
+    }
+    const dib = buildDib({ width: 1, height: 1, depth: 8, compression: 1, palette, bits: hugeRuns });
+    expect(failureOf(() => decodeDib(new BinaryReader(dib), { header: 0, bits: null }, new MetafileBudget())))
+      .to.equal('LyraResourceLimitError');
+  });
+
+  it('returns null instead of throwing for truncated BIT_FIELDS masks with explicit bits offset', () => {
+    const headerOnly = concat(longs(40, 1, 1), words(1, 32), longs(3, 0, 0, 0, 0, 0));
+    const buffer = concat(longs(0xff0000), headerOnly);
+    // Explicit bits at offset 0 while 40-byte BIT_FIELDS header sits at the end without 12 mask bytes.
+    expect(decodeDib(new BinaryReader(buffer), { header: 4, bits: 0, bitsLength: 4 }, new MetafileBudget())).to.equal(null);
+    const badBitmap = emfRecord(81, concat(
+      longs(0, 0, 10, 10, 0, 0, 0, 0, 1, 1, 84, 40, 80, 4, 0, 0xcc0020, 1, 1),
+      longs(0xff0000),
+      headerOnly,
+    ));
+    const svg = emf(emfRecord(43, longs(0, 0, 10, 10)), badBitmap);
+    expect(svg.querySelectorAll('path').length).to.equal(1);
+  });
+
+  it('charges actual decoded pixel dimensions for embedded PNG/JPEG bitmaps in DIB and EMF+', () => {
+    const tooWidePng = pngWithDimensions(5_000, 5_000);
+    const largePng = pngWithDimensions(4_000, 4_000);
+    const dibOver = buildDib({ width: 1, height: 1, depth: 0, compression: 5, bits: tooWidePng });
+    expect(decodeDib(new BinaryReader(dibOver), { header: 0, bits: null }, new MetafileBudget())).to.equal(null);
+
+    const dibLarge = buildDib({ width: 1, height: 1, depth: 0, compression: 5, bits: largePng });
+    const dibBudget = new MetafileBudget();
+    for (let i = 0; i < 4; i += 1) {
+      expect(decodeDib(new BinaryReader(dibLarge), { header: 0, bits: null }, dibBudget)).to.not.equal(null);
+    }
+    expect(failureOf(() => decodeDib(new BinaryReader(dibLarge), { header: 0, bits: null }, dibBudget)))
+      .to.equal('LyraResourceLimitError');
+
+    const draw = plus(0x401a, 0, concat(longs(0, 2), floats(0, 0, 1, 1, 0, 0, 10, 10)));
+    const compressedOver = concat(longs(0xdbc01002, 1, 0, 0, 0, 0, 1), tooWidePng);
+    expect(failureOf(() => emf(comment(plus(0x4008, 0x500, compressedOver), draw)))).to.equal('BinaryFormatError');
+
+    const compressedLarge = concat(longs(0xdbc01002, 1, 0, 0, 0, 0, 1), largePng);
+    const fiveDistinct = comment(...Array.from({ length: 5 }, (_, slot) => concat(
+      plus(0x4008, 0x500 | slot, compressedLarge),
+      plus(0x401a, slot, concat(longs(0, 2), floats(0, 0, 1, 1, 0, 0, 10, 10))),
+    )));
+    expect(failureOf(() => emf(fiveDistinct))).to.equal('LyraResourceLimitError');
+  });
+
+  it('encodes multi-window PNGs accurately and stops early when output or time budgets are exhausted', async () => {
+    const width = 160;
+    const height = 120;
+    const rgba = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const at = (y * width + x) * 4;
+        rgba[at] = (x * 3 + y) & 255;
+        rgba[at + 1] = (y * 5) & 255;
+        rgba[at + 2] = (x ^ y) & 255;
+        rgba[at + 3] = (x + y) % 17 === 0 ? 128 : 255;
+      }
+    }
+    const png = encodePng({ width, height, rgba }, new MetafileBudget());
+    const url = `data:image/png;base64,${btoa(Array.from(png, (byte) => String.fromCharCode(byte)).join(''))}`;
+    const decoded = (await pngRows(url)).join(' ').replaceAll(' ', '');
+    const expected = Array.from(rgba, (value) => value.toString(16).padStart(2, '0')).join('');
+    expect(decoded).to.equal(expected);
+
+    const tight = new MetafileBudget();
+    tight.output.spend(64 * 1024 * 1024 - 120);
+    expect(failureOf(() => encodePng({ width, height, rgba }, tight))).to.equal('LyraResourceLimitError');
+    expect(failureOf(() => encodePng({ width, height, rgba }, new MetafileBudget(-1)))).to.equal('LyraResourceLimitError');
+  });
+});

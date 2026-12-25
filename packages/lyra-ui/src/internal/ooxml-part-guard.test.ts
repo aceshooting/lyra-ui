@@ -68,4 +68,31 @@ describe('ooxml-part-guard UTF-16 and invalid UTF-8 refusal', () => {
       maxNodes: 20,
     }));
   });
+
+  it('node-counts non-.xml targets resolved via query, fragment, percent-encoding, and backslashes', async () => {
+    const payload = '<PageContents>' + '<Shape/>'.repeat(40) + '</PageContents>';
+    const targets = [
+      'page1.bin?v=1',
+      'page1.bin#part',
+      'page%31.bin',
+      '\\visio\\pages\\page1.bin',
+      '..\\pages\\page%31.bin?x=1#y',
+    ] as const;
+
+    for (const target of targets) {
+      const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + `<Relationship Id="rId1" Type="${slideType}" Target="${target}"/></Relationships>`;
+      const zip = new JSZip();
+      zip.file('visio/pages/pages.xml', '<Pages/>');
+      zip.file('visio/pages/_rels/pages.xml.rels', rels);
+      zip.file('visio/pages/page1.bin', payload);
+      const source = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+      await expectResourceLimit(() => assertOoxmlPartsWithinLimits(source, {
+        guardOptions,
+        partName: /\.(?:xml|rels)$/i,
+        isPartType: (type) => type === slideType,
+        maxNodes: 20,
+      }));
+    }
+  });
 });
