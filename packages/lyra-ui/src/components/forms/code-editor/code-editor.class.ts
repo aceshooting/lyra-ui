@@ -1387,9 +1387,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const label = hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
     const invalid =
       hasError ||
-      // Read the live properties: Lit reflects `readonly` to the attribute the platform's
-      // willValidate reads only after render() returns.
-      (!isBarredFromValidation(this) && this.touched && !this.internals.validity.valid);
+      // Read both live properties and ElementInternals.willValidate so platform barring agrees with data-invalid.
+      (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control">
       <label part="label form-control-label" for="textarea" ?hidden=${!hasLabel}
         >${this.label}<slot

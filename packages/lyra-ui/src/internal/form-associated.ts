@@ -12,6 +12,7 @@ import {
 import { setCustomState, syncValidityStates } from './custom-states.js';
 import { shadowFocusTarget } from './active-element.js';
 import { composedContains } from './composed-tree.js';
+import { safeNodeType } from './safe-dom-read.js';
 import { isPlainDataRecord } from './data-descriptors.js';
 import { omittedEmptyStringConverter } from './converters.js';
 import { attachInternalsSafely, createFallbackInternals } from './element-internals.js';
@@ -514,10 +515,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
         if (isLiveDisabled(this)) return;
         const related = (event as FocusEvent).relatedTarget;
         if (
-          related &&
-          typeof related === 'object' &&
-          'nodeType' in related &&
-          (related as Node).nodeType === 1 &&
+          safeNodeType(related) === 1 &&
           composedContains(this, related as Element)
         ) {
           return;

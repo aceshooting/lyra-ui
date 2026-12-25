@@ -683,7 +683,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this.defaultBindingPending = true;
     this._rawDefaultValue = next ?? EMPTY_VALUE;
     this._defaultValue = normalizeRubricValue(this._rawDefaultValue, this._keys);
-    if (!this._valueDirty) this.setLiveValue(this._defaultValue, false);
+    if (!this._valueDirty) {
+      this._boundValue = undefined;
+      this.setLiveValue(this._defaultValue, false);
+    }
     this.requestUpdate('defaultValue', old);
   }
 
@@ -948,6 +951,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   }
 
   formResetCallback(): void {
+    this._boundValue = undefined;
     this.setLiveValue(this._defaultValue, false);
     // Pristine again, so the `user-*` states stop matching even though a rubric with required keys
     // is immediately invalid once more. Ordered after the `value` write (which runs
@@ -966,6 +970,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         // Invalid persisted state restores the safe empty object.
       }
     }
+    this._boundValue = undefined;
     this.setLiveValue(restored, true);
   }
   formDisabledCallback(disabled: boolean): void {

@@ -285,10 +285,11 @@ it('snapshots hostile catalogs without invoking accessors or retaining live trap
 });
 
 it('follows an assigned-slot direction context and exposes the cached resolution', () => {
-  const host = document.createElement('span');
-  const slot = document.createElement('slot');
+  const wrapper = document.createElement('div');
+  const shadow = wrapper.attachShadow({ mode: 'open' });
+  const slot = shadow.appendChild(document.createElement('slot'));
   slot.setAttribute('dir', 'rtl');
-  Object.defineProperty(host, 'assignedSlot', { configurable: true, value: slot });
+  const host = wrapper.appendChild(document.createElement('span'));
   expect(resolveLyraDirection(host)).to.equal('rtl');
 
   const directed = document.createElement('div');

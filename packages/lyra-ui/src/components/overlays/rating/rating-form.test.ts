@@ -200,7 +200,8 @@ it("blocks submission while `required` and unrated, and clears the flag once rat
   expect(el.validity.valueMissing).to.be.true;
   expect(el.validationMessage.length).to.be.greaterThan(0);
   expect(form.checkValidity()).to.be.false;
-  expect(el.getAttribute("aria-required")).to.equal("true");
+  expect(el.hasAttribute("aria-required"), "slider role omits aria-required").to.be.false;
+  expect(el.getAttribute("aria-description")).to.equal(el.validationMessage);
 
   el.value = 3;
   expect(el.checkValidity()).to.be.true;
@@ -209,9 +210,10 @@ it("blocks submission while `required` and unrated, and clears the flag once rat
 
   const optional = await fixture<LyraRating>(html`<lr-rating></lr-rating>`);
   expect(
-    optional.getAttribute("aria-required"),
-    'stateful ARIA renders "false" too'
-  ).to.equal("false");
+    optional.hasAttribute("aria-required"),
+    "slider role never sets aria-required"
+  ).to.equal(false);
+  expect(optional.hasAttribute("aria-description")).to.equal(false);
 });
 
 // Custom states require both CustomStateSet and :state(). Query the host as a consumer would.

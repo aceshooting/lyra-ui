@@ -4,7 +4,7 @@ import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { formControlSupportingState } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState } from '../../../internal/form-control-template.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -894,7 +894,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // never calls this method -- it drives `ElementInternals` directly -- which is what
     // the `interacted` option passed to `FormControlController` covers.)
     return this.validityController.reportValidity(() => {
-      this.touched = true;
+      if (!this.barredFromValidation) this.touched = true;
       this.updateValidity();
     });
   }
@@ -1229,9 +1229,12 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     // authored `error-text` shows; a retained custom error returns when it is editable again.
     const barred = this.barredFromValidation;
     const renderedError = this.errorText || (barred ? '' : this.customError || (this.touched ? this.validationMessage : ''));
+    const requiredCue = this.required && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredCue, renderedError) ? 'file-input-required' : '';
     const { hasError, hasHint, describedBy } = formControlSupportingState({
       idPrefix: 'file-input', hint: this.hint, withHint: this.withHint, errorText: renderedError, helpTextSlot: false,
       presence: { has: name => (name === 'error' && this.withError) || this.slotPresence.has(name) },
+      extraDescribedBy: [requiredTextId],
     });
     const invalid = hasError || (!barred && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control"
@@ -1241,7 +1244,10 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
           ?hidden=${!hasLabel}
           @click=${this.onVisibleLabelClick}
         ><span>${this.label}<slot name="label"></slot></span></label
-        ><div
+        >${requiredTextId
+          ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
+          : nothing
+        }<div
           part="dropzone"
           class="dropzone"
           @dragenter=${this.onDragEnter}

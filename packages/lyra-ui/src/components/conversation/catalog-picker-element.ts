@@ -351,13 +351,15 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     this.publishValidityStates();
   };
 
-  checkValidity(): boolean { return this.validityController.checkValidity(); }
+  checkValidity(): boolean {
+    return this.validityController.checkValidity(() => this.updateValidity());
+  }
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
-    // A reportValidity() call is what a submit attempt runs, so it counts as interaction.
-    this.touched = true;
-    this.publishValidityStates();
-    return this.internals.reportValidity();
+    return this.validityController.reportValidity(() => {
+      // A barred control is not validated, so reporting it does not mark it interacted.
+      if (!this.barredFromValidation) this.touched = true;
+      this.updateValidity();
+    });
   }
 
   /**
@@ -379,6 +381,10 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
   formResetCallback(): void {
     this.touched = false;
     this.catalogEditing.resetValue();
+    // `resetValue()` short-circuits when the live value already equals the default, so republish
+    // custom states and presentation unconditionally to drop stale `:state(user-invalid)` / `aria-invalid`.
+    this.publishValidityStates();
+    this.requestUpdate();
   }
   formStateRestoreCallback(
     state: string | File | FormData | null,

@@ -1113,3 +1113,41 @@ it('floors segment min-block-size at 44px on coarse pointers while keeping segme
     restore();
   }
 });
+
+it('keeps segment widths, sibling positions and track height stable by 0px across selection toggles', async () => {
+  for (const layout of ['scroll', 'wrap', 'grid'] as const) {
+    const el = await fixture<LyraSegmented>(html`
+      <div style="inline-size: 280px">
+        <lr-segmented
+          layout=${layout}
+          .items=${[
+            { value: 'overview', label: 'Overview' },
+            { value: 'analytics', label: 'Analytics' },
+            { value: 'deployments', label: 'Deployments' },
+          ]}
+          value="overview"
+        ></lr-segmented>
+      </div>
+    `);
+    const seg = el.querySelector<LyraSegmented>('lr-segmented')!;
+    await seg.updateComplete;
+    const track = seg.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const buttons = segmentButtons(seg);
+    expect(buttons[0]!.querySelector('[part="segment-label"]')!.textContent).to.equal('Overview');
+    const beforeTrack = track.getBoundingClientRect();
+    const beforeButtons = buttons.map((button) => button.getBoundingClientRect());
+
+    seg.value = 'deployments';
+    await seg.updateComplete;
+    const afterTrack = track.getBoundingClientRect();
+    const afterButtons = buttons.map((button) => button.getBoundingClientRect());
+
+    expect(Math.abs(afterTrack.width - beforeTrack.width), `${layout} track width`).to.be.at.most(0.1);
+    expect(Math.abs(afterTrack.height - beforeTrack.height), `${layout} track height`).to.be.at.most(0.1);
+    for (let i = 0; i < buttons.length; i += 1) {
+      expect(Math.abs(afterButtons[i]!.left - beforeButtons[i]!.left), `${layout} left[${i}]`).to.be.at.most(0.1);
+      expect(Math.abs(afterButtons[i]!.width - beforeButtons[i]!.width), `${layout} width[${i}]`).to.be.at.most(0.1);
+      expect(Math.abs(afterButtons[i]!.height - beforeButtons[i]!.height), `${layout} height[${i}]`).to.be.at.most(0.1);
+    }
+  }
+});

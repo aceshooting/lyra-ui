@@ -1,5 +1,17 @@
-import { expect } from '@open-wc/testing';
-import { assignedSlotOf, domParentElement, flattenedParentElement, ownerView, visitAncestorChain } from './composed-tree.js';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import {
+  assignedSlotOf,
+  composedContains,
+  domParentElement,
+  flattenedParentElement,
+  ownerView,
+  visitAncestorChain,
+} from './composed-tree.js';
+import '../components/lr-input.js';
+import '../components/lr-checkbox-group.js';
+import '../components/lr-checkbox.js';
+import type { LyraInput } from '../components/forms/input/input.class.js';
+import type { LyraCheckboxGroup } from '../components/forms/checkbox-group/checkbox-group.class.js';
 
 describe('composed-tree walkers', () => {
   it('distinguishes the DOM parent chain from the flattened (slot-first) chain', () => {
@@ -65,5 +77,49 @@ describe('composed-tree walkers', () => {
       },
     } as unknown as Element;
     expect(ownerView(hostile) === undefined).to.equal(true);
+  });
+
+  it('walks past forms whose controls shadow parentElement, parentNode, assignedSlot, getAttribute, localName and nodeType', async () => {
+    const outer = await fixture<HTMLDivElement>(html`<div><form lang="en-GB">
+      <input name="parentElement" />
+      <input name="parentNode" />
+      <input name="assignedSlot" />
+      <input name="getAttribute" />
+      <input name="localName" />
+      <input name="nodeType" />
+      <input name="getRootNode" />
+      <input name="ownerDocument" />
+      <lr-input label="Name" required></lr-input>
+    </form></div>`);
+    const form = outer.querySelector<HTMLFormElement>('form')!;
+    const field = form.querySelector<LyraInput>('lr-input')!;
+    await field.updateComplete;
+
+    expect(domParentElement(form) === outer).to.equal(true);
+    expect(flattenedParentElement(form) === outer).to.equal(true);
+    expect(composedContains(document.body, field)).to.equal(true);
+    expect(composedContains(field, form)).to.equal(false);
+    expect(ownerView(form) === window).to.equal(true);
+    expect(field.effectiveLocale).to.equal('en-GB');
+
+    form.setAttribute('lang', 'en-US');
+    await waitUntil(() => field.effectiveLocale === 'en-US', 'live lang updates propagate past shadowed form');
+
+    // focusout whose relatedTarget is the shadowed <form> must neither hang nor throw.
+    field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: form }));
+    expect(field.matches(':state(user-invalid)')).to.equal(true);
+
+    // Checkbox group owner resolution also survives a nested shadowed <form>.
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group label="Topics">
+      <div>
+        <form>
+          <input name="parentElement" />
+          <input name="getAttribute" />
+          <lr-checkbox value="a" checked>A</lr-checkbox>
+        </form>
+      </div>
+    </lr-checkbox-group>`);
+    await group.updateComplete;
+    expect(group.value).to.deep.equal(['a']);
   });
 });

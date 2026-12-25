@@ -46,6 +46,8 @@ import {
   EXTERNAL_LABEL_HOST_SEMANTICS,
   type ExternalLabelHostSemanticOperation,
 } from '../../../internal/form-control-labels.js';
+import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
+import { hostDescriptionReferences } from '../../../internal/aria-reflection.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
@@ -64,6 +66,7 @@ const DEFAULT_MAX = 5;
 const MAX_STARS = 100;
 const DEFAULT_PRECISION = 1;
 const MANAGED_ARIA_LABEL_ATTRIBUTE = 'data-lr-rating-managed-label';
+const MANAGED_ARIA_DESCRIPTION_ATTRIBUTE = 'data-lr-rating-managed-description';
 /** A `<= 0` precision would divide-by-zero when `setValue` snaps `next / precision`; keep it
  *  comfortably positive and no coarser than the star count itself. */
 const MIN_PRECISION = 0.01;
@@ -270,7 +273,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   static override get observedAttributes(): string[] {
-    return [...new Set([...super.observedAttributes, 'role'])];
+    return [...new Set([...super.observedAttributes, 'role', 'aria-description', 'aria-describedby'])];
   }
 
   // Hand-written accessors (rather than plain reactive fields) so the host attribute, the
@@ -361,6 +364,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    *  so it has to track the flag itself. */
   private _hasInteracted = false;
   private authorAriaLabel: string | null = null;
+  private authorAriaDescription: string | null = null;
   private syncingHostSemantics = false;
   private externalLabelNameActive = false;
 
@@ -392,7 +396,10 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     oldValue: string | null,
     value: string | null
   ): void {
-    if (this.syncingHostSemantics && (name === 'aria-label' || name === 'role'))
+    if (
+      this.syncingHostSemantics &&
+      (name === 'aria-label' || name === 'aria-description' || name === 'role')
+    )
       return;
     super.attributeChangedCallback(name, oldValue, value);
     if (name === 'aria-label') {
@@ -408,6 +415,24 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
           this.syncingHostSemantics = false;
         }
       }
+    }
+    if (name === 'aria-description') {
+      const managed = this.getAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+      const rehydratedManagedDescription =
+        oldValue === null && managed !== null && managed === value;
+      this.authorAriaDescription = rehydratedManagedDescription ? null : value;
+      if (!rehydratedManagedDescription) {
+        this.syncingHostSemantics = true;
+        try {
+          this.removeAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+        } finally {
+          this.syncingHostSemantics = false;
+        }
+      }
+      if (value === null && this.hasUpdated) this.syncHostSemantics();
+    }
+    if (name === 'aria-describedby' && this.hasUpdated) {
+      this.syncHostSemantics();
     }
     if (name === 'role' && value !== 'slider') {
       this.syncingHostSemantics = true;
@@ -572,7 +597,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
       this.updateValidity();
-      this.markInteracted();
+      if (!this.barredFromValidation) this.markInteracted();
     });
   }
 
@@ -924,19 +949,39 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
    * author, including an explicitly empty string.
    */
   private captureHostNameProvenance(): void {
-    if (this.externalLabelNameActive || this.authorAriaLabel !== null) return;
-    const current = this.getAttribute('aria-label');
-    if (current === null) return;
-    const managed = this.getAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE);
-    if (managed === current) return;
-
-    this.authorAriaLabel = current;
-    if (managed === null) return;
-    this.syncingHostSemantics = true;
-    try {
-      this.removeAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE);
-    } finally {
-      this.syncingHostSemantics = false;
+    if (!this.externalLabelNameActive && this.authorAriaLabel === null) {
+      const current = this.getAttribute('aria-label');
+      if (current !== null) {
+        const managed = this.getAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE);
+        if (managed !== current) {
+          this.authorAriaLabel = current;
+          if (managed !== null) {
+            this.syncingHostSemantics = true;
+            try {
+              this.removeAttribute(MANAGED_ARIA_LABEL_ATTRIBUTE);
+            } finally {
+              this.syncingHostSemantics = false;
+            }
+          }
+        }
+      }
+    }
+    if (this.authorAriaDescription === null) {
+      const currentDesc = this.getAttribute('aria-description');
+      if (currentDesc !== null) {
+        const managedDesc = this.getAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+        if (managedDesc !== currentDesc) {
+          this.authorAriaDescription = currentDesc;
+          if (managedDesc !== null) {
+            this.syncingHostSemantics = true;
+            try {
+              this.removeAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+            } finally {
+              this.syncingHostSemantics = false;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -958,9 +1003,32 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
       write('aria-valuetext', getNumberFormat(this.effectiveLocale).format(safeValue));
       write('aria-disabled', this.effectiveDisabled ? 'true' : 'false');
       write('aria-readonly', this.readonly ? 'true' : 'false');
-      write('aria-required', this.required ? 'true' : 'false');
       write('aria-invalid', this._hasInteracted && !this.internals.validity.valid && !this.barredFromValidation ? 'true' : 'false');
       write('data-effective-size', this.effectiveSize);
+      if (this.authorAriaDescription === null) {
+        const requiredCue = this.required && this.localize('fieldRequired');
+        const describedText = requiredCue && typeof Node !== 'undefined'
+          ? hostDescriptionReferences(this)
+              .map((node) => node.textContent?.trim() ?? '')
+              .filter(Boolean)
+              .join(' ')
+          : '';
+        if (describesUnexposedRequired(requiredCue, describedText)) {
+          const sentence = requiredCue as string;
+          if (this.getAttribute('aria-description') !== sentence) {
+            this.setAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE, sentence);
+            this.setAttribute('aria-description', sentence);
+          } else {
+            write(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE, sentence);
+          }
+        } else if (this.hasAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE)) {
+          const managed = this.getAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+          this.removeAttribute(MANAGED_ARIA_DESCRIPTION_ATTRIBUTE);
+          if (this.getAttribute('aria-description') === managed) {
+            this.removeAttribute('aria-description');
+          }
+        }
+      }
       if (!this.externalLabelNameActive && this.authorAriaLabel === null) {
         const label =
           typeof this.label === 'string' && this.label.trim() === ''

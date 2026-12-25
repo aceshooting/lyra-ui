@@ -6,7 +6,7 @@ import { foldSearchText } from '../../../internal/search-haystack.js';
 import { authoredDefaultOptions } from '../../../internal/option-selection.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
@@ -141,6 +141,7 @@ import {
   renderSelectRows,
   renderSelectTrigger,
   renderSelectVirtualRows,
+  selectRequiredTextId,
 } from './select-render.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -2631,8 +2632,8 @@ export class LyraSelect<
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const isSingleOption = Boolean(this.onlyOption);
-    const requiredCue = this.required && isSingleOption && this.localize('fieldRequired');
-    const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? `${this.triggerId}-required` : '';
+    const requiredCue = this.required && isSingleOption && this.localize('selectValueMissing');
+    const requiredTextId = selectRequiredTextId(this.triggerId, requiredCue, this.errorText, () => this.localize('fieldRequired'));
     const describedBy = this.localDescriptionIds = [
       requiredTextId, this.multiple && hasValue ? this.valueTextId : '', supporting.describedBy,
     ].filter(Boolean).join(' ');

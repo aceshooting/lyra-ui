@@ -1,9 +1,10 @@
+import type { IntrinsicValidityMessage } from './anchored-validity.js';
 import type { FormControlController } from './form-control-controller.js';
 
 /** What one validator run reports: the flags to raise and the message to show, or `{}` when valid. */
 export interface FormValidatorOutcome {
   flags?: ValidityStateFlags;
-  message?: string;
+  message?: IntrinsicValidityMessage;
 }
 
 const VALIDITY_FLAG_KEYS: ReadonlySet<string> = new Set([
@@ -53,9 +54,11 @@ export function runFormValidators(
   host: unknown,
   fallbackMessage: string | (() => string),
 ): FormValidatorOutcome {
-  const generic = (): string => (typeof fallbackMessage === 'function' ? fallbackMessage() : fallbackMessage);
+  // Retain a function fallback lazily so locale or catalog changes re-evaluate it instead of
+  // freezing the pre-switch wording in the validity controller.
+  const generic: IntrinsicValidityMessage = fallbackMessage;
   const list = readValidators(validators);
-  if (!list) return { flags: { customError: true }, message: generic() };
+  if (!list) return { flags: { customError: true }, message: generic };
   for (const validator of list) {
     try {
       if (isObjectValidator(validator)) {
@@ -71,15 +74,15 @@ export function runFormValidators(
         if (!message && typeof validator.message === 'function') {
           message = String((validator.message as (element: unknown) => unknown)(host) ?? '');
         }
-        return { flags, message: message || generic() };
+        return { flags, message: message || generic };
       }
       const result: unknown = typeof validator === 'function'
         ? (validator as (current: unknown, element: unknown) => unknown)(value, host)
         : (validator as { validate(current: unknown, element: unknown): unknown } | undefined)?.validate(value, host);
       if (result === undefined || result === true) continue;
       // `setValidity()` rejects a raised flag with an empty message, so `''` fails with the generic one.
-      if (typeof result === 'string') return { flags: { customError: true }, message: result || generic() };
-      if (result === false) return { flags: { customError: true }, message: generic() };
+      if (typeof result === 'string') return { flags: { customError: true }, message: result || generic };
+      if (result === false) return { flags: { customError: true }, message: generic };
       if (result && typeof result === 'object') {
         const flags: ValidityStateFlags = {};
         for (const key of VALIDITY_FLAG_KEYS) {
@@ -87,10 +90,10 @@ export function runFormValidators(
             flags[key as keyof ValidityStateFlags] = true;
           }
         }
-        if (Object.values(flags).some(Boolean)) return { flags, message: generic() };
+        if (Object.values(flags).some(Boolean)) return { flags, message: generic };
       }
     } catch {
-      return { flags: { customError: true }, message: generic() };
+      return { flags: { customError: true }, message: generic };
     }
   }
   return {};

@@ -47,6 +47,14 @@
  * non-interactive control stays inert.
  */
 
+import {
+  formElementsOf,
+  isConnectedOf,
+  localNameOf,
+  namespaceOf,
+  requestFormSubmit,
+} from './safe-dom-read.js';
+
 /** Options for {@linkcode submitOnEnter}. */
 export interface SubmitOnEnterOptions {
   /**
@@ -93,9 +101,10 @@ type NativeButtonKind = 'button' | 'input';
  * owner document without a browsing context.
  */
 function nativeButtonKind(element: Element): NativeButtonKind | undefined {
-  if (element.namespaceURI !== HTML_NAMESPACE) return undefined;
-  if (element.localName === 'button') return 'button';
-  if (element.localName === 'input') return 'input';
+  if (namespaceOf(element) !== HTML_NAMESPACE) return undefined;
+  const name = localNameOf(element);
+  if (name === 'button') return 'button';
+  if (name === 'input') return 'input';
   return undefined;
 }
 
@@ -108,10 +117,10 @@ function customElementType(element: Element): string | undefined {
 function isHtmlForm(value: unknown): value is HTMLFormElement {
   if (value === null || typeof value !== 'object') return false;
   try {
-    const candidate = value as Element & { requestSubmit?: unknown };
-    return candidate.namespaceURI === HTML_NAMESPACE
-      && candidate.localName === 'form'
-      && typeof candidate.requestSubmit === 'function';
+    const candidate = value as HTMLFormElement;
+    if (namespaceOf(candidate) !== HTML_NAMESPACE || localNameOf(candidate) !== 'form') return false;
+    formElementsOf(candidate);
+    return true;
   } catch {
     return false;
   }
@@ -177,7 +186,7 @@ export function isNativeSubmitter(
 /** Whether `element` is a submit control — native or a `type="submit"` custom element. */
 function isSubmitControl(element: Element): boolean {
   if (isNativeSubmitter(element)) return true;
-  return element.localName.includes('-') && customElementType(element) === 'submit';
+  return localNameOf(element).includes('-') && customElementType(element) === 'submit';
 }
 
 /** Native single-line fields that participate in implicit submission, including adopted inputs. */
@@ -197,7 +206,7 @@ export function isImplicitSubmissionInput(target: EventTarget | null): target is
  */
 function blocksImplicitSubmission(element: Element): boolean {
   if (isImplicitSubmissionInput(element)) return true;
-  if (!element.localName.includes('-')) return false;
+  if (!localNameOf(element).includes('-')) return false;
   const type = customElementType(element);
   return type === undefined || !BUTTON_TYPES.has(type);
 }
@@ -220,19 +229,19 @@ export function isImplicitSubmission(event: KeyboardEvent): boolean {
  * custom, whether or not it is disabled. `null` when the form has none.
  */
 export function findDefaultButton(form: HTMLFormElement): HTMLElement | null {
-  for (const element of Array.from(form.elements)) {
+  for (const element of Array.from(formElementsOf(form))) {
     if (isSubmitControl(element)) return element as HTMLElement;
   }
   return null;
 }
 
 function resolveImplicitSubmitter(form: HTMLFormElement): HTMLElement | null | false {
-  if (!form.isConnected) return false;
+  if (!isConnectedOf(form)) return false;
   const defaultButton = findDefaultButton(form);
   if (defaultButton) {
     return isInert(defaultButton) ? false : defaultButton;
   }
-  return Array.from(form.elements).filter(blocksImplicitSubmission).length > 1 ? false : null;
+  return Array.from(formElementsOf(form)).filter(blocksImplicitSubmission).length > 1 ? false : null;
 }
 
 /**
@@ -255,9 +264,9 @@ export function submitFormImplicitly(
   }
 
   if (!submitter) {
-    form.requestSubmit();
+    requestFormSubmit(form);
   } else if (isNativeSubmitter(submitter)) {
-    form.requestSubmit(submitter);
+    requestFormSubmit(form, submitter);
   } else {
     // A form-associated custom element is never a legal `requestSubmit()` submitter (the platform
     // throws a TypeError for one); its own `click()` runs the submit path a real click would.
@@ -292,7 +301,7 @@ export function submitOnEnter(
   const control = host as HTMLElement & { readonly?: boolean; readOnly?: boolean };
   const decide = (): void => {
     pendingEnterEvents.delete(event);
-    if (!isImplicitSubmission(event) || !host.isConnected || !form.isConnected ||
+    if (!isImplicitSubmission(event) || !isConnectedOf(host) || !isConnectedOf(form) ||
         host.ownerDocument !== ownerDocument || resolveFormOwner(host) !== form ||
         isInert(host) || control.readonly === true || control.readOnly === true) return;
     submitFormImplicitly(form, options);

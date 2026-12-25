@@ -283,10 +283,17 @@ describe("native textarea surface", () => {
     await el.updateComplete;
     expect(el.checkValidity()).to.be.false;
     expect(el.validity.tooShort).to.be.true;
+    expect(el.validationMessage).to.equal("Minimum length: 5.");
 
     el.value = "ninechars";
     await el.updateComplete;
     expect(el.validity.tooLong).to.be.true;
+    expect(el.validationMessage).to.equal("Maximum length: 8.");
+
+    el.strings = { inputTooLong: "At most {max} characters." };
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal("At most 8 characters.");
+    el.strings = {};
 
     el.minlength = undefined;
     el.maxlength = undefined;

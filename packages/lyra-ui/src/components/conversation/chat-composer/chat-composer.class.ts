@@ -28,7 +28,7 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './chat-composer.styles.js';
 import { ChipsTrayController } from './chips-tray.js';
@@ -673,7 +673,15 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     // The native flags describe the host value only while the native text matches it.
     const textarea = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
     const length = lengthValidityFlags(this.value, this.minlength, this.maxlength, textarea);
-    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
+    this[SET_ANCHORED_VALIDITY](
+      length ?? {},
+      length
+        ? () =>
+            lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
+              this.localize(key, fallback, values)
+            )
+        : '',
+    );
   }
 
   override formResetCallback(): void {

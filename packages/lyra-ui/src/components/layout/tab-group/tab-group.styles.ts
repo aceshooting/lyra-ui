@@ -160,12 +160,27 @@ export const styles = css`
     padding: var(--lr-space-xs);
   }
   [part="overflow-item"] {
-    display: block;
+    display: grid;
+    align-items: center;
     box-sizing: border-box;
     inline-size: 100%;
     text-align: start;
     overflow-wrap: anywhere;
     padding: var(--lr-space-xs) var(--lr-space-s);
+  }
+  .overflow-item-label,
+  .overflow-item-reserve {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+  .overflow-item-reserve {
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    font-weight: var(--lr-font-weight-bold);
+  }
+  .overflow-item-reserve::after {
+    content: attr(data-label);
   }
   [part="overflow-item"]:where(:is([aria-checked="true"], [aria-current="page"])) { font-weight: var(--lr-font-weight-bold); }
   [part="overflow-item"]:where(:disabled) {
@@ -548,13 +563,22 @@ export const styles = css`
     border-block-end: none;
   }
   /* Deliberately single-line: clipping the visual label keeps a compact side rail, and the full
-     label stays the tab's accessible name. */
+     label stays the tab's accessible name. Reserve the active inline border edge on unselected
+     vertical tabs so selection toggles only paint its colour instead of shifting the box by 3px. */
   :host([placement="start"]) [part="tab"],
   :host([placement="end"]) [part="tab"] {
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+    border-block-end: none;
+    margin-block-end: 0;
+  }
+  :host([placement="start"]) [part="tab"] {
+    border-inline-end: var(--lr-border-width-thick) solid transparent;
+  }
+  :host([placement="end"]) [part="tab"] {
+    border-inline-start: var(--lr-border-width-thick) solid transparent;
   }
   :host([placement="start"]) [data-tab-label],
   :host([placement="end"]) [data-tab-label] {
@@ -587,18 +611,16 @@ export const styles = css`
     border-block-end-color: transparent;
   }
   :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-inline-end: var(--lr-border-width-thick) solid
-      var(
-        --indicator-color,
-        var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-      );
+    border-inline-end-color: var(
+      --indicator-color,
+      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
+    );
   }
   :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-inline-start: var(--lr-border-width-thick) solid
-      var(
-        --indicator-color,
-        var(--lr-tab-group-indicator-color, var(--lr-color-brand))
-      );
+    border-inline-start-color: var(
+      --indicator-color,
+      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
+    );
   }
   :host([placement="start"]) [part="active-tab-indicator"] {
     inset-block: 0;

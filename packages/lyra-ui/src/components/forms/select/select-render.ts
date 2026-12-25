@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { bdi } from '../../../internal/bidi.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
@@ -168,6 +169,20 @@ export function renderSelectBuiltInTag(props: SelectBuiltInTagProps): TemplateRe
       ${closeIcon()}
     </button>
   </span>`;
+}
+
+/** Resolves the hidden required-description ID for single-option `<lr-select>`, suppressing it
+ *  when `errorText` already carries either the select's own required message or the generic
+ *  `fieldRequired` wording forwarded by a composing catalog picker. */
+export function selectRequiredTextId(
+  triggerId: string,
+  requiredCue: string | false,
+  errorText: string,
+  fallbackRequired: () => string,
+): string {
+  if (!describesUnexposedRequired(requiredCue, errorText)) return '';
+  if (errorText && !describesUnexposedRequired(fallbackRequired(), errorText)) return '';
+  return `${triggerId}-required`;
 }
 
 /** Props for rendering the trigger button of `<lr-select>`. */

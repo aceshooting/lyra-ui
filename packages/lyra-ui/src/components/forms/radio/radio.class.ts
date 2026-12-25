@@ -2,9 +2,11 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { hostDescriptionReferences } from '../../../internal/aria-reflection.js';
+import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, observeLyraHostAttribute } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { tag } from '../../../internal/prefix.js';
@@ -449,10 +451,31 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     return this.renderRoot?.querySelector('[part~="base"]') ?? null;
   }
 
-  private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
+  private stopDescribedByObserve?: () => void;
+
+  private readonly description = new HostDescriptionController(
+    this,
+    () => this[VALIDITY_ANCHOR](),
+    () => {
+      const node = this.renderRoot?.querySelector<HTMLElement>('#radio-required');
+      return node ? [node] : [];
+    },
+  );
+
+  private externalDescriptionText(): string {
+    if (typeof Node === 'undefined') return '';
+    return hostDescriptionReferences(this)
+      .map((node) => node.textContent?.trim() ?? '')
+      .filter(Boolean)
+      .join(' ');
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.stopDescribedByObserve?.();
+    this.stopDescribedByObserve = observeLyraHostAttribute(this, 'aria-describedby', () => {
+      this.requestUpdate();
+    });
     this.addEventListener('slotchange', this.onAdornmentSlotChange);
     this.updateValidity();
     this.group();
@@ -476,6 +499,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
 
   override disconnectedCallback(): void {
+    this.stopDescribedByObserve?.();
+    this.stopDescribedByObserve = undefined;
     this.removeEventListener('slotchange', this.onAdornmentSlotChange);
     this.syncStandaloneRadios();
     super.disconnectedCallback();
@@ -886,17 +911,22 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       ? ['base', 'button', 'control', checked ? 'checked button--checked' : '', disabled ? 'disabled' : '']
       : ['base', disabled ? 'disabled' : '']
     ).filter(Boolean).join(' ');
+    const standaloneRequired = !this.currentGroup() && this.effectiveRequired;
+    const requiredCue = standaloneRequired && this.localize('radioRequired');
+    const showRequiredDescription = describesUnexposedRequired(
+      requiredCue,
+      requiredCue ? this.externalDescriptionText() : '',
+    );
     return html`
       <span part=${parts} data-run=${button ? this.buttonRunPosition : nothing} role="radio"
         tabindex=${state(disabled || !this._tabbable ? '-1' : '0')}
         aria-checked=${state(checked ? 'true' : 'false')}
         aria-disabled=${state(disabled ? 'true' : 'false')}
-        aria-required=${state(this.effectiveRequired ? 'true' : 'false')}
         aria-invalid=${state(this.invalid ? 'true' : 'false')}
         aria-label=${hostAriaLabel(this) ?? nothing}
         @click=${this.onClick} @keydown=${this.onKeyDown} @focus=${this.onFocus} @blur=${this.onBlur}>
         ${button ? this.renderButtonContent() : this.renderIndicatorContent(checked)}
-      </span>
+      </span>${showRequiredDescription ? html`<span id="radio-required" hidden>${requiredCue}</span>` : nothing}
     `;
   }
 

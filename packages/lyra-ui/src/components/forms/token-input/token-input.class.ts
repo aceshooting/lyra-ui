@@ -880,7 +880,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.syncValidity();
   };
   checkValidity(): boolean {
-    return this.validityController.checkValidity();
+    return this.validityController.checkValidity(() => this.syncValidity());
   }
   /** Reporting is what a submit attempt does, and a failed submit is precisely when native
    *  `:user-invalid` starts matching — so it counts as interaction, exactly as it does in the

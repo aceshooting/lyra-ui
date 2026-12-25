@@ -167,6 +167,26 @@ describe('rubric same-object rebinds', () => {
     field.value = { tags: ['a'] };
     expect(field.value).to.deep.equal({ tags: ['a'] });
   });
+
+  it('accepts re-binding the same value reference after form.reset() and formStateRestoreCallback()', async () => {
+    const saved = { tags: ['a'] };
+    const form = await fixture<HTMLFormElement>(
+      html`<form><lr-rubric-form .keys=${keys} .value=${saved}></lr-rubric-form></form>`,
+    );
+    const field = form.querySelector<LyraRubricForm>('lr-rubric-form')!;
+    await field.updateComplete;
+    expect(field.value).to.deep.equal({ tags: ['a'] });
+
+    form.reset();
+    expect(field.value).to.deep.equal({});
+    field.value = saved;
+    expect(field.value, 'same reference reapplies after form.reset()').to.deep.equal({ tags: ['a'] });
+
+    field.formStateRestoreCallback(JSON.stringify({ tags: ['b'] }), 'restore');
+    expect(field.value).to.deep.equal({ tags: ['b'] });
+    field.value = saved;
+    expect(field.value, 'same reference reapplies after formStateRestoreCallback()').to.deep.equal({ tags: ['a'] });
+  });
 });
 
 describe('rubric submit pointer paint', () => {

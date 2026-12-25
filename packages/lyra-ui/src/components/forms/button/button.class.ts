@@ -42,6 +42,7 @@ import {
   type LyraFormValidator,
 } from '../form-validator.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { appendOf, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
 import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -959,10 +960,12 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   private syncImplicitSubmission(form: HTMLFormElement | null = this.getForm()): void {
     const next = this.type === 'submit' && this.isConnected ? form : null;
     if (next === this.implicitForm) return;
-    this.implicitForm?.removeEventListener('keydown', this.onFormKeyDown);
+    if (this.implicitForm) {
+      EventTarget.prototype.removeEventListener.call(this.implicitForm, 'keydown', this.onFormKeyDown as EventListener);
+    }
     this.implicitForm = next;
     if (next) {
-      next.addEventListener('keydown', this.onFormKeyDown);
+      EventTarget.prototype.addEventListener.call(next, 'keydown', this.onFormKeyDown as EventListener);
       if (!buttonExtras) {
         this.buttonExtrasRequested = true;
         void loadButtonExtras();
@@ -1011,9 +1014,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       const form = this.getForm();
       if (!form) return;
       if (this.hasSubmitterOverrides) this.submitAsNamedSubmitter(form);
-      else form.requestSubmit();
+      else requestFormSubmit(form);
     } else if (this.type === 'reset') {
-      this.getForm()?.reset();
+      const form = this.getForm();
+      if (form) resetForm(form);
     }
   }
 
@@ -1122,9 +1126,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
     if (this.parentElement && this.closest('form') === form)
       this.insertAdjacentElement('afterend', submitter);
-    else form.append(submitter);
+    else appendOf(form, submitter);
     try {
-      form.requestSubmit(submitter);
+      requestFormSubmit(form, submitter);
     } finally {
       submitter.remove();
     }

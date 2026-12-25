@@ -227,7 +227,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name', 'labelDisplay',
     'labelPlacement', 'positioningStrategy', 'autocomplete', 'inputMode', 'enterKeyHint', 'spellcheck',
     'autocapitalize', 'autocorrect', 'customError', 'searchable', 'optionsMounted',
-    'projectedAnchor', 'form', 'controlDefinition', 'changeVeto', 'comboboxState', 'connected', 'adopted',
+    'projectedAnchor', 'compactValidation', 'form', 'controlDefinition', 'changeVeto', 'comboboxState', 'connected', 'adopted',
   ]);
   private readonly resolvedRows = new WeakMap<readonly SelectionCatalogEntry[], Map<string, readonly SelectionCatalogRow[]>>();
   private readonly resolvedSingleRows = new WeakMap<readonly SelectionCatalogEntry[], Map<string, readonly [SelectionCatalogRow]>>();
@@ -286,7 +286,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       }
     }
   };
-  private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
+  protected readonly slots = new SlotPresenceController(this, { observeLightDom: true });
   private labelLease?: ResolvedAriaRelationshipLease;
   private descriptionLease?: ResolvedAriaRelationshipLease;
   private validationChild?: PickerControl;

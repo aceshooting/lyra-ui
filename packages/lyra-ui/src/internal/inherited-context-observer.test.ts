@@ -189,27 +189,30 @@ it('contains owner pagehide listener installation and removal failures', () => {
 });
 
 it('contains hostile locale and direction resolution during observer delivery', async () => {
-  const wrapper = document.body.appendChild(document.createElement('div'));
-  const host = foreignHost(document);
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  const foreignDocument = frame.contentDocument!;
+  const wrapper = foreignDocument.body.appendChild(foreignDocument.createElement('div'));
+  const host = foreignHost(foreignDocument);
   wrapper.append(host);
   let updates = 0;
   host.requestUpdate = () => updates++;
   const stop = observeInheritedContext(host);
   recordInheritedLocaleRead(host, 'en');
   recordInheritedDirectionRead(host, 'ltr');
-  const originalGetAttribute = host.getAttribute;
   try {
     wrapper.setAttribute('lang', 'fr');
-    host.getAttribute = () => {
-      throw new Error('attribute unavailable');
-    };
+    Object.defineProperty(foreignDocument, 'documentElement', {
+      configurable: true,
+      get() {
+        throw new Error('document unavailable');
+      },
+    });
     await Promise.resolve();
     await Promise.resolve();
     expect(updates).to.equal(0);
   } finally {
-    host.getAttribute = originalGetAttribute;
     stop();
-    wrapper.remove();
+    frame.remove();
   }
 });
 

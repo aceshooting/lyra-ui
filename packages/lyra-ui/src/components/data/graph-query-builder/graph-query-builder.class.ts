@@ -536,9 +536,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     fieldErrors: () => this._errors,
     validityController: () => this.validityController,
     reveal: () => {
-      this.hasInteracted = true;
+      if (!this.barredFromValidation) this.hasInteracted = true;
       this.syncFormState();
-      if (Object.keys(this._errors).length) this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
+      if (!this.barredFromValidation && Object.keys(this._errors).length) {
+        this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
+      }
     },
     emit: snapshot => this.emit('lr-validity-change', snapshot),
     barred: () => this.barredFromValidation,

@@ -3,6 +3,7 @@ import { canonicalizeLocaleTag } from './locale-tag.js';
 import { warnLocaleFallback } from './dev-warning.js';
 import { DEV_DIAGNOSTICS } from './dev-mode-attribute-warning.js';
 import { domParentElement, flattenedParentElement, ownerView } from './composed-tree.js';
+import { attributeOf, isConnectedOf, ownerDocumentOf } from './safe-dom-read.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
@@ -613,7 +614,7 @@ function localeUsesCatalog(locale: string, lookupKey: string): boolean {
 
 /** Remembers that a connected Lyra host's owner was once backed by a browsing context. */
 export function recordLyraOwnerDocumentConnection(host: Element): void {
-  const doc = host.ownerDocument;
+  const doc = ownerDocumentOf(host);
   if (!doc || ownerDocumentsWithBrowsingContext.has(doc)) return;
   if (ownerView(host)) ownerDocumentsWithBrowsingContext.add(doc);
 }
@@ -633,10 +634,12 @@ function liveHostLocaleSubscriptions(): HostLocaleTarget[] {
     // they can retain `isConnected === true` while the document has lost its window. Prune that
     // owner explicitly, as well as ordinary disconnected/dead hosts, before taking the delivery
     // snapshot.
+    const doc = host ? ownerDocumentOf(host) : null;
     if (
       !host ||
-      !host.isConnected ||
-      (ownerDocumentsWithBrowsingContext.has(host.ownerDocument) &&
+      !isConnectedOf(host) ||
+      (doc !== null &&
+        ownerDocumentsWithBrowsingContext.has(doc) &&
         ownerView(host) === null)
     ) {
       forgetHostLocaleSubscription(subscription);
@@ -964,23 +967,23 @@ export function subscribeLyraLocaleForHost(host: HostLocaleTarget): () => void {
  * `locale=""` gets no such meaning: it is this library's own attribute, HTML's empty-string
  * semantics do not extend to it, and an empty one simply declares nothing.
  */
-function inheritedLocale(host: Element, localeAttribute = host.getAttribute('locale')): string {
-  const lang = host.getAttribute('lang');
+function inheritedLocale(host: Element, localeAttribute = attributeOf(host, 'locale')): string {
+  const lang = attributeOf(host, 'lang');
   const explicit = localeAttribute?.trim() || lang?.trim();
   if (explicit) return canonicalizeLyraLocale(explicit);
   if (lang !== null && lang.trim() === '') return registry.activeLocale || 'en';
-  const documentElement = host.ownerDocument?.documentElement;
+  const documentElement = ownerDocumentOf(host)?.documentElement;
   let parent = domParentElement(host);
   while (parent) {
     const isDocumentElement = parent === documentElement;
-    const parentLang = isDocumentElement ? null : parent.getAttribute('lang');
-    const locale = parent.getAttribute('locale')?.trim() || parentLang?.trim();
+    const parentLang = isDocumentElement ? null : attributeOf(parent, 'lang');
+    const locale = attributeOf(parent, 'locale')?.trim() || parentLang?.trim();
     if (locale) return canonicalizeLyraLocale(locale);
     if (parentLang !== null && parentLang.trim() === '') return registry.activeLocale || 'en';
     parent = domParentElement(parent);
   }
   if (registry.activeLocale) return registry.activeLocale;
-  const documentLocale = documentElement?.getAttribute('lang')?.trim();
+  const documentLocale = documentElement ? attributeOf(documentElement, 'lang')?.trim() : undefined;
   return documentLocale ? canonicalizeLyraLocale(documentLocale) : 'en';
 }
 
@@ -1030,7 +1033,7 @@ export function invalidateLyraLocaleCache(
 
 /** Resolve the locale inherited by a component host. */
 export function resolveLyraLocale(host: Element): string {
-  return cachedLocale(host, host.getAttribute('locale')?.trim() || '');
+  return cachedLocale(host, attributeOf(host, 'locale')?.trim() || '');
 }
 
 function cachedLocale(host: Element, localeAttribute: string): string {
@@ -1065,10 +1068,10 @@ export function resolveLyraLocaleWithHostOverride(
 }
 
 function inheritedDirection(host: Element): 'ltr' | 'rtl' {
-  const explicit = host.getAttribute('dir')?.toLowerCase();
+  const explicit = attributeOf(host, 'dir')?.toLowerCase();
   if (explicit === 'rtl' || explicit === 'ltr') return explicit;
   const view = ownerView(host);
-  if (view && host.isConnected) {
+  if (view && isConnectedOf(host)) {
     try {
       const getComputedStyle = view.getComputedStyle;
       if (typeof getComputedStyle === 'function') {
@@ -1081,7 +1084,7 @@ function inheritedDirection(host: Element): 'ltr' | 'rtl' {
   }
   let parent = flattenedParentElement(host);
   while (parent) {
-    const inherited = parent.getAttribute('dir')?.toLowerCase();
+    const inherited = attributeOf(parent, 'dir')?.toLowerCase();
     if (inherited === 'rtl' || inherited === 'ltr') return inherited;
     parent = flattenedParentElement(parent);
   }

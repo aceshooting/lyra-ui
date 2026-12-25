@@ -602,7 +602,7 @@ export class TabGroupOverflowController {
           aria-keyshortcuts=${this.deps.isNavigable(tab) && tab.closable ? 'Delete' : nothing}
           aria-disabled=${String(!this.deps.isNavigable(tab))} ?disabled=${!this.deps.isNavigable(tab)}
           @click=${(event: MouseEvent) => this.deps.onControlClick(event, tab, true)}
-        >${tab.label}</${control}>`;
+        ><span class="overflow-item-label">${tab.label}</span><span class="overflow-item-reserve" aria-hidden="true" data-label=${tab.label}></span></${control}>`;
         },
       )}</div>`;
   }

@@ -18,6 +18,16 @@ import {
 } from './lyra-element.js';
 import { isShadowRootNode, isSvgElement } from './dom-guards.js';
 import {
+  attributeOf,
+  getRootNodeOf,
+  hasAttributeOf,
+  ownerDocumentOf,
+  parentElementOf,
+  parentNodeOf,
+  safeNodeType,
+  shadowRootHostOf,
+} from './safe-dom-read.js';
+import {
   captureFormInternals,
   isCurrentlyAssociatedLabel,
   isHtmlElement,
@@ -148,7 +158,7 @@ const INTERACTIVE_WIDGET_ROLES = /* @__PURE__ */ new Set([
 ]);
 
 function hasInteractiveWidgetRole(element: Element): boolean {
-  const raw = element.getAttribute('role');
+  const raw = attributeOf(element, 'role');
   if (!raw) return false;
   for (const token of asciiWhitespaceTokens(raw)) {
     if (INTERACTIVE_WIDGET_ROLES.has(token.toLowerCase())) return true;
@@ -158,11 +168,11 @@ function hasInteractiveWidgetRole(element: Element): boolean {
 
 /** Whether `target` is an interactive descendant inside a `<label>` that owns its own click. */
 function isInteractiveLabelDescendant(target: EventTarget): boolean {
-  if (!target || typeof target !== 'object' || (target as Partial<Node>).nodeType !== 1) return false;
+  if (safeNodeType(target) !== 1) return false;
   const element = target as Element;
   if (!isHtmlElement(element) && !isSvgElement(element)) return false;
   if (isNativeAction(element as HTMLElement | SVGElement)) return true;
-  if (element.hasAttribute('tabindex') && (element as HTMLElement | SVGElement).tabIndex >= 0) return true;
+  if (hasAttributeOf(element, 'tabindex') && (element as HTMLElement | SVGElement).tabIndex >= 0) return true;
   return hasInteractiveWidgetRole(element);
 }
 
@@ -171,11 +181,12 @@ function isComposedDescendant(host: Node, candidate: Node | null): boolean {
   let current: Node | null = candidate;
   while (current) {
     if (current === host) return true;
-    if (current.parentNode) {
-      current = current.parentNode;
+    const parent = parentNodeOf(current);
+    if (parent) {
+      current = parent;
       continue;
     }
-    current = isShadowRootNode(current) ? current.host : null;
+    current = shadowRootHostOf(current);
   }
   return false;
 }
@@ -303,18 +314,18 @@ export class ExternalLabelController implements ReactiveController {
     }
     for (
       let current: Element | null = anchor;
-      current && current.getRootNode() === root;
-      current = current.parentElement
+      current && getRootNodeOf(current) === root;
+      current = parentElementOf(current)
     ) {
       if (requireFocusable) {
         if (hasFocusExcludingAttributes(current)) return null;
       } else if (
         hasFocusExcludingAttributes(current, true) ||
-        isAriaTrue(current.getAttribute('aria-hidden'))
+        isAriaTrue(attributeOf(current, 'aria-hidden'))
       ) {
         return null;
       }
-      const style = current.ownerDocument.defaultView?.getComputedStyle(current);
+      const style = ownerDocumentOf(current)?.defaultView?.getComputedStyle(current);
       if (styleExcludesFocusSubtree(style)) return null;
     }
     if (anchor.hasAttribute('tabindex') && anchor.tabIndex < 0) return null;
@@ -373,15 +384,12 @@ export class ExternalLabelController implements ReactiveController {
     let owned: HTMLElement | null = null;
     let current: Node | null = node;
     while (current && current !== this.host) {
+      const parent = parentNodeOf(current);
       if (isHtmlElement(current)) {
-        const parentRoot = current.getRootNode();
-        if (parentRoot === root || current.parentNode === this.host) owned = current;
+        const parentRoot = getRootNodeOf(current);
+        if (parentRoot === root || parent === this.host) owned = current;
       }
-      if (current.parentNode) {
-        current = current.parentNode;
-      } else {
-        current = isShadowRootNode(current) ? current.host : null;
-      }
+      current = parent ?? shadowRootHostOf(current);
     }
     return owned;
   }

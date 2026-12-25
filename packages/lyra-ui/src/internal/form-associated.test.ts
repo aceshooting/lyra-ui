@@ -4,11 +4,23 @@ import { readStringArrayFormDataState } from './form-associated.js';
 import { tag } from './prefix.js';
 import '../components/lr-textarea.js';
 import '../components/lr-checkbox.js';
+import '../components/lr-checkbox-group.js';
 import '../components/lr-select.js';
 import '../components/lr-rating.js';
+import '../components/lr-file-input.js';
+import '../components/lr-model-select.js';
+import '../components/lr-voice-picker.js';
+import '../components/lr-tool-param-form.js';
+import '../components/lr-graph-query-builder.js';
 import type { LyraCheckbox } from '../components/lr-checkbox.js';
+import type { LyraCheckboxGroup } from '../components/lr-checkbox-group.js';
 import type { LyraSelect } from '../components/lr-select.js';
 import type { LyraRating } from '../components/lr-rating.js';
+import type { LyraFileInput } from '../components/lr-file-input.js';
+import type { LyraModelSelect } from '../components/lr-model-select.js';
+import type { LyraVoicePicker } from '../components/lr-voice-picker.js';
+import type { LyraToolParamForm } from '../components/lr-tool-param-form.js';
+import type { LyraGraphQueryBuilder } from '../components/lr-graph-query-builder.js';
 import { Ctl, ReadonlyCtl, NativeCtl, DateCtl, TagsCtl, ObjectCtl, MinimalAdapterCtl } from '../../test/form-associated-fixtures.js';
 
 customElements.define(tag('demo-ctl'), Ctl);
@@ -579,4 +591,94 @@ it('drops the attribute for a null default and keeps a required message under a 
   ctl.value = null;
   await ctl.updateComplete;
   expect(host.validationMessage.trim()).not.to.equal('');
+});
+
+describe('barred reportValidity() and direct-controller form lifecycle', () => {
+  it('does not mark disabled or readonly controls interacted when reportValidity() runs while barred', async () => {
+    const schema = {
+      type: 'object',
+      required: ['query'],
+      properties: { query: { type: 'string', title: 'Query' } },
+    };
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <lr-checkbox-group label="Topics" required disabled><lr-checkbox value="a">A</lr-checkbox></lr-checkbox-group>
+      <lr-file-input label="Upload" required disabled></lr-file-input>
+      <lr-rating label="Score" required disabled></lr-rating>
+      <lr-rating id="readonly-rating" label="Score" required readonly></lr-rating>
+      <lr-model-select label="Model" required disabled .models=${[{ id: 'm1', label: 'M1' }]}></lr-model-select>
+      <lr-voice-picker label="Voice" required readonly .voices=${[{ id: 'v1', label: 'V1' }]}></lr-voice-picker>
+      <lr-tool-param-form disabled .schema=${schema}></lr-tool-param-form>
+      <lr-graph-query-builder label="Query" disabled></lr-graph-query-builder>
+    </div>`);
+
+    const group = wrap.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+    const fileInput = wrap.querySelector<LyraFileInput>('lr-file-input')!;
+    const ratingDisabled = wrap.querySelector<LyraRating>('lr-rating:not(#readonly-rating)')!;
+    const ratingReadonly = wrap.querySelector<LyraRating>('#readonly-rating')!;
+    const modelSelect = wrap.querySelector<LyraModelSelect>('lr-model-select')!;
+    const voicePicker = wrap.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+    const paramForm = wrap.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+    const queryBuilder = wrap.querySelector<LyraGraphQueryBuilder>('lr-graph-query-builder')!;
+
+    for (const el of [group, fileInput, ratingDisabled, ratingReadonly, modelSelect, voicePicker, paramForm, queryBuilder]) {
+      await el.updateComplete;
+      expect(el.reportValidity(), `${el.localName} barred reportValidity`).to.equal(true);
+    }
+
+    group.disabled = false;
+    fileInput.disabled = false;
+    ratingDisabled.disabled = false;
+    ratingReadonly.readonly = false;
+    modelSelect.disabled = false;
+    voicePicker.readonly = false;
+    paramForm.disabled = false;
+    queryBuilder.disabled = false;
+
+    for (const el of [group, fileInput, ratingDisabled, ratingReadonly, modelSelect, voicePicker, paramForm, queryBuilder]) {
+      await el.updateComplete;
+      expect(el.matches(':state(user-invalid)'), `${el.localName} stays pristine after re-enable`).to.equal(false);
+      expect(el.hasAttribute('data-invalid'), `${el.localName} omits data-invalid after re-enable`).to.equal(false);
+    }
+    expect(fileInput.shadowRoot!.querySelector('[part="error"]')?.hasAttribute('hidden')).to.equal(true);
+    expect(paramForm.shadowRoot!.querySelectorAll('[part="error"]:not([hidden])').length).to.equal(0);
+    expect(queryBuilder.shadowRoot!.querySelectorAll('[part="error"]:not([hidden])').length).to.equal(0);
+  });
+
+  it('recomputes checkbox-group and model-select validity synchronously on checkValidity()', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`
+      <lr-checkbox-group label="Topics" required><lr-checkbox value="a" checked>A</lr-checkbox></lr-checkbox-group>
+    `);
+    expect(group.checkValidity()).to.equal(true);
+    group.querySelector('lr-checkbox')!.remove();
+    expect(group.checkValidity(), 'same-task child removal invalidates group').to.equal(false);
+
+    const model = await fixture<LyraModelSelect>(html`
+      <lr-model-select label="Model" required .models=${[{ id: 'm1', label: 'M1' }]}></lr-model-select>
+    `);
+    expect(model.checkValidity()).to.equal(false);
+    model.strings = { modelSelectRequired: 'Pick a model.' };
+    expect(model.checkValidity()).to.equal(false);
+    expect(model.validationMessage).to.equal('Pick a model.');
+    model.readonly = true;
+    expect(model.checkValidity()).to.equal(true);
+  });
+
+  it('clears :state(user-invalid) synchronously on form.reset() for empty required model-select and voice-picker', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-model-select name="model" label="Model" required .models=${[{ id: 'm1', label: 'M1' }]}></lr-model-select>
+      <lr-voice-picker name="voice" label="Voice" required .voices=${[{ id: 'v1', label: 'V1' }]}></lr-voice-picker>
+    </form>`);
+    const model = form.querySelector<LyraModelSelect>('lr-model-select')!;
+    const voice = form.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+    await Promise.all([model.updateComplete, voice.updateComplete]);
+
+    expect(model.reportValidity()).to.equal(false);
+    expect(voice.reportValidity()).to.equal(false);
+    expect(model.matches(':state(user-invalid)')).to.equal(true);
+    expect(voice.matches(':state(user-invalid)')).to.equal(true);
+
+    form.reset();
+    expect(model.matches(':state(user-invalid)'), 'model-select clears user-invalid synchronously').to.equal(false);
+    expect(voice.matches(':state(user-invalid)'), 'voice-picker clears user-invalid synchronously').to.equal(false);
+  });
 });

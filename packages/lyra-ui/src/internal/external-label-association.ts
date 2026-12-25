@@ -1,5 +1,17 @@
-/** Structural copy of `form-control-labels.ts`'s subscription contract: importing nothing keeps
- * this module a self-contained lazy chunk instead of splitting its loader's module apart. */
+import {
+  attributeOf,
+  closestOf,
+  firstChildOf,
+  hasAttributeOf,
+  localNameOf,
+  nextSiblingOf,
+  parentElementOf,
+  parentNodeOf,
+  safeNodeType,
+} from './safe-dom-read.js';
+
+/** Structural copy of `form-control-labels.ts`'s subscription contract: keeping this module free
+ * of controller imports keeps it a self-contained lazy chunk. */
 interface AssociationRootSubscription {
   update(labels: readonly HTMLLabelElement[]): void;
   disconnect(): void;
@@ -18,12 +30,12 @@ const MAX_ASSOCIATION_REFRESHES_PER_TASK = 256;
 const LABEL_CONTENT_ATTRIBUTES: string[] = ['hidden', 'inert', 'aria-hidden', 'aria-label', 'alt'];
 
 function isLabelElement(node: EventTarget | null): node is HTMLLabelElement {
-  return node !== null && (node as Node).nodeType === 1 && (node as Element).localName === 'label';
+  return safeNodeType(node) === 1 && localNameOf(node as Element) === 'label';
 }
 
 function containingLabel(node: Node): HTMLLabelElement | null {
-  const element = node.nodeType === 1 ? node as Element : node.parentElement;
-  const label = element?.closest('label') ?? null;
+  const element = safeNodeType(node) === 1 ? (node as Element) : parentElementOf(node);
+  const label = element ? closestOf(element, 'label') : null;
   return isLabelElement(label) ? label : null;
 }
 
@@ -292,26 +304,27 @@ interface AssociationCandidates {
 }
 
 function isLabelableElement(element: Element): boolean {
-  if (element.localName === 'input') return (element as HTMLInputElement).type !== 'hidden';
+  const name = localNameOf(element);
+  if (name === 'input') return (element as HTMLInputElement).type !== 'hidden';
   if (
-    element.localName === 'button' ||
-    element.localName === 'meter' ||
-    element.localName === 'output' ||
-    element.localName === 'progress' ||
-    element.localName === 'select' ||
-    element.localName === 'textarea'
+    name === 'button' ||
+    name === 'meter' ||
+    name === 'output' ||
+    name === 'progress' ||
+    name === 'select' ||
+    name === 'textarea'
   ) {
     return true;
   }
   return (
-    element.localName.includes('-') && (element.constructor as { formAssociated?: boolean }).formAssociated === true
+    name.includes('-') && (element.constructor as { formAssociated?: boolean }).formAssociated === true
   );
 }
 
 function collectAssociationElement(element: Element, result: AssociationCandidates): boolean {
-  const id = element.getAttribute('id');
+  const id = attributeOf(element, 'id');
   if (id) result.ids.add(id);
-  if (isLabelElement(element) && element.hasAttribute('for')) {
+  if (isLabelElement(element) && hasAttributeOf(element, 'for')) {
     if (element.htmlFor) result.ids.add(element.htmlFor);
   }
   return isLabelableElement(element);
@@ -319,11 +332,13 @@ function collectAssociationElement(element: Element, result: AssociationCandidat
 
 /** Returns the next node in a subtree without allocating a walker or a descendant array. */
 function nextAssociationNode(root: Node, current: Node): Node | null {
-  if (current.firstChild) return current.firstChild;
+  const firstChild = firstChildOf(current);
+  if (firstChild) return firstChild;
   let cursor: Node | null = current;
   while (cursor && cursor !== root) {
-    if (cursor.nextSibling) return cursor.nextSibling;
-    cursor = cursor.parentNode;
+    const sibling = nextSiblingOf(cursor);
+    if (sibling) return sibling;
+    cursor = parentNodeOf(cursor);
   }
   return null;
 }
@@ -337,7 +352,7 @@ function collectAssociationCandidates(node: Node, result: AssociationCandidates)
       break;
     }
     result.work++;
-    if (current.nodeType === 1) {
+    if (safeNodeType(current) === 1) {
       containsLabelable = collectAssociationElement(current as Element, result) || containsLabelable;
     }
     current = nextAssociationNode(node, current);
@@ -347,7 +362,7 @@ function collectAssociationCandidates(node: Node, result: AssociationCandidates)
 
 function containingImplicitLabel(node: Node): HTMLLabelElement | null {
   const label = containingLabel(node);
-  return label && !label.hasAttribute('for') ? label : null;
+  return label && !hasAttributeOf(label, 'for') ? label : null;
 }
 
 function collectFirstImplicitSubscription(
@@ -356,7 +371,7 @@ function collectFirstImplicitSubscription(
   candidates: AssociationCandidates,
   affected: Set<AssociationSubscription>,
 ): void {
-  let current: Node | null = label.firstChild;
+  let current: Node | null = firstChildOf(label);
   while (current) {
     if (candidates.work >= MAX_ASSOCIATION_CANDIDATES_PER_MUTATION) {
       candidates.truncated = true;
@@ -364,7 +379,7 @@ function collectFirstImplicitSubscription(
     }
     candidates.work++;
     if (
-      current.nodeType === 1 &&
+      safeNodeType(current) === 1 &&
       (isLabelableElement(current as Element) ||
         observation.subscriptionsByHost.has(current as HTMLElement))
     ) {
@@ -415,10 +430,11 @@ function affectedAssociationSubscriptions(
     }
     if (mutation.type === 'characterData') continue;
     if (mutation.type === 'attributes') {
+      if (safeNodeType(mutation.target) !== 1) continue;
       const target = mutation.target as Element;
       if (mutation.attributeName === 'id') {
         const oldId = mutation.oldValue ?? '';
-        const id = target.getAttribute('id') ?? '';
+        const id = attributeOf(target, 'id') ?? '';
         if (oldId) candidates.ids.add(oldId);
         if (id) candidates.ids.add(id);
         const hostSubscription = observation.subscriptionsByHost.get(target as HTMLElement);
@@ -433,8 +449,8 @@ function affectedAssociationSubscriptions(
         for (const subscription of observation.implicitSubscriptionsByLabel.get(target) ?? []) {
           affected.add(subscription);
         }
-        if (!target.hasAttribute('for')) candidates.implicitLabels.add(target);
-      } else if (mutation.attributeName === 'type' && target.localName === 'input') {
+        if (!hasAttributeOf(target, 'for')) candidates.implicitLabels.add(target);
+      } else if (mutation.attributeName === 'type' && localNameOf(target) === 'input') {
         const label = containingImplicitLabel(target);
         if (label) candidates.implicitLabels.add(label);
       }

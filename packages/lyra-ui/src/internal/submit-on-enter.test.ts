@@ -532,3 +532,57 @@ it('revalidates form connectivity, default button, inert state, and blocking-fie
   })).to.equal(false);
   expect(crowdedSubmits()).to.equal(0);
 });
+
+describe('<form> named-property shadowing', () => {
+  it('submits implicitly even when inputs shadow requestSubmit, localName, namespaceURI and isConnected', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <input name="requestSubmit" />
+        <button type="submit" id="go">Go</button>
+      </form>
+    `);
+    const submits = countSubmits(form);
+    const host = document.createElement('div');
+    form.append(host);
+    expect(submitOnEnter(host, enterEvent())).to.equal(true);
+    expect(submits()).to.equal(1);
+
+    const shadowedMeta = await fixture<HTMLFormElement>(html`
+      <form>
+        <input name="localName" />
+        <input name="namespaceURI" />
+        <input name="isConnected" />
+        <button type="submit" id="meta-go">Go</button>
+      </form>
+    `);
+    const metaSubmits = countSubmits(shadowedMeta);
+    const metaHost = document.createElement('div');
+    shadowedMeta.append(metaHost);
+    expect(submitOnEnter(metaHost, enterEvent())).to.equal(true);
+    expect(metaSubmits()).to.equal(1);
+  });
+
+  it('keeps default-button and multi-field guards intact when an input shadows form.elements', async () => {
+    const withDisabledDefault = await fixture<HTMLFormElement>(html`
+      <form>
+        <input name="elements" />
+        <button type="submit" id="off" disabled>Off</button>
+        <button type="submit" id="later">Later</button>
+      </form>
+    `);
+    const disabledSubmits = countSubmits(withDisabledDefault);
+    expect(findDefaultButton(withDisabledDefault)?.id).to.equal('off');
+    expect(submitFormImplicitly(withDisabledDefault)).to.equal(false);
+    expect(disabledSubmits()).to.equal(0);
+
+    const multiField = await fixture<HTMLFormElement>(html`
+      <form>
+        <input name="elements" />
+        <input name="second" />
+      </form>
+    `);
+    const multiSubmits = countSubmits(multiField);
+    expect(submitFormImplicitly(multiField)).to.equal(false);
+    expect(multiSubmits()).to.equal(0);
+  });
+});

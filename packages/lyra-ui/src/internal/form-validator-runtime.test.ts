@@ -6,6 +6,12 @@ import {
   runFormValidators,
   StructuredFormValidityController,
 } from './form-validator-runtime.js';
+import '../components/lr-combobox.js';
+import '../components/lr-file-input.js';
+import '../components/lr-date-input.js';
+import type { LyraCombobox } from '../components/forms/combobox/combobox.class.js';
+import type { LyraFileInput } from '../components/media/file-input/file-input.class.js';
+import type { LyraDateInput } from '../components/forms/date-picker/date-input.class.js';
 
 describe('runFormValidators', () => {
   const host = {};
@@ -29,7 +35,14 @@ describe('runFormValidators', () => {
 
   it('fails closed with the generic message for false, a throw and a hostile list', () => {
     expect(runFormValidators([() => false], '', host, 'generic')).to.deep.equal({ flags: { customError: true }, message: 'generic' });
-    expect(runFormValidators([() => { throw new Error('boom'); }], '', host, () => 'lazy')).to.deep.equal({ flags: { customError: true }, message: 'lazy' });
+    let localized = 'en-fallback';
+    const lazy = () => localized;
+    const outcome = runFormValidators([() => { throw new Error('boom'); }], '', host, lazy);
+    expect(outcome.flags).to.deep.equal({ customError: true });
+    expect(outcome.message).to.equal(lazy);
+    expect((outcome.message as () => string)()).to.equal('en-fallback');
+    localized = 'fr-fallback';
+    expect((outcome.message as () => string)()).to.equal('fr-fallback');
     const revoked = Proxy.revocable([], {});
     revoked.revoke();
     expect(runFormValidators(revoked.proxy, '', host, 'generic').flags).to.deep.equal({ customError: true });
@@ -185,4 +198,34 @@ describe('StructuredFormValidityController', () => {
 it('uses the generic message when a validator message function returns nothing', () => {
   const validator = { checkValidity: () => ({ isValid: false, invalidKeys: ['patternMismatch'], message: '' }), message: () => null };
   expect(runFormValidators([validator], '', null, 'Generic')).to.deep.equal({ flags: { patternMismatch: true }, message: 'Generic' });
+});
+
+it('re-evaluates fallback validator messages on lr-combobox, lr-file-input and lr-date-input when strings or locale change', async () => {
+  const fail = () => false;
+  const wrap = await fixture<HTMLDivElement>(html`<div>
+    <lr-combobox label="Combo" .validators=${[fail]}></lr-combobox>
+    <lr-file-input label="Files" .validators=${[fail]}></lr-file-input>
+    <lr-date-input label="Date" .validators=${[fail]}></lr-date-input>
+  </div>`);
+  const combobox = wrap.querySelector<LyraCombobox>('lr-combobox')!;
+  const fileInput = wrap.querySelector<LyraFileInput>('lr-file-input')!;
+  const dateInput = wrap.querySelector<LyraDateInput>('lr-date-input')!;
+  await Promise.all([combobox.updateComplete, fileInput.updateComplete, dateInput.updateComplete]);
+
+  expect(combobox.checkValidity()).to.equal(false);
+  expect(fileInput.checkValidity()).to.equal(false);
+  expect(dateInput.checkValidity()).to.equal(false);
+  expect(combobox.validationMessage).to.equal('The value is invalid.');
+  expect(fileInput.validationMessage).to.equal('The value is invalid.');
+  expect(dateInput.validationMessage).to.equal('Enter a valid date.');
+
+  combobox.strings = { valueInvalid: 'Choix invalide.' };
+  fileInput.strings = { valueInvalid: 'Fichier invalide.' };
+  dateInput.strings = { dateInputInvalid: 'Date invalide.' };
+  await Promise.all([combobox.updateComplete, fileInput.updateComplete, dateInput.updateComplete]);
+  await waitUntil(() =>
+    combobox.validationMessage === 'Choix invalide.' &&
+    fileInput.validationMessage === 'Fichier invalide.' &&
+    dateInput.validationMessage === 'Date invalide.',
+  );
 });

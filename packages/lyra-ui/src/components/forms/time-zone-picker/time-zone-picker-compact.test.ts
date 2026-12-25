@@ -302,4 +302,36 @@ describe('<lr-time-zone-picker> compact collapse and deferred focus', () => {
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     await waitUntil(() => !!el.shadowRoot!.querySelector('[part="compact-trigger"]'));
   });
+
+  it('exposes required, error-text, hint and aria-invalid on the collapsed compact trigger', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`
+      <lr-time-zone-picker
+        trigger-display="compact"
+        label="Zone"
+        hint="Used for schedules"
+        required
+        .timeZones=${ZONES}
+      ></lr-time-zone-picker>
+    `);
+    await el.updateComplete;
+    const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    const describedText = (): string =>
+      (trigger.getAttribute('aria-describedby')?.match(/\S+/g) ?? [])
+        .map((id) => el.shadowRoot!.getElementById(id)?.textContent?.trim() ?? '')
+        .join(' ');
+
+    expect(trigger.getAttribute('aria-invalid')).to.equal('false');
+    expect(describedText()).to.include('Used for schedules');
+    expect(describedText()).to.include(el.validationMessage);
+
+    el.reportValidity();
+    await el.updateComplete;
+    expect(trigger.getAttribute('aria-invalid')).to.equal('true');
+
+    el.errorText = el.validationMessage;
+    await el.updateComplete;
+    expect(describedText().split(el.validationMessage).length - 1).to.equal(1);
+    expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
+    await expect(el).to.be.accessible();
+  });
 });

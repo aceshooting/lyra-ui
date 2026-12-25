@@ -1774,3 +1774,30 @@ it('keeps form-less named sets separate across shadow roots', async () => {
   expect(a!.validity.valueMissing).to.equal(false);
   expect(outer.checked).to.equal(true);
 });
+
+it('clears radiogroup aria-invalid on form.reset() and formStateRestoreCallback() even when value stays null', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-radio-group name="plan" label="Plan" required>
+      <lr-radio value="a">A</lr-radio>
+      <lr-radio value="b">B</lr-radio>
+    </lr-radio-group>
+  </form>`);
+  const group = form.querySelector<LyraRadioGroup>('lr-radio-group')!;
+  const radiogroup = group.shadowRoot!.querySelector('[role="radiogroup"]')!;
+
+  expect(group.reportValidity()).to.equal(false);
+  await group.updateComplete;
+  expect(radiogroup.getAttribute('aria-invalid')).to.equal('true');
+
+  form.reset();
+  await group.updateComplete;
+  expect(radiogroup.getAttribute('aria-invalid')).to.equal('false');
+
+  expect(group.reportValidity()).to.equal(false);
+  await group.updateComplete;
+  expect(radiogroup.getAttribute('aria-invalid')).to.equal('true');
+
+  group.formStateRestoreCallback(null, 'restore');
+  await group.updateComplete;
+  expect(radiogroup.getAttribute('aria-invalid')).to.equal('false');
+});

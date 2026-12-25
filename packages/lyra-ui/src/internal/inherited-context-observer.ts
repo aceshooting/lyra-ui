@@ -15,6 +15,15 @@ import {
 } from './composed-tree.js';
 import { nodeContainsSlot, someListedNode } from './dom-guards.js';
 import {
+  attributeOf,
+  getRootNodeOf,
+  isConnectedOf,
+  ownerDocumentOf,
+  parentElementOf,
+  safeNodeType,
+  shadowRootOf,
+} from './safe-dom-read.js';
+import {
   addAncestorSubscriber,
   removeAncestorSubscriber,
   subscribeInheritedAttributes,
@@ -128,15 +137,16 @@ export function directionStyleSignature(raw: string | null): string {
 
 function readStyleSignature(el: Element): string | undefined {
   try {
-    return directionStyleSignature(el.getAttribute('style'));
+    return directionStyleSignature(attributeOf(el, 'style'));
   } catch {
     return undefined;
   }
 }
 
 function observationTarget(root: Node): Node | null {
-  if (root.nodeType === 9) return (root as Document).documentElement;
-  return root.nodeType === 11 ? root : null;
+  const type = safeNodeType(root);
+  if (type === 9) return (root as Document).documentElement;
+  return type === 11 ? root : null;
 }
 
 function queueSubscription(
@@ -145,7 +155,7 @@ function queueSubscription(
   direction: boolean,
   rebind = false
 ): void {
-  if (!subscription.active || !subscription.host.isConnected) return;
+  if (!subscription.active || !isConnectedOf(subscription.host)) return;
   if (locale && subscription.state.localeSensitive) {
     subscription.recheckLocale = true;
     subscription.rebindLocale ||= rebind;
@@ -194,7 +204,7 @@ function ensureObservationChannel(
   try {
     release = subscribeInheritedAttributes(observation.root, Observer, {
       attributes: isDirection ? INHERITED_CONTEXT_ATTRIBUTES : LOCALE_CONTEXT_ATTRIBUTES,
-      childList: isDirection && observation.root.nodeType === 11,
+      childList: isDirection && safeNodeType(observation.root) === 11,
       changed: (records) => {
         let flattenedTreeMoved = false;
         for (const record of records) {
@@ -206,8 +216,7 @@ function ensureObservationChannel(
           }
           if (
             record.type !== 'attributes' ||
-            (record.target as { nodeType?: number }).nodeType !== 1 ||
-            typeof (record.target as Element).getAttribute !== 'function'
+            safeNodeType(record.target) !== 1
           ) {
             continue;
           }
@@ -245,7 +254,7 @@ function ensureObservationChannel(
       },
     });
     if (!release) throw new Error('Unable to subscribe to inherited attributes.');
-    if (isDirection && observation.root.nodeType === 11) {
+    if (isDirection && safeNodeType(observation.root) === 11) {
       slotchange = queueSlotChanges;
       observation.root.addEventListener('slotchange', slotchange);
     }
@@ -273,8 +282,13 @@ function ensureObservationChannel(
 }
 
 function openShadowRoot(element: Element | null): Node | null {
-  const root = element?.shadowRoot;
-  return typeof root === 'object' && root?.nodeType === 11 ? root : null;
+  if (!element) return null;
+  try {
+    const root = shadowRootOf(element);
+    return safeNodeType(root) === 11 ? root : null;
+  } catch {
+    return null;
+  }
 }
 
 function groupedAncestors(
@@ -284,7 +298,7 @@ function groupedAncestors(
   const byRoot = new Map<Node, Element[]>();
   const visited = new Set<Element>();
   const groupAncestor = (ancestor: Element): void => {
-    const root = ancestor.getRootNode();
+    const root = getRootNodeOf(ancestor);
     const group = byRoot.get(root);
     if (group) group.push(ancestor);
     else byRoot.set(root, [ancestor]);
@@ -293,7 +307,7 @@ function groupedAncestors(
   if (kind === 'direction') {
     const recordProspective = (element: Element): void => {
       if (assignedSlotOf(element)) return;
-      const prospectiveSlotRoot = openShadowRoot(element.parentElement);
+      const prospectiveSlotRoot = openShadowRoot(parentElementOf(element));
       if (prospectiveSlotRoot) (prospectiveRoots ??= []).push(prospectiveSlotRoot);
     };
     recordProspective(host);
@@ -357,8 +371,8 @@ function releaseOwnerLifecycle(
 function ensureOwnerLifecycle(
   subscription: InheritedContextSubscription
 ): void {
-  const ownerDocument = subscription.host.ownerDocument;
-  if (subscription.ownerLifecycle?.document === ownerDocument) return;
+  const ownerDocument = ownerDocumentOf(subscription.host);
+  if (!ownerDocument || subscription.ownerLifecycle?.document === ownerDocument) return;
   releaseOwnerLifecycle(subscription);
   const view = ownerView(subscription.host);
   if (!view) return;
@@ -573,7 +587,7 @@ function flushInheritedContextChanges(): void {
     subscription.recheckDirection = false;
     subscription.rebindLocale = false;
     subscription.rebindDirection = false;
-    if (!subscription.active || !subscription.host.isConnected) continue;
+    if (!subscription.active || !isConnectedOf(subscription.host)) continue;
 
     if (rebindLocale) rebind(subscription, 'locale');
     if (rebindDirection) rebind(subscription, 'direction');

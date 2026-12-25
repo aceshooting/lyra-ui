@@ -488,4 +488,61 @@ describe('lr-tab-group descriptor state and presentation', () => {
       await setForcedColors('none');
     }
   });
+
+  it('keeps vertical tab boxes and overflow menu items stable by 0px across selection toggles', async () => {
+    for (const placement of ['start', 'end'] as const) {
+      const group = await fixture<LyraTabGroup>(html`<lr-tab-group placement=${placement} label="Sections">
+        <lr-tab panel="a">Overview</lr-tab>
+        <lr-tab panel="b">Settings</lr-tab>
+        <lr-tab-panel name="a">A</lr-tab-panel>
+        <lr-tab-panel name="b">B</lr-tab-panel>
+      </lr-tab-group>`);
+      await group.updateComplete;
+      const tabA = group.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="a"]')!;
+      const tabB = group.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="b"]')!;
+      const labelA = tabA.querySelector<HTMLElement>('[data-tab-label]')!;
+      const labelB = tabB.querySelector<HTMLElement>('[data-tab-label]')!;
+      const before = [tabA, tabB, labelA, labelB].map((node) => node.getBoundingClientRect());
+
+      group.show('b');
+      await group.updateComplete;
+      const after = [tabA, tabB, labelA, labelB].map((node) => node.getBoundingClientRect());
+
+      for (let i = 0; i < before.length; i += 1) {
+        expect(Math.abs(after[i]!.left - before[i]!.left), `${placement} left[${i}]`).to.be.at.most(0.1);
+        expect(Math.abs(after[i]!.width - before[i]!.width), `${placement} width[${i}]`).to.be.at.most(0.1);
+        expect(Math.abs(after[i]!.height - before[i]!.height), `${placement} height[${i}]`).to.be.at.most(0.1);
+      }
+    }
+
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 160px">
+      <lr-tab-group overflow="menu" label="Sections">
+        <lr-tab panel="a">First section</lr-tab>
+        <lr-tab panel="b">Second section</lr-tab>
+        <lr-tab panel="c">Third section</lr-tab>
+        <lr-tab-panel name="a">A</lr-tab-panel>
+        <lr-tab-panel name="b">B</lr-tab-panel>
+        <lr-tab-panel name="c">C</lr-tab-panel>
+      </lr-tab-group>
+    </div>`);
+    const overflowGroup = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const trigger = (): HTMLButtonElement | null => overflowGroup.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]');
+    await waitUntil(() => trigger() !== null && !trigger()!.hidden, 'overflow trigger appears');
+    trigger()!.click();
+    await waitUntil(() => overflowGroup.shadowRoot!.querySelectorAll('[part="overflow-item"]').length >= 1, 'overflow items render');
+    const menu = overflowGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-menu"]')!;
+    const item = overflowGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-item"]')!;
+    const slotName = item.getAttribute('data-slot')!;
+    expect(item.textContent).to.equal(slotName === 'b' ? 'Second section' : 'Third section');
+    const beforeMenu = menu.getBoundingClientRect();
+    const beforeItem = item.getBoundingClientRect();
+
+    overflowGroup.show(slotName);
+    await overflowGroup.updateComplete;
+    const afterMenu = menu.getBoundingClientRect();
+    const afterItem = item.getBoundingClientRect();
+    expect(Math.abs(afterMenu.width - beforeMenu.width), 'overflow menu width').to.be.at.most(0.1);
+    expect(Math.abs(afterItem.width - beforeItem.width), 'overflow item width').to.be.at.most(0.1);
+    expect(Math.abs(afterItem.height - beforeItem.height), 'overflow item height').to.be.at.most(0.1);
+  });
 });

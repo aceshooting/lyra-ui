@@ -607,9 +607,15 @@ it("synchronously reconciles both groups when a checked radio moves between name
     moved.updateComplete,
     remaining.updateComplete,
   ]);
+  expect(remaining.effectiveRequired).to.equal(true);
   expect(
     remaining
       .shadowRoot!.querySelector('[part="base"]')!
+      .hasAttribute("aria-required")
+  ).to.equal(false);
+  expect(
+    source
+      .shadowRoot!.querySelector('[role="radiogroup"]')!
       .getAttribute("aria-required")
   ).to.equal("true");
   expect(
@@ -760,12 +766,12 @@ it("reconciles appended and removed radios and releases group-imposed state", as
   expect(group.name).to.equal("choice");
   expect(group.getAttribute("name")).to.equal("choice");
   expect(added.effectiveDisabled).to.be.true;
+  expect(added.effectiveRequired, "disabled radios do not own the group validity constraint").to.be.false;
   expect(
     added
       .shadowRoot!.querySelector('[part~="base"]')!
-      .getAttribute("aria-required"),
-    "disabled radios do not own the group validity constraint"
-  ).to.equal("false");
+      .hasAttribute("aria-required")
+  ).to.equal(false);
   expect(
     added.shadowRoot!.querySelector('[part~="base"]')!.getAttribute("tabindex")
   ).to.equal("-1");
@@ -776,11 +782,12 @@ it("reconciles appended and removed radios and releases group-imposed state", as
   await removed.updateComplete;
   await group.updateComplete;
   expect(removed.effectiveDisabled).to.be.false;
+  expect(removed.effectiveRequired).to.be.false;
   expect(
     removed
       .shadowRoot!.querySelector('[part="base"]')!
-      .getAttribute("aria-required")
-  ).to.equal("false");
+      .hasAttribute("aria-required")
+  ).to.equal(false);
   expect(
     removed.shadowRoot!.querySelector('[part="base"]')!.getAttribute("tabindex")
   ).to.equal("0");

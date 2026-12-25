@@ -705,8 +705,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   private revealErrors(): void {
-    this.hasInteracted = true;
+    if (!this.barredFromValidation) this.hasInteracted = true;
     this.syncFormState();
+    if (this.barredFromValidation) return;
     if (Object.keys(this._errors).length > 0) {
       this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
     }

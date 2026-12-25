@@ -249,7 +249,7 @@ it('restores slotted error and label semantics while local and zoned validity ch
   const group = el.shadowRoot!.querySelector('[role="group"]')!;
   expect(el.getForm() === form).to.equal(true);
   expect(group.getAttribute('aria-labelledby')).to.equal('date-time-label');
-  expect(group.getAttribute('aria-describedby')).to.equal('date-time-error');
+  expect(group.getAttribute('aria-describedby')).to.equal('date-time-error date-time-required');
   expect(el.validity.rangeUnderflow).to.equal(true);
   expect(el.validationMessage).to.include('10:00');
   el.accessibleLabel = 'Appointment';
@@ -487,4 +487,38 @@ it('lets a slotted error message replace the surfaced validation message instead
     .join('')
     .trim();
   expect(ownText).to.equal('');
+});
+
+it('cascades form.reset() to shadow date/time editors, clearing interaction state and closing popups while restoring default', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-date-time-input name="when" label="When" value="2025-05-01T10:30" required></lr-date-time-input>
+  </form>`);
+  const el = form.querySelector<HTMLElementTagNameMap['lr-date-time-input']>('lr-date-time-input')!;
+  await el.updateComplete;
+  const dateField = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; show: () => Promise<void>; reportValidity: () => boolean; value: string; updateComplete: Promise<unknown> }>('lr-date-input')!;
+  const timeField = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; show: () => Promise<void>; reportValidity: () => boolean; value: string; updateComplete: Promise<unknown> }>('lr-time-input')!;
+  await Promise.all([dateField.updateComplete, timeField.updateComplete]);
+
+  // Simulate interacted editors with an open popup and cleared invalid host value.
+  dateField.value = '';
+  timeField.value = '';
+  dateField.reportValidity();
+  timeField.reportValidity();
+  await dateField.show();
+  expect(dateField.open).to.equal(true);
+  el.value = '';
+  el.reportValidity();
+  await el.updateComplete;
+  expect(el.matches(':state(user-invalid)')).to.equal(true);
+
+  form.reset();
+  await Promise.all([el.updateComplete, dateField.updateComplete, timeField.updateComplete]);
+  expect(el.value).to.equal('2025-05-01T10:30');
+  expect(dateField.value).to.equal('2025-05-01');
+  expect(timeField.value).to.equal('10:30');
+  expect(el.matches(':state(user-invalid)')).to.equal(false);
+  expect(dateField.matches(':state(user-invalid)')).to.equal(false);
+  expect(timeField.matches(':state(user-invalid)')).to.equal(false);
+  expect(dateField.hasAttribute('data-invalid')).to.equal(false);
+  expect(dateField.open).to.equal(false);
 });

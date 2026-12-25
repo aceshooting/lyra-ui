@@ -126,7 +126,26 @@ export const styles = css`
     white-space: normal;
   }
   [part="segment-label"] {
+    display: inline-grid;
+    align-items: center;
     min-inline-size: 0;
+  }
+  .segment-label-text,
+  .segment-label-reserve {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+  .segment-label-reserve {
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    font-weight: var(
+      --lr-segmented-selected-font-weight,
+      var(--lr-font-weight-semibold)
+    );
+  }
+  .segment-label-reserve::after {
+    content: attr(data-label);
   }
   :host([icon-placement='end']) [part="segment-icon"] {
     margin-inline: var(--lr-segmented-icon-gap, var(--lr-space-xs)) 0;

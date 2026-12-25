@@ -9,7 +9,7 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
@@ -198,6 +198,22 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     this.requestUpdate();
   }
 
+  override formResetCallback(): void {
+    super.formResetCallback();
+    const date = this.dateField;
+    const time = this.timeField;
+    if (date) {
+      void date.hide?.();
+      date.formResetCallback?.();
+    }
+    if (time) {
+      void time.hide?.();
+      time.formResetCallback?.();
+    }
+    this.syncEditors = !this.syncEditorValues();
+    this.requestUpdate();
+  }
+
   /** Paints `displaySource` into both editors; `false` while they are not rendered yet. */
   private syncEditorValues(): boolean {
     const date = this.dateField;
@@ -349,7 +365,9 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       : '';
     const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
       errorText: this.errorText || surfacedError, helpTextSlot: false };
-    const state = formControlSupportingState(support);
+    const requiredCue = this.required && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredCue, support.errorText) ? 'date-time-required' : '';
+    const state = formControlSupportingState({ ...support, extraDescribedBy: [requiredTextId] });
     const hasLabel = Boolean(this.label || this.slots.has('label'));
     const hostLabel = hostAriaLabel(this);
     const dateTag = unsafeStatic(tag('date-input'));
@@ -367,7 +385,9 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
         <${timeTag} part="time" .value=${parts?.time ?? ''} .step=${this.step}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${timeTag}>
-      </div>${renderFormControlHintError({ ...support, ...state })}
+      </div>${renderFormControlHintError({ ...support, ...state })}${requiredTextId
+        ? staticHtml`<span id=${requiredTextId} hidden>${requiredCue}</span>`
+        : nothing}
     </div>`;
   }
 }

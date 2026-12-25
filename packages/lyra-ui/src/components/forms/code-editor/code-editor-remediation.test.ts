@@ -666,3 +666,24 @@ it('treats a nullish language as no language instead of throwing', async () => {
   expect(failure instanceof Error ? failure.message : failure).to.equal(undefined);
   expect(el.shadowRoot!.querySelector('.editor-highlight') === null).to.equal(true);
 });
+
+it('keeps textarea aria-invalid aligned with data-invalid when platform willValidate bars validation', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <datalist id="barring-list"></datalist>
+    <lr-code-editor label="Code" required></lr-code-editor>
+  </div>`);
+  const list = wrapper.querySelector<HTMLDataListElement>('#barring-list')!;
+  const el = wrapper.querySelector<LyraCodeEditor>('lr-code-editor')!;
+  await el.updateComplete;
+  el.reportValidity();
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('true');
+
+  list.append(el);
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(el.willValidate).to.equal(false);
+  expect(el.hasAttribute('data-invalid')).to.equal(false);
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('false');
+});

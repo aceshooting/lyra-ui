@@ -21,6 +21,13 @@ import {
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import {
+  attributeOf,
+  closestOf,
+  localNameOf,
+  parentElementOf,
+  safeNodeType,
+} from '../../../internal/safe-dom-read.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -411,20 +418,22 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   };
 
   private checkboxGroupOwner(element: Element): Element | null {
-    const group = element.closest(tag('checkbox-group'));
+    const group = closestOf(element, tag('checkbox-group'));
     if (!group) return null;
-    let topLevelChild = element;
-    while (topLevelChild.parentElement && topLevelChild.parentElement !== group) {
-      topLevelChild = topLevelChild.parentElement;
+    let topLevelChild: Element = element;
+    let parent = parentElementOf(topLevelChild);
+    while (parent && parent !== group) {
+      topLevelChild = parent;
+      parent = parentElementOf(topLevelChild);
     }
-    if (topLevelChild.parentElement !== group) return null;
-    const slot = topLevelChild.getAttribute('slot');
+    if (parent !== group) return null;
+    const slot = attributeOf(topLevelChild, 'slot');
     return slot ? null : group;
   }
 
   private ownsCheckbox(element: Element): element is LyraCheckbox {
     return (
-      element.localName === tag('checkbox') && this.checkboxGroupOwner(element) === this
+      localNameOf(element) === tag('checkbox') && this.checkboxGroupOwner(element) === this
     );
   }
 
@@ -572,7 +581,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   private isOwnedCheckbox(target: EventTarget | null): target is LyraCheckbox {
     return (
-      (target as Partial<Node> | null)?.nodeType === 1 &&
+      safeNodeType(target) === 1 &&
       this.ownsCheckbox(target as Element)
     );
   }
@@ -858,18 +867,21 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   }
   get form(): HTMLFormElement | null { return getFormOwner(this.internals); }
   set form(owner: FormOwnerValue) { setFormOwner(this, owner); }
-  checkValidity(): boolean { return this.validityController.checkValidity(); }
+  checkValidity(): boolean {
+    return this.validityController.checkValidity(() => {
+      this.cachedBoxes = undefined;
+      this.sync();
+    });
+  }
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
-    // Marked explicitly rather than left to the `installInteractionOnInvalid()` listener: that
-    // listener only fires when the check actually fails, but a `reportValidity()` call on an
-    // already-valid control still counts as interaction (native `:user-valid` matches on it too).
-    // A submission attempt reaches the same listener without ever calling this method at all --
-    // it drives `ElementInternals` directly. `checkValidity()` deliberately marks neither path:
-    // it is the silent query, and wraps its own call in `withStaticValidityCheck()` accordingly.
-    this.hasInteracted = true;
-    this.reflectValidityStates();
-    return this.internals.reportValidity();
+    const wasInteracted = this.hasInteracted;
+    return this.validityController.reportValidity(() => {
+      // A barred group is not validated, so reporting it does not mark it interacted.
+      if (!this.barredFromValidation) this.hasInteracted = true;
+      this.cachedBoxes = undefined;
+      this.sync();
+      if (!wasInteracted && this.hasInteracted) this.requestUpdate();
+    });
   }
 
   /**

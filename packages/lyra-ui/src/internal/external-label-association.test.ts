@@ -119,3 +119,28 @@ it('observes label-content attributes only on associated labels, not across the 
     host.remove();
   }
 });
+
+it('survives forms whose controls shadow localName, getAttribute, firstChild, nextSibling and parentNode', async () => {
+  const container = document.createElement('div');
+  container.innerHTML = '<label for="shadowed-target">Label</label><div id="shadowed-target"></div>';
+  document.body.append(container);
+  const target = container.querySelector<HTMLElement>('#shadowed-target')!;
+  let errors = 0;
+  const onError = () => { errors += 1; };
+  window.addEventListener('error', onError);
+  const sub = observeIndexedLabelAssociations(target, () => {});
+  try {
+    const form = document.createElement('form');
+    form.innerHTML =
+      '<input name="localName"><input name="getAttribute"><input name="firstChild">' +
+      '<input name="nextSibling"><input name="parentNode"><input name="nodeType">';
+    container.append(form);
+    form.id = 'shadowed-form';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).to.equal(0);
+  } finally {
+    sub.disconnect();
+    window.removeEventListener('error', onError);
+    container.remove();
+  }
+});

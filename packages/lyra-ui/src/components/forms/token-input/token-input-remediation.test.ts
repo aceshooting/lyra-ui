@@ -497,4 +497,20 @@ describe('lr-token-input: shared form-control transition and focus outline', () 
       await setForcedColors('none');
     }
   });
+
+  it('recomputes validity and localized messages synchronously on checkValidity() before render and on same-task changes', async () => {
+    const preRender = document.createElement('lr-token-input') as LyraTokenInput;
+    preRender.required = true;
+    document.body.append(preRender);
+    try {
+      expect(preRender.checkValidity(), 'pre-render checkValidity sees required').to.equal(false);
+      preRender.strings = { tokenInputRequired: 'Add at least one tag.' };
+      expect(preRender.checkValidity()).to.equal(false);
+      expect(preRender.validationMessage).to.equal('Add at least one tag.');
+      preRender.value = ['ok'];
+      expect(preRender.checkValidity()).to.equal(true);
+    } finally {
+      preRender.remove();
+    }
+  });
 });

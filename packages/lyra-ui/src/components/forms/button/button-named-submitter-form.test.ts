@@ -854,3 +854,36 @@ describe("--lr-button-hover-bg / --lr-button-active-bg and their deprecated -bac
     });
   }
 });
+
+describe('lr-button: form named-property shadowing', () => {
+  it('submits and resets forms whose controls shadow requestSubmit, reset and append', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <form id="shadowed-btn-form">
+        <input name="requestSubmit" value="initial" />
+        <input name="reset" value="keep" />
+        <input name="append" value="x" />
+        <lr-button id="plain-submit" type="submit">Submit</lr-button>
+        <lr-button id="plain-reset" type="reset">Reset</lr-button>
+      </form>
+      <lr-button id="external-named" form="shadowed-btn-form" type="submit" name="action" value="go">External</lr-button>
+    </div>`);
+    const form = wrapper.querySelector<HTMLFormElement>('#shadowed-btn-form')!;
+    const input = form.querySelector<HTMLInputElement>('input[name="requestSubmit"]')!;
+    const submitActions: Array<string | null> = [];
+    let resets = 0;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitActions.push(new FormData(form, event.submitter).get('action') as string | null);
+    });
+    form.addEventListener('reset', () => { resets += 1; });
+
+    wrapper.querySelector<LyraButton>('#plain-submit')!.click();
+    wrapper.querySelector<LyraButton>('#external-named')!.click();
+    expect(submitActions).to.deep.equal([null, 'go']);
+
+    input.value = 'changed';
+    wrapper.querySelector<LyraButton>('#plain-reset')!.click();
+    expect(resets).to.equal(1);
+    expect(input.value).to.equal('initial');
+  });
+});

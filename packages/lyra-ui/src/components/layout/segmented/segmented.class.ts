@@ -875,7 +875,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               lang=${item.lang ?? nothing}
               title=${item.title ?? nothing}
               @click=${() => this.select(item)}
-            >${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label">${item.label}</span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}</button>`
+            >${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label"><span class="segment-label-text">${item.label}</span><span class="segment-label-reserve" aria-hidden="true" data-label=${item.label}></span></span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}</button>`
           )}
         </div>
         <div id=${hintId} part="hint" ?hidden=${!hasHint}

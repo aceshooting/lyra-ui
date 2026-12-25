@@ -11,7 +11,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
+import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -781,12 +781,14 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
 
   override render(): TemplateResult {
     const hasLabel = Boolean(normalizeLabel(this.label)) || this.slots.has('label');
+    const requiredCue = this.required && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? 'signature-required' : '';
     const supporting = {
       presence: { has: (name: string) => name !== 'help-text' && this.slots.has(name) },
       idPrefix: 'signature',
       hint: this.hint,
       errorText: this.errorText,
-      extraDescribedBy: ['instructions', 'status'],
+      extraDescribedBy: [requiredTextId, 'instructions', 'status'],
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
     const hostLabel = hostAriaLabel(this);
@@ -828,6 +830,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
           <button part="clear-button" type="button" ?disabled=${this.inactive || this.readonly || !count} @click=${this.onClear}>${this.localize('clear')}</button>
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
+        ${requiredTextId ? html`<span id=${requiredTextId} hidden>${requiredCue}</span>` : nothing}
         <span id="instructions" hidden>${this.localize('signaturePadInstructions')}</span>
         <span id="status" hidden>${count
           ? this.localize('signaturePadSigned', undefined, {

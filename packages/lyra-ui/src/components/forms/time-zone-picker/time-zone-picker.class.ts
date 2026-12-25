@@ -5,7 +5,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { setCustomState } from '../../../internal/custom-states.js';
+import { setCustomState, hasCustomState } from '../../../internal/custom-states.js';
+import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
@@ -308,6 +309,21 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     super.formDisabledCallback(disabled);
   }
 
+  protected override interactionChanged(): void {
+    super.interactionChanged();
+    if (!this.isCompactCollapsed) return;
+    if (this.compactTransitioning) {
+      void this.updateComplete.then(() => {
+        if (this.isConnected && this.isCompactCollapsed) {
+          const invalid = this.slots.has('error') || Boolean(this.errorText) || hasCustomState(this.internals, 'user-invalid');
+          this.compactTriggerEl?.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+        }
+      });
+      return;
+    }
+    this.requestUpdate('compactValidation', null);
+  }
+
   private readonly expandCompact = async (): Promise<void> => {
     if (!this.isCompactCollapsed || isLiveDisabled(this)) return;
     const token = ++this.compactExpandToken;
@@ -408,11 +424,25 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     const tooltip = accessibleName && currentLabel
       ? `${accessibleName}: ${currentLabel}`
       : (currentLabel || accessibleName || nothing);
+    const hasErrorSlot = this.slots.has('error');
+    const hasHintSlot = this.slots.has('hint');
+    const hasError = hasErrorSlot || Boolean(this.errorText);
+    const hasHint = hasHintSlot || Boolean(this.hint);
+    const requiredCue = this.required && this.localize('fieldRequired');
+    const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? 'compact-required' : '';
+    const describedBy = [
+      currentLabel ? 'compact-value' : '',
+      hasError ? 'compact-error' : '',
+      hasHint ? 'compact-hint' : '',
+      requiredTextId,
+    ].filter(Boolean).join(' ');
+    const invalid = hasError || hasCustomState(this.internals, 'user-invalid');
     return html`<button
       part="compact-trigger"
       type="button"
       aria-label=${accessibleName}
-      aria-describedby=${currentLabel ? 'compact-value' : nothing}
+      aria-describedby=${describedBy || nothing}
+      aria-invalid=${invalid ? 'true' : 'false'}
       aria-expanded="false"
       aria-haspopup="listbox"
       title=${tooltip}
@@ -423,6 +453,12 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       @blur=${this.onCompactTriggerBlur}
     ><span part="compact-icon" aria-hidden="true"><slot name="compact-icon">${timeZoneGlobeIcon()}</slot></span></button>${currentLabel
       ? html`<span id="compact-value" class="sr-only">${currentLabel}</span>`
+      : nothing}${hasError
+      ? html`<span id="compact-error" class="sr-only">${this.errorText}${hasErrorSlot ? html`<slot name="error"></slot>` : nothing}</span>`
+      : nothing}${hasHint
+      ? html`<span id="compact-hint" class="sr-only">${this.hint}${hasHintSlot ? html`<slot name="hint"></slot>` : nothing}</span>`
+      : nothing}${requiredTextId
+      ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
       : nothing}`;
   }
 }

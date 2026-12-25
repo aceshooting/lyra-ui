@@ -79,7 +79,7 @@ it("renders radio semantics and explicit false states", async () => {
   expect(base.getAttribute("role")).to.equal("radio");
   expect(base.getAttribute("aria-checked")).to.equal("false");
   expect(base.getAttribute("aria-disabled")).to.equal("false");
-  expect(base.getAttribute("aria-required")).to.equal("false");
+  expect(base.hasAttribute("aria-required")).to.equal(false);
   await expect(el).to.be.accessible();
 });
 
@@ -133,7 +133,11 @@ it("renders disabled and required button-radio states on its interactive surface
   expect(button.getAttribute("tabindex")).to.equal("-1");
   expect(button.getAttribute("aria-checked")).to.equal("false");
   expect(button.getAttribute("aria-disabled")).to.equal("true");
-  expect(button.getAttribute("aria-required")).to.equal("true");
+  expect(button.hasAttribute("aria-required")).to.equal(false);
+  expect(el.effectiveRequired).to.equal(true);
+  expect(el.shadowRoot!.querySelector("#radio-required")?.textContent?.trim()).to.equal(
+    "Please select an option."
+  );
 });
 
 it("exports control/checked-icon aliases in the default radio appearance", async () => {

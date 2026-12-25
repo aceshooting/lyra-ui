@@ -1019,6 +1019,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     if (this._hasDefaultValue) this.pendingSelection = this._defaultValue;
     this.hasInteracted = false;
     this.syncRadios();
+    this.requestUpdate();
   }
   formStateRestoreCallback(
     state: string | File | FormData | null,
@@ -1028,6 +1029,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this._valueDirty = true;
     this.hasInteracted = false;
     this.selectValue(typeof state === 'string' ? state : null);
+    this.requestUpdate();
   }
   formDisabledCallback(disabled: boolean): void {
     if (this.validityController?.reflectingDisabled) return;
