@@ -21,7 +21,10 @@ export const styles = css`
        setting; the knob exists so <lr-radio-button>'s rectangular chrome -- which inherits this
        class and with it the pill value -- has one name to override. */
     --_lr-radio-radius: var(--lr-radius-pill);
-    display: inline-block;
+    /* A flex host has no line box of its own, so the inherited line height adds nothing around the
+       base; flex-start keeps the base at its own height in a stretched host. */
+    display: inline-flex;
+    align-items: flex-start;
     max-inline-size: 100%;
     /* Private default for the public label-indent hook: the layout's own two terms, the circle's
        floor plus the label gap. Overridable on an ancestor or on the radio, but never on a sibling
@@ -69,6 +72,9 @@ export const styles = css`
     ${disabledControl}
   }
   [part~="circle"] {
+    /* Layout containment hides the dot's baseline, which would move the control in a line of text
+       when it is checked. */
+    contain: layout;
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -504,7 +504,9 @@ code. See each control's own reference page for its exact pair.
 
 ## Tokens with a contract attached
 
-- **The `--lr-layer-*` stacking scale** orders every z-index the library sets, lowest first:
+- **The `--lr-layer-*` stacking scale** orders every z-index the library sets. It is part of the
+  [stable subset](./styles-and-tokens.md), so application chrome can read it; a site header uses
+  `z-index: var(--lr-layer-sticky)`. Lowest first:
   `--lr-layer-base` (`0`), `--lr-layer-content` (`1`, positioned content inside a component),
   `--lr-layer-sticky` (`100`, page-level sticky chrome such as `lr-page`'s banner, header and
   subheader), `--lr-layer-dropdown` (`900`), `--lr-layer-popover` and `--lr-layer-modal` (`1000`)

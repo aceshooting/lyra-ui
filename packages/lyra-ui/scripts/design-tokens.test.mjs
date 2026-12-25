@@ -95,7 +95,7 @@ assert.doesNotMatch(specialistTokenModule, /(?:import|export).*from/,
   'specialist payload is independent of the base module');
 
 const tokensRootHeader = bySuffix('/src/styles/tokens-root.css').split('@layer ')[0];
-for (const stableToken of ['--lr-space-xl', '--lr-space-3xl', '--lr-space-4xl', '--lr-font-size-4xl', '--lr-font-size-5xl']) {
+for (const stableToken of ['--lr-space-xl', '--lr-space-3xl', '--lr-space-4xl', '--lr-font-size-4xl', '--lr-font-size-5xl', '--lr-layer-sticky', '--lr-layer-toast']) {
   assert.ok(tokensRootHeader.includes(stableToken), `tokens-root.css stability header lists ${stableToken}`);
 }
 

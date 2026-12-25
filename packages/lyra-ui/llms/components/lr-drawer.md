@@ -125,7 +125,8 @@ retint popups opened inside the drawer), `--lr-drawer-radius` (default `0`, or
 `--lr-dialog-backdrop-filter`, `--lr-dialog-width`, `--lr-dialog-max-width`, `--lr-dialog-spacing`,
 `--lr-dialog-spacing-block`, `--lr-dialog-panel-duration` and `--lr-dialog-backdrop-duration` —
 since `LyraDrawer` extends `LyraDialog`, including the shared overlay-surface family the panel
-paints from: `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius` and
+paints from (and its surface treatment, as on `lr-dialog`, where `data-lr-surface="solid"` on a wrapper or
+`<html>` needs `theme.css` or `theme-core.css`): `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius` and
 `--lr-overlay-shadow-modal`. The drawer's own `[part~="panel"]` rule squares the corners and steps
 the default elevation down to `var(--lr-shadow-l)` — three of its edges are flush with the viewport —
 so on this tag `--lr-overlay-radius` is overridden unless `floating` is set, while the fill, edge colour and a consumer

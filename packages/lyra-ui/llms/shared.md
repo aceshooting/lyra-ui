@@ -1669,13 +1669,14 @@ needs to sit inside a Lyra UI without looking foreign, and the file's header lis
 | Elevation             | `--lr-shadow-color`, `--lr-shadow-xs`, `--lr-shadow-s`, `--lr-shadow-m`, `--lr-shadow-l`, `--lr-shadow-xl`, `--lr-shadow`                                                                                                  |
 | Typography            | `--lr-font`, `--lr-font-mono`, the twelve `--lr-font-size-*` steps (`--lr-font-size-4xl` and `-5xl` derive from the `3xl` theme input at 1.25x and 1.5x), the four `--lr-font-weight-*` steps                                                                                                                        |
 | State and motion      | `--lr-focus-ring`, `--lr-focus-ring-color`, `--lr-focus-ring-width`, `--lr-focus-ring-offset`, `--lr-opacity-disabled`, `--lr-opacity-muted`, `--lr-duration-fast`, `--lr-duration-base`, `--lr-easing-standard`, `--lr-easing-emphasized`, `--lr-transition-fast`, `--lr-transition-base`, `--lr-transition-interactive` |
+| Stacking              | `--lr-layer-base`, `--lr-layer-content`, `--lr-layer-sticky`, `--lr-layer-dropdown`, `--lr-layer-popover`, `--lr-layer-modal`, `--lr-layer-toast` ([order and meaning](#tokens-with-a-contract-attached)) |
 
 The grid is stable as a whole because its [contrast contract](#semantic-colour-contrast-contract)
 covers matching `on`/`fill` tiers **and** the loud-fill accent text used on quiet fills and page
 surfaces. Custom palettes must preserve both kinds of pairing.
 
 **Visible but internal** (read them at your own risk; they may change in any release): `--lr-size-*`,
-`--lr-layer-*`, `--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
+`--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
 `--lr-otp-input-segment-size`, `--lr-scroll-fade-size`, `--lr-popover-viewport-clamp`,
 `--lr-mask-opaque`, `--lr-color-no-data`, `--lr-safe-area-top`, `--lr-safe-area-bottom`, and the
 private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
@@ -2297,7 +2298,9 @@ code. See each control's own reference page for its exact pair.
 
 ### Tokens with a contract attached
 
-- **The `--lr-layer-*` stacking scale** orders every z-index the library sets, lowest first:
+- **The `--lr-layer-*` stacking scale** orders every z-index the library sets. It is part of the
+  [stable subset](./shared/styles-and-tokens.md), so application chrome can read it; a site header uses
+  `z-index: var(--lr-layer-sticky)`. Lowest first:
   `--lr-layer-base` (`0`), `--lr-layer-content` (`1`, positioned content inside a component),
   `--lr-layer-sticky` (`100`, page-level sticky chrome such as `lr-page`'s banner, header and
   subheader), `--lr-layer-dropdown` (`900`), `--lr-layer-popover` and `--lr-layer-modal` (`1000`)

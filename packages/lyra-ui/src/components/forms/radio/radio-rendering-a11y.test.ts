@@ -603,7 +603,7 @@ it("retains the base flex layout when disabled state adds a second part token", 
   const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
 
   expect(base.part.contains("disabled")).to.be.true;
-  expect(getComputedStyle(base).display).to.equal("inline-flex");
+  expect(getComputedStyle(base).display).to.equal("flex");
   expect(getComputedStyle(base).alignItems).to.equal("center");
 });
 

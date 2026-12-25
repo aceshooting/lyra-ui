@@ -1729,13 +1729,14 @@ needs to sit inside a Lyra UI without looking foreign, and the file's header lis
 | Elevation             | `--lr-shadow-color`, `--lr-shadow-xs`, `--lr-shadow-s`, `--lr-shadow-m`, `--lr-shadow-l`, `--lr-shadow-xl`, `--lr-shadow`                                                                                                  |
 | Typography            | `--lr-font`, `--lr-font-mono`, the twelve `--lr-font-size-*` steps (`--lr-font-size-4xl` and `-5xl` derive from the `3xl` theme input at 1.25x and 1.5x), the four `--lr-font-weight-*` steps                                                                                                                        |
 | State and motion      | `--lr-focus-ring`, `--lr-focus-ring-color`, `--lr-focus-ring-width`, `--lr-focus-ring-offset`, `--lr-opacity-disabled`, `--lr-opacity-muted`, `--lr-duration-fast`, `--lr-duration-base`, `--lr-easing-standard`, `--lr-easing-emphasized`, `--lr-transition-fast`, `--lr-transition-base`, `--lr-transition-interactive` |
+| Stacking              | `--lr-layer-base`, `--lr-layer-content`, `--lr-layer-sticky`, `--lr-layer-dropdown`, `--lr-layer-popover`, `--lr-layer-modal`, `--lr-layer-toast` ([order and meaning](#tokens-with-a-contract-attached)) |
 
 The grid is stable as a whole because its [contrast contract](#semantic-colour-contrast-contract)
 covers matching `on`/`fill` tiers **and** the loud-fill accent text used on quiet fills and page
 surfaces. Custom palettes must preserve both kinds of pairing.
 
 **Visible but internal** (read them at your own risk; they may change in any release): `--lr-size-*`,
-`--lr-layer-*`, `--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
+`--lr-color-mix-*`, `--lr-hover-brightness`, `--lr-line-height-*`,
 `--lr-otp-input-segment-size`, `--lr-scroll-fade-size`, `--lr-popover-viewport-clamp`,
 `--lr-mask-opaque`, `--lr-color-no-data`, `--lr-safe-area-top`, `--lr-safe-area-bottom`, and the
 private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
@@ -2357,7 +2358,9 @@ code. See each control's own reference page for its exact pair.
 
 ### Tokens with a contract attached
 
-- **The `--lr-layer-*` stacking scale** orders every z-index the library sets, lowest first:
+- **The `--lr-layer-*` stacking scale** orders every z-index the library sets. It is part of the
+  [stable subset](./llms/shared/styles-and-tokens.md), so application chrome can read it; a site header uses
+  `z-index: var(--lr-layer-sticky)`. Lowest first:
   `--lr-layer-base` (`0`), `--lr-layer-content` (`1`, positioned content inside a component),
   `--lr-layer-sticky` (`100`, page-level sticky chrome such as `lr-page`'s banner, header and
   subheader), `--lr-layer-dropdown` (`900`), `--lr-layer-popover` and `--lr-layer-modal` (`1000`)
@@ -38172,7 +38175,8 @@ retint popups opened inside the drawer), `--lr-drawer-radius` (default `0`, or
 `--lr-dialog-backdrop-filter`, `--lr-dialog-width`, `--lr-dialog-max-width`, `--lr-dialog-spacing`,
 `--lr-dialog-spacing-block`, `--lr-dialog-panel-duration` and `--lr-dialog-backdrop-duration` —
 since `LyraDrawer` extends `LyraDialog`, including the shared overlay-surface family the panel
-paints from: `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius` and
+paints from (and its surface treatment, as on `lr-dialog`, where `data-lr-surface="solid"` on a wrapper or
+`<html>` needs `theme.css` or `theme-core.css`): `--lr-overlay-surface`, `--lr-overlay-border`, `--lr-overlay-radius` and
 `--lr-overlay-shadow-modal`. The drawer's own `[part~="panel"]` rule squares the corners and steps
 the default elevation down to `var(--lr-shadow-l)` — three of its edges are flush with the viewport —
 so on this tag `--lr-overlay-radius` is overridden unless `floating` is set, while the fill, edge colour and a consumer
@@ -38533,8 +38537,10 @@ no theme stylesheet or `theme.css` — it paints the built-in profile's Glass: t
 `--lr-theme-surface-opacity` (default 60%) over a 12px backdrop blur. The blur sits on an internal
 layer behind the panel content, so `getComputedStyle(panel).backdropFilter` reads `none` even while
 the backdrop is blurred; translucency never appears without that blur. `theme-core.css` defaults to
-Solid instead. For an opaque panel set `data-lr-surface="solid"` on the element, a wrapper or
-`<html>`, or call `setLyraStyle({ surface: 'solid' })`; reduced transparency, increased contrast and
+Solid instead. For an opaque panel set `data-lr-surface="solid"` on the element or call
+`setLyraStyle({ surface: 'solid' })`; both work without a theme stylesheet. The attribute on a
+wrapper or on `<html>` needs `theme.css` or `theme-core.css`, which carry the rules for scopes:
+`tokens-root.css` and the built-in token layer do not. Reduced transparency, increased contrast and
 forced colours paint it opaque too. `<lr-drawer>` behaves the same way.
 
 Otherwise the shared tokens the panel and its chrome read include the `--lr-size-20rem` /

@@ -58,6 +58,9 @@ export const styles = css`
   }
 
   [part~="box"] {
+    /* Layout containment hides the mark's baseline, which would move the control in a line of text
+       when it is checked. */
+    contain: layout;
     display: inline-flex;
     align-items: center;
     justify-content: center;

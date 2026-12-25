@@ -84,7 +84,8 @@
      --lr-font-weight-bold --lr-focus-ring --lr-focus-ring-color --lr-focus-ring-width
      --lr-focus-ring-offset --lr-opacity-disabled --lr-opacity-muted --lr-duration-fast
      --lr-duration-base --lr-easing-standard --lr-easing-emphasized --lr-transition-fast
-     --lr-transition-base --lr-transition-interactive
+     --lr-transition-base --lr-transition-interactive --lr-layer-base --lr-layer-content
+     --lr-layer-sticky --lr-layer-dropdown --lr-layer-popover --lr-layer-modal --lr-layer-toast
 
    HOW IT LAYERS. Outputs sit in the lr-theme cascade layer and the fallback mode switches in
    lr-base, so theme.css's mode layer and any unlayered application rule beat them whatever their

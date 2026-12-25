@@ -93,7 +93,7 @@ it('publishes the whole document layer, and names its stable subset in the heade
   );
   expect(withheld).to.deep.equal([]);
   // The stable subset stays a deliberate, smaller promise than "everything visible on :root".
-  const unstable = stable.filter((name) => /^--lr-(?:size-|layer-|color-mix-|line-height-)/.test(name));
+  const unstable = stable.filter((name) => /^--lr-(?:size-|color-mix-|line-height-)/.test(name));
   expect(unstable).to.deep.equal([]);
 });
 

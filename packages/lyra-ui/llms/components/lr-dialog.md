@@ -329,8 +329,10 @@ no theme stylesheet or `theme.css` — it paints the built-in profile's Glass: t
 `--lr-theme-surface-opacity` (default 60%) over a 12px backdrop blur. The blur sits on an internal
 layer behind the panel content, so `getComputedStyle(panel).backdropFilter` reads `none` even while
 the backdrop is blurred; translucency never appears without that blur. `theme-core.css` defaults to
-Solid instead. For an opaque panel set `data-lr-surface="solid"` on the element, a wrapper or
-`<html>`, or call `setLyraStyle({ surface: 'solid' })`; reduced transparency, increased contrast and
+Solid instead. For an opaque panel set `data-lr-surface="solid"` on the element or call
+`setLyraStyle({ surface: 'solid' })`; both work without a theme stylesheet. The attribute on a
+wrapper or on `<html>` needs `theme.css` or `theme-core.css`, which carry the rules for scopes:
+`tokens-root.css` and the built-in token layer do not. Reduced transparency, increased contrast and
 forced colours paint it opaque too. `<lr-drawer>` behaves the same way.
 
 Otherwise the shared tokens the panel and its chrome read include the `--lr-size-20rem` /

@@ -128,3 +128,22 @@ it('projects a child toggle change with no outstanding request using the current
   toggle.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'one', pressed: true } }));
   expect(details).to.deep.equal([['one'], ['one'], true]);
 });
+
+for (const [name, tag] of [['radio', 'lr-radio'], ['radio button', 'lr-radio-button'], ['checkbox', 'lr-checkbox']] as const) {
+  it(`${name} keeps its height and its label position when it is checked, whatever line height it inherits`, async () => {
+    const line = await fixture<HTMLElement>(`<div style="font:18px/2.4 sans-serif">Pay <${tag} value="a">One</${tag}></div>`);
+    const control = line.querySelector<HTMLElement & { checked: boolean; updateComplete: Promise<boolean> }>(tag)!;
+    await control.updateComplete;
+    const measure = () => {
+      const label = control.shadowRoot!.querySelector('[part~="label"]')!.getBoundingClientRect();
+      const base = control.shadowRoot!.querySelector('[part~="base"], .checkbox-layout')!.getBoundingClientRect();
+      return { host: control.getBoundingClientRect().height, base: base.height, label: label.top - line.getBoundingClientRect().top };
+    };
+    const before = measure();
+    if (tag !== 'lr-checkbox') expect(before.host).to.be.closeTo(before.base, 0.01);
+    control.checked = true;
+    await control.updateComplete;
+    const after = measure();
+    for (const key of ['host', 'label'] as const) expect(after[key], key).to.be.closeTo(before[key], 0.01);
+  });
+}
