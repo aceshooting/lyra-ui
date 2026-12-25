@@ -43,7 +43,7 @@ export function connectGeneratedNavigation(view: LyraGenViewElement, region: HTM
       && view.enabledActions === actions && view.bindingState === state && view.status === 'ready'
       && (!view.enabledActions || view.enabledActions.includes(action.name));
     const destination = destinationFor(action);
-    if (!valid() || !destination || catalog.actions?.[action.name]?.confirm !== true) { refuse(); return false; }
+    if (!valid() || !destination || catalog?.actions?.[action.name]?.confirm !== true) { refuse(); return false; }
 
     const heading = region.ownerDocument.createElement('h2');
     heading.textContent = options.strings.heading;

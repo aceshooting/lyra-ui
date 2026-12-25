@@ -31,7 +31,8 @@ export interface GenViewEditContext {
   readonly view: LyraGenView | undefined;
   readonly catalog: LyraGenCatalog | undefined;
   readonly nodes: ReadonlyMap<string, RenderedNode>;
-  localize(key: LyraGenEditStringKey): string;
+  localize(key: LyraGenEditStringKey, values?: Record<string, string | number>): string;
+  activeElement?(): Element | null;
   canEmit(): boolean;
   emitPatch(request: LyraGenPatchRequest): void;
 }
@@ -80,6 +81,14 @@ function buildPatchRequest(view: LyraGenView, operation: LyraGenPatchOperation):
   return Object.freeze({ surfaceId: view.surfaceId, revision: view.revision, patch });
 }
 
+const ACTION_PARTS = ['edit-move-earlier', 'edit-move-later', 'edit-title', 'edit-remove'] as const;
+
+function actionPartOf(button: HTMLButtonElement | undefined): string | undefined {
+  if (!button) return undefined;
+  const part = button.getAttribute('part') ?? '';
+  return ACTION_PARTS.find(token => part.split(/\s+/u).includes(token));
+}
+
 function focusableToolbarButtons(toolbar: HTMLElement): HTMLButtonElement[] {
   return [...toolbar.querySelectorAll<HTMLButtonElement>('button')].filter(button => !button.disabled);
 }
@@ -87,7 +96,9 @@ function focusableToolbarButtons(toolbar: HTMLElement): HTMLButtonElement[] {
 /** Manages opt-in direct-manipulation toolbars attached to rendered dashboard panels. */
 export class PanelEditController {
   private readonly bars = new Map<string, HTMLElement>();
+  private readonly activeActions = new Map<string, string>();
   private targets = new Map<string, EditablePanelTarget>();
+  private lastTargetOrder: string[] = [];
   private currentCtx?: GenViewEditContext;
   private editingNodeId?: string;
   private focusInputNodeId?: string;
@@ -98,7 +109,9 @@ export class PanelEditController {
   clear(): void {
     for (const bar of this.bars.values()) bar.remove();
     this.bars.clear();
+    this.activeActions.clear();
     this.targets.clear();
+    this.lastTargetOrder = [];
     this.currentCtx = undefined;
     this.editingNodeId = undefined;
     this.focusInputNodeId = undefined;
@@ -118,28 +131,41 @@ export class PanelEditController {
       this.clear();
       return;
     }
+    const active = ctx.activeElement ? ctx.activeElement() : ctx.ownerDocument.activeElement;
     const surfaceKey = `${ctx.view.surfaceId}:${ctx.view.revision}`;
+    let closedFocusedEditorId: string | undefined;
     if (this.lastSurfaceKey !== surfaceKey) {
+      if (this.editingNodeId && active && this.bars.get(this.editingNodeId)?.contains(active)) {
+        closedFocusedEditorId = this.editingNodeId;
+      }
       this.editingNodeId = undefined;
       this.focusInputNodeId = undefined;
-      this.restoreButtonNodeId = undefined;
+      this.restoreButtonNodeId = closedFocusedEditorId;
       this.lastSurfaceKey = surfaceKey;
     }
     const targets = collectEditablePanels(ctx.view, ctx.catalog);
     this.targets = targets;
     if (this.editingNodeId && !targets.has(this.editingNodeId)) this.editingNodeId = undefined;
 
+    let removedFocusedIndex = -1;
     for (const [id, bar] of [...this.bars]) {
       const record = ctx.nodes.get(id);
       if (!targets.has(id) || !record?.ready) {
+        if (active && bar.contains(active) && removedFocusedIndex < 0) {
+          removedFocusedIndex = this.lastTargetOrder.indexOf(id);
+        }
         bar.remove();
         this.bars.delete(id);
+        this.activeActions.delete(id);
       }
     }
 
+    let rescueButton: HTMLButtonElement | undefined;
+    const targetOrder: string[] = [];
     for (const [id, target] of targets) {
       const record = ctx.nodes.get(id);
       if (!record?.ready || record.node.type === LYRA_GEN_ISOLATED_TYPE) continue;
+      targetOrder.push(id);
       let bar = this.bars.get(id);
       if (!bar) {
         bar = ctx.ownerDocument.createElement('div');
@@ -147,34 +173,94 @@ export class PanelEditController {
         bar.setAttribute('role', 'toolbar');
         bar.dataset['genEditFor'] = id;
         bar.addEventListener('keydown', event => this.onToolbarKeydown(bar!, event));
+        bar.addEventListener('focusin', event => this.onToolbarFocusIn(bar!, id, event));
         this.bars.set(id, bar);
       }
       if (target.usesActionsSlot) bar.setAttribute('slot', 'actions');
       else bar.removeAttribute('slot');
+      const baseLabel = ctx.localize('genViewEditToolbar');
       const toolbarLabel = target.currentTitle
-        ? `${ctx.localize('genViewEditToolbar')}: ${target.currentTitle}`
-        : ctx.localize('genViewEditToolbar');
+        ? ctx.localize('genViewEditToolbarNamed', { label: baseLabel, title: target.currentTitle })
+        : baseLabel;
       bar.setAttribute('aria-label', toolbarLabel);
-      this.renderToolbarContents(ctx, bar, target);
+      const rescued = this.renderToolbarContents(ctx, bar, target, active);
+      if (rescued) rescueButton = rescued;
       const host = record.childMount ?? record.element;
       if (bar.parentNode !== host) host.prepend(bar);
     }
+    this.lastTargetOrder = targetOrder;
 
     if (this.focusInputNodeId) {
       const input = this.bars.get(this.focusInputNodeId)?.querySelector<HTMLInputElement>('[part="edit-title-input"]');
       this.focusInputNodeId = undefined;
       input?.focus();
       input?.select();
-    } else if (this.restoreButtonNodeId) {
-      const button = this.bars.get(this.restoreButtonNodeId)?.querySelector<HTMLButtonElement>('[part~="edit-title"]');
-      this.restoreButtonNodeId = undefined;
-      button?.focus();
+      return;
     }
+    if (this.restoreButtonNodeId) {
+      const restoreId = this.restoreButtonNodeId;
+      this.restoreButtonNodeId = undefined;
+      const restoreBar = this.bars.get(restoreId);
+      const button = restoreBar?.querySelector<HTMLButtonElement>('[part~="edit-title"]')
+        ?? (restoreBar ? focusableToolbarButtons(restoreBar)[0] : undefined);
+      if (restoreBar && button) {
+        this.syncToolbarTabindex(restoreBar, restoreId, button);
+        button.focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (rescueButton) {
+      rescueButton.focus({ preventScroll: true });
+    } else if (removedFocusedIndex >= 0 && targetOrder.length > 0) {
+      const neighborIndex = Math.min(removedFocusedIndex, targetOrder.length - 1);
+      const neighborId = targetOrder[neighborIndex]!;
+      const neighborBar = this.bars.get(neighborId);
+      const targetButton = neighborBar ? this.activeToolbarButton(neighborBar, neighborId) : undefined;
+      targetButton?.focus({ preventScroll: true });
+    }
+  }
+
+  private onToolbarFocusIn(bar: HTMLElement, id: string, event: FocusEvent): void {
+    if (bar.dataset['genEditMode'] !== 'actions') return;
+    const target = event.target as Element | null;
+    if (target?.tagName === 'BUTTON' && !(target as HTMLButtonElement).disabled) {
+      this.syncToolbarTabindex(bar, id, target as HTMLButtonElement);
+    }
+  }
+
+  private activeToolbarButton(bar: HTMLElement, id: string): HTMLButtonElement | undefined {
+    const enabled = focusableToolbarButtons(bar);
+    if (!enabled.length) return undefined;
+    const saved = this.activeActions.get(id);
+    return (saved ? enabled.find(button => actionPartOf(button) === saved) : undefined) ?? enabled[0];
+  }
+
+  private syncToolbarTabindex(bar: HTMLElement, id: string, preferred?: HTMLButtonElement): HTMLButtonElement | undefined {
+    const buttons = [...bar.querySelectorAll<HTMLButtonElement>('button')];
+    const enabled = buttons.filter(button => !button.disabled);
+    const chosen = (preferred && !preferred.disabled ? preferred : undefined)
+      ?? this.activeToolbarButton(bar, id)
+      ?? enabled[0];
+    for (const button of buttons) {
+      button.tabIndex = button === chosen ? 0 : -1;
+    }
+    const part = actionPartOf(chosen);
+    if (part) this.activeActions.set(id, part);
+    return chosen;
   }
 
   private onToolbarKeydown(bar: HTMLElement, event: KeyboardEvent): void {
     const ctx = this.currentCtx;
     if (!ctx || bar.dataset['genEditMode'] === 'title') return;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) return;
     const buttons = focusableToolbarButtons(bar);
     const current = buttons.indexOf(event.target as HTMLButtonElement);
     if (current < 0) return;
@@ -187,11 +273,19 @@ export class PanelEditController {
     else if (event.key === 'End') nextIndex = buttons.length - 1;
     if (nextIndex >= 0) {
       event.preventDefault();
-      buttons[nextIndex]!.focus();
+      const targetButton = buttons[nextIndex]!;
+      const id = bar.dataset['genEditFor'] ?? '';
+      this.syncToolbarTabindex(bar, id, targetButton);
+      targetButton.focus();
     }
   }
 
-  private renderToolbarContents(ctx: GenViewEditContext, bar: HTMLElement, target: EditablePanelTarget): void {
+  private renderToolbarContents(
+    ctx: GenViewEditContext,
+    bar: HTMLElement,
+    target: EditablePanelTarget,
+    active: Element | null,
+  ): HTMLButtonElement | undefined {
     const doc = ctx.ownerDocument;
     const id = target.node.id;
     const isEditing = this.editingNodeId === id && target.canEditTitle;
@@ -204,7 +298,7 @@ export class PanelEditController {
         if (input) input.setAttribute('aria-label', ctx.localize('genViewEditTitleInput'));
         if (saveBtn) this.labelButton(saveBtn, ctx.localize('genViewEditTitleSave'), true);
         if (cancelBtn) this.labelButton(cancelBtn, ctx.localize('genViewEditTitleCancel'), true);
-        return;
+        return undefined;
       }
       bar.dataset['genEditMode'] = 'title';
       const input = doc.createElement('input');
@@ -234,7 +328,10 @@ export class PanelEditController {
         if (liveCtx) this.sync(liveCtx);
       };
 
+      input.addEventListener('input', event => { event.stopPropagation(); });
+      input.addEventListener('change', event => { event.stopPropagation(); });
       input.addEventListener('keydown', event => {
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           event.stopPropagation();
@@ -249,7 +346,7 @@ export class PanelEditController {
       const saveBtn = this.makeButton(doc, 'edit-action edit-title-save', ctx.localize('genViewEditTitleSave'), ctx.localize('genViewEditTitleSave'), false, commit);
       const cancelBtn = this.makeButton(doc, 'edit-action edit-title-cancel', ctx.localize('genViewEditTitleCancel'), ctx.localize('genViewEditTitleCancel'), false, cancel);
       bar.replaceChildren(input, saveBtn, cancelBtn);
-      return;
+      return undefined;
     }
 
     const expectedCount = target.canEditTitle ? 4 : 3;
@@ -258,11 +355,17 @@ export class PanelEditController {
       const later = bar.querySelector<HTMLButtonElement>('[part~="edit-move-later"]');
       const titleBtn = bar.querySelector<HTMLButtonElement>('[part~="edit-title"]');
       const remove = bar.querySelector<HTMLButtonElement>('[part~="edit-remove"]');
+      const earlierDisabling = Boolean(earlier && active === earlier && !target.prevSiblingId);
+      const laterDisabling = Boolean(later && active === later && !target.nextSiblingId);
       if (earlier) { earlier.disabled = !target.prevSiblingId; this.labelButton(earlier, ctx.localize('genViewEditMoveEarlier'), false); }
       if (later) { later.disabled = !target.nextSiblingId; this.labelButton(later, ctx.localize('genViewEditMoveLater'), false); }
       if (titleBtn) this.labelButton(titleBtn, ctx.localize('genViewEditTitle'), false);
       if (remove) this.labelButton(remove, ctx.localize('genViewEditRemove'), false);
-      return;
+      if (earlierDisabling) return this.syncToolbarTabindex(bar, id, later && !later.disabled ? later : undefined);
+      if (laterDisabling) return this.syncToolbarTabindex(bar, id, earlier && !earlier.disabled ? earlier : undefined);
+      const focusedButton = active && bar.contains(active) && active.tagName === 'BUTTON' ? active as HTMLButtonElement : undefined;
+      this.syncToolbarTabindex(bar, id, focusedButton);
+      return undefined;
     }
 
     bar.dataset['genEditMode'] = 'actions';
@@ -326,6 +429,8 @@ export class PanelEditController {
     ));
 
     bar.replaceChildren(...items);
+    this.syncToolbarTabindex(bar, id);
+    return undefined;
   }
 
   private labelButton(button: HTMLButtonElement, label: string, isText: boolean): void {

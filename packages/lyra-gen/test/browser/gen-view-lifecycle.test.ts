@@ -338,3 +338,118 @@ describe('lr-gen-view in another document', () => {
     } finally { frame.remove(); }
   });
 });
+
+describe('lr-gen-view reentrant synchronous listeners', () => {
+  it('handles synchronous reparent inside lr-gen-ready without interrupted or duplicate settlements', async () => {
+    const staging = await fixture<HTMLElement>(html`<div></div>`);
+    const target = await fixture<HTMLElement>(html`<div></div>`);
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    element.catalog = catalog;
+    element.document = view(stack(field('a', 'A')));
+    const settlements: LyraGenSettled[] = [];
+    let readies = 0;
+    element.addEventListener('lr-gen-settled', event => settlements.push((event as CustomEvent<LyraGenSettled>).detail));
+    element.addEventListener('lr-gen-ready', () => {
+      readies++;
+      target.append(element);
+    });
+    staging.append(element);
+    const settled = await element.whenSettled(0);
+    await waitUntil(() => element.status === 'ready', 'Reparented view returns to ready', { timeout: 5000 });
+    await frames();
+    expect(readies).to.equal(1);
+    expect(settled).to.deep.equal({ surfaceId: 'lifecycle', revision: 0, outcome: 'ready' });
+    expect(settlements).to.deep.equal([{ surfaceId: 'lifecycle', revision: 0, outcome: 'ready' }]);
+  });
+
+  it('handles synchronous disconnect inside lr-gen-ready without settling interrupted', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    element.catalog = catalog;
+    element.document = view(stack(field('a', 'A')));
+    const settlements: LyraGenSettled[] = [];
+    element.addEventListener('lr-gen-settled', event => settlements.push((event as CustomEvent<LyraGenSettled>).detail));
+    element.addEventListener('lr-gen-ready', () => { element.remove(); });
+    host.append(element);
+    const settled = await element.whenSettled(0);
+    expect(settled).to.deep.equal({ surfaceId: 'lifecycle', revision: 0, outcome: 'ready' });
+    expect(settlements).to.deep.equal([{ surfaceId: 'lifecycle', revision: 0, outcome: 'ready' }]);
+  });
+
+  it('bails out of actions and confirmation when lr-gen-state-change disconnects the host or narrows limits', async () => {
+    const dualCatalog = createCatalog({
+      id: 'dual', version: '1',
+      components: {
+        stack: { tag: 'div', properties: {}, children: true },
+        form: { tag: 'form', properties: {}, children: true, events: ['submit'] },
+        field: { tag: 'input', properties: { value: { type: 'string', maxLength: 64 } }, fieldPurpose: 'general', bindings: { value: { event: 'input', property: 'value' } }, events: ['input'] },
+      },
+      actions: {
+        save: { payload: { type: 'null' }, confirm: true },
+        submitForm: { payload: { type: 'object', properties: { a: { type: 'string' } }, additionalProperties: false } },
+      },
+    });
+    const dualDoc: LyraGenView = {
+      version: '1', surfaceId: 'dual', revision: 0, catalog: { id: 'dual', version: '1' },
+      root: { id: 'root', type: 'stack', children: [{ id: 'a', type: 'field', props: { value: 'init' }, bindings: { value: '/a' }, action: { name: 'save', payload: null } }] },
+    };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${dualCatalog} .document=${dualDoc}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    let confirmations = 0;
+    let actions = 0;
+    element.confirmAction = () => { confirmations++; return true; };
+    element.addEventListener('lr-gen-action', () => actions++);
+    element.addEventListener('lr-gen-state-change', () => { element.remove(); });
+    const control = node(element, 'a');
+    control.value = 'next';
+    control.dispatchEvent(new Event('input'));
+    await Promise.resolve();
+    expect(confirmations).to.equal(0);
+    expect(actions).to.equal(0);
+
+    // Narrowing limits synchronously before submit denies cleanly instead of throwing an unhandled rejection.
+    const submitDoc: LyraGenView = {
+      version: '1', surfaceId: 'dual-submit', revision: 0, catalog: { id: 'dual', version: '1' },
+      root: { id: 'form', type: 'form', action: { name: 'submitForm' }, children: [{ id: 'a', type: 'field', props: { value: 'hello world' }, bindings: { value: '/a' } }] },
+    };
+    const formEl = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${dualCatalog} .document=${submitDoc}></lr-gen-view>`);
+    await waitUntil(() => formEl.status === 'ready');
+    const errors: string[] = [];
+    let formActions = 0;
+    formEl.addEventListener('lr-gen-error', event => errors.push(...event.detail.diagnostics.map(d => d.code)));
+    formEl.addEventListener('lr-gen-action', () => formActions++);
+    formEl.limits = { maxBytes: 1 };
+    node<HTMLFormElement>(formEl, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await Promise.resolve();
+    expect(formActions).to.equal(0);
+    expect(errors).to.include('action.denied');
+  });
+
+  it('does not repopulate loads or re-run prepareNode when lr-gen-error inside failNode disconnects the host', async () => {
+    let loaderCalls = 0;
+    let prepareCalls = 0;
+    const failCatalog = createCatalog({
+      id: 'fail-reentrant', version: '1',
+      components: {
+        bad: {
+          tag: 'p', properties: { title: { type: 'string' } },
+          load: async () => { loaderCalls++; },
+          prepareProperties: () => { prepareCalls++; throw new Error('boom'); },
+        },
+      },
+    });
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const element = document.createElement('lr-gen-view') as LyraGenViewElement;
+    element.catalog = failCatalog;
+    element.document = { version: '1', surfaceId: 'fail-reentrant', revision: 0, catalog: { id: 'fail-reentrant', version: '1' }, root: { id: 'b', type: 'bad', props: { title: 'x' } } };
+    element.addEventListener('lr-gen-error', () => {
+      element.remove();
+      (element as unknown as { loads: Map<unknown, unknown> }).loads.clear();
+    });
+    host.append(element);
+    await waitUntil(() => !element.isConnected, 'Disconnected by lr-gen-error listener', { timeout: 5000 });
+    expect((element as unknown as { loads: Map<unknown, unknown> }).loads.size).to.equal(0);
+    expect(loaderCalls).to.equal(1);
+    expect(prepareCalls).to.equal(1);
+  });
+});

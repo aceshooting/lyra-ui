@@ -1,4 +1,4 @@
-import { jsonStringBytes, pointerSegment, safeKey } from './json-bytes.js';
+import { jsonStringBytes, ownDataProperty, pointerSegment, safeKey } from './json-bytes.js';
 import { compileSchemaPattern } from './schema-pattern.js';
 export { pointerSegment, safeKey };
 import type { JsonValue, LyraGenDiagnostic, LyraGenLimits, LyraGenMapSchema, LyraGenResult, LyraGenSchema } from './types.js';
@@ -18,14 +18,20 @@ export const DEFAULT_LIMIT_VALUES: Readonly<Required<LyraGenLimits>> = Object.fr
 });
 const LIMIT_NAMES = Object.keys(DEFAULT_LIMIT_VALUES) as (keyof LyraGenLimits)[];
 
-function computeLimits(overrides: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> {
-  const result = { ...DEFAULT_LIMIT_VALUES };
+function ownLimitNumber(overrides: object, key: keyof LyraGenLimits): number | undefined {
+  const { present, value, accessor } = ownDataProperty(overrides, key);
+  if (!present || accessor) return undefined;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(HARD_LIMIT_VALUES[key], Math.max(1, Math.floor(value)))
+    : undefined;
+}
+
+function computeLimits(overrides: unknown, base: Readonly<Required<LyraGenLimits>> = DEFAULT_LIMIT_VALUES): Readonly<Required<LyraGenLimits>> {
+  const result = { ...base };
+  if (typeof overrides !== 'object' || overrides === null) return Object.freeze(result);
   for (const key of LIMIT_NAMES) {
-    const descriptor = Object.getOwnPropertyDescriptor(overrides, key);
-    const value: unknown = descriptor && 'value' in descriptor ? descriptor.value : undefined;
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-      result[key] = Math.min(HARD_LIMIT_VALUES[key], Math.max(1, Math.floor(value)));
-    }
+    const value = ownLimitNumber(overrides, key);
+    if (value !== undefined) result[key] = value;
   }
   return Object.freeze(result);
 }
@@ -33,9 +39,11 @@ function computeLimits(overrides: Partial<LyraGenLimits>): Readonly<Required<Lyr
 /** Frozen overrides (including every resolved result) cannot change, so their resolution is reused. */
 const resolvedLimits = new WeakMap<object, Readonly<Required<LyraGenLimits>>>();
 let defaultLimits: Readonly<Required<LyraGenLimits>> | undefined;
+let hardLimits: Readonly<Required<LyraGenLimits>> | undefined;
 export function resolveLimitValues(overrides?: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> {
-  if (overrides === undefined) return defaultLimits ??= remember(computeLimits({}));
-  const cacheable = typeof overrides === 'object' && overrides !== null && Object.isFrozen(overrides);
+  if (typeof overrides !== 'object' || overrides === null) return defaultLimits ??= remember(computeLimits({}));
+  let cacheable = false;
+  try { cacheable = Object.isFrozen(overrides); } catch { return defaultLimits ??= remember(computeLimits({})); }
   const cached = cacheable ? resolvedLimits.get(overrides) : undefined;
   if (cached) return cached;
   const result = remember(computeLimits(overrides));
@@ -48,8 +56,10 @@ function remember(limits: Readonly<Required<LyraGenLimits>>): Readonly<Required<
 }
 
 /** Bounds for data the host supplies itself, such as a query result: the hard limits, unless the host set narrower ones. */
-export const resolveHostDataLimits = (overrides?: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> =>
-  resolveLimitValues({ ...HARD_LIMIT_VALUES, ...overrides });
+export function resolveHostDataLimits(overrides?: Partial<LyraGenLimits>): Readonly<Required<LyraGenLimits>> {
+  if (typeof overrides !== 'object' || overrides === null) return hardLimits ??= remember(computeLimits({}, HARD_LIMIT_VALUES));
+  return computeLimits(overrides, HARD_LIMIT_VALUES);
+}
 
 const limitKeys = new WeakMap<Readonly<LyraGenLimits>, string>();
 /** A value identity for resolved limits, so caches can compare two resolutions cheaply. */

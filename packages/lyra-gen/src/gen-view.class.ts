@@ -2,50 +2,59 @@ import { html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { AnnouncementSinkController } from '@aceshooting/lyra-ui/utilities/announcer.js';
-import { initialCatalog } from './catalogs/examples.js';
 import {
-  createAction,
-  createSurfaceState,
-  diffViews,
-  reconcileSurfaceState,
   restoreSnapshot as validateSnapshot,
-  validateView,
   type LyraGenSnapshot,
   type LyraGenSurfaceState,
   type LyraGenViewChanges,
 } from './runtime.js';
-import { setSurfaceStateWithLimits } from './surface-state.js';
 import { resolveHostDataLimits } from './json-admission.js';
-import { LYRA_GEN_ISOLATED_TYPE, validateCanonicalView } from './isolation.js';
-import { readPointer } from './references.js';
-import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
+import { isUsableCatalog, LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
+import { resolveLimits } from './schema.js';
 import { notifyFailureCategories, type LyraGenFailureCallback } from './diagnostics.js';
 import { EXPORT_HEADING_KEYS, LYRA_GEN_STRINGS } from './localization.js';
 import type { DataExportHeadings } from './data-export.js';
-import { loadCatalogComponent } from './preload.js';
+import { loadCatalogComponent, markCatalogComponentWarmed } from './preload.js';
 import { styles } from './gen-view.styles.js';
 import type { LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import { LiveValues } from './live-values.js';
 import { changedQueries, QueryRuns, type LyraGenQueryProvider, type LyraGenQueryRequest } from './query-runs.js';
-import { elementProperty, keepReaderChange, placeChildren, type RenderedNode } from './rendered-node.js';
+import { placeChildren, type RenderedNode } from './rendered-node.js';
+import {
+  admitViewTransition,
+  parseResetPointers,
+  resetFormState,
+  resetOwnedState,
+  syncAdoptedViewStyles,
+  type CommittedBaseline,
+  type GenViewAdmissionHost,
+  type GenViewResetHost,
+  type SnapshotRestoreEntry,
+} from './gen-view-admission.js';
+import {
+  captureSurfaceFocus,
+  installNodeEvents,
+  restoreOrRescueFocus,
+  SurfaceEventContainment,
+  type GenViewInteractionHost,
+} from './gen-view-interaction.js';
 import {
   conflictsWithRevision,
   convertExportTree,
-  definitionsIn,
   hasEntries,
   ISOLATED_DEFINITION,
   LYRA_GEN_EDIT_STRINGS,
   nodePathIn,
   normalizeRecovery,
   ownData,
-  previewNodeIds,
   readsItem,
   readsLiveOrItem,
-  readsStateOrItem,
   RENDER_SLICE_MS,
   RENDER_SLICE_STEPS,
   requestFrame,
+  RevisionSettlement,
+  staticDefinitionsIn,
   viewIdentity,
   type LoadState,
   type LyraGenEditStringKey,
@@ -59,10 +68,14 @@ import { own } from './json-bytes.js';
 import {
   announceLiveNodes,
   applyPreparedNode,
+  computeSourceChanges,
+  evaluateReadiness,
+  inputsMatchAllButLive,
+  nextRenderFrame,
   prepareNode,
   prepareTree,
-  settleChild,
   type GenViewPrepareContext,
+  type GenViewReadinessHost,
 } from './gen-view-render.js';
 import type {
   GenViewEditContext,
@@ -195,23 +208,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   @property({ attribute: false }) viewStyles: readonly CSSStyleSheet[] = [];
   private adoptedViewStyles: readonly CSSStyleSheet[] = [];
 
-  private syncViewStyles(sheets: readonly CSSStyleSheet[]): void {
-    const root = this.shadowRoot;
-    if (!root || !('adoptedStyleSheets' in root)) return;
-    if (sheets.length === 0 && this.adoptedViewStyles.length === 0) return;
-    const retained = root.adoptedStyleSheets.filter(sheet => !this.adoptedViewStyles.includes(sheet));
-    const additions = [...new Set(sheets)].filter(sheet => !retained.includes(sheet));
-    try {
-      root.adoptedStyleSheets = [...retained, ...additions];
-      this.adoptedViewStyles = additions;
-    } catch (error) {
-      // Native adoption rejects non-constructed sheets and sheets belonging to another document.
-      if (!(error && typeof error === 'object' && 'name' in error && error.name === 'NotAllowedError')) throw error;
-      root.adoptedStyleSheets = retained;
-      this.adoptedViewStyles = [];
-    }
-  }
-
   /** Optional local observation of coarse failure categories; receives no source or diagnostic details. */
   @property({ attribute: false }) failureCategories?: LyraGenFailureCallback;
   /**
@@ -236,8 +232,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   get recovery(): LyraGenRecoveryMode { return this._recovery; }
   set recovery(value: LyraGenRecoveryMode) {
     const previous = this._recovery;
-    const normalized = normalizeRecovery(value);
-    this._recovery = normalized;
+    this._recovery = normalizeRecovery(value);
     this.requestUpdate('recovery', previous);
   }
   /**
@@ -257,8 +252,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   @property({ type: Boolean, reflect: true }) editable = false;
   /** Complete view; publish a higher revision to patch the same surface. */
   @property({ attribute: false }) document?: LyraGenView;
-  /** Trusted catalog; only its declared tags, properties, and loaders are used. */
-  @property({ attribute: false }) catalog: LyraGenCatalog = initialCatalog;
+  /** Trusted catalog; only its declared tags, properties, and loaders are used. Required before a document can be admitted. */
+  @property({ attribute: false }) catalog?: LyraGenCatalog;
   /** Initial values, or authoritative values in controlled mode. Reassignment replaces local state. */
   @property({ attribute: false }) bindingState: JsonValue = {};
   /**
@@ -323,18 +318,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    */
   whenSettled(revision?: number): Promise<LyraGenSettled> {
     const committed = this.previewing ? undefined : viewIdentity(this.document);
-    const pending = this.pendingSettle;
-    const target = revision ?? committed?.revision ?? pending?.revision;
-    const targetSurface = committed?.surfaceId ?? pending?.surfaceId;
-    const last = this.lastSettled;
-    // A settled revision only answers for the surface it belongs to; another surface waits for its own.
-    const sameSurface = last !== undefined && last.surfaceId === targetSurface;
-    // A revision pending again (re-armed by a reconnect or a queued re-admission) waits for its new outcome.
-    const reAdmittingTarget = this.hasPendingAdmission(committed) && (target === undefined || target === committed?.revision);
-    const awaitingAgain = (pending !== undefined && pending.surfaceId === targetSurface && pending.revision === target) || reAdmittingTarget;
-    if (last && sameSurface && !awaitingAgain && last.revision === target) return Promise.resolve(last);
-    if (last && sameSurface && target !== undefined && target < last.revision) return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
-    return new Promise(resolve => { this.settleWaiters.push({ surfaceId: targetSurface, revision: target, resolve }); });
+    return this.settlement.whenSettled(committed, this.hasPendingAdmission(committed), revision);
   }
 
   private hasPendingAdmission(committed: ViewIdentity | undefined): boolean {
@@ -350,33 +334,16 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     );
   }
 
-  private pendingSettle?: ViewIdentity;
+  private readonly settlement = new RevisionSettlement();
+  private readonly containment = new SurfaceEventContainment();
   /** Rendered elements a `visible` condition currently hides. */
   private readonly conditionHidden = new WeakSet<HTMLElement>();
-  private lastSettled?: LyraGenSettled;
-  private readonly settleWaiters: { readonly surfaceId: string | undefined; readonly revision: number | undefined; readonly resolve: (detail: LyraGenSettled) => void }[] = [];
+  /** Rendered elements whose `aria-busy="true"` was applied by this view for a partial preview. */
+  private readonly partialBusy = new WeakSet<HTMLElement>();
   private settle(outcome: LyraGenSettledOutcome): void {
-    const pending = this.pendingSettle;
-    if (!pending) return;
-    this.pendingSettle = undefined;
-    const detail: LyraGenSettled = { surfaceId: pending.surfaceId, revision: pending.revision, outcome };
-    this.lastSettled = detail;
-    for (const waiter of this.settleWaiters.splice(0)) {
-      if (waiter.surfaceId !== undefined && waiter.surfaceId !== detail.surfaceId) {
-        this.settleWaiters.push(waiter);
-        continue;
-      }
-      if (waiter.revision === undefined || waiter.revision === detail.revision) waiter.resolve(detail);
-      else if (waiter.revision < detail.revision) waiter.resolve({ surfaceId: detail.surfaceId, revision: waiter.revision, outcome: 'superseded' });
-      else this.settleWaiters.push(waiter);
-    }
-    this.emit('lr-gen-settled', detail);
+    this.settlement.settle(outcome, detail => { this.emit('lr-gen-settled', detail); });
   }
 
-  /**
-   * The streaming preview while it is ahead of the committed document, otherwise the document. A
-   * preview whose view has no readable surface id and revision is ignored.
-   */
   private get previewing(): boolean {
     const preview = viewIdentity(ownData(this.partial, 'view'));
     if (!preview) return false;
@@ -386,9 +353,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private get viewSource(): LyraGenView | undefined { return this.previewing ? ownData(this.partial, 'view') as LyraGenView : this.document; }
   private previewNodes: ReadonlySet<string> = new Set();
   private acceptedPreview = false;
-  /** The last committed view and its state while a streaming preview is displayed instead. */
-  private committedBase?: { readonly view: LyraGenView; readonly state: LyraGenSurfaceState };
-  /** The committed baseline: the accepted view itself unless a preview is displayed. */
+  private committedBase?: CommittedBaseline;
   private get committed(): { readonly view: LyraGenView; readonly state?: LyraGenSurfaceState } | undefined {
     if (this.acceptedPreview) return this.committedBase;
     return this.accepted ? { view: this.accepted, ...(this.localState ? { state: this.localState } : {}) } : undefined;
@@ -417,7 +382,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return this.acceptedView ? this.localState : undefined;
   }
 
-  private snapshotRestore?: { readonly snapshot: LyraGenSnapshot; readonly catalog: LyraGenCatalog };
+  private snapshotRestore?: SnapshotRestoreEntry;
   private processedLimits?: Partial<LyraGenLimits>;
   private processedRecovery: LyraGenRecoveryMode = 'strict';
   private processedLegacy = false;
@@ -427,7 +392,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private get resolvedLimits(): Readonly<Required<LyraGenLimits>> {
     const cache = this.limitsCache;
     if (cache && cache.input === this.limits) return cache.value;
-    const value = Object.freeze(resolveLimits(this.limits ?? {}));
+    const value = Object.freeze(resolveLimits(this.limits));
     this.limitsCache = { input: this.limits, value };
     return value;
   }
@@ -445,7 +410,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.requestUpdate();
   });
   private reportedCut?: ViewIdentity;
-  /** Current item of every rendered repeat-template node, rebuilt on each preparation. */
   private itemValues = new Map<string, JsonValue>();
   private readinessErrorGeneration?: number;
   private accepted?: LyraGenView;
@@ -454,22 +418,16 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private localState?: LyraGenSurfaceState;
   private invalid = false;
   private nodes = new Map<string, RenderedNode>();
-  /** The committed preparation tree, kept so `exportSnapshot()` can describe what is displayed. */
   private exportRoot?: PreparedNode;
   private renderTask?: AbortController;
-  /** Whether the in-flight render still matches every input except live data. */
   private renderCurrent?: () => boolean;
   private readonly live = new LiveValues(() => this.acceptedPreview);
-  /** Whether the inputs of the last render that threw are still current. */
   private renderFailed?: () => boolean;
-  /** Live data changed while a render was in flight; it re-prepares the affected nodes after committing. */
   private renderFollowUp = false;
-  /** Inputs of the last committed preparation, for incremental re-preparation. */
   private committedInputs?: RenderInputs;
   private renderComplete: Promise<void> = Promise.resolve();
   private committedSource?: LyraGenView;
   private readonly loads = new Map<LyraGenComponent, LoadState>();
-  /** Nodes whose own values could not be prepared in this generation; each renders its own fallback. */
   private readonly failedNodes = new Map<string, LyraGenNode>();
   private clearFailedNodes(predicate: (node: LyraGenNode) => boolean): void {
     for (const [id, node] of this.failedNodes) if (predicate(node)) this.failedNodes.delete(id);
@@ -481,6 +439,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private liveSurfaceId?: string;
   private editController?: PanelEditController;
   private editLoad?: Promise<PanelEditController>;
+  private editModuleLoader: () => Promise<{ readonly PanelEditController: typeof PanelEditController }> = () => import('./gen-view-edit.js');
+  private lastRenderedDirection?: 'ltr' | 'rtl';
+  private formResets?: { readonly nodeId: string; readonly event: Event }[];
   private cancelFrame?: () => void;
   private finishFrame?: () => void;
   private mounted = false;
@@ -494,28 +455,27 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.syncViewStyles(this.viewStyles);
+    this.adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, this.viewStyles, this.adoptedViewStyles);
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
-    // A reconnect re-renders the committed revision, so it is pending again unless it already ended
-    // ready, or was rejected (a rejected document is only validated again when an input changes).
     const document = this.previewing ? undefined : viewIdentity(this.document);
-    if (document && !this.pendingSettle && !this.invalid && !(this.lastSettled?.outcome === 'ready' && this.lastSettled.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision)) {
-      this.pendingSettle = { surfaceId: document.surfaceId, revision: document.revision };
+    const last = this.settlement.last;
+    if (document && !this.settlement.pending && !this.invalid && !(last?.outcome === 'ready' && last.surfaceId === document.surfaceId && last.revision === document.revision)) {
+      this.settlement.pending = { surfaceId: document.surfaceId, revision: document.revision };
     }
     this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
-    this.syncViewStyles([]);
+    this.adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, [], this.adoptedViewStyles);
     super.disconnectedCallback();
     this.generation++;
     this.stopRender();
     this.stopReadiness();
     this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
-    if (!this.pendingSettle && !this.previewing) {
+    if (!this.settlement.pending && !this.previewing) {
       const pendingDoc = viewIdentity(this.document);
       if (pendingDoc && (this.document !== this.processedDocument || this.pendingChanges.size > 0)) {
-        this.pendingSettle = { surfaceId: pendingDoc.surfaceId, revision: pendingDoc.revision };
+        this.settlement.pending = { surfaceId: pendingDoc.surfaceId, revision: pendingDoc.revision };
       }
     }
     this.settle('interrupted');
@@ -524,7 +484,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.liveNodeTexts.clear();
     this.liveSurfaceId = undefined;
     this.editController?.clear();
-    // A reconnected view starts pending loads again and retries components that failed to load.
     for (const [definition, state] of this.loads) if (state.status !== 'ready') this.loads.delete(definition);
     this.cancelFrame?.();
     this.cancelFrame = undefined;
@@ -580,17 +539,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const editOnly = effective.size > 0 && [...effective.keys()].every(key => key === 'editable');
     if (editOnly && this.readinessStatus === 'ready' && this.showsAccepted) return;
     const liveOnly = effective.size > 0 && [...effective.keys()].every(key => key === 'liveData');
-    // Rapid live data must not restart a render before it commits: let it finish, then re-prepare
-    // only the nodes that read live data.
     const coalesce = liveOnly && this.renderCurrent?.() === true;
     if (coalesce) this.renderFollowUp = true;
-    else {
-      this.stopRender();
-    }
-    // Keep an in-flight readiness check for the already-committed document running while live data streams.
-    if (!liveOnly || !this.showsAllButLive()) {
-      this.stopReadiness();
-    }
+    else this.stopRender();
+    if (!liveOnly || !this.showsAllButLive()) this.stopReadiness();
     this.processedDocument = this.viewSource;
     this.processedCatalog = this.catalog;
     this.processedBindingState = this.bindingState;
@@ -598,10 +550,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.processedRecovery = this.recovery;
     this.processedLegacy = this.legacy;
     this.processedControlled = this.controlled;
-    // A ready view shows new live data in place, so it stays ready unless that fails or needs a load.
-    if (!liveOnly || this.readinessStatus !== 'ready' || !this.showsAllButLive()) this.setReadiness(this.viewSource ? 'loading' : 'empty');
-    // Every path, including an empty or rejected view, reconciles the running queries afterwards.
-    this.admit(effective);
+    if (!liveOnly || this.readinessStatus !== 'ready' || !this.showsAllButLive()) {
+      this.setReadiness(this.viewSource ? 'loading' : 'empty');
+    }
+    admitViewTransition(this.admissionHost(), effective);
     if (effective.has('liveData')) {
       this.live.forgetCopies();
       this.clearFailedNodes(readsLiveOrItem);
@@ -610,161 +562,134 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (effective.has('queryProvider')) this.clearFailedNodes(node => node.dataQuery !== undefined || readsItem(node));
     if (effective.has('enabledActions') || effective.has('confirmAction')) this.cancelConfirmations();
     this.syncQueries(effective.has('queryProvider') || effective.has('catalog'));
-    // A failed render stays failed until one of its inputs changes; `updated()` starts no new one.
     if (this.accepted && !this.invalid && this.renderFailed?.()) this.setReadiness('error');
   }
 
-  /** Validate and accept the current view source, or clear or reject it. */
-  private admit(changed: PropertyValues): void {
-    const reAdmitState = (changed.has('bindingState') || changed.has('controlled')) && (!this.accepted || this.invalid || this.acceptedSource !== this.viewSource) && Boolean(this.viewSource);
-    const fullAdmission = changed.has('document') || changed.has('partial') || changed.has('catalog') || changed.has('limits') || changed.has('recovery') || changed.has('legacy') || reAdmitState;
-    const stateAdmission = !fullAdmission && (changed.has('bindingState') || changed.has('controlled')) && Boolean(this.accepted);
-    if (fullAdmission || stateAdmission) {
-      const document = this.previewing ? undefined : viewIdentity(this.document);
-      if (changed.has('document') || changed.has('partial')) {
-        const pending = this.pendingSettle;
-        if (pending && !(document && document.surfaceId === pending.surfaceId && document.revision === pending.revision)) this.settle('superseded');
-      }
-      const reAdmittingInput = changed.has('catalog') || changed.has('limits') || changed.has('recovery') || changed.has('legacy') || changed.has('bindingState') || changed.has('controlled');
-      if (document && !this.pendingSettle) {
-        const sameSettled = this.lastSettled?.surfaceId === document.surfaceId && this.lastSettled.revision === document.revision;
-        const alreadyReady = sameSettled && this.lastSettled?.outcome === 'ready';
-        const alreadySettled = sameSettled && (this.lastSettled?.outcome === 'ready' || this.lastSettled?.outcome === 'error');
-        if (reAdmittingInput || (changed.has('document') && !alreadyReady) || (changed.has('partial') && !alreadySettled)) {
-          this.pendingSettle = { surfaceId: document.surfaceId, revision: document.revision };
-        }
-      }
-    }
-    if (fullAdmission) {
-      this.generation++;
-      this.cancelConfirmations();
-      this.failedNodes.clear();
-      // A new document retries components and queries whose earlier load failed, such as after a network blip.
-      if (changed.has('document')) {
-        this.live.forgetRefusals();
-        for (const [definition, state] of this.loads) if (state.status === 'error') this.loads.delete(definition);
-        this.queries.retryFailed();
-      }
-      if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); this.reportedCut = undefined; }
-      if (changed.has('limits')) this.reportedCut = undefined;
-      if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.committedBase = undefined; this.acceptedPreview = false; this.invalid = false; this.reportedCut = undefined; return; }
-      const validation = { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
-      const result = this.legacy ? validateView(this.viewSource, this.catalog, { ...validation, legacy: true, normalize: true }) : validateCanonicalView(this.viewSource, this.catalog, validation);
-      if (!result.ok) { this.rejectView(result.diagnostics); return; }
-      if (result.isolated?.length && result.diagnostics.length) this.emitError(result.diagnostics, Object.freeze(result.isolated.map(isolation => isolation.nodeId)));
-      const rendered = this.accepted;
-      // Previews never move the committed baseline: state and revision checks always compare against
-      // the last committed view, however many previews rendered since.
-      const base = this.committed;
-      const previous = base?.view;
-      const preview = this.previewing;
-      this.previewNodes = new Set(preview ? previewNodeIds(this.partial) : []);
-      if (!preview && conflictsWithRevision(previous, result.value)) {
-        this.rejectView([{ code: 'revision.conflict', path: '/revision', message: 'A view revision cannot move backwards.', severity: 'error' }]);
-        return;
-      }
-      try {
-        const stateInput = snapshotJson(this.bindingState, this.resolvedLimits);
-        if (!stateInput.ok) { this.rejectView(stateInput.diagnostics); return; }
-        const baseState = base?.state;
-        const sameSurface = previous !== undefined && baseState !== undefined && previous.surfaceId === result.value.surfaceId;
-        const fresh = !sameSurface || changed.has('bindingState') || this.controlled || changed.has('catalog');
-        let state: LyraGenSurfaceState;
-        if (fresh || !previous || !baseState) state = createSurfaceState(result.value, stateInput.value, this.resolvedLimits);
-        // A preview only displays the committed values; it is inert, so nothing is reconciled for it.
-        else if (preview || result.value.revision <= previous.revision) state = baseState;
-        else {
-          const reconciled = reconcileSurfaceState(baseState, previous, result.value);
-          if (!reconciled.ok) { this.rejectView(reconciled.diagnostics); return; }
-          state = reconciled.value;
-        }
-        if (rendered?.surfaceId !== result.value.surfaceId) this.nodes.clear();
-        if (this.snapshotRestore?.snapshot.view === this.viewSource && this.snapshotRestore.catalog === this.catalog) state = this.snapshotRestore.snapshot.state;
-        this.snapshotRestore = undefined;
-        if (preview && !this.acceptedPreview && rendered && this.localState) this.committedBase = { view: rendered, state: this.localState };
-        else if (!preview) this.committedBase = undefined;
-        if (preview && fresh && this.committedBase && this.committedBase.view.surfaceId === result.value.surfaceId) {
-          // A host state change during a preview also replaces the committed baseline's state.
-          this.committedBase = { view: this.committedBase.view, state: createSurfaceState(this.committedBase.view, stateInput.value, this.resolvedLimits) };
-        }
-        this.localState = state;
-        this.accepted = result.value;
-        this.acceptedPreview = preview;
-        this.acceptedSource = this.viewSource;
-        this.acceptedCatalog = this.catalog;
-        const used = definitionsIn(result.value.root, node => this.definitionOf(node));
-        for (const definition of this.loads.keys()) if (!used.has(definition)) this.loads.delete(definition);
-        this.invalid = false;
-        this.validateState(this.localState);
-      } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
-    } else if (stateAdmission && this.accepted) {
-      this.cancelConfirmations();
-      this.clearFailedNodes(readsStateOrItem);
-      const supplied = snapshotJson(this.bindingState, this.resolvedLimits);
-      if (!supplied.ok) { this.rejectView(supplied.diagnostics); return; }
-      try {
-        this.localState = createSurfaceState(this.accepted, supplied.value, this.resolvedLimits);
-        const base = this.committedBase;
-        if (base) this.committedBase = { view: base.view, state: createSurfaceState(base.view, supplied.value, this.resolvedLimits) };
-        this.invalid = false;
-        this.validateState(this.localState);
-      } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
-    }
+  private admissionHost(): GenViewAdmissionHost {
+    const self = this;
+    return {
+      get document() { return self.document; },
+      get partial() { return self.partial; },
+      get previewing() { return self.previewing; },
+      get viewSource() { return self.viewSource; },
+      get catalog() { return self.catalog; },
+      get bindingState() { return self.bindingState; },
+      get controlled() { return self.controlled; },
+      get recovery() { return self.recovery; },
+      get legacy() { return self.legacy; },
+      get resolvedLimits() { return self.resolvedLimits; },
+      get settlement() { return self.settlement; },
+      get committed() { return self.committed; },
+      get loads() { return self.loads; },
+      get nodes() { return self.nodes; },
+      get failedNodes() { return self.failedNodes; },
+      get generation() { return self.generation; },
+      set generation(value) { self.generation = value; },
+      get invalid() { return self.invalid; },
+      set invalid(value) { self.invalid = value; },
+      get accepted() { return self.accepted; },
+      set accepted(value) { self.accepted = value; },
+      get acceptedSource() { return self.acceptedSource; },
+      set acceptedSource(value) { self.acceptedSource = value; },
+      get acceptedCatalog() { return self.acceptedCatalog; },
+      set acceptedCatalog(value) { self.acceptedCatalog = value; },
+      get acceptedPreview() { return self.acceptedPreview; },
+      set acceptedPreview(value) { self.acceptedPreview = value; },
+      get previewNodes() { return self.previewNodes; },
+      set previewNodes(value) { self.previewNodes = value; },
+      get committedBase() { return self.committedBase; },
+      set committedBase(value) { self.committedBase = value; },
+      get localState() { return self.localState; },
+      set localState(value) { self.localState = value; },
+      get snapshotRestore() { return self.snapshotRestore; },
+      set snapshotRestore(value) { self.snapshotRestore = value; },
+      get reportedCut() { return self.reportedCut; },
+      set reportedCut(value) { self.reportedCut = value; },
+      clearFailedNodes: predicate => self.clearFailedNodes(predicate),
+      cancelConfirmations: () => self.cancelConfirmations(),
+      forgetLiveRefusals: () => self.live.forgetRefusals(),
+      retryFailedQueries: () => self.queries.retryFailed(),
+      definitionOf: node => self.definitionOf(node),
+      settleSuperseded: () => self.settle('superseded'),
+      emitError: (diagnostics, isolated) => self.emitError(diagnostics, isolated),
+      rejectView: diagnostics => self.rejectView(diagnostics),
+    };
   }
 
   private get stateValues(): JsonValue {
     return this.localState?.values ?? {};
   }
 
-  /** Start, keep or end the data queries the current view and state ask for; never blocks rendering. */
   private syncQueries(reset: boolean): void {
     if (reset) this.queries.stop();
-    // A streaming preview is inert: it starts no query and keeps only the same surface's committed runs.
-    if (this.acceptedPreview && !this.invalid) this.queries.keepSurface(this.accepted?.surfaceId);
-    else this.queries.sync(this.invalid || !this.isConnected ? undefined : this.accepted, this.stateValues, this.catalog, this.resolvedLimits, this.queryProvider);
+    if (this.acceptedPreview && !this.invalid) {
+      this.queries.keepSurface(this.accepted?.surfaceId);
+      return;
+    }
+    const catalog = this.acceptedCatalog;
+    if (!catalog || this.invalid || !this.isConnected) {
+      this.queries.stop();
+      return;
+    }
+    this.queries.sync(this.accepted, this.stateValues, catalog, this.resolvedLimits, this.queryProvider);
   }
 
   protected override render() {
-    // The generated tree formats in this locale after the commit, so record it as the rendered
-    // locale here: a later change back to an earlier locale then still schedules an update.
+    // Subscribe to inherited lang and dir changes so formatting and RTL edit controls stay reactive.
     void this.effectiveLocale;
+    void this.effectiveDirection;
     return html`<div part="surface"></div>`;
+  }
+
+  private renderEmptyOrErrorSurface(surface: HTMLElement): void {
+    const message = this.ownerDocument.createElement('p');
+    message.setAttribute('part', this.invalid ? 'error' : 'empty');
+    message.textContent = this.message(this.invalid ? 'genViewInvalid' : 'genViewEmpty');
+    this.stopRender();
+    this.editController?.clear();
+    this.liveNodeTexts.clear();
+    this.liveSurfaceId = undefined;
+    surface.replaceChildren(message);
+    this.nodes.clear();
+    this.exportRoot = undefined;
+    this.itemValues = new Map();
+    this.committedInputs = undefined;
+    this.setReadiness(this.invalid ? 'error' : 'empty');
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const direction = this.effectiveDirection;
+    const directionChanged = this.lastRenderedDirection !== undefined && this.lastRenderedDirection !== direction;
+    this.lastRenderedDirection = direction;
     if (changed.has('strings')) {
       for (const record of this.nodes.values()) this.forwardStrings(record);
-      if (this.editable && this.isConnected) this.syncEditControls();
     }
-    if (this.isConnected && changed.has('viewStyles')) this.syncViewStyles(this.viewStyles);
+    if ((changed.has('strings') || directionChanged) && this.editable && this.isConnected) {
+      this.syncEditControls();
+    }
+    if (this.isConnected && changed.has('viewStyles')) {
+      this.adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, this.viewStyles, this.adoptedViewStyles);
+    }
     const surface = this.renderRoot.querySelector<HTMLElement>('[part="surface"]');
     if (!surface || !this.isConnected) return;
+    this.containment.attach(surface);
     if (this.invalid || !this.accepted) {
-      const message = this.ownerDocument.createElement('p');
-      message.setAttribute('part', this.invalid ? 'error' : 'empty');
-      message.textContent = this.message(this.invalid ? 'genViewInvalid' : 'genViewEmpty');
-      this.stopRender();
-      this.editController?.clear();
-      this.liveNodeTexts.clear();
-      this.liveSurfaceId = undefined;
-      surface.replaceChildren(message);
-      this.nodes.clear();
-      // Nothing valid is displayed, so the detached tree and its items are released.
-      this.exportRoot = undefined;
-      this.itemValues = new Map();
-      this.committedInputs = undefined;
-      this.setReadiness(this.invalid ? 'error' : 'empty');
+      this.renderEmptyOrErrorSurface(surface);
     } else {
       surface.inert = this.acceptedPreview;
       const editOnly = changed.size > 0 && [...changed.keys()].every(key => key === 'editable');
       if (editOnly && this.showsAccepted) {
         if (!this.editable) this.editController?.clear();
         else if (this.editController) this.syncEditControls();
-        else this.renderComplete = this.ensureEditController().then(() => { if (this.isConnected && this.editable && !this.invalid) this.syncEditControls(); });
+        else {
+          const generation = this.generation;
+          this.renderComplete = this.ensureEditController().then(
+            () => { if (this.isConnected && this.editable && !this.invalid && this.generation === generation) this.syncEditControls(); },
+            () => { if (this.isConnected && this.editable && !this.invalid && this.generation === generation) this.report('genViewLoadFailed', 'component.load'); },
+          );
+        }
       } else if (!this.renderTask && !this.renderFailed?.()) {
-        // A coalesced live update keeps the in-flight render, which re-prepares after committing. A
-        // render that threw is not retried until one of its inputs changes.
         const task = new AbortController();
         this.renderTask = task;
         this.renderComplete = this.renderInSlices(surface, task);
@@ -786,6 +711,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       nodes: this.nodes,
       failedNodes: this.failedNodes,
       conditionHidden: this.conditionHidden,
+      partialBusy: this.partialBusy,
       previewNodes: this.previewNodes,
       stateValues: this.stateValues,
       live: this.live,
@@ -799,15 +725,15 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       setItemValue: (id, value) => { this.itemValues.set(id, value); },
       definitionOf: node => this.definitionOf(node),
       load: definition => this.load(definition),
-      installEvents: record => this.installEvents(record),
+      installEvents: record => installNodeEvents(this.interactionHost(), record),
       fallbackPart: (node, loading) => this.fallbackPart(node, loading),
       message: key => this.message(key),
-      failNode: (node, key, diagnose) => this.failNode(node, key, diagnose),
+      failNode: (node, key, diagnose, boundary) => this.failNode(node, key, diagnose, boundary),
       forwardStrings: record => this.forwardStrings(record),
     };
   }
 
-  private editContext(): GenViewEditContext {
+  private editContext(fallbackActive?: Element | null): GenViewEditContext {
     return {
       ownerDocument: this.ownerDocument,
       editable: this.editable && !this.acceptedPreview && !this.invalid,
@@ -815,25 +741,33 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       view: this.acceptedView,
       catalog: this.acceptedCatalog,
       nodes: this.nodes,
-      localize: (key: LyraGenEditStringKey) => this.localize(key),
+      localize: (key: LyraGenEditStringKey, values?: Record<string, string | number>) => this.localize(key, undefined, values),
+      activeElement: () => this.shadowRoot?.activeElement ?? fallbackActive ?? null,
       canEmit: () => this.editable && this.showsAccepted && !this.acceptedPreview && !this.invalid && this.isConnected,
       emitPatch: request => { this.emit('lr-gen-patch-request', request); },
     };
   }
 
   private ensureEditController(): Promise<PanelEditController> {
-    return (this.editLoad ??= import('./gen-view-edit.js').then(({ PanelEditController }) => {
+    if (this.editController) return Promise.resolve(this.editController);
+    if (this.editLoad) return this.editLoad;
+    const pending = this.editModuleLoader().then(({ PanelEditController }) => {
       this.editController ??= new PanelEditController();
       return this.editController;
-    }));
+    }).catch((error: unknown) => {
+      if (this.editLoad === pending) this.editLoad = undefined;
+      throw error;
+    });
+    this.editLoad = pending;
+    return pending;
   }
 
-  private syncEditControls(): void {
+  private syncEditControls(fallbackActive?: Element | null): void {
     if (!this.editable || this.acceptedPreview || this.invalid) {
       this.editController?.clear();
       return;
     }
-    this.editController?.sync(this.editContext());
+    this.editController?.sync(this.editContext(fallbackActive));
   }
 
   private async renderInSlices(surface: HTMLElement, task: AbortController): Promise<void> {
@@ -862,7 +796,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
             if (!current()) return;
             if (step.done) {
               if (this.editable && !this.acceptedPreview && !this.editController) {
-                await this.ensureEditController();
+                try {
+                  await this.ensureEditController();
+                } catch {
+                  if (!current()) return;
+                  this.report('genViewLoadFailed', 'component.load');
+                }
                 if (!current()) return;
               }
               this.commitRender(surface, step.value);
@@ -876,10 +815,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
                 if (step.value.cut) this.reportCutRepeat(accepted, step.value.cut);
               }
               if (!current()) return;
-              // Transition to ready once the document itself has rendered, even if more live data arrived meanwhile.
               this.checkReadiness();
               if (this.renderFollowUp) {
-                // Live data changed meanwhile: yield a frame so readiness settles, then re-prepare only what reads live data.
                 this.renderFollowUp = false;
                 inputs = this.renderInputs();
                 preparation = prepareTree(this.prepareContext(), accepted.root, this.sourceChanges(inputs));
@@ -890,10 +827,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
               return;
             }
           } while (++work < RENDER_SLICE_STEPS && performance.now() - started < RENDER_SLICE_MS);
-          await this.nextRenderFrame(task.signal);
+          await nextRenderFrame(this.ownerDocument, task.signal);
         } catch {
           if (!current()) return;
-          // A trusted setter or adapter that throws would throw again on an identical render.
           const failed = inputs;
           this.readinessErrorGeneration = this.generation;
           this.setReadiness('error');
@@ -926,7 +862,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return {
       generation: this.generation,
       accepted: this.accepted!,
-      catalog: this.catalog,
+      catalog: this.acceptedCatalog!,
       locale: this.effectiveLocale,
       limits: this.limits,
       functions: this.functions,
@@ -936,46 +872,20 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     };
   }
 
-  /** Whether the committed view was prepared from the current inputs, live data aside. */
   private showsAllButLive(): boolean {
-    const shown = this.committedInputs;
-    const inputs = this.renderInputs();
-    return shown !== undefined && (Object.keys(inputs) as (keyof RenderInputs)[]).every(key =>
-      key === 'live' || (key === 'queries' ? changedQueries(shown.queries, inputs.queries).size === 0 : shown[key] === inputs[key]));
+    if (!this.accepted || !this.acceptedCatalog) return false;
+    return inputsMatchAllButLive(this.committedInputs, this.renderInputs());
   }
 
-  /**
-   * The source changes since the committed preparation, or `undefined` when everything must be
-   * prepared again: a new document, catalog, locale, limits or functions, or any node or module
-   * that is not ready.
-   */
   private sourceChanges(inputs: RenderInputs): SourceChanges | undefined {
-    const previous = this.committedInputs;
-    if (!previous?.items || previous.generation !== inputs.generation || previous.accepted !== inputs.accepted || previous.catalog !== inputs.catalog ||
-      previous.locale !== inputs.locale || previous.limits !== inputs.limits || previous.functions !== inputs.functions ||
-      this.readinessErrorGeneration === this.generation) return undefined;
-    for (const record of this.nodes.values()) if (!record.ready) return undefined;
-    return { state: previous.state !== inputs.state, live: previous.live !== inputs.live, queries: changedQueries(previous.queries, inputs.queries), items: previous.items };
-  }
-
-  private nextRenderFrame(signal: AbortSignal): Promise<void> {
-    const win = this.ownerDocument.defaultView;
-    if (!win || signal.aborted) return Promise.resolve();
-    return new Promise(resolve => {
-      const finish = (): void => { signal.removeEventListener('abort', cancel); resolve(); };
-      const cancelFrame = requestFrame(win, finish);
-      const cancel = (): void => { cancelFrame(); finish(); };
-      signal.addEventListener('abort', cancel, { once: true });
-    });
+    return computeSourceChanges(this.committedInputs, inputs, this.readinessErrorGeneration, this.nodes);
   }
 
   private commitRender(surface: HTMLElement, plan: RenderPlan): void {
-    let focused = this.shadowRoot?.activeElement ?? null;
-    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    const capturedFocus = captureSurfaceFocus(this.shadowRoot, surface);
     const prepareCtx = this.prepareContext();
     for (const prepared of plan.commits) {
       applyPreparedNode(prepareCtx, prepared);
-      // An isolation marker owns its localized text and has no generated children.
       if (prepared.record.ready && prepared.record.node.type !== LYRA_GEN_ISOLATED_TYPE) {
         const toolbar = this.editable && !this.acceptedPreview ? this.editController?.toolbarFor(prepared.record.node.id) : undefined;
         placeChildren(prepared.record.childMount ?? prepared.record.element, [
@@ -988,7 +898,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     placeChildren(surface, [plan.root.record.element]);
     this.nodes = plan.records;
     this.exportRoot = plan.root;
-    this.syncEditControls();
+    this.syncEditControls(capturedFocus.focused);
     if (!this.acceptedPreview && this.accepted && this.isConnected) {
       const sameSurface = this.liveSurfaceId === this.accepted.surfaceId;
       announceLiveNodes(plan.root, this.liveNodeTexts, sameSurface, (text, politeness) => {
@@ -996,12 +906,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       });
       this.liveSurfaceId = this.accepted.surfaceId;
     }
-    // Realm-neutral: elements of an adopted or framed view come from another window's constructors.
-    const restore = focused as (Element & { focus?: (options?: FocusOptions) => void }) | null;
-    if (restore && typeof restore.focus === 'function' && restore.isConnected && !this.shadowRoot?.activeElement) {
-      // Only a real reorder detaches a focused subtree; a node that keeps its place never moves.
-      restore.focus({ preventScroll: true });
-    }
+    restoreOrRescueFocus(capturedFocus, this.shadowRoot, surface);
   }
 
   private setReadiness(status: LyraGenViewStatus): void {
@@ -1010,96 +915,66 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.setAttribute('aria-busy', connectedStatus === 'loading' ? 'true' : 'false');
   }
 
+  /** Whether a component definition is actively rendered or part of the non-repeat static tree. */
+  private isDefinitionActive(definition: LyraGenComponent): boolean {
+    for (const record of this.nodes.values()) if (record.definition === definition) return true;
+    return this.accepted !== undefined && staticDefinitionsIn(this.accepted.root, node => this.definitionOf(node)).has(definition);
+  }
+
+  private readinessHost(): GenViewReadinessHost {
+    const self = this;
+    return {
+      get accepted() { return self.accepted; },
+      get invalid() { return self.invalid; },
+      get isConnected() { return self.isConnected; },
+      get generation() { return self.generation; },
+      get viewSource() { return self.viewSource; },
+      get catalog() { return self.catalog; },
+      get bindingState() { return self.bindingState; },
+      get limits() { return self.limits; },
+      get recovery() { return self.recovery; },
+      get acceptedPreview() { return self.acceptedPreview; },
+      get nodes() { return self.nodes; },
+      get loads() { return self.loads; },
+      get failedNodes() { return self.failedNodes; },
+      get settlement() { return self.settlement; },
+      get readinessTask() { return self.readinessTask; },
+      set readinessTask(value) { self.readinessTask = value; },
+      get readinessErrorGeneration() { return self.readinessErrorGeneration; },
+      set readinessErrorGeneration(value) { self.readinessErrorGeneration = value; },
+      get emittedReady() { return self.emittedReady; },
+      set emittedReady(value) { self.emittedReady = value; },
+      get readyView() { return self.readyView; },
+      set readyView(value) { self.readyView = value; },
+      definitionOf: node => self.definitionOf(node),
+      stopReadiness: () => self.stopReadiness(),
+      setReadiness: status => self.setReadiness(status),
+      settle: outcome => self.settle(outcome),
+      emitReady: detail => { self.emit('lr-gen-ready', detail); },
+      emitSettled: detail => { self.emit('lr-gen-settled', detail); },
+      report: (key, code) => self.report(key, code),
+      requestUpdate: () => self.requestUpdate(),
+    };
+  }
+
   private checkReadiness(): void {
-    if (!this.accepted || this.invalid || !this.isConnected) return;
-    if (this.readinessErrorGeneration === this.generation || [...this.nodes.values()].some(record => this.loads.get(record.definition)?.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
-      this.stopReadiness();
-      this.setReadiness('error');
-      this.settle('error');
-      return;
-    }
-    if ([...this.nodes.values()].some(record => !record.ready && !this.failedNodes.has(record.node.id))) {
-      this.stopReadiness();
-      this.setReadiness('loading');
-      return;
-    }
-    if (this.readinessTask) return;
-    const task = new AbortController();
-    this.readinessTask = task;
-    const generation = this.generation;
-    const accepted = this.accepted;
-    const source = this.viewSource;
-    const catalog = this.catalog;
-    const bindingState = this.bindingState;
-    const limits = this.limits;
-    const records = [...this.nodes.values()];
-    const current = (): boolean => !task.signal.aborted && this.isConnected && this.generation === generation && this.accepted === accepted && this.viewSource === source && this.catalog === catalog && this.bindingState === bindingState && this.limits === limits && !this.invalid;
-    const settled = Promise.all(records.map(async record => {
-      try { await settleChild(record.element, task.signal); }
-      catch (error: unknown) {
-        if (current()) {
-          const load = this.loads.get(record.definition);
-          if (load) load.status = 'error';
-        }
-        throw error;
-      }
-    }));
-    void settled.then(() => {
-      if (!current()) return;
-      if (this.acceptedPreview) return;
-      this.setReadiness('ready');
-      if (this.emittedReady?.surfaceId === accepted.surfaceId && this.emittedReady.revision === accepted.revision) { this.settle('ready'); return; }
-      const previous = this.readyView?.surfaceId === accepted.surfaceId ? this.readyView : undefined;
-      const changes = previous ? diffViews(previous, accepted) : undefined;
-      const marked = new Set([...(changes?.added ?? []), ...(changes?.changed ?? [])]);
-      for (const record of this.nodes.values()) if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE) record.element.part.toggle('changed', marked.has(record.node.id));
-      const detail: LyraGenReady = changes ? { surfaceId: accepted.surfaceId, revision: accepted.revision, changes } : { surfaceId: accepted.surfaceId, revision: accepted.revision };
-      this.emittedReady = detail;
-      this.readyView = accepted;
-      this.emit('lr-gen-ready', detail);
-      this.settle('ready');
-    }).catch(() => {
-      if (!current()) return;
-      this.readinessErrorGeneration = generation;
-      this.setReadiness('error');
-      this.settle('error');
-      this.report('genViewLoadFailed', 'component.update');
-      this.requestUpdate();
-    }).finally(() => {
-      if (this.readinessTask === task) this.readinessTask = undefined;
-    });
+    evaluateReadiness(this.readinessHost());
   }
 
   private message(key: keyof typeof LYRA_GEN_STRINGS): string {
     return this.localize(key);
   }
 
-  private validateState(state: LyraGenSurfaceState): void {
-    const admitted = snapshotJson(state.values, this.resolvedLimits);
-    if (!admitted.ok) { this.rejectView(admitted.diagnostics); return; }
-    for (const [pointer, owner] of Object.entries(state.owners)) {
-      const value = readPointer(state.values, pointer);
-      const schema = own(own(this.catalog.components, owner.type)?.properties, owner.property);
-      if (value.ok && (!schema || !validateSchema(value.value, schema, this.resolvedLimits).ok)) {
-        this.rejectView([{ code: 'state.schema', path: pointer, message: 'A bound value violates its component schema.', severity: 'error' }]);
-        return;
-      }
-    }
-  }
-
-  /** `isolated` is given only for an accepted view with contained components, which is not a rejection. */
   private emitError(diagnostics: readonly LyraGenDiagnostic[], isolated?: readonly string[]): void {
     notifyFailureCategories(diagnostics, this.failureCategories);
     this.emit('lr-gen-error', { diagnostics, rejected: isolated === undefined, isolated: isolated ?? Object.freeze([]) });
   }
 
-  /** Live values a property could not take leave the node's own `props`, so the host is told, once per value. */
   private reportRefusedValues(root: LyraGenNode): void {
     const refused = this.live.report(root, () => this.message('genViewInvalidState'), this.resolvedLimits.maxDiagnostics);
     if (refused.length) this.emitError(refused, Object.freeze([]));
   }
 
-  /** Rows left out to stay inside the component limit are reported once per committed view. */
   private reportCutRepeat(view: LyraGenView, node: LyraGenNode): void {
     if (this.reportedCut?.surfaceId === view.surfaceId && this.reportedCut.revision === view.revision) return;
     this.reportedCut = { surfaceId: view.surfaceId, revision: view.revision };
@@ -1135,16 +1010,20 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.loads.set(definition, state);
     if (definition.load) {
       const catalog = this.catalog;
-      // Shared with preloadCatalog(): a module already warming or loaded is not requested again.
-      void loadCatalogComponent(definition.load).then(() => {
+      const loader = definition.load;
+      void loadCatalogComponent(loader).then(() => {
         if (!this.isConnected || this.catalog !== catalog || this.loads.get(definition) !== state) return;
         if (definition.tag.includes('-') && !this.ownerDocument.defaultView?.customElements.get(definition.tag)) throw new Error('Missing component registration.');
+        markCatalogComponentWarmed(loader);
         state.status = 'ready';
         if (!this.invalid && this.viewSource === this.acceptedSource) this.requestUpdate();
       }).catch(() => {
         if (!this.isConnected || this.catalog !== catalog || this.loads.get(definition) !== state) return;
         state.status = 'error';
         if (this.invalid || this.viewSource !== this.acceptedSource) return;
+        // An unexpanded repeat template does not fail a view until an item actually instantiates it.
+        if (!this.isDefinitionActive(definition)) return;
+        state.reported = true;
         this.setReadiness('error');
         this.report('genViewLoadFailed', 'component.load');
         this.requestUpdate();
@@ -1154,20 +1033,44 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private definitionOf(node: LyraGenNode): LyraGenComponent {
-    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : own(this.catalog.components, node.type)!;
+    return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : own(this.acceptedCatalog?.components, node.type) ?? own(this.catalog?.components, node.type)!;
   }
 
-  /**
-   * Contain a node whose own values cannot be prepared: only this node renders a fallback (part
-   * `error`, or `isolated` under `recovery="isolate"`, which keeps the view ready), and the
-   * diagnostics carry the node's path in the accepted view.
-   */
-  private failNode(node: LyraGenNode, key: keyof typeof LYRA_GEN_STRINGS, diagnose: (nodePath: string) => readonly LyraGenDiagnostic[]): PreparedNode {
+  private detachedFailurePlaceholder(node: LyraGenNode, generation: number): PreparedNode {
+    const record: RenderedNode = {
+      node,
+      definition: ISOLATED_DEFINITION,
+      element: this.ownerDocument.createElement('p'),
+      ready: false,
+      defaults: new Map(),
+      assigned: new Set(),
+    };
+    return { record, next: record, loading: { status: 'error', generation }, fresh: true, children: [], canAssemble: false };
+  }
+
+  private failNode(
+    node: LyraGenNode,
+    key: keyof typeof LYRA_GEN_STRINGS,
+    diagnose: (nodePath: string) => readonly LyraGenDiagnostic[],
+    boundary = false,
+  ): PreparedNode {
+    const generation = this.generation;
+    const diagnostics = diagnose(nodePathIn(this.accepted?.root, node.id));
+    if (boundary || diagnostics.some(diagnostic => diagnostic.code.startsWith('content.'))) {
+      this.queries.stop();
+      this.rejectView(diagnostics);
+      const surface = this.renderRoot.querySelector<HTMLElement>('[part="surface"]');
+      if (surface && this.isConnected) this.renderEmptyOrErrorSurface(surface);
+      return this.detachedFailurePlaceholder(node, generation);
+    }
     this.failedNodes.set(node.id, node);
     const isolate = this.recovery === 'isolate';
     if (!isolate) this.setReadiness('error');
-    const diagnostics = diagnose(nodePathIn(this.accepted?.root, node.id));
     this.emitError(isolate ? diagnostics.map(diagnostic => ({ ...diagnostic, severity: 'warning' as const })) : diagnostics, isolate ? Object.freeze([node.id]) : undefined);
+    // Re-check host liveness after synchronous lr-gen-error dispatch so disconnected hosts never re-trigger loads.
+    if (!this.isConnected || this.invalid || this.generation !== generation) {
+      return this.detachedFailurePlaceholder(node, generation);
+    }
     if (this.mounted) this.announcements.announcePolite(this.message(key));
     return prepareNode(this.prepareContext(), node);
   }
@@ -1177,8 +1080,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return loading.status === 'error' ? 'error' : 'loading';
   }
 
-  /** Per-instance `.strings` overrides do not cross shadow roots, so a generated Lyra child gets this
-   *  view's own object, unless the generated node sets `strings` itself. */
   private forwardStrings(record: RenderedNode): void {
     if (!record.ready || record.assigned.has('strings') || !record.element.localName.includes('-')) return;
     const target = record.element as unknown as { strings?: unknown };
@@ -1186,130 +1087,71 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     target.strings = this.strings;
   }
 
-  /**
-   * Whether the displayed tree is the accepted view. It stays so while live data or state of the same
-   * view is being prepared, so its actions, submits and resets keep working during a steady feed.
-   */
   private get showsAccepted(): boolean {
     return this.committedSource === this.viewSource && this.committedInputs?.accepted === this.accepted;
   }
 
-  private installEvents(record: RenderedNode): void {
-    const events = new Set([...(record.definition.events ?? []), ...Object.values(record.definition.bindings ?? {}).map(binding => binding.event)]);
-    if (record.definition.tag === 'form') events.add('reset');
-    for (const name of events) record.element.addEventListener(name, event => {
-      if (event.target !== record.element || this.nodes.get(record.node.id) !== record || !this.accepted || this.invalid || !this.isConnected || this.catalog !== this.acceptedCatalog) return;
-      const target = record.element as unknown as Record<string, unknown>;
-      if (target['disabled'] === true || target['effectiveDisabled'] === true || record.element.closest('[inert]')) return;
-      if ((name === 'reset' || name === 'submit') && !this.showsAccepted) { event.preventDefault(); return; }
-      if (name === 'reset') {
-        // reset() collects its own form resets and applies them after every form reset ran.
-        if (this.formResets) { this.formResets.push({ nodeId: record.node.id, event }); return; }
-        const source = this.committedSource, bindings = this.processedBindingState, generation = this.generation;
-        const controlled = this.controlled;
-        queueMicrotask(() => {
-          if (!event.defaultPrevented && this.generation === generation && this.viewSource === source &&
-            this.bindingState === bindings && this.catalog === this.acceptedCatalog && this.controlled === controlled) {
-            this.resetForm(record.node.id);
-          }
-        });
-        return;
-      }
-      if (name === 'submit') {
-        event.preventDefault();
-        if (!(record.element as HTMLFormElement).reportValidity()) return;
-      }
-      for (const [propertyName, binding] of Object.entries(record.definition.bindings ?? {})) {
-        if (binding.event !== name) continue;
-        const pointer = own(record.node.bindings, propertyName);
-        if (pointer === undefined) { keepReaderChange(record, propertyName); continue; }
-        const owner = own(this.localState?.owners, pointer);
-        if (owner?.nodeId !== record.node.id || owner.property !== propertyName || owner.type !== record.node.type) continue;
-        if (!this.localState || target['readonly'] === true || target['readOnly'] === true) continue;
-        let proposed: unknown = target[elementProperty(record.definition, binding.property)];
-        if (binding.fromEvent) {
-          const current = readPointer(this.localState.values, pointer);
-          try { proposed = binding.fromEvent(event, current.ok ? current.value : undefined); } catch { this.report('genViewInvalidState', 'state.schema'); continue; }
-          if (proposed === undefined) continue;
-        }
-        const schema = own(record.definition.properties, propertyName);
-        const value = schema ? validateSchema(proposed, schema, this.resolvedLimits) : undefined;
-        if (!value?.ok) { this.report('genViewInvalidState', 'state.schema'); this.requestUpdate(); continue; }
-        const next = setSurfaceStateWithLimits(this.localState, pointer, value.value, this.localState.revision, this.resolvedLimits);
-        if (next.ok) {
-          if (!this.controlled) {
-            this.localState = next.value;
-            this.clearFailedNodes(readsStateOrItem);
-            this.cancelConfirmations();
-          }
-          this.emitState(record.node.id, next.value);
-          this.requestUpdate();
-        } else {
-          this.report('genViewInvalidState', 'state.limit');
-          this.requestUpdate();
-        }
-      }
-      if (this.showsAccepted && record.node.action && record.definition.events?.includes(name)) void this.requestAction(record, name === 'submit', event);
-    });
+  private interactionHost(): GenViewInteractionHost {
+    const self = this;
+    return {
+      get isConnected() { return self.isConnected; },
+      get invalid() { return self.invalid; },
+      get generation() { return self.generation; },
+      get showsAccepted() { return self.showsAccepted; },
+      get acceptedPreview() { return self.acceptedPreview; },
+      get accepted() { return self.accepted; },
+      get acceptedSource() { return self.acceptedSource; },
+      get acceptedCatalog() { return self.acceptedCatalog; },
+      get committedSource() { return self.committedSource; },
+      get viewSource() { return self.viewSource; },
+      get document() { return self.document; },
+      get catalog() { return self.catalog; },
+      get bindingState() { return self.bindingState; },
+      get processedBindingState() { return self.processedBindingState; },
+      get limits() { return self.limits; },
+      get processedLimits() { return self.processedLimits; },
+      get resolvedLimits() { return self.resolvedLimits; },
+      get controlled() { return self.controlled; },
+      get enabledActions() { return self.enabledActions; },
+      get confirmAction() { return self.confirmAction; },
+      get localState() { return self.localState; },
+      get nodes() { return self.nodes; },
+      get confirmations() { return self.confirmations; },
+      get formResets() { return self.formResets; },
+      containEvent: type => self.containment.contain(type),
+      setLocalState: state => { self.localState = state; },
+      clearFailedNodes: predicate => self.clearFailedNodes(predicate),
+      cancelConfirmations: () => self.cancelConfirmations(),
+      emitState: (nodeId, state) => self.emitState(nodeId, state),
+      emitAction: action => { self.emit('lr-gen-action', action); },
+      emitError: diagnostics => self.emitError(diagnostics),
+      report: (key, code) => self.report(key, code),
+      resetForm: nodeId => { resetFormState(self.resetHost(), nodeId); },
+      requestUpdate: () => self.requestUpdate(),
+    };
+  }
+
+  private resetHost(): GenViewResetHost {
+    const self = this;
+    return {
+      get accepted() { return self.accepted; },
+      get isConnected() { return self.isConnected; },
+      get controlled() { return self.controlled; },
+      get localState() { return self.localState; },
+      get bindingState() { return self.bindingState; },
+      get resolvedLimits() { return self.resolvedLimits; },
+      get nodes() { return self.nodes; },
+      setLocalState: state => { self.localState = state; },
+      clearFailedNodes: predicate => self.clearFailedNodes(predicate),
+      cancelConfirmations: () => self.cancelConfirmations(),
+      emitState: (nodeId, state) => self.emitState(nodeId, state),
+      requestUpdate: () => self.requestUpdate(),
+      reportInvalidState: () => self.report('genViewInvalidState', 'state.invalid'),
+    };
   }
 
   private emitState(nodeId: string, state: LyraGenSurfaceState): void {
     this.emit('lr-gen-state-change', { surfaceId: state.surfaceId, revision: state.revision, nodeId, values: state.values, dirty: state.dirty });
-  }
-
-  private async requestAction(record: RenderedNode, submit: boolean, event?: Event): Promise<void> {
-    const view = this.accepted;
-    const sourceDocument = this.document;
-    const sourceCatalog = this.catalog;
-    const sourceConfirmation = this.confirmAction;
-    const sourceActions = this.enabledActions;
-    const sourceState = this.bindingState;
-    const sourceLocalState = this.localState;
-    const name = record.node.action?.name;
-    if (!view || this.acceptedPreview || this.document !== this.acceptedSource || this.catalog !== this.acceptedCatalog || !name || (this.enabledActions && !this.enabledActions.includes(name))) { this.report('genViewActionDenied', 'action.denied'); return; }
-    let payload: JsonValue | undefined;
-    if (submit && record.node.action?.payload === undefined) {
-      let complete = true;
-      const included = (node: LyraGenNode): LyraGenNode => {
-        const rendered = this.nodes.get(node.id);
-        if (!rendered?.ready) complete = false;
-        const control = rendered?.element as unknown as Record<string, unknown> | undefined;
-        const disabled = control?.['disabled'] === true || control?.['effectiveDisabled'] === true;
-        // A repeat's children are its template, rendered only as per-item copies under other ids.
-        return { ...node, bindings: disabled ? {} : node.bindings, children: node.repeat ? node.children : node.children?.map(included) };
-      };
-      const root = included(record.node);
-      if (!complete) { this.report('genViewActionDenied', 'action.incomplete'); return; }
-      payload = createSurfaceState({ ...view, root }, this.localState?.values, this.resolvedLimits).values;
-    }
-    if (!submit && event && record.definition.eventPayload) {
-      try {
-        const derived = record.definition.eventPayload(event);
-        if (derived !== undefined) {
-          const admitted = snapshotJson(derived, this.resolvedLimits);
-          if (!admitted.ok) { this.report('genViewActionDenied', 'action.payload'); return; }
-          payload = admitted.value;
-        }
-      } catch { this.report('genViewActionDenied', 'action.payload'); return; }
-    }
-    const action = createAction(view, record.node.id, this.catalog, payload, this.resolvedLimits);
-    if (!action.ok) { this.emitError(action.diagnostics); return; }
-    if (own(this.catalog.actions, name)?.confirm) {
-      if (!this.confirmAction) { this.report('genViewConfirmationRequired', 'action.confirmation'); return; }
-      this.confirmations.get(record.node.id)?.abort();
-      const controller = new AbortController();
-      this.confirmations.set(record.node.id, controller);
-      const current = () => !controller.signal.aborted && this.isConnected && this.accepted === view &&
-        this.document === sourceDocument && this.catalog === sourceCatalog && this.confirmAction === sourceConfirmation &&
-        this.enabledActions === sourceActions && this.bindingState === sourceState && this.localState === sourceLocalState &&
-        (!this.enabledActions || this.enabledActions.includes(name));
-      try {
-        const confirmed = await this.confirmAction(action.value, controller.signal);
-        if (confirmed !== true || !current()) { controller.abort(); return; }
-      } catch { if (current()) this.report('genViewActionDenied', 'action.denied'); return; }
-      finally { if (this.confirmations.get(record.node.id) === controller) this.confirmations.delete(record.node.id); }
-    }
-    this.emit('lr-gen-action', action.value);
   }
 
   private cancelConfirmations(): void {
@@ -1317,57 +1159,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.confirmations.clear();
   }
 
-  /**
-   * Reset the owned state paths `include` selects to their accepted defaults and publish one proposal
-   * from `nodeId` (also when none matched, if `always`), starting from `base` (default: the local
-   * state). Returns the proposed state, or `undefined` when nothing was proposed.
-   */
-  private resetOwned(nodeId: string, include: (pointer: string, ownerId: string) => boolean, always = false, base = this.localState, bindings: JsonValue = this.bindingState): LyraGenSurfaceState | undefined {
-    if (!this.accepted || !this.isConnected || !base) return undefined;
-    try {
-      const fresh = createSurfaceState(this.accepted, bindings, this.resolvedLimits);
-      let next = base;
-      const paths = new Set<string>();
-      for (const [pointer, owner] of Object.entries(fresh.owners)) {
-        if (!include(pointer, owner.nodeId)) continue;
-        const authored = readPointer(fresh.values, pointer);
-        const value = authored.ok ? authored : snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property), this.resolvedLimits);
-        // Without a default there is nothing to restore, so the edited value stays and stays dirty.
-        if (!value.ok) continue;
-        const changed = setSurfaceStateWithLimits(next, pointer, value.value, next.revision, this.resolvedLimits);
-        if (!changed.ok) continue;
-        next = changed.value;
-        paths.add(pointer);
-      }
-      if (!paths.size && !always) return undefined;
-      next = Object.freeze({ ...next, dirty: Object.freeze(next.dirty.filter(pointer => !paths.has(pointer))) });
-      if (!this.controlled) {
-        this.localState = next;
-        this.clearFailedNodes(readsStateOrItem);
-        this.cancelConfirmations();
-      }
-      this.emitState(nodeId, next);
-      this.requestUpdate();
-      return next;
-    } catch { this.report('genViewInvalidState', 'state.invalid'); return undefined; }
-  }
-
-  /** Native form reset: every binding owned inside the form's subtree. */
-  private resetForm(nodeId: string, base?: LyraGenSurfaceState, bindings?: JsonValue): LyraGenSurfaceState | undefined {
-    const form = this.nodes.get(nodeId);
-    if (!form) return undefined;
-    const resetIds = new Set<string>();
-    const visit = (node: LyraGenNode): void => { resetIds.add(node.id); node.children?.forEach(visit); };
-    visit(form.node);
-    // The native reset gave each unbound field its element's default; the next render brings back the authored value.
-    for (const record of this.nodes.values()) if (form.element.contains(record.element)) record.readerChanged?.clear();
-    return this.resetOwned(nodeId, (_pointer, ownerId) => resetIds.has(ownerId), true, base ?? this.localState, bindings ?? this.bindingState);
-  }
-  /** Form resets reset() triggers, collected while its native resets run. */
-  private formResets?: { readonly nodeId: string; readonly event: Event }[];
-
   /** Restore a validated view and its dirty binding ownership silently; no action is replayed. */
   restoreSnapshot(input: unknown): LyraGenResult<LyraGenSnapshot> {
+    if (!isUsableCatalog(this.catalog)) {
+      return { ok: false, diagnostics: [{ code: 'view.catalog', path: '', message: 'Active catalog is missing or invalid.', severity: 'error' }] };
+    }
     const restored = validateSnapshot(input, this.catalog, { limits: this.resolvedLimits });
     if (!restored.ok) return restored;
     const previous = this.committed?.view;
@@ -1401,7 +1197,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   exportSnapshot(): LyraGenView | undefined {
     const accepted = this.accepted;
     const root = this.exportRoot;
-    // A streaming preview is not committed, matching `acceptedView`.
     if (!accepted || !root || this.invalid || this.acceptedPreview) return undefined;
     const converted = convertExportTree(root, this.failedNodes);
     return converted ? { ...accepted, root: converted } : undefined;
@@ -1427,8 +1222,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    */
   resetState(pointers?: readonly string[]): void {
     if (this.invalid || !this.accepted || this.acceptedPreview || !this.acceptedCatalog) return;
-    const selected = pointers === undefined ? undefined : new Set(pointers);
-    this.resetOwned(this.accepted.root.id, pointer => !selected || selected.has(pointer));
+    const selected = parseResetPointers(pointers);
+    if (selected === 'invalid') return;
+    resetOwnedState(this.resetHost(), this.accepted.root.id, pointer => !selected || selected.has(pointer));
   }
 
   /**
@@ -1446,9 +1242,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       node.children?.forEach(child => visit(child, isForm));
     };
     visit(this.accepted.root, false);
-    // The proposals chain: each starts from the previous one, so a controlled host that accepts one
-    // synchronously neither cancels nor undoes the others. All of them start from the host values
-    // current at the call.
     const bindings = this.bindingState;
     const resets: { readonly nodeId: string; readonly event: Event }[] = [];
     this.formResets = resets;
@@ -1456,8 +1249,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       for (const record of this.nodes.values()) if (record.ready && record.definition.tag === 'form') (record.element as HTMLFormElement).reset();
     } finally { this.formResets = undefined; }
     let base = this.localState;
-    for (const { nodeId, event } of resets) if (!event.defaultPrevented) base = this.resetForm(nodeId, base, bindings) ?? base;
-    this.resetOwned(this.accepted.root.id, (_pointer, ownerId) => !inForm.has(ownerId), false, base, bindings);
+    const host = this.resetHost();
+    for (const { nodeId, event } of resets) if (!event.defaultPrevented) base = resetFormState(host, nodeId, base, bindings) ?? base;
+    resetOwnedState(host, this.accepted.root.id, (_pointer, ownerId) => !inForm.has(ownerId), false, base, bindings);
   }
 }
 

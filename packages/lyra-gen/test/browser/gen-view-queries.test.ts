@@ -118,17 +118,43 @@ describe('generated view repeat', () => {
   it('renders one keyed item per live array entry and keeps element identity across reorder and updates', async () => {
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${{ hosts: [{ name: 'web-1', load: 40 }, { name: 'web 2', load: 70 }] }} .document=${listDocument}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready');
-    expect(ids(element)).to.deep.equal(['host@sweb-1', 'host@sweb_00202']);
+    expect(ids(element)).to.deep.equal(['host@sweb-1', 'host@sweb_0000202']);
     const first = element.elementForNode('host@sweb-1') as Total;
     expect(first.value).to.equal(40);
     element.liveData = { hosts: [{ name: 'web 2', load: 75 }, { name: 'web-1', load: 45 }, { name: 'web-1', load: 99 }, { name: 'db-1', load: 'bad' }] };
     await waitUntil(() => ids(element).length === 3);
-    expect(ids(element)).to.deep.equal(['host@sweb_00202', 'host@sweb-1', 'host@sdb-1']);
+    expect(ids(element)).to.deep.equal(['host@sweb_0000202', 'host@sweb-1', 'host@sdb-1']);
     expect(element.elementForNode('host@sweb-1') === first).to.equal(true);
     expect(first.value).to.equal(45);
     expect((element.elementForNode('host@sdb-1') as Total).value).to.equal(0);
     element.liveData = {};
     await waitUntil(() => ids(element).length === 0);
+  });
+
+  it('keeps astral code-point repeat keys distinct from BMP + ASCII-digit keys', async () => {
+    const astral = '\u{1f600}';
+    const bmpDigit = '\u1f60' + '0';
+    const astral2 = '\u{10000}';
+    const bmpDigit2 = '\u1000' + '0';
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}
+      .liveData=${{ hosts: [
+        { name: astral, load: 11 },
+        { name: bmpDigit, load: 22 },
+        { name: astral2, load: 33 },
+        { name: bmpDigit2, load: 44 },
+      ] }} .document=${listDocument}></lr-gen-view>`);
+    await waitUntil(() => element.status === 'ready');
+    const rendered = ids(element);
+    expect(rendered.length).to.equal(4);
+    expect(new Set(rendered).size).to.equal(4);
+    expect(rendered.map(id => (element.elementForNode(id) as Total).value)).to.deep.equal([11, 22, 33, 44]);
+    const astralEl = element.elementForNode(rendered[0]!)!;
+    const bmpEl = element.elementForNode(rendered[1]!)!;
+    element.liveData = { hosts: [{ name: bmpDigit, load: 220 }] };
+    await waitUntil(() => ids(element).length === 1);
+    expect(element.elementForNode(ids(element)[0]!) === bmpEl).to.equal(true);
+    expect(element.elementForNode(ids(element)[0]!) === astralEl).to.equal(false);
+    expect((bmpEl as Total).value).to.equal(220);
   });
 
   it('shows as many items as the component limit leaves room for, and says so once', async () => {

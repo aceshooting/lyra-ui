@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCatalog } from './catalog.js';
-import { validateCanonicalView, ViewValidationCache } from './isolation.js';
+import { knownValidEntries, validateCanonicalView, ViewValidationCache } from './isolation.js';
 import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
 import { applyViewPatch, validateView } from './runtime.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
@@ -148,4 +148,16 @@ test('cache replay re-runs validateProperties and block expansion after a prior 
   const expandedResult = validateCanonicalView(third, withCheck, {}, third, cache);
   assert.equal(expandedResult.ok, true);
   if (expandedResult.ok) assert.equal(expandedResult.value.root.children?.[2]?.type, 'stack');
+});
+
+test('knownValid cache bounds entries per view under varying limit sets', () => {
+  const catalog = createCatalog(definition);
+  const first = validateView(view({ id: 'r', type: 'stack', children: [{ id: 't', type: 'text', text: 'x', props: { tone: 'calm' } }] }), catalog);
+  assert.equal(first.ok, true);
+  if (!first.ok) return;
+  for (let i = 0; i < 20; i++) {
+    const res = validateView(first.value, catalog, { limits: { maxNodes: 500 + i } });
+    assert.equal(res.ok, true);
+  }
+  assert.ok(knownValidEntries(first.value) <= 8, `Expected <= 8 cached entries, got ${knownValidEntries(first.value)}`);
 });

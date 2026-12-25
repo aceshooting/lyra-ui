@@ -10,7 +10,7 @@ import { constrainDashboardLayout } from './dashboard.js';
 import { dryRunDashboard } from './dashboard-plan.js';
 import { evaluateModel, evaluateSemantics } from './evaluation.js';
 import { createIslandParser } from './islands.js';
-import { HARD_LIMIT_VALUES, admitJson } from './json-admission.js';
+import { HARD_LIMIT_VALUES, admitJson, resolveHostDataLimits, resolveLimitValues } from './json-admission.js';
 import { LiveValues } from './live-values.js';
 import { createMockQueryProvider, mockLiveData } from './mock-data.js';
 import { toPromptText } from './model-context.js';
@@ -186,4 +186,29 @@ test('a live read of a list length is missing, a view is valid again under other
   assert.ok(accepted.ok);
   for (const maxNodes of [500, 500, 2]) assert.equal(validateView(accepted.value, catalog, { limits: { maxNodes } }).ok, maxNodes === 500);
   assert.match(toPromptText({ surfaceId: 's', revision: 0, liveData: (() => 1) as never }), /live null$/u);
+});
+
+test('limit resolvers and view validation fail safe on null, non-objects, throwing getters, and revoked proxies', () => {
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  const throwingGetter = Object.defineProperty({}, 'maxBytes', {
+    enumerable: true,
+    get() { throw new Error('hostile getter'); },
+  });
+  for (const hostile of [null, 42, 'bad', revoked.proxy, throwingGetter]) {
+    const resolved = resolveLimitValues(hostile as never);
+    assert.equal(resolved.maxBytes > 0, true);
+    const hostResolved = resolveHostDataLimits(hostile as never);
+    assert.equal(hostResolved.maxBytes, HARD_LIMIT_VALUES.maxBytes);
+  }
+  const narrow = resolveHostDataLimits({ maxBytes: 1024 });
+  assert.equal(narrow.maxBytes, 1024);
+  assert.equal(narrow.maxArrayLength, HARD_LIMIT_VALUES.maxArrayLength);
+
+  const sample = viewOf({ id: 'root', type: 'text', text: 'x' });
+  for (const badCatalog of [null, undefined, revoked.proxy, {}]) {
+    const res = validateView(sample, badCatalog as never);
+    assert.equal(res.ok, false);
+    assert.equal(res.diagnostics[0]?.code, 'view.catalog');
+  }
 });

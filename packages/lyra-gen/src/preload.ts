@@ -8,25 +8,37 @@ const preloading = new WeakMap<ComponentLoader, Promise<unknown>>();
 const warmed = new WeakSet<ComponentLoader>();
 
 /**
- * Loads a catalog component for `lr-gen-view`: a module `preloadCatalog()` already warmed resolves
- * at once and one it is still loading shares that promise; otherwise the trusted `load()` runs as
- * usual. A synchronous throw becomes a rejection.
+ * Loads a catalog component for `lr-gen-view`: shares in-flight loads across concurrent views and
+ * `preloadCatalog()`, and reuses modules already warmed by `preloadCatalog()` or a connected view.
+ * A rejected load is forgotten so the next caller retries; a synchronous throw becomes a rejection.
  */
 export function loadCatalogComponent(load: ComponentLoader): Promise<unknown> {
+  return startLoad(load, false);
+}
+
+/** Mark a loader warmed after a connected view verified its component registration. */
+export function markCatalogComponentWarmed(load: ComponentLoader): void {
+  warmed.add(load);
+}
+
+/** Runs one load, deduplicated while in flight; when `warmOnResolve` is true, successful loads stay warmed. */
+function startLoad(load: ComponentLoader, warmOnResolve: boolean): Promise<unknown> {
   if (warmed.has(load)) return Promise.resolve();
-  return preloading.get(load) ?? Promise.resolve().then(load);
+  const existing = preloading.get(load);
+  if (existing) {
+    if (warmOnResolve) existing.then(() => { warmed.add(load); }, () => {});
+    return existing;
+  }
+  const pending = Promise.resolve().then(load);
+  preloading.set(load, pending);
+  const settle = (): void => { if (preloading.get(load) === pending) preloading.delete(load); };
+  pending.then(() => { if (warmOnResolve) warmed.add(load); settle(); }, settle);
+  return pending;
 }
 
 /** Runs one preload, deduplicated; a rejected preload is forgotten so the next caller retries. */
 function preload(load: ComponentLoader): Promise<unknown> {
-  if (warmed.has(load)) return Promise.resolve();
-  const existing = preloading.get(load);
-  if (existing) return existing;
-  const pending = Promise.resolve().then(load);
-  preloading.set(load, pending);
-  const settle = (): void => { if (preloading.get(load) === pending) preloading.delete(load); };
-  pending.then(() => { warmed.add(load); settle(); }, settle);
-  return pending;
+  return startLoad(load, true);
 }
 
 /** A role whose module failed to load, with the loader's rejection reason. */

@@ -17,6 +17,10 @@ test('a visible condition reading state owned inside its own node warns and name
   assert.match(result.diagnostics[0]!.message, /toggle/u);
   const own = validateView(view([{ ...checkbox('self', '/show'), visible: when }]), catalog);
   assert.equal(own.ok && own.diagnostics[0]?.code, 'visible.self-owned');
+  // Re-validating the accepted view must preserve warnings rather than hitting knownValid with diagnostics: [].
+  const second = validateView(result.value, catalog);
+  assert.equal(second.ok, true);
+  assert.deepEqual(second.diagnostics.map(d => [d.code, d.path, d.severity]), [['visible.self-owned', '/root/children/0/visible', 'warning']]);
 });
 
 test('a condition on a sibling, or on state owned outside the node, does not warn', () => {

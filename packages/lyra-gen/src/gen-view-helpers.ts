@@ -25,6 +25,7 @@ export const defaultFunctions = /* @__PURE__ */ createDefaultFunctions();
 /** Default English labels for opt-in panel editing controls; overridable through `.strings` or registered locales. */
 export const LYRA_GEN_EDIT_STRINGS = Object.freeze({
   genViewEditToolbar: 'Panel actions',
+  genViewEditToolbarNamed: '{label}: {title}',
   genViewEditMoveEarlier: 'Move panel earlier',
   genViewEditMoveLater: 'Move panel later',
   genViewEditTitle: 'Edit panel title',
@@ -47,10 +48,108 @@ export const RENDER_SLICE_MS = 4;
 /** Stand-in definition for isolation markers: a plain, non-interactive paragraph with no properties or events. */
 export const ISOLATED_DEFINITION: LyraGenComponent = Object.freeze({ tag: 'p', properties: Object.freeze({}) }) as LyraGenComponent;
 
-/** `data` marks an error caused by property preparation, which a later document may repair; module failures stay sticky. */
+/** Module-load state for one catalog definition; `reported` tracks whether a failure was surfaced to the host. */
 export interface LoadState {
   status: 'loading' | 'ready' | 'error';
   generation: number;
+  reported?: boolean;
+}
+
+export type SettledOutcome = 'ready' | 'error' | 'interrupted' | 'superseded';
+
+export interface SettledDetail {
+  readonly surfaceId: string;
+  readonly revision: number;
+  readonly outcome: SettledOutcome;
+}
+
+interface SettleWaiter {
+  readonly surfaceId: string | undefined;
+  readonly revision: number | undefined;
+  readonly resolve: (detail: SettledDetail) => void;
+}
+
+/**
+ * Tracks per-revision settlement and `whenSettled()` waiters. Claiming a settlement before emitting
+ * a preceding lifecycle event (such as `lr-gen-ready`) prevents a reentrant disconnect or reparent
+ * inside that listener from turning a ready revision into `interrupted` or double-settling it.
+ */
+export class RevisionSettlement {
+  pending?: ViewIdentity;
+  last?: SettledDetail;
+  private readonly waiters: SettleWaiter[] = [];
+
+  whenSettled(
+    committed: ViewIdentity | undefined,
+    hasPendingAdmission: boolean,
+    revision?: number,
+  ): Promise<SettledDetail> {
+    const pending = this.pending;
+    const target = revision ?? committed?.revision ?? pending?.revision;
+    const targetSurface = committed?.surfaceId ?? pending?.surfaceId;
+    const last = this.last;
+    // A settled revision only answers for the surface it belongs to; another surface waits for its own.
+    const sameSurface = last !== undefined && last.surfaceId === targetSurface;
+    // A revision pending again (re-armed by a reconnect or a queued re-admission) waits for its new outcome.
+    const reAdmittingTarget = hasPendingAdmission && (target === undefined || target === committed?.revision);
+    const awaitingAgain = (pending !== undefined && pending.surfaceId === targetSurface && pending.revision === target) || reAdmittingTarget;
+    if (last && sameSurface && !awaitingAgain && last.revision === target) return Promise.resolve(last);
+    if (last && sameSurface && target !== undefined && target < last.revision) {
+      return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
+    }
+    return new Promise(resolve => { this.waiters.push({ surfaceId: targetSurface, revision: target, resolve }); });
+  }
+
+  /** Atomically claim the armed pending revision and record `last` before emitting preceding events. */
+  claim(outcome: SettledOutcome): SettledDetail | undefined {
+    const pending = this.pending;
+    if (!pending) return undefined;
+    this.pending = undefined;
+    const detail: SettledDetail = { surfaceId: pending.surfaceId, revision: pending.revision, outcome };
+    this.last = detail;
+    return detail;
+  }
+
+  /** Resolve matching waiters for a claimed settlement and emit `lr-gen-settled`. */
+  finish(detail: SettledDetail | undefined, emit: (detail: SettledDetail) => void): void {
+    if (!detail) return;
+    for (const waiter of this.waiters.splice(0)) {
+      if (waiter.surfaceId !== undefined && waiter.surfaceId !== detail.surfaceId) {
+        this.waiters.push(waiter);
+        continue;
+      }
+      if (waiter.revision === undefined || waiter.revision === detail.revision) waiter.resolve(detail);
+      else if (waiter.revision < detail.revision) {
+        waiter.resolve({ surfaceId: detail.surfaceId, revision: waiter.revision, outcome: 'superseded' });
+      } else this.waiters.push(waiter);
+    }
+    emit(detail);
+  }
+
+  settle(outcome: SettledOutcome, emit: (detail: SettledDetail) => void): void {
+    this.finish(this.claim(outcome), emit);
+  }
+}
+
+/** Whether `element` or any composed-tree ancestor (crossing enclosing shadow roots) matches `selector`. */
+export function matchesComposedAncestor(element: Element | null, selector: string): boolean {
+  let current: Element | null = element;
+  while (current) {
+    if (current.closest(selector)) return true;
+    const root = current.getRootNode();
+    current = root && root !== current && 'host' in root ? (root as ShadowRoot).host : null;
+  }
+  return false;
+}
+
+/** Whether `element` or any composed-tree ancestor (including the host or an enclosing light-DOM container) is `inert`. */
+export function isInertInComposedTree(element: Element | null): boolean {
+  return matchesComposedAncestor(element, '[inert]');
+}
+
+/** Whether `element` or any composed-tree ancestor is hidden via the `hidden` attribute. */
+export function isHiddenInComposedTree(element: Element | null): boolean {
+  return matchesComposedAncestor(element, '[hidden]');
 }
 
 export interface ViewIdentity {
@@ -242,6 +341,17 @@ export function definitionsIn(root: LyraGenNode, definitionOf: (node: LyraGenNod
   const visit = (node: LyraGenNode): void => {
     definitions.add(definitionOf(node));
     node.children?.forEach(visit);
+  };
+  visit(root);
+  return definitions;
+}
+
+/** Component definitions reachable without descending into repeat templates (unexpanded repeats stay excluded). */
+export function staticDefinitionsIn(root: LyraGenNode, definitionOf: (node: LyraGenNode) => LyraGenComponent): Set<LyraGenComponent> {
+  const definitions = new Set<LyraGenComponent>();
+  const visit = (node: LyraGenNode): void => {
+    definitions.add(definitionOf(node));
+    if (!node.repeat) node.children?.forEach(visit);
   };
   visit(root);
   return definitions;

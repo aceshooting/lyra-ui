@@ -121,19 +121,38 @@ export const isValidatedView = (view: import('./types.js').LyraGenView): boolean
 
 /**
  * Views known to pass validation unchanged, with the created catalogs and resolved limits they
- * passed under. Only frozen views this module returned without a rewrite or isolation are recorded,
- * so validating one again would return an equal view and no diagnostics.
+ * passed under. Only frozen views this module returned without a rewrite, isolation, or warnings
+ * are recorded, so validating one again would return an equal view and no diagnostics.
  */
+const MAX_KNOWN_VALID_PER_VIEW = 8;
 const knownValid = new WeakMap<object, { readonly catalog: object; readonly limits: string }[]>();
+/** Test seam: how many catalog/limit resolutions one validated view currently retains. */
+export function knownValidEntries(view: object): number {
+  return knownValid.get(view)?.length ?? 0;
+}
 function rememberValid(view: object, catalog: import('./types.js').LyraGenCatalog, limits: Readonly<import('./types.js').LyraGenLimits>): void {
   if (!isCreatedCatalog(catalog)) return;
   const entries = knownValid.get(view);
   const key = limitsKey(limits);
   if (!entries) knownValid.set(view, [{ catalog, limits: key }]);
-  else if (!entries.some(entry => entry.catalog === catalog && entry.limits === key)) entries.push({ catalog, limits: key });
+  else if (!entries.some(entry => entry.catalog === catalog && entry.limits === key)) {
+    if (entries.length >= MAX_KNOWN_VALID_PER_VIEW) entries.shift();
+    entries.push({ catalog, limits: key });
+  }
 }
 const isKnownValid = (view: unknown, catalog: import('./types.js').LyraGenCatalog, limits: Readonly<import('./types.js').LyraGenLimits>): boolean =>
   view !== null && typeof view === 'object' && (knownValid.get(view)?.some(entry => entry.catalog === catalog && entry.limits === limitsKey(limits)) ?? false);
+
+/** Guard hostile, missing, or revoked-proxy catalogs before inspecting their metadata. */
+export function isUsableCatalog(catalog: unknown): catalog is import('./types.js').LyraGenCatalog {
+  if (catalog === null || typeof catalog !== 'object') return false;
+  try {
+    const record = catalog as Record<string, unknown>;
+    return typeof record['id'] === 'string' && typeof record['version'] === 'string' && object(record['components']);
+  } catch {
+    return false;
+  }
+}
 
 /** Preserve immutable, unchanged patch branches unless admission expanded or isolated a node. */
 export function validatePatchedView(next: import('./types.js').LyraGenView, previous: import('./types.js').LyraGenView, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions): import('./types.js').LyraGenValidationResult {
@@ -141,7 +160,7 @@ export function validatePatchedView(next: import('./types.js').LyraGenView, prev
   if (!checked.ok || rewrittenViews.has(checked.value)) return checked;
   validatedViews.add(next);
   if (checked.isolated) isolatedViews.add(next);
-  else rememberValid(next, catalog, resolveLimitValues(options.limits));
+  else if (checked.diagnostics.length === 0) rememberValid(next, catalog, resolveLimitValues(options.limits));
   return { ...checked, value: next };
 }
 
@@ -206,6 +225,7 @@ function trustedMarkers(input: unknown): ReadonlySet<string> {
  * makes repeated validation of a growing view incremental; results are identical either way.
  */
 export function validateCanonicalView(input: unknown, catalog: import('./types.js').LyraGenCatalog, options: import('./runtime.js').LyraGenValidationOptions = {}, markerSource: unknown = input, cache?: ViewValidationCache): import('./types.js').LyraGenValidationResult {
+  if (!isUsableCatalog(catalog)) return failure('view.catalog', 'Active catalog is missing or invalid.');
   const limits = resolveLimitValues(options.limits);
   if (markerSource === input && isKnownValid(input, catalog, limits)) return { ok: true, value: input as LyraGenView, diagnostics: [] };
   const allowedMarkers = trustedMarkers(markerSource);
@@ -673,7 +693,7 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     if (rewritten) rewrittenViews.add(final);
     const isolated: LyraGenIsolation[] = markersIn(finalRoot).map(marker => Object.freeze({ nodeId: marker.nodeId, path: marker.path, diagnostics: Object.freeze([...(contained.get(marker.path) ?? [])]) }));
     if (isolated.length) isolatedViews.add(final);
-    else if (!rewritten) rememberValid(final, catalog, limits);
+    else if (!rewritten && warnings.length === 0) rememberValid(final, catalog, limits);
     return isolated.length ? { ok: true, value: final, diagnostics: warnings, isolated: Object.freeze(isolated) } : { ok: true, value: final, diagnostics: warnings };
   };
   if (!diagnostics.length) return finish(root, warnings, new Map());

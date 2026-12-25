@@ -81,6 +81,151 @@ describe('lr-gen-view hardening', () => {
     expect(detail.values).to.deep.include({ free: 'edited free', reset: 'default' });
     expect([...detail.dirty]).to.deep.equal(['/free']);
   });
+
+  it('rejects a document with view.catalog until a catalog is supplied, and tolerates hostile setters', async () => {
+    const errors: string[] = [];
+    const doc = view(initialCatalog, { id: 'root', type: 'text', text: 'Needs catalog' });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${doc}
+      @lr-gen-error=${(event: CustomEvent<{ diagnostics: readonly { code: string }[] }>) => errors.push(...event.detail.diagnostics.map(d => d.code))}></lr-gen-view>`);
+    await element.updateComplete;
+    expect(element.catalog).to.equal(undefined);
+    expect(element.status).to.equal('error');
+    expect(errors).to.include('view.catalog');
+
+    element.catalog = initialCatalog;
+    await waitUntil(() => element.status === 'ready', 'Admitted once catalog provided', { timeout: 5000 });
+    expect(element.elementForNode('root')?.textContent).to.equal('Needs catalog');
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    for (const hostileStyles of [null, 42, [{}], revoked.proxy]) {
+      element.viewStyles = hostileStyles as never;
+      await element.updateComplete;
+      expect(element.status).to.equal('ready');
+    }
+    for (const hostilePointers of [null, 42, revoked.proxy]) {
+      expect(() => element.resetState(hostilePointers as never)).to.not.throw();
+    }
+    element.enabledActions = revoked.proxy as never;
+    await element.updateComplete;
+    element.enabledActions = 'save' as never;
+    await element.updateComplete;
+    for (const hostileCatalog of [null, revoked.proxy]) {
+      element.catalog = hostileCatalog as never;
+      await element.updateComplete;
+      expect(element.status).to.equal('error');
+    }
+  });
+
+  it('contains internal composed child events and inline edit input events inside the shadow boundary', async () => {
+    const escaped: string[] = [];
+    const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+    for (const type of ['input', 'change', 'lr-input', 'lr-change', 'lr-focus', 'lr-blur', 'lr-clear', 'lr-close', 'lr-hide', 'lr-citation-activate']) {
+      wrapper.addEventListener(type, event => escaped.push(event.type));
+    }
+    const viewEl = document.createElement('lr-gen-view') as LyraGenViewElement;
+    viewEl.catalog = initialCatalog;
+    viewEl.editable = true;
+    viewEl.document = view(initialCatalog, {
+      id: 'root', type: 'stack', children: [
+        { id: 'field', type: 'input', props: { label: 'Query', value: 'start' }, bindings: { value: '/query' } },
+        { id: 'alert', type: 'alert', props: { variant: 'neutral', closable: true }, text: 'Notice' },
+        { id: 'cite', type: 'citation', props: { sourceId: 's1', label: 'Source' } },
+      ],
+    });
+    const publicState: unknown[] = [];
+    wrapper.addEventListener('lr-gen-state-change', event => publicState.push((event as CustomEvent).detail));
+    wrapper.append(viewEl);
+    await waitUntil(() => viewEl.status === 'ready', 'Containment view ready', { timeout: 10000 });
+
+    const fieldEl = node(viewEl, 'field') as HTMLElement & { value: string };
+    fieldEl.value = 'updated';
+    fieldEl.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'updated' } }));
+    fieldEl.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'updated' } }));
+    fieldEl.dispatchEvent(new CustomEvent('lr-focus', { bubbles: true, composed: true }));
+    fieldEl.dispatchEvent(new CustomEvent('lr-blur', { bubbles: true, composed: true }));
+    fieldEl.dispatchEvent(new CustomEvent('lr-clear', { bubbles: true, composed: true }));
+    node(viewEl, 'alert').dispatchEvent(new CustomEvent('lr-hide', { bubbles: true, composed: true }));
+    node(viewEl, 'alert').dispatchEvent(new CustomEvent('lr-close', { bubbles: true, composed: true }));
+    node(viewEl, 'cite').dispatchEvent(new CustomEvent('lr-citation-activate', { bubbles: true, composed: true, detail: { sourceId: 's1' } }));
+    // Synthetic composed native input/change from an element inside the surface must also be contained.
+    const surface = viewEl.shadowRoot!.querySelector('[part="surface"]')!;
+    const editInput = document.createElement('input');
+    surface.append(editInput);
+    editInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    editInput.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    editInput.remove();
+
+    expect(escaped).to.deep.equal([]);
+    expect(publicState.length).to.equal(1);
+  });
+
+  it('preserves child-owned aria-busy="true" across liveData updates', async () => {
+    const busyCatalog = createCatalog({
+      id: 'busy-child', version: '1',
+      components: {
+        widget: { tag: 'div', properties: { title: { type: 'string' } } },
+      },
+    });
+    const element = await mounted(busyCatalog, { id: 'w', type: 'widget', props: { title: 'one' }, liveReads: { title: '/t' } }, { t: 'one' });
+    const widget = node(element, 'w');
+    widget.setAttribute('aria-busy', 'true');
+    element.liveData = { t: 'two' };
+    await element.updateComplete;
+    expect(widget.title).to.equal('two');
+    expect(widget.getAttribute('aria-busy')).to.equal('true');
+  });
+
+  it('suppresses child bound and action events when the host or an ancestor is inert', async () => {
+    const inertCatalog = createCatalog({
+      id: 'inert-check', version: '1',
+      components: {
+        stack: { tag: 'div', properties: {}, children: true },
+        field: { tag: 'input', properties: { value: { type: 'string' } }, fieldPurpose: 'general', bindings: { value: { event: 'input', property: 'value' } } },
+        btn: { tag: 'button', properties: {}, text: true, events: ['click'] },
+      },
+      actions: { ping: { payload: { type: 'null' } } },
+    });
+    const doc = view(inertCatalog, {
+      id: 'root', type: 'stack', children: [
+        { id: 'f', type: 'field', props: { value: 'init' }, bindings: { value: '/f' } },
+        { id: 'b', type: 'btn', text: 'Go', action: { name: 'ping', payload: null } },
+      ],
+    });
+    const ancestor = await fixture<HTMLElement>(html`<div><lr-gen-view .catalog=${inertCatalog} .document=${doc}></lr-gen-view></div>`);
+    const element = ancestor.querySelector<LyraGenViewElement>('lr-gen-view')!;
+    await waitUntil(() => element.status === 'ready');
+    let stateChanges = 0;
+    let actions = 0;
+    element.addEventListener('lr-gen-state-change', () => stateChanges++);
+    element.addEventListener('lr-gen-action', () => actions++);
+
+    const fireBoth = () => {
+      const input = node(element, 'f') as HTMLInputElement;
+      input.value = 'changed';
+      input.dispatchEvent(new Event('input'));
+      node(element, 'b').dispatchEvent(new Event('click'));
+    };
+
+    // Host itself inert (e.g. SSR staging).
+    element.inert = true;
+    fireBoth();
+    await Promise.resolve();
+    expect([stateChanges, actions]).to.deep.equal([0, 0]);
+
+    // Light-DOM ancestor inert (e.g. modal backdrop).
+    element.inert = false;
+    ancestor.inert = true;
+    fireBoth();
+    await Promise.resolve();
+    expect([stateChanges, actions]).to.deep.equal([0, 0]);
+
+    // Once active again, both work.
+    ancestor.inert = false;
+    fireBoth();
+    await Promise.resolve();
+    expect([stateChanges, actions]).to.deep.equal([1, 1]);
+  });
 });
 
 describe('lr-gen-devtools hardening', () => {

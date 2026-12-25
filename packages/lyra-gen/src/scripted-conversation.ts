@@ -448,7 +448,7 @@ export function createScriptedConversation<TCopy = unknown>(options: LyraGenScri
 /** The slice of `lr-gen-view` the DOM helper uses, so the core module never imports the element. */
 export interface LyraGenScriptedViewTarget extends EventTarget {
   document?: LyraGenView;
-  catalog: LyraGenCatalog;
+  catalog?: LyraGenCatalog;
 }
 export interface LyraGenScriptedConnectOptions<TCopy = unknown> {
   /**

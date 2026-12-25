@@ -37,7 +37,7 @@ export function mountRecordedReplay(root: HTMLElement, input: unknown, options: 
   }
   function fresh() {
     app?.dispose();
-    app = mountInteractiveChat(transcriptRoot, { sources: new Map(), canAsk: () => false,
+    app = mountInteractiveChat(transcriptRoot, { catalog: initialCatalog, sources: new Map(), canAsk: () => false,
       onAsk() {}, onSource() {}, onResume() {}, onRetry() {}, onCancel() {},
       provenance: 'Authored synthetic recording • No model request' });
     app.transcript.contentMode = 'plain';

@@ -11,7 +11,7 @@ function source(text: string, catalog: LyraGenCatalog = initialCatalog): LyraGen
 describe('generated view instance limits', () => {
   it('keeps unset defaults and rejects a current document when the host lowers its ceiling', async () => {
     const text = 'bounded content '.repeat(100);
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${source(text)}></lr-gen-view>`);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog} .document=${source(text)}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready', 'Generated controls become ready', { timeout: 5000 });
     expect(element.limits).to.equal(undefined);
     expect(element.shadowRoot!.querySelector('[data-gen-id="copy"]')?.textContent).to.equal(text);
@@ -34,10 +34,10 @@ describe('generated view instance limits', () => {
   });
 
   it('cannot expand above hard ceilings and restores invalid bound edits to the admitted state', async () => {
-    const oversized = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${source('x'.repeat(HARD_LIMITS.maxStringLength + 1))} .limits=${{ maxStringLength: Number.MAX_SAFE_INTEGER }}></lr-gen-view>`);
+    const oversized = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog} .document=${source('x'.repeat(HARD_LIMITS.maxStringLength + 1))} .limits=${{ maxStringLength: Number.MAX_SAFE_INTEGER }}></lr-gen-view>`);
     expect(oversized.status).to.equal('error');
     const document: LyraGenView = { ...source(''), root: { id: 'field', type: 'input', props: { label: 'Field', value: 'Start' }, bindings: { value: '/field' } } };
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${document} .limits=${{ maxStringLength: 20 }}></lr-gen-view>`);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog} .document=${document} .limits=${{ maxStringLength: 20 }}></lr-gen-view>`);
     await waitUntil(() => element.status === 'ready', 'Generated controls become ready', { timeout: 5000 });
     const input = element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-gen-id="field"]')!;
     input.value = 'x'.repeat(21);
@@ -48,8 +48,8 @@ describe('generated view instance limits', () => {
     expect(input.value).to.equal('Start');
   });
   it('keeps failure behavior identical with no observer or a throwing categories-only observer', async () => {
-    const baseline = await fixture<LyraGenViewElement>(html`<lr-gen-view></lr-gen-view>`);
-    const observed = await fixture<LyraGenViewElement>(html`<lr-gen-view></lr-gen-view>`);
+    const baseline = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog}></lr-gen-view>`);
+    const observed = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog}></lr-gen-view>`);
     const categories: string[][] = [];
     observed.failureCategories = values => {
       categories.push([...values]);
@@ -76,7 +76,7 @@ it('rejects a mounted component tree when its host lowers the component count or
   const document: LyraGenView = { ...source(''), root: { id: 'group', type: 'stack', children: [
     { id: 'first', type: 'text', text: 'First' }, { id: 'second', type: 'text', text: 'Second' },
   ] } };
-  const host = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .document=${document}
+  const host = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${initialCatalog} .document=${document}
     .limits=${{ maxComponents: 3, maxComponentDepth: 2 }}></lr-gen-view>`);
   await waitUntil(() => host.status === 'ready');
   for (const [limits, code, path] of [

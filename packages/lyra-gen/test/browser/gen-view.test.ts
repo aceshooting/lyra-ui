@@ -54,6 +54,7 @@ describe('generated view state and host actions', () => {
     const consumer = await fixture<HTMLElement>(html`<div></div>`);
     const parent = placement === 'shadow' ? consumer.attachShadow({ mode: 'open' }) : consumer;
     const element = new LyraGenViewElement();
+    element.catalog = initialCatalog;
     element.document = view({ id: 'root', type: 'stack', children: [note, field('name', 'Selection')] });
     parent.append(element);
     await waitUntil(() => Boolean(element.shadowRoot?.querySelector('lr-input')));
@@ -342,4 +343,50 @@ it('shows a node for each condition operator only when the live value meets it',
   await waitUntil(() => element.status === 'ready');
   const shown = (index: number) => (element.shadowRoot!.querySelector(`[data-gen-id="n${index}"]`)?.getClientRects().length ?? 0) > 0;
   for (const [index, [op, left, value, expected]] of cases.entries()) expect(shown(index), `${JSON.stringify(left)} ${op} ${JSON.stringify(value)}`).to.equal(expected);
+});
+
+it('rescues focus to a surviving sibling or surface when a focused node is hidden, disabled, or removed', async () => {
+  const rescueCatalog = createCatalog({
+    id: 'focus-rescue', version: '1',
+    components: {
+      stack: { tag: 'div', properties: {}, children: true },
+      btn: { tag: 'button', properties: { disabled: { type: 'boolean' } }, text: true, interactive: true },
+    },
+  });
+  const doc = (revision: number, children: LyraGenNode[]): LyraGenView => ({
+    version: '1', surfaceId: 'rescue', revision, catalog: { id: 'focus-rescue', version: '1' },
+    root: { id: 'root', type: 'stack', children },
+  });
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${rescueCatalog} .liveData=${{ show: true, enabled: true }}
+    .document=${doc(0, [
+      { id: 'first', type: 'btn', text: 'First', visible: { source: 'live', pointer: '/show', op: 'truthy' } },
+      { id: 'second', type: 'btn', text: 'Second', checks: [{ source: 'live', pointer: '/enabled', op: 'falsy' }] },
+      { id: 'third', type: 'btn', text: 'Third' },
+    ])}></lr-gen-view>`);
+  await waitUntil(() => element.status === 'ready');
+
+  // Hiding focused button rescues focus to surviving sibling (not document.body).
+  const first = node<HTMLButtonElement>(element, 'first');
+  await focusByKeyboard(first);
+  expect(element.shadowRoot!.activeElement).to.equal(first);
+  element.liveData = { show: false, enabled: true };
+  await element.updateComplete;
+  expect(element.shadowRoot!.activeElement).to.equal(node(element, 'third'));
+
+  // Disabling focused button via checks rescues focus.
+  element.liveData = { show: false, enabled: false };
+  await element.updateComplete;
+  const second = node<HTMLButtonElement>(element, 'second');
+  await focusByKeyboard(second);
+  expect(element.shadowRoot!.activeElement).to.equal(second);
+  element.liveData = { show: false, enabled: true };
+  await element.updateComplete;
+  expect(element.shadowRoot!.activeElement).to.equal(node(element, 'third'));
+
+  // Removing the last focusable button rescues focus to [part="surface"] rather than document.body.
+  const third = node<HTMLButtonElement>(element, 'third');
+  await focusByKeyboard(third);
+  element.document = doc(1, []);
+  await waitUntil(() => element.acceptedView?.revision === 1 && element.status === 'ready');
+  expect(element.shadowRoot!.activeElement?.getAttribute('part')).to.equal('surface');
 });

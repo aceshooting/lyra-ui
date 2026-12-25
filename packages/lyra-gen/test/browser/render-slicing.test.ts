@@ -246,4 +246,42 @@ describe('generated view cooperative rendering', () => {
     expect(node(element, 'copy').title).to.equal('Revision 1');
   });
 
+  it('does not mutate an already-mounted placeholder DOM when a sliced render is aborted before commit', async () => {
+    let prepared = 0;
+    let rejectFirst!: (reason: Error) => void;
+    let attempt = 0;
+    const base = catalog(() => prepared++);
+    const source = createCatalog({
+      ...base,
+      components: {
+        ...base.components,
+        flaky: {
+          tag: 'p', properties: {},
+          load: () => ++attempt === 1 ? new Promise<void>((_res, rej) => { rejectFirst = rej; }) : new Promise<void>(() => {}),
+        },
+      },
+    });
+    const firstDoc: LyraGenView = {
+      version: '1', surfaceId: 'slicing', revision: 0, catalog: { id: source.id, version: source.version },
+      root: { id: 'root', type: 'group', children: [{ id: 'f', type: 'flaky' }] },
+    };
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${source} .document=${firstDoc}></lr-gen-view>`);
+    await waitUntil(() => rejectFirst !== undefined);
+    rejectFirst(new Error('offline'));
+    await waitUntil(() => element.status === 'error' && node(element, 'f')?.getAttribute('part') === 'error');
+    const placeholder = node(element, 'f');
+    // Start a large sliced rev 1 that retries 'flaky' (now 'loading') before slow items finish, then abort before commit.
+    prepared = 0;
+    const slowChildren: LyraGenNode[] = [
+      { id: 'f', type: 'flaky' },
+      ...Array.from({ length: count }, (_, index) => ({ id: `n-${index}`, type: 'item', props: { title: `n-${index}` } })),
+    ];
+    element.document = { ...firstDoc, revision: 1, root: { id: 'root', type: 'group', children: slowChildren } };
+    await began(() => prepared);
+    // While rev 1 is still slicing and before commit, abort it by disconnecting: placeholder must remain 'error' (unmutated).
+    expect(placeholder.getAttribute('part')).to.equal('error');
+    element.remove();
+    expect(placeholder.getAttribute('part')).to.equal('error');
+  });
+
 });

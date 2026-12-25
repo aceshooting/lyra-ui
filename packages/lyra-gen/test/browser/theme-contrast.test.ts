@@ -83,6 +83,7 @@ describe('generated composition rendered contrast', () => {
       try {
         const host = query<LyraGenViewElement>(scope, 'lr-gen-view');
         const ready = oneEvent(host, 'lr-gen-ready');
+        host.catalog = initialCatalog;
         host.document = viewDocument;
         await ready;
         expect(host.status).to.equal('ready');

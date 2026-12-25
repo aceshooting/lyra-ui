@@ -7,8 +7,10 @@ import '@aceshooting/lyra-ui/components/lr-artifact-panel.js';
 import { acquireAnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { LyraGenViewElement } from '@aceshooting/lyra-gen/gen-view.js';
 import { createChatStream, moveChatSurface, type LyraGenChatAsk, type LyraGenChatSource } from '@aceshooting/lyra-gen/chat.js';
+import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 
 export function mountInteractiveChat(root: HTMLElement, host: {
+  readonly catalog: LyraGenCatalog;
   readonly sources: ReadonlyMap<string, LyraGenChatSource>;
   readonly canAsk: () => boolean;
   readonly onAsk: (request: LyraGenChatAsk) => void | Promise<void>;
@@ -24,14 +26,15 @@ export function mountInteractiveChat(root: HTMLElement, host: {
     invalid: 'This generated content could not be displayed.', sourceUnavailable: 'Source unavailable',
     complete: 'Generated content ready.', panel: 'Generated answer', open: 'Open generated content in panel',
     return: 'Return to conversation', panelLink: 'Generated content is in the panel', retry: 'Retry', resume: 'Resume' };
-  // Use the first island's renderer to select the same catalog for stream admission.
-  let firstView: LyraGenViewElement | undefined = new LyraGenViewElement();
+  // Use the host-selected catalog for both stream admission and every generated view.
+  const catalog = host.catalog;
   const controller = createChatStream({ messageId: 'assistant-answer', surfaceId: 'chat-answer',
-    catalog: firstView.catalog, strings: labels, provenance: host.provenance, sources: host.sources,
+    catalog, strings: labels, provenance: host.provenance, sources: host.sources,
     suggestions: [{ id: 'ask:details', label: 'Explain further', question: 'Explain the answer in more detail.', context: { kind: 'follow-up' } }],
     canAsk: host.canAsk, onAsk: host.onAsk });
   const shells = new Map<string, HTMLElement>();
   const views = new Map<string, LyraGenViewElement>();
+  const citationRoots = new Set<ShadowRoot>();
   const panelParts = new Set<string>();
   const completed = new Set<string>();
   let followFrame: number | undefined;
@@ -72,11 +75,17 @@ export function mountInteractiveChat(root: HTMLElement, host: {
       }
       let view = views.get(island.partId);
       if (!view) {
-        view = firstView ?? new LyraGenViewElement();
-        firstView = undefined;
+        view = new LyraGenViewElement();
+        view.catalog = catalog;
         views.set(island.partId, view);
         const ownedShell = shell;
+        const ownedView = view;
         view.addEventListener('lr-gen-ready', event => {
+          const shadow = ownedView.shadowRoot;
+          if (shadow && !citationRoots.has(shadow)) {
+            citationRoots.add(shadow);
+            shadow.addEventListener('lr-citation-activate', selectSource, true);
+          }
           const current = controller.islandForPart(island.partId);
           if (current?.document?.surfaceId !== event.detail.surfaceId || current.document.revision !== event.detail.revision) return;
           ownedShell.setAttribute('aria-busy', 'false');
@@ -152,6 +161,6 @@ export function mountInteractiveChat(root: HTMLElement, host: {
     cancel: () => { controller.cancel(); update(); host.onCancel(); },
     refreshSources: () => { controller.refreshSources(); update(); },
     openInPanel, returnToTranscript,
-    dispose: () => { disposed = true; firstView = undefined; if (followFrame !== undefined) root.ownerDocument.defaultView?.cancelAnimationFrame(followFrame); controller.dispose(); announcements.release(); root.removeEventListener('lr-citation-activate', selectSource); render(null, root); shells.clear(); views.clear(); panelParts.clear(); completed.clear(); },
+    dispose: () => { disposed = true; if (followFrame !== undefined) root.ownerDocument.defaultView?.cancelAnimationFrame(followFrame); controller.dispose(); announcements.release(); for (const shadow of citationRoots) shadow.removeEventListener('lr-citation-activate', selectSource, true); citationRoots.clear(); root.removeEventListener('lr-citation-activate', selectSource); render(null, root); shells.clear(); views.clear(); panelParts.clear(); completed.clear(); },
   };
 }

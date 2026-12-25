@@ -11,7 +11,7 @@ const view = (root: LyraGenNode): LyraGenView => ({ version: '1', surfaceId: 're
 const node = <T extends HTMLElement = Control>(element: LyraGenViewElement, id: string): T => element.shadowRoot!.querySelector<T>(`[data-gen-id="${id}"]`)!;
 
 async function mounted(root: LyraGenNode): Promise<LyraGenViewElement> {
-  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${view(root)}></lr-gen-view>`);
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog} .document=${view(root)}></lr-gen-view>`);
   await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="loading"]').length === 0 && element.status === 'ready', 'Generated modules loaded', { timeout: 5000 });
   return element;
 }

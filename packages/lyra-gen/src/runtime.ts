@@ -1,7 +1,7 @@
 import { failure, findViewNode, NODE_OWN_MEMBERS, own } from './json-bytes.js';
 import { jsonEqual } from './json-admission.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
-import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
+import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isUsableCatalog, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
 import { readPointer } from './references.js';
 import { freezeDirtyPaths, setSurfaceStateWithLimits, writePointers } from './surface-state.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
@@ -110,6 +110,7 @@ function legacyNode(value: JsonValue, catalog: LyraGenCatalog, path: string, par
  * `storable`, the replayable input form of the accepted view.
  */
 export function validateView(input: unknown, catalog: LyraGenCatalog, options: LyraGenViewValidationOptions = {}): LyraGenValidationResult {
+  if (!isUsableCatalog(catalog)) return failure('view.catalog', 'Active catalog is missing or invalid.');
   if (!options.normalize && !options.legacy && !options.keepDefective) return withSeriesKeyWarnings(validateCanonicalView(input, catalog, options), catalog, options);
   const snapshot = snapshotJson(input, options.limits);
   if (!snapshot.ok) return snapshot;

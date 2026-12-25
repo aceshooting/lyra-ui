@@ -307,4 +307,148 @@ describe('lr-gen-view editable mode', () => {
       expect(element.querySelectorAll('[role="toolbar"]').length).to.equal(0);
     }
   });
+
+  it('implements toolbar roving tabindex and rescues focus across reorder-to-edge, removal, and revision closing title edit', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
+    );
+    await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
+
+    // Roving tabindex: exactly one enabled button per toolbar has tabindex="0".
+    const bBar = controlsFor(view, 'panel-b')!;
+    const tabStops = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLButtonElement>('button')].filter(b => b.tabIndex === 0);
+    expect(tabStops(bBar).length).to.equal(1);
+    expect(tabStops(bBar)[0]!.getAttribute('part')).to.include('edit-move-earlier');
+    await focusByKeyboard(tabStops(bBar)[0]!);
+    await sendKeys({ press: 'ArrowRight' });
+    expect(tabStops(bBar).length).to.equal(1);
+    expect(tabStops(bBar)[0]!.getAttribute('part')).to.include('edit-move-later');
+
+    // Reorder panel-b to position 0 while edit-move-earlier has focus -> focus stays in panel-b toolbar (moves to edit-move-later).
+    const bEarlier = bBar.querySelector<HTMLButtonElement>('[part~="edit-move-earlier"]')!;
+    await focusByKeyboard(bEarlier);
+    const d1 = dashboardView(1);
+    const reordered: LyraGenView = {
+      ...d1, revision: 2,
+      root: { ...d1.root, children: [d1.root.children![0]!, d1.root.children![2]!, d1.root.children![1]!, d1.root.children![3]!] },
+    };
+    view.document = reordered;
+    await waitUntil(() => view.acceptedView?.revision === 2 && view.status === 'ready', 'reordered');
+    expect(bEarlier.disabled).to.equal(true);
+    expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-later');
+    expect(tabStops(controlsFor(view, 'panel-b')!).length).to.equal(1);
+
+    // Revision arriving while inline title input has focus returns focus to edit-title button.
+    const aBar = controlsFor(view, 'panel-a')!;
+    aBar.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
+    await waitUntil(() => aBar.querySelector('[part="edit-title-input"]') !== null);
+    expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.equal('edit-title-input');
+    view.document = { ...reordered, revision: 3 };
+    await waitUntil(() => view.acceptedView?.revision === 3 && view.status === 'ready', 'revision 3 ready');
+    expect(aBar.querySelector('[part="edit-title-input"]')).to.equal(null);
+    expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-title');
+
+    // Removing the panel whose toolbar holds focus rescues focus to an adjacent panel toolbar.
+    const aRemove = aBar.querySelector<HTMLButtonElement>('[part~="edit-remove"]')!;
+    await focusByKeyboard(aRemove);
+    view.document = { ...reordered, revision: 4, root: { ...reordered.root, children: reordered.root.children!.filter(c => c.id !== 'panel-a') } };
+    await waitUntil(() => view.acceptedView?.revision === 4 && view.status === 'ready', 'revision 4 ready');
+    expect(controlsFor(view, 'panel-a')).to.equal(null);
+    expect(view.shadowRoot!.activeElement?.closest('[part="edit-controls"]')).to.not.equal(null);
+  });
+
+  it('ignores IME composing, repeat, defaultPrevented, and modified keydown events in edit controls', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
+    );
+    await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
+    const requests: LyraGenPatchRequest[] = [];
+    view.addEventListener('lr-gen-patch-request', event => requests.push(event.detail));
+
+    const bBar = controlsFor(view, 'panel-b')!;
+    const earlier = bBar.querySelector<HTMLButtonElement>('[part~="edit-move-earlier"]')!;
+    await focusByKeyboard(earlier);
+    for (const init of [
+      { key: 'ArrowRight', altKey: true },
+      { key: 'ArrowRight', ctrlKey: true },
+      { key: 'ArrowRight', metaKey: true },
+      { key: 'ArrowRight', shiftKey: true },
+      { key: 'End', ctrlKey: true },
+      { key: 'ArrowRight', isComposing: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      earlier.dispatchEvent(event);
+      expect(event.defaultPrevented, JSON.stringify(init)).to.equal(false);
+      expect(view.shadowRoot!.activeElement === earlier).to.equal(true);
+    }
+
+    // Inline title input ignores IME Enter/Escape and repeat Enter.
+    bBar.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
+    await waitUntil(() => bBar.querySelector('[part="edit-title-input"]') !== null);
+    const input = bBar.querySelector<HTMLInputElement>('[part="edit-title-input"]')!;
+    input.value = 'Draft';
+    for (const init of [
+      { key: 'Enter', isComposing: true },
+      { key: 'Escape', isComposing: true },
+      { key: 'Enter', keyCode: 229 },
+      { key: 'Enter', repeat: true },
+    ]) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    }
+    expect(bBar.querySelector('[part="edit-title-input"]')).to.equal(input);
+    expect(requests.length).to.equal(0);
+  });
+
+  it('reacts to dynamic ancestor dir="rtl" changes and formats parameterized toolbar labels', async () => {
+    const wrapper = await fixture<HTMLElement>(
+      html`<div dir="ltr"><lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view></div>`,
+    );
+    const view = wrapper.querySelector<LyraGenViewElement>('lr-gen-view')!;
+    await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
+    const bBar = controlsFor(view, 'panel-b')!;
+    expect(bBar.getAttribute('aria-label')).to.equal('Panel actions: Latency');
+
+    view.strings = { genViewEditToolbarNamed: '{title} ({label})' };
+    await view.updateComplete;
+    expect(bBar.getAttribute('aria-label')).to.equal('Latency (Panel actions)');
+
+    // Dynamically flip ancestor direction to RTL after mount and verify ArrowLeft moves forward.
+    wrapper.dir = 'rtl';
+    await waitUntil(() => getComputedStyle(view).direction === 'rtl');
+    await view.updateComplete;
+    const earlier = bBar.querySelector<HTMLButtonElement>('[part~="edit-move-earlier"]')!;
+    await focusByKeyboard(earlier);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-later');
+  });
+
+  it('recovers from transient gen-view-edit.js load failure on editable toggle without rejecting updateComplete', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
+    );
+    await waitUntil(() => view.status === 'ready', 'dashboard ready', { timeout: 5000 });
+    const errors: string[] = [];
+    view.addEventListener('lr-gen-error', event => errors.push(...event.detail.diagnostics.map(d => d.code)));
+    const internal = view as unknown as { editModuleLoader: () => Promise<unknown> };
+    const originalLoader = internal.editModuleLoader;
+    let attempts = 0;
+    internal.editModuleLoader = () => {
+      attempts++;
+      if (attempts === 1) return Promise.reject(new Error('transient chunk error'));
+      return originalLoader();
+    };
+    view.editable = true;
+    await view.updateComplete;
+    expect(attempts).to.equal(1);
+    expect(errors).to.include('component.load');
+    expect(view.shadowRoot!.querySelectorAll('[part="edit-controls"]').length).to.equal(0);
+
+    // Toggling off and on retries and succeeds.
+    view.editable = false;
+    await view.updateComplete;
+    view.editable = true;
+    await view.updateComplete;
+    expect(attempts).to.equal(2);
+    expect(view.shadowRoot!.querySelectorAll('[part="edit-controls"]').length).to.equal(3);
+  });
 });

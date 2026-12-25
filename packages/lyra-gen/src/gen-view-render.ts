@@ -11,10 +11,15 @@ import {
   literalArgument,
   liveNodeTextOf,
   readsChangedSource,
+  requestFrame,
+  staticDefinitionsIn,
   type ComputationEntry,
   type LoadState,
   type PreparedNode,
+  type RenderInputs,
   type RenderPlan,
+  type RevisionSettlement,
+  type SettledDetail,
   type SourceChanges,
 } from './gen-view-helpers.js';
 import { own } from './json-bytes.js';
@@ -22,18 +27,20 @@ import { LYRA_GEN_ISOLATED_TYPE, propertyProblems } from './isolation.js';
 import { HARD_LIMIT_VALUES, jsonEqual } from './json-admission.js';
 import type { LiveValues } from './live-values.js';
 import type { LYRA_GEN_STRINGS } from './localization.js';
-import type { QueryRuns } from './query-runs.js';
+import { diffViews, type LyraGenViewChanges } from './runtime.js';
+import { changedQueries, type QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
 import { assignProperties, elementProperty, type RenderedNode } from './rendered-node.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
 import { keepSeriesKey } from './series-key.js';
-import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenValueRef } from './types.js';
+import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValueRef, LyraGenView } from './types.js';
 
 export interface GenViewPrepareContext {
   readonly ownerDocument: Document;
   readonly nodes: ReadonlyMap<string, RenderedNode>;
   readonly failedNodes: ReadonlyMap<string, LyraGenNode>;
   readonly conditionHidden: WeakSet<HTMLElement>;
+  readonly partialBusy: WeakSet<HTMLElement>;
   readonly previewNodes: ReadonlySet<string>;
   /** The surface state's values; an empty object without a state. */
   readonly stateValues: JsonValue;
@@ -51,7 +58,7 @@ export interface GenViewPrepareContext {
   installEvents(record: RenderedNode): void;
   fallbackPart(node: LyraGenNode, loading: LoadState): string;
   message(key: keyof typeof LYRA_GEN_STRINGS): string;
-  failNode(node: LyraGenNode, key: keyof typeof LYRA_GEN_STRINGS, diagnose: (nodePath: string) => readonly LyraGenDiagnostic[]): PreparedNode;
+  failNode(node: LyraGenNode, key: keyof typeof LYRA_GEN_STRINGS, diagnose: (nodePath: string) => readonly LyraGenDiagnostic[], boundary?: boolean): PreparedNode;
   forwardStrings(record: RenderedNode): void;
 }
 
@@ -111,7 +118,7 @@ function expandRepeat(
     const encoded = typeof value === 'number' && Number.isSafeInteger(value)
       ? `n${value}`
       : typeof value === 'string' && value.length > 0 && value.length <= 64
-        ? `s${[...value].map(char => /[A-Za-z0-9.-]/u.test(char) ? char : `_${char.codePointAt(0)!.toString(16).padStart(4, '0')}`).join('')}`
+        ? `s${[...value].map(char => /[A-Za-z0-9.-]/u.test(char) ? char : `_${char.codePointAt(0)!.toString(16).padStart(6, '0')}`).join('')}`
         : undefined;
     if (encoded === undefined || seen.has(encoded)) continue;
     if (expanded.length >= room) return { nodes: expanded, cut: true };
@@ -155,8 +162,14 @@ export function applyPreparedNode(ctx: GenViewPrepareContext, prepared: Prepared
   else if (node.visible || ctx.conditionHidden.has(element)) { element.hidden = false; ctx.conditionHidden.delete(element); }
   const partial = ctx.previewNodes.has(node.id);
   element.part.toggle('partial', partial);
-  if (partial) element.setAttribute('aria-busy', 'true');
-  else if (element.getAttribute('aria-busy') === 'true' && record.ready) element.removeAttribute('aria-busy');
+  // Only remove aria-busy this view applied for partial previews, never a child's own aria-busy.
+  if (partial) {
+    element.setAttribute('aria-busy', 'true');
+    ctx.partialBusy.add(element);
+  } else if (ctx.partialBusy.has(element)) {
+    ctx.partialBusy.delete(element);
+    element.removeAttribute('aria-busy');
+  }
   const a11y = node.a11y;
   if (a11y?.description) element.setAttribute('aria-description', a11y.description); else element.removeAttribute('aria-description');
   // Never stamp aria-live inside the shadow root; live updates announce through the light-DOM sink.
@@ -201,12 +214,12 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
   };
   const prepared: PreparedNode = { record, next, loading, fresh, children: [], canAssemble: fresh };
   if (isolated) {
-    if (fresh || record.element.textContent !== ctx.message('genViewInvalid')) applyPreparedNode(ctx, prepared);
+    if (fresh) applyPreparedNode(ctx, prepared);
     return prepared;
   }
   if (!ready) {
-    // A retried load turns a failure placeholder back into a loading one.
-    if (fresh || record.element.getAttribute('part') !== ctx.fallbackPart(node, loading)) applyPreparedNode(ctx, prepared);
+    // Non-fresh placeholders are updated at commitRender so aborted slices never mutate live DOM.
+    if (fresh) applyPreparedNode(ctx, prepared);
     return prepared;
   }
   const target = record.element as unknown as Record<string, unknown>;
@@ -318,7 +331,7 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
       const adapted = definition.prepareProperties ? definition.prepareProperties(Object.freeze(values), { locale }) : values;
       next.prepared = Object.freeze({ ...adapted });
       const diagnostics = validateContentProperties(next.prepared, definition);
-      if (diagnostics.length) return ctx.failNode(node, 'genViewInvalidState', at => diagnostics.map(diagnostic => ({ ...diagnostic, path: at + diagnostic.path })));
+      if (diagnostics.length) return ctx.failNode(node, 'genViewInvalidState', at => diagnostics.map(diagnostic => ({ ...diagnostic, path: at + diagnostic.path })), true);
       next.preparedInputs = { locale, values };
     } catch {
       return ctx.failNode(node, 'genViewLoadFailed', at => [{
@@ -429,4 +442,177 @@ export async function settleChild(element: HTMLElement, signal: AbortSignal): Pr
     if (signal.aborted || (result !== false && child.isUpdatePending !== true)) return;
   }
   if (!signal.aborted) throw new Error('Child update did not settle within the render budget.');
+}
+
+/** Yield one animation frame (or timer fallback) for cooperative render slicing. */
+export function nextRenderFrame(ownerDocument: Document, signal: AbortSignal): Promise<void> {
+  const win = ownerDocument.defaultView;
+  if (!win || signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const finish = (): void => { signal.removeEventListener('abort', cancel); resolve(); };
+    const cancelFrame = requestFrame(win, finish);
+    const cancel = (): void => { cancelFrame(); finish(); };
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+/** Whether `shown` matches `inputs` for every source other than live data. */
+export function inputsMatchAllButLive(shown: RenderInputs | undefined, inputs: RenderInputs): boolean {
+  return shown !== undefined && (Object.keys(inputs) as (keyof RenderInputs)[]).every(key =>
+    key === 'live' || (key === 'queries' ? changedQueries(shown.queries, inputs.queries).size === 0 : shown[key] === inputs[key]));
+}
+
+/** Compute which dynamic sources changed since the committed preparation, or `undefined` to force a full prepare. */
+export function computeSourceChanges(
+  previous: RenderInputs | undefined,
+  inputs: RenderInputs,
+  readinessErrorGeneration: number | undefined,
+  nodes: ReadonlyMap<string, RenderedNode>,
+): SourceChanges | undefined {
+  if (
+    !previous?.items ||
+    previous.generation !== inputs.generation ||
+    previous.accepted !== inputs.accepted ||
+    previous.catalog !== inputs.catalog ||
+    previous.locale !== inputs.locale ||
+    previous.limits !== inputs.limits ||
+    previous.functions !== inputs.functions ||
+    readinessErrorGeneration === inputs.generation
+  ) return undefined;
+  for (const record of nodes.values()) if (!record.ready) return undefined;
+  return {
+    state: previous.state !== inputs.state,
+    live: previous.live !== inputs.live,
+    queries: changedQueries(previous.queries, inputs.queries),
+    items: previous.items,
+  };
+}
+
+export interface ReadinessReadyDetail {
+  readonly surfaceId: string;
+  readonly revision: number;
+  readonly changes?: LyraGenViewChanges;
+}
+
+export interface GenViewReadinessHost {
+  readonly accepted: LyraGenView | undefined;
+  readonly invalid: boolean;
+  readonly isConnected: boolean;
+  readonly generation: number;
+  readonly viewSource: LyraGenView | undefined;
+  readonly catalog: unknown;
+  readonly bindingState: JsonValue;
+  readonly limits: Partial<LyraGenLimits> | undefined;
+  readonly recovery: LyraGenRecoveryMode;
+  readonly acceptedPreview: boolean;
+  readonly nodes: ReadonlyMap<string, RenderedNode>;
+  readonly loads: ReadonlyMap<LyraGenComponent, LoadState>;
+  readonly failedNodes: ReadonlyMap<string, LyraGenNode>;
+  readonly settlement: RevisionSettlement;
+  readinessTask: AbortController | undefined;
+  readinessErrorGeneration: number | undefined;
+  emittedReady: ReadinessReadyDetail | undefined;
+  readyView: LyraGenView | undefined;
+  definitionOf(node: LyraGenNode): LyraGenComponent;
+  stopReadiness(): void;
+  setReadiness(status: 'empty' | 'loading' | 'ready' | 'error' | 'interrupted'): void;
+  settle(outcome: SettledDetail['outcome']): void;
+  emitReady(detail: ReadinessReadyDetail): void;
+  emitSettled(detail: SettledDetail): void;
+  report(key: keyof typeof LYRA_GEN_STRINGS, code: string): void;
+  requestUpdate(): void;
+}
+
+/** Track module and child-element update readiness and publish `lr-gen-ready` + `lr-gen-settled` safely. */
+export function evaluateReadiness(host: GenViewReadinessHost): void {
+  if (!host.accepted || host.invalid || !host.isConnected) return;
+  const failedRendered = [...host.nodes.values()].find(record => host.loads.get(record.definition)?.status === 'error');
+  const failedStatic = [...staticDefinitionsIn(host.accepted.root, node => host.definitionOf(node))].find(def => host.loads.get(def)?.status === 'error');
+  const failedDefinition = failedRendered?.definition ?? failedStatic;
+  if (failedDefinition) {
+    const load = host.loads.get(failedDefinition)!;
+    if (!load.reported) {
+      load.reported = true;
+      host.report('genViewLoadFailed', 'component.load');
+    }
+    host.stopReadiness();
+    host.setReadiness('error');
+    host.settle('error');
+    return;
+  }
+  if (host.readinessErrorGeneration === host.generation || (host.failedNodes.size > 0 && host.recovery !== 'isolate')) {
+    host.stopReadiness();
+    host.setReadiness('error');
+    host.settle('error');
+    return;
+  }
+  if ([...host.nodes.values()].some(record => !record.ready && !host.failedNodes.has(record.node.id))) {
+    host.stopReadiness();
+    host.setReadiness('loading');
+    return;
+  }
+  if (host.readinessTask) return;
+  const task = new AbortController();
+  host.readinessTask = task;
+  const generation = host.generation;
+  const accepted = host.accepted;
+  const source = host.viewSource;
+  const catalog = host.catalog;
+  const bindingState = host.bindingState;
+  const limits = host.limits;
+  const records = [...host.nodes.values()];
+  const current = (): boolean =>
+    !task.signal.aborted &&
+    host.isConnected &&
+    host.generation === generation &&
+    host.accepted === accepted &&
+    host.viewSource === source &&
+    host.catalog === catalog &&
+    host.bindingState === bindingState &&
+    host.limits === limits &&
+    !host.invalid;
+  const settled = Promise.all(records.map(async record => {
+    try { await settleChild(record.element, task.signal); }
+    catch (error: unknown) {
+      if (current()) {
+        const load = host.loads.get(record.definition);
+        if (load) { load.status = 'error'; load.reported = true; }
+      }
+      throw error;
+    }
+  }));
+  void settled.then(() => {
+    if (!current()) return;
+    if (host.acceptedPreview) return;
+    host.setReadiness('ready');
+    if (host.emittedReady?.surfaceId === accepted.surfaceId && host.emittedReady.revision === accepted.revision) {
+      host.settle('ready');
+      return;
+    }
+    const previous = host.readyView?.surfaceId === accepted.surfaceId ? host.readyView : undefined;
+    const changes = previous ? diffViews(previous, accepted) : undefined;
+    const marked = new Set([...(changes?.added ?? []), ...(changes?.changed ?? [])]);
+    for (const record of host.nodes.values()) {
+      if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE) record.element.part.toggle('changed', marked.has(record.node.id));
+    }
+    const detail: ReadinessReadyDetail = changes
+      ? { surfaceId: accepted.surfaceId, revision: accepted.revision, changes }
+      : { surfaceId: accepted.surfaceId, revision: accepted.revision };
+    host.emittedReady = detail;
+    host.readyView = accepted;
+    // Claim ready settlement before emitting lr-gen-ready so a reentrant disconnect or reparent
+    // inside that listener cannot retroactively turn this ready revision into 'interrupted'.
+    const settledDetail = host.settlement.claim('ready');
+    host.emitReady(detail);
+    host.settlement.finish(settledDetail, entry => host.emitSettled(entry));
+  }).catch(() => {
+    if (!current()) return;
+    host.readinessErrorGeneration = generation;
+    host.setReadiness('error');
+    host.settle('error');
+    host.report('genViewLoadFailed', 'component.update');
+    host.requestUpdate();
+  }).finally(() => {
+    if (host.readinessTask === task) host.readinessTask = undefined;
+  });
 }

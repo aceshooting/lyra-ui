@@ -150,3 +150,27 @@ test('single-character pushes and split CRLF terminators match one whole push', 
   for (const unit of source) parser.push(unit);
   assert.deepEqual(parser.finish(), whole);
 });
+test('empty stream chunks do not split CRLF terminators around opening or closing fences', () => {
+  const full = '```lyra\r\n<text id="t">Hi</text>\n```\r\n';
+  const expected = parseIslands(full, options);
+  const parser = createIslandParser(options);
+  parser.push('```lyra\r');
+  parser.push('');
+  parser.push('\n<text id="t">Hi</text>\n```\r');
+  parser.push('');
+  parser.push('\n');
+  const streamed = parser.finish();
+  assert.deepEqual(streamed, expected);
+  assert.equal(streamed.parts.length, 1);
+  const island = streamed.parts[0] as MarkupIsland;
+  assert.equal(island.body, '<text id="t">Hi</text>\n');
+  assert.equal(full.slice(island.bodyStart, island.bodyEnd), island.body);
+});
+test('post-source-byte-limit push exceeding maxLength preserves source-byte-limit', () => {
+  const parser = createIslandParser({ ...options, limits: { maxBytes: 5, maxLength: 10 } });
+  const first = parser.push('🚀🚀');
+  assert.equal(first.diagnostics[0]?.code, 'source-byte-limit');
+  const second = parser.push('abcdefghijkl');
+  assert.equal(second.diagnostics[0]?.code, 'source-byte-limit');
+  assert.equal(parser.finish().diagnostics[0]?.code, 'source-byte-limit');
+});

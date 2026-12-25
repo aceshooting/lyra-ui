@@ -178,7 +178,7 @@ describe('generated view public readiness', () => {
 
   it('emits once for each accepted rendered revision without duplicates from repeated bindings or local edits', async () => {
     const root: LyraGenNode = { id: 'field', type: 'input', props: { label: 'Field', value: '' }, bindings: { value: '/field' } };
-    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view></lr-gen-view>`);
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog}></lr-gen-view>`);
     const revisions: number[] = [];
     element.addEventListener('lr-gen-ready', event => revisions.push(event.detail.revision));
     const source = view(root, initialCatalog);
@@ -309,8 +309,8 @@ describe('generated view public readiness', () => {
         'the query provider': () => { element.queryProvider = () => reply.promise.then(() => null); },
         'a query result': () => { reply.resolve(); },
         catalog: () => { element.catalog = catalog(); },
-        document: () => { element.document = view(root, element.catalog, 1); },
-        preview: () => { element.partial = { view: view(root, element.catalog, 2), partialNodes: [], sequence: 1, receivedCodeUnits: 0 }; },
+        document: () => { element.document = view(root, element.catalog!, 1); },
+        preview: () => { element.partial = { view: view(root, element.catalog!, 2), partialNodes: [], sequence: 1, receivedCodeUnits: 0 }; },
       };
       for (const [name, change] of Object.entries(changes)) {
         await waitUntil(() => element.status === 'ready', `Ready before ${name}`);
@@ -494,5 +494,59 @@ describe('generated view public readiness', () => {
     element.document = freshDoc;
     await waitUntil(() => element.status === 'ready' && element.elementForNode('g')?.shadowRoot?.textContent === 'ok-3', 'mid-render liveData retried and recovered', { timeout: 5000 });
     expect(errors).to.include('component.properties');
+  });
+
+  it('deduplicates concurrent component loads across simultaneously mounted views', async () => {
+    const gate = deferred();
+    let calls = 0;
+    const sharedCatalog = createCatalog({
+      id: 'concurrent-load', version: '1',
+      components: {
+        box: { tag: 'gen-retry-child', properties: {}, load: () => { calls++; return gate.promise; } },
+      },
+    });
+    const doc = view({ id: 'b', type: 'box' }, sharedCatalog);
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-gen-view .catalog=${sharedCatalog} .document=${doc}></lr-gen-view>
+      <lr-gen-view .catalog=${sharedCatalog} .document=${doc}></lr-gen-view>
+    </div>`);
+    const [first, second] = [...wrapper.querySelectorAll<LyraGenViewElement>('lr-gen-view')] as [LyraGenViewElement, LyraGenViewElement];
+    await waitUntil(() => calls === 1);
+    gate.resolve();
+    await waitUntil(() => first.status === 'ready' && second.status === 'ready', 'Both views ready', { timeout: 5000 });
+    expect(calls).to.equal(1);
+    await preloadCatalog(sharedCatalog);
+    expect(calls).to.equal(1);
+  });
+
+  it('does not emit contradictory lr-gen-error for an unexpanded repeat template load failure until an item expands', async () => {
+    const rowLoad = deferred();
+    const repeatCatalog = createCatalog({
+      id: 'unexpanded-repeat-fail', version: '1',
+      components: {
+        list: { tag: 'section', properties: {}, children: true },
+        row: { tag: 'gen-retry-child', properties: {}, load: () => rowLoad.promise },
+      },
+    });
+    const doc = view({
+      id: 'list', type: 'list', repeat: { from: 'live', items: '/rows', key: '/id' },
+      children: [{ id: 'row', type: 'row' }],
+    }, repeatCatalog);
+    const errors: { rejected: boolean; codes: string[] }[] = [];
+    const readies: number[] = [];
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${repeatCatalog} .document=${doc}
+      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; diagnostics: readonly { code: string }[] }>) => {
+        errors.push({ rejected: event.detail.rejected, codes: event.detail.diagnostics.map(d => d.code) });
+      }}
+      @lr-gen-ready=${(event: CustomEvent<LyraGenReady>) => readies.push(event.detail.revision)}></lr-gen-view>`);
+    rowLoad.reject(new Error('offline row chunk'));
+    await waitUntil(() => element.status === 'ready', 'Empty repeat becomes ready', { timeout: 5000 });
+    expect(readies).to.deep.equal([0]);
+    expect(errors).to.deep.equal([]);
+
+    // Once liveData expands an item, the failed row definition now reports component.load and enters error.
+    element.liveData = { rows: [{ id: 'r1' }] };
+    await waitUntil(() => element.status === 'error', 'Expanded repeat fails with component.load', { timeout: 5000 });
+    expect(errors.some(e => e.rejected === true && e.codes.includes('component.load'))).to.equal(true);
   });
 });

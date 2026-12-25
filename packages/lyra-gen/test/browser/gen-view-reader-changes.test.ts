@@ -16,7 +16,7 @@ async function mounted(catalog: LyraGenCatalog, children: readonly LyraGenNode[]
   return element;
 }
 async function publish(element: LyraGenViewElement, children: readonly LyraGenNode[]): Promise<void> {
-  element.document = view(element.catalog, children, element.document!.revision + 1);
+  element.document = view(element.catalog!, children, element.document!.revision + 1);
   await element.whenSettled();
 }
 

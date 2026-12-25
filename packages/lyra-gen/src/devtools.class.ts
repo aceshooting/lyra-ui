@@ -255,7 +255,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   private pointers(): ReadonlySet<string> {
     const target = this.observed ?? this.target;
-    return target && target === this.target ? sensitivePointers(this.snapshotDocument()?.root, target.catalog) : new Set();
+    return target && target === this.target && target.catalog ? sensitivePointers(this.snapshotDocument()?.root, target.catalog) : new Set();
   }
 
   /** The state to display, as bounded JSON; `undefined` when the target's state cannot be read. */
@@ -471,7 +471,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     const root = this.snapshotDocument()?.root;
     const node = id === undefined || !root ? undefined : nodeById(root, id);
     if (!node) return html`<h3>${this.text('genDevtoolsSelected')}</h3><p class="quiet">${this.text('genDevtoolsNoSelection')}</p>`;
-    const component = Object.hasOwn(target.catalog.components, node.type) ? target.catalog.components[node.type] : undefined;
+    const component = target.catalog && Object.hasOwn(target.catalog.components, node.type) ? target.catalog.components[node.type] : undefined;
     const mask = this.text('genDevtoolsRedacted');
     const rawProps: unknown = node.props;
     const rawBindings: unknown = node.bindings;
@@ -555,7 +555,9 @@ export class LyraGenDevtoolsElement extends LyraElement {
   }
 
   private renderCatalog(): TemplateResult {
-    const roles = catalogRoles(this.target!.catalog);
+    const catalog = this.target?.catalog;
+    if (!catalog) return html`<p class="quiet">${this.text('genDevtoolsNoTarget')}</p>`;
+    const roles = catalogRoles(catalog);
     const yes = this.text('genDevtoolsYes');
     const no = this.text('genDevtoolsNo');
     return html`

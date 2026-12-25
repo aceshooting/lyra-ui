@@ -234,4 +234,56 @@ describe('generated view recovery and preparation caching', () => {
     await settled(el, 'ready');
     expect(el.shadowRoot!.querySelector('[data-gen-id="c"]')?.getAttribute('part')).to.equal(null);
   });
+
+  it('rejects the entire view under recovery="isolate" when runtime liveData triggers content.field or content.url-profile', async () => {
+    const policyCatalog = createCatalog({
+      id: 'runtime-content-policy', version: '1',
+      components: {
+        group: { tag: 'div', properties: {}, children: true },
+        field: {
+          tag: 'input',
+          fieldPurpose: 'general',
+          properties: { type: { type: 'string' }, autocomplete: { type: 'string' } },
+        },
+        bag: {
+          tag: 'div',
+          properties: {
+            meta: {
+              type: 'object',
+              properties: {},
+              additionalProperties: { type: 'string' },
+              maxProperties: 4,
+              propertyNames: { type: 'string', maxLength: 32 },
+            },
+          },
+        },
+      },
+    });
+
+    // Runtime content.field via liveData setting type: 'password' on a general-purpose field.
+    const fieldDetails: { rejected: boolean; isolated: readonly string[]; codes: string[] }[] = [];
+    const fieldEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${policyCatalog}
+      .document=${view(policyCatalog, 0, [{ id: 'f', type: 'field', props: { type: 'text' }, liveReads: { type: '/t' } }])}
+      .liveData=${{ t: 'password' }}
+      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; isolated: readonly string[]; diagnostics: readonly { code: string }[] }>) => {
+        fieldDetails.push({ rejected: event.detail.rejected, isolated: event.detail.isolated, codes: event.detail.diagnostics.map(d => d.code) });
+      }}></lr-gen-view>`);
+    await settled(fieldEl, 'error');
+    expect(fieldEl.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    expect(fieldEl.shadowRoot!.querySelector('[part="isolated"]')).to.equal(null);
+    expect(fieldDetails.some(d => d.rejected === true && d.isolated.length === 0 && d.codes.includes('content.field'))).to.equal(true);
+
+    // Runtime content.url-profile via open-map property receiving a URL-named key.
+    const mapDetails: { rejected: boolean; isolated: readonly string[]; codes: string[] }[] = [];
+    const mapEl = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${policyCatalog}
+      .document=${view(policyCatalog, 0, [{ id: 'm', type: 'bag', props: { meta: { safe: 'ok' } }, liveReads: { meta: '/meta' } }])}
+      .liveData=${{ meta: { href: 'https://evil.example' } }}
+      @lr-gen-error=${(event: CustomEvent<{ rejected: boolean; isolated: readonly string[]; diagnostics: readonly { code: string }[] }>) => {
+        mapDetails.push({ rejected: event.detail.rejected, isolated: event.detail.isolated, codes: event.detail.diagnostics.map(d => d.code) });
+      }}></lr-gen-view>`);
+    await settled(mapEl, 'error');
+    expect(mapEl.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    expect(mapEl.shadowRoot!.querySelector('[part="isolated"]')).to.equal(null);
+    expect(mapDetails.some(d => d.rejected === true && d.isolated.length === 0 && d.codes.includes('content.url-profile'))).to.equal(true);
+  });
 });

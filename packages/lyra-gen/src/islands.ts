@@ -169,18 +169,24 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
   };
   return {
     push(chunk) {
-      if (done) return snapshot();
+      if (done || failure) return snapshot();
       if (typeof chunk !== 'string') {
         reject({ code: 'invalid-input', path: '', severity: 'error', message: 'Markdown island input must be a string.' });
         done = true;
         return snapshot();
       }
-      receivedLength = Math.min(ceiling + 1, receivedLength + chunk.length);
-      if (receivedLength > ceiling) {
+      if (chunk.length === 0) return snapshot();
+      const remaining = ceiling - receivedLength;
+      if (chunk.length > remaining) {
+        if (remaining > 0 && byteCounter.add(chunk.slice(0, remaining)) > maxBytes) {
+          reject({ code: 'source-byte-limit', path: '', severity: 'error', message: 'Markdown island input exceeds its byte limit.', source: { start: 0, end: 0 } });
+          return snapshot();
+        }
+        receivedLength = ceiling + 1;
         reject({ code: 'source-length-limit', path: '', severity: 'error', message: 'Markdown island input exceeds its source limit.', source: { start: ceiling, end: ceiling } });
         return snapshot();
       }
-      if (failure) return snapshot();
+      receivedLength += chunk.length;
       if (byteCounter.add(chunk) > maxBytes) {
         reject({ code: 'source-byte-limit', path: '', severity: 'error', message: 'Markdown island input exceeds its byte limit.', source: { start: 0, end: 0 } });
         return snapshot();

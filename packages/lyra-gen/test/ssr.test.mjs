@@ -133,6 +133,19 @@ test('ssr renderGenSnapshot and live-dashboard-catalog bundles exclude browser l
   });
   const pureCode = pureBundle.outputFiles[0].text;
   assert.equal(pureCode.includes('lr-chat-viewport.js'), false, 'initialCatalog must tree-shake away when only reviewedExamples is imported');
+
+  // gen-view.js must not eagerly bundle initialCatalog metadata or component loaders.
+  const genViewBundle = await build({
+    absWorkingDir: pkgRoot,
+    stdin: { contents: "export * from './dist/gen-view.js';", resolveDir: pkgRoot, sourcefile: 'entry.js' },
+    bundle: true, format: 'esm', platform: 'browser', write: false, metafile: true,
+    external: ['lit', '@aceshooting/lyra-ui', '@aceshooting/lyra-ui/*'],
+  });
+  const genViewInputs = Object.values(genViewBundle.metafile.outputs).flatMap(out => Object.keys(out.inputs));
+  const genViewImports = Object.values(genViewBundle.metafile.outputs).flatMap(out => out.imports.map(edge => edge.path));
+  assert.equal(genViewInputs.some(p => p.endsWith('catalogs/examples.js')), false, 'gen-view.js must exclude catalogs/examples.js');
+  assert.equal(genViewInputs.some(p => p.endsWith('catalogs/role-index.js')), false, 'gen-view.js must exclude catalogs/role-index.js');
+  assert.equal(genViewImports.some(p => p.includes('@aceshooting/lyra-ui/components/lr-')), false, `gen-view.js must not reference catalog lazy loaders: ${genViewImports.join(', ')}`);
 });
 
 const markupOf = async (root, options) => {

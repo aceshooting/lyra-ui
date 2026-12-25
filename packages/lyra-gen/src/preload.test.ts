@@ -84,14 +84,22 @@ test('a preload in flight is the same load a later render awaits', async () => {
   assert.equal(slow.calls(), 1);
 });
 
-test('a view load reuses a completed preload but otherwise calls its loader as before', async () => {
-  const plain = counted(async () => undefined);
-  await loadCatalogComponent(plain.load);
-  await loadCatalogComponent(plain.load);
-  assert.equal(plain.calls(), 2);
-  const warm = counted(async () => undefined);
-  const catalog = createCatalog({ id: 'preload-reuse', version: '1', components: { warm: { tag: 'p', properties: {}, text: true, load: warm.load } } });
-  await preloadCatalog(catalog);
-  await loadCatalogComponent(warm.load);
-  assert.equal(warm.calls(), 1);
+test('loadCatalogComponent deduplicates concurrent and repeated calls, shares with preloadCatalog, and retries rejections', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const shared = counted(() => gate);
+  const first = loadCatalogComponent(shared.load);
+  const second = loadCatalogComponent(shared.load);
+  const catalog = createCatalog({ id: 'preload-view-shared', version: '1', components: { shared: { tag: 'p', properties: {}, text: true, load: shared.load } } });
+  const warmed = preloadCatalog(catalog);
+  release();
+  await Promise.all([first, second, warmed]);
+  await loadCatalogComponent(shared.load);
+  assert.equal(shared.calls(), 1);
+
+  let attempts = 0;
+  const flaky = () => attempts++ === 0 ? Promise.reject(new Error('transient')) : Promise.resolve();
+  await assert.rejects(loadCatalogComponent(flaky), /transient/u);
+  await loadCatalogComponent(flaky);
+  assert.equal(attempts, 2);
 });
