@@ -367,7 +367,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
    * localized.
    */
   setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.publishValidityStates();
   }
 

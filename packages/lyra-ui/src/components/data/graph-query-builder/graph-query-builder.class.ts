@@ -24,7 +24,7 @@ import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { nextId } from '../../../internal/a11y.js';
+import { } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { bdi } from '../../../internal/bidi.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -511,8 +511,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   @state() private hydratedPickers = new Set<'min-hops' | 'max-hops' | 'direction'>();
   private readonly slotPresence = new SlotPresenceController(this);
 
-  private readonly labelId = nextId('graph-query-builder-label');
-  private readonly supportingId = nextId('graph-query-builder');
+  private readonly labelId = 'graph-query-builder-label';
+  private readonly supportingId = 'graph-query-builder';
 
   private internals: ElementInternals;
   private validityController: FormControlController;

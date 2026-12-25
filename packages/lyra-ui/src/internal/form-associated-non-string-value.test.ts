@@ -572,6 +572,15 @@ describe('required message localization', () => {
     }
   });
 
+  it('answers a catalog with a blank message in English', async () => {
+    registerLyraLocale('x-form-blank', { fieldRequired: ' ' });
+    const name = tag('demo-ctl');
+    const el = await fixture<HTMLElement & { locale: string; validationMessage: string }>(`<${name} required></${name}>`);
+    el.locale = 'x-form-blank';
+    (el as unknown as { updateValidity(): void }).updateValidity();
+    expect(el.validationMessage).to.equal('This field is required.');
+  });
+
   it('falls back to the English message, never the key, for a control without its own catalog entry', async () => {
     const el = await fixture<Ctl & { required: boolean; value: string }>(`<${tag('demo-ctl')} required></${tag('demo-ctl')}>`);
     el.value = '';

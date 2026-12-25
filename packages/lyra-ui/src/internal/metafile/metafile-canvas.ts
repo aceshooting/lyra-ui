@@ -497,7 +497,7 @@ export class MetafileCanvas {
       const positive = this.state.clockwise !== mirrored;
       const turn = 2 * Math.PI;
       const delta = ((angleOf(ends[1]) - start) % turn + turn) % turn;
-      sweep = positive ? delta || turn : (delta || turn) - (delta ? turn : 2 * turn);
+      sweep = positive ? delta || turn : delta - turn;
     }
     const first = place([Math.cos(start), Math.sin(start)]);
     this.shape(kind !== 'arc' && kind !== 'arc-to', (path, device) => {

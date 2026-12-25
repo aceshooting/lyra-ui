@@ -1,3 +1,4 @@
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { withClipboard } from '../../../../test/clipboard.js';
 import '../../lr-diff-view.js';
@@ -78,4 +79,15 @@ describe('lr-diff-view boundaries', () => {
     expect(base.scrollTop).to.be.lessThan(bottom);
     expect(inRange()).to.equal(true);
   });
+});
+
+it('searches with the case rules of the viewer locale', async () => {
+  const el = await fixture<LyraDiffView>(html`<lr-diff-view locale="en" .oldText=${'TITLE'} .newText=${'TITLE two'}></lr-diff-view>`);
+  // Turkish and Azeri lower-case I to a dotless letter; a longer code such as `trv` is another language.
+  for (const [locale, matches] of [['en', 2], ['tr', 0], ['tr-TR', 0], ['az-Latn', 0], ['trv', 2]] as const) {
+    expectLocaleFallback(locale, ['diffViewLabel', 'viewerSearchNoMatches', 'viewerSearchMatchCount', 'viewerSearchActiveMatch']);
+    el.locale = locale;
+    await el.updateComplete;
+    expect(await el.search('title'), locale).to.equal(matches);
+  }
 });

@@ -231,3 +231,78 @@ test('DashboardDataQueue retains drop-oldest, batch pull, byte accounting and sn
   assert.equal(drained[99], 499);
   assert.equal(queue.metrics.bytes, 0);
 });
+
+test('query names, limits, freshness and queue options are checked when they are set', () => {
+  const definition = { authorize: () => true, execute: async () => ({ data: 1 }), maxBytes: 100, maxRows: 10 };
+  const registry = new HostQueryRegistry();
+  registry.register('sales', definition);
+  for (const [id, extra] of [['sales', {}], ['1x', {}], ['other', { maxBytes: 0 }], ['other', { maxRows: 1.5 }]] as const) assert.throws(() => registry.register(id, { ...definition, ...extra }), /Invalid/u);
+  for (const stale of [-1, Number.NaN]) assert.throws(() => new LiveDataController(registry, context, Date.now, stale), /freshness/u);
+  const queue = { maxItems: 1, maxBytes: 100, batchSize: 1, overflow: 'reject' as const };
+  for (const extra of [{ maxItems: 0 }, { overflow: 'grow' as never }]) assert.throws(() => new DashboardDataQueue({ ...queue, ...extra }), /queue limits/u);
+  assert.deepEqual(new DashboardDataQueue(queue).takeBatch(), []);
+});
+
+test('releasing a query twice does not end the one registered after it, and an unknown query is denied', async () => {
+  const definition = { authorize: () => true, execute: async () => ({ data: [] }), maxBytes: 100, maxRows: 10 };
+  const registry = new HostQueryRegistry();
+  const release = registry.register('sales', definition);
+  release();
+  registry.register('sales', definition);
+  release();
+  const controller = new LiveDataController(registry, context);
+  assert.equal((await controller.refresh('sales')).status, 'empty');
+  assert.equal((await controller.refresh('gone')).status, 'denied');
+  controller.dispose();
+  controller.revoke();
+  controller.setContext(context);
+  assert.throws(() => controller.subscribe(() => undefined), /disposed/u);
+  await assert.rejects(controller.refresh('sales'), /disposed/u);
+});
+
+test('a listener that starts, stops or ends the work wins over the refresh it hears about', async () => {
+  const registry = new HostQueryRegistry();
+  let executed = 0;
+  registry.register('sales', { authorize: () => true, execute: async () => { executed += 1; return { data: 1 }; }, maxBytes: 100, maxRows: 10 });
+  const during = async (status: string, act: (controller: LiveDataController) => void) => {
+    const controller = new LiveDataController(registry, context);
+    let acted = false;
+    let others = 0;
+    controller.subscribe(snapshot => { if (snapshot.status === status && !acted) { acted = true; act(controller); } });
+    controller.subscribe(() => { others += 1; });
+    return { result: await controller.refresh('sales'), others };
+  };
+  assert.equal((await during('loading', controller => controller.cancel())).result.status, 'cancelled');
+  assert.deepEqual(await during('cancelled', controller => controller.dispose()), { result: { status: 'idle', stale: true }, others: 0 });
+  assert.equal(executed, 0);
+});
+
+test('a result with other members or malformed provenance is no result', () => {
+  const source = { id: 's', label: 'Sales', updatedAt: 1 };
+  const good = { data: { a: 1 }, sources: [source], lineage: { '/a': 's' } };
+  assert.equal(resolveDashboardLineage(good, '/a').verified, true);
+  for (const extra of [{ note: 'x' }, { sources: 'none' }, { lineage: [] }, { partial: 'yes' }, { sources: [{ ...source, url: 'x' }] }, { sources: [source, source] }, { data: () => 1 }]) {
+    assert.equal(resolveDashboardLineage({ ...good, ...extra } as never, '/a').verified, false, JSON.stringify(extra));
+  }
+});
+
+test('a query that disposes its controller when it is aborted publishes nothing afterwards', async () => {
+  for (const act of ['cancel', 'revoke', 'setContext'] as const) {
+    const registry = new HostQueryRegistry();
+    const controller = new LiveDataController(registry, context);
+    const started = deferred<void>();
+    registry.register('sales', { maxBytes: 1000, maxRows: 20, authorize: () => true, execute: (_params, _context, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => { controller.dispose(); reject(new Error('aborted')); });
+      started.resolve();
+    }) });
+    const pending = controller.refresh('sales');
+    await started.promise;
+    const seen: string[] = [];
+    controller.subscribe(snapshot => seen.push(snapshot.status));
+    seen.length = 0;
+    if (act === 'setContext') controller.setContext(context); else controller[act]();
+    await pending;
+    assert.deepEqual(seen, [], act);
+    await assert.rejects(controller.refresh('sales'), /disposed/u);
+  }
+});

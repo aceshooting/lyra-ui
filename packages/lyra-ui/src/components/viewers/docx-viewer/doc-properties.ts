@@ -91,7 +91,6 @@ function readParagraphFormat(reader: BinaryReader): DocParagraphFormat {
       case 0x2640: format.outline = properties.u8(offset); break;
       case 0x260a: level = Math.min(8, properties.u8(offset)); break;
       case 0x460b: list = properties.u16(offset) !== 0 && properties.u16(offset) !== 0xf801; break;
-      default:
     }
   });
   if (list) format.listLevel = level;
@@ -124,7 +123,6 @@ function readCharacterFormat(reader: BinaryReader): DocCharacterFormat {
         break;
       }
       case 0x6a03: format.picture = reader.i32(offset); break;
-      default:
     }
   });
   if (data) format.picture = null;

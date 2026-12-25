@@ -142,6 +142,7 @@ test('generated UI has one browser and durable-host qualification per engine plu
   assert.ok(step.indexOf('lyra-translations assemble') < step.indexOf('lyra-gen test:browser'));
   assert.ok(step.indexOf('lyra-gen build') < step.indexOf('lyra-gen test:browser'));
   for (const command of ['test:browser', 'test:saved-dashboard']) assert.equal(platform.split(`pnpm --filter @aceshooting/lyra-gen ${command}`).length - 1, 1);
+  assert.match(step, /if \[ "\$WTR_BROWSER" = 'chromium' \]; then\n {12}pnpm --filter @aceshooting\/lyra-gen test:coverage\n/u, 'Chromium runs both suites once, inside the coverage run');
   const live = steps.filter(candidate => candidate.startsWith('      - name: Qualify the live chat companion\n'));
   assert.equal(live.length, 1, 'the live chat companion runs its browser suite once per owner leg');
   assert.equal(live[0].match(/^ {8}if: (.+)$/mu)?.[1], condition, 'live chat qualifies on the generated-view owners');
@@ -174,7 +175,7 @@ test('generated UI has one browser and durable-host qualification per engine plu
   const local = read('scripts/ci.sh');
   const localAssemble = local.indexOf('pnpm --filter @aceshooting/lyra-translations assemble');
   assert.ok(localAssemble > local.indexOf('pnpm build') && localAssemble < local.indexOf('pnpm --filter @aceshooting/lyra-gen lint'), 'local checks assemble catalogs after the UI build');
-  assert.match(local, /for gen_browser in chromium firefox webkit; do/u);
+  assert.match(local, /for gen_browser in firefox webkit; do/u, 'the coverage commands run these suites in Chromium');
   for (const command of ['check:catalog', 'check:examples', 'check:bundles', 'test:browser', 'test:saved-dashboard', 'test:visual']) assert.ok(local.includes(`pnpm --filter @aceshooting/lyra-gen ${command}`));
   for (const command of ['lint', 'check:bundles', 'test:browser']) assert.ok(local.includes(`pnpm --filter @aceshooting/lyra-live ${command}`), `local checks run lyra-live ${command}`);
 });

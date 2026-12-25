@@ -1466,16 +1466,17 @@ function recordCollectionTruncation(
     collectionTruncations.set(host, byName);
   }
   byName.set(name, truncation);
-  if (!DEV_DIAGNOSTICS) return;
-  const tagName = host.localName;
-  const property = String(name);
-  devWarnOnce(
-    collectionTruncationWarningKey(tagName, property),
-    `<${tagName}>: '${property}' kept ${truncation.retained} of ${truncation.source} entries, the ` +
-      `${truncation.kept}; an assignment keeps at most ` +
-      `${boundedSnapshotLimit(limits?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)} per array and ` +
-      `${boundedSnapshotLimit(limits?.nodes, PUBLIC_COLLECTION_NODE_LIMIT)} values, and drops values it cannot copy.`
-  );
+  if (DEV_DIAGNOSTICS) {
+    const tagName = host.localName;
+    const property = String(name);
+    devWarnOnce(
+      collectionTruncationWarningKey(tagName, property),
+      `<${tagName}>: '${property}' kept ${truncation.retained} of ${truncation.source} entries, the ` +
+        `${truncation.kept}; an assignment keeps at most ` +
+        `${boundedSnapshotLimit(limits?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)} per array and ` +
+        `${boundedSnapshotLimit(limits?.nodes, PUBLIC_COLLECTION_NODE_LIMIT)} values, and drops values it cannot copy.`
+    );
+  }
 }
 
 /**

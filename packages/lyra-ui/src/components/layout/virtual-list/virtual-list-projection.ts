@@ -244,7 +244,7 @@ export class VirtualListProjectionController<T> {
           slot=${this.rowSlotName(w.identity)}
           data-row-index=${w.index}
           data-row-key=${w.keyToken}
-        >${this.host.renderItem(w.item, w.index)}</div>`,
+        >${this.host.renderItem?.(w.item, w.index)}</div>`,
     );
   }
 }

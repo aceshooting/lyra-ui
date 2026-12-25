@@ -93,9 +93,6 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
-  [part='status']:empty {
-    display: none;
-  }
   :host([decision='approved']) [part='status'] {
     color: var(--lr-confirm-bar-approved-color, var(--lr-decision-positive-color, var(--lr-color-success)));
   }
@@ -162,10 +159,8 @@ export const styles = css`
   :host([frame='plain']) [part='base'] {
     ${plainFrameBase}
   }
-  /* The undecided [part='status'] is deliberately NOT collapsed in either presentation.
-     [part='status']:empty above never matches (the lit template leaves whitespace-only text nodes;
-     Chromium's :empty ignores only comments), and that dead rule matters: decide() focuses
-     [part='status'] before setting this.decision, so display: none there would no-op .focus() and
-     drop focus to <body> as the buttons unmount. The zero-sized item costs one trailing gap in a
-     dense row. See llms/agent-tools.md. */
+  /* The undecided [part='status'] is deliberately NOT collapsed in either presentation, so never
+     add a [part='status']:empty rule: decide() focuses it before setting this.decision, and
+     display: none there would no-op .focus() and drop focus to <body> as the buttons unmount. The
+     zero-sized item costs one trailing gap in a dense row. See llms/agent-tools.md. */
 `;

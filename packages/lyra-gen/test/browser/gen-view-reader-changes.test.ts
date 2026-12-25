@@ -190,4 +190,23 @@ describe('generated view children that stay', () => {
     expect([...node(element, 'list').children].map(child => (child as HTMLElement).dataset['genId']).join(' ')).to.equal('row@n2 row@n3 row@n4 row@n5 row@n6');
     expect([2, 3, 4, 5].map(id => row(id)['left'])).to.deep.equal([0, 0, 0, 0]);
   });
+
+  it('keeps an order the reader chose until the document gives another one, and drops it with the property', async () => {
+    if (!customElements.get('gen-reader-sorter')) customElements.define('gen-reader-sorter', class extends HTMLElement { order = 'none'; });
+    const sorted = createCatalog({ id: 'sorted', version: '1', components: {
+      stack: { tag: 'div', properties: {}, children: true }, text: { tag: 'p', properties: {}, text: true },
+      sorter: { tag: 'gen-reader-sorter', properties: { order: { type: 'string' } }, initialProperties: ['order'], fieldPurpose: 'general', bindings: { order: { event: 'order', property: 'order' } } },
+    } });
+    const children = (note: string, order?: string): LyraGenNode[] => [{ id: 's', type: 'sorter', ...(order === undefined ? {} : { props: { order } }) }, { id: 'n', type: 'text', text: note }];
+    const element = await mounted(sorted, children('1', 'up'));
+    const sorter = node(element, 's');
+    sorter['order'] = 'down';
+    sorter.dispatchEvent(new Event('order'));
+    await publish(element, children('2', 'up'));
+    expect(sorter['order']).to.equal('down');
+    await publish(element, children('3', 'left'));
+    expect(sorter['order']).to.equal('left');
+    await publish(element, children('4'));
+    expect(sorter['order']).to.equal('none');
+  });
 });

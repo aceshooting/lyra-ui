@@ -288,10 +288,7 @@ export class LyraGenChatController {
     const parts = this.current.parts.map((part): MessagePart => {
       const island = this.islands.get(part.id);
       if (!island || part.type !== 'data' || part.name !== 'lyra-gen-island' || part.data === island) return part;
-      return Object.freeze({ id: part.id, type: 'data', name: 'lyra-gen-island', data: island,
-        ...(part.state !== undefined ? { state: part.state } : {}),
-        ...(part.interruption ? { interruption: part.interruption } : {}),
-        ...(part.metadata ? { metadata: part.metadata } : {}) });
+      return Object.freeze({ ...part, data: island } as MessagePart);
     });
     return Object.freeze({ ...this.current, parts: Object.freeze(parts),
       islands: Object.freeze(this.current.islands.map(island => this.islands.get(island.partId) ?? island)) });

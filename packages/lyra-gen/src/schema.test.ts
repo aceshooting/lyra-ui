@@ -196,3 +196,25 @@ test('validates bounded open maps like arrays and refuses unbounded or malformed
   ];
   for (const schema of malformed) assert.deepEqual(codes({}, schema as LyraGenSchema), ['schema.invalid']);
 });
+
+test('a schema with a malformed or unbounded member is refused and nothing is checked against it', () => {
+  const map = { type: 'object', properties: {}, additionalProperties: { type: 'null' }, propertyNames: { maxLength: 4 }, maxProperties: 2 };
+  const text = { type: 'string' };
+  const cases: unknown[] = [
+    null, [], { type: 'date' }, { type: 'string', description: 7 }, { type: 'string', enum: [] }, { type: 'string', enum: 'a' }, { type: 'string', enum: [{}] }, { type: 'string', maximum: 1 },
+    { type: 'string', minLength: 3, maxLength: 2 }, { type: 'string', minLength: -1 }, { type: 'string', maxLength: 1.5 }, { type: 'string', pattern: '(' }, { type: 'number', minimum: 2, maximum: 1 }, { type: 'number', maximum: '1' },
+    { anyOf: [] }, { anyOf: [text], type: 'string' }, { anyOf: [{ type: 'date' }] }, { type: 'array' }, { type: 'array', items: { type: 'date' } }, { type: 'array', items: text, minItems: 2, maxItems: 1 },
+    { type: 'object' }, { type: 'object', properties: [] }, { type: 'object', properties: { a: 7 } }, { type: 'object', properties: { a: text }, required: ['b'] }, { type: 'object', properties: { a: text }, required: ['a', 'a'] },
+    { ...map, additionalProperties: true }, { ...map, propertyNames: [] }, { ...map, propertyNames: { pattern: 'a' } }, { ...map, propertyNames: { type: 'number', maxLength: 4 } }, { ...map, maxProperties: '2' }, { ...map, minProperties: 3 }, { ...map, minProperties: -1 },
+    { ...map, propertyNames: {} }, { ...map, propertyNames: { maxLength: 4, minLength: 5 } }, { ...map, propertyNames: { maxLength: 4, minLength: '1' } },
+  ];
+  for (const schema of cases) assert.equal(validateSchema({}, schema as LyraGenSchema).diagnostics[0]?.code, 'schema.invalid', JSON.stringify(schema));
+  assert.equal(validateSchema({ a: null }, map as LyraGenSchema).ok, true);
+});
+
+test('validation work is bounded and an array with another prototype is refused', () => {
+  const choices = { type: 'array', items: { anyOf: Array.from({ length: 16 }, () => ({ type: 'string' })) } } as unknown as LyraGenSchema;
+  assert.equal(validateSchema(Array.from({ length: 40 }, () => 1), choices, { maxNodes: 100 }).diagnostics.some(({ code }) => code === 'limit.validation'), true);
+  assert.equal(snapshotJson(Object.setPrototypeOf([1], null)).diagnostics[0]?.code, 'json.prototype');
+  assert.equal(validateSchema('\u{1f600}', { type: 'string', maxLength: 1 }).ok, true);
+});

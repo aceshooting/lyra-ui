@@ -102,6 +102,20 @@ describe('shared scoped motion observation', () => {
       window.matchMedia = original;
     }
   });
+  it('stops calling a producer that an earlier callback of the same change released', async () => {
+    const scope = await fixture<HTMLElement>(html`<div><span></span><span></span></div>`);
+    const calls: string[] = [];
+    const [first, second] = [...scope.children];
+    const stopFirst = observeReducedMotion(first!, () => { calls.push('first'); stopSecond(); stopSecond(); });
+    const stopSecond = observeReducedMotion(second!, () => { calls.push('second'); });
+    try {
+      scope.dataset['lrMotion'] = 'reduce';
+      await waitUntil(() => calls.length > 0);
+      await aTimeout(0);
+      expect(calls).to.deep.equal(['first']);
+    } finally { stopFirst(); stopSecond(); }
+  });
+
   it('tests each changed node against one ancestor per subscription, not the whole ancestry', async () => {
     const original = window.matchMedia;
     const contains = Node.prototype.contains;

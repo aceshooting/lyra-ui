@@ -24,10 +24,10 @@ function fixture(context) {
 const record = (file) => `TN:\nSF:${file}\nFN:1,run\nFNDA:1,run\nFNF:1\nFNH:1\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n`;
 const withoutPaths = (text) => text.replace(/^SF:[^\r\n]+/gmu, 'SF:<source>');
 
-test('all seven flags route colliding package-local source names to their own package', (context) => {
+test('every flag route colliding package-local source names to their own package', (context) => {
   const { root } = fixture(context);
   assert.deepEqual([...CODECOV_PACKAGES].sort(), [
-    'lyra-3d', 'lyra-cdn', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-map', 'lyra-translations', 'lyra-ui',
+    'lyra-3d', 'lyra-cdn', 'lyra-docs', 'lyra-flags', 'lyra-gen', 'lyra-ide', 'lyra-live', 'lyra-map', 'lyra-translations', 'lyra-ui',
   ]);
   for (const packageName of CODECOV_PACKAGES) {
     const input = record('scripts/check-package.mjs');

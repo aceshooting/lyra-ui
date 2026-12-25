@@ -297,7 +297,6 @@ export function submitOnEnter(
         isInert(host) || control.readonly === true || control.readOnly === true) return;
     submitFormImplicitly(form, options);
   };
-  if (ownerDocument.defaultView) ownerDocument.defaultView.setTimeout(decide, 0);
-  else setTimeout(decide, 0);
+  (ownerDocument.defaultView ?? globalThis).setTimeout(decide, 0);
   return true;
 }

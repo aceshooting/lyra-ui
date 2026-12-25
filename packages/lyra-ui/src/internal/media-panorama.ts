@@ -27,21 +27,23 @@ function panoramaHostLabel(hostTag?: string): string {
 }
 
 function warnPanoramaUnavailable(hostTag?: string): void {
-  if (!DEV_DIAGNOSTICS) return;
-  devWarnOnce(
-    'lyra-3d-panorama-unavailable',
-    `${panoramaHostLabel(hostTag)} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
-      '`pnpm add @aceshooting/lyra-3d`.',
-  );
+  if (DEV_DIAGNOSTICS) {
+    devWarnOnce(
+      'lyra-3d-panorama-unavailable',
+      `${panoramaHostLabel(hostTag)} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
+        '`pnpm add @aceshooting/lyra-3d`.',
+    );
+  }
 }
 
 function warnPanoramaIncompatible(hostTag?: string): void {
-  if (!DEV_DIAGNOSTICS) return;
-  devWarnOnce(
-    'lyra-3d-panorama-incompatible',
-    `${panoramaHostLabel(hostTag)} cannot use the installed \`${PANORAMA_SPECIFIER}\` engine: it does not implement ` +
-      `engine contract ${ENGINE_3D_CONTRACT}. Install a matching @aceshooting/lyra-3d version.`,
-  );
+  if (DEV_DIAGNOSTICS) {
+    devWarnOnce(
+      'lyra-3d-panorama-incompatible',
+      `${panoramaHostLabel(hostTag)} cannot use the installed \`${PANORAMA_SPECIFIER}\` engine: it does not implement ` +
+        `engine contract ${ENGINE_3D_CONTRACT}. Install a matching @aceshooting/lyra-3d version.`,
+    );
+  }
 }
 
 function createPanoramaLoader(): Engine3dLoader & { create(hostTag?: string): Promise<Engine3dInstance | null> } {

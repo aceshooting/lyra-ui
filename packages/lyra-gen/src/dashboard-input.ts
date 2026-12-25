@@ -240,7 +240,7 @@ export function lookupCatalogDocs(catalog: LyraGenCatalog, input: unknown): Lyra
   } catch {
     return { ok: false, content: 'Unknown role. Read overview to discover supported roles.' };
   }
-  const choice = description as { readonly ambiguous?: unknown; readonly candidates?: readonly string[] };
-  if (choice.ambiguous === true) return { ok: false, content: `Choose a role: ${(choice.candidates ?? []).join(', ')}` };
+  const choice = description as { readonly ambiguous?: unknown; readonly candidates: readonly string[] };
+  if (choice.ambiguous === true) return { ok: false, content: `Choose a role: ${choice.candidates.join(', ')}` };
   return { ok: true, content: JSON.stringify(description) };
 }

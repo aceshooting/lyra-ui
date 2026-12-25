@@ -339,3 +339,9 @@ it('assigns collision-free ids and independent props/payload clones across repea
   expect(secondVisit.props).to.deep.equal({ nested: { label: 'Shared' } });
   expect(secondVisit.payload).to.deep.equal({ item: { id: 1 } });
 });
+
+it('refuses a component without a usable id or type', () => {
+  for (const component of [{ id: ' root', type: 'Text' }, { id: '', type: 'Text' }, { id: 'root', type: 7 }, { id: 'root' }]) {
+    expect(adaptA2UiSurface({ rootId: 'root', components: [component] }, { Text: 'text' }), JSON.stringify(component)).to.equal(null);
+  }
+});

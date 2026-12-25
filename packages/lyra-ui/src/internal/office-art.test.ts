@@ -1,65 +1,79 @@
 import { expect } from '@open-wc/testing';
-import { concat, failureOf, latin, longs, pictureEntry, record, TINY_PNG, words } from '../../test/legacy-office-fixtures.js';
+import { concat, container, failureOf, latin, longs, pictureEntry, record, TINY_PNG } from '../../test/legacy-office-fixtures.js';
 import { BinaryReader, BinaryWorkBudget } from './binary-reader.js';
-import { isStoredPicture, officeRecordAt, officeRecords, pictureDataUrl, pictureOrNull, readBlip, readFileBlock, type OfficePicture, type RasterPicture } from './office-art.js';
+import {
+  officeRecordAt, officeRecords, pictureDataUrl, pictureOrNull, rasterPicture, readBlip, readFileBlock, shownPicture, type OfficePicture,
+} from './office-art.js';
 
-const budget = (limit = 100): BinaryWorkBudget => new BinaryWorkBudget(limit, 'Too many records.');
-const raster = (picture: OfficePicture | null): RasterPicture | null => isStoredPicture(picture) ? null : picture;
-const blip = (bytes: Uint8Array): RasterPicture | null => {
+const START = [0xff, 0xd8] as const;
+const frame = (width: number, height: number): number[] => [0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 0];
+const budget = (limit = 100): BinaryWorkBudget => new BinaryWorkBudget(limit, 'too many');
+const blip = (bytes: Uint8Array): OfficePicture | null => {
   const reader = new BinaryReader(bytes);
-  return raster(readBlip(reader, officeRecordAt(reader, 0)));
+  return readBlip(reader, officeRecordAt(reader, 0));
 };
 
-it('lists sibling records, ignores a short tail and rejects a record longer than its container', () => {
-  const reader = new BinaryReader(concat(record(1, [7]), record(2, []), [0, 0, 0]));
-  expect(officeRecords(reader, 0, reader.length, budget()).map(({ type, start, end }) => [type, start, end]))
-    .to.deep.equal([[1, 8, 9], [2, 17, 17]]);
-  const long = new BinaryReader(concat(words(0, 1), longs(0xffffffff), [1, 2]));
-  expect(failureOf(() => officeRecords(long, 0, long.length, budget()))).to.equal('BinaryFormatError');
-  const many = new BinaryReader(new Uint8Array(8 * 20));
-  expect(failureOf(() => officeRecords(many, 0, many.length, budget(10)))).to.equal('LyraResourceLimitError');
+it('lists sibling records and refuses ones that leave their container', () => {
+  const siblings = concat(record(1, [1, 2], 3), container(2, record(3, [])), [0, 0]);
+  const reader = new BinaryReader(siblings);
+  expect(officeRecords(reader, 0, siblings.length, budget()).map(({ type, instance, start, end }) => [type, instance, start, end]))
+    .to.deep.equal([[1, 3, 8, 10], [2, 0, 18, 26]]);
+  expect(failureOf(() => officeRecords(reader, 0, siblings.length, budget(1)))).to.equal('LyraResourceLimitError');
+  expect(failureOf(() => officeRecordAt(reader, siblings.length - 2)), 'cut header').to.equal('BinaryFormatError');
+  expect(failureOf(() => officeRecordAt(new BinaryReader(record(1, [1, 2, 3]).slice(0, 10)), 0)), 'cut data').to.equal('BinaryFormatError');
 });
 
-it('returns only complete PNG and JPEG pictures of a plausible size', () => {
-  const png = blip(record(0xf01e, concat(new Uint8Array(33), TINY_PNG), 0x6e1));
-  expect(png?.mimeType).to.equal('image/png');
-  expect(png?.bytes.length).to.equal(TINY_PNG.length);
-  const jpeg = (width: number, height: number): Uint8Array => concat(
-    [0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8], [height >> 8, height & 255, width >> 8, width & 255], [1, 1, 0x11, 0],
-  );
-  expect(blip(record(0xf01d, concat(new Uint8Array(17), jpeg(2, 3)), 0x46a))?.mimeType).to.equal('image/jpeg');
-  expect(blip(record(0xf01d, concat(new Uint8Array(17), jpeg(65_535, 65_535)), 0x46a)), 'too many pixels').to.equal(null);
-  const padded = (segments: number): Uint8Array => {
-    const file = jpeg(2, 3);
-    return concat(file.slice(0, 2), ...Array.from({ length: segments }, () => [0xff, 0xe1, 0, 2]), file.slice(2));
+it('accepts PNG and JPEG pictures of a plausible size only', () => {
+  const accepted: Record<string, number[]> = {
+    plain: [...START, ...frame(3, 2)],
+    'metadata before the frame': [...START, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc4, 0, 3, 9, ...frame(3, 2)],
+    'fill bytes': [...START, 0xff, 0xff, ...frame(3, 2)],
   };
-  expect(blip(record(0xf01d, concat(new Uint8Array(17), padded(300)), 0x46a))?.mimeType).to.equal('image/jpeg');
-  expect(blip(record(0xf01d, concat(new Uint8Array(17), padded(5_000)), 0x46a)), 'endless metadata').to.equal(null);
-  expect(blip(record(0xf01e, concat(new Uint8Array(17), latin('<svg onload=alert(1)>')), 0x6e0)), 'mislabelled').to.equal(null);
-  expect(blip(record(0xf01a, new Uint8Array(100))), 'metafile without a size').to.equal(null);
-  expect(blip(record(0xf01e, [1, 2, 3], 0x6e0)), 'shorter than its prefix').to.equal(null);
-});
-
-it('reads embedded and delayed file blocks, and loses only a malformed picture', () => {
-  const embedded = new BinaryReader(pictureEntry());
-  expect(raster(readFileBlock(embedded, officeRecordAt(embedded, 0), null))?.mimeType).to.equal('image/png');
-  const delayed = new BinaryReader(concat([1, 2, 3, 4], record(0xf01e, concat(new Uint8Array(17), TINY_PNG), 0x6e0)));
-  const entry = (offset: number): (() => ReturnType<typeof readFileBlock>) => {
-    const reader = new BinaryReader(record(0xf007, concat(new Uint8Array(28), longs(offset, 0))));
-    return () => readFileBlock(reader, officeRecordAt(reader, 0), delayed);
+  for (const [name, bytes] of Object.entries(accepted)) expect(rasterPicture(Uint8Array.from(bytes))?.mimeType, name).to.equal('image/jpeg');
+  expect(rasterPicture(TINY_PNG)?.mimeType).to.equal('image/png');
+  const huge = TINY_PNG.slice();
+  huge.set([0, 0, 255, 255, 0, 0, 255, 255], 16);
+  const refused: Record<string, Uint8Array> = {
+    empty: new Uint8Array(0), text: latin('GIF89a, or anything else'), 'short PNG': TINY_PNG.slice(0, 20), 'damaged PNG': concat([0x89], TINY_PNG),
+    'PNG of 4 billion pixels': huge, 'empty JPEG': Uint8Array.from([...START, ...frame(0, 2)]),
+    'JPEG of 4 billion pixels': Uint8Array.from([...START, ...frame(65_535, 65_535)]),
+    'no marker': concat(START, new Uint8Array(20)), 'a segment without a length': concat(START, [0xff, 0xe0, 0, 1], frame(3, 2)),
+    'no frame': concat(START, [0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xd9]), 'segments without end': concat(START, new Uint8Array(20_000).fill(0xff)),
+    'more than ten megabytes': concat(START, frame(3, 2), new Uint8Array(10 * 1024 * 1024)),
   };
-  expect(raster(entry(4)())?.mimeType).to.equal('image/png');
-  expect(entry(0xffffffff)()).to.equal(null);
-  expect(failureOf(entry(5_000))).to.equal('BinaryFormatError');
-  expect(pictureOrNull(entry(5_000))).to.equal(null);
-  expect(failureOf(() => pictureOrNull(() => { budget(0).spend(); return null; }))).to.equal('LyraResourceLimitError');
+  for (const [name, bytes] of Object.entries(refused)) expect(rasterPicture(bytes), name).to.equal(null);
 });
 
-it('encodes a picture once, across chunk borders', () => {
-  const bytes = Uint8Array.from({ length: 0x6000 + 5 }, (_value, index) => index & 255);
-  const picture = { mimeType: 'image/png' as const, bytes };
-  const url = pictureDataUrl(picture);
-  expect(url.startsWith('data:image/png;base64,')).to.equal(true);
-  expect(atob(url.slice(22)).length).to.equal(bytes.length);
-  expect(pictureDataUrl(picture)).to.equal(url);
+it('reads picture records by their own headers', () => {
+  const metafile = (size: number, stored: number, compression: number, data: number[]): Uint8Array =>
+    concat(new Uint8Array(16), longs(size, 0, 0, 0, 0, 0, 0, stored), [compression, 0xfe], data);
+  expect(blip(record(0xf01e, concat(new Uint8Array(33), TINY_PNG), 0x6e1)), 'two identifiers').to.deep.equal({ mimeType: 'image/png', bytes: TINY_PNG });
+  expect(blip(record(0xf01f, concat(new Uint8Array(17), [1, 2]), 0x7a8))).to.deep.equal({ format: 'dib', bytes: Uint8Array.of(1, 2), size: 0, drawn: null });
+  expect(blip(record(0xf01a, metafile(5, 2, 0, [1, 2, 3]), 0x3d4))).to.deep.equal({ format: 'emf', bytes: Uint8Array.of(1, 2), size: 5, drawn: null });
+  const plain = blip(record(0xf01b, metafile(3, 3, 0xfe, [1, 2, 3]), 0x216));
+  expect(plain).to.deep.equal({ format: 'wmf', bytes: Uint8Array.of(1, 2, 3), size: 0, drawn: null });
+  expect(shownPicture(plain!), 'not drawn yet').to.equal(null);
+  for (const [name, bytes] of Object.entries({
+    'another format': record(0xf029, new Uint8Array(40)), 'no data': record(0xf01e, new Uint8Array(17)),
+    'an empty metafile': record(0xf01a, metafile(0, 1, 0, [1])), 'a huge metafile': record(0xf01a, metafile(0x7fffffff, 1, 0, [1])),
+    'more than is stored': record(0xf01a, metafile(9, 2, 0, [1])),
+  })) expect(blip(bytes), name).to.equal(null);
+});
+
+it('finds a picture in its entry or in the delayed stream, and loses only a damaged one', () => {
+  const entry = (offset: number): BinaryReader => {
+    const bytes = new Uint8Array(36);
+    bytes.set(longs(offset), 28);
+    return new BinaryReader(record(0xf007, bytes, 6, 2));
+  };
+  const delayed = new BinaryReader(concat([0, 0], record(0xf01e, concat(new Uint8Array(17), TINY_PNG), 0x6e0)));
+  const find = (reader: BinaryReader, stream: BinaryReader | null): OfficePicture | null =>
+    pictureOrNull(() => readFileBlock(reader, officeRecordAt(reader, 0), stream));
+  const png = { mimeType: 'image/png', bytes: TINY_PNG };
+  expect(find(new BinaryReader(pictureEntry()), null)).to.deep.equal(png);
+  expect(find(entry(2), delayed)).to.deep.equal(png);
+  expect(pictureDataUrl(find(entry(2), delayed) as { mimeType: 'image/png'; bytes: Uint8Array })).to.match(/^data:image\/png;base64,iVBOR/);
+  for (const [offset, stream] of [[2, null], [0xffffffff, delayed], [9_999, delayed]] as const) expect(find(entry(offset), stream)).to.equal(null);
+  expect(find(new BinaryReader(record(0xf007, new Uint8Array(20))), null), 'short entry').to.equal(null);
+  expect(failureOf(() => pictureOrNull(() => { budget(0).spend(); return null; })), 'a ceiling ends the document').to.equal('LyraResourceLimitError');
 });

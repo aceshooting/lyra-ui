@@ -21,6 +21,17 @@ describe('<lr-terminal> empty search queries and file names', () => {
     ]);
   });
 
+  it('moves nowhere when a search listener clears the search', async () => {
+    for (const move of ['searchNext', 'searchPrevious'] as const) {
+      const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+      el.write('error: missing file\nerror: retry failed\n');
+      await el.search('error');
+      el.addEventListener('lr-search-change', () => el.clearSearch(), { once: true });
+      expect(await el[move](), move).to.equal(true);
+      expect(await el[move](), `${move} after the search was cleared`).to.equal(false);
+    }
+  });
+
   it('requests a terminal.log download when the file name is blank and the configured name otherwise', async () => {
     const el = await fixture<LyraTerminal>(html`<lr-terminal downloadable filename=""></lr-terminal>`);
     el.write('done\n');
@@ -38,4 +49,12 @@ describe('<lr-terminal> empty search queries and file names', () => {
     button().click();
     expect(requested).to.deep.equal(['terminal.log', 'deploy.log']);
   });
+});
+
+it('announces nothing for an empty write into an empty terminal', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal announce-output></lr-terminal>`);
+  el.write('');
+  await el.updateComplete;
+  expect(el.getPlainText()).to.equal('');
+  expect(el.shadowRoot!.querySelector('lr-live-region')?.shadowRoot?.textContent?.trim() ?? '').to.equal('');
 });

@@ -86,6 +86,8 @@ describe('OpenAPI generated samples', () => {
     expect(form.python).to.include('files=[\n        ("side", (None, "front")),').and.include('("cover", open("file", "rb")),');
     const encoded = await samples(body('application/x-www-form-urlencoded', { schema: { properties: { q: { default: "a&b's" } } } }));
     expect(encoded.curl).to.include("--data-raw 'q=a%26b%27s'");
+    const upload = await samples(body('application/x-www-form-urlencoded', { schema: { properties: { scan: { type: 'string', format: 'binary' } } } }));
+    expect(upload.curl).to.include("--data-raw 'scan='");
   });
 
   it('sends a file body from a file and leaves out a body it cannot describe', async () => {
@@ -95,6 +97,8 @@ describe('OpenAPI generated samples', () => {
     expect(file.python).to.include('data=open("file", "rb")');
     const bare = "curl --request POST --url 'https://api.test/v1/books'";
     expect((await samples(body('text/plain', {}))).curl).to.equal(bare);
+    const large = Object.fromEntries(Array.from({ length: 400 }, (_, index) => [`field${index}`, { type: 'string', default: 'x'.repeat(40) }]));
+    expect((await samples(body('application/json', { schema: { type: 'object', properties: large } }))).curl).to.not.include('--data-raw');
     expect((await samples(body('bad type\n', { example: 'x' }))).curl).to.equal(bare + " \\\n  --data-raw 'x'");
     expect((await samples(body('application/json', { example: 1 }), 'get')).javascript)
       .to.equal('await fetch("https://api.test/v1/books", { method: "GET" });');

@@ -853,11 +853,14 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   readonly #transport = new ViewerSourceController(this, {
     load: (response, token) => this.#readDocument(response, token),
     onError: error => {
+      // A load whose src was replaced before its successor started reports nothing.
+      if (this.src !== this.#loadingSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
+  #loadingSrc = '';
   #lastSearchLocale = '';
   #sanitizerGeneration = 0;
   #sanitizerFailureReported = false;
@@ -1027,6 +1030,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   private async loadFromSrc(): Promise<void> {
     if (!this.isConnected || this.#_notebook !== undefined) return;
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
+    this.#loadingSrc = this.src;
     await this.#transport.begin(this.src);
   }
 

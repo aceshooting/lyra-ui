@@ -723,8 +723,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     const tooltipDisabled = this.tooltip === 'none' || statusLabel.trim() === '';
     const tooltipOpen = !tooltipDisabled && this.status !== 'rest';
     const buttonLabel = this.accessibleLabel?.trim() ? this.accessibleLabel : statusLabel;
-    return html`
-      <lr-tooltip
+    return html`<lr-tooltip
         part="copy-button"
         .strings=${this.strings}
         .trigger=${this.tooltip === 'full' ? 'hover focus' : 'manual'}
@@ -737,11 +736,9 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
         @lr-hide=${this.stopInternalTooltipEvent}
         @lr-after-hide=${this.stopInternalTooltipEvent}
         exportparts="base:tooltip__base, base__popup:tooltip__base__popup, base__arrow:tooltip__base__arrow, body:tooltip__body"
-      >
-        ${this.hasCustomTrigger
+        >${this.hasCustomTrigger
           ? nothing
-          : html`
-              <lr-icon-button
+          : html`<lr-icon-button
                 slot="trigger"
                 part=${part}
                 exportparts="button:base-control"
@@ -749,15 +746,12 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
                 aria-label=${buttonLabel}
                 aria-busy=${this.status === 'pending' ? 'true' : 'false'}
                 @click=${this.onClick}
-              >
-                ${this.renderIcon()}
-              </lr-icon-button>
-            `}
-        <slot slot="trigger" @slotchange=${this.onDefaultSlotChange} @click=${this.onCustomTriggerClick}></slot>
-        <span>${statusLabel}</span>
-      </lr-tooltip>
-      <span part="feedback" aria-hidden="true">${feedback}</span>
-    `;
+                >${this.renderIcon()
+              }</lr-icon-button>`
+        }<slot slot="trigger" @slotchange=${this.onDefaultSlotChange} @click=${this.onCustomTriggerClick}></slot
+        ><span>${statusLabel}</span
+      ></lr-tooltip
+      ><span part="feedback" aria-hidden="true">${feedback}</span>`;
   }
 }
 

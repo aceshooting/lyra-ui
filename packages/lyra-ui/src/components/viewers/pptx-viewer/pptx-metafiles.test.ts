@@ -46,3 +46,18 @@ it('leaves a presentation alone that needs no change or would pass a limit', asy
   expect(await draw(source, { ...LIMITS, maxMediaBytes: EMF.length })).to.equal(source);
   expect(await draw(source, { ...LIMITS, maxEntryUncompressedBytes: 10 })).to.equal(source);
 });
+
+it('keeps an archive comment and links without a target, and stops when nobody waits', async () => {
+  const bytes = new Uint8Array(build({ 'a.emf': EMF }));
+  const commented = new Uint8Array(bytes.length + 40);
+  commented.set(bytes);
+  commented[bytes.length - 2] = 40;
+  expect(targets(unzipSync(new Uint8Array(await draw(commented.buffer)))[RELATIONSHIPS]!)[0]).to.equal('../media/a.emf.svg');
+  const parts = unzipSync(bytes);
+  const [bare, broken] = ['ppt/_rels/presentation.xml.rels', 'ppt/slides/_rels/slide2.xml.rels'] as const;
+  const odd = zipSync({ ...parts, [bare]: strToU8('<Relationships><Relationship/></Relationships>'), [broken]: strToU8('<Relationships>') }).slice().buffer;
+  const after = unzipSync(new Uint8Array(await draw(odd)));
+  expect([strFromU8(after[bare]!), strFromU8(after[broken]!)]).to.deep.equal(['<Relationships><Relationship/></Relationships>', '<Relationships>']);
+  const source = bytes.slice().buffer;
+  expect(await drawPptxMetafiles(source, pptxMetafileEntries(source)!, document, LIMITS, () => true)).to.equal(source);
+});

@@ -580,9 +580,15 @@ describe('preparation yielding and late aborts', () => {
   });
 
   it('carries a gap onto the next retained sample when thinning to a total budget', async () => {
-    const source = indexed(12, (i) => ({ x: i, y: i % 4 === 1 ? Number.NaN : i }));
-    const result = await prepareLyraSeriesData(series(source.input), { maxTotalEntries: 6 });
-    expect(countPreparedSeriesEntries(result)).to.be.at.most(6);
-    expect(result.series[0]!.samples.filter((sample) => sample.breakBefore).length).to.be.greaterThan(0);
+    for (const missing of [(i: number) => i % 4 === 1, (i: number) => i === 2, (i: number) => i === 5]) {
+      const source = indexed(12, (i) => ({ x: i, y: missing(i) ? Number.NaN : i }));
+      const result = await prepareLyraSeriesData(series(source.input), { maxTotalEntries: 6 });
+      expect(countPreparedSeriesEntries(result)).to.be.at.most(6);
+      expect(result.series[0]!.samples.filter((sample) => sample.breakBefore).length).to.be.greaterThan(0);
+    }
+    const holes = indexed(12, (i) => ({ x: i, y: i % 4 === 1 ? Number.NaN : i }));
+    const [thinned] = (await prepareLyraSeriesData(series(holes.input), { maxTotalEntries: 8 })).series;
+    expect(thinned!.samples.map((sample) => [sample.sourceIndex, sample.breakBefore]))
+      .to.deep.equal([[0, true], [4, true], [8, true], [11, true]]);
   });
 });

@@ -68,3 +68,21 @@ it('replaces explicitly supplied parts with an owned array and preserves an expl
   expect(initial.messages[0]?.parts).to.deep.equal([{ id: 'old', type: 'text', text: 'Earlier' }]);
   expect(replaced.messages[0]?.parts).to.deep.equal([{ id: 'new', type: 'text', text: 'Replacement' }]);
 });
+
+describe('a state restored from storage', () => {
+  const part: TextMessagePart = { type: 'text', id: 'p', text: 'Next' };
+  const update = { type: 'message-part-upsert', generation: 0, sequence: 2, messageId: 'm', part } as const;
+  const saved = (message: object) => ({ ...createAgentStreamState(), messages: [message] }) as unknown as ReturnType<typeof createAgentStreamState>;
+
+  it('continues a message that this page did not create', () => {
+    const next = reduceAgentStream(saved({ id: 'm', role: 'assistant', parts: [{ type: 'text', id: 'a', text: 'Saved' }] }), update);
+    expect(next.error).to.equal(undefined);
+    expect(next.messages[0]?.parts?.map(item => (item as TextMessagePart).text)).to.deep.equal(['Saved', 'Next']);
+  });
+
+  it('reports a damaged message instead of adding to it', () => {
+    const next = reduceAgentStream(saved({ id: 'm', role: 'nobody' }), update);
+    expect(next.error?.code).to.equal('invalid_stream_event');
+    expect(next.messages[0]?.parts).to.equal(undefined);
+  });
+});

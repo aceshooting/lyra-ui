@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 export const CODECOV_PACKAGES = Object.freeze([
-  'lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn',
+  'lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-gen', 'lyra-live', 'lyra-flags', 'lyra-ide',
+  'lyra-translations', 'lyra-cdn',
 ]);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const inside = (root, file) => {

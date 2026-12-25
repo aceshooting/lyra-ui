@@ -517,3 +517,13 @@ describe('flow snapshot hostile and foreign collections', () => {
     }
   });
 });
+
+it('reports truncated node metadata once however many nodes lose fields', () => {
+  let reports = 0;
+  const big = () => Object.fromEntries(Array.from({ length: MAX_FLOW_COLLECTION_ENTRIES + 1 }, (_, index) => [`f${index}`, index]));
+  const nodes = snapshotFlowNodes([
+    { id: 'a', position: { x: 0, y: 0 }, data: { first: big(), second: big() } },
+  ] as unknown as FlowNode[], () => { reports += 1; });
+  expect(nodes).to.have.length(1);
+  expect(reports).to.equal(1);
+});

@@ -131,6 +131,20 @@ describe('lr-grounding-summary hardening', () => {
     expect(document.activeElement?.id).to.equal('outside');
   });
 
+  it('keeps one tab stop on the citation that has focus', async () => {
+    const el = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary
+      .assessment=${ASSESSMENT} .citations=${CITATIONS}></lr-grounding-summary>`);
+    await Promise.all(badges(el).map((badge) => badge.updateComplete));
+    const stops = (): number[] => badges(el).flatMap((badge, index) => badgeButton(badge).tabIndex === 0 ? [index] : []);
+    for (const index of [0, 2, 1]) {
+      badgeButton(badges(el)[index]!).focus();
+      await waitUntil(() => stops().join() === String(index), `badge ${index} is the tab stop`);
+      badges(el)[index]!.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(stops()).to.deep.equal([index]);
+    }
+  });
+
   it('gives the warning limit notice its own full-width row', async () => {
     const el = await fixture<LyraGroundingSummary>(html`<lr-grounding-summary without-claims style="inline-size: 600px"
       .assessment=${{ supportedClaims: 1, unsupportedClaims: 0, coverage: 1, warnings: Array.from({ length: 501 }, (_, index) => `W${index}`) }}></lr-grounding-summary>`);

@@ -416,7 +416,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
 
   /** Sets, or with `''` clears, a consumer-supplied validation error. */
   setCustomValidity(message: string): void {
-    this.formControl.setCustomValidity(message ?? '');
+    this.formControl.setCustomValidity(message);
     this.syncStates();
   }
 

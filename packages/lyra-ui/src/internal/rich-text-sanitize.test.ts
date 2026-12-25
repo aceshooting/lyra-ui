@@ -118,3 +118,7 @@ describe('rich text URL helpers', () => {
     expect([...richTextLinkSchemes('blob')]).to.deep.equal([]);
   });
 });
+
+it('allows no link scheme when the attribute lists none', () => {
+  for (const value of ['', '  ', ',']) expect([...richTextLinkSchemes(value)], value).to.deep.equal([]);
+});

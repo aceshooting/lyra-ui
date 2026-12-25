@@ -297,6 +297,7 @@
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && pnpm check:types && pnpm check:browser-types",
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",
+    "test:coverage": "node scripts/coverage.mjs",
     "test:visual": "node ../../benchmarks/generative-ui/visual.mjs --browser=chromium --baselines=../../benchmarks/generative-ui/visual-baselines/chromium",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",

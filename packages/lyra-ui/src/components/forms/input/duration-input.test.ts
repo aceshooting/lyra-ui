@@ -6,6 +6,7 @@ import '../../../translations/ar/shared.js';
 import '../../../translations/ar/forms.js';
 import '../../lr-duration-input.js';
 import type { LyraDurationInput } from './duration-input.class.js';
+import { durationWholeSeconds, parseDurationDraft } from './duration-value.js';
 
 function edit(field: LyraDurationInput, text: string, type: 'input' | 'change' = 'input'): void {
   field.input!.value = text;
@@ -395,4 +396,33 @@ it('forwards editing hints and an intentionally empty accessible name', async ()
     autocapitalize="words" autocomplete="on"></lr-duration-input>`);
   const input = el.shadowRoot!.querySelector('[part="input"]')!;
   expect(['autocapitalize', 'autocomplete', 'aria-label'].map((name) => input.getAttribute(name))).to.deep.equal(['words', 'on', '']);
+});
+
+it('refuses an amount that seconds cannot represent exactly', () => {
+  expect(durationWholeSeconds(Number.MAX_SAFE_INTEGER, 'minutes')).to.equal(null);
+  // Exact as seconds, but the same time in minutes rounds to another second.
+  expect(parseDurationDraft('2501999792983:00:31', 'seconds', 'h:mm', 'en')).to.equal(9007199254738831);
+  expect(parseDurationDraft('2501999792983:00:31', 'minutes', 'h:mm', 'en')).to.equal(null);
+});
+
+it('keeps reading a locale\'s own separator after many other locales', () => {
+  for (let index = 0; index < 70; index++) {
+    expect(parseDurationDraft('1:30', 'minutes', 'h:mm', `en-u-ca-gregory-x-n${index}`)).to.equal(90);
+  }
+  expect(parseDurationDraft('1.30', 'minutes', 'h:mm', 'fi')).to.equal(90);
+});
+
+it('reads a blank value attribute as no value, clears its default and forwards keyboard hints', async () => {
+  const field = await fixture<LyraDurationInput>(html`
+    <lr-duration-input label="Paid time" value=" " autocapitalize="none" autocomplete="off"></lr-duration-input>`);
+  expect(field.value).to.equal(null);
+  expect(field.input!.getAttribute('autocapitalize')).to.equal('none');
+  expect(field.input!.getAttribute('autocomplete')).to.equal('off');
+  field.defaultValue = 15;
+  await field.updateComplete;
+  expect(field.getAttribute('value')).to.equal('15');
+  field.defaultValue = null;
+  await field.updateComplete;
+  expect(field.hasAttribute('value')).to.equal(false);
+  expect(field.value).to.equal(null);
 });

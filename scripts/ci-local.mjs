@@ -413,15 +413,18 @@ export async function ciJobs({
           : 'pnpm --filter @aceshooting/lyra-docs test:browser' });
     }
     if (leg.gen) {
-      const gen = `pnpm --filter @aceshooting/lyra-gen test:browser && pnpm --filter @aceshooting/lyra-gen test:saved-dashboard`;
-      add({ id: `gen:${leg.install}`, cost: 120, cores: 4, needs: built, mutex: ['pkg:lyra-gen'],
+      // Like the DOCX coverage run, the Chromium runs rebuild their package, so they use the companion snapshot.
+      const chromium = leg.install === 'chromium';
+      const place = { workspace: chromium ? 'companions' : 'main', needs: chromium ? ['pack:companions'] : built };
+      const coverage = (name) => `pnpm --filter @aceshooting/${name} test:coverage && node scripts/prepare-codecov-lcov.mjs ${name}`;
+      add({ id: `gen:${leg.install}`, ...place, cost: chromium ? 180 : 120, cores: 4, mutex: [chromium ? 'companions:lyra-gen' : 'pkg:lyra-gen'],
         env: browserEnv(leg.install, 2),
-        command: leg.install === 'chromium'
-          ? `${gen} && mkdir -p artifacts/gen-recorded-visual && pnpm --filter @aceshooting/lyra-gen test:visual --output=../../artifacts/gen-recorded-visual/report.json`
-          : gen });
-      // The root build already compiled Gen and live chat; the suite reads their sources.
-      add({ id: `live:${leg.install}`, cost: 40, cores: 2, needs: built, env: browserEnv(leg.install, 1),
-        command: 'pnpm --filter @aceshooting/lyra-live test:browser' });
+        command: chromium
+          ? `${coverage('lyra-gen')} && mkdir -p artifacts/gen-recorded-visual && pnpm --filter @aceshooting/lyra-gen test:visual --output=../../artifacts/gen-recorded-visual/report.json`
+          : 'pnpm --filter @aceshooting/lyra-gen test:browser && pnpm --filter @aceshooting/lyra-gen test:saved-dashboard' });
+      // Live chat imports Gen, so its Chromium run waits until Gen is rebuilt; the other engines read the sources.
+      add({ id: `live:${leg.install}`, ...place, cost: chromium ? 90 : 40, cores: 2, ...(chromium ? { mutex: ['companions:lyra-gen'] } : {}), env: browserEnv(leg.install, 1),
+        command: chromium ? coverage('lyra-live') : 'pnpm --filter @aceshooting/lyra-live test:browser' });
     }
   }
 

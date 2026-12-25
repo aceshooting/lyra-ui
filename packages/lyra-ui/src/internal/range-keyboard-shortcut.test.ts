@@ -119,3 +119,18 @@ describe('resolveTimeRangeKeyboardTarget', () => {
     })).to.equal(2e306);
   });
 });
+
+it('lets an application input event through while a modified arrow key is being handled', async () => {
+  const range = await fixture<HTMLInputElement>(html`<input type="range" min="0" max="10" value="5">`);
+  let heard = 0;
+  range.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight') return;
+    preserveRangeKeyboardShortcut(event);
+    range.dispatchEvent(new Event('input'));
+  });
+  range.addEventListener('input', (event) => { if (!event.isTrusted) heard += 1; });
+  await focusByKeyboard(range);
+  await sendKeys({ press: 'Shift+ArrowRight' });
+  expect(heard).to.equal(1);
+  expect(range.value).to.equal('5');
+});

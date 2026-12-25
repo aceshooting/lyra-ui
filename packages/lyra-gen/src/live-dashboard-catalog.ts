@@ -1,5 +1,5 @@
 import { hasFieldBindings } from './binding-kinds.js';
-import { createCatalog } from './catalog-core.js';
+import { createCatalog, keepChildRoles } from './catalog-core.js';
 import { dataComponents } from './catalogs/data.js';
 import { liveFormComponents, reviewedLiveBaseExamples, structuralComponents } from './catalogs/live-base-roles.js';
 import {
@@ -55,12 +55,9 @@ export const liveDashboardCatalog: LyraGenCatalog = /* @__PURE__ */ (() => {
   for (const role of liveDashboardRoles) {
     const definition = pool[role]!;
     if (Array.isArray(definition.children)) {
-      const optional = new Set(definition.optionalChildren);
       const selected = definition.children.filter(child => selectedSet.has(child));
       if (selected.length !== definition.children.length) {
-        const limits = definition.childLimits ? Object.fromEntries(Object.entries(definition.childLimits).filter(([child]) => selected.includes(child))) : undefined;
-        const { childLimits: _all, ...rest } = definition;
-        components[role] = { ...rest, children: selected, optionalChildren: selected.filter(child => optional.has(child)), ...(limits && Object.keys(limits).length ? { childLimits: limits } : {}) };
+        components[role] = keepChildRoles(definition, selected);
         continue;
       }
     }

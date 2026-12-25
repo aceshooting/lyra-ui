@@ -338,7 +338,7 @@ export function acquireAriaOwnership(
 
     const nextAttributes = normalizedAttributes(contribution.attributes);
     if (nextAttributes.size > 0) {
-      if (attributes) attributes.update(contribution.attributes ?? {});
+      if (attributes) attributes.update(contribution.attributes!);
       else attributes = keep(acquireFixedAttributes(nextTarget, contribution.attributes)) ?? attributes;
     } else {
       const previous = attributes;

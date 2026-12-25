@@ -135,8 +135,7 @@ async function sanitizeIconMarkup(raw: string, ownerDocument: Document): Promise
     fragment = sanitizePassiveMarkupFragment(sanitizer, raw, canonicalIconDocument(ownerDocument), 'passive-svg');
   } catch (error) {
     // Excessive <use> fan-out is a size limit, reported like an oversized response.
-    if (isResourceLimitError(error)) throw new IconResourceError('too-large', error);
-    throw error;
+    throw isResourceLimitError(error) ? new IconResourceError('too-large', error) : error;
   }
   const node = fragment.firstElementChild;
   if (!isSvgElement(node) || node.localName !== 'svg') {

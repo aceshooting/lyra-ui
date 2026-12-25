@@ -60,6 +60,17 @@ describe('icon resource loading', () => {
     second.release();
   });
 
+  it('removes styles, media sources, outside references and remote paint from a hostile icon', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" style="background:url(https://evil.test/a)" fill="url(https://evil.test/b)">
+      <path d="M0 0h1" style="fill:url(https://evil.test/c)" src="https://evil.test/d" poster="https://evil.test/e" filter="url(https://evil.test/f)"/>
+      <use href="https://evil.test/g.svg#x"/><use href="#x"/><path id="x" d="M0 0" fill="red"/></svg>`;
+    const lease = acquireSanitizedInlineIconResource(svg);
+    const icon = (await lease.promise)!;
+    expect(icon.outerHTML.includes('evil.test')).to.equal(false);
+    expect(icon.querySelector('#x')?.getAttribute('fill')).to.equal('red');
+    lease.release();
+  });
+
   it('fails a document whose nested <use> references fan out past the clone limit as too-large', async () => {
     let defs = '<path id="l0" d="M0 0"/>';
     for (let level = 1; level <= 6; level++) defs += `<g id="l${level}">${`<use href="#l${level - 1}"/>`.repeat(10)}</g>`;

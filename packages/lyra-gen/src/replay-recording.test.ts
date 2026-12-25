@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseReplayRecording, replayRecordedChunks } from './replay.js';
+import { LINES_HEADER } from './lines.js';
+import { createReplayRecord, parseGeneratedSource, parseReplayRecording, replayRecord, replayRecordedChunks } from './replay.js';
+import type { LyraGenCatalog, LyraGenView } from './types.js';
 
 function recording() {
   return { version: '1', recordingKind: 'authored-synthetic', source: { kind: 'fixture', id: 'test' }, model: null,
@@ -65,4 +67,34 @@ test('a callback may abort synchronously and invalid input never dispatches a ch
   const invalid = await replayRecordedChunks({}, () => { assert.fail('Invalid recordings cannot run.'); });
   assert.equal(invalid.ok, false);
   assert.equal(chunks.length, 1);
+});
+
+const text = '{"version":"1","catalog":{"id":"test","version":"1"},"surfaceId":"s","revision":0,"root":{"id":"a","type":"text","text":"Hi"}}';
+const catalog: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'p', properties: {}, text: true } } };
+const record = (change: object = {}) => ({ source: { kind: 'provider' as const, id: 'run' }, model: { provider: 'p', id: 'm' }, package: { name: 'n', version: '1' }, catalog: { id: 'test', version: '1' }, format: 'json' as const, text, surfaceId: 's', revision: 0, ...change });
+
+test('a replay record keeps only declared provenance and is validated again when replayed', () => {
+  const made = createReplayRecord(record({ timings: { parseMs: 2 } }));
+  assert.deepEqual([made.model, made.timings.parseMs, made.timings.renderMs], [{ provider: 'p', id: 'm' }, 2, null]);
+  assert.equal(replayRecord(made, catalog).ok, true);
+  for (const change of [{ timings: { parseMs: -1 } }, { timings: { parseMs: Infinity } }, { model: { provider: '', id: 'm' } }, { surfaceId: '' }]) assert.throws(() => createReplayRecord(record(change)), TypeError, JSON.stringify(change));
+  const code = (change: object): string => replayRecord({ ...made, ...change }, catalog).diagnostics[0]?.code ?? 'ok';
+  assert.equal(code({ timings: { ...made.timings, renderMs: 'fast' } }), 'replay.envelope');
+  assert.equal(code({ extra: 1 }), 'replay.envelope');
+  assert.equal(code({ surfaceId: 'another' }), 'replay.identity');
+  assert.equal(code({ revision: 3 }), 'replay.identity');
+  assert.equal(code({ catalog: { id: 'test', version: '2' } }), 'replay.catalog');
+  assert.equal(code({ text: '{' }), 'json.syntax');
+});
+
+test('markup and Lines sources without an identity get the default one; unfinished markup says so', () => {
+  const markup = parseGeneratedSource('<text id="a">Hi</text>', 'markup', catalog);
+  const lines = parseGeneratedSource(`${LINES_HEADER} test 1\ntext#a | Hi\n`, 'lines', catalog);
+  for (const parsed of [markup, lines]) { assert.ok(parsed.ok, JSON.stringify(parsed.diagnostics)); const { surfaceId, revision } = parsed.value as LyraGenView; assert.deepEqual([surfaceId, revision], ['generated-view', 0]); }
+  assert.equal(parseGeneratedSource('', 'markup', catalog).ok, false);
+  assert.ok(parseGeneratedSource('<text id="a">Hi', 'markup', catalog).diagnostics.length > 0);
+});
+
+test('chunks that hold more text than the recording are refused', () => {
+  assert.equal(parseReplayRecording({ ...recording(), chunks: [{ atMs: 0, text: 'a😀bc' }] }).diagnostics[0]?.code, 'replay.recording');
 });

@@ -2,7 +2,7 @@ import { emitMarkup } from './authoring.js';
 import { isContentUrlProperty } from './content-policy.js';
 import { conditionallyRequiredName } from './accessible-name.js';
 import { hasFieldBindings } from './binding-kinds.js';
-import { findViewNode } from './json-bytes.js';
+import { findViewNode, own } from './json-bytes.js';
 import { DEFAULT_LIMITS } from './schema.js';
 import { columnFormat } from './catalogs/column-format.js';
 import { numberFormat } from './catalogs/number-format.js';
@@ -127,7 +127,7 @@ export function listCatalogRoles(catalog: LyraGenCatalog, options: LyraGenCatalo
       for (const [points, field] of hits) { score += points; by.add(field); }
     }
     return { entry, score, by: (['role', 'alias', 'summary'] as const).filter(field => by.has(field)) };
-  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || (a.entry.role < b.entry.role ? -1 : 1));
+  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score);
   const result = ranked.map(item => ({ ...item.entry, matchedBy: item.by }));
   return limit === undefined ? result : result.slice(0, limit);
 }
@@ -276,8 +276,8 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
 
 function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readonly string[], includeHostState = false): JsonObject {
   const definitions: Record<string, JsonValue> = {};
-  const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
-  for (const [role, component] of Object.entries(catalog.components).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+  const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
+  for (const [role, component] of Object.entries(catalog.components).sort(([a], [b]) => a < b ? -1 : 1)) {
     const properties: Record<string, JsonValue> = {
       id: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$' },
       type: { const: role },
@@ -312,7 +312,7 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     properties['checks'] = { type: 'array', minItems: 1, maxItems: 16, items: condition };
     if (readable.length) properties['computes'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn: functionNames ? { enum: [...functionNames] } : { type: 'string', maxLength: 64 }, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } }])) } as unknown as JsonObject;
     if (readable.length) properties['itemReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, pointer])) };
-    const queries = Object.entries(catalog.queries ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    const queries = Object.entries(catalog.queries ?? {}).sort(([a], [b]) => a < b ? -1 : 1);
     if (queries.length) properties['dataQuery'] = { anyOf: queries.map(([name, definition]): JsonObject => ({ type: 'object', additionalProperties: false, required: ['name'], properties: { name: { const: name }, params: schema(definition.params), paramReads: { type: 'object', additionalProperties: pointer } } })) };
     if (readable.length) properties['reads'] = properties['liveReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
     if (component.events?.length && action.length) properties['action'] = { anyOf: action };
@@ -458,9 +458,9 @@ function compactSchema(value: JsonValue): JsonValue {
 }
 
 function compactArtifact(artifact: JsonObject, examples: boolean | ReadonlySet<string>): JsonObject {
-  const mapValues = (record: JsonValue | undefined, map: (entry: JsonObject) => JsonObject): JsonObject => Object.fromEntries(Object.entries((record ?? {}) as JsonObject).map(([name, entry]) => [name, map(entry as JsonObject)]));
+  const mapValues = (record: JsonValue | undefined, map: (entry: JsonObject) => JsonObject): JsonObject => Object.fromEntries(Object.entries(record as JsonObject).map(([name, entry]) => [name, map(entry as JsonObject)]));
   const withExamples = (role: string): boolean => examples === true || (typeof examples === 'object' && examples.has(role));
-  const components = Object.fromEntries(Object.entries((artifact['components'] ?? {}) as JsonObject).map(([role, component]) => [role, Object.fromEntries(Object.entries(component as JsonObject)
+  const components = Object.fromEntries(Object.entries(artifact['components'] as JsonObject).map(([role, component]) => [role, Object.fromEntries(Object.entries(component as JsonObject)
     .filter(([key]) => !RENDERER_ONLY_MEMBERS.has(key) && (key !== 'examples' || withExamples(role)))
     .map(([key, entry]) => [key, key === 'properties' ? mapValues(entry, compactSchema as (schema: JsonObject) => JsonObject) : entry]))]));
   const actions = mapValues(artifact['actions'], action => ({ ...action, payload: compactSchema(action['payload']!) }));
@@ -557,7 +557,7 @@ function enumAliases(artifact: JsonObject): Map<string, string> {
   };
   visit(artifact);
   const chosen = [...counts].filter(([text, count]) => count >= 3 && text.length > 14)
-    .sort(([a, countA], [b, countB]) => (b.length * countB - a.length * countA) || (a < b ? -1 : a > b ? 1 : 0));
+    .sort(([a, countA], [b, countB]) => (b.length * countB - a.length * countA) || (a < b ? -1 : 1));
   return new Map(chosen.map(([text], index) => [text, `E${index}`]));
 }
 
@@ -609,7 +609,7 @@ function signatureLines(artifact: JsonObject): string[] {
     const notes = [component['useWhen'], component['description']].filter((note, index, all): note is string => typeof note === 'string' && all.indexOf(note) === index);
     lines.push(`${role}(${props.join(', ')})${flags.length ? ` ${flags.join(' ')}` : ''}${notes.length ? ` -- ${notes.join(' ')}` : ''}`);
   }
-  for (const [name, value] of Object.entries((artifact['actions'] ?? {}) as JsonObject)) {
+  for (const [name, value] of Object.entries(artifact['actions'] as JsonObject)) {
     const action = value as JsonObject;
     lines.push(`action ${name}(${signatureOf(action['payload']!, alias)})${action['confirm'] === true ? ' confirm' : ''}${typeof action['description'] === 'string' ? ` -- ${action['description']}` : ''}`);
   }
@@ -622,7 +622,7 @@ function signatureLines(artifact: JsonObject): string[] {
 
 /** Adds a role and, transitively, every child role it cannot render without (its non-optional `children`). */
 function addWithRequiredChildren(catalog: LyraGenCatalog, roles: Set<string>, role: string): void {
-  const component = Object.hasOwn(catalog.components, role) ? catalog.components[role] : undefined;
+  const component = own(catalog.components, role);
   if (!component || roles.has(role)) return;
   roles.add(role);
   if (Array.isArray(component.children)) for (const child of component.children) if (!component.optionalChildren?.includes(child)) addWithRequiredChildren(catalog, roles, child);
@@ -670,7 +670,7 @@ function indexLines(catalog: LyraGenCatalog, roles: readonly string[], style: Ly
       single.push(summary ? `${role} -- ${summary}` : role);
     }
   }
-  return [...[...families].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([family, names]) => `${family}: ${names.join(', ')}`), ...single];
+  return [...[...families].sort(([a], [b]) => a < b ? -1 : 1).map(([family, names]) => `${family}: ${names.join(', ')}`), ...single];
 }
 
 /** The catalog part of a prompt: compact JSON or role signatures, any examples outside the JSON, then the index tier. */

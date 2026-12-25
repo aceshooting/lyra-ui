@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { textRound, toolRound } from '../test/fake-connector.js';
 import { chat, get, goodBoard, harness, lines, post, readStream } from '../test/server-fixtures.js';
-import type { LiveTranscript, LiveTranscriptStore } from './server.js';
-import type { LiveMessage } from './types.js';
+import type { LiveHandlerOptions, LiveTranscript, LiveTranscriptStore } from './server.js';
+import { awaitClientApproval } from './server-client-dashboard.js';
+import { resolveSettings } from './server-options.js';
+import { defineTool } from './tools.js';
+import type { JsonValue, LiveMessage } from './types.js';
 
 function transcripts(): LiveTranscriptStore & { saved: Map<string, LiveTranscript> } {
   const saved = new Map<string, LiveTranscript>();
@@ -96,4 +100,73 @@ test('client validation: a non-blocking warning leaves an accepted verdict final
   await reader.rest();
   const result = (h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output;
   assert.equal(result, 'Dashboard accepted and rendered.');
+});
+
+const weather = { title: 'Weather', board: goodBoard };
+const candidateTurn = (input: JsonValue = weather, extra: Partial<LiveHandlerOptions> = {}) =>
+  harness([toolRound([{ id: 'call-1', name: 'render_dashboard', input }]), textRound('Done.')], { dashboardValidation: 'client', ...extra });
+const answered = (h: ReturnType<typeof harness>) => String((h.connector.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output);
+
+test('client validation: every malformed verdict is refused and the call keeps waiting for a good one', async () => {
+  const h = candidateTurn();
+  const reader = readStream(await h.handler(post('/chat', chat())));
+  const { turnId } = await reader.until('dashboard-candidate');
+  const verdict = (extra: unknown) => ({ turnId, callId: 'call-1', ok: false, ...(extra as object) });
+  const long = 'x'.repeat(100_000);
+  const bodies: unknown[] = [
+    [], { turnId: 'x', callId: 'call-1', ok: false }, verdict({ callId: '' }), verdict({ ok: 'no' }), verdict({ repairMessage: 7 }), verdict({ repairMessage: long }),
+    verdict({ warnings: 'none' }), verdict({ warnings: ['x'] }), verdict({ warnings: [{ code: 'c', message: 'm', blocking: 'yes' }] }), verdict({ isolated: [{ nodeId: 'n' }] }),
+  ];
+  for (const body of bodies) assert.equal((await h.handler(post('/dashboard-result', body))).status, 400, JSON.stringify(body).slice(0, 80));
+  assert.equal((await h.handler(post('/dashboard-result', verdict({ repairMessage: '' })))).status, 204);
+  await reader.rest();
+  assert.match(answered(h), /did not render the board/u);
+});
+
+test('client validation: isolated components and blocking advice of a refused board reach the model', async () => {
+  const cases: [object, RegExp][] = [
+    [{ isolated: [{ nodeId: 's1', repair: 'Give s1 a value.' }] }, /Give s1 a value\./u],
+    [{ warnings: [{ code: 'layout.last-row', message: 'Widen the last panel.', blocking: true }] }, /Widen the last panel\./u],
+  ];
+  for (const [extra, message] of cases) {
+    const h = candidateTurn();
+    const reader = readStream(await h.handler(post('/chat', chat())));
+    const { turnId } = await reader.until('dashboard-candidate');
+    assert.equal((await h.handler(post('/dashboard-result', { turnId, callId: 'call-1', ok: false, ...extra }))).status, 204);
+    await reader.rest();
+    assert.match(answered(h), message);
+    assert.equal(h.store.records[0]!.dashboards.length, 0, 'a refused board is not stored');
+  }
+});
+
+test('client validation: a board sent as JSON text is parsed; text that is no board, or a blank title, never reaches the page', async () => {
+  const text = candidateTurn({ title: ' Weather ', board: JSON.stringify(goodBoard) });
+  const reader = readStream(await text.handler(post('/chat', chat())));
+  const candidate = await reader.until('dashboard-candidate');
+  assert.deepEqual([candidate['title'], candidate['board']], ['Weather', goodBoard]);
+  await text.handler(post('/dashboard-result', { turnId: candidate['turnId'], callId: 'call-1', ok: false }));
+  await reader.rest();
+  for (const [input, message] of [[{ title: 'T', board: '{' }, /board must be an object/u], [{ title: ' ', board: goodBoard }, /title must be/u], [{ title: 7, board: goodBoard }, /title/u], ['text', /not valid JSON/u], [[], /must be an object/u]] as [JsonValue, RegExp][]) {
+    const h = candidateTurn(input);
+    const events = await lines(await h.handler(post('/chat', chat())));
+    assert.equal(events.some(e => e['type'] === 'dashboard-candidate'), false);
+    assert.match(answered(h), message);
+  }
+});
+
+test('an approval waits for one well-formed decision; no decision or a stop denies the call', async () => {
+  const wipe = defineTool({ name: 'wipe', description: 'Wipe.', inputSchema: { type: 'object', properties: {} }, requiresApproval: true, run: async () => 'wiped' });
+  const h = harness([toolRound([{ id: 'c1', name: 'wipe', input: {} }]), textRound('ok')], { tools: [wipe], limits: { toolTimeoutMs: 100 } });
+  const reader = readStream(await h.handler(post('/chat', chat())));
+  const { turnId } = await reader.until('approval-request');
+  for (const body of [[], { turnId, callId: 'c1' }, { turnId, callId: '', approved: true }]) assert.equal((await h.handler(post('/approval-decision', body))).status, 400);
+  assert.equal((await h.handler(post('/approval-decision', { turnId, callId: 'c2', approved: true }))).status, 404);
+  assert.equal((await reader.rest()).find(e => e['type'] === 'approval-decision')!['approved'], false, 'nobody answered in time');
+
+  const own = harness([toolRound([{ id: 'c1', name: 'wipe', input: {} }]), textRound('ok')], { tools: [wipe], async approveTool() { return this.basePath === '/api/live'; } });
+  assert.equal((await lines(await own.handler(post('/chat', chat())))).find(e => e['type'] === 'approval-decision')!['approved'], true, 'the host hook decides instead of the page');
+
+  const settings = resolveSettings({ providers: {}, tools: [wipe], catalog: liveDashboardCatalog, authorize: async () => true });
+  assert.equal(await awaitClientApproval(settings, 'turn', 'call', undefined, AbortSignal.abort()), false);
+  assert.equal(settings.approvals.size, 0);
 });

@@ -1,4 +1,3 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
@@ -299,9 +298,5 @@ export class KnowledgeGraphIndex {
       : [];
     this.#dimmingMemo = { key, nodes, links };
     return this.#dimmingMemo;
-  }
-
-  static hasPathElements<T>(path: unknown): path is readonly T[] {
-    return isRuntimeArray(path) && path.length > 0;
   }
 }

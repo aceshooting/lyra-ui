@@ -37,3 +37,13 @@ describe('widget document bindings and budgets', () => {
     expect(wide.children.length).to.be.lessThan(WIDGET_MAX_NODES + 1).and.greaterThan(0);
   });
 });
+
+it('leaves out document nodes past the depth and node limits', () => {
+  let deep: LyraWidgetNode = { type: 'text' };
+  for (let level = 0; level < WIDGET_MAX_DEPTH + 5; level++) deep = { type: 'row', children: [deep] };
+  let levels = 0;
+  for (let node: LyraWidgetNode | undefined = createWidgetDocument(deep).root; node; node = node.children?.[0] as LyraWidgetNode | undefined) levels++;
+  expect(levels).to.equal(WIDGET_MAX_DEPTH + 1);
+  const wide = createWidgetDocument({ type: 'row', children: Array.from({ length: WIDGET_MAX_NODES + 10 }, () => ({ type: 'text' })) });
+  expect(wide.root.children).to.have.length(WIDGET_MAX_NODES - 1);
+});

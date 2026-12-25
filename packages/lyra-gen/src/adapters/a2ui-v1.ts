@@ -1,4 +1,4 @@
-import { checkJsonBounds, pointerSegment, safeKey } from '../json-admission.js';
+import { checkJsonBounds, firstMessage, pointerSegment, safeKey } from '../json-admission.js';
 import { validateView } from '../runtime.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type {
@@ -516,7 +516,7 @@ export class A2uiV1Processor {
       if (Object.keys(value).some(key => /^@(?:[^@]|$)/u.test(key))) invalid('Literal objects cannot use reserved @ members.', path);
     }
     const result = validateSchema(value, rule.schema, this.limits);
-    if (!result.ok) invalid(result.diagnostics[0]?.message ?? 'Schema validation failed.', path);
+    if (!result.ok) invalid(firstMessage(result.diagnostics, 'Schema validation failed.'), path);
   }
   private validateChildren(value: JsonValue, path: string): void {
     if (Array.isArray(value)) {

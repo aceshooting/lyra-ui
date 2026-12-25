@@ -71,6 +71,12 @@ flags:
   lyra-docs:
     paths:
       - packages/lyra-docs/**
+  lyra-gen:
+    paths:
+      - packages/lyra-gen/**
+  lyra-live:
+    paths:
+      - packages/lyra-live/**
   lyra-flags:
     paths:
       - packages/lyra-flags/**

@@ -107,11 +107,9 @@ function effectiveLimits(limits: DelimitedParseLimits = {}): EffectiveDelimitedP
 function newlineAt(
   text: string,
   index: number,
-  newline: DelimitedNewline | null,
+  newline: DelimitedNewline,
 ): DelimitedNewline | null {
-  if (newline !== null) return text.startsWith(newline, index) ? newline : null;
-  if (text[index] === '\r') return text[index + 1] === '\n' ? '\r\n' : '\r';
-  return text[index] === '\n' ? '\n' : null;
+  return text.startsWith(newline, index) ? newline : null;
 }
 
 function isIgnorablePostQuoteWhitespace(value: string): boolean {
@@ -126,7 +124,7 @@ function isIgnorablePostQuoteWhitespace(value: string): boolean {
 function scanDelimitedStructure(
   text: string,
   delimiter: string,
-  newline: DelimitedNewline | null,
+  newline: DelimitedNewline,
   maxRows = Number.POSITIVE_INFINITY,
   onRow?: (row: StructuralRow) => void,
   maxParserErrors = Number.POSITIVE_INFINITY,

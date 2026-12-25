@@ -454,6 +454,9 @@ it('leaves compact and description unset when the caller omits them', async () =
   expect(state.getAttribute('size'), 'the compact density must stay opt-in').to.equal(null);
   expect(descriptionOf(element, 'empty')).to.equal('');
 
+  element.config = { ...IDLE_STATE, loading: true, compact: true };
+  await element.updateComplete;
+  expect(element.shadowRoot!.querySelector('lr-empty')!.getAttribute('size')).to.equal('s');
   element.config = { ...IDLE_STATE, empty: true, compact: true };
   await element.updateComplete;
   expect(

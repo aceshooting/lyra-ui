@@ -178,13 +178,13 @@ export class AppRailResizerController {
 
   endGesture(commit = false): void {
     const pointerId = this.resizePointerId;
-    const changed = this.resizeGestureChanged;
-    const widthPx = this.effectiveRailWidthPx;
+    // Reading the width can force a layout, so only a finished resize does.
+    const widthPx = commit && this.resizeGestureChanged ? this.effectiveRailWidthPx : undefined;
     this.resizePointerId = undefined;
     this.resizeGestureChanged = false;
     this.setDragging(false);
     if (pointerId !== undefined) this.resizeController.end(pointerId);
-    if (commit && changed) {
+    if (widthPx !== undefined) {
       this.deps.emitResize({ widthPx });
       if (this.deps.persistReady()) this.deps.persistState();
     }
@@ -245,21 +245,23 @@ export class AppRailResizerController {
     }
   }
 
-  observePosition(): void {
+  /** Follows the current resizer and returns whether that placed it. */
+  observePosition(): boolean {
     const resizer = this.host.renderRoot.querySelector<HTMLElement>('[part="resizer"]');
     const baseEl = this.deps.baseEl();
     if (!this.host.isConnected || !resizer || !baseEl || this.host.mode !== 'full' || !this.host.resizable) {
       this.disconnectPosition();
-      return;
+      return false;
     }
-    if (this.observedResizer === resizer) return;
+    if (this.observedResizer === resizer) return false;
     this.disconnectPosition();
     for (const target of [this.host, baseEl, resizer]) {
       this.positionObserver.observe(target, { box: 'border-box' });
     }
-    if (!this.positionObserver.active) return;
+    if (!this.positionObserver.active) return false;
     this.observedResizer = resizer;
     this.syncPosition();
+    return true;
   }
 
   disconnectPosition(): void {

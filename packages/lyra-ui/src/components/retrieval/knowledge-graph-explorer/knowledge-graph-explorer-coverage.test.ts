@@ -245,6 +245,16 @@ describe('knowledge graph explorer source filter, total, activation, and hostile
     };
     el.graphSource = hostile;
     await el.updateComplete;
+    // Once it is bound, a revision that starts to throw makes the rendered controls inert.
+    throwRevision = false;
+    el.graphSource = undefined;
+    await el.updateComplete;
+    el.graphSource = hostile;
+    el.hiddenTypes = ['person'];
+    await el.updateComplete;
+    throwRevision = true;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-clear-types]')!.click();
+    expect(el.hiddenTypes).to.deep.equal(['person']);
     throwRevision = false;
     el.graphSource = undefined;
     await el.updateComplete;

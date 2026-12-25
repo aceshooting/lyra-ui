@@ -122,6 +122,7 @@
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "test": "pnpm build && node scripts/run-tests.mjs",
     "test:browser": "web-test-runner --config web-test-runner.config.mjs",
+    "test:coverage": "node scripts/coverage.mjs",
     "check:bundles": "node scripts/measure-bundles.mjs",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-gen build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore"

@@ -61,3 +61,17 @@ it('shares one budget between the pictures and stops when nobody waits', async (
   expect(await drawn(new MetafileBudget(-1)), 'time').to.equal(0);
   expect(await drawn(new MetafileBudget(), () => true), 'stale').to.equal(0);
 });
+
+it('gives the page a turn between slow pictures', async () => {
+  const pictures = Array.from({ length: 2 }, (): StoredPicture => ({ format: 'emf', bytes: EMF, size: 0, drawn: null }));
+  const order: string[] = [];
+  setTimeout(() => { order.push('page'); });
+  await drawStoredPictures(pictures, document, () => {
+    order.push('picture');
+    const until = performance.now() + 40;
+    while (performance.now() < until) { /* A slow picture. */ }
+    return false;
+  });
+  expect(order).to.deep.equal(['picture', 'page', 'picture']);
+  expect(pictures.every((picture) => picture.drawn)).to.equal(true);
+});

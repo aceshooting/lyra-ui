@@ -114,6 +114,23 @@ describe('bridgeLyraLocale', () => {
     });
   });
 
+  it('restores the authored language when the first bridge ends while a second one starts', async () => {
+    const el = await host();
+    el.setAttribute('lang', 'fr');
+    withActiveLocale(() => {
+      setLyraLocale('en');
+      const stopFirst = bridgeLyraLocale({ target: el, direction: false });
+      const read = el.getAttribute.bind(el);
+      el.getAttribute = (name) => { if (name === 'dir') stopFirst(); return read(name); };
+      const stopSecond = bridgeLyraLocale({ target: el });
+      el.getAttribute = read;
+      expect(el.getAttribute('lang')).to.equal('en');
+      stopSecond();
+      expect(el.getAttribute('lang')).to.equal('fr');
+      expect(el.hasAttribute('dir')).to.equal(false);
+    });
+  });
+
   it('mirrors the canonical public BCP-47 spelling chosen by setLyraLocale', async () => {
     const el = await host();
     withActiveLocale(() => {

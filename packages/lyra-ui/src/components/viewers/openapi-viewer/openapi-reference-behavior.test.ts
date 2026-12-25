@@ -1,13 +1,20 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraOpenapiViewer, OpenapiOperationRequest } from '../../lr-openapi-viewer.js';
 import '../../lr-openapi-viewer.js';
-import { exampleCode, readReference, resolveNestedSchema, resolveReference } from './openapi-reference.js';
+import { exampleCode, readReference, resolveNestedSchema, resolveReference, schemaNames } from './openapi-reference.js';
 
 const books = { openapi: '3.1.0', paths: { '/books': { get: { summary: 'Books' } } } };
 const rootOf = (viewer: LyraOpenapiViewer) => viewer.shadowRoot!;
 const toggle = (viewer: LyraOpenapiViewer) => rootOf(viewer).querySelector('button')!;
 
 describe('OpenAPI admission and local references', () => {
+  it('names the local schemas an operation uses, and none of another document', () => {
+    const { doc, operations } = readReference({ openapi: '3.1.0', paths: { '/books': { get: {
+      parameters: [{ schema: { $ref: '#/components/schemas/Page' } }, { $ref: 'other.json#/components/schemas/Far' }, { $ref: `#/${'a'.repeat(5000)}` }],
+    } } } });
+    expect(schemaNames(doc, operations[0]!)).to.deep.equal(['Page']);
+  });
+
   it('retains unresolved references and terminates cyclic chains', () => {
     const doc = { A: { $ref: '#/B' }, B: { $ref: '#/A' } };
     expect(resolveReference(doc, doc.A)).to.equal(doc.A);

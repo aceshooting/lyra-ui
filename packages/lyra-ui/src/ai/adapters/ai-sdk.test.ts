@@ -534,3 +534,19 @@ it('rejects empty message ids and falls back across empty part ids and labels', 
     'document.name': 'msg-1:part:4',
   });
 });
+
+it('skips fields a message proxy lists but does not describe, and counts extra properties of the parts array', () => {
+  const unlisted = <Value extends object>(target: Value, name: string): Value => new Proxy(target, {
+    ownKeys: (value) => [...Reflect.ownKeys(value), name],
+    getOwnPropertyDescriptor: (value, key) => key === name ? undefined : Reflect.getOwnPropertyDescriptor(value, key),
+  });
+  const parts = [unlisted({ type: 'text', text: 'Answer' }, 'ghost')];
+  expect(adaptAiSdkMessage(unlisted({ id: 'proxy', role: 'assistant', parts }, 'ghost'))?.parts?.[0])
+    .to.include({ type: 'text', text: 'Answer' });
+  const hidden = new Proxy([{ type: 'text', text: 'Answer' }], {
+    getOwnPropertyDescriptor: (value, key) => key === '0' ? undefined : Reflect.getOwnPropertyDescriptor(value, key),
+  });
+  expect(adaptAiSdkMessage({ id: 'hidden', role: 'assistant', parts: hidden }), 'a parts array that hides an entry').to.equal(null);
+  const crowded = Object.assign([{ type: 'text', text: 'Answer' }], Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`extra${index}`, index])));
+  expect(adaptAiSdkMessage({ id: 'crowded', role: 'assistant', parts: crowded }, { maxNodes: 10 })).to.equal(null);
+});

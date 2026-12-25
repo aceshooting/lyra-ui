@@ -455,4 +455,39 @@ describe('createMapCustomLayerController', () => {
     }
     expect(third.listeners.get('click')?.size).to.equal(0);
   });
+
+  it('ignores a click without a position, and keeps nothing of the map once removed', async () => {
+    const element = document.body.appendChild(document.createElement('div'));
+    const map = createFakeMap();
+    const harness = createHostHarness(element, map);
+    const creates: object[] = [];
+    let picks = 0;
+    let reducedMotion: (() => boolean) | undefined;
+    setOptionalNamespaceImporter(loadMapSceneLayerRuntime, resolveMapSceneLayerRuntime, async (): Promise<MapSceneLayerRuntime> => ({
+      createSceneLayer: (target, _layer, host) => {
+        creates.push(target);
+        reducedMotion = host.reducedMotion;
+        host.onState?.('ready');
+        return createLayerHandle({ pick: async () => { picks += 1; return null; } });
+      },
+    }));
+    const handle = createMapCustomLayerController(element, sampleLayer());
+    try {
+      await waitUntil(() => handle.status.state === 'ready');
+      await aTimeout(0);
+      for (const event of [null, 'click', {}, { point: null }, { point: { x: 1 } }]) map.fire('click', event);
+      expect(picks).to.equal(0);
+      const { callbacks } = harness;
+      handle.remove();
+      expect(reducedMotion!()).to.equal(false);
+      callbacks.styleReady(createFakeMap());
+      await aTimeout(0);
+      expect(creates).to.have.length(1);
+      expect(handle.status.state).to.equal('removed');
+    } finally {
+      handle.remove();
+      harness.unregister();
+      element.remove();
+    }
+  });
 });

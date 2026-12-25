@@ -97,3 +97,29 @@ describe('lr-page-rail keyboard and snapshot edges', () => {
     expect(el.page).to.equal(5);
   });
 });
+
+it('follows only its own viewer, and its snapshot rather than page events', async () => {
+  const viewer = Object.assign(document.createElement('div'), {
+    pageCount: 6, page: 1, renderPageThumbnail: () => Promise.resolve(true),
+  }) as HTMLElement & PageThumbnailSource & { pageViewerSnapshot?: LyraPageViewerSnapshot };
+  const inner = viewer.appendChild(document.createElement('div'));
+  const el = await fixture<LyraPageRail>(html`<lr-page-rail .viewer=${viewer}></lr-page-rail>`);
+  const change = (page: number): boolean => viewer.dispatchEvent(new CustomEvent('lr-page-change', { detail: { page } }));
+  change(3);
+  expect(el.page).to.equal(3);
+  const nested: LyraPageViewerSnapshot = { identity: 9, status: 'ready', page: 5, pageCount: 6 };
+  inner.dispatchEvent(new CustomEvent('lr-page-viewer-state-change', { bubbles: true, detail: { snapshot: nested } }));
+  expect(el.page, 'a viewer inside the viewer').to.equal(3);
+  viewer.pageViewerSnapshot = { identity: 1, status: 'ready', page: 2, pageCount: 6 };
+  change(4);
+  expect(el.page).to.equal(3);
+  viewer.dispatchEvent(new CustomEvent('lr-page-viewer-state-change', { detail: {} }));
+  expect(el.page).to.equal(2);
+});
+
+it('ignores a highlight whose anchor is missing and still marks the others', async () => {
+  const highlights = [{ id: 'lost', anchor: null }, { id: 'kept', anchor: { kind: 'page', page: 1 } }] as unknown as LyraPageRail['highlights'];
+  const el = await fixture<LyraPageRail>(html`<lr-page-rail page-count="2" .highlights=${highlights}></lr-page-rail>`);
+  await waitUntil(() => rows(el).length === 2);
+  expect(rows(el).map((row) => row.getAttribute('aria-label'))).to.deep.equal(['Page 1, 1 highlighted passage', 'Page 2']);
+});

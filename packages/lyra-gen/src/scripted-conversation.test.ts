@@ -361,3 +361,12 @@ test('reentrant disposal in a subscriber does not resurrect a queued control bui
   conn.disconnect();
   emptyConv.dispose();
 });
+
+test('a tree or option that is no script is refused before anything runs', () => {
+  for (const input of [null, { steps: {} }, { start: 'a', steps: [] }, { start: 'a', steps: { a: 7 } }, { start: 'a', steps: { a: { id: 'a', choices: 'x' } } }, { start: 'a', steps: { a: { id: 'a', choices: [{ id: 'x' }] } } }]) {
+    assert.ok(validateScriptedTree(input).diagnostics.some(({ code }) => code === 'scripted.tree'), JSON.stringify(input));
+  }
+  assert.throws(() => createScriptedConversation({ surfaceId: 's', catalog, tree: { steps: {} } as never, buildStep: body as never }), /scripted\.tree at \//u);
+  assert.throws(() => createScriptedConversation({ surfaceId: 's', catalog, tree } as never), /buildStep/u);
+  assert.throws(() => createScriptedConversation({ surfaceId: 's', catalog, tree, buildStep: body as never, revisionStart: -1 } as never), /revisionStart/u);
+});

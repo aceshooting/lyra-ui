@@ -24,7 +24,7 @@ export class LyraGenFunctionRegistry {
   }
   /** The registered functions' contracts in name order, without their implementations. */
   describe(): readonly LyraGenFunctionDescription[] {
-    return [...this.#functions].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    return [...this.#functions].sort(([a], [b]) => a < b ? -1 : 1)
       .map(([name, { arguments: args, result, description }]) => ({ name, arguments: args, result, ...(description === undefined ? {} : { description }) }));
   }
   call(input: LyraGenFunctionCall, limits?: Partial<LyraGenLimits>): LyraGenResult<JsonValue> {

@@ -9,7 +9,6 @@ import type { GraphViewport } from './graph-viewport.js';
 const CANVAS_OWN_KEYS: ReadonlySet<PropertyKey> = new Set([
   'ensureLoaded',
   'pendingLoad',
-  'loaded',
   'render',
 ]);
 const CANVAS_FALLBACK_METHODS: ReadonlySet<PropertyKey> = new Set([
@@ -70,10 +69,6 @@ export class GraphCanvasSurface {
     );
     this.#applyOverrides = applyPendingOverrides;
     return proxy;
-  }
-
-  get loaded(): boolean {
-    return this.#runtime !== undefined;
   }
 
   pendingLoad(): Promise<void> | undefined {

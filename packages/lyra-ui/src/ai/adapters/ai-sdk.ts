@@ -128,11 +128,10 @@ function toolStatus(value: unknown, approval: unknown): ToolStatus {
   return 'running';
 }
 
-function toolParts(part: Record<string, unknown>, index: number, messageId: string): MessagePart[] {
-  const type = stringValue(part['type']) ?? '';
+function toolParts(type: string, part: Record<string, unknown>, index: number, messageId: string): MessagePart[] {
   const name = type === 'dynamic-tool'
     ? nonEmptyString(part['toolName']) ?? 'tool'
-    : type.startsWith('tool-') ? type.slice('tool-'.length) : '';
+    : type.slice('tool-'.length);
   if (!name) return [];
   const invocationId = nonEmptyString(part['toolCallId']) ?? `${messageId}:tool:${index}`;
   const status = toolStatus(part['state'], part['approval']);
@@ -204,7 +203,7 @@ function adaptPart(value: unknown, index: number, messageId: string): MessagePar
         }]
       : [reasoning];
   }
-  if (type === 'dynamic-tool' || type.startsWith('tool-')) return toolParts(part, index, messageId);
+  if (type === 'dynamic-tool' || type.startsWith('tool-')) return toolParts(type, part, index, messageId);
   if (type === 'source-url' || type === 'source-document') {
     const sourceId = nonEmptyString(part['sourceId']) ?? nonEmptyString(part['id']) ?? id;
     const label = nonEmptyString(part['title'])

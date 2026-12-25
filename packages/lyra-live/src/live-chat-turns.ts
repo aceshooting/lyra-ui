@@ -151,7 +151,7 @@ const TURN_KEYS: readonly LyraLiveStringKey[] = [...Object.values(STEP_KEYS), 'l
 const LIST_FORMATS = new Map<string, Intl.ListFormat>();
 
 function formatToolList(names: readonly string[], locale: string): string {
-  if (names.length <= 1) return names[0] ?? '';
+  if (names.length <= 1) return names.join('');
   const ListFormat = (Intl as unknown as { ListFormat?: typeof Intl.ListFormat }).ListFormat;
   if (!ListFormat) return names.join(', ');
   const tag = locale || 'en';
@@ -160,7 +160,7 @@ function formatToolList(names: readonly string[], locale: string): string {
     try {
       formatter = new ListFormat(tag, { style: 'short', type: 'conjunction' });
     } catch {
-      formatter = LIST_FORMATS.get('en') ?? new ListFormat('en', { style: 'short', type: 'conjunction' });
+      formatter = new ListFormat('en', { style: 'short', type: 'conjunction' });
     }
     if (LIST_FORMATS.size >= 32) LIST_FORMATS.clear();
     LIST_FORMATS.set(tag, formatter);

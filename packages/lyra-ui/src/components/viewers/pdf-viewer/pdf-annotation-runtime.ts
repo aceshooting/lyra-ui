@@ -344,10 +344,8 @@ export class PdfDrawingController {
       case 'note':
         if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeNote(gesture.page, roundPoint(viewportToPdfPoint(transform, first)));
         break;
-      case 'signature':
+      default: // 'signature', the one drawing tool left
         if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeSignature(gesture.page, roundPoint(viewportToPdfPoint(transform, first)));
-        break;
-      default:
         break;
     }
   }

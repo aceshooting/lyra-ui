@@ -248,3 +248,11 @@ it('clears a navigated search and applies then removes a valid max-height overri
   expect(base.style.getPropertyValue('--lr-json-viewer-max-height')).to.equal('');
   expect(getComputedStyle(base).maxHeight).to.equal('none');
 });
+
+it('omits an object whose keys cannot be listed and still shows its siblings', async () => {
+  const sealed = new Proxy({ secret: 1 }, { ownKeys() { throw new TypeError('denied'); } });
+  const el = await withData({ first: 'kept', sealed, last: 'kept too' });
+  expect(el.shadowRoot!.textContent).to.include('first').and.to.include('last');
+  expect(el.shadowRoot!.textContent).not.to.include('secret');
+  expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
+});

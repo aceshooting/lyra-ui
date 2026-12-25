@@ -33,13 +33,11 @@ import {
   conflictsWithRevision,
   convertExportTree,
   definitionsIn,
-  failedLoad,
   hasEntries,
   ISOLATED_DEFINITION,
   LYRA_GEN_EDIT_STRINGS,
   nodePathIn,
   normalizeRecovery,
-  own,
   ownData,
   previewNodeIds,
   readsItem,
@@ -57,6 +55,7 @@ import {
   type SourceChanges,
   type ViewIdentity,
 } from './gen-view-helpers.js';
+import { own } from './json-bytes.js';
 import {
   announceLiveNodes,
   applyPreparedNode,
@@ -333,7 +332,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     // A revision pending again (re-armed by a reconnect or a queued re-admission) waits for its new outcome.
     const reAdmittingTarget = this.hasPendingAdmission(committed) && (target === undefined || target === committed?.revision);
     const awaitingAgain = (pending !== undefined && pending.surfaceId === targetSurface && pending.revision === target) || reAdmittingTarget;
-    if (last && sameSurface && !awaitingAgain && (target === undefined ? committed?.revision === last.revision : last.revision === target)) return Promise.resolve(last);
+    if (last && sameSurface && !awaitingAgain && last.revision === target) return Promise.resolve(last);
     if (last && sameSurface && target !== undefined && target < last.revision) return Promise.resolve({ surfaceId: last.surfaceId, revision: target, outcome: 'superseded' });
     return new Promise(resolve => { this.settleWaiters.push({ surfaceId: targetSurface, revision: target, resolve }); });
   }
@@ -510,10 +509,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.syncViewStyles([]);
     super.disconnectedCallback();
     this.generation++;
-    this.renderTask?.abort();
-    this.renderTask = undefined;
-    this.readinessTask?.abort();
-    this.readinessTask = undefined;
+    this.stopRender();
+    this.stopReadiness();
     this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
     if (!this.pendingSettle && !this.previewing) {
       const pendingDoc = viewIdentity(this.document);
@@ -528,11 +525,22 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.liveSurfaceId = undefined;
     this.editController?.clear();
     // A reconnected view starts pending loads again and retries components that failed to load.
-    for (const [definition, state] of this.loads) if (state.status === 'loading' || failedLoad(state)) this.loads.delete(definition);
+    for (const [definition, state] of this.loads) if (state.status !== 'ready') this.loads.delete(definition);
     this.cancelFrame?.();
     this.cancelFrame = undefined;
     this.finishFrame?.();
     this.finishFrame = undefined;
+  }
+
+  private stopRender(): void {
+    this.renderTask?.abort();
+    this.renderTask = undefined;
+    this.renderCurrent = undefined;
+  }
+
+  private stopReadiness(): void {
+    this.readinessTask?.abort();
+    this.readinessTask = undefined;
   }
 
   /** Coalesce property bursts into one paint without leaving disconnected updates pending. */
@@ -563,11 +571,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     super.willUpdate(changed);
     if (!this.isConnected) {
       for (const key of changed.keys()) this.pendingChanges.add(key);
-      this.renderTask?.abort();
-      this.renderTask = undefined;
-      this.renderCurrent = undefined;
-      this.readinessTask?.abort();
-      this.readinessTask = undefined;
+      this.stopRender();
+      this.stopReadiness();
       this.setReadiness(this.viewSource ? 'interrupted' : 'empty');
       return;
     }
@@ -580,14 +585,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const coalesce = liveOnly && this.renderCurrent?.() === true;
     if (coalesce) this.renderFollowUp = true;
     else {
-      this.renderTask?.abort();
-      this.renderTask = undefined;
-      this.renderCurrent = undefined;
+      this.stopRender();
     }
     // Keep an in-flight readiness check for the already-committed document running while live data streams.
     if (!liveOnly || !this.showsAllButLive()) {
-      this.readinessTask?.abort();
-      this.readinessTask = undefined;
+      this.stopReadiness();
     }
     this.processedDocument = this.viewSource;
     this.processedCatalog = this.catalog;
@@ -636,12 +638,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (fullAdmission) {
       this.generation++;
       this.cancelConfirmations();
-      for (const state of this.loads.values()) if (state.status === 'error' && state.data) { state.status = 'ready'; state.data = false; }
       this.failedNodes.clear();
       // A new document retries components and queries whose earlier load failed, such as after a network blip.
       if (changed.has('document')) {
         this.live.forgetRefusals();
-        for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
+        for (const [definition, state] of this.loads) if (state.status === 'error') this.loads.delete(definition);
         this.queries.retryFailed();
       }
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); this.reportedCut = undefined; }
@@ -694,7 +695,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const used = definitionsIn(result.value.root, node => this.definitionOf(node));
         for (const definition of this.loads.keys()) if (!used.has(definition)) this.loads.delete(definition);
         this.invalid = false;
-        this.validateState();
+        this.validateState(this.localState);
       } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
     } else if (stateAdmission && this.accepted) {
       this.cancelConfirmations();
@@ -706,9 +707,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const base = this.committedBase;
         if (base) this.committedBase = { view: base.view, state: createSurfaceState(base.view, supplied.value, this.resolvedLimits) };
         this.invalid = false;
-        this.validateState();
+        this.validateState(this.localState);
       } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
     }
+  }
+
+  private get stateValues(): JsonValue {
+    return this.localState?.values ?? {};
   }
 
   /** Start, keep or end the data queries the current view and state ask for; never blocks rendering. */
@@ -716,7 +721,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (reset) this.queries.stop();
     // A streaming preview is inert: it starts no query and keeps only the same surface's committed runs.
     if (this.acceptedPreview && !this.invalid) this.queries.keepSurface(this.accepted?.surfaceId);
-    else this.queries.sync(this.invalid || !this.isConnected ? undefined : this.accepted, this.localState?.values ?? {}, this.catalog, this.resolvedLimits, this.queryProvider);
+    else this.queries.sync(this.invalid || !this.isConnected ? undefined : this.accepted, this.stateValues, this.catalog, this.resolvedLimits, this.queryProvider);
   }
 
   protected override render() {
@@ -739,9 +744,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const message = this.ownerDocument.createElement('p');
       message.setAttribute('part', this.invalid ? 'error' : 'empty');
       message.textContent = this.message(this.invalid ? 'genViewInvalid' : 'genViewEmpty');
-      this.renderTask?.abort();
-      this.renderTask = undefined;
-      this.renderCurrent = undefined;
+      this.stopRender();
       this.editController?.clear();
       this.liveNodeTexts.clear();
       this.liveSurfaceId = undefined;
@@ -784,7 +787,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       failedNodes: this.failedNodes,
       conditionHidden: this.conditionHidden,
       previewNodes: this.previewNodes,
-      localState: this.localState,
+      stateValues: this.stateValues,
       live: this.live,
       liveData: this.liveData,
       queries: this.queries,
@@ -819,7 +822,6 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   private ensureEditController(): Promise<PanelEditController> {
-    if (this.editController) return Promise.resolve(this.editController);
     return (this.editLoad ??= import('./gen-view-edit.js').then(({ PanelEditController }) => {
       this.editController ??= new PanelEditController();
       return this.editController;
@@ -1011,15 +1013,13 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   private checkReadiness(): void {
     if (!this.accepted || this.invalid || !this.isConnected) return;
     if (this.readinessErrorGeneration === this.generation || [...this.nodes.values()].some(record => this.loads.get(record.definition)?.status === 'error') || (this.failedNodes.size > 0 && this.recovery !== 'isolate')) {
-      this.readinessTask?.abort();
-      this.readinessTask = undefined;
+      this.stopReadiness();
       this.setReadiness('error');
       this.settle('error');
       return;
     }
     if ([...this.nodes.values()].some(record => !record.ready && !this.failedNodes.has(record.node.id))) {
-      this.readinessTask?.abort();
-      this.readinessTask = undefined;
+      this.stopReadiness();
       this.setReadiness('loading');
       return;
     }
@@ -1074,12 +1074,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return this.localize(key);
   }
 
-  private validateState(): void {
-    if (!this.localState || !this.accepted) return;
-    const admitted = snapshotJson(this.localState.values, this.resolvedLimits);
+  private validateState(state: LyraGenSurfaceState): void {
+    const admitted = snapshotJson(state.values, this.resolvedLimits);
     if (!admitted.ok) { this.rejectView(admitted.diagnostics); return; }
-    for (const [pointer, owner] of Object.entries(this.localState.owners)) {
-      const value = readPointer(this.localState.values, pointer);
+    for (const [pointer, owner] of Object.entries(state.owners)) {
+      const value = readPointer(state.values, pointer);
       const schema = own(own(this.catalog.components, owner.type)?.properties, owner.property);
       if (value.ok && (!schema || !validateSchema(value.value, schema, this.resolvedLimits).ok)) {
         this.rejectView([{ code: 'state.schema', path: pointer, message: 'A bound value violates its component schema.', severity: 'error' }]);
@@ -1331,11 +1330,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const paths = new Set<string>();
       for (const [pointer, owner] of Object.entries(fresh.owners)) {
         if (!include(pointer, owner.nodeId)) continue;
-        const value = readPointer(fresh.values, pointer);
-        const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property), this.resolvedLimits);
+        const authored = readPointer(fresh.values, pointer);
+        const value = authored.ok ? authored : snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property), this.resolvedLimits);
         // Without a default there is nothing to restore, so the edited value stays and stays dirty.
-        if (!value.ok && !fallback.ok) continue;
-        const changed = setSurfaceStateWithLimits(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null, next.revision, this.resolvedLimits);
+        if (!value.ok) continue;
+        const changed = setSurfaceStateWithLimits(next, pointer, value.value, next.revision, this.resolvedLimits);
         if (!changed.ok) continue;
         next = changed.value;
         paths.add(pointer);

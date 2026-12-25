@@ -750,3 +750,20 @@ it('infers direction through shadow hosts and detached trees', () => {
   const opacity = (element: Element) => getAnimation(element, 'test.direction', { fallback }).keyframes?.[0]?.['opacity'];
   expect([opacity(inner), opacity(detached), opacity(child)]).to.deep.equal([1, 0, 0]);
 });
+
+it('omits an option that stops being enumerable while it is copied', () => {
+  const element = document.createElement('div');
+  let reads = 0;
+  const options = new Proxy({ duration: 40, delay: 20 }, {
+    getOwnPropertyDescriptor: (target, key) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      if (key !== 'delay' || !descriptor) return descriptor;
+      reads += 1;
+      return { ...descriptor, enumerable: reads < 3 };
+    },
+  });
+  const cleanup = setAnimation(element, 'test.fading', { keyframes: [{ opacity: 0 }], options });
+  expect(getAnimation(element, 'test.fading').options).to.deep.include({ duration: 40 });
+  expect(getAnimation(element, 'test.fading').options).not.to.have.property('delay');
+  cleanup();
+});

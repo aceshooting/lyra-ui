@@ -40,8 +40,8 @@ test('selectively skipped UI coverage retains its last complete report in Codeco
   assert.match(config, /^ {2}show_carryforward_flags: true$/mu, 'PR reports disclose reused coverage');
 });
 
-test('each of the eight coverage flags owns one complete package report and a scoped README badge', () => {
-  const packages = ['lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn'];
+test('each of the ten coverage flags owns one complete package report and a scoped README badge', () => {
+  const packages = ['lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-gen', 'lyra-live', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn'];
   const config = read('codecov.yml');
   const flags = config.slice(config.indexOf('\nflags:\n'), config.indexOf('\n# Separate product'));
   const entries = [...flags.matchAll(/^ {2}([\w-]+):\n {4}paths:\n((?: {6}- [^\n]+\n)+)/gmu)];
@@ -68,7 +68,7 @@ test('each of the eight coverage flags owns one complete package report and a sc
   const producer = job(workflow, 'companion_coverage');
   const matrix = producer.match(/^ {8}package: \[([^\]]+)\]$/mu)?.[1].split(',').map((name) => name.trim());
   assert.deepEqual(matrix, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']);
-  assert.deepEqual(['lyra-ui', ...matrix, 'lyra-docs'].sort(), [...packages].sort(), 'one coverage producer per flag');
+  assert.deepEqual(['lyra-ui', ...matrix, 'lyra-docs', 'lyra-gen', 'lyra-live'].sort(), [...packages].sort(), 'one coverage producer per flag');
   assert.match(workflow, /# release-qualification: matrix\n {2}companion_coverage:/u);
   assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
   assert.match(producer, /fail-fast: false/u);
@@ -102,7 +102,7 @@ test('each of the eight coverage flags owns one complete package report and a sc
   }
 
   const local = read('scripts/ci.sh');
-  assert.match(local, /for coverage_package in lyra-3d lyra-map lyra-docs lyra-flags lyra-ide lyra-translations lyra-cdn; do/u);
+  assert.match(local, /for coverage_package in lyra-3d lyra-map lyra-docs lyra-gen lyra-live lyra-flags lyra-ide lyra-translations lyra-cdn; do/u);
   assert.match(local, /pnpm --filter "@aceshooting\/\$coverage_package" test:coverage/u);
   assert.match(local, /LYRA_MAP_COVERAGE_BROWSER=1 LYRA_3D_COVERAGE_BROWSER=1 pnpm/u);
   assert.match(local, /node scripts\/prepare-codecov-lcov\.mjs "\$coverage_package"/u);
@@ -114,9 +114,9 @@ test('each of the eight coverage flags owns one complete package report and a sc
 test('Codecov uploads only the canonical report matching its one explicit flag', () => {
   const workflow = read('.github/workflows/ci.yml');
   const allUploads = workflow.split(/\n(?= {6}- )/u).filter((step) => /uses: codecov\/codecov-action@/u.test(step));
-  assert.equal(allUploads.length, 4, 'three coverage uploads and one separate JUnit upload');
+  assert.equal(allUploads.length, 6, 'five coverage uploads and one separate JUnit upload');
   const uploads = allUploads.filter((step) => !/report_type: test_results/u.test(step));
-  assert.equal(uploads.length, 3, 'UI, six-leg companion matrix and Chromium DOCX');
+  assert.equal(uploads.length, 5, 'UI, six-leg companion matrix and the three Chromium platform reports');
   const actual = uploads.map((step) => {
     assert.match(step, /disable_search: true/u, 'do not discover other packages or duplicate reports');
     assert.match(step, /disable_file_fixes: true/u, 'keep the locally measured line counters');
@@ -129,14 +129,20 @@ test('Codecov uploads only the canonical report matching its one explicit flag',
   assert.deepEqual(actual, [
     { file: 'packages/lyra-ui/coverage/codecov.lcov', flag: 'lyra-ui' },
     { file: 'packages/${{ matrix.package }}/coverage/codecov.lcov', flag: '${{ matrix.package }}' },
+    { file: 'packages/lyra-gen/coverage/codecov.lcov', flag: 'lyra-gen' },
+    { file: 'packages/lyra-live/coverage/codecov.lcov', flag: 'lyra-live' },
     { file: 'packages/lyra-docs/coverage/codecov.lcov', flag: 'lyra-docs' },
   ]);
   assert.match(uploads[0], /steps\.prepare_ui_coverage\.outcome == 'success'/u, 'a failed path preparation cannot upload a stale UI report');
   const platform = job(workflow, 'platform-contracts');
   const qualification = platform.slice(platform.indexOf('- name: Qualify the experimental DOCX editor'), platform.indexOf('- name: Upload DOCX coverage'));
   assert.match(qualification, /if \[ "\$DOCX_BROWSERS" = 'chromium' \]; then\n {12}pnpm --filter @aceshooting\/lyra-docs test:coverage\n {12}node scripts\/prepare-codecov-lcov\.mjs lyra-docs\n {10}else/u);
-  const docxUpload = uploads.at(-1);
-  assert.match(docxUpload, /^ {8}if: matrix\.install_browser == 'chromium' && matrix\.shard_index == 1$/mu);
+  for (const [name, step, title] of [['lyra-gen', 'Qualify generated views and the saved-dashboard host', 'generated-view'], ['lyra-live', 'Qualify the live chat companion', 'live chat']]) {
+    const suite = platform.slice(platform.indexOf(`- name: ${step}`)).split(/\n(?= {6}- )/u)[0];
+    assert.match(suite, new RegExp(`if \\[ "\\$WTR_BROWSER" = 'chromium' \\]; then\\n {12}pnpm --filter @aceshooting/${name} test:coverage\\n {12}node scripts/prepare-codecov-lcov\\.mjs ${name}\\n {10}else`, 'u'));
+    assert.match(platform, new RegExp(`name: Archive ${title} coverage\\n {8}if: always\\(\\) && matrix\\.install_browser == 'chromium' && matrix\\.shard_index == 1`, 'u'));
+  }
+  for (const upload of uploads.slice(2)) assert.match(upload, /^ {8}if: matrix\.install_browser == 'chromium' && matrix\.shard_index == 1$/mu);
   assert.match(platform, /name: Archive DOCX coverage\n {8}if: always\(\) && matrix\.install_browser == 'chromium' && matrix\.shard_index == 1/u);
   const merged = job(workflow, 'build_and_coverage_coverage');
   assert.ok(merged.indexOf('name: Prepare the lyra-ui Codecov report') > merged.indexOf('name: Check merged coverage floors'));

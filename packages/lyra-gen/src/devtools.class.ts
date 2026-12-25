@@ -34,6 +34,9 @@ const plainKey = (event: KeyboardEvent): boolean => !event.defaultPrevented && !
 
 interface Highlight { readonly top: number; readonly left: number; readonly width: number; readonly height: number }
 
+/** The state paths an unverified list names; anything else in it is left out. */
+const pointerList = (value: unknown): readonly string[] => (Array.isArray(value) ? value.filter((pointer): pointer is string => typeof pointer === 'string') : []);
+
 /**
  * A read-only developer inspector for one `lr-gen-view`: its view tree, current and last ready
  * revision, binding state with dirty pointers, live data, a bounded event log and the catalog
@@ -79,7 +82,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     reflect: true,
     converter: {
       fromAttribute: (value: string | null): LyraGenDevtoolsTab => value !== null && TABS.includes(value as LyraGenDevtoolsTab) ? value as LyraGenDevtoolsTab : 'tree',
-      toAttribute: (value: LyraGenDevtoolsTab): string => TABS.includes(value) ? value : 'tree',
+      toAttribute: (value: LyraGenDevtoolsTab): string => value,
     },
   })
   get tab(): LyraGenDevtoolsTab { return this._tab; }
@@ -275,12 +278,10 @@ export class LyraGenDevtoolsElement extends LyraElement {
     if (!target || target.controlled) return [];
     const surfaceId = this.snapshotDocument()?.surfaceId;
     if (target.surfaceState && (surfaceId === undefined || target.surfaceState.surfaceId === surfaceId)) {
-      const dirty: unknown = target.surfaceState.dirty;
-      return Array.isArray(dirty) ? dirty.filter((pointer): pointer is string => typeof pointer === 'string') : [];
+      return pointerList(target.surfaceState.dirty);
     }
     if (!this.lastState || this.lastState.bindingState !== target.bindingState || this.lastState.change.surfaceId !== surfaceId) return [];
-    const dirty: unknown = this.lastState.change.dirty;
-    return Array.isArray(dirty) ? dirty.filter((pointer): pointer is string => typeof pointer === 'string') : [];
+    return pointerList(this.lastState.change.dirty);
   }
 
   private clearInspected(): void {
@@ -378,7 +379,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
   private onTabKeydown(event: KeyboardEvent): void {
     if (!plainKey(event)) return;
     const rtl = this.effectiveDirection === 'rtl';
-    const index = TABS.indexOf(this.activeTab);
+    const index = TABS.indexOf(this.tab);
     let next: number;
     if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = TABS.length - 1;
@@ -388,7 +389,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     const tab = TABS[next]!;
     this.tab = tab;
     void this.updateComplete.then(() => {
-      if (!this.isConnected || this.activeTab !== tab) return;
+      if (!this.isConnected || this.tab !== tab) return;
       this.renderRoot.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
     });
   }
@@ -419,13 +420,8 @@ export class LyraGenDevtoolsElement extends LyraElement {
     `;
   }
 
-  /** The shown tab: an unknown `tab` value falls back to the tree so one tab and panel stay reachable. */
-  private get activeTab(): LyraGenDevtoolsTab {
-    return TABS.includes(this.tab) ? this.tab : 'tree';
-  }
-
   private renderTabs(): TemplateResult {
-    const active = this.activeTab;
+    const active = this.tab;
     return html`
       <div part="tabs" role="tablist" aria-label=${this.text('genDevtoolsLabel')} @keydown=${this.onTabKeydown}>
         ${TABS.map(tab => html`<button part=${tab === active ? 'tab tab-selected' : 'tab'} type="button" role="tab" id=${`tab-${tab}`} aria-controls="panel" aria-selected=${tab === active ? 'true' : 'false'} tabindex=${tab === active ? '0' : '-1'} @click=${() => { this.tab = tab; }}>${this.text(TAB_LABELS[tab])}</button>`)}
@@ -435,7 +431,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
   }
 
   private renderPanel(): TemplateResult {
-    switch (this.activeTab) {
+    switch (this.tab) {
       case 'tree': return this.renderTree();
       case 'revision': return this.renderRevision();
       case 'state': return this.renderState();

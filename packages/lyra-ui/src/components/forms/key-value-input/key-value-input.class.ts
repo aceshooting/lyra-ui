@@ -2,7 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -309,8 +309,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   @query('[part="base"]') private baseEl?: HTMLElement;
   @query('[part="add-button"]') private addButtonEl?: HTMLButtonElement;
 
-  private readonly labelId = nextId('kv-label');
-  private readonly supportingId = nextId('kv');
+  private readonly labelId = 'kv-label';
+  private readonly supportingId = 'kv';
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(this, () => this.baseEl ?? null);

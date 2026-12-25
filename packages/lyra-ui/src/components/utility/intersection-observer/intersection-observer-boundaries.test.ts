@@ -334,3 +334,21 @@ it('drops a garbage-collected target and still clears the class of a live one wh
     globalThis.WeakRef = Original;
   }
 });
+
+it('observes with safe defaults when root and threshold are unusable values', async () => {
+  const original = window.IntersectionObserver;
+  BoundaryObserver.instances = [];
+  window.IntersectionObserver = BoundaryObserver;
+  try {
+    const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer><div>Target</div></lr-intersection-observer>`);
+    for (const [threshold, expected] of [[2, 0], [Number.NaN, 0], [0.5, 0.5]] as const) {
+      Object.assign(wrapper, { root: threshold === 2 ? 'main' : {}, threshold });
+      await wrapper.updateComplete;
+      await aTimeout(0);
+      expect(latestObserver().root === null).to.equal(true);
+      expect(latestObserver().thresholds).to.deep.equal([expected]);
+    }
+  } finally {
+    window.IntersectionObserver = original;
+  }
+});

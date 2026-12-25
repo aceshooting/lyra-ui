@@ -515,8 +515,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   };
   private get effectiveMaxNodes(): number { return Math.max(1, Math.min(5_000, finiteCount(this.maxNodes, MAX_RENDERED_TASKS))); }
   private taskModel(): TaskProjection {
-    if (this.taskProjection?.source !== this.items) this.taskProjection = projectTaskItems(this.items);
-    return this.taskProjection!;
+    if (!this.taskProjection || this.taskProjection.source !== this.items) this.taskProjection = projectTaskItems(this.items);
+    return this.taskProjection;
   }
   private visibleTaskItems(): TaskItem[] {
     const model = this.taskModel();

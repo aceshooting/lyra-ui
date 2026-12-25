@@ -10,7 +10,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
@@ -524,7 +524,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     }
   }
 
-  private readonly labelId = nextId('emoji-picker-label');
+  private readonly labelId = 'emoji-picker-label';
 
   /** Injectable loader seam -- overridden directly by tests with a synchronous fake instead of
    *  needing the real `emoji-picker-element-data` package to load in the test browser (mirrors
@@ -652,7 +652,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (!isLiveDisabled(this)) this.searchEl?.click();
   }
 
-  private readonly gridId = nextId('emoji-picker-grid');
+  private readonly gridId = 'emoji-picker-grid';
   /** Host `aria-describedby` describes the value-owning listbox. */
   private readonly hostDescription = new HostDescriptionController(
     this,

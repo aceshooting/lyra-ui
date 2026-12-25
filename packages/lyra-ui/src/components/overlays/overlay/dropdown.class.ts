@@ -446,8 +446,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     if (this.consumerMenu) {
       return html`<slot @slotchange=${this.onContentSlotChange}></slot>`;
     }
-    return staticHtml`
-      <${menuTag}
+    return staticHtml`<${menuTag}
         part="menu"
         .strings=${this.strings}
         .dropdownOwner=${this}
@@ -457,10 +456,8 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
         .dropdownSize=${this.size}
         .dropdownLabel=${this.effectivePopupLabel}
         .dropdownOpen=${this.open}
-      >
-        <slot @slotchange=${this.onContentSlotChange}></slot>
-      </${menuTag}>
-    `;
+        ><slot @slotchange=${this.onContentSlotChange}></slot
+      ></${menuTag}>`;
   }
 }
 

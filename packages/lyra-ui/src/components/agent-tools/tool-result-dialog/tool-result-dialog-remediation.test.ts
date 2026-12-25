@@ -40,3 +40,17 @@ it('keeps the header actions named native buttons that follow the shared icon-bu
     expect(style.borderTopWidth).to.equal('2px');
   }
 });
+
+it('reports one close after show() was called twice', async () => {
+  const el = await fixture<LyraToolResultDialog>(html`<lr-tool-result-dialog tool-name="Task"></lr-tool-result-dialog>`);
+  let closes = 0;
+  el.addEventListener('lr-close', () => { closes += 1; });
+  el.show();
+  await el.updateComplete;
+  el.show();
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  el.close();
+  await el.updateComplete;
+  expect([el.open, closes]).to.deep.equal([false, 1]);
+});

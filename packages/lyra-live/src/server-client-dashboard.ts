@@ -158,7 +158,7 @@ export async function dashboardResultRoute(settings: HandlerSettings, request: R
   const id = key(turnId, callId);
   const pending = settings.verdicts.get(id);
   if (!pending) return failure(404, 'request');
-  if (settings.options.identify && !sameOwner(pending.owner ?? null, owner ?? null)) return failure(404, 'request');
+  if (settings.options.identify && !sameOwner(pending.owner, owner)) return failure(404, 'request');
   const verdict = parseVerdict(settings, body);
   if (!verdict) return failure(400, 'request');
   settings.verdicts.delete(id);
@@ -204,7 +204,7 @@ export async function approvalDecisionRoute(settings: HandlerSettings, request: 
   const id = key(turnId, callId);
   const pending = settings.approvals.get(id);
   if (!pending) return failure(404, 'request');
-  if (settings.options.identify && !sameOwner(pending.owner ?? null, owner ?? null)) return failure(404, 'request');
+  if (settings.options.identify && !sameOwner(pending.owner, owner)) return failure(404, 'request');
   settings.approvals.delete(id);
   pending.resolve(approved);
   return noContent();

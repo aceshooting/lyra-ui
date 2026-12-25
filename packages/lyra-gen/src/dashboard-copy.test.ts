@@ -74,3 +74,29 @@ test('failures return diagnostics instead of a view', () => {
   const narrowTarget = build(narrow, 'narrow-target');
   assert.equal(copyDashboardPanel(source, 'p', narrowTarget, { catalog: narrow, parentId: 'root', newIdPrefix: 'c' }).ok, false);
 });
+
+test('a panel keeps the live data, conditions, queries and repeats its copy can still resolve and drops the rest', () => {
+  const queries = { rows: { params: { type: 'object', properties: { year: { type: 'string' } } } } } as const;
+  const host = createCatalog({ id: 'host', version: '1', queries, components: {
+    stack: { tag: 'div', properties: { label: { type: 'string' } }, children: true }, text: { tag: 'p', properties: { value: { type: 'string' }, extra: { type: 'string' } }, text: true },
+    field: { tag: 'input', properties: { value: { type: 'string' } }, bindings: { value: { event: 'input', property: 'value' } } },
+  } });
+  const state = (pointer: string, op = 'truthy') => ({ source: 'state', pointer, op }) as const;
+  const board = build(host, 'board', { id: 'outside', type: 'field', bindings: { value: '/other' } }, { id: 'p', type: 'stack', children: [
+    { id: 'year', type: 'field', bindings: { value: '/year' } },
+    { id: 'kept', type: 'text', reads: { value: '/year' }, visible: state('/year'), computes: { extra: { fn: 'concat', arg: [{ source: 'state', pointer: '/year' }, { value: '!' }] } } },
+    { id: 'lost', type: 'text', reads: { value: '/other' }, visible: state('/other') },
+    { id: 'list', type: 'stack', dataQuery: { name: 'rows', paramReads: { year: '/year' } }, repeat: { items: '/rows', key: '/id' }, children: [{ id: 'row', type: 'text', itemReads: { value: '/name' }, visible: { source: 'item', pointer: '/on', op: 'truthy' } }] },
+    { id: 'now', type: 'text', liveReads: { value: '/now' }, visible: { source: 'live', pointer: '/on', op: 'truthy' } },
+  ] } as LyraGenNode);
+  const copied = (catalog: LyraGenCatalog) => {
+    const result = copyDashboardPanel(board, 'p', build(catalog, 'target', { id: 'keep', type: 'text', text: 'x' }), { catalog, parentId: 'root', newIdPrefix: 'c' });
+    assert.ok(result.ok, JSON.stringify(result.diagnostics));
+    return (id: string) => findNode(result.value, `c-${id}`)!;
+  };
+  const same = copied(host);
+  assert.deepEqual([same('kept').reads, same('kept').visible, same('kept').computes !== undefined], [{ value: '/year' }, state('/year'), true]);
+  assert.deepEqual([same('lost').reads, same('lost').visible], [undefined, undefined]);
+  assert.deepEqual([same('list').dataQuery, same('list').repeat, same('row').itemReads], [{ name: 'rows', paramReads: { year: '/year' } }, { items: '/rows', key: '/id' }, { value: '/name' }]);
+  assert.deepEqual(same('now').liveReads, { value: '/now' });
+});

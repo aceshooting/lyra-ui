@@ -88,3 +88,12 @@ describe('caretClientRect', () => {
     }
   });
 });
+
+it('takes the end of the text for a control that has no selection', async () => {
+  const input = await fixture<HTMLInputElement>(html`<input type="email" value="a@example.test" style="inline-size: 300px; line-height: normal">`);
+  const end = caretClientRect(input)!;
+  expect(input.selectionStart).to.equal(null);
+  expect(end.left).to.equal(caretClientRect(input, input.value.length)!.left);
+  expect(end.left).to.be.greaterThan(caretClientRect(input, 0)!.left);
+  expect(end.height).to.be.greaterThan(0);
+});

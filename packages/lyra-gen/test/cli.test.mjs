@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configuredLineup, evaluateLineup, evaluateModel, evaluateSemantics } from '../dist/evaluation.js';
 import { createReplayRecord, parseGeneratedSource, parseReplayRecord, replayRecord } from '../dist/replay.js';
@@ -75,6 +75,30 @@ test('CLI rejects unknown, missing, repeated and unsupported preset options', ()
     ['prompt', '--preset'], ['schema', '--preset', 'data', '--preset', 'forms'],
     ['benchmark', '--preset', 'data'],
   ]) assert.notEqual(run(...args).status, 0, args.join(' '));
+});
+
+test('CLI refuses arguments that cannot be used and prints its usage without a command', async () => {
+  for (const args of [
+    ['validate'], ['prompt', 'extra'], ['prompt', '--format', 'xml'], ['prompt', '--catalog', 'blocks', '--preset', 'data'], ['validate', fixture, '--revision', '-1'], ['validate', dirname(fixture)],
+    ['record', fixture, '--model', 'm'], ['benchmark', '--iterations', '0'], ['benchmark', '--fixtures', dirname(cli)], ['nothing'],
+  ]) {
+    const { status, stdout, stderr } = run(...args);
+    assert.notEqual(status, 0, args.join(' '));
+    assert.doesNotMatch(stdout + stderr, /\n {4}at /u, 'no stack trace');
+  }
+  for (const args of [[], ['help'], ['--help']]) assert.match(run(...args).stdout, /lyra-gen validate <file\|->/u);
+  const directory = await mkdtemp(join(tmpdir(), 'lyra-gen-cli-'));
+  try {
+    await writeFile(join(directory, 'one.json'), JSON.stringify({ id: 'x' }));
+    assert.notEqual(run('benchmark', '--fixtures', directory, '--iterations', '1').status, 0, 'a fixture without a view');
+    const scenario = JSON.parse(await readFile(fixture, 'utf8'));
+    await writeFile(join(directory, 'one.json'), JSON.stringify({ ...scenario, markup: '<broken' }));
+    const report = run('benchmark', '--fixtures', directory, '--iterations', '1', '--format', 'markup');
+    assert.equal(report.status, 1);
+    assert.equal(JSON.parse(report.stdout).results[0].semanticPass, false);
+    await writeFile(join(directory, 'one.json'), JSON.stringify({ ...scenario, view: { ...scenario.view, root: { id: 'a', type: 'gone' } } }));
+    assert.notEqual(run('benchmark', '--fixtures', directory, '--iterations', '1', '--format', 'lines').status, 0, 'a view Lyra Lines cannot carry');
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 test('offline fixtures validate and benchmark reports measured timings', () => {
@@ -279,4 +303,31 @@ test('CLI supports --format lines and --catalog across prompt, schema, validate,
     ['prompt', '--catalog', 'dashboard', '--preset', 'chat'],
     ['benchmark', '--catalog', 'dashboard'],
   ]) assert.notEqual(run(...args).status, 0, args.join(' '));
+});
+
+test('CLI bounds its files, names the surface of anonymous JSON and keeps existing targets', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'lyra-gen-cli-'));
+  try {
+    const file = join(directory, 'large.json');
+    await writeFile(file, ' '.repeat(1_048_577));
+    const large = run('validate', file);
+    assert.deepEqual([large.status, JSON.parse(large.stdout || large.stderr).diagnostics[0].code], [1, 'cli.input']);
+    assert.equal(run('validate', join(directory, 'large.json'), '--format', 'markup').status, 1);
+    const anonymous = runInput('{"root":{"id":"a","type":"text"}}', 'validate', '-');
+    assert.equal(anonymous.status, 1);
+    assert.equal(JSON.parse(anonymous.stdout).ok, false);
+    for (const target of [join(file, 'app'), join(directory, 'x'.repeat(300))]) {
+      const refused = run('init', target);
+      assert.equal(refused.status, 1, refused.stdout);
+      assert.equal(JSON.parse(refused.stdout || refused.stderr).ok, false);
+    }
+    const inPlace = spawnSync(process.execPath, [cli, 'init'], { encoding: 'utf8', cwd: directory });
+    assert.equal(inPlace.status, 0, inPlace.stderr);
+    assert.match(await readFile(join(directory, 'lyra-gen-app', 'index.html'), 'utf8'), /<!doctype html>/i);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+  const all = run('benchmark', '--iterations', '1', '--format', 'all');
+  assert.deepEqual([...new Set(JSON.parse(all.stdout).results.map(item => item.format))], ['json', 'markup', 'lines']);
+  assert.equal(run('prompt', '--catalog', 'dashboard').status, 0);
+  const recorded = JSON.parse(run('record', fixture, '--source', 'evaluation', '--model', 'example', '--provider', 'host').stdout);
+  assert.deepEqual([recorded.source, recorded.model], [{ kind: 'provider', id: 'evaluation' }, { id: 'example', provider: 'host' }]);
 });

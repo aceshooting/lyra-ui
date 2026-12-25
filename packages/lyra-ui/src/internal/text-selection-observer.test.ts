@@ -370,3 +370,22 @@ describe('hasExpandedTextSelection', () => {
     }
   });
 });
+
+it('keeps other observers working when one cannot list its shadow roots', async () => {
+  const { host, root, content } = await shadowFixture();
+  const texts: string[] = [];
+  const broken = observeTextSelection(host, content, () => texts.push('broken'), () => { throw new Error('hostile'); });
+  const working = observeTextSelection(host, content, (_range, text) => texts.push(text), () => [root]);
+  const restore = stubProperty(window, 'getSelection', () => legacySelection(contentRange(content), {
+    getComposedRanges: () => [new StaticRange({ startContainer: content.firstChild!, startOffset: 0, endContainer: content.firstChild!, endOffset: 6 })],
+  }));
+  try {
+    document.dispatchEvent(new Event('selectionchange'));
+    await frames();
+    expect(texts).to.deep.equal(['shadow']);
+  } finally {
+    restore();
+    broken();
+    working();
+  }
+});

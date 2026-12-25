@@ -530,7 +530,8 @@ pnpm --filter @aceshooting/lyra-live lint
 pnpm --filter @aceshooting/lyra-live check:bundles
 
 step "generated views and saved dashboards across browser engines"
-for gen_browser in chromium firefox webkit; do
+# The complete lyra-gen and lyra-live coverage commands below run these suites in Chromium.
+for gen_browser in firefox webkit; do
   WTR_BROWSER="$gen_browser" WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-gen test:browser
   WTR_BROWSER="$gen_browser" pnpm --filter @aceshooting/lyra-gen test:saved-dashboard
   WTR_BROWSER="$gen_browser" WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-live test:browser
@@ -572,13 +573,13 @@ pnpm --filter @aceshooting/lyra-ui test:coverage
 step "lyra-ui check:coverage-floors"
 pnpm --filter @aceshooting/lyra-ui check:coverage-floors
 
-# Mirror the hosted companion reports, including Chromium in the Map, 3D, CDN and DOCX commands.
+# Mirror the hosted companion reports, including Chromium in the Map, 3D, CDN, DOCX, generated-view and live chat commands.
 # Codecov uploads remain hosted-only; report preparation is a blocking local path contract too.
 step "lyra-ui Codecov source paths"
 node scripts/prepare-codecov-lcov.mjs lyra-ui
-for coverage_package in lyra-3d lyra-map lyra-docs lyra-flags lyra-ide lyra-translations lyra-cdn; do
+for coverage_package in lyra-3d lyra-map lyra-docs lyra-gen lyra-live lyra-flags lyra-ide lyra-translations lyra-cdn; do
   step "$coverage_package complete coverage"
-  LYRA_MAP_COVERAGE_BROWSER=1 LYRA_3D_COVERAGE_BROWSER=1 pnpm --filter "@aceshooting/$coverage_package" test:coverage
+  WTR_STRICT_CONSOLE=1 LYRA_MAP_COVERAGE_BROWSER=1 LYRA_3D_COVERAGE_BROWSER=1 pnpm --filter "@aceshooting/$coverage_package" test:coverage
   node scripts/prepare-codecov-lcov.mjs "$coverage_package"
 done
 

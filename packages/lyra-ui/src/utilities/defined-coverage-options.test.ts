@@ -1,3 +1,4 @@
+import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import { expect } from '@open-wc/testing';
 import { allDefined } from './defined.js';
 
@@ -48,4 +49,25 @@ describe('allDefined() options form', () => {
     expect(resolved).to.equal(true);
     expect(warnings.length).to.equal(0);
   });
+});
+
+it('stops looking for new elements once its time is over', async () => {
+  let finish!: () => void;
+  const updateComplete = new Promise<void>(resolve => { finish = resolve; });
+  class SlowUpdate extends HTMLElement { updateComplete = updateComplete; }
+  customElements.define('lyra-slow-update', SlowUpdate);
+  const root = document.createElement('div');
+  const slow = document.createElement('lyra-slow-update');
+  root.append(slow);
+  document.body.append(root);
+  try {
+    const asked: string[] = [];
+    const warnings = await captureConsoleWarnings(() => allDefined({ root, match: tag => { asked.push(tag); return true; }, timeout: 5 }));
+    expect(warnings.length).to.equal(1);
+    root.append(document.createElement('lyra-late'));
+    finish();
+    await updateComplete;
+    await new Promise(resolve => { setTimeout(resolve); });
+    expect(asked, 'the late element is left alone').to.deep.equal(['lyra-slow-update']);
+  } finally { root.remove(); }
 });

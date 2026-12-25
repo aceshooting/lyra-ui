@@ -1,4 +1,4 @@
-import { failure } from '../json-bytes.js';
+import { failure, own } from '../json-bytes.js';
 import { jsonEqual } from '../json-admission.js';
 import { snapshotJson, validateSchema } from '../schema.js';
 import { object } from '../isolation.js';
@@ -109,8 +109,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
     for (const [pointer, owner] of Object.entries(createSurfaceState(view, supplied, options.limits).owners)) {
       const value = readPointer(supplied, pointer);
       if (!value.ok) continue;
-      const component = Object.hasOwn(catalog.components, owner.type) ? catalog.components[owner.type] : undefined;
-      const schema = component && Object.hasOwn(component.properties, owner.property) ? component.properties[owner.property] : undefined;
+      const schema = own(own(catalog.components, owner.type)?.properties, owner.property);
       if (!schema) return failure('state.unauthorized', 'Binding state has no catalog property schema.');
       const checked = validateSchema(value.value, schema, options.limits);
       if (!checked.ok) return checked;

@@ -127,3 +127,10 @@ describe('lr-eval-run remediation', () => {
     await waitUntil(() => region().includes(text), 'render limit never announced');
   });
 });
+
+it('shows an example whose input text is not a string as empty', async () => {
+  const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${[{ ...examples[0]!, input: { text: 42 } }] as unknown as EvalExampleResult[]}></lr-eval-run>`);
+  toggle(el, true);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part~="output"]') !== null, 'the example never opened');
+  expect(el.shadowRoot!.textContent).not.to.include('42');
+});

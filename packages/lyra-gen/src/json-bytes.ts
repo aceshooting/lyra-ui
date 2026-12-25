@@ -94,6 +94,10 @@ export function failure<T>(code: string, message: string): LyraGenResult<T> {
   return { ok: false, diagnostics: [{ code, path: '', message, severity: 'error' }] };
 }
 
+/** An own member of a record keyed by generated names; inherited members read as `undefined`. */
+export const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
+
 /** Read an own data property without invoking accessors or throwing on revoked proxies. */
 export function ownDataProperty(target: unknown, key: string): { readonly present: boolean; readonly value: unknown; readonly accessor?: true } {
   if (target === null || typeof target !== 'object') return { present: false, value: undefined };

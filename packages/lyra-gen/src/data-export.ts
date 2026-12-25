@@ -543,7 +543,7 @@ function reduceMarkup(markup: string): string {
       continue;
     }
     let attributes = '';
-    for (const attribute of (match[3] ?? '').matchAll(ATTRIBUTE)) {
+    for (const attribute of match[3]!.matchAll(ATTRIBUTE)) {
       const key = attribute[1]!.toLowerCase();
       if (!ALLOWED_ATTRIBUTES.test(key)) continue;
       const value = attribute[2] ?? attribute[3] ?? attribute[4];
@@ -573,10 +573,8 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
   const tables = exportTables(view, undefined, { headings: { ...element.exportHeadings?.(), ...options.headings } }, displayLocale);
   if (!tables.ok) return tables as LyraGenResult<never>;
   const byNode = new Map(tables.value.map(table => [table.nodeId, table] as const));
-  let numberFormatter: Intl.NumberFormat | undefined;
-  if (locale) {
-    try { numberFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { numberFormatter = undefined; }
-  }
+  // The caller canonicalized the locale, so the formatter accepts it.
+  const numberFormatter = locale ? new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }) : undefined;
   const formatDisplay = (value: unknown): string => Array.isArray(value)
     ? value.map(formatDisplay).join(', ')
     : typeof value === 'string'

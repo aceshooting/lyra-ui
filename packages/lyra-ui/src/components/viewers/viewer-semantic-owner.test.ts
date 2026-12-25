@@ -43,6 +43,7 @@ describe('viewer semantic ownership', () => {
 
     host.setAttribute('aria-label', '   ');
     expect(viewerSemanticRole(host, 'region'), 'whitespace is not a host name').to.equal('region');
+    expect(viewerSemanticLabel(host, 'Viewer')).to.equal('Viewer');
     expect(viewerHostRole(host)).to.equal(null);
   });
 

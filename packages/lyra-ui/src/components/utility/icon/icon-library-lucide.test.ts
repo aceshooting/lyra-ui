@@ -301,3 +301,13 @@ describe('Lucide option types', () => {
     expect(createLucideIconResolver({ resolver: () => '' })('search', 'classic', 'regular')).to.equal('');
   });
 });
+
+it('registers a sprite resolver as a sprite sheet', () => {
+  const unregister = registerLucideIconLibrary({ name: 'lucide-sprite', spriteSheet: true, resolver: name => `/icons.svg#${name}` });
+  try {
+    expect(getIconLibrary('lucide-sprite')?.spriteSheet).to.equal(true);
+  } finally {
+    unregister();
+  }
+  expect(getIconLibrary('lucide-sprite') === undefined).to.equal(true);
+});

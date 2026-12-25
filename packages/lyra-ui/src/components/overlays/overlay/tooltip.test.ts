@@ -160,6 +160,7 @@ it('gives an explicitly empty host aria-label presence precedence without disabl
       <button type="button">Action text</button>
     </lr-tooltip>
   `)) as LyraTooltip;
+  await holdOpen(explicitEmpty);
   await waitUntil(() => popup(explicitEmpty).getAttribute('role') === 'dialog');
   expect(descriptionProxy(explicitEmpty).textContent).to.equal('');
   expect(popup(explicitEmpty).hasAttribute('aria-label')).to.be.true;
@@ -181,6 +182,7 @@ it('gives an explicitly empty host aria-label presence precedence without disabl
       <button type="button">Action text</button>
     </lr-tooltip>
   `)) as LyraTooltip;
+  await holdOpen(fallback);
   await waitUntil(() => popup(fallback).getAttribute('role') === 'dialog');
   expect(descriptionProxy(fallback).textContent).to.equal('Action text');
   expect(popup(fallback).getAttribute('aria-label')).to.equal('Localized actions');
@@ -222,11 +224,13 @@ it('restores an authored inline popup visibility and priority after closed-conte
   const popupElement = popup(el);
   popupElement.style.setProperty('visibility', 'collapse', 'important');
 
-  // Replacing the assigned node is a slot change: the closed tooltip inspects its content then.
+  // A closed tooltip inspects its content when its trigger takes focus.
   const replacement = document.createElement('span');
   replacement.textContent = 'Updated help';
   el.querySelector('#content')!.replaceWith(replacement);
+  await focusByKeyboard(el.querySelector('button')!);
   await waitUntil(() => descriptionProxy(el).textContent === 'Updated help');
+  expect(el.open).to.equal(false);
 
   expect(popupElement.style.getPropertyValue('visibility')).to.equal('collapse');
   expect(popupElement.style.getPropertyPriority('visibility')).to.equal('important');
@@ -523,10 +527,10 @@ describe('keyboard-only focus activation', () => {
     const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
     const link = el.querySelector<HTMLAnchorElement>('a')!;
     await el.updateComplete;
-    await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
 
     await focusByKeyboard(trigger, dialog);
     await waitUntil(() => el.open && !popup(el).hasAttribute('data-hidden'), 'keyboard focus opens and positions popup');
+    await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
     await sendKeys({ press: 'Tab' });
     await waitUntil(() => innerRoot.activeElement === link, 'Tab reaches the popup link');
     expect(el.open, 'focus inside interactive content retains it').to.equal(true);
@@ -556,10 +560,10 @@ describe('keyboard-only focus activation', () => {
     const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
     const link = el.querySelector<HTMLAnchorElement>('a')!;
     await el.updateComplete;
-    await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
 
     await focusByKeyboard(trigger);
     await waitUntil(() => el.open && !popup(el).hasAttribute('data-hidden'), 'keyboard focus opens and positions popup');
+    await waitUntil(() => popup(el).getAttribute('role') === 'dialog', 'the link makes the popup actionable');
     await sendKeys({ press: 'Tab' });
     await waitUntil(() => document.activeElement === link, 'Tab reaches the popup link');
 
@@ -747,6 +751,7 @@ it('recognizes the shared native and ARIA-widget action vocabulary', async () =>
     </lr-tooltip>
   `)) as LyraTooltip;
 
+  await holdOpen(el);
   await waitUntil(() => popup(el).getAttribute('role') === 'dialog');
   expect(descriptionProxy(el).textContent).to.equal('Toggle setting');
 });
@@ -759,6 +764,7 @@ it('treats an authored sequential focus stop as actionable content', async () =>
     </lr-tooltip>
   `)) as LyraTooltip;
 
+  await holdOpen(el);
   await waitUntil(() => popup(el).getAttribute('role') === 'dialog');
   expect(descriptionProxy(el).textContent).to.equal('Focusable details');
 });
@@ -779,6 +785,7 @@ it('bounds deep composed-content inspection and fails closed beyond the shared d
   branch.innerHTML = '<button type="button">Past the traversal ceiling</button>';
 
   el.append(root);
+  await holdOpen(el);
   await waitUntil(() => descriptionProxy(el).textContent === '');
   expect(popup(el).getAttribute('role')).to.equal('tooltip');
 });
@@ -936,7 +943,6 @@ it('keeps Escape ownership when open interactive content stops being actionable'
       <button type="button" id="action">Do the thing</button>
     </lr-tooltip>
   `)) as LyraTooltip;
-  await waitUntil(() => popup(el).getAttribute('role') === 'dialog');
   el.open = true;
   await el.updateComplete;
   expect(popup(el).getAttribute('role')).to.equal('dialog');
@@ -1034,6 +1040,7 @@ it('uses a nested element aria-label instead of its own text when computing the 
       <div aria-label="Custom accessible label">Nested text that should not appear</div>
     </lr-tooltip>
   `)) as LyraTooltip;
+  await holdOpen(el);
   await waitUntil(() => descriptionProxy(el).textContent === 'Custom accessible label');
   expect(descriptionProxy(el).textContent).to.equal('Custom accessible label');
 });

@@ -164,11 +164,9 @@ function patchAdoptedStyleSheets(hub: SharedThemeHub, prototype: object | undefi
 }
 
 function patchSetter(hub: SharedThemeHub, prototype: object | undefined, key: PropertyKey, ruleDeclaration = false): void {
-  if (!prototype) return;
-  const target = findPropertyOwner(prototype, key);
-  if (!target) return;
-  const original = Object.getOwnPropertyDescriptor(target, key);
-  if (!original?.set) return;
+  const target = prototype && findPropertyOwner(prototype, key);
+  const original = target && Object.getOwnPropertyDescriptor(target, key);
+  if (!target || !original?.set) return;
   const originalSetter = original.set;
   const installedSetter = function (this: unknown, value: unknown): void {
     Reflect.apply(originalSetter, this, [value]);

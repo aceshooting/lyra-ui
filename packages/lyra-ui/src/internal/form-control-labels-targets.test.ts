@@ -105,6 +105,20 @@ describe('external label targets', () => {
     } finally { field.remove(); }
   });
 
+  it('takes no name from a label without text, and drops the one it had', () => {
+    const field = labelled('<input data-anchor>');
+    const input = field.shadow.querySelector('input')!;
+    try {
+      field.controller.hostConnected();
+      expect(input.getAttribute('aria-label')).to.equal('Field');
+      field.label.textContent = ' ';
+      field.controller.hostDisconnected();
+      field.controller.hostConnected();
+      field.controller.hostUpdated();
+      expect(input.hasAttribute('aria-label')).to.equal(false);
+    } finally { field.remove(); }
+  });
+
   it('names the focusable child of a control that has no shadow root', () => {
     const host = Object.assign(document.createElement('div'), {
       id: `label-target-host-${++nextId}`,

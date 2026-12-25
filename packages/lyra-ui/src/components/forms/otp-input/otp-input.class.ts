@@ -12,7 +12,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -396,8 +396,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   @query('[part="control"]') private control?: HTMLInputElement;
 
-  private readonly labelId = nextId('otp-input-label');
-  private readonly supportingId = nextId('otp');
+  private readonly labelId = 'otp-input-label';
+  private readonly supportingId = 'otp';
   @state() private activeSegmentIndex = 0;
   private segmentValues: string[] = [];
   /** The latest segment edit or raw `value` assignment before length/format truncation.

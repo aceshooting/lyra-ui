@@ -1,7 +1,7 @@
 import { snapshotA2uiData } from './a2ui-state.js';
 import type { A2uiDataValue } from './a2ui-state.js';
 export type { A2uiDataValue, A2uiDataObject } from './a2ui-state.js';
-import { pointerSegment, safeKey } from '../json-admission.js';
+import { firstMessage, pointerSegment, safeKey } from '../json-admission.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from '../types.js';
 
@@ -183,7 +183,7 @@ function outcome<T>(work: () => T): LyraGenResult<T> {
 }
 function checked(value: unknown, schema: LyraGenSchema, limits: LyraGenLimits, path: string): void {
   const result = validateSchema(value, schema, limits);
-  if (!result.ok) fail('a2ui-schema', result.diagnostics[0]?.['message'] ?? 'Schema validation failed.', path);
+  if (!result.ok) fail('a2ui-schema', firstMessage(result.diagnostics, 'Schema validation failed.'), path);
 }
 function textValue(value: A2uiDataValue): string {
   return value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -235,19 +235,16 @@ export class A2uiProcessor {
   }
   private snapshot(input: unknown): JsonValue {
     const result = snapshotJson(input, this.limits);
-    if (!result.ok) fail('a2ui-json', result.diagnostics[0]?.['message'] ?? 'Invalid JSON value.');
+    if (!result.ok) fail('a2ui-json', firstMessage(result.diagnostics, 'Invalid JSON value.'));
     return result['value'];
   }
-  private protocolSnapshot(input: A2uiDataValue): A2uiDataValue {
+  private admitData(input: A2uiDataValue): { readonly data: A2uiDataValue; readonly json: JsonValue | undefined } {
     const result = snapshotA2uiData(input, this.limits);
-    if (!result.ok) fail('a2ui-data', result.diagnostics[0]?.message ?? 'Invalid protocol state.');
-    return result.value.data;
+    if (!result.ok) fail('a2ui-data', firstMessage(result.diagnostics, 'Invalid protocol state.'));
+    return result.value;
   }
-  private project(input: A2uiDataValue): JsonValue | undefined {
-    const result = snapshotA2uiData(input, this.limits);
-    if (!result.ok) fail('a2ui-data', result.diagnostics[0]?.message ?? 'Invalid protocol state.');
-    return result.value.json;
-  }
+  private protocolSnapshot(input: A2uiDataValue): A2uiDataValue { return this.admitData(input).data; }
+  private project(input: A2uiDataValue): JsonValue | undefined { return this.admitData(input).json; }
   getSurface(id: string): A2uiSurface | undefined { const surface = this.surfaces.get(id); return surface ? structuredClone(surface) : undefined; }
   get surfaceIds(): readonly string[] { return [...this.surfaces.keys()]; }
 

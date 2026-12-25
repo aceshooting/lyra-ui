@@ -40,9 +40,9 @@ function setup(chat: () => Response, cfg: Record<string, unknown> | number = con
   const spy = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url);
     captured.push({ url: href, init: init ?? {} });
-    if (href === `${BASE}/config`) return typeof cfg === 'number' ? new Response(null, { status: cfg }) : Response.json(cfg);
+    if (href === `${BASE}/config`) return typeof cfg === 'number' ? new Response('<html>', { status: cfg }) : Response.json(cfg);
     if (href === `${BASE}/chat`) return chat();
-    if (href === `${BASE}/dashboard-result`) return new Response(null, { status: 204 });
+    if (href === `${BASE}/dashboard-result`) return Response.json({});
     return new Response(null, { status: 404 });
   }) as typeof fetch;
   return { transport: serverTransport({ url: `${BASE}/`, fetch: spy, catalog }), captured };
@@ -299,4 +299,130 @@ test('serverTransport suppresses post-abort dashboard events, settles already-ab
     fetch: (async () => new Response(' '.repeat(1_200_000), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
   });
   await assert.rejects(() => huge.config!(new AbortController().signal));
+});
+
+const signal = (): AbortSignal => new AbortController().signal;
+/** The events of one turn whose chat response is `chat()`. */
+const turnOf = (chat: () => Response, cfg?: Record<string, unknown>): Promise<LiveWireEvent[]> => collect(setup(chat, cfg).transport.send(request(), signal()));
+
+test('every HTTP status has its code, and an error body only counts when it carries a well-formed one', async () => {
+  const json = (body: string, status: number) => new Response(body, { status, headers: { 'content-type': 'application/json' } });
+  const cases: [Response, string][] = [
+    ...[400, 404, 405, 415].map((status): [Response, string] => [new Response('x', { status }), 'request']),
+    ...[408, 504].map((status): [Response, string] => [new Response(null, { status }), 'timeout']),
+    [new Response(null, { status: 200 }), 'failed'],
+    [json('{', 429), 'rate-limited'],
+    [json('[]', 413), 'too-large'],
+    [json('{"error":"<b>"}', 500), 'failed'],
+    [json('{"error":7}', 500), 'failed'],
+    [new Response(new ReadableStream({ start(controller) { controller.error(new Error('cut')); } }), { status: 500, headers: { 'content-type': 'application/json' } }), 'failed'],
+  ];
+  for (const [response, code] of cases) assert.deepEqual(await turnOf(() => response), [{ type: 'error', code }], `HTTP ${response.status}`);
+});
+
+test('events of the wrong shape are skipped, and a malformed history never replaces the conversation', async () => {
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const odd = [
+    { type: 'text', text: 7 }, { type: 'dashboard', view: 'x' }, { type: 'error', code: 'Not A Code' }, { type: 'done', provider: 'fixture', model: '' },
+    { type: 'approval-request', callId: 'c' }, { type: 'approval-decision', callId: 'c', approved: 'yes' },
+  ];
+  assert.deepEqual(await turnOf(() => chunked([...odd, { ...done, history: 'none' }].map(line).join(''))), [done]);
+});
+
+test('config drops malformed providers, models and limits, and refuses another protocol', async () => {
+  const cfg = config({
+    providers: ['x', { id: '' }, { id: 'a', models: 'none' }, { id: 'b', models: [null, { id: 'm', efforts: ['low', 'extreme'] }], efforts: ['high', 7], defaultEffort: 'high', defaultModel: 'gone' }],
+    limits: { maxPromptChars: 10, maxMessages: -1, maxTurns: '3' },
+  });
+  const loaded = await setup(() => chunked(''), cfg).transport.config!(signal());
+  assert.deepEqual(loaded.providers, [
+    { id: 'a', label: 'a', models: [], dataLeavesHost: true },
+    { id: 'b', label: 'b', models: [{ id: 'm', label: 'm', efforts: ['low'] }], efforts: ['high'], defaultEffort: 'high', dataLeavesHost: true },
+  ]);
+  assert.deepEqual(loaded.limits, { maxPromptChars: 10 });
+  assert.deepEqual((await setup(() => chunked(''), config({ providers: null })).transport.config!(signal())).providers, []);
+
+  for (const body of ['{', '{"protocol":"other/1"}']) {
+    const transport = serverTransport({ url: BASE, fetch: (async () => new Response(body)) as typeof fetch, catalog: liveDashboardCatalog });
+    await assert.rejects(transport.config!(signal()), (error: unknown) => error instanceof LiveTransportError && error.code === 'failed');
+    assert.deepEqual(await collect(transport.send(request(), signal())), [{ type: 'error', code: 'failed' }], 'nothing else is asked of it');
+  }
+});
+
+test('a connection that fails, breaks off or is stopped says which; the page fetch is the default', async t => {
+  const own = globalThis.fetch;
+  t.after(() => { globalThis.fetch = own; });
+  globalThis.fetch = (async () => { throw new TypeError('offline'); }) as typeof fetch;
+  const transport = serverTransport({ url: BASE, catalog: liveDashboardCatalog });
+  assert.deepEqual(await collect(transport.send(request(), signal())), [{ type: 'error', code: 'network' }]);
+  assert.deepEqual(await collect(transport.send(request(), AbortSignal.abort())), [{ type: 'error', code: 'aborted' }]);
+  const cut = () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('reset')); } }));
+  assert.deepEqual(await turnOf(cut), [{ type: 'error', code: 'network' }]);
+
+  const controller = new AbortController();
+  const seen: LiveWireEvent[] = [];
+  const lines = [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }].map(line).join('');
+  for await (const event of setup(() => chunked(lines, 4096)).transport.send(request(), controller.signal)) { seen.push(event); controller.abort(); }
+  assert.deepEqual(seen, [{ type: 'text', text: 'a' }, { type: 'error', code: 'aborted' }]);
+});
+
+test('effort and view context reach the server', async () => {
+  const { transport, captured } = setup(() => chunked(''));
+  await collect(transport.send(request({ effort: 'high', viewContext: '{}' }), signal()));
+  const body = bodyOf(captured.at(-1));
+  assert.deepEqual([body['effort'], body['viewContext']], ['high', '{}']);
+});
+
+test('an approval is given only by a host that says exactly true, and a stop or a lost answer never blocks the stream', async () => {
+  const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c', name: 'wipe', args: 'none' };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const run = async (approveTool: Parameters<typeof serverTransport>[0]['approveTool'], controller = new AbortController(), answer: () => Response = () => new Response('ok')) => {
+    const posted: unknown[] = [];
+    const send = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/config')) return Response.json(config());
+      if (String(url).endsWith('/chat')) return chunked(line(ask) + line(done), 4096);
+      posted.push((JSON.parse(String(init?.body)) as { approved: unknown }).approved);
+      return answer();
+    }) as typeof fetch;
+    const events = await collect(serverTransport({ url: BASE, fetch: send, catalog: liveDashboardCatalog, approveTool }).send(request(), controller.signal));
+    return { posted, last: events.at(-1) };
+  };
+  let args: unknown;
+  assert.deepEqual(await run(async r => { args = r.args; return true; }), { posted: [true], last: done });
+  assert.deepEqual(args, {}, 'arguments that are no object are not passed on');
+  assert.deepEqual((await run(async () => { throw new Error('closed'); })).posted, [false]);
+  assert.deepEqual(await run(async () => true, undefined, () => { throw new TypeError('offline'); }), { posted: [true], last: done });
+  const controller = new AbortController();
+  assert.deepEqual(await run(async () => { controller.abort(); return true; }, controller), { posted: [], last: { type: 'error', code: 'aborted' } });
+});
+
+test('client validation: without a catalog the model is told, and a catalog that fails to load is tried again', async () => {
+  const candidate = { type: 'dashboard-candidate', turnId: 'turn-1', callId: 'c', title: 'T', board: goodBoard, revision: -1 };
+  const turn = () => chunked(line(candidate), 4096);
+  const missing = setup(turn, config({ dashboardValidation: 'client' }), (async () => undefined) as unknown as LiveCatalogSource);
+  await collect(missing.transport.send(request(), signal()));
+  const verdict = bodyOf(missing.captured.find(entry => entry.url.endsWith('/dashboard-result')));
+  assert.equal(verdict['ok'], false);
+  assert.match(String(verdict['repairMessage']), /no catalog/u);
+
+  let loads = 0;
+  const flaky = setup(turn, config({ dashboardValidation: 'client' }), (async () => {
+    loads += 1;
+    if (loads <= 2) throw new Error('chunk failed');
+    return liveDashboardCatalog;
+  }) as LiveCatalogSource);
+  const events = [await collect(flaky.transport.send(request(), signal())), await collect(flaky.transport.send(request(), signal()))];
+  assert.deepEqual(events.map(list => list.some(event => event.type === 'dashboard')), [false, true]);
+});
+
+test('a stop while the catalog loads posts no verdict, and an approval without a turn is not answered', async () => {
+  const controller = new AbortController();
+  const candidate = line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Weather', board: goodBoard, revision: 1 });
+  const { transport, captured } = setup(() => chunked(candidate, 4096), config({ dashboardValidation: 'client' }), async () => { controller.abort(); return liveDashboardCatalog; });
+  const events = await collect(transport.send(request(), controller.signal));
+  assert.equal(events.some(event => event.type === 'dashboard'), false);
+  assert.equal(captured.some(entry => entry.url.endsWith('/dashboard-result')), false);
+  const lost = setup(() => chunked(line({ type: 'approval-request', turnId: '', callId: 'c', name: 'wipe', args: {} }), 4096));
+  await collect(lost.transport.send(request(), signal()));
+  assert.equal(lost.captured.some(entry => entry.url.endsWith('/approval-decision')), false);
 });

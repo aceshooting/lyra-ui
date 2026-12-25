@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { createCatalog, initialCatalog } from '../../src/catalog.js';
-import { restoreGenSnapshotElement } from '../../src/ssr.js';
+import { renderGenSnapshot, restoreGenSnapshotElement } from '../../src/ssr.js';
+import { createSnapshot } from '../../src/runtime.js';
 import type { LyraGenViewElement } from '../../src/gen-view.class.js';
 import type { LyraGenSnapshot } from '../../src/runtime.js';
 
@@ -65,6 +66,16 @@ describe('static server snapshots and explicit client restoration', () => {
     expect(input.value).to.equal('Saved user edit');
   });
 
+  it('restores a snapshot without a language or direction, and gives the view none', async () => {
+    const plain = { version: '1' as const, surfaceId: 'plain', revision: 0, catalog: { id: initialCatalog.id, version: initialCatalog.version }, root: { id: 'root', type: 'text', text: 'Plain' } };
+    const rendered = renderGenSnapshot(createSnapshot(plain), initialCatalog);
+    expect(rendered.ok).to.equal(true);
+    const host = await fixture<HTMLElement>(html`<div>${rendered.ok ? rendered.value.template : ''}</div>`);
+    const section = host.querySelector('section')!;
+    const element = viewOf(await restoreGenSnapshotElement(section, initialCatalog));
+    expect([section.hasAttribute('lang'), section.hasAttribute('dir'), element.shadowRoot!.querySelector('[data-gen-id="root"]')?.textContent]).to.deep.equal([false, false, 'Plain']);
+  });
+
   it('leaves the server content intact when identity, catalog, or state is invalid', async () => {
     const section = await serverFixture();
     const original = section.querySelector('table');
@@ -110,6 +121,32 @@ describe('static server snapshots and explicit client restoration', () => {
     const restoring = restoreGenSnapshotElement(section, catalog);
     wrapper.remove();
     expect((await restoring).ok).to.equal(false);
+    expect(section.querySelector('lr-gen-view') === null).to.equal(true);
+  });
+
+  it('answers with the reason when there is no snapshot to restore', async () => {
+    const codeOf = async (change: (section: HTMLElement, template: HTMLTemplateElement) => void, options = {}): Promise<string | undefined> => {
+      const section = await serverFixture();
+      change(section, section.querySelector<HTMLTemplateElement>('template[data-lyra-gen-state]')!);
+      const result = await restoreGenSnapshotElement(section, catalog, options);
+      return result.ok ? 'ok' : result.diagnostics[0]?.code;
+    };
+    const set = (value: string) => (_: HTMLElement, template: HTMLTemplateElement) => template.setAttribute('data-lyra-gen-state', value);
+    const cases: [string, Parameters<typeof codeOf>][] = [
+      ['ssr.container', [section => section.remove()]], ['ssr.container', [section => section.setAttribute('data-lyra-gen-snapshot', 'other')]], ['ssr.state', [(_, template) => template.remove()]],
+      ['ssr.state', [(_, template) => template.after(template.cloneNode())]], ['ssr.bytes', [set('x'.repeat(200)), { limits: { maxBytes: 100 } }]], ['ssr.json', [set('{')]], ['ssr.envelope', [set('[]')]], ['ssr.envelope', [set('{"profile":"other"}')]],
+      ['ssr.interrupted', [() => undefined, { signal: AbortSignal.abort() }]],
+    ];
+    for (const [code, args] of cases) expect(await codeOf(...args), code).to.equal(code);
+  });
+
+  it('gives up when the payload changes while the client view starts', async () => {
+    const section = await serverFixture();
+    const table = section.querySelector('table');
+    const restoring = restoreGenSnapshotElement(section, catalog);
+    section.querySelector('template[data-lyra-gen-state]')!.setAttribute('data-lyra-gen-state', '{}');
+    expect((await restoring).ok).to.equal(false);
+    expect(section.querySelector('table') === table).to.equal(true);
     expect(section.querySelector('lr-gen-view') === null).to.equal(true);
   });
 });

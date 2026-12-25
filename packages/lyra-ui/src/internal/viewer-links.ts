@@ -17,16 +17,20 @@ const rejected = new WeakSet<Element>();
 const linkSelector = 'a,area';
 const SURFACE_EVENTS = ['click', 'auxclick', 'keydown'] as const;
 
-function destination(host: LinkHost, raw: string): string | undefined {
+/** The web page a document's hyperlink opens, or `undefined` for a link that stays passive: another
+ *  scheme, credentials, a malformed address, or a relative one when no `base` is given. */
+export function externalDocumentHref(raw: string | null, base?: string, URLCtor: typeof URL = URL): string | undefined {
   const safe = safeDocumentNavigationUrl(raw);
   if (!safe) return undefined;
   try {
-    const UrlCtor = host.ownerDocument.defaultView?.URL ?? URL;
-    const url = new UrlCtor(safe, host.ownerDocument.baseURI);
+    const url = new URLCtor(safe, base);
     if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.href;
-  } catch { /* Invalid document references are passive. */ }
+  } catch { /* A relative address without a base. */ }
   return undefined;
 }
+
+const destination = (host: LinkHost, raw: string): string | undefined =>
+  externalDocumentHref(raw, host.ownerDocument.baseURI, host.ownerDocument.defaultView?.URL);
 
 /** Replace all browser navigation surfaces, including context-menu and drag targets. */
 function neutralize(element: Element, output: boolean): string {

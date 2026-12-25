@@ -670,3 +670,19 @@ it('keeps a deferred subscriber owned when its frame cannot be scheduled', () =>
   recovered.clock.dispose();
   expect(recovered.state.removed).to.equal(1);
 });
+
+it('returns to live time and stops playback, and keeps the clock usable when a mode is repeated', () => {
+  const time = scheduler();
+  time.wall(5000);
+  const clock = createSimulationClock({ range: [0, 10000], instant: 100 }, { scheduler: time.api });
+  clock.setMode('replay');
+  const before = clock.snapshot;
+  clock.setMode('replay');
+  expect(clock.snapshot.revision).to.equal(before.revision);
+  clock.setMode('live');
+  expect([clock.snapshot.mode, clock.snapshot.instant]).to.deep.equal(['live', 5000]);
+  clock.setMode('live');
+  clock.setMode('replay');
+  expect(clock.snapshot.mode).to.equal('replay');
+  clock.dispose();
+});

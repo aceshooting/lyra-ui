@@ -95,3 +95,11 @@ test('normalization preserves a canonical byte limit error after scanning a shor
   assert.equal(result.status, 'error');
   assert.equal(result.diagnostics[0]?.code, 'limit.bytes');
 });
+
+test('a chunk that is no text, a misplaced key and a broken literal end the stream with a syntax error', () => {
+  const finish = (...chunks: unknown[]) => { const stream = createJsonViewStream({ catalog }); for (const chunk of chunks) stream.push(chunk as string); return stream.finish().diagnostics[0]?.code; };
+  assert.equal(finish('{', 7), 'json.chunk');
+  for (const text of ['[truth]', '["a":1]', '{"a":nul}', '{"a" "b"}', '"\\uZZZZ"', '"\\q"', '{"a":1]', ']']) assert.equal(finish(text), parseJsonView(text, { catalog }).diagnostics[0]?.code, text);
+  for (const text of ['[truth]', '{"a":nul}', '"\\uZZZZ"']) assert.equal(finish(text), 'json.syntax', text);
+  assert.equal(finish(source.replace('Hello', '\\u00e9\\u00AB')), undefined);
+});

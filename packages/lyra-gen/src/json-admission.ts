@@ -70,7 +70,7 @@ function pointerOf(segments: readonly string[]): string {
 function codePointLength(value: string): number {
   let length = 0;
   for (let index = 0; index < value.length; index++, length++) {
-    if ((value.codePointAt(index) ?? 0) > 0xffff) index++;
+    if (value.codePointAt(index)! > 0xffff) index++;
   }
   return length;
 }
@@ -78,6 +78,9 @@ function codePointLength(value: string): number {
 export function errorDiagnostic(code: string, path: string, message: string): LyraGenDiagnostic {
   return { code, path, message, severity: 'error' };
 }
+
+/** The message of the first finding, or `fallback` when a failed check reported none. */
+export const firstMessage = (diagnostics: readonly LyraGenDiagnostic[], fallback: string): string => diagnostics[0]?.message ?? fallback;
 
 export class AdmissionFailure {
   constructor(readonly diagnostic: LyraGenDiagnostic) {}

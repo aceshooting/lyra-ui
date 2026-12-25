@@ -104,3 +104,19 @@ describe('listenUntilPointerEnd', () => {
     expect(moves).to.deep.equal(['pointermove']);
   });
 });
+
+it('keeps one gesture suppressed after another one is disposed or consumed', async () => {
+  const button = await fixture<HTMLElement>(html`<button>x</button>`);
+  const consumed: boolean[] = [];
+  const press = (key: string): void => {
+    button.addEventListener('click', (event) => consumed.push(consumeSuppressedClick(event, key)), { once: true });
+    button.click();
+  };
+  const disposeFirst = armClickSuppression(window, 'first');
+  armClickSuppression(window, 'second');
+  disposeFirst();
+  press('first');
+  press('second');
+  press('second');
+  expect(consumed).to.deep.equal([false, true, false]);
+});

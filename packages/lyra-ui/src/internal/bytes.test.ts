@@ -109,12 +109,14 @@ describe('formatByteAmount rates', () => {
             { type: 'fraction', value: '5' },
             { type: 'literal', value: ' ' },
             { type: 'unit', value: 'unrecognized-compound' },
+            { type: 'literal', value: ' ' },
+            { type: 'unit', value: 'unrecognized-rest' },
           ];
         }
         return original.apply(this, args);
       };
       const result = byteFormat(1536, 'byte', 'short', 1024, 1, 'second', 'iec');
-      expect(formatByteAmount('en', result.amount, result)).to.equal('1.5 KiB/s');
+      expect(formatByteAmount('en', result.amount, result)).to.equal('1.5 KiB/s ');
     } finally {
       Intl.NumberFormat.prototype.formatToParts = original;
     }

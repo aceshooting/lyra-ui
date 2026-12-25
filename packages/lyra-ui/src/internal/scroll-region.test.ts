@@ -365,3 +365,36 @@ describe('scroll region ownership and scrollport', () => {
     }
   });
 });
+
+it('leaves a role and a name the author wrote alone when the region metadata changes', async () => {
+  const body = await fixture<HTMLElement>(html`
+    <div role="log" aria-label="Author" style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>`);
+  const targets: { el: HTMLElement; name: string; role: boolean }[] = [{ el: body, name: 'Result', role: true }];
+  const host = document.createElement('div') as unknown as ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean };
+  Object.assign(host, { addController: () => undefined, hasUpdated: true });
+  document.body.append(host);
+  const controller = new ScrollRegionController(host, () => targets);
+  try {
+    controller.sync();
+    await waitUntil(() => body.getAttribute('tabindex') === '0');
+    targets[0] = { el: body, name: '', role: false };
+    controller.sync();
+    expect([body.getAttribute('role'), body.getAttribute('aria-label')]).to.deep.equal(['log', 'Author']);
+  } finally {
+    host.remove();
+    controller.sync();
+  }
+  expect(body.hasAttribute('tabindex')).to.equal(false);
+});
+
+it('reveals content above and below the scrollport', async () => {
+  const body = await fixture<HTMLElement>(html`
+    <div style="block-size:40px;overflow:auto"><p style="block-size:20px;margin:0"></p><div style="block-size:300px"></div><p style="block-size:20px;margin:0"></p></div>`);
+  const [first, last] = body.querySelectorAll('p');
+  revealWithinScrollParent(last!);
+  expect(body.scrollTop).to.be.closeTo(300, 1);
+  revealWithinScrollParent(last!);
+  expect(body.scrollTop).to.be.closeTo(300, 1);
+  revealWithinScrollParent(first!);
+  expect(body.scrollTop).to.equal(0);
+});

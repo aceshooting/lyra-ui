@@ -146,3 +146,26 @@ test('createMockQueryProvider rejects immediately when given an already-aborted 
   );
   assert.ok(performance.now() - started < 500, 'must not sleep for latencyMs when already aborted');
 });
+
+test('samples follow unusual but legal schemas: empty text, reversed bounds, nulls, patterns and open maps', () => {
+  const result = (schema: unknown): JsonValue | undefined => mockQueryResult({ id: 'c', version: '1', components: {}, queries: { q: { params: { type: 'object', properties: {} }, result: schema as LyraGenSchema } } }, 'q', {}, { seed: Number.NaN });
+  assert.equal(result({ type: 'string', maxLength: 0 }), '');
+  assert.equal(result({ type: 'integer', minimum: 0.4, maximum: 0.6 }), 1);
+  assert.equal(result({ type: 'null' }), null);
+  assert.equal(result({ anyOf: [{ type: 'null' }] }), null);
+  assert.equal(result({ type: 'string', pattern: '^A-', default: 'A-1' }), 'A-1');
+  assert.match(String(result({ type: 'string', pattern: 'a' })), /^[a-z ]+$/u);
+  assert.equal(result({ type: 'date' }), null);
+  assert.deepEqual(result({ type: 'object', additionalProperties: { type: 'null' }, propertyNames: { maxLength: 2 }, minProperties: 2, maxProperties: 4 }), { k0: null, k1: null });
+  assert.deepEqual(result({ type: 'object', properties: {}, additionalProperties: { type: 'null' }, maxProperties: 4 }), {});
+  assert.equal(JSON.stringify(Array.from({ length: 20 }).reduce<unknown>(items => ({ type: 'array', minItems: 1, maxItems: 1, items }), { type: 'number' })).length > 0 && JSON.stringify(result(Array.from({ length: 20 }).reduce<unknown>(items => ({ type: 'array', minItems: 1, maxItems: 1, items }), { type: 'number' }))), '[[[[[[[[[null]]]]]]]]]');
+});
+
+test('live data is built at the root, in lists and for unknown roles without losing what is already there', () => {
+  const reads = (...pointers: string[]) => mockLiveData(view(pointers.map((pointer, index) => node({ id: `n${index}`, type: 'gone', liveReads: { value: pointer } }))), catalog);
+  assert.deepEqual(reads(''), {});
+  assert.deepEqual(reads('/list/0/a', '/list/0/b', '/list/-', '/list/1/c', '/list/x'), { list: [{ a: null, b: null }, { c: null }] });
+  const items = mockLiveData(view([node({ id: 'r', type: 'stack', repeat: { items: '/rows', key: '' }, children: [node({ id: 't', type: 'stack' })] })]), catalog, { itemCount: 2 });
+  assert.deepEqual(items, { rows: [0, 1] });
+  assert.deepEqual(mockLiveData(view([]), catalog), {});
+});

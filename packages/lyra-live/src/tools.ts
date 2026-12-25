@@ -103,16 +103,22 @@ function errorResult(message: string, limit = MAX_VALIDATION_LENGTH): LiveToolRe
   return { output: message.slice(0, limit), isError: true };
 }
 
+/** The result of a tool that threw: only a `LiveToolError` keeps its message, anything else goes to `onError`. */
+function failedResult(error: unknown, onError?: (error: unknown) => void): LiveToolResult {
+  if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
+  invokeSafe(() => onError?.(error));
+  return errorResult(TOOL_FAILED);
+}
+
 /** Validate `input` against `tool.validate` or `tool.inputSchema` without running the tool. */
 export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | { refused: LiveToolResult } {
   try {
     return admit(tool, input);
   } catch (error) {
-    if (error instanceof LiveToolError && error.message) return { refused: errorResult(error.message, MAX_GUIDED_ERROR_LENGTH) };
-    invokeSafe(() => onError?.(error));
-    return { refused: errorResult(TOOL_FAILED) };
+    return { refused: failedResult(error, onError) };
   }
 }
+
 function admit(tool: LiveTool, input: unknown): { value: JsonValue } | { refused: LiveToolResult } {
   if (tool.validate) {
     const own = tool.validate(input);
@@ -176,17 +182,7 @@ export function fitToolOutput(result: LiveToolResult, maxBytes: number, onError?
 /** Internal variant of {@link runTool} that also reports whether the run expired its timeout. */
 export async function runToolOutcome(tool: LiveTool, input: unknown, ctx: LiveToolContext, timeoutMs: number, onError?: (error: unknown) => void): Promise<LiveToolOutcome> {
   if (ctx.signal.aborted) return { result: errorResult('tool aborted'), timedOut: false };
-  const failed = (error: unknown): LiveToolResult => {
-    if (error instanceof LiveToolError && error.message) return errorResult(error.message, MAX_GUIDED_ERROR_LENGTH);
-    invokeSafe(() => onError?.(error));
-    return errorResult(TOOL_FAILED);
-  };
-  let admitted: ReturnType<typeof admit>;
-  try {
-    admitted = admit(tool, input);
-  } catch (error) {
-    return { result: failed(error), timedOut: false };
-  }
+  const admitted = admitToolInput(tool, input, onError);
   if ('refused' in admitted) return { result: admitted.refused, timedOut: false };
   const { value } = admitted;
 
@@ -204,7 +200,7 @@ export async function runToolOutcome(tool: LiveTool, input: unknown, ctx: LiveTo
     .then(
       (output): LiveToolOutcome => ({ result: { output: output === undefined ? null : output, isError: false }, timedOut: false }),
       // After a timeout or abort the tool only reports that it was stopped.
-      (error: unknown): LiveToolOutcome => ({ result: controller.signal.aborted ? errorResult(TOOL_FAILED) : failed(error), timedOut: false }),
+      (error: unknown): LiveToolOutcome => ({ result: controller.signal.aborted ? errorResult(TOOL_FAILED) : failedResult(error, onError), timedOut: false }),
     );
   let finished = false;
   try {

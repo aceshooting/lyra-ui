@@ -1022,6 +1022,8 @@ it('notifies observeLyraHostAttribute subscribers without per-instance MutationO
     expect(secondRanAfterThrow).to.equal(true);
     expect(caught instanceof AggregateError).to.equal(true);
     expect((caught as AggregateError).errors.length).to.equal(2);
+    stopErr2!();
+    expect(() => { el.attributeChangedCallback('aria-describedby', 'err-case', 'one'); }).to.throw(Error, 'obs-1');
   } finally {
     stopErr1!();
     stopErr2!();

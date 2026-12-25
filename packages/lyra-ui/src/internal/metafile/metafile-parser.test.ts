@@ -91,6 +91,8 @@ describe('enhanced metafiles', () => {
     const svg = emf([emfRecord(39, longs(2, 0, 0x00ff00, 0)), select(2), block(0xf00021), block(0x42), block(0xaa0029), block(0xcc0020, 40)]);
     expect(paths(svg)).to.deep.equal([['M10 10L30 10L30 15L10 15Z', '#00ff00', null, null], ['M10 10L30 10L30 15L10 15Z', '#000000', null, null]]);
     expect(failureOf(() => emf([block(0xcc0020, 40)]))).to.equal('BinaryFormatError');
+    expect(failureOf(() => emf([block(0x550009)])), 'inverts what lies below').to.equal('BinaryFormatError');
+    expect(failureOf(() => emf([block(0xaa0029)])), 'changes nothing').to.equal(null);
   });
 
   it('counts points that draw nothing', () => {
@@ -165,9 +167,9 @@ describe('Windows metafiles', () => {
     const font = wmfRecord(0x02fb, 20, 0, 0, 0, 400, 0, 0, 0, 0, ...new Uint16Array(16));
     const spaced = (text: string, ...advances: number[]): Uint8Array =>
       wmfRecord(0x0a32, 0, 0, text.length, 0, ...new Uint16Array(latin(text).slice().buffer), ...advances);
-    const svg = wmf([font, wmfRecord(0x012d, 0), spaced('hgta', 50, 10, 10, 90), spaced('ab', 10, 12)]);
+    const svg = wmf([font, wmfRecord(0x012d, 0), spaced('hgta', 50, 10, 10, 90), spaced('ab', 10, 12), spaced('cd', 50, 10)]);
     expect([...svg.querySelectorAll('text')].map((text) => ['x', 'textLength'].map((name) => text.getAttribute(name)).concat(text.textContent!)))
-      .to.deep.equal([['0', null, 'h'], ['50', '20', 'gt'], ['70', null, 'a'], ['0', '22', 'ab']]);
+      .to.deep.equal([['0', null, 'h'], ['50', '20', 'gt'], ['70', null, 'a'], ['0', '22', 'ab'], ['0', null, 'c'], ['50', '10', 'd']]);
   });
 
   it('shows pattern brushes in their average colour, or in the text colours when they have none', () => {

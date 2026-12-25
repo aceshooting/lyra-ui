@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { placedAttribute } from '../../../internal/placed-attribute.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -287,11 +287,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   @state() private _loadErrorNodeId: string | null = null;
   @state() private _treeRevision = 0;
 
-  private readonly triggerId = nextId('tree-select-trigger');
-  private readonly popupId = nextId('tree-select-popup');
-  private readonly treeId = nextId('tree-select-tree');
-  private readonly rowIdPrefix = nextId('tree-select-row');
-  private readonly idPrefix = nextId('tree-select');
+  private readonly triggerId = 'tree-select-trigger';
+  private readonly popupId = 'tree-select-popup';
+  private readonly treeId = 'tree-select-tree';
+  private readonly rowIdPrefix = 'tree-select-row';
+  private readonly idPrefix = 'tree-select';
 
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);

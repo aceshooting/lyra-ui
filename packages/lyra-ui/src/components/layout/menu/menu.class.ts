@@ -1310,9 +1310,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const footerStops = collectFocusableElements(footer);
     const listStops = collectFocusableElements(this.popupPart('list')!);
     const hasNeighbor = (stops: HTMLElement[]): boolean => {
-      const index = active ? stops.indexOf(active) : -1;
-      if (index === -1) return false;
-      return backwards ? index > 0 : index < stops.length - 1;
+      const index = stops.indexOf(active!);
+      return index !== -1 && (backwards ? index > 0 : index < stops.length - 1);
     };
 
     const path = e.composedPath();
@@ -1407,11 +1406,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   /** `bindPointerOver` is false inside a submenu surface, which already listens for the pointer
    *  around the whole panel; binding the list too would run each handler twice per crossing. */
   private renderContents(bindPointerOver = true): TemplateResult {
-    return html`
-      <div part="header">
-        <slot name="header" @slotchange=${this.onRegionSlotChange}></slot>
-      </div>
-      <div
+    return html`<div part="header"
+        ><slot name="header" @slotchange=${this.onRegionSlotChange}></slot
+      ></div
+      ><div
         part="list"
         id=${this.listId}
         role="menu"
@@ -1423,13 +1421,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         @focusout=${this.onListFocusOut}
         @lr-menu-item-state-change=${this.onItemStateChangeEvent}
         @lr-select=${this.onNestedSelect}
-      >
-        <slot @slotchange=${this.onItemsSlotChange}></slot>
-      </div>
-      <div part="footer">
-        <slot name="footer" @slotchange=${this.onRegionSlotChange}></slot>
-      </div>
-    `;
+        ><slot @slotchange=${this.onItemsSlotChange}></slot
+      ></div
+      ><div part="footer"
+        ><slot name="footer" @slotchange=${this.onRegionSlotChange}></slot
+      ></div>`;
   }
 
   override render(): TemplateResult {

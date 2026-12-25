@@ -56,3 +56,16 @@ describe('ingestion presentation projection', () => {
     expect(projectIngestionPresentation(raw, 'failed').actions).to.have.length(0);
   });
 });
+
+it('treats a revoked action list or one that lies about its length as actionless', () => {
+  const revoked = Proxy.revocable([], {});
+  revoked.revoke();
+  const lying = new Proxy([{ type: 'retry' }], {
+    getOwnPropertyDescriptor: (target, key) => key === 'length'
+      ? { value: 'many', writable: true, enumerable: false, configurable: false }
+      : Reflect.getOwnPropertyDescriptor(target, key),
+  });
+  for (const actions of [revoked.proxy, lying]) {
+    expect(projectIngestionPresentation({ actions }, 'failed').actions?.length).to.equal(0);
+  }
+});

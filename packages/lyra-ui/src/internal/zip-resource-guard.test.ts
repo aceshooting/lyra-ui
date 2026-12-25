@@ -300,3 +300,15 @@ describe('zip-resource-guard XML encoding and archive boundary checks', () => {
     expect((caught as DOMException | undefined)?.name).to.equal('AbortError');
   });
 });
+
+it('reports an oversized verified entry and too many verified entries before reading them', async () => {
+  const entry = { uncompressedBytes: 50 } as VerifiedZipEntry;
+  const limits = { description: 'test', maxEntries: 1, maxUncompressedBytes: 60 };
+  for (const options of [
+    { verifiedEntries: [entry], maxEntryBytes: 10 },
+    { verifiedEntries: [entry, entry] },
+    { verifiedEntries: [entry, entry], maxEntries: 2 },
+  ]) {
+    await expectResourceLimit(() => assertZipArchiveWithinLimits(new ArrayBuffer(0), { ...limits, ...options }));
+  }
+});

@@ -50,3 +50,8 @@ describe('custom states', () => {
     expect(hasCustomState(rejecting, 'blank')).to.equal(false);
   });
 });
+
+it('ignores a state write without element internals', () => {
+  expect(() => setCustomState(undefined, 'user-invalid', true)).not.to.throw();
+  expect(hasCustomState(undefined, 'user-invalid')).to.equal(false);
+});

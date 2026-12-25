@@ -200,6 +200,18 @@ describe('OpenAPI response', () => {
     await waitUntil(() => signal?.aborted === true && cancelled === 2);
   });
 
+  it('keeps the events that arrived when the stream then breaks', async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const { form } = await open({}, () => new Response(new ReadableStream({ start(controller) { stream = controller; } }), { headers: { 'content-type': 'text/event-stream' } }));
+    form.requestSubmit();
+    await waitUntil(() => stream !== undefined);
+    stream.enqueue(new TextEncoder().encode('data: 1\n\n'));
+    await waitUntil(() => form.querySelector('lr-code-block-core')?.code === 'data: 1\n\n');
+    stream.error(new Error('connection lost'));
+    await settled(form);
+    expect(form.querySelector('lr-code-block-core')?.code).to.equal('data: 1\n\n');
+  });
+
   it('stops an event stream at the limit', async () => {
     let cancelled = false;
     const { form, code } = await answered(new Response(new ReadableStream({

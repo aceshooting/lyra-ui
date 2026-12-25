@@ -10,7 +10,6 @@ import {
   hostOwnedDefaults,
   literalArgument,
   liveNodeTextOf,
-  own,
   readsChangedSource,
   type ComputationEntry,
   type LoadState,
@@ -18,6 +17,7 @@ import {
   type RenderPlan,
   type SourceChanges,
 } from './gen-view-helpers.js';
+import { own } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE, propertyProblems } from './isolation.js';
 import { HARD_LIMIT_VALUES, jsonEqual } from './json-admission.js';
 import type { LiveValues } from './live-values.js';
@@ -25,7 +25,6 @@ import type { LYRA_GEN_STRINGS } from './localization.js';
 import type { QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
 import { assignProperties, elementProperty, type RenderedNode } from './rendered-node.js';
-import type { LyraGenSurfaceState } from './runtime.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
 import { keepSeriesKey } from './series-key.js';
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenValueRef } from './types.js';
@@ -36,7 +35,8 @@ export interface GenViewPrepareContext {
   readonly failedNodes: ReadonlyMap<string, LyraGenNode>;
   readonly conditionHidden: WeakSet<HTMLElement>;
   readonly previewNodes: ReadonlySet<string>;
-  readonly localState: LyraGenSurfaceState | undefined;
+  /** The surface state's values; an empty object without a state. */
+  readonly stateValues: JsonValue;
   readonly live: LiveValues;
   readonly liveData: JsonValue;
   readonly queries: QueryRuns;
@@ -95,7 +95,7 @@ function expandRepeat(
   const items = ctx.live.acceptItems(
     node.id,
     repeat.from === 'state'
-      ? readPointer(ctx.localState?.values ?? {}, repeat.items)
+      ? readPointer(ctx.stateValues, repeat.items)
       : node.dataQuery
         ? readPointer(ctx.queries.get(node.id)?.value ?? {}, repeat.items)
         : ctx.live.read(ctx.liveData, repeat.items),
@@ -213,7 +213,7 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
   const values: Record<string, JsonValue> = { ...definition.defaults, ...node.props, ...hostOwnedDefaults(definition) };
   for (const propertyName of Object.keys(node.bindings ?? {})) if (!next.defaults.has(propertyName)) next.defaults.set(propertyName, target[elementProperty(definition, propertyName)]);
   for (const [propertyName, pointer] of Object.entries(node.bindings ?? {})) {
-    const value = readPointer(ctx.localState?.values ?? {}, pointer);
+    const value = readPointer(ctx.stateValues, pointer);
     if (value.ok) values[propertyName] = value.value;
     else if (!Object.hasOwn(values, propertyName)) {
       const fallback = snapshotJson(next.defaults.get(propertyName), ctx.resolvedLimits);
@@ -222,7 +222,7 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
   }
   // A read value replaces the generated property only while it exists and satisfies the property schema.
   for (const [propertyName, pointer] of Object.entries(node.reads ?? {})) {
-    const value = readPointer(ctx.localState?.values ?? {}, pointer);
+    const value = readPointer(ctx.stateValues, pointer);
     const schema = own(definition.properties, propertyName);
     if (value.ok && schema && validateSchema(value.value, schema, ctx.resolvedLimits).ok) values[propertyName] = value.value;
   }
@@ -249,7 +249,7 @@ export function prepareNode(ctx: GenViewPrepareContext, node: LyraGenNode, paren
   const resolve = (ref: LyraGenValueRef): JsonValue | undefined => {
     if (ref.source === 'item' && item === undefined) return undefined;
     const read = ref.source === 'state'
-      ? readPointer(ctx.localState?.values ?? {}, ref.pointer)
+      ? readPointer(ctx.stateValues, ref.pointer)
       : ref.source === 'item'
         ? readPointer(item!, ref.pointer)
         : readLive(ref.pointer);

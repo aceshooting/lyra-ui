@@ -172,3 +172,33 @@ test('restart during thinkMs supersedes an already-settled step without yielding
   assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
   assert.deepEqual(t.choices().map(choice => choice.id), ['sales', 'costs']);
 });
+
+test('labels come from the host, the copy or the id, and a step without copy says nothing', async () => {
+  const start = { id: 'start', choices: [{ id: 'one', next: 'end', copy: { label: 'First' } }, { id: 'two', next: 'other', copy: { note: 'x' } }, { id: 'three', next: 'end' }] };
+  const options = { tree: { start: 'start', steps: { start, end: { id: 'end', choices: [] }, other: { id: 'other', choices: [] } } }, catalog: initialCatalog, step: () => ({ view: null }) as never };
+  const t = scriptedTransport<unknown>({ ...options, thinkMs: Number.NaN, controls: { unit: 'kg' }, controlsOnNavigate: 'keep' });
+  assert.deepEqual(t.choices().map(choice => choice.label), ['First', 'two', 'three']);
+  assert.deepEqual(t.controls(), { unit: 'kg' });
+  assert.deepEqual(await t.setControls({ unit: 't' }), { ok: true, reply: '', title: '', view: null }, 'values set before the first step show it');
+  const named = scriptedTransport<unknown>({ ...options, thinkMs: 0, label: (choice, step) => `${step.id}/${choice.id}` });
+  assert.equal(named.choices()[0]!.label, 'start/one');
+  assert.deepEqual((await collect(named.send({ prompt: 'START/ONE', history: [] }, new AbortController().signal))).map(event => event.type), ['done']);
+});
+
+test('a turn that is stopped or whose conversation is disposed ends without moving on', async () => {
+  const aborted = [{ type: 'error', code: 'aborted' }];
+  const { t, seen } = transport();
+  assert.deepEqual(await send(t, 'sales', AbortSignal.abort()), aborted);
+  assert.deepEqual(await t.restart(AbortSignal.abort()), { ok: false, code: 'aborted' });
+  assert.deepEqual(await collect(t.send({ history: [] } as never, new AbortController().signal)), [{ type: 'error', code: 'request' }]);
+  assert.equal(seen.length, 0);
+
+  const controller = new AbortController();
+  const stopping = scriptedTransport({ tree, catalog: initialCatalog, thinkMs: 0, step: () => { controller.abort(); return { reply: 'late', title: '', view: null }; } });
+  assert.deepEqual(await send(stopping, 'sales', controller.signal), aborted);
+  assert.equal(stopping.canGoBack(), false);
+
+  t.conversation.subscribe(snapshot => { if (snapshot.status === 'building') t.conversation.dispose(); });
+  assert.deepEqual(await send(t, 'sales'), aborted);
+  assert.deepEqual(await send(t, 'costs'), [{ type: 'error', code: 'request' }]);
+});

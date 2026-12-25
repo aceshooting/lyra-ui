@@ -662,3 +662,16 @@ it('forgets a press whose release went to another window', async () => {
   expect(picked.length).to.equal(1);
   expect(picked[0] === target).to.equal(true);
 });
+
+it('keeps the highlight where the tree ends and treats an exclusion that is not text as none', async () => {
+  const { root, picker } = await stage();
+  (picker as unknown as { exclude: unknown }).exclude = ['#para'];
+  await activate(picker);
+  const picked = oneEvent(picker, 'lr-element-pick');
+  await moveTo(root.querySelector('#para')!);
+  await waitUntil(() => outline(picker) !== null);
+  await sendKeys({ press: 'ArrowDown' });
+  await sendKeys({ press: 'Enter' });
+  expect((await picked as CustomEvent<LyraElementPickDetail>).detail.element.id).to.equal('para');
+  await resetMouse();
+});

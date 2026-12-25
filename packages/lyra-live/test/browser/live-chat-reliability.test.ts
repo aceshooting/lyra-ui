@@ -157,6 +157,8 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
     element.viewOptions = null as unknown as {};
     element.toolLabel = () => { throw new Error('label boom'); };
     element.errorText = () => { throw new Error('errorText boom'); };
+    element.quickTools = null as unknown as [];
+    await elementUpdated(element);
     element.quickTools = [{ name: 'inspect', input: circular as unknown as null }];
     await elementUpdated(element);
 
@@ -167,7 +169,7 @@ describe('lr-live-chat reliability, i18n, focus, and forced-colors', () => {
 
     // Circular quickTool input must not throw synchronously.
     const quickChip = element.shadowRoot!.querySelector<HTMLElement>('.quick-tools')!;
-    quickChip.dispatchEvent(new CustomEvent('lr-suggestion-select', { detail: { suggestionId: 'tool-0' }, bubbles: true, composed: true }));
+    for (let press = 0; press < 2; press += 1) quickChip.dispatchEvent(new CustomEvent('lr-suggestion-select', { detail: { suggestionId: 'tool-0' }, bubbles: true, composed: true }));
     await elementUpdated(element);
 
     // Prototype key error code `'constructor'` must render localized fallback, never blank.

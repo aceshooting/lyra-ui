@@ -486,9 +486,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const target = index + offset;
     if (index < 0 || target < 0 || target >= items.length) return;
     const next = [...items];
-    const [moved] = next.splice(index, 1);
-    if (!moved) return;
-    next.splice(target, 0, moved);
+    next.splice(target, 0, ...next.splice(index, 1));
     this.requestedChange = { id: item.id, reason: 'reorder', toIndex: target };
     this.emitChange(next.map((candidate) => toPromptQueueItem(candidate)), 'reorder', item.id);
   }

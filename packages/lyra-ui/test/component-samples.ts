@@ -1,0 +1,173 @@
+import { nextFrame } from '@open-wc/testing';
+import '../src/all.js';
+import '../src/components/lr-graph.js';
+import '../src/components/lr-knowledge-graph-explorer.js';
+
+export type SampleComponent = HTMLElement & { updateComplete: Promise<unknown>; requestUpdate(): void };
+
+const rows = ['a', 'b', 'c'].map(id => ({ id, label: `Row ${id}`, name: `Row ${id}`, value: id, text: `Text ${id}` }));
+const nested = '<button type="button">One</button><button type="button">Two</button>';
+
+/** Markup and data of one component; `props` are assigned before it is connected. */
+export const COMPONENTS: Record<string, { attrs?: string; body?: string; props?: Record<string, unknown> }> = {
+  'lr-app-rail': { attrs: 'label="Main" resizable collapsible', body: '<lr-app-rail-item href="#a">A</lr-app-rail-item>' },
+  'lr-app-rail-item': { attrs: 'href="#a" expanded', body: 'A<a slot="children" href="#b">B</a>' },
+  'lr-app-rail-group': { attrs: 'heading="Group" collapsible', body: '<lr-app-rail-item href="#a">A</lr-app-rail-item>' },
+  'lr-bottom-nav': { body: '<lr-bottom-nav-item href="#a">A</lr-bottom-nav-item>' },
+  'lr-breadcrumb': { body: '<lr-breadcrumb-item href="#a">A</lr-breadcrumb-item><lr-breadcrumb-item>B</lr-breadcrumb-item>' },
+  'lr-card': { attrs: 'href="#a"', body: 'Body' },
+  'lr-carousel': { attrs: 'navigation pagination', body: '<div>One</div><div>Two</div>' },
+  'lr-command-palette': { attrs: 'open', props: { commands: rows } },
+  'lr-dashboard-grid': { attrs: 'cells-resizable', body: '<div slot="a">A</div>', props: { layout: rows.map((row, i) => ({ cellId: row.id, x: i, y: 0, w: 1, h: 1 })) } },
+  'lr-details': { attrs: 'open summary="More"', body: 'Body' },
+  'lr-dock-panel': { attrs: 'collapsible extent="8rem"', body: nested },
+  'lr-masonry': { body: '<div>One</div><div>Two</div>' },
+  'lr-menu': { attrs: 'label="Menu"', body: '<lr-menu-item>One</lr-menu-item><lr-menu-item>Two</lr-menu-item>' },
+  'lr-menubar': { attrs: 'label="Bar"', body: '<lr-menubar-item>File<lr-menu slot="menu" label="File"><lr-menu-item>Open</lr-menu-item></lr-menu></lr-menubar-item>' },
+  'lr-multi-split': { attrs: 'collapse="start"', body: '<div>One</div><div>Two</div>' },
+  'lr-navigation-menu': { attrs: 'label="Main" indicator', body: '<lr-navigation-menu-item>One<div slot="panel"><a href="#a">A</a></div></lr-navigation-menu-item>' },
+  'lr-page': { body: '<div slot="header">Header</div><nav slot="navigation">Nav</nav><main>Main</main>' },
+  'lr-reorder-list': { body: '<lr-reorder-item>One</lr-reorder-item><lr-reorder-item>Two</lr-reorder-item>' },
+  'lr-responsive-panel': { attrs: 'mode="auto" overlay-breakpoint="40rem" open label="Panel"', body: nested },
+  'lr-section-nav': { attrs: 'label="Sections" selector="h2"' },
+  'lr-segmented': { props: { items: rows, value: 'a' } },
+  'lr-split-panel': { attrs: 'snap="50%"', body: '<div slot="start">One</div><div slot="end">Two</div>' },
+  'lr-stepper': { attrs: 'orientation="auto"', props: { steps: rows.map(row => ({ stepId: row.id, label: row.label, state: 'pending' })) } },
+  'lr-tab-group': { attrs: 'overflow="drawer" mobile-breakpoint="40rem"', body: '<lr-tab slot="nav" panel="a">A</lr-tab><lr-tab-panel name="a">A</lr-tab-panel>' },
+  'lr-virtual-list': { props: { items: rows, renderItem: (item: { label: string }) => item.label } },
+  'lr-widget': { attrs: 'label="Widget" fullscreen', body: 'Body' },
+  'lr-copy-button': { attrs: 'value="text"' },
+  'lr-export-button': { props: { rows } },
+  'lr-json-viewer': { props: { data: { a: [1, 2, { b: true }] } } },
+  'lr-known-date': { attrs: 'label="Date" value="2026-02-03"' },
+  'lr-live-region': { attrs: 'throttle-ms="10"' },
+  'lr-number-ticker': { attrs: 'value="42"' },
+  'lr-random-content': { body: '<p>One</p><p>Two</p>' },
+  'lr-style-panel': {},
+  'lr-tour': { attrs: 'open', props: { steps: [{ id: 'a', title: 'A', target: 'body' }] } },
+  'lr-transfer-manager': { attrs: 'with-pagination page-size="2"', props: { transfers: rows.map(row => ({ id: row.id, name: row.name, status: 'queued' })) } },
+  'lr-task-list': { props: { items: rows.map(row => ({ id: row.id, label: row.label, status: 'pending' })) } },
+  'lr-terminal': { attrs: 'content="one"' },
+  'lr-compare-panel': { attrs: 'sync-scroll', body: '<div slot="a">A</div><div slot="b">B</div>' },
+  'lr-artifact-panel': { attrs: 'label="Artifact"', body: 'Body' },
+  'lr-span-waterfall': { props: { spans: rows.map((row, i) => ({ id: row.id, name: row.name, kind: 'tool', status: 'ok', startMs: i, endMs: i + 5 })) } },
+  'lr-trace-tree': { props: { spans: rows.map((row, i) => ({ id: row.id, name: row.name, kind: 'tool', status: 'ok', startMs: i, endMs: i + 5 })) } },
+  'lr-checkbox-group': { attrs: 'label="Group"', body: '<lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>', props: { value: ['a'] } },
+  'lr-code-editor': { attrs: 'label="Code" value="a = 1" language="python"' },
+  'lr-color-picker': { attrs: 'label="Color" value="#336699"' },
+  'lr-combobox': { attrs: 'label="Pick" value="a"', body: '<lr-option value="a">A</lr-option><lr-option value="b">B</lr-option>' },
+  'lr-date-picker': { attrs: 'value="2026-02-03"' },
+  'lr-date-input': { attrs: 'label="Date" value="2026-02-03"' },
+  'lr-locale-picker': { attrs: 'without-flags label="Language" value="en"' },
+  'lr-otp-input': { attrs: 'label="Code" value="12"' },
+  'lr-period-picker': { attrs: 'value="all"' },
+  'lr-radio-group': { attrs: 'label="Group" value="a"', body: '<lr-radio value="a">A</lr-radio><lr-radio value="b">B</lr-radio>' },
+  'lr-select': { attrs: 'label="Pick" value="a"', body: '<lr-option value="a">A</lr-option><lr-option value="b">B</lr-option>' },
+  'lr-slider': { attrs: 'label="Level" range min-value="10" max-value="60" with-markers with-tooltip' },
+  'lr-swatch-picker': { props: { items: [{ value: 'a', color: '#fff', label: 'A' }] } },
+  'lr-time-input': { attrs: 'label="Time" value="10:30"' },
+  'lr-toggle-group': { attrs: 'label="Group"', body: '<lr-toggle value="a">A</lr-toggle><lr-toggle value="b">B</lr-toggle>', props: { value: ['a'] } },
+  'lr-token-input': { attrs: 'label="Tags"', props: { value: ['a', 'b'] } },
+  'lr-transfer-list': { props: { items: rows, value: ['a'] } },
+  'lr-tree-select': { attrs: 'label="Tree"', props: { nodes: rows } },
+  'lr-agent-workspace': { body: '<div slot="main">Main</div>' },
+  'lr-chat-viewport': { body: '<div>Message</div>' },
+  'lr-prompt-input': { attrs: 'label="Message" value="Hello"' },
+  'lr-prompt-queue': { props: { items: rows } },
+  'lr-push-to-talk': {},
+  'lr-thread-list': { props: { threads: rows.map(row => ({ id: row.id, title: row.label })) } },
+  'lr-transcript-feed': { props: { entries: rows.map(row => ({ id: row.id, speaker: 'A', text: row.text })) } },
+  'lr-usage-badge': { attrs: 'tokens-in="10" cost-text="1"' },
+  'lr-message-feedback': {},
+  'lr-suggestion-chips': { props: { suggestions: rows } },
+  'lr-embedding-explorer': { props: { points: rows.map((row, i) => ({ id: row.id, label: row.label, x: i, y: i })) } },
+  'lr-mind-map': { props: { topics: [{ id: 'a', label: 'A', children: [{ id: 'b', label: 'B' }] }] } },
+  'lr-path-strip': { props: { path: rows } },
+  'lr-memory-panel': { props: { shortTerm: rows, longTerm: rows } },
+  'lr-rag-answer': { attrs: 'answer="Because"' },
+  'lr-retrieval-results': { props: { chunks: rows.map(row => ({ id: row.id, text: row.text, score: 0.5, source: { id: row.id, name: row.name } })) } },
+  'lr-source-picker': { props: { sources: rows } },
+  'lr-ingestion-queue': { props: { items: rows } },
+  'lr-accordion': { body: '<lr-accordion-item label="One" expanded>A</lr-accordion-item><lr-accordion-item label="Two">B</lr-accordion-item>' },
+  'lr-menu-item': { body: 'Open' },
+  'lr-button-group': { attrs: 'label="Group"', body: '<lr-button>One</lr-button><lr-button>Two</lr-button>' },
+  'lr-control-group': { attrs: 'label="Group"', body: '<lr-input label="A"></lr-input><lr-button>Go</lr-button>' },
+  'lr-scroller': { attrs: 'label="Row"', body: '<button type="button">One</button>' },
+  'lr-drilldown-panel': { props: { path: [{ nodeId: 'a', label: 'A', documents: rows.map(row => ({ documentId: row.id, name: row.name })), entities: rows }] } },
+  'lr-filter-bar': { attrs: 'label="Filters"', props: { filters: [
+    { filterId: 'name', label: 'Name', type: 'text' },
+    { filterId: 'city', label: 'City', type: 'combobox', options: rows },
+    { filterId: 'kind', label: 'Kind', type: 'checkbox-menu', options: rows },
+    { filterId: 'day', label: 'Day', type: 'date' },
+  ] } },
+  'lr-chunk-inspector': { props: { chunks: rows.map(row => ({ ...row, score: 0.5 })) } },
+  'lr-source-list': { body: '<lr-source-card heading="A" source-id="a"></lr-source-card><lr-source-card heading="B" source-id="b"></lr-source-card>' },
+  'lr-neighbor-list': { attrs: 'expandable', props: { rows: rows.map(node => ({ relation: 'knows', direction: 'out', node })) } },
+  'lr-node-palette': { attrs: 'reorderable', props: { items: rows.map(row => ({ type: row.id, label: row.label })) } },
+  'lr-graph-legend': { props: { types: rows } },
+  'lr-graph': { attrs: 'label="Graph"', props: { nodes: rows, edges: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }] } },
+  'lr-knowledge-graph-explorer': { props: { nodes: rows, edges: [{ source: 'a', target: 'b' }] } },
+  'lr-retrieval-compare': { props: { sets: rows.map(row => ({ id: row.id, label: row.label, chunks: rows })) } },
+  'lr-retrieval-trace': { props: { stages: rows.map((row, i) => ({ id: row.id, kind: 'embed', startMs: i, endMs: i + 5, status: 'ok' })) } },
+  'lr-rag-eval-dashboard': { props: {
+    metrics: rows.map(row => ({ id: row.id, label: row.label, category: 'retrieval' })),
+    runs: rows.map(row => ({ id: row.id, label: row.label, metrics: { a: 0.5, b: 0.7 } })),
+  } },
+  'lr-entity-dossier': { props: { entity: rows[0], chunks: rows } },
+  'lr-citation-badge': { attrs: 'index="1" source-id="a" label="Source"' },
+  'lr-entity-chip': { attrs: 'entity-id="a" text="Paris"' },
+  'lr-comment-thread': { attrs: 'label="Comments"', props: { comments: rows.map(row => ({ id: row.id, author: row.name, text: row.text, body: row.text })) } },
+  'lr-conversation-item': { attrs: 'label="Chat"' },
+  'lr-voice-picker': { props: { catalog: [{ id: 'p', label: 'P', voices: rows }] } },
+  'lr-model-settings-panel': {},
+  'lr-stream-status': {},
+  'lr-chat-composer': { attrs: 'value="Hello"' },
+  'lr-chat-message': { body: 'Hello' },
+  'lr-message-actions': { attrs: 'label="Actions"' },
+  'lr-message-parts': { props: { parts: rows.map(row => ({ id: row.id, type: 'text', text: row.text })) } },
+  'lr-generation-metrics': {},
+  'lr-code-block': { body: 'a = 1' },
+  'lr-branch-picker': { attrs: 'label="Branch" index="1"' },
+  'lr-divider': { body: 'Or' },
+  'lr-counter': { attrs: 'date="2030-01-01T00:00:00Z"' },
+  'lr-diff-view': { props: { oldText: 'a\nb', newText: 'a\nc' } },
+  'lr-relative-time': { attrs: 'date="2020-01-01T00:00:00Z"' },
+  'lr-element-picker': {},
+  'lr-input': { attrs: 'value="a"' },
+  'lr-button': { body: 'Go' },
+  'lr-icon-button': { attrs: 'label="Close" name="close"' },
+  'lr-textarea': { attrs: 'label="Text" value="a"' },
+  'lr-number-input': { attrs: 'value="1"' },
+  'lr-duration-input': { attrs: 'label="Time"' },
+  'lr-date-time-input': { attrs: 'label="When" value="2026-02-03T10:30"' },
+  'lr-recurrence-input': {},
+  'lr-editable': { attrs: 'label="Name" value="a"' },
+  'lr-key-value-input': { attrs: 'label="Env"', props: { entries: rows.map(row => ({ id: row.id, key: row.id, value: row.value })) } },
+  'lr-markdown-editor': { attrs: 'label="Text" value="a"' },
+  'lr-rich-text-editor': { attrs: 'label="Text" value="a"' },
+  'lr-phone-input': { attrs: 'label="Phone"' },
+  'lr-rubric-form': { attrs: 'label="Rubric"', props: { keys: rows.map(row => ({ key: row.id, label: row.label, type: 'text' })) } },
+  'lr-search-query-input': { attrs: 'label="Search"', props: { facets: rows.map(row => ({ key: row.id, label: row.label })) } },
+  'lr-signature-pad': { attrs: 'label="Sign"' },
+  'lr-time-range': { attrs: 'start="10:00" end="12:00"' },
+  'lr-emoji-picker': { attrs: 'label="Emoji"', props: { groups: [{ label: 'Faces', emojis: [{ emoji: '😀', label: 'Smile' }, { emoji: '😎', label: 'Cool' }] }] } },
+  'lr-country-picker': {},
+};
+
+/** A new, unconnected component with its sample markup and data. */
+export function createSample(tag: string): SampleComponent {
+  const { attrs = '', body = '', props = {} } = COMPONENTS[tag]!;
+  const host = document.createElement('div');
+  host.innerHTML = `<${tag} ${attrs}>${body}</${tag}>`;
+  return Object.assign(host.firstElementChild as SampleComponent, props);
+}
+
+const parts = (el: SampleComponent): number => el.shadowRoot!.querySelectorAll('[part]').length;
+
+/** Waits for the component's pending renders and returns the number of its parts. */
+export async function settled(el: SampleComponent): Promise<number> {
+  await el.updateComplete;
+  await nextFrame();
+  await el.updateComplete;
+  return parts(el);
+}

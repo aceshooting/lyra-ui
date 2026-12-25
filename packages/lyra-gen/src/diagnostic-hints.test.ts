@@ -34,6 +34,7 @@ test('schemaHint names allowed values, bounds and shapes from the declared schem
   assert.equal(schemaHint('schema.enum', { type: 'string', enum: ['a', 'b'] }, ''), 'Allowed values: "a", "b".');
   assert.equal(schemaHint('schema.range', { type: 'integer', minimum: 1, maximum: 6 }, ''), 'Expected an integer from 1 to 6.');
   assert.equal(schemaHint('schema.length', { type: 'string', maxLength: 8 }, ''), 'Expected a string of at most 8 characters.');
+  assert.equal(schemaHint('schema.property', { type: 'object', properties: {}, additionalProperties: false }, ''), 'This object admits no properties.');
   assert.equal(schemaHint('schema.type', { type: 'array', items: { type: 'number' }, maxItems: 3 }, ''), 'Expected an array of at most 3 items, each a number.');
   assert.equal(schemaHint('schema.required', { type: 'array', items: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } }, '/0/name'), 'Add the required property "name" (a string).');
   assert.equal(schemaHint('schema.property', { type: 'object', properties: { name: { type: 'string' } } }, '/namz'), 'Did you mean "name"? Allowed properties: name.');

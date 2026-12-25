@@ -35,10 +35,16 @@ describe('lr-live-chat browser mode', () => {
     const input = element.shadowRoot?.querySelector<HTMLElement & { value: string }>('[data-control="key"]');
     if (!input) throw new Error('key input missing');
     await elementUpdated(input);
+    // Ticked before the key is typed, so the key is kept on the device from the start.
+    const early = element.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>('[data-control="remember"]')!;
+    early.checked = true;
+    early.dispatchEvent(new Event('change', { bubbles: true }));
+    await elementUpdated(element);
     input.value = FAKE_KEY;
     input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     expect(input.value).to.equal('');
     await waitFor(element, '[data-control="forget"]');
+    expect(localStorage.getItem(`${NAMESPACE}:key:openai`)).to.equal(FAKE_KEY);
     await waitUntil(() => element.shadowRoot?.querySelector('[data-control="model"]') !== null, 'models listed after the key');
 
     await sendAndWait(element, 'Show sales');
@@ -52,6 +58,19 @@ describe('lr-live-chat browser mode', () => {
     expect(carrying.length > 0).to.equal(true);
     expect([...new Set(carrying)]).to.deep.equal(['https://api.openai.com']);
     expect(element.shadowRoot?.querySelector('[part~="usage"]')?.textContent).to.include('output tokens · Counted by the browser');
+
+    // Ticking "remember" keeps the key on the device; unticking it leaves the key to this tab only.
+    const remember = async (on: boolean): Promise<void> => {
+      const box = element.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>('[data-control="remember"]')!;
+      box.checked = on;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      await elementUpdated(element);
+    };
+    const kept = (): boolean[] => [localStorage, sessionStorage].map(storage => storage.getItem(`${NAMESPACE}:key:openai`) !== null);
+    await remember(true);
+    expect(kept()).to.deep.equal([true, true]);
+    await remember(false);
+    expect(kept()).to.deep.equal([false, true]);
 
     // Forget clears the key; the field comes back empty.
     element.shadowRoot?.querySelector<HTMLElement>('[data-control="forget"]')?.click();

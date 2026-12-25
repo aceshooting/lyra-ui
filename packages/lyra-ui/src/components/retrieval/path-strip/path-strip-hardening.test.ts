@@ -48,3 +48,14 @@ describe('lr-path-strip hardening', () => {
     expect(focused).to.deep.equal(['C']);
   });
 });
+
+it('opens nothing from an empty path', async () => {
+  const el = await fixture<LyraPathStrip>(html`<lr-path-strip></lr-path-strip>`);
+  let prevented = false;
+  el.shadowRoot!.querySelector('[part="base"]')!.addEventListener('keydown', (event) => { queueMicrotask(() => { prevented ||= event.defaultPrevented; }); });
+  for (const key of ['Enter', 'ArrowRight', 'End']) {
+    el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }
+  await Promise.resolve();
+  expect(prevented).to.equal(false);
+});

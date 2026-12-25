@@ -569,13 +569,12 @@ describe('overlay semantic and lifecycle regressions', () => {
     await el.updateComplete;
 
     const popup = el.shadowRoot!.querySelector('[part~="popup"]') as HTMLElement;
-    expect(popup.getAttribute('role')).to.equal('dialog');
-
     const trigger = el.querySelector('[slot="trigger"]') as HTMLButtonElement;
     const customContent = el.querySelector(tagName)!;
     const action = customContent.shadowRoot!.querySelector('button') as HTMLButtonElement;
     await focusByKeyboard(trigger);
     await el.updateComplete;
+    expect(popup.getAttribute('role')).to.equal('dialog');
     action.focus();
     await el.updateComplete;
     expect(el.open, 'focus moving into an actionable open shadow root must keep the tooltip open').to.be.true;

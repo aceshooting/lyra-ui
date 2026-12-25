@@ -1164,7 +1164,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (!base) return;
     base.toggleAttribute(
       'data-fit-frame-contained',
-      computeDeferredFitContained(deferred, this.fitToWidth, this.clientWidth, this.cells, this.layout),
+      // The width forces a layout, so only a deferred fitted frame reads it.
+      deferred && this.fitToWidth &&
+        computeDeferredFitContained(deferred, this.fitToWidth, this.clientWidth, this.cells, this.layout),
     );
   }
 

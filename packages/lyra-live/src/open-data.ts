@@ -408,7 +408,7 @@ async function faoAgriculture(input: unknown, net: Net): Promise<unknown> {
     const trimmed = value?.trim() ?? '';
     const numeric = Number(trimmed);
     if (!code || !countries.includes(code) || !trimmed || !Number.isFinite(numeric) || !Number.isFinite(Number(year))) continue;
-    const entry = byCountry.get(code) ?? { country: (entity ?? code).slice(0, 80), years: [], values: [] };
+    const entry = byCountry.get(code) ?? { country: (entity || code).slice(0, 80), years: [], values: [] };
     entry.years.push(Number(year));
     entry.values.push(figure(numeric));
     byCountry.set(code, entry);

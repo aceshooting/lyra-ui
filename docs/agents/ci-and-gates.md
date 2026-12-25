@@ -330,10 +330,11 @@ Node 22 uses `package.json#packageManager` (`pnpm@12.30.1`).
 lyra-ide, lyra-translations and lyra-cdn. Each runs its existing complete `test:coverage` command and its
 whole-source floors; the Map, 3D and CDN commands include their Chromium portions, so only those three
 legs run in the Playwright image; the Node-only flags, IDE and translations legs run on the hosted VM and
-pay no container pull or teardown. The Chromium DOCX platform leg owns the seventh companion report. Ordinary companion tests and package checks remain
+pay no container pull or teardown. The Chromium platform leg that qualifies the DOCX editor, generated views and live
+chat owns the lyra-docs, lyra-gen and lyra-live reports. Ordinary companion tests and package checks remain
 separate gates. Reports and metadata are retained per package, and missing report artifacts fail.
 
-Each of the eight packages has one explicit Codecov flag in `codecov.yml`. UI's flag covers its
+Each of the ten packages has one explicit Codecov flag in `codecov.yml`. UI's flag covers its
 `src/`; companion flags cover their own package trees, with their existing coverage censuses
 deciding which original runtime and tooling files are measured. Generated catalog, asset and
 renderer data do not become measured code merely because their package has a flag.
@@ -342,6 +343,13 @@ source paths are canonical repository-relative package paths. It rejects missing
 sources, duplicate aliases, incomplete records and inconsistent line counts, preserving every
 coverage counter. This avoids confusing identical package-local paths such as
 `scripts/check-package.mjs` across packages.
+
+The lyra-gen and lyra-live reports merge their complete Node tests, lyra-gen's saved-dashboard host
+scenario and their Chromium tests. All of them run one instrumented build in `.test-output/`, so the
+native captures are added up over raw V8 ranges before they are mapped to the source
+(`scripts/lib/coverage/companion-coverage.mjs`). Their floor counts lines as Codecov does: a line with
+an untaken branch is not covered. In CI and in `scripts/ci.sh` the coverage command replaces the
+Chromium run of those suites; Firefox and WebKit run them without coverage.
 
 Every upload names only that prepared report and its matching flag, disables report discovery and
 file fixes, and leaves Codecov outages informational. Local coverage commands and floors remain
@@ -529,7 +537,7 @@ before they measure); re-rolling to get past a broken test or a benchmark interv
 
 `./scripts/ci.sh` consolidates the six primary jobs into one Node 22/Chromium run. It requires the exact Node patch recorded in `.nvmrc` and pnpm to match `package.json#packageManager`, so a green run under another patch is not mistaken for CI; run `nvm use` first. It reuses one install, one library build and one Storybook build, and omits the external Codecov and artifact-upload actions (the blocking local equivalents of bundle-size, coverage and visual regression still run; `codecov:bundle` is reporting only). It includes the networked, content-addressed pinned-upstream-manifest check (an unavailable registry or changed artifact fails the run rather than falling back to a clone-generated manifest), the checksum-pinned actionlint workflow gate and the [repository hygiene checks](#repository-hygiene-checks).
 
-The local aggregate also runs all seven complete companion coverage commands and prepares all eight
+The local aggregate also runs all nine complete companion coverage commands and prepares all ten
 Codecov reports to check source ownership; it does not upload them.
 
 - `./scripts/ci.sh --platform` adds the unsharded `test:platform` browser sweep under the active

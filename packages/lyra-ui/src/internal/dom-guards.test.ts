@@ -155,6 +155,8 @@ it('memoizes image-map lookups per traversal cache and charges work only on a mi
   expect(cachedImageMapImageFor(cache, area, consume) === image).to.equal(true);
   expect(work).to.equal(spent);
   expect(cachedImageMapImageFor(new Map(), area, () => false) === null).to.equal(true);
+  const drawn = document.createElementNS('http://www.w3.org/2000/svg', 'area');
+  expect(cachedImageMapImageFor(cache, drawn, consume) === null, 'an SVG element of that name').to.equal(true);
 });
 
 it('charges bounded node work until the ceiling, then records the nodes truncation', () => {

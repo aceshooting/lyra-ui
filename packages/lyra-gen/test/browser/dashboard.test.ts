@@ -429,6 +429,35 @@ describe('controlled generated dashboard composition', () => {
     expect(signal?.aborted).to.equal(true);
     expect(removed.binding.state.revision).to.equal(0);
   });
+
+  it('refuses a layout, a panel or a grid proposal that does not match what is shown, and keeps the screen', async () => {
+    const dashboard = await mounted({ persist: () => { throw new Error('offline'); } });
+    try {
+      const { grid, binding } = dashboard;
+      const document = binding.panel('table')!.document!;
+      const constraints = { columns: 6, maxRows: 20, maxPanels: 4, collision: 'reject' } as const;
+      const bind = (change: object) => () => new DashboardGridBinding({ grid, catalog: initialCatalog, state: binding.state, constraints, panels: [], ...change });
+      expect(bind({ state: { ...binding.state, version: 2 } })).to.throw('layout state');
+      expect(bind({ state: () => 1 })).to.throw('layout state');
+      expect(bind({})).to.throw('identities');
+      expect(bind({ panels: binding.state.panels.map(({ id }) => ({ id, view: { version: '9' } })) })).to.throw('panel document');
+      expect(() => binding.updatePanel('table', document)).to.throw('stale');
+      expect(() => binding.updatePanel('gone', { ...document, revision: document.revision + 1 })).to.throw('stale');
+      expect(binding.focusPanel('gone')).to.equal(false);
+      const { layout } = grid;
+      for (const proposal of [undefined, layout.slice(1), layout.map(entry => ({ ...entry, cellId: 'table' })), layout.map(entry => ({ ...entry, cellId: `${entry.cellId}-other` }))]) {
+        grid.dispatchEvent(new CustomEvent('lr-layout-change', { detail: { layout: proposal } }));
+        await nextFrame();
+      }
+      expect(binding.state.revision).to.equal(0);
+      expect(await binding.setPinned('table', true)).to.equal(false);
+      expect(dashboard.layoutStatus.textContent).to.equal('Layout could not be saved.');
+      expect(binding.state.revision).to.equal(0);
+      binding.dispose();
+      expect(() => binding.updatePanel('table', document)).to.throw('disposed');
+      expect(await binding.setPinned('table', true)).to.equal(false);
+    } finally { dashboard.dispose(); }
+  });
 });
 
 describe('graduated public Lit dashboard template', () => {
@@ -468,5 +497,29 @@ describe('graduated public Lit dashboard template', () => {
       expect(shadow.querySelectorAll('script').length).to.equal(0);
       await expect(exported).to.be.accessible();
     } finally { URL.revokeObjectURL(url); }
+  });
+
+  it('ignores events of nested parts and marks without a record, and keeps a pinned panel in its place', async () => {
+    const dashboard = await mounted();
+    const shared = new SharedDashboardState(() => true);
+    const linked = bindDashboardSelection({ table: table(dashboard), chart: chart(dashboard), shared, scope: 'nested', rowId: row => row.c0, keys: ['North', 'South'] });
+    try {
+      for (const [host, name, detail] of [[table(dashboard), 'lr-selection-change', { selectedRowKeys: ['North'] }], [chart(dashboard), 'lr-datum-activate', { index: 0 }], [dashboard.grid, 'lr-layout-change', { layout: [] }]] as const) {
+        const nested = document.createElement('span');
+        host.append(nested);
+        nested.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+        nested.remove();
+      }
+      for (const index of [9, 0.5, '0', undefined]) chart(dashboard).dispatchEvent(new CustomEvent('lr-datum-activate', { detail: { index } }));
+      chart(dashboard).dispatchEvent(new CustomEvent('lr-datum-activate', { detail: null }));
+      expect(shared.snapshot('nested').selection).to.deep.equal([]);
+      const [first] = dashboard.binding.state.panels;
+      expect(await dashboard.binding.setPinned(first!.id, true)).to.equal(true);
+      const pinned = dashboard.binding.state;
+      const layout = [...dashboard.grid.layout].map(cell => (cell.cellId === first!.id ? { ...cell, h: cell.h + 1 } : { ...cell }));
+      dashboard.grid.dispatchEvent(new CustomEvent('lr-layout-change', { detail: { layout } }));
+      await waitUntil(() => dashboard.layoutStatus.textContent !== '');
+      expect(dashboard.binding.state).to.equal(pinned);
+    } finally { linked.dispose(); shared.dispose(); dashboard.dispose(); }
   });
 });

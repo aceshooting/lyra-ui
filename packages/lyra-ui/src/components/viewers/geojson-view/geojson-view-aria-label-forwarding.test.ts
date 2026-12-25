@@ -944,6 +944,15 @@ describe('max-height', () => {
   });
 });
 
+/** The metadata joins the tab order once its overflow is measured, a moment after the load. */
+async function metadataReachable(el: LyraGeoJsonViewer): Promise<void> {
+  const metadata = el.shadowRoot!.querySelector<HTMLElement>('[part="metadata"]')!;
+  await waitUntil(
+    () => metadata.tabIndex === 0 || (metadata.scrollHeight <= metadata.clientHeight && metadata.scrollWidth <= metadata.clientWidth),
+    'the scrollable metadata never became keyboard reachable',
+  );
+}
+
 describe('accessibility', () => {
   it('is accessible once loaded', async () => {
     stubFetch(FEATURE_COLLECTION);
@@ -959,8 +968,7 @@ describe('accessibility', () => {
       { timeout: 2000 }
     );
     await useDeterministicMapStyle(el);
-    await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]')?.getAttribute('tabindex') === '0',
-      'the overflowing metadata takes a tab stop once it is measured');
+    await metadataReachable(el);
     await expect(el).to.be.accessible();
   });
 
@@ -978,8 +986,7 @@ describe('accessibility', () => {
       { timeout: 2000 }
     );
     await useDeterministicMapStyle(el);
-    await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]')?.getAttribute('tabindex') === '0',
-      'the overflowing metadata takes a tab stop once it is measured');
+    await metadataReachable(el);
     await expect(el).to.be.accessible();
   });
 });

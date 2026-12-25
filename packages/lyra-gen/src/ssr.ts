@@ -87,7 +87,7 @@ function validateEnvelope(input: unknown, catalog: LyraGenCatalog, limits?: Part
   if (data['direction'] !== undefined && data['direction'] !== 'ltr' && data['direction'] !== 'rtl') return failure('ssr.context', 'Invalid snapshot direction.');
   if (data['locale'] !== undefined) {
     if (typeof data['locale'] !== 'string' || data['locale'].length > 64) return failure('ssr.context', 'Invalid snapshot locale.');
-    try { if (Intl.getCanonicalLocales(data['locale']).length !== 1) return failure('ssr.context', 'Invalid snapshot locale.'); }
+    try { Intl.getCanonicalLocales(data['locale']); }
     catch { return failure('ssr.context', 'Invalid snapshot locale.'); }
   }
   const restored = restoreSnapshot(data['snapshot'], catalog, { limits });
@@ -147,7 +147,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
-        const formatters = columns.map(column => column.format === undefined && envelope.locale === undefined ? undefined : tableValueFormatter(column.format, envelope.locale ?? 'en'));
+        const formatters = columns.map(column => envelope.locale === undefined ? undefined : tableValueFormatter(column.format, envelope.locale));
         return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map((column, index) => {
           const formatter = formatters[index];
           return html`<td>${formatter ? formatter(row[column.key], column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined) : plainText(row[column.key])}</td>`;

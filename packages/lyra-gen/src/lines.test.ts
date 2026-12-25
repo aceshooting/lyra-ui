@@ -5,7 +5,7 @@ import { dashboardCatalog } from './catalog.js';
 import { LINES_HEADER, createLinesParser, encodeLines, parseLines } from './lines.js';
 import { buildLinesPrompt } from './prompts-lines.js';
 import { validateView } from './runtime.js';
-import type { LyraGenNode, LyraGenView } from './types.js';
+import type { LyraGenCatalog, LyraGenNode, LyraGenView } from './types.js';
 
 interface Scenario { readonly id: string; readonly root: LyraGenNode; readonly refinement?: { readonly node: LyraGenNode } }
 // The benchmark corpus is plain authored data; a computed specifier keeps it out of the type graph.
@@ -255,4 +255,58 @@ test('Lines parser enforces exact UTF-8 maxBytes on newline-terminated input and
   const step = stream.push(`${header}\n${'🚀'.repeat(12)}`);
   assert.equal(step.status, 'error');
   assert.equal(step.diagnostics[0]?.code, 'lines.limit-bytes');
+});
+
+test('a view Lines cannot write is refused at its path, and empty text and escaped characters survive', () => {
+  const root = (extra: object): LyraGenView => viewOf({ id: 'root', type: 'text', ...extra } as LyraGenNode);
+  const codeOf = (view: LyraGenView): string[] => codes(encodeLines(view, catalog));
+  assert.deepEqual(codeOf(root({ id: 'has space' })), ['lines.encode.id']);
+  assert.deepEqual(codeOf(root({ id: 7 })), ['lines.encode.id']);
+  assert.deepEqual(codeOf(viewOf({ id: 'root', type: 'stat', props: { label: undefined, value: 1 } } as never)), ['lines.encode.value']);
+  assert.deepEqual(codeOf(viewOf({ id: 'root', type: 'stat', props: { label: Number.NaN, value: 1 } } as never)), ['lines.encode.value']);
+  assert.match(encoded(root({ text: '' })), / \|$/mu);
+  const odd = { ...catalog, id: 'odd id' };
+  const text = encodeLines({ ...root({ text: 'x' }), catalog: { id: odd.id, version: odd.version } }, odd);
+  assert.ok(text.ok && text.value.startsWith(`${LINES_HEADER} "odd id" `));
+  assert.ok(text.ok && parseLines(text.value, odd, context).ok);
+});
+
+test('each malformed line is refused with its own code', () => {
+  const cases: [string, string][] = [
+    ['  text#root | x', 'lines.indent'], ['!text', 'lines.type'], ['text!', 'lines.type'], ['text#', 'lines.id'], ['text#a!b', 'lines.id'],
+    ['stat#root "a"1', 'lines.separator'], ['stat#root }', 'lines.value'], ['stat#root [}', 'lines.json'], ['stat#root [', 'lines.unterminated'], ['stat#root {"a":}', 'lines.json'], ['stat#root %', 'lines.value'],
+    ['text#root @slot="a" @slot="b"', 'lines.duplicate'], ['text#root @slot=', 'lines.value'], ['text#root @slot=word', 'lines.value'],
+    ['row#root 1', 'lines.positional-count'], ['stat#root "a" 1 2 3 4', 'lines.positional-count'], ['stat#root unknown=1x', 'lines.value'],
+  ];
+  const found = cases.map(([line]) => [line, codes(parseLines(`${header}\n${line}\n`, catalog, context)).join()]);
+  assert.deepEqual(found, cases);
+  assert.deepEqual(codes(parseLines(`${LINES_HEADER} 7 "1"\ntext#root | x`, catalog, context)), ['lines.catalog-mismatch']);
+  assert.deepEqual(codes(parseLines(7 as never, catalog, context)), ['lines.input']);
+  assert.ok(parseLines(`${header}\n\n  \ntext#root | x\n\n`, catalog, context).ok, 'blank lines are ignored');
+});
+
+test('a finished or misfed stream refuses more input and keeps its result', () => {
+  const parser = createLinesParser(catalog, context);
+  assert.deepEqual(parser.push(''), { status: 'incomplete', diagnostics: [] });
+  parser.push(`${header}\ntext#root | x\n`);
+  const done = parser.finish();
+  assert.ok(done.ok);
+  assert.equal(parser.finish(), done);
+  assert.deepEqual(codes(parser.push('more')), ['lines.closed']);
+  assert.deepEqual(codes(createLinesParser(catalog, context).push(7 as never)), ['lines.input']);
+});
+
+test('a line that breaks the grammar is refused with its code and never becomes a view', () => {
+  const small: LyraGenCatalog = { id: 'l', version: '1', components: {
+    box: { tag: 'div', properties: { title: { type: 'string' }, tone: { anyOf: [{ type: 'string', enum: ['calm', 'loud'] }, { type: 'number' }] } }, required: ['title'], children: true }, text: { tag: 'p', properties: {}, text: true },
+  } };
+  const parse = (body: string) => parseLines(`${LINES_HEADER} l 1\n${body}\n`, small, { surfaceId: 's', revision: 0 });
+  const node = parse('box#a "T" tone=calm'); assert.ok(node.ok, JSON.stringify(node.diagnostics)); assert.deepEqual(node.value.root.props, { title: 'T', tone: 'calm' });
+  for (const [body, code] of [
+    ['box#a "T"tone=1', 'lines.separator'], ['  box#a "T"', 'lines.indent'], ['box#a "T" "U"', 'lines.positional-count'], ['text#a "T" "U"', 'lines.positional-count'],
+    ['box#a "T" tone=wild', 'lines.bare-word'], ['box#a "T" other=word', 'lines.bare-word'], ['box#a "T" tone=[1,}', 'lines.json'], ['box#a "T" tone={"a":[1]', 'lines.unterminated'],
+  ] as const) assert.deepEqual([parse(body).ok, parse(body).diagnostics[0]?.code], [false, code], body);
+  const parser = createLinesParser(small, { surfaceId: 's', revision: 0, progressive: {} });
+  assert.deepEqual(parser.push(`${LINES_HEADER} l 1\n`), { status: 'incomplete', diagnostics: [] }, 'a header alone has nothing to show');
+  assert.equal(parser.push('text#a | Hi\n').partial?.view.root.id, 'a');
 });

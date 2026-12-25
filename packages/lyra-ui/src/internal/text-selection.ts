@@ -109,7 +109,7 @@ export function rangeTraversalBounds(range: Range): {
   if (isCharacterDataNode(startContainer)) {
     start = startContainer;
   } else if (startOffset < startContainer.childNodes.length) {
-    start = startContainer.childNodes[startOffset] ?? null;
+    start = startContainer.childNodes[startOffset]!;
   } else {
     start = nextNodeWithin(ancestor, startContainer, false);
   }
@@ -119,7 +119,7 @@ export function rangeTraversalBounds(range: Range): {
   } else if (endOffset === 0) {
     stop = endContainer;
   } else if (endOffset < endContainer.childNodes.length) {
-    stop = endContainer.childNodes[endOffset] ?? null;
+    stop = endContainer.childNodes[endOffset]!;
   } else {
     stop = nextNodeWithin(ancestor, endContainer, false);
   }

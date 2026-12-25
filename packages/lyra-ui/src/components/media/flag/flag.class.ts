@@ -582,19 +582,15 @@ export class LyraFlag extends LyraElement {
       ?? normalizeLabel(this.label)
       ?? (this.label === '' ? '' : null)
       ?? (code ? displayNameFor(code, this.effectiveLocale) : '');
-    return html`
-      ${state.status === 'loading'
-        ? html`
-            <span class="sr-only">${this.localize('loading')}</span>
-            <lr-skeleton
+    return html`${state.status === 'loading'
+        ? html`<span class="sr-only">${this.localize('loading')}</span
+            ><lr-skeleton
               class="skeleton"
               shape=${this.shape === 'circle' ? 'circle' : 'rect'}
               .announce=${false}
               .strings=${this.strings}
-            ></lr-skeleton>
-          `
-        : null}
-      ${url
+            ></lr-skeleton>`
+        : null}${url
         ? keyed(
             `${state.identity}:${request}`,
             html`<img
@@ -608,9 +604,7 @@ export class LyraFlag extends LyraElement {
               @error=${(event: Event) => this.onImageError(event, state.identity, request)}
             />`,
           )
-        : null}
-      ${state.status === 'loaded' ? html`<span class="ring" aria-hidden="true"></span>` : null}
-    `;
+        : null}${state.status === 'loaded' ? html`<span class="ring" aria-hidden="true"></span>` : null}`;
   }
 }
 

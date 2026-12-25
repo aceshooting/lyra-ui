@@ -90,3 +90,11 @@ it('stays on a finite number while an overshooting easing passes both ends of th
   expect(shown.every(Number.isFinite)).to.equal(true);
   expect(shown.filter((value) => value === -Number.MAX_VALUE).length).to.be.greaterThan(0);
 });
+
+it('switches to a formatter assigned while it counts', async () => {
+  const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="1000000" duration="400"></lr-number-ticker>`);
+  await waitUntil(() => shownText(el) !== '0');
+  el.valueFormatter = value => `${Math.round(value)} pts`;
+  await waitUntil(() => shownText(el).endsWith(' pts'));
+  await waitUntil(() => shownText(el) === '1000000 pts');
+});

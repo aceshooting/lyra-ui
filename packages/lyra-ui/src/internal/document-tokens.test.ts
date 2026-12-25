@@ -1114,6 +1114,7 @@ describe('document token layer: inventory and observation', () => {
       </div>
     `);
     (tree.querySelector('#app') as AppShell).markup = '<p data-lr-not-a-scope id="inside" style="--lr-theme-color-surface-default: red"></p>';
+    tree.append(document.createElementNS('urn:example', 'unstyled'));
     const found = findUnscopedThemeInputs(tree).map((element) => element.id);
     expect(found).to.deep.equal(['unscoped', 'inside']);
     expect(findUnscopedThemeInputs().some((element) => element.id === 'unscoped')).to.equal(true);

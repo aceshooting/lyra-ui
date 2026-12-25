@@ -461,6 +461,21 @@ describe('lr-pdf-viewer annotations', () => {
     expect(el.annotations.length).to.equal(1);
   });
 
+  it('applies one undo or redo when a listener starts the same one again', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate></lr-pdf-viewer>`);
+    await open(el);
+    el.annotations = [{ id: 'n', kind: 'note', page: 1, point: [100, 150], text: 'Check' }];
+    expect(el.deleteAnnotation('n')).to.equal(true);
+    const again = (event: string, step: () => boolean): void =>
+      el.addEventListener(event, () => { expect(step(), event).to.equal(true); }, { once: true });
+    again('lr-annotation-create', () => el.undo());
+    expect(el.undo()).to.equal(false);
+    expect(el.annotations.map(({ id }) => id)).to.deep.equal(['n']);
+    again('lr-annotation-delete', () => el.redo());
+    expect(el.redo()).to.equal(false);
+    expect(el.annotations.length).to.equal(0);
+  });
+
   it('aligns the drawing surface and its canvas in RTL', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer dir="rtl" annotate annotation-tool="rect" style="width:450px"></lr-pdf-viewer>`);
     await open(el);

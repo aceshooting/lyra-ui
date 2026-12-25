@@ -197,3 +197,34 @@ test('legacy normalization uses structural equality and emits no warning for key
   assert.equal(checked.ok, true);
   if (checked.ok) assert.deepEqual(checked.diagnostics, []);
 });
+
+test('a patch, a reconciliation or a snapshot that does not fit its view is refused by code', () => {
+  const accepted = validateView(view(), catalog); assert.ok(accepted.ok); const current = accepted.value;
+  const envelope = { surfaceId: 'surface', expectedRevision: 0 };
+  const field = current.root.children![0]!;
+  const code = (patch: unknown, at: unknown = current): string => applyViewPatch(at as LyraGenView, patch as never, catalog).diagnostics[0]?.code ?? 'ok';
+  const cyclic: Record<string, unknown> = { ...envelope }; cyclic['operations'] = [cyclic];
+  for (const [patch, expected] of [
+    [{ ...envelope, operations: [], extra: 1 }, 'patch.invalid'], [{ ...envelope, operations: 'x' }, 'patch.invalid'], [{ ...envelope, operations: Array.from({ length: 129 }, () => 1) }, 'patch.invalid'],
+    [{ ...envelope, operations: [{ op: 'replace', nodeId: 7, node: field }] }, 'patch.invalid'], [{ ...envelope, operations: [{ op: 'replace', nodeId: 'field', node: { ...field, id: 'other' } }] }, 'identity.conflict'],
+    [{ ...envelope, operations: [{ op: 'replace', nodeId: 'field', node: 'x' }] }, 'identity.conflict'], [null, 'revision.conflict'],
+  ] as const) assert.equal(code(patch), expected, JSON.stringify(patch));
+  assert.notEqual(code(cyclic), 'ok');
+  assert.notEqual(code({ ...envelope, operations: [{ op: 'remove', nodeId: 'label' }] }, { ...view(), root: { id: 'root', type: 'gone' } }), 'ok');
+  assert.equal(current.root.children![0], field, 'the view stays as it was');
+  const state = createSurfaceState(current);
+  const next = applyViewPatch(current, { ...envelope, operations: [{ op: 'remove', nodeId: 'label' }] }, catalog); assert.ok(next.ok);
+  for (const [at, from, to] of [[{ ...state, surfaceId: 'x' }, current, next.value], [{ ...state, revision: 9 }, current, next.value], [state, current, current], [state, current, { ...next.value, surfaceId: 'x' }]] as const) assert.equal(reconcileSurfaceState(at, from, to).diagnostics[0]?.code, 'revision.conflict');
+  assert.throws(() => createSnapshot(current, { ...state, revision: 9 }), TypeError);
+  assert.throws(() => createSnapshot(current, { ...state, values: { x: () => 1 } as never }), TypeError);
+  const bare = validateView({ ...view(), root: { id: 'root', type: 'row', children: [{ id: 'field', type: 'input', props: { label: 'Title' }, bindings: { value: '/title' } }] } }, catalog); assert.ok(bare.ok);
+  assert.equal(restoreSnapshot(JSON.parse(JSON.stringify(createSnapshot(bare.value))), catalog).ok, true, 'a field nobody filled restores without a value');
+});
+
+test('an upgrade hook only sees nodes: a child that is no object fails validation on its own', () => {
+  const seen: unknown[] = [];
+  const upgrading: LyraGenCatalog = { ...catalog, components: { ...catalog.components, text: { ...catalog.components['text']!, legacy: (node: unknown) => { seen.push(node); return node; } } } } as never;
+  const result = validateView({ ...view(), root: { id: 'root', type: 'row', children: ['loose', { id: 'label', type: 'text', text: 'x' }] } }, upgrading);
+  assert.equal(result.ok, false);
+  assert.ok(seen.every(node => node !== 'loose'));
+});

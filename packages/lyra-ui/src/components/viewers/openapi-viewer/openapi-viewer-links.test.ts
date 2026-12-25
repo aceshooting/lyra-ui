@@ -81,7 +81,9 @@ describe('OpenAPI links', () => {
     try {
       const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer hash-prefix="api" .spec=${spec}></lr-openapi-viewer>`);
       const root = host.shadowRoot!;
-      expect(behaviors).to.deep.equal([]);
+      go('#api/');
+      await host.updateComplete;
+      expect(behaviors, 'a link without an operation').to.deep.equal([]);
       const search = root.querySelector('input')!;
       search.value = 'Tag 1';
       search.dispatchEvent(new Event('input'));

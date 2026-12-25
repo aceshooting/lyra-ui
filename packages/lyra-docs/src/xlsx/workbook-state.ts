@@ -227,10 +227,21 @@ export class WorkbookState {
     const showsDate = format.kind === 'short-date' || (format.kind === 'date' && format.hasDate);
     if (date && !showsDate && (this.model.stylesPart === null || !this.model.styles.length)) return refused('unsupported');
     // A cell that got a date format keeps it, as it would in a spreadsheet program.
-    const dated = (date && !showsDate) || !!before?.dated;
-    if (sameValue(before ? before.value : this.original(record), value) && dated === !!before?.dated) return { ok: true, value: null };
-    const untouched = !dated && sameValue(this.original(record), value);
+    const dated = (date && !showsDate) || !!before?.dated, original = this.original(record);
+    const same = (stored: StoredValue, asDate: boolean) => sameValue(stored, value) || this.readsAs(stored, value, date && asDate);
+    if (same(before ? before.value : original, showsDate || !!before?.dated) && dated === !!before?.dated) return { ok: true, value: null };
+    const untouched = !dated && same(original, showsDate);
     return { ok: true, value: { before, after: untouched ? null : { row, column, value, style, dated }, fresh: !record } };
+  }
+  /**
+   * Whether a value is what a reader gets for a stored one that says more: a date text stops at seconds, and a text
+   * field has no carriage returns. Writing it back must not cost the difference, or the formatting of rich text.
+   */
+  private readsAs(stored: StoredValue, value: StoredValue, date: boolean): boolean {
+    if (stored.kind === 'text' && value.kind === 'text') return stored.text.replace(/\r\n?/g, '\n') === value.text;
+    if (!date || stored.kind !== 'number' || value.kind !== 'number') return false;
+    const shown = serialToDate(stored.number, this.model.date1904);
+    return shown !== null && shown === serialToDate(value.number, this.model.date1904);
   }
   private store(value: unknown): XlsxResult<{ stored: StoredValue; date: boolean }> {
     const stored = (own: StoredValue, date = false) => ({ ok: true, value: { stored: own, date } }) as const;

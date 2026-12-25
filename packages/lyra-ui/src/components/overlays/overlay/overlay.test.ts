@@ -258,8 +258,6 @@ it('keeps the tooltip description proxy synchronized without including trigger t
     </lr-tooltip>
   `);
   const description = el.querySelector('[data-lyra-tooltip-description]')!;
-  expect(description.textContent).to.equal('Initial help');
-
   // A closed tooltip reads its content when the description matters: here, as it opens.
   const content = el.querySelector('span:not([data-lyra-tooltip-description])')!;
   content.textContent = 'Updated help';

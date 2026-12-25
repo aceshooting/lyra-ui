@@ -245,8 +245,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   private lastViewportHeight = -1;
   private readonly announcements = new ViewerAnnouncementController(this);
   private readonly descriptions = new HostDescriptionController(this, () => this.viewport, () => {
-    const instructions = this.renderRoot.querySelector('[part="instructions"]');
-    return instructions ? [instructions] : [];
+    return [...this.renderRoot.querySelectorAll('[part="instructions"]')];
   });
 
   private get viewport(): HTMLElement | null {

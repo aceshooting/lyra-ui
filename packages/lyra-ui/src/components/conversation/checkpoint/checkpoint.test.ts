@@ -768,3 +768,16 @@ it('renders no break-shaped template whitespace under inherited white-space: pre
   await el.updateComplete;
   expect(renderedTemplateWhitespace(el.shadowRoot!), 'confirming state').to.deep.equal([]);
 });
+
+it('focuses the action it currently offers', async () => {
+  const el = await fixture<LyraCheckpoint>(html`<lr-checkpoint checkpoint-id="c1"></lr-checkpoint>`);
+  const active = (): string | null => el.shadowRoot!.activeElement?.getAttribute('part') ?? null;
+  el.focus();
+  expect(active()).to.equal('restore-button');
+  (el.shadowRoot!.querySelector('[part="restore-button"]') as HTMLButtonElement).click();
+  await waitUntil(() => active() === 'confirm-button');
+  el.focus();
+  expect(active()).to.equal('confirm-button');
+  el.blur();
+  expect(active()).to.equal(null);
+});

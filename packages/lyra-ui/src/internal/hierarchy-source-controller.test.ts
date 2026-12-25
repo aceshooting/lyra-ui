@@ -415,3 +415,29 @@ it('refuses an invalid reveal key and jumps to the last row on End', async () =>
   await sendKeys({ press: 'End' });
   await waitUntil(() => deepActiveElementIn(document)?.getAttribute('data-source-key') === 'n9');
 });
+
+it('answers false for a key that names no row', async () => {
+  const el = await fixture<LyraTree>(html`<lr-tree label="Keys" .treeSource=${provider()}></lr-tree>`);
+  await ready(el);
+  for (const key of ['', 7 as never]) expect(await el.revealSourceKey(key)).to.equal(false);
+});
+
+it('leaves focus alone when a tree is removed right after a branch opens', async () => {
+  const source = provider();
+  const project = source.project;
+  source.project = async request => {
+    const page = await project(request);
+    return { ...page, rows: { ...page.rows, itemAt: index => ({ ...row(index), childCount: 1, expanded: request.action.type === 'toggle' }) } };
+  };
+  const el = await fixture<LyraTree>(html`<lr-tree label="Branches" .treeSource=${source}></lr-tree>`);
+  await ready(el);
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="source-toggle"]')!;
+  toggle.focus();
+  const observer = new MutationObserver(() => { el.remove(); });
+  observer.observe(el.shadowRoot!, { subtree: true, childList: true, attributes: true });
+  toggle.click();
+  await waitUntil(() => !el.isConnected);
+  observer.disconnect();
+  await el.updateComplete;
+  expect(document.activeElement === document.body).to.equal(true);
+});

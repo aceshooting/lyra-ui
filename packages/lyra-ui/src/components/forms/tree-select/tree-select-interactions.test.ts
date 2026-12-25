@@ -577,6 +577,20 @@ describe('<lr-tree-select> blocked and degenerate interactions', () => {
     expect(el.open).to.equal(false);
   });
 
+  it('reports no change for a tag whose value the application already cleared', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select label="Org" multiple cascade="none" .nodes=${TREE_NODES}></lr-tree-select>
+    `);
+    el.values = ['ops-it'];
+    await el.updateComplete;
+    const events: string[] = [];
+    for (const name of ['lr-input', 'lr-change'] as const) el.addEventListener(name, () => { events.push(name); });
+    const remove = part(el, '[part~="tag-remove"]');
+    el.values = [];
+    remove.click();
+    expect([el.values, events]).to.deep.equal([[], []]);
+  });
+
   it('removes the last multiple selection by tag and by closed-trigger Backspace', async () => {
     const el = await fixture<LyraTreeSelect>(html`
       <lr-tree-select label="Org" multiple cascade="none" .nodes=${TREE_NODES}></lr-tree-select>

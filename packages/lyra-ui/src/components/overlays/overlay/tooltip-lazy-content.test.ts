@@ -1,14 +1,16 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import type { LyraTooltip } from './tooltip.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import '../../lr-icon-button.js';
 import '../../lr-tooltip.js';
 
 /** Counts the style reads the tooltip's content inspection performs while `run` executes. */
-async function styleReadsDuring(run: () => Promise<void>): Promise<number> {
+async function styleReadsDuring(run: () => Promise<void>, targets: string[] = []): Promise<number> {
   const original = window.getComputedStyle;
   let reads = 0;
   window.getComputedStyle = function (this: Window, ...args: Parameters<typeof original>) {
     reads++;
+    targets.push(args[0].localName);
     return original.apply(this, args);
   } as typeof original;
   try {
@@ -102,4 +104,73 @@ it('gives a closed described trigger the content as it is at the moment it is ho
   expect(describedBy.split(/\s+/), 'the trigger points at the description').to.include(
     el.querySelector('[data-lyra-tooltip-description]')!.id,
   );
+});
+
+it('mounts closed tooltips without reading styles, and still describes the control inside a focused trigger', async () => {
+  // The tooltip of the test before this one may still be giving focus back.
+  await frame();
+  await frame();
+  const originalVisibility = Element.prototype.checkVisibility;
+  let visibilityReads = 0;
+  Element.prototype.checkVisibility = function (this: Element, ...args) {
+    visibilityReads++;
+    return originalVisibility.apply(this, args);
+  };
+  let host!: HTMLElement;
+  try {
+    const targets: string[] = [];
+    await styleReadsDuring(async () => {
+      host = await fixture(html`<div>${[1, 2, 3].map(() => html`
+        <lr-tooltip show-delay="0"><b>Help</b> text<lr-icon-button slot="trigger" label="Act"></lr-icon-button></lr-tooltip>
+      `)}</div>`);
+      await frame();
+      await frame();
+    }, targets);
+    expect([targets, visibilityReads], 'getComputedStyle targets and checkVisibility calls').to.deep.equal([[], 0]);
+  } finally {
+    Element.prototype.checkVisibility = originalVisibility;
+  }
+  const el = host.querySelector<LyraTooltip>('lr-tooltip')!;
+  const button = el.querySelector('lr-icon-button')!.shadowRoot!.querySelector('button')!;
+  await focusByKeyboard(button);
+  const proxy = el.querySelector('[data-lyra-tooltip-description]')!;
+  await waitUntil(() => button.ariaDescribedByElements?.includes(proxy) === true, 'the inner button is described');
+  expect(proxy.textContent).to.equal('Help text');
+});
+
+it('listens for presses only while click opens it, and to its popup only while that is shown', async () => {
+  const bound = new Map<EventTarget, Set<string>>();
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
+  EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: [never]) {
+    if (!bound.has(this)) bound.set(this, new Set());
+    bound.get(this)!.add(type);
+    addEventListener.call(this, type, ...rest);
+  } as typeof addEventListener;
+  EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, ...rest: [never]) {
+    bound.get(this)?.delete(type);
+    removeEventListener.call(this, type, ...rest);
+  } as typeof removeEventListener;
+  try {
+    const el = await fixture<LyraTooltip>(html`
+      <lr-tooltip show-delay="0" hide-delay="0" content="Help"><button slot="trigger">Act</button></lr-tooltip>
+    `);
+    await frame();
+    const trigger = el.querySelector('button')!;
+    const popup = el.shadowRoot!.querySelector('[part~="popup"]')!;
+    const types = (target: EventTarget): string[] => [...bound.get(target) ?? []].sort();
+    expect(types(trigger)).to.deep.equal(['focusin', 'focusout', 'mouseenter', 'mouseleave']);
+    expect(types(popup)).to.deep.equal([]);
+    el.trigger = 'click';
+    await el.updateComplete;
+    expect(types(trigger)).to.include.members(['click', 'contextmenu', 'pointercancel', 'pointerdown']);
+    trigger.click();
+    await waitUntil(() => el.open, 'a press opens it');
+    await el.updateComplete;
+    expect(types(popup)).to.deep.equal(['focusin', 'focusout', 'mouseenter', 'mouseleave']);
+    el.trigger = 'hover focus';
+    await el.updateComplete;
+    expect(types(trigger)).to.not.include('click');
+  } finally {
+    Object.assign(EventTarget.prototype, { addEventListener, removeEventListener });
+  }
 });

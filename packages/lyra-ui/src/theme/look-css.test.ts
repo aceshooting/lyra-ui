@@ -125,6 +125,7 @@ it('compiles single-mode and specialist per-mode inputs', () => {
     [LOOK_SLOTTED_INPUTS.find((name) => /^--lr-theme-(?:terminal|graph)-/.test(name))!]: { light: '#111111', dark: '#eeeeee' },
   } } as never);
   expect(css).to.include('--_lr-ll-');
+  expect(lyraLookCss({ id: 'sample-single-text', tokens: { [single]: '2px' } } as never)).to.include(`--_lr-ll-${single.slice(11)}: 2px;`);
   const darkOnly = lyraLookCss({ id: 'sample-dark-only', tokens: { [single]: { dark: '1px' } } } as never);
   expect(darkOnly).not.to.include(`--_lr-ll-${single.slice(11)}`);
 });

@@ -9389,6 +9389,36 @@
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
+          "tag": "lr-chat-viewport",
+          "property": "unreadStartIndex",
+          "summary": "A transcript in a slotted lr-virtual-list also opens at this row. Leave it unset to open at the end."
+        },
+        {
+          "tag": "lr-code-block",
+          "property": "highlights",
+          "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
+          "tag": "lr-code-block-core",
+          "property": "highlights",
+          "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
+          "tag": "lr-code-editor",
+          "property": "diagnostics",
+          "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
+          "tag": "lr-drilldown-panel",
+          "property": "path",
+          "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
+          "tag": "lr-drilldown-panel",
+          "property": "types",
+          "summary": "An array changed in place and assigned again is ignored: assign a new array."
+        },
+        {
           "tag": "lr-file-tree",
           "property": "nodes",
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
@@ -9411,16 +9441,59 @@
         {
           "tag": "lr-native-time-input",
           "property": "type",
+          "former": [
+            "passwordToggle",
+            "passwordVisible"
+          ],
+          "attributes": [
+            "password-toggle",
+            "password-visible",
+            "type"
+          ],
           "summary": "type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only."
         },
         {
           "tag": "lr-number-input",
           "property": "type",
+          "former": [
+            "formatValue",
+            "keypadCommit",
+            "mask",
+            "parseValue",
+            "passwordToggle",
+            "passwordVisible"
+          ],
+          "attributes": [
+            "keypad-commit",
+            "mask",
+            "password-toggle",
+            "password-visible",
+            "type"
+          ],
           "summary": "type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone."
         },
         {
           "tag": "lr-recurrence-input",
           "property": "type",
+          "former": [
+            "formatValue",
+            "keypad",
+            "keypadCommit",
+            "mask",
+            "noSpinButtons",
+            "parseValue",
+            "passwordToggle",
+            "passwordVisible"
+          ],
+          "attributes": [
+            "keypad",
+            "keypad-commit",
+            "mask",
+            "no-spin-buttons",
+            "password-toggle",
+            "password-visible",
+            "type"
+          ],
           "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone."
         },
         {
@@ -9757,6 +9830,273 @@
           "kind": "module",
           "from": "@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js",
           "summary": "The loader and its Pptx adapter types are internal; install @aiden0z/pptx-renderer and let lr-pptx-viewer load it, or import that package itself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-dialog",
+          "from": "close-button",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-drawer",
+          "from": "close-button",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-dialog",
+          "from": "close-button__base",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-drawer",
+          "from": "close-button__base",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-recurrence-input",
+          "from": "keypad",
+          "to": "Delete the rule, or use lr-number-input for a numeric keypad.",
+          "removed": true,
+          "summary": "The control has no on-screen keypad, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-recurrence-input",
+          "from": "keypad-key",
+          "to": "Delete the rule, or use lr-number-input for a numeric keypad.",
+          "removed": true,
+          "summary": "The control has no on-screen keypad, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-recurrence-input",
+          "from": "keypad-output",
+          "to": "Delete the rule, or use lr-number-input for a numeric keypad.",
+          "removed": true,
+          "summary": "The control has no on-screen keypad, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-native-time-input",
+          "from": "password-toggle",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-number-input",
+          "from": "password-toggle",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-recurrence-input",
+          "from": "password-toggle",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-native-time-input",
+          "from": "password-toggle-button",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-number-input",
+          "from": "password-toggle-button",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-recurrence-input",
+          "from": "password-toggle-button",
+          "to": "Use lr-input for a password field, or delete the rule.",
+          "removed": true,
+          "summary": "The control has no password toggle, so the part is never rendered.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraCheckboxGroupToggleRequestEvent",
+          "summary": "The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraCheckboxGroupToggleRequestEvent",
+          "summary": "The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraCheckboxToggleRequestEvent",
+          "summary": "The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraCheckboxToggleRequestEvent",
+          "summary": "The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraChipToggleRequestEvent",
+          "summary": "The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraChipToggleRequestEvent",
+          "summary": "The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraExampleToolApprovalDecideRequestEvent",
+          "summary": "The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraExampleToolApprovalDecideRequestEvent",
+          "summary": "The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraRadioSelectRequestEvent",
+          "summary": "The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraRadioSelectRequestEvent",
+          "summary": "The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraRepositionRequestEvent",
+          "summary": "The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraRepositionRequestEvent",
+          "summary": "The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraResizeInputEvent",
+          "summary": "The event lr-resize-input is gone; import LyraResizeEvent for lr-resize.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraResizeInputEvent",
+          "summary": "The event lr-resize-input is gone; import LyraResizeEvent for lr-resize.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraSwitchToggleRequestEvent",
+          "summary": "The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraSwitchToggleRequestEvent",
+          "summary": "The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraToggleGroupToggleRequestEvent",
+          "summary": "The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraToggleGroupToggleRequestEvent",
+          "summary": "The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraToggleToggleRequestEvent",
+          "summary": "The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraToggleToggleRequestEvent",
+          "summary": "The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./event-classes",
+          "from": "LyraToolApprovalDecideRequestEvent",
+          "summary": "The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./events",
+          "from": "LyraToolApprovalDecideRequestEvent",
+          "summary": "The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
           "since": "39.0.0"
         }
       ]

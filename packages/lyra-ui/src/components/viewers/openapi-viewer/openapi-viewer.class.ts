@@ -217,7 +217,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private eventsSealed = false;
   private readonly stopChildEvent = (event: Event): void => { event.stopPropagation(); };
 
-  private hashWindow?: Window;
+  private hashWindow?: Window | null;
   private pendingReveal: { readonly target: FragmentTarget; readonly settle: boolean } | undefined;
   private stopSettling: (() => void) | undefined;
   private readonly spy = new OperationScrollSpy(this, entry => {
@@ -252,7 +252,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private bindHashWindow(): void {
     this.hashWindow?.removeEventListener('hashchange', this.onHashChange);
     // A global listener exists only while a fragment namespace is set.
-    this.hashWindow = this.isConnected && this.hashPrefix ? (this.ownerDocument.defaultView ?? undefined) : undefined;
+    this.hashWindow = this.isConnected && this.hashPrefix ? this.ownerDocument.defaultView : undefined;
     this.hashWindow?.addEventListener('hashchange', this.onHashChange);
     this.readHash('keep');
   }

@@ -216,3 +216,60 @@ test('transport usage accessors are rejected without executing changing usage ge
   assert.equal(result.ok, false); if (!result.ok) assert.equal(result.diagnostics[0]?.code, 'json.accessor');
   assert.equal(reads, 0);
 });
+
+test('a scope, view or answer the workflow cannot use is refused by its code', async () => {
+  const never: LyraGenRepairTransport = async () => { throw new Error('not reached'); };
+  const codeOf = (result: { diagnostics: readonly { code: string }[] }) => result.diagnostics[0]?.code;
+  assert.equal(codeOf(await repairView({ catalog, getCurrent: boundary, nodeIds: 'field' as never, transport: never })), 'repair.scope');
+  for (const generation of [null, 1.5, {}]) assert.equal(codeOf(await run(never, () => ({ view, generation }) as never)), 'repair.boundary');
+  assert.equal((await run(never, () => ({ view, generation: () => 1 }) as never)).ok, false);
+  const fixed = { ...view, root: { ...view.root, children: [{ ...view.root.children![0]!, props: { label: 'Fine' } }] } };
+  assert.equal(codeOf(await run(never, () => ({ view: fixed, generation: 0 }))), 'repair.unnecessary');
+  assert.equal(codeOf(await repairView({ catalog, getCurrent: boundary, nodeIds: ['field'], transport: never, signal: AbortSignal.abort() })), 'repair.aborted');
+  for (const [answer, code] of [[null, 'repair.transport'], ['text', 'repair.transport'], [{ patch: patch() }, 'repair.limit'], [{ patch: patch(), tokensUsed: 5000 }, 'repair.limit'], [{ patch: patch(), tokensUsed: 1.5 }, 'repair.limit']] as const) {
+    assert.equal(codeOf(await run(async () => answer as never)), code, JSON.stringify(answer));
+  }
+});
+
+test('the token budget ends the repair before another attempt', async () => {
+  let calls = 0;
+  const result = await run(async () => { calls += 1; return { patch: patch(7), tokensUsed: 10 }; }, boundary, { maxTokens: 10, maxAttempts: 3 });
+  assert.deepEqual([calls, result.diagnostics[0]?.code], [1, 'repair.limit']);
+});
+
+/** Hold the thread past a short time budget, as a slow host callback would. */
+const block = (ms: number): void => { const end = performance.now() + ms; while (performance.now() < end) { /* busy */ } };
+test('a newer view, an abort or a spent time budget at any step ends the repair without a result', async () => {
+  const code = async (onRead: (read: number, abort: () => void) => LyraGenRepairBoundary, limits = {}) => {
+    const controller = new AbortController(); let reads = 0; const abort = () => controller.abort();
+    const result = await repairView({ catalog, getCurrent: () => onRead(++reads, abort), nodeIds: ['field'], transport: async () => response(), limits, signal: controller.signal });
+    return result.ok ? 'ok' : result.diagnostics[0]!.code;
+  };
+  const newer = { ...boundary(), generation: 1 };
+  assert.equal(await code(read => read === 2 ? newer : boundary()), 'revision.conflict', 'before the first request');
+  assert.equal(await code(read => read === 3 ? newer : boundary()), 'revision.conflict', 'after the answer');
+  assert.equal(await code((read, abort) => { if (read === 1) abort(); return boundary(); }), 'repair.aborted');
+  assert.equal(await code((read, abort) => { if (read === 3) abort(); return boundary(); }), 'repair.aborted');
+  assert.equal(await code((read, abort) => { if (read === 2) { abort(); throw new Error('gone'); } return boundary(); }), 'repair.aborted');
+  assert.equal(await code((read, abort) => { if (read === 2) abort(); return boundary(); }), 'repair.aborted');
+  for (const slow of [1, 2, 3]) assert.equal(await code(read => { if (read === slow) block(60); return boundary(); }, { maxElapsedMs: 50 }), 'repair.limit', `slow read ${slow}`);
+});
+
+test('state of another revision and a region larger than a request are refused', async () => {
+  const state = createSurfaceState(view);
+  const stale = await run(async () => response(), () => ({ ...boundary(), state: { ...state, revision: 4 } }));
+  assert.equal(stale.ok, false); assert.equal(stale.diagnostics[0]?.code, 'state.unauthorized');
+  const long = 'x'.repeat(100_000);
+  const wide = { ...view, root: { ...view.root, children: [{ ...view.root.children![0]!, props: { label: 42, value: long } }] } } as LyraGenView;
+  let asked = 0;
+  const large = await run(async () => { asked++; return response(); }, () => ({ view: wide, generation: 0 }), { maxStringLength: 200_000 });
+  assert.equal(large.ok, false); assert.match(large.diagnostics[0]!.code, /^limit\./u); assert.equal(asked, 0);
+});
+
+test('token usage that changes between reads is judged by the copy that is kept', async () => {
+  let reads = 0;
+  const shifting = new Proxy({ ...response(), tokensUsed: -5 }, { getOwnPropertyDescriptor: (target, key) => key === 'tokensUsed' && reads++ === 0
+    ? { get: () => 1, configurable: true, enumerable: true } : Reflect.getOwnPropertyDescriptor(target, key) });
+  const result = await run(async () => shifting);
+  assert.deepEqual(result.diagnostics.map(item => item.code), ['repair.limit']);
+});

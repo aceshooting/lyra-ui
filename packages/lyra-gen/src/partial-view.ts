@@ -42,16 +42,18 @@ const ownerPattern = /^\/root(?:\/children\/\d+)*/u;
 /** Removes the nodes at the given pointers; returns undefined when a removal would hide a shown node. */
 function prune(root: LyraGenNode, paths: ReadonlySet<string>, shown: ReadonlyMap<string, string>): LyraGenNode | undefined {
   let blocked = false;
-  const walk = (node: LyraGenNode, path: string): LyraGenNode | undefined => {
-    if (paths.has(path)) { if (shown.has(node.id)) blocked = true; return undefined; }
-    if (!node.children) return node;
-    const kept = node.children.map((child, index) => walk(child, `${path}/children/${index}`)).filter((child): child is LyraGenNode => child !== undefined);
-    if (kept.length === node.children.length && kept.every((child, index) => child === node.children![index])) return node;
+  // The source is not validated yet, so a child can be any JSON value and `children` need not be a list.
+  const walk = (node: LyraGenNode | null, path: string): LyraGenNode | null | undefined => {
+    if (paths.has(path)) { if (node && shown.has(node.id)) blocked = true; return undefined; }
+    if (!Array.isArray(node?.children)) return node;
+    const children = node.children as readonly LyraGenNode[];
+    const kept = children.map((child, index) => walk(child, `${path}/children/${index}`)).filter((child): child is LyraGenNode => child !== undefined);
+    if (kept.length === children.length && kept.every((child, index) => child === children[index])) return node;
     const { children: _removed, ...rest } = node;
     return kept.length ? { ...rest, children: kept } : rest;
   };
   const result = walk(root, '/root');
-  return blocked ? undefined : result;
+  return blocked ? undefined : result as LyraGenNode | undefined;
 }
 
 /**

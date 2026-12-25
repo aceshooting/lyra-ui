@@ -301,6 +301,8 @@ test('the badge steps publish each flag\'s Codecov figure truncated to two decim
     'lyra-3d': [99740, 100000], // exactly 99.74: meets the target
     'lyra-ide': [99739, 100000], // 99.739: must not claim the 99.74 target
     'lyra-docs': [11202, 11223], // 99.8129
+    'lyra-gen': [9500, 10000], // 95.00: yellow
+    'lyra-live': [9900, 10000], // 99.00: green
     'lyra-flags': [834, 834], // 100.00
     'lyra-translations': [9500, 10000], // 95.00: yellow
     'lyra-cdn': [215, 215], // 100.00
@@ -318,6 +320,8 @@ test('the badge steps publish each flag\'s Codecov figure truncated to two decim
     'lyra-3d': shield('99.74%', 'brightgreen'),
     'lyra-ide': shield('99.73%', 'green'),
     'lyra-docs': shield('99.81%', 'brightgreen'),
+    'lyra-gen': shield('95.00%', 'yellow'),
+    'lyra-live': shield('99.00%', 'green'),
     'lyra-flags': shield('100.00%', 'brightgreen'),
     'lyra-translations': shield('95.00%', 'yellow'),
     'lyra-cdn': shield('100.00%', 'brightgreen'),
@@ -393,6 +397,8 @@ test('a Codecov outage never fails the deploy: previous figures stay, "unknown" 
       'lyra-map': unknown,
       'lyra-3d': shield('100.00%', 'brightgreen'),
       'lyra-docs': unknown,
+      'lyra-gen': unknown,
+      'lyra-live': unknown,
       'lyra-flags': unknown,
       'lyra-ide': unknown,
       'lyra-translations': unknown,
@@ -430,6 +436,8 @@ test('totals that cannot be a percentage are never published as one', needsJq, (
     'lyra-map': shield('99.93%', 'brightgreen'),
     'lyra-3d': unknown,
     'lyra-docs': unknown,
+    'lyra-gen': unknown,
+    'lyra-live': unknown,
     'lyra-flags': unknown,
     'lyra-ide': unknown,
     'lyra-translations': shield('100.00%', 'brightgreen'),
@@ -458,6 +466,8 @@ test('a previously deployed figure is untrusted input: only a bare percentage su
     'lyra-map': unknown,
     'lyra-3d': unknown,
     'lyra-docs': unknown,
+    'lyra-gen': unknown,
+    'lyra-live': unknown,
     'lyra-flags': unknown,
     'lyra-ide': unknown,
     'lyra-translations': shield('100.00%', 'brightgreen'),

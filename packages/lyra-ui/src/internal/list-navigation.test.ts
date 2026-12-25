@@ -315,3 +315,10 @@ describe('catalog option availability', () => {
     }
   });
 });
+
+it('clamps a move from no current item to the nearest available edge item', () => {
+  const options = { count: 3, current: -1, orientation: 'vertical', wrap: false, clamp: true, backwardFromMissing: 'first' } as const;
+  expect(resolveListMove('ArrowUp', { ...options, isAvailable: (index) => index === 2 })).to.equal(2);
+  expect(resolveListMove('ArrowUp', { ...options, isAvailable: () => false })).to.equal(null);
+  expect(resolveListMove('ArrowDown', { ...options, isAvailable: () => false })).to.equal(null);
+});

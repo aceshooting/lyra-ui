@@ -132,3 +132,21 @@ test('a quota-exceeded setItem removes stale stored keys so get() returns the ne
   assert.equal(keys.get('openai'), 'new-key');
   assert.equal(keys.remembered('openai'), false);
 });
+
+test('page storages that are absent or throw leave the key in memory, and an unusable namespace is refused', t => {
+  const names = ['sessionStorage', 'localStorage'] as const;
+  const own = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
+  t.after(() => names.forEach((name, index) => (own[index] ? Object.defineProperty(globalThis, name, own[index]) : Reflect.deleteProperty(globalThis, name))));
+  const refuse = (): never => { throw new DOMException('denied', 'SecurityError'); };
+  const broken = { getItem: refuse, setItem: refuse, removeItem: refuse };
+  for (const descriptor of [{ get: refuse }, { value: undefined }, { value: broken }]) {
+    for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, ...descriptor });
+    const keys = createKeyStorage();
+    keys.set('openai', KEY, true);
+    assert.equal(keys.get('openai'), KEY);
+    assert.equal(keys.remembered('openai'), false);
+    keys.set('openai', undefined as unknown as string, true);
+    assert.equal(keys.get('openai'), null, 'a key that is no text forgets the provider');
+  }
+  assert.throws(() => createKeyStorage({ namespace: 'two words' }), TypeError);
+});

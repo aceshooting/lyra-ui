@@ -734,3 +734,31 @@ it('keeps applying attributes when a hostile observer refuses to disconnect', as
   expect(target.getAttribute('aria-label')).to.equal('Third');
   lease.release();
 });
+
+it('ignores an update or a second release of an attribute lease that ended', async () => {
+  const target = await fixture<HTMLButtonElement>(html`<button aria-label="Author">Go</button>`);
+  const lease = acquireAriaOwnership(target, { attributes: { 'aria-label': 'Generated' } });
+  lease.release();
+  lease.release();
+  expect(target.getAttribute('aria-label')).to.equal('Author');
+  lease.update(target, { attributes: { 'aria-label': 'Late' } });
+  lease.release();
+  expect(target.getAttribute('aria-label')).to.equal('Author');
+});
+
+class ReleasingTrigger extends HTMLElement {
+  static readonly observedAttributes = ['aria-label'];
+  onChange?: () => void;
+  attributeChangedCallback(): void { this.onChange?.(); }
+}
+customElements.define('test-releasing-trigger', ReleasingTrigger);
+
+it('restores the authored label once when the target ends the lease while it is being detached', () => {
+  const target = document.createElement('test-releasing-trigger') as ReleasingTrigger;
+  target.setAttribute('aria-label', 'Author');
+  const lease = acquireAriaOwnership(target, { attributes: { 'aria-label': 'Generated' } });
+  let calls = 0;
+  target.onChange = () => { calls += 1; lease.release(); };
+  lease.update(null, {});
+  expect([target.getAttribute('aria-label'), calls]).to.deep.equal(['Author', 1]);
+});

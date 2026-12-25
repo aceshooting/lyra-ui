@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineTool, LiveToolError, remoteTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
+import { defineTool, fitToolOutput, LiveToolError, remoteTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
 import type { JsonValue } from './types.js';
 
 function context(signal = new AbortController().signal): LiveToolContext {
@@ -225,4 +225,26 @@ test('a LiveToolError message reaches the model up to 8000 characters', async ()
   const huge = await runTool(echoTool(async () => { throw new LiveToolError('r'.repeat(9000)); }), { q: 'x' }, context(), 1000);
   assert.equal(typeof huge.output === 'string' && huge.output.length, 8000);
   assert.equal(new LiveToolError('x') instanceof Error, true);
+});
+
+test('a tool that returns nothing or is refused without a message still answers the model', async () => {
+  assert.deepEqual(await runTool(echoTool(async () => undefined as unknown as string), { q: 'x' }, context(), Number.NaN), { output: null, isError: false });
+  const silent: LiveTool = { ...echoTool(), validate: () => ({ ok: false, message: '' }) };
+  assert.deepEqual(await runTool(silent, {}, context(), 1000), { output: 'invalid input', isError: true });
+  assert.deepEqual(fitToolOutput({ output: undefined as unknown as string, isError: false }, 4), { output: undefined, isError: false });
+});
+
+test('remoteTool uses the page fetch by default and names an unreadable or empty answer', async t => {
+  const own = globalThis.fetch;
+  t.after(() => { globalThis.fetch = own; });
+  const tool = remoteTool({ name: 'remote', description: 'd', inputSchema: anyObject, url: 'https://host.example/tools' });
+  const answers: [() => Response, string][] = [
+    [() => new Response(null), 'remote tool response invalid'],
+    [() => new Response(new ReadableStream({ start(controller) { controller.error(new Error('cut')); } })), 'remote tool response invalid'],
+    [() => Response.json({ output: { code: 1 }, isError: true }), 'remote tool failed'],
+  ];
+  for (const [answer, output] of answers) {
+    globalThis.fetch = fakeFetch(answer);
+    assert.deepEqual(await runTool(tool, {}, context(), 1000), { output, isError: true });
+  }
 });

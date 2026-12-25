@@ -66,8 +66,12 @@ export async function openFileChooser(page, input, open) {
 
 /** axe (WCAG 2.x A/AA) on `#id`; a failure names each rule and its targets. */
 export async function assertNoAxeViolations(page, id) {
-  const results = await page.evaluate(({ id, tags }) => window.axe.run(document.getElementById(id),
-    { runOnly: { type: 'tag', values: tags } }), { id, tags: AXE_TAGS });
+  const results = await page.evaluate(async ({ id, tags }) => {
+    // A tooltip that still fades in or out has half-transparent text, which is no contrast result.
+    const running = root => [...root.getAnimations(), ...[...root.querySelectorAll('*')].flatMap(node => node.shadowRoot ? running(node.shadowRoot) : [])];
+    await Promise.allSettled(running(document).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished));
+    return window.axe.run(document.getElementById(id), { runOnly: { type: 'tag', values: tags } });
+  }, { id, tags: AXE_TAGS });
   assert.deepEqual(results.violations.map(({ id: rule, nodes }) => ({ id: rule, targets: nodes.map(node => node.target) })), []);
 }
 

@@ -78,7 +78,8 @@ async function stagedOriginals(directory) {
   return staged;
 }
 
-async function convert(entry, original, source) {
+/** Convert the V8 ranges of a plain JavaScript module onto its own text. */
+export async function convertScript(entry, original, source) {
   assert.ok(Array.isArray(entry.functions) && entry.functions.length, `Missing V8 functions: ${original}`);
   for (const block of entry.functions) {
     assert.equal(typeof block.functionName, 'string', `Invalid V8 function: ${original}`);
@@ -122,7 +123,7 @@ export async function measureNodeCoverage({ directory, included }) {
         original = record.original;
         stagedRuns++;
       }
-      map.merge(await convert(entry, original, sources.get(original)));
+      map.merge(await convertScript(entry, original, sources.get(original)));
       modules++;
     }
   }

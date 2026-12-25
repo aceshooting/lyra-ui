@@ -4,6 +4,7 @@ import type { LyraSequencePlayback } from './components/media/sequence-playback/
 import { createSimulationClock, SimulationClockError } from './simulation-clock.js';
 import { createTimeIndex } from './time-index.js';
 import { bindSequencePlayback, SequenceTimeBindingError } from './sequence-time-binding.js';
+import { registerSequencePlayback, type SequencePlaybackCommands } from './internal/sequence-playback-binding.js';
 
 it('projects actual shared time silently and emits one synchronous manual step after pause', async () => {
   const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="8" current-index="4"></lr-sequence-playback>`);
@@ -75,6 +76,26 @@ it('defers a reentrant same-index manual action once without an immediate duplic
   clock.seek(10); expect(steps).to.equal(0);
   frame?.(); expect(steps).to.equal(1); expect(clock.snapshot.instant).to.equal(0);
   clock.dispose();
+});
+
+it('reports one step for a manual jump combined with other commands during a delivery', async () => {
+  for (const order of [['jump', 'play'], ['play', 'jump']] as const) {
+    const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback></lr-sequence-playback>`);
+    let frame: (() => void) | undefined;
+    const clock = createSimulationClock({ range: [0, 100], instant: 0 }, { scheduler: {
+      monotonicNow: () => 0, epochNow: () => 0,
+      requestFrame: callback => { frame = callback; return callback; }, cancelFrame: () => { frame = undefined; },
+    } });
+    bindSequencePlayback(el, clock, createTimeIndex([0, 100]));
+    let steps = 0; el.addEventListener('lr-sequence-step', () => steps++);
+    clock.subscribe(value => {
+      if (value.instant === 10) for (const command of order) if (command === 'jump') el.goTo(0); else el.play();
+    });
+    clock.seek(10);
+    for (let turn = 0; turn < 3; turn += 1) frame?.();
+    expect([steps, clock.snapshot.instant], order.join()).to.deep.equal([1, 0]);
+    clock.dispose();
+  }
 });
 
 it('preserves a reentrant attachment acquired during clock catch-up and revalidates host state', async () => {
@@ -379,4 +400,62 @@ it('rejects falsy non-undefined signal options and skips clock subscription if a
     expect(removals).to.equal(1);
     release();
   } finally { clock.dispose(); }
+});
+
+it('ignores commands a control still holds after its release', () => {
+  const control = document.body.appendChild(document.createElement('div'));
+  let commands: SequencePlaybackCommands | undefined;
+  registerSequencePlayback(control, {
+    available: () => true, timeMode: () => false,
+    attach: value => { commands = value; return { project: () => {}, release: () => {}, current: () => true }; },
+  });
+  const clock = createSimulationClock({ range: [0, 200], instant: 0 });
+  try {
+    const release = bindSequencePlayback(control, clock, createTimeIndex([0, 100, 200]));
+    commands!.goTo(1);
+    expect(clock.snapshot.instant).to.equal(100);
+    release();
+    commands!.goTo(2);
+    commands!.play();
+    expect([clock.snapshot.instant, clock.snapshot.playing]).to.deep.equal([100, false]);
+  } finally { clock.dispose(); control.remove(); }
+});
+
+it('steps back to the previous item, and stays on the first one', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback></lr-sequence-playback>`);
+  const clock = createSimulationClock({ range: [0, 200], instant: 100 });
+  const release = bindSequencePlayback(el, clock, createTimeIndex([0, 100, 200]));
+  el.previous();
+  expect([clock.snapshot.instant, el.currentIndex]).to.deep.equal([0, 0]);
+  el.previous();
+  expect([clock.snapshot.instant, el.currentIndex]).to.deep.equal([0, 0]);
+  release();
+  clock.dispose();
+});
+
+it('takes an unreadable seek as the start, and moves nothing after an abort during the first projection', () => {
+  const control = document.body.appendChild(document.createElement('div'));
+  const abort = new AbortController();
+  let commands: SequencePlaybackCommands | undefined;
+  let onProject = (): void => {};
+  let releases = 0;
+  registerSequencePlayback(control, {
+    available: () => true, timeMode: () => true,
+    attach: value => { commands = value; return { project: () => { onProject(); }, release: () => { releases += 1; }, current: () => true }; },
+  });
+  const clock = createSimulationClock({ range: [50, 200], instant: 100 });
+  try {
+    const release = bindSequencePlayback(control, clock, createTimeIndex([50, 200]));
+    commands!.seek(20);
+    expect(clock.snapshot.instant).to.equal(70);
+    commands!.seek(Number.NaN);
+    expect(clock.snapshot.instant).to.equal(50);
+    release();
+    expect(releases).to.equal(1);
+    onProject = () => { abort.abort(); };
+    bindSequencePlayback(control, clock, createTimeIndex([50, 200]), { signal: abort.signal });
+    expect(releases, 'the aborted binding let go').to.equal(2);
+    commands!.seek(100);
+    expect(clock.snapshot.instant).to.equal(50);
+  } finally { clock.dispose(); control.remove(); }
 });

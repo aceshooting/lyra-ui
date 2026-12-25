@@ -35,7 +35,7 @@ import type {
   LyraPickerValue,
 } from '../../../internal/picker-value.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import {
   activateNonmodalOverlay,
   type OverlayHandle,
@@ -991,9 +991,9 @@ export class LyraSelect<
   // Fieldset disabling must preserve the consumer's
   // explicit disabled state, matching native controls.
   private _fieldsetDisabled = false;
-  private listId = nextId('select-list');
-  private triggerId = nextId('select-trigger');
-  private valueTextId = nextId('select-value');
+  private listId = 'select-list';
+  private triggerId = 'select-trigger';
+  private valueTextId = 'select-value';
   private cleanup?: DeferredOperationHandle;
   private overlayHandle?: OverlayHandle;
   private restoreFocusOnClose = true;
@@ -2637,20 +2637,18 @@ export class LyraSelect<
       requiredTextId, this.multiple && hasValue ? this.valueTextId : '', supporting.describedBy,
     ].filter(Boolean).join(' ');
 
-    return html`
-      <div part="form-control">
-        <label part="form-control-label" for=${this.triggerId} ?hidden=${!hasLabel}>
-          <span part="label">${this.label}<slot name="label"></slot></span>
-        </label>
-        ${requiredTextId
+    return html`<div part="form-control"
+        ><label part="form-control-label" for=${this.triggerId} ?hidden=${!hasLabel}
+          ><span part="label">${this.label}<slot name="label"></slot></span
+        ></label
+        >${requiredTextId
           ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
-          : nothing}
-        <div
+          : nothing
+        }<div
           class="control"
           part="combobox form-control-input"
           ?data-clearable=${showClear}
-        >
-          ${renderSelectTrigger({
+          >${renderSelectTrigger({
             triggerId: this.triggerId,
             valueTextId: this.valueTextId,
             listId: this.listId,
@@ -2679,8 +2677,8 @@ export class LyraSelect<
             onKeyDown: this.onKeyDown,
             onFocus: this.onTriggerFocus,
             onBlur: this.onTriggerBlur,
-          })}
-          ${this.multiple && hasValue
+          })
+          }${this.multiple && hasValue
             ? html`<span part="tags"
                 >${shownEntries.map(({ value, index }, position) =>
                   this.renderTag(value, index, position)
@@ -2698,15 +2696,15 @@ export class LyraSelect<
                     >`
                   : ''}</span
               >`
-            : nothing}
-          ${showClear
+            : nothing
+          }${showClear
             ? renderSelectClearButton(this.effectiveDisabled, this.localize('clear'), (e: Event) => {
                 e.stopPropagation();
                 this.clear(e.currentTarget as HTMLButtonElement);
               })
-            : ''}
-        </div>
-        <div
+            : ''
+        }</div
+        ><div
           part="listbox"
           ?hidden=${this.listboxHidden}
           ?data-positioned=${live(this.listboxPositioned)}
@@ -2716,21 +2714,19 @@ export class LyraSelect<
           @mousedown=${this.onListboxMouseDown}
           @click=${this.onListboxClick}
           @scroll=${this.onListboxScroll}
-        >
-          <span class="glass-scroll-layer" aria-hidden="true"></span>
-          ${this.listboxRendered ? this.renderListboxContent(options, active, activeId, renderState.isAvailable) : nothing}
-        </div>
-        ${renderFormControlHintError({
+          ><span class="glass-scroll-layer" aria-hidden="true"></span
+          >${this.listboxRendered ? this.renderListboxContent(options, active, activeId, renderState.isAvailable) : nothing
+        }</div
+        >${renderFormControlHintError({
           ...supporting, idPrefix: 'select', hint: this.hint || this.helpText,
           errorText: this.errorText, helpTextSlot: true,
-        })}
-      </div>
-      <slot
+        })
+      }</div
+      ><slot
         @slotchange=${this.collectOptions}
         @lr-option-change=${this.onOptionChange}
         hidden
-      ></slot>
-    `;
+      ></slot>`;
   }
 }
 

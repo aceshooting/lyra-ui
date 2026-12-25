@@ -5,6 +5,7 @@ import { LyraColorPicker } from './color-picker/color-picker.class.js';
 import { LyraInput } from '../lr-input.js';
 import { LyraNumberInput } from './input/number-input.class.js';
 import { LyraTimeInput } from './input/time-input.class.js';
+import { LyraRecurrenceInput } from './input/recurrence-input.class.js';
 import { LyraOtpInput } from './otp-input/otp-input.class.js';
 import { LyraRadio } from './radio/radio.class.js';
 import { LyraRadioGroup } from './radio/radio-group.class.js';
@@ -23,6 +24,7 @@ const formControlConstructors = [
   ['lr-otp-input', LyraOtpInput],
   ['lr-radio', LyraRadio],
   ['lr-radio-group', LyraRadioGroup],
+  ['lr-recurrence-input', LyraRecurrenceInput],
   ['lr-select', LyraSelect],
   ['lr-slider', LyraSlider],
   ['lr-switch', LyraSwitch],

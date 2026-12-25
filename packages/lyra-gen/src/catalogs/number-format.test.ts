@@ -176,3 +176,13 @@ test('formats a malformed or private-use locale as English instead of throwing',
   const stat = initialCatalog.components['stat']!;
   assert.equal(stat.prepareProperties!({ label: 'A', value: 0.5, format: { style: 'percent' } }, { locale: 'x-acme' })['value'], '50%');
 });
+
+test('without a native duration format a negative dual keeps its sign', () => {
+  const native = Object.getOwnPropertyDescriptor(Intl, 'DurationFormat');
+  try {
+    Object.defineProperty(Intl, 'DurationFormat', { value: undefined, configurable: true, writable: true });
+    const format = numberFormatter({ style: 'duration', unit: 'hour', unitDisplay: 'long' }, 'ar');
+    assert.notEqual(format(-2), format(2));
+    assert.ok(format(-2).endsWith(format(2)));
+  } finally { if (native) Object.defineProperty(Intl, 'DurationFormat', native); else delete (Intl as { DurationFormat?: unknown }).DurationFormat; }
+});

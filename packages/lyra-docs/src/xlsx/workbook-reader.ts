@@ -82,7 +82,7 @@ async function readIndex(source: XlsxPackage, relationships: readonly Relationsh
   const targets = new Map(relationships.map(relationship => [relationship.id, relationship]));
   const index: WorkbookIndex = { sheets: [], names: [], date1904: false, namespace: SHEET_NS };
   /** Position in the workbook's list of all sheets, to worksheet number. */
-  const positions = new Map<number, number>(), seen = new Set<string>();
+  const positions = new Map<number, number>(), seen = new Set<string>(), parts = new Set<string>();
   const waiting: { name: string; local: number | undefined; text: string }[] = [];
   let section = '', listed = 0, text: string[] | null = null, tag: SaxesTagNS | null = null;
   await scanXml((await source.readXml(source.workbook, cancellation)).text, source.budget, {
@@ -104,8 +104,12 @@ async function readIndex(source: XlsxPackage, relationships: readonly Relationsh
         seen.add(name.toLowerCase());
         if (macroSheets.has(target.kind)) source.hasMacros = true;
         if (target.kind !== 'worksheet') return;
+        const part = target.target ?? refuse();
+        // Two sheets in one part could not be saved apart: the edits of one would overwrite those of the other.
+        if (parts.has(part)) refuse();
+        parts.add(part);
         positions.set(listed - 1, index.sheets.length);
-        index.sheets.push({ name: decodeCellText(name), part: target.target ?? refuse(), visible: !/^(?:hidden|veryHidden)$/.test(attribute(opened, 'state') ?? '') });
+        index.sheets.push({ name: decodeCellText(name), part, visible: !/^(?:hidden|veryHidden)$/.test(attribute(opened, 'state') ?? '') });
       } else if (depth === 3 && section === 'definedNames' && opened.local === 'definedName') { tag = opened; text = []; }
     },
     text(chunk) { text?.push(chunk); },

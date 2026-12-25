@@ -1,4 +1,4 @@
-import { failure, findViewNode, NODE_OWN_MEMBERS } from './json-bytes.js';
+import { failure, findViewNode, NODE_OWN_MEMBERS, own } from './json-bytes.js';
 import { jsonEqual } from './json-admission.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
@@ -286,7 +286,7 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
     return Object.freeze({
       ...node,
       ...(assigned ? { props: Object.freeze({ ...node.props, ...Object.fromEntries(assigned) }) } : {}),
-      ...(reordered ? { children: Object.freeze(children ?? []) } : {})
+      ...(reordered && children ? { children: Object.freeze(children) } : {})
     });
   };
   const root = map(view.root)!;
@@ -391,7 +391,7 @@ export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: Lyra
   const writes: (readonly [string, JsonValue])[] = [];
   const dirty: string[] = [];
   for (const [pointer, owner] of Object.entries(fresh.owners)) {
-    const old = Object.hasOwn(state.owners, pointer) ? state.owners[pointer] : undefined;
+    const old = own(state.owners, pointer);
     if (!old || old.nodeId !== owner.nodeId || old.property !== owner.property || old.type !== owner.type) continue;
     const retained = readPointer(state.values, pointer);
     const edited = dirtySet.has(pointer);
@@ -426,8 +426,7 @@ export function restoreSnapshot(input: unknown, catalog: LyraGenCatalog, options
   for (const [pointer, owner] of Object.entries(state.owners)) {
     const supplied = readPointer(state.values, pointer);
     if (!supplied.ok) continue;
-    const ownerComponent = Object.hasOwn(catalog.components, owner.type) ? catalog.components[owner.type] : undefined;
-    const schema = ownerComponent && Object.hasOwn(ownerComponent.properties, owner.property) ? ownerComponent.properties[owner.property] : undefined;
+    const schema = own(own(catalog.components, owner.type)?.properties, owner.property);
     if (!schema) return failure('state.unauthorized', 'State binding has no catalog property schema.');
     const checked = validateSchema(supplied.value, schema, options.limits);
     if (!checked.ok) return checked;

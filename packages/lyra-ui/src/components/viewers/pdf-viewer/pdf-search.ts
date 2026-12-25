@@ -409,7 +409,7 @@ export class PdfSearch {
     this.clearSearchPaint(container);
     const count = Math.min(this.state.matches.length, MAX_PAINTED_SEARCH_MATCHES);
     const half = MAX_PAINTED_SEARCH_MATCHES >> 1;
-    const centre = this.state.activeIndex < 0 ? 0 : this.state.activeIndex;
+    const centre = Math.max(0, this.state.activeIndex);
     const start = Math.max(0, Math.min(centre - half, this.state.matches.length - count));
     const pageMatches: Array<{ match: PdfSearchMatch; matchIndex: number }> = [];
     for (let matchIndex = start; matchIndex < start + count; matchIndex++) {

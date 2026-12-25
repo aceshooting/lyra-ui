@@ -138,7 +138,7 @@ export function dateTimeFormatOptions(input: DateFormatInputs): Intl.DateTimeFor
  */
 export function formatWithFallbacks<Options, Result>(
   locale: string | undefined,
-  attempts: readonly Options[],
+  attempts: readonly [Options, ...Options[]],
   format: (locale: string | undefined, options: Options) => Result,
 ): Result | undefined {
   const requested = locale || undefined;
@@ -149,8 +149,7 @@ export function formatWithFallbacks<Options, Result>(
       // The engine rejected this option bag; the next one is safer.
     }
   }
-  const safest = attempts[attempts.length - 1];
-  if (safest === undefined) return undefined;
+  const safest = attempts[attempts.length - 1]!;
   for (const fallback of [undefined, 'en']) {
     try {
       return format(fallback, safest);

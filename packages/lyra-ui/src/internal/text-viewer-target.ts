@@ -521,7 +521,7 @@ export function TextViewerTarget(
     /** The slice of `searchMatches` painted right now: the active match plus the neighbours on
      *  either side, clamped to the array. Wrapping past either end re-centres the window. */
     private searchPaintWindow(): Array<{ index: number; match: TextQuoteMatch }> {
-      const centre = this.searchActiveIndex < 0 ? 0 : this.searchActiveIndex;
+      const centre = Math.max(0, this.searchActiveIndex);
       const half = SEARCH_PAINT_WINDOW >> 1;
       const count = Math.min(this.searchMatches.length, SEARCH_PAINT_WINDOW);
       const start = Math.max(0, Math.min(centre - half, this.searchMatches.length - count));

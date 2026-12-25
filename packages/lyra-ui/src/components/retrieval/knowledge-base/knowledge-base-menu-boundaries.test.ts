@@ -117,3 +117,16 @@ describe('knowledge base provider and row menu boundaries', () => {
     await dropdown.hide({ focusTrigger: false });
   });
 });
+
+it('leaves a row menu closed and its events alone when content inside it reports its own opening', async () => {
+  const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .sources=${[row()]}></lr-knowledge-base>`);
+  const grid = await table(el, 'current');
+  const dropdown = grid.shadowRoot!.querySelector<LyraDropdown>('lr-dropdown')!;
+  const seen: string[] = [];
+  for (const name of ['lr-show', 'lr-after-hide'] as const) {
+    el.addEventListener(name, () => { seen.push(name); });
+    dropdown.querySelector('lr-menu')!.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
+  }
+  expect(seen).to.deep.equal(['lr-show', 'lr-after-hide']);
+  expect([dropdown.open, dropdown.querySelectorAll('lr-menu-item').length]).to.deep.equal([false, 0]);
+});

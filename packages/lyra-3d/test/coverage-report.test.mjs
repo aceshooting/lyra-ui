@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { initialize, resolve as resolveHook } from '../scripts/coverage-redirect-hooks.mjs';
+import { initialize, resolve as resolveHook } from '../../../scripts/lib/coverage/redirect-hooks.mjs';
 import { LYRA_3D_COVERAGE_FLOOR, assertCoverageTarget, reportCoverage, sourceInventory } from '../scripts/report-coverage.mjs';
 
 async function write(file, content) {

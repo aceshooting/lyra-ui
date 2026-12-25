@@ -169,6 +169,8 @@ it('formatBytes preserves huge bigints, leading plus signs, and signed zero', ()
   expect(si).to.not.include('∞');
   expect(si).to.match(/^10,000[\d,]+\s+PB$/);
 
+  expect(formatBytes(huge, 'en-US', { decimals: 0 })).to.match(/^10,000[\d,]+\s+PB$/);
+
   const negativeWithFraction = formatBytes(-(huge + 555_000_000_000_000n), 'de', { decimals: 2 });
   expect(negativeWithFraction).to.be.a('string');
   expect(negativeWithFraction).to.not.include('∞');

@@ -164,3 +164,35 @@ describe('accepted async clipboard value', () => {
     expect(written).to.deep.equal(['fallback-text']);
   });
 });
+
+describe('writeAcceptedClipboardValue without a usable item', () => {
+  class PromiseItem {
+    constructor(readonly items: Record<string, Promise<Blob>>) {}
+  }
+  const clipboardOwner = (writes: unknown[], write: () => Promise<void>, constructor: unknown): Window => ({
+    ClipboardItem: constructor,
+    Blob,
+    navigator: { clipboard: { write, writeText: async (text: string) => { writes.push(text); } } },
+  }) as unknown as Window;
+
+  it('writes text when the item constructor refuses a promise', async () => {
+    const written: unknown[] = [];
+    const owner = clipboardOwner(written, async () => { written.push('item'); }, class { constructor() { throw new TypeError('Blob only'); } });
+    expect(await writeAcceptedClipboardValue(owner, Promise.resolve('late'), () => true)).to.deep.equal({ ok: true, text: 'late' });
+    expect(written).to.deep.equal(['late']);
+  });
+
+  it('writes nothing when the request is already superseded', async () => {
+    const written: unknown[] = [];
+    const owner = clipboardOwner(written, async () => { written.push('item'); }, PromiseItem);
+    expect(await writeAcceptedClipboardValue(owner, Promise.resolve('late'), () => false)).to.equal(undefined);
+    expect(written).to.deep.equal([]);
+  });
+
+  it('reports a write refused before the text was known', async () => {
+    const refusal = new DOMException('refused', 'NotAllowedError');
+    const owner = clipboardOwner([], async () => { throw refusal; }, PromiseItem);
+    const outcome = await writeAcceptedClipboardValue(owner, new Promise(() => {}), () => true);
+    expect(outcome).to.include({ ok: false, text: '' });
+  });
+});

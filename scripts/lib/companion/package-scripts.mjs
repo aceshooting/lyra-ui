@@ -5,6 +5,7 @@ import { open, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { withNativeCoverage } from '../coverage/wtr-native.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -120,7 +121,8 @@ export function sourceRoute(source, packageName, directory) {
 
 /**
  * Build a companion package's `web-test-runner` configuration sharing lyra-ui's browser commands
- * while resolving listed workspace packages directly to `src/*.ts`.
+ * while resolving listed workspace packages directly to `src/*.ts`. The first listed package is the
+ * one under test, which a coverage run (`LYRA_COMPANION_COVERAGE=1`) measures.
  */
 export function createCompanionWtrConfig({
   uiConfig,
@@ -132,7 +134,7 @@ export function createCompanionWtrConfig({
   files = ['test/browser/**/*.test.ts'],
   tsconfig = 'tsconfig.json',
 }) {
-  return {
+  const config = {
     ...uiConfig,
     rootDir: repoRoot,
     files,
@@ -160,6 +162,11 @@ export function createCompanionWtrConfig({
     ],
     coverage: false,
   };
+  if (process.env.LYRA_COMPANION_COVERAGE !== '1') return config;
+  const [[, directory]] = packages;
+  return withNativeCoverage(config, {
+    repoRoot, directory, build: '.test-output/src', output: resolve(repoRoot, 'packages', directory, 'coverage/browser-v8'),
+  });
 }
 
 function exportTarget(value) {

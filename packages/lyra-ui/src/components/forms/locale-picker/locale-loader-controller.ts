@@ -28,10 +28,6 @@ export class LocaleLoaderController {
     return this._loadingTag;
   }
 
-  get loadFailureTag(): string | undefined {
-    return this._loadFailureTag;
-  }
-
   adopted(): void {
     this.announcements.adopted();
   }

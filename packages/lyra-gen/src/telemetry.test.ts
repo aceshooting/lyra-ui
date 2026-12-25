@@ -73,3 +73,14 @@ test('observeGenView reports revisions, errors, state changes and actions withou
   fire('lr-gen-ready', { surfaceId: 'dash', revision: 3 });
   assert.equal(spans.length, 2);
 });
+
+test('spans are timed by the wall clock where there is no performance clock', () => {
+  const native = Object.getOwnPropertyDescriptor(globalThis, 'performance')!;
+  const spans: LyraGenSpan[] = [];
+  const before = Date.now();
+  try {
+    Object.defineProperty(globalThis, 'performance', { value: undefined, configurable: true });
+    assert.equal(createGenTelemetry({ onSpan: span => spans.push(span) }).time('parse', () => 1), 1);
+  } finally { Object.defineProperty(globalThis, 'performance', native); }
+  assert.ok(spans[0]!.startTime >= before && spans[0]!.endTime <= Date.now());
+});

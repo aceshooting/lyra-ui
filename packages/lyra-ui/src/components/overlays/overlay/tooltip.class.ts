@@ -462,6 +462,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.directionChanged = direction !== this.positioningDirection;
     this.positioningDirection = direction;
     this.syncNamedTriggerMode(false);
+    if ((changed.has('manual') || changed.has('trigger')) && this.triggerElement) {
+      this.syncClickListeners(this.triggerElement);
+    }
     if ((changed.has('manual') || changed.has('trigger')) && this.isManual) this.cancelPendingTransition();
     if ((changed.has('manual') || changed.has('trigger')) && this.focusDescribesTrigger && !this.opensOn('focus')) {
       this.focusDescribesTrigger = false;
@@ -864,15 +867,21 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       descriptions:
         proxy && this.labelMode === 'description' && (this.open || this.focusDescribesTrigger) ? [proxy] : [],
     };
-    if (this.triggerAria) this.triggerAria.update(trigger, contribution);
-    else this.triggerAria = acquireAriaOwnership(trigger, contribution);
-
-    const accessibleTrigger = this.accessibleTrigger;
     const observe =
       this.open ||
       this.delayTimer.pendingDirection === 'show' ||
       contribution.labels.length > 0 ||
       contribution.descriptions.length > 0;
+    const restoresFocus = this.overlayHandle?.isActive() === true && !this.virtualAnchor;
+    if (!observe && !restoresFocus) {
+      // At rest nothing refers to the control inside the trigger, and finding it reads its styles.
+      this.releaseTriggerA11y();
+      return;
+    }
+    if (this.triggerAria) this.triggerAria.update(trigger, contribution);
+    else this.triggerAria = acquireAriaOwnership(trigger, contribution);
+
+    const accessibleTrigger = this.accessibleTrigger;
     this.triggerObserver.observe(
       observe ? trigger : null,
       observe && trigger ? resolveOverlayAccessibleTrigger(trigger) : accessibleTrigger,
@@ -883,9 +892,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     } else {
       this.accessibleTriggerAria = acquireAriaOwnership(distinctAccessibleTrigger, contribution);
     }
-    if (this.overlayHandle?.isActive() && !this.virtualAnchor) {
-      this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
-    }
+    if (restoresFocus) this.overlayHandle?.updateRestoreFocusTo(this.restoreFocusTarget());
   }
 
   private get accessibleTrigger(): HTMLElement | null {
@@ -941,10 +948,16 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     trigger.addEventListener('mouseleave', this.onLeave);
     trigger.addEventListener('focusin', this.onEnter);
     trigger.addEventListener('focusout', this.onLeave);
-    trigger.addEventListener('click', this.onTriggerClick);
-    trigger.addEventListener('pointerdown', this.onTriggerPointerDown);
-    trigger.addEventListener('pointercancel', this.onTriggerPointerCancel);
-    trigger.addEventListener('contextmenu', this.onTriggerPointerCancel);
+    this.syncClickListeners(trigger);
+  }
+
+  /** Only a `click` trigger reacts to a press, so only then is the element listened to for one. */
+  private syncClickListeners(trigger: HTMLElement): void {
+    const change = this.opensOn('click') ? 'addEventListener' : 'removeEventListener';
+    trigger[change]('click', this.onTriggerClick);
+    trigger[change]('pointerdown', this.onTriggerPointerDown as EventListener);
+    trigger[change]('pointercancel', this.onTriggerPointerCancel);
+    trigger[change]('contextmenu', this.onTriggerPointerCancel);
   }
 
   private unbindTrigger(trigger: HTMLElement): void {
@@ -1123,6 +1136,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   override render(): TemplateResult {
     const popupLabel = hostAriaLabel(this) ?? (this.interactiveContent ? this.localize('popover') : nothing);
+    const popupEnter = this.popupHidden ? nothing : this.onPopupEnter;
+    const popupLeave = this.popupHidden ? nothing : this.onPopupLeave;
     // Bound flush, so no indentation renders under an inherited `pre` or `pre-wrap`.
     return html`<span part="trigger"
         >${this.namedTriggerMode
@@ -1134,8 +1149,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         ?hidden=${this.popupHidden}
         ?data-hidden=${live(!this.open || !this.anchorPositioned)}
         ?data-has-arrow=${this.rendersArrow}
-        @mouseenter=${this.onPopupEnter} @mouseleave=${this.onPopupLeave}
-        @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}
+        @mouseenter=${popupEnter} @mouseleave=${popupLeave}
+        @focusin=${popupEnter} @focusout=${popupLeave}
         ><span part="body" tabindex=${this.rendersArrow && !this.interactiveContent ? '-1' : nothing}
           >${this.namedTriggerMode
             ? html`<slot @slotchange=${this.contentController.onContentSlotChange}>${this.content}</slot>`

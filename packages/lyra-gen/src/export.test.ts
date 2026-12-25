@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalogExportPolicy, exportLyraTemplate } from './export.js';
 import type { DashboardExportPolicy } from './export.js';
-import type { LyraGenCatalog, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenView } from './types.js';
 
 const catalog: LyraGenCatalog = { id: 'public', version: '1', components: {
   text: { tag: 'p', properties: {}, text: true },
@@ -233,4 +233,72 @@ test('HTML export safely escapes hostile text, attributes, slots and script payl
   assert.ok(!htmlResult.value.code.includes('<script>danger</script>'));
   assert.ok(htmlResult.value.code.includes('&lt;script&gt;danger&lt;/script&gt;'));
   assert.ok(htmlResult.value.code.includes('<script type="module">'));
+});
+
+test('an export refuses what its policy, budgets or static form cannot carry, and says which', () => {
+  const card = policy.components['card']!;
+  const root = (extra: Partial<LyraGenView['root']>): LyraGenView => ({ ...view, root: { ...view.root, ...extra } as LyraGenView['root'] });
+  const wide: LyraGenCatalog = { ...catalog, actions: { save: { payload: { type: 'object', properties: {} } } }, components: { ...catalog.components,
+    card: { ...catalog.components['card']!, slots: ['', 'aside'], events: ['click'], properties: { ...catalog.components['card']!.properties, meta: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } };
+  const cases: [LyraGenView, LyraGenCatalog, DashboardExportPolicy, RegExp][] = [
+    [view, catalog, { ...policy, format: 'pdf' as never }, /Unsupported export format/u],
+    [view, catalog, { ...policy, maxNodes: 0 }, /export contract/u],
+    [view, catalog, { ...policy, components: { text: policy.components['text']! } }, /not approved/u],
+    [view, catalog, { ...policy, components: { ...policy.components, card: { ...card, tag: 'lr-other' } } }, /not approved/u],
+    [view, catalog, { ...policy, components: { ...policy.components, text: { tag: 'p', import: '@aceshooting/lyra-ui/components/lr-card.js', properties: [] } } }, /Structural elements/u],
+    [view, { ...catalog, components: { ...catalog.components, card: { ...catalog.components['card']!, required: ['data'] } } }, policy, /Required property/u],
+    [view, catalog, { ...policy, allowText: () => { throw new Error('host /srv/policy'); } }, /host policy failed/u],
+  ];
+  for (const [document, types, rules, message] of cases) {
+    const result = exportLyraTemplate(document, types, rules);
+    assert.equal(result.ok, false);
+    assert.match(result.diagnostics.map(diagnostic => diagnostic.message).join(), message);
+  }
+  const open = { ...policy, components: { ...policy.components, card: { ...card, properties: [...card.properties, 'meta'] } }, allowProperty: () => true, allowText: (_node: unknown, text: string) => text !== 'Private' };
+  const nested = exportLyraTemplate(root({ props: { meta: [['x']] } }), wide, open);
+  assert.equal(nested.ok, true, JSON.stringify(nested.diagnostics));
+  const result = exportLyraTemplate(root({ a11y: { description: 'Private' }, action: { name: 'save', payload: {} }, props: {}, children: [{ id: 'inner', type: 'card', slot: '' }, { id: 'aside', type: 'card', slot: 'aside' }] }), wide, { ...open, format: 'html' });
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.diagnostics.map(diagnostic => diagnostic.code).sort(), ['export.effects-omitted', 'export.redacted']);
+  assert.match(result.ok ? result.value.code : '', / slot="aside"/u);
+  const described = exportLyraTemplate(root({ a11y: { description: 'A "public" card' } }), wide, { ...open, format: 'html' });
+  assert.ok(described.ok && described.value.code.includes('aria-description="A &quot;public&quot; card"'));
+});
+
+test('standalone HTML carries panel spans, table columns and only the scripts it needs', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const html = (root: LyraGenView['root']): string => {
+    const result = exportLyraTemplate({ version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'ops', revision: 1, root }, overlay, createCatalogExportPolicy(overlay, { format: 'html', maxNodes: 50, maxBytes: 100_000 }));
+    assert.ok(result.ok, JSON.stringify(result.diagnostics));
+    return result.value.code;
+  };
+  const board = html({ id: 'board', type: 'board', children: [{ id: 'p', type: 'panel', props: { label: 'Days', span: 2 }, children: [{ id: 't', type: 'table', props: { caption: 'Days', columns: [{ key: 'c0', label: 'Day' }], rows: [{ c0: 'Mon' }] } }] }] });
+  assert.match(board, /data-gen-panel-span="2"/u);
+  assert.match(board, /function dashboardTableColumns/u);
+  assert.doesNotMatch(html({ id: 'only', type: 'text', text: 'Plain' }), /<script/u);
+  const date = overlay.components['format-date'];
+  if (date) assert.match(html({ id: 'due', type: 'format-date', props: { date: '2026-12-01', timeZone: 'UTC' } }), /"UTC"/u);
+});
+test('export refuses values it would have to vouch for: unknown roles and names lost to redaction', () => {
+  const strict: LyraGenCatalog = { id: 'public', version: '1', components: {
+    link: { tag: 'lr-card', properties: { tone: { type: 'string' }, label: { type: 'string' } }, accessibleName: { required: true, properties: ['label'] } },
+  } };
+  const allowed = (hidden?: string): DashboardExportPolicy => ({ components: { link: { tag: 'lr-card', import: '@aceshooting/lyra-ui/components/lr-card.js', properties: ['tone', 'label'] } }, allowProperty: (_node, name) => name !== hidden, allowText: () => true });
+  const run = (props: Record<string, unknown>, hidden?: string) => exportLyraTemplate({ ...view, root: { id: 'a', type: 'link', props: { label: 'Named', ...props } as never } }, strict, allowed(hidden));
+  assert.equal(run({ tone: 'calm' }).ok, true);
+  assert.match(run({}, 'label').diagnostics.at(-1)!.message, /Accessible name/u);
+  assert.equal(exportLyraTemplate({ ...view, root: { id: 'a', type: 'gone' } }, strict, { ...allowed(), components: { gone: { tag: 'p', properties: [] } } }).ok, false);
+});
+
+test('a name that comes from visible text is exported with it, and values that need a live locale are not', async () => {
+  const named: LyraGenCatalog = { id: 'public', version: '1', components: { button: { tag: 'lr-card', properties: { target: { type: 'string' } }, text: true, accessibleName: { required: true, text: true } } } };
+  const rules: DashboardExportPolicy = { components: { button: { tag: 'lr-card', import: '@aceshooting/lyra-ui/components/lr-card.js', properties: ['target'] } }, allowProperty: () => true, allowText: () => true };
+  const result = exportLyraTemplate({ ...view, root: { id: 'a', type: 'button', text: 'Save', props: { target: 'main' } } }, named, rules);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.ok(result.ok && result.value.code.includes('Save') && result.value.code.includes('main'));
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const stat = (props: Record<string, JsonValue>) => exportLyraTemplate({ version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'ops', revision: 1, root: { id: 's', type: 'stat', props: { label: 'Orders', ...props } } }, overlay, createCatalogExportPolicy(overlay));
+  for (const props of [{ value: 1200 }, { value: '12', format: { style: 'percent' } }] as Record<string, JsonValue>[]) assert.match(stat(props).diagnostics.map(item => item.message).join(), /host locale/u);
 });

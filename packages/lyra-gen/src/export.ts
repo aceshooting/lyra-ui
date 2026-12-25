@@ -1,7 +1,7 @@
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenResult, LyraGenView } from './types.js';
 import { validateView } from './runtime.js';
 import { safeKey } from './json-admission.js';
-import { utf8Bytes } from './json-bytes.js';
+import { own, utf8Bytes } from './json-bytes.js';
 import { isLiteralAdapter } from './literal-adapter.js';
 import { elementProperty } from './rendered-node.js';
 import { dataGridProperties, tableProperties } from './catalogs/data.js';
@@ -196,8 +196,8 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     if (++count > maxNodes || depth > 64 || ancestors.has(node) || !node.id || ids.has(node.id)) return error(path, 'Invalid identity or export budget exceeded.');
     ancestors.add(node);
     ids.add(node.id);
-    const component = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
-    const approved = Object.hasOwn(policy.components, node.type) ? policy.components[node.type] : undefined;
+    const component = own(catalog.components, node.type);
+    const approved = own(policy.components, node.type);
     if (!component || !approved || approved.tag !== component.tag) return error(path, 'Component is not approved for public export.');
     if (node.visible || node.checks?.length || Object.keys(node.computes ?? {}).length) return error(path, 'Conditional visibility, checks and computes require a live runtime and cannot be statically exported.');
     const hostOwned: Record<string, JsonValue> = {};

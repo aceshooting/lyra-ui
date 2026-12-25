@@ -1,5 +1,5 @@
 import { ownDataProperty } from './json-bytes.js';
-import { pointerSegment } from './json-admission.js';
+import { firstMessage, pointerSegment } from './json-admission.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema, exportCatalogRootSchema } from './prompts.js';
 import type { LyraGenJsonSchemaOptions, LyraGenPromptOptions } from './prompts.js';
 import { parseJson } from './schema.js';
@@ -176,7 +176,7 @@ export function parseToolInput(input: unknown, options: LyraGenToolInputOptions 
     }
     const code = parsed.diagnostics[0]?.code;
     if (code !== 'json.syntax') {
-      return fail(code?.startsWith('limit.') ? 'tool-input.too-large' : 'tool-input.invalid', parsed.diagnostics[0]?.message ?? 'The argument is a string that is not a valid JSON object.', options.member === undefined ? 'Send a valid JSON object without duplicate or unsafe keys.' : `Send a valid JSON object for ${options.member}.`);
+      return fail(code?.startsWith('limit.') ? 'tool-input.too-large' : 'tool-input.invalid', firstMessage(parsed.diagnostics, 'The argument is a string that is not a valid JSON object.'), options.member === undefined ? 'Send a valid JSON object without duplicate or unsafe keys.' : `Send a valid JSON object for ${options.member}.`);
     }
     if (!/[}\]]$/u.test(text)) break;
     text = text.slice(0, -1).trimEnd();

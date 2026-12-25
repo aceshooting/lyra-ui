@@ -259,6 +259,29 @@ describe('<lr-dropdown-item>', () => {
   await expectLabelInName(wrapper, [{ target: item, label: [label], reason: 'The details slot is shortcut metadata; Archive is the visible action label.' }]);
   });
 
+  it('stays closed when an open request is withdrawn just before the submenu can open', async () => {
+    const opened: number[] = [];
+    // The withdrawal lands on a different microtask each time, so one falls between the two steps.
+    for (let ticks = 0; ticks < 24; ticks += 1) {
+      const menu = await fixture<HTMLElement>(html`
+        <div role="menu" aria-label="Share actions"><lr-dropdown-item submenu-open>Share</lr-dropdown-item></div>
+      `);
+      const item = menu.querySelector<LyraDropdownItem>('lr-dropdown-item')!;
+      item.addEventListener('lr-show', () => { if (!item.hasAttribute('submenu-open')) opened.push(ticks); });
+      const child = document.createElement('lr-dropdown-item');
+      child.slot = 'submenu';
+      child.textContent = 'Email';
+      item.append(child);
+      for (let tick = 0; tick < ticks; tick += 1) await Promise.resolve();
+      item.removeAttribute('submenu-open');
+      await waitUntil(() => item.hasSubmenu, 'the submenu is adopted');
+      await nextFrame();
+      await item.updateComplete;
+      if (item.submenuOpen) opened.push(ticks);
+    }
+    expect(opened).to.deep.equal([]);
+  });
+
   it('exposes submenu-open as a reflected, controllable state with a false default', async () => {
     const item = await submenuParent();
     expectSubmenuReflection(item, false);

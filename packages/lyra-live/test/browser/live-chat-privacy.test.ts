@@ -92,6 +92,10 @@ describe('lr-live-chat privacy', () => {
     const page = listenToThePage();
     try {
       await sendKeys({ type: TYPED });
+      // AltGr types a character; a page shortcut and a dropped file carry no text.
+      const field = composer.shadowRoot!.querySelector('textarea')!;
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, altKey: true, bubbles: true, composed: true }));
+      field.dispatchEvent(new DragEvent('drop', { dataTransfer: new DataTransfer(), bubbles: true, composed: true }));
       paste(composer.shadowRoot!.querySelector('textarea')!, PASTED);
       const turn = oneEvent(element, 'lr-live-turn');
       await sendKeys({ press: 'Enter' });
@@ -112,6 +116,6 @@ describe('lr-live-chat privacy', () => {
     expect(page.leaked('zq')).to.deep.equal([]);
     // The element's own events and the pickers' still reach the page.
     const types = new Set(page.heard.map(event => event.type));
-    expect(['lr-live-prompt', 'lr-live-turn', 'lr-change'].filter(type => !types.has(type))).to.deep.equal([]);
+    expect(['lr-live-prompt', 'lr-live-turn', 'lr-change', 'drop'].filter(type => !types.has(type))).to.deep.equal([]);
   });
 });

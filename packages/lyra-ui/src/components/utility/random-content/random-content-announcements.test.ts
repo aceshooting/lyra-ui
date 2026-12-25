@@ -1,4 +1,5 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-random-content.js';
 import type { LyraRandomContent } from '../../lr-random-content.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -387,4 +388,13 @@ it('ignores queued focusout and slotchange work after disconnect', async () => {
   for (const child of Array.from(el.children) as HTMLElement[]) {
     expect(child.hidden).to.be.false;
   }
+});
+
+it('announces only its name when the shown item has no text', async () => {
+  const el = await fixture<LyraRandomContent>(html`<lr-random-content mode="sequence" aria-label="Tip of the day">
+    <p>Save often</p><p></p></lr-random-content>`);
+  await el.updateComplete;
+  el.randomize();
+  await el.updateComplete;
+  await waitUntil(() => sinkTexts().includes('Tip of the day'));
 });

@@ -115,11 +115,10 @@ export class TooltipContentController {
         })
       : undefined;
     // The light-DOM description proxy is consumed while the tooltip is open, while its trigger has
-    // focus, and always in `label` mode (it is then the trigger's accessible name). Connecting
-    // runs one bounded content pass (the shared text walk caps nodes and characters), but only
-    // those states keep content observers alive; a closed description-mode tooltip watches its
-    // direct structure and inspects again when its trigger takes focus or it opens.
-    this.hooks.requestUpdateInteractiveContent();
+    // focus, and always in `label` mode (it is then the trigger's accessible name). Only those
+    // states inspect the content and keep content observers alive; a closed description-mode
+    // tooltip watches its direct structure until its trigger takes focus or it opens.
+    this.refreshContent();
   }
 
   disconnect(): void {
@@ -142,10 +141,23 @@ export class TooltipContentController {
 
   onContentSlotChange = (event: Event): void => {
     if ((event.target as Element | null)?.localName !== 'slot') return;
-    // One inspection per slot change even while closed: assignment is a discrete event, unlike the
-    // continuous content observation a closed description-mode tooltip skips.
-    this.hooks.requestUpdateInteractiveContent();
+    this.refreshContent();
   };
+
+  /** Inspects the content when something reads it. Otherwise only records whether any is assigned:
+   *  the inspection reads computed styles, which a page full of closed tooltips would pay on mount. */
+  private refreshContent(): void {
+    if (this.contentNeeded) {
+      this.hooks.requestUpdateInteractiveContent();
+      return;
+    }
+    const snapshot = this.assignmentSnapshot(this.hooks.activeContentSlot());
+    this.contentSnapshot = snapshot;
+    this.hooks.onSnapshot(false, snapshot.blank);
+    this.syncContentSlotListeners(snapshot.forwardingSlots);
+    this.observeStructureOnly();
+    this.updateDescriptionProxy();
+  }
 
   /** The cheap closed-state observation: direct structure only, no content inspection. */
   observeStructureOnly(): void {
@@ -234,11 +246,13 @@ export class TooltipContentController {
     }
   }
 
-  inspectContent(): TooltipContentSnapshot {
-    const snapshot: TooltipContentSnapshot = {
+  private assignmentSnapshot(activeSlot: HTMLSlotElement | null): TooltipContentSnapshot {
+    const assignedNodes = activeSlot?.assignedNodes() ?? [];
+    const assigned = assignedNodes.some((node) => !isBlankText(node));
+    return {
       actionable: false,
-      assigned: false,
-      blank: false,
+      assigned,
+      blank: assignedNodes.length > 0 && !assigned,
       awaitingShadowRoot: false,
       labelReferenceRoots: new Set<Document | ShadowRoot>(),
       labelReferenceIds: new Set<string>(),
@@ -249,13 +263,13 @@ export class TooltipContentController {
       forwardingSlots: new Set<HTMLSlotElement>(),
       composedAncestors: new Set<Element>(),
     };
+  }
+
+  inspectContent(): TooltipContentSnapshot {
     const activeSlot = this.hooks.activeContentSlot();
-    if (!activeSlot) return snapshot;
+    const snapshot = this.assignmentSnapshot(activeSlot);
+    if (!activeSlot || !snapshot.assigned) return snapshot;
     const renderRoot = this.hooks.renderRoot() ?? this.host.shadowRoot;
-    const assignedNodes = activeSlot.assignedNodes();
-    snapshot.assigned = assignedNodes.some((node) => !isBlankText(node));
-    snapshot.blank = assignedNodes.length > 0 && !snapshot.assigned;
-    if (!snapshot.assigned) return snapshot;
 
     // The popup hides itself with `visibility: hidden` (and `hidden` when settled closed).
     // Temporarily bypass those internal hiding hooks so consumer-authored visibility rules still

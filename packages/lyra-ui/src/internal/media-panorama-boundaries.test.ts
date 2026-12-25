@@ -159,4 +159,30 @@ describe('panorama boundaries', () => {
     expect(el.fallbacks).to.deep.equal(['error']);
     expect(el.controller.ready).to.equal(false);
   });
+
+  it('stays in the fallback when the camera of a restored context loses it again', async () => {
+    const el = await mounted();
+    await waitUntil(() => el.controller.ready);
+    host!.lost('context-lost');
+    onCamera = () => { onCamera = undefined; host!.lost('context-lost'); };
+    host!.restored?.();
+    expect(el.controller.ready).to.equal(false);
+    host!.restored?.();
+    expect(el.controller.ready).to.equal(true);
+  });
+
+  it('reports nothing when the companion fails after the panorama left the page', async () => {
+    let fail!: (error: Error) => void;
+    panoramaLoader.override(() => new Promise((_resolve, reject) => { fail = reject; }));
+    const warnings = await captureDevWarnings(async () => {
+      const el = await mounted();
+      await waitUntil(() => fail !== undefined);
+      el.remove();
+      el.controller.disconnect();
+      fail(new Error('late'));
+      await new Promise(resolve => { setTimeout(resolve); });
+      expect(el.fallbacks).to.deep.equal([]);
+    });
+    expect(warnings.length).to.be.at.most(1);
+  });
 });

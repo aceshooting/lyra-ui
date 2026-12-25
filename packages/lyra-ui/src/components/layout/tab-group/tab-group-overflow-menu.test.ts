@@ -61,6 +61,26 @@ describe('lr-tab-group menu overflow', () => {
     }
   });
 
+  it('closes the open menu when every tab fits again or the tabs leave the strip', async () => {
+    const el = await mount();
+    await open(el);
+    el.style.width = '1200px';
+    await waitUntil(() => !menu(el), 'no collapsed tab is left to choose');
+    expect(strip(el).length).to.equal(names.length);
+
+    el.style.width = '360px';
+    await waitUntil(() => Boolean(trigger(el)));
+    await open(el);
+    el.overflow = 'scroll';
+    await waitUntil(() => !menu(el), 'the menu mode ended');
+
+    el.overflow = 'menu';
+    await waitUntil(() => Boolean(trigger(el)));
+    await open(el);
+    el.placement = 'start';
+    await waitUntil(() => !menu(el), 'a vertical strip has no overflow menu');
+  });
+
   it('activates the focused collapsed link with Space after ignoring a repeated press', async () => {
     const el = await mount();
     const previousUrl = location.href;

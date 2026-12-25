@@ -55,3 +55,8 @@ it('uses one interval and the default tick cap when the requested counts are not
   expect(niceStep(10, Number.NaN)).to.equal(10);
   expect(boundedTicks(0, 3, 1, Number.NaN)).to.deep.equal([0, 1, 2, 3]);
 });
+
+it('keeps a finite step when the next nice step would overflow', () => {
+  // Engines differ in the last digits of a power this large.
+  expect(niceStep(1.7e308, 1) / 1e308).to.be.closeTo(1, 1e-12);
+});

@@ -46,12 +46,8 @@ export function withTimeLimit<T>(work: (signal: AbortSignal) => Promise<T>, pare
       return;
     }
     parent.addEventListener('abort', onAbort, { once: true });
-    try {
-      void Promise.resolve(work(controller.signal)).then(resolve, reject).finally(release);
-    } catch (error: unknown) {
-      release();
-      reject(error);
-    }
+    // The async function also takes work that throws at once.
+    void (async () => work(controller.signal))().then(resolve, reject).finally(release);
   });
 }
 

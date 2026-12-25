@@ -74,4 +74,16 @@ describe('lr-dashboard-grid cells that went stale', () => {
     await grid.updateComplete;
     expect(document.activeElement === inside).to.equal(true);
   });
+
+  it('leaves focus on a control that is not in a cell when the layout changes', async () => {
+    const { grid } = await mount();
+    grid.layout = [];
+    await grid.updateComplete;
+    grid.tabIndex = -1;
+    grid.focus();
+    grid.layout = layout('a', 'b');
+    await grid.updateComplete;
+    expect(document.activeElement === grid).to.equal(true);
+    expect(cells(grid).length).to.equal(2);
+  });
 });

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { OverlayTransitionGate, resolveOverlayTriggerById } from './overlay-shared.js';
+import { OverlayTransitionGate, isHovered, resolveOverlayTriggerById } from './overlay-shared.js';
 
 describe('OverlayTransitionGate', () => {
   it('keeps an outer direction coalesced after an inner opposite-direction call completes', async () => {
@@ -86,4 +86,9 @@ describe('resolveOverlayTriggerById', () => {
     expect(resolveOverlayTriggerById(host, 'g') === undefined).to.equal(true);
     expect(resolveOverlayTriggerById(host, '') === undefined).to.equal(true);
   });
+});
+
+it('reports no hover for a missing element or one the engine cannot match', () => {
+  expect(isHovered(null)).to.equal(false);
+  expect(isHovered({ matches() { throw new DOMException('no layout'); } } as unknown as Element)).to.equal(false);
 });

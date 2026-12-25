@@ -61,3 +61,9 @@ describe('layout scale', () => {
     expect(layoutAxisExtent(detached, 'width')).to.deep.equal({ size: 0, scale: 1 });
   });
 });
+
+it('reports the visual size of an element without an offset size', async () => {
+  const svg = await fixture<SVGSVGElement>(html`<svg style="display: block; width: 40px; height: 20px"></svg>`);
+  expect([layoutAxisExtent(svg, 'width'), layoutAxisExtent(svg, 'height')])
+    .to.deep.equal([{ size: 40, scale: 1 }, { size: 20, scale: 1 }]);
+});

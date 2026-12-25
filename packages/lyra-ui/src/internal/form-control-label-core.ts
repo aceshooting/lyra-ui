@@ -77,7 +77,7 @@ function containingLabel(node: Node): HTMLLabelElement | null {
   if (isLabelElement(node)) return node;
   const element = node.nodeType === 1 ? node as Element : node.parentElement;
   const label = element?.closest('label');
-  return isLabelElement(label ?? null) ? label! : null;
+  return label && isLabelElement(label) ? label : null;
 }
 
 /** The surface of `external-label-association.ts` this module drives after loading it. */

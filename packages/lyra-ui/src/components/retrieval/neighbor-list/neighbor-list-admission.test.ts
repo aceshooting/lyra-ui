@@ -42,3 +42,12 @@ it('discloses outer neighbor input loss and clears the notice after replacement'
   }
   expect(warningCount).to.equal(store ? 1 : 0);
 });
+
+it('names a neighbor by its id when its label is not text', async () => {
+  const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list .rows=${[
+    { relation: 7, direction: 'out', node: { id: 'n1', label: { text: 'Ada' } } },
+  ] as unknown as LyraNeighborList['rows']}></lr-neighbor-list>`);
+  const label = el.shadowRoot!.querySelector('[part="node-label"]')!.textContent!;
+  expect(label).to.include('n1');
+  expect(label).not.to.include('[object');
+});

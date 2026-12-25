@@ -166,3 +166,75 @@ test('revoked or throwing proxies are ignored instead of escaping the reducer', 
   inner.revoke();
   assert.doesNotThrow(() => reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: inner.proxy }));
 });
+
+test('events with a missing, malformed or refused payload keep the last admitted view', () => {
+  const { initial, reduce } = reducer();
+  const ready = reduce(initial, snapshot({ view: view(), liveData: { load: 1 } }));
+  for (const event of [{ type: 'STATE_SNAPSHOT' }, { type: 'STATE_DELTA' }, { type: 'ACTIVITY_SNAPSHOT' }, { type: 'ACTIVITY_DELTA' }]) assert.equal(reduce(ready, event), ready, event.type);
+  assert.equal(reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: null }), initial);
+  const cleared = reduce(ready, { type: 'STATE_SNAPSHOT', snapshot: 'text' });
+  assert.deepEqual([cleared.status, cleared.view, cleared.liveData], ['idle', undefined, undefined]);
+  for (const payload of ['text', { view: { version: '9' } }, { view: view(), liveData: () => 1 }]) {
+    const refused = reduce(ready, snapshot(payload));
+    assert.equal(refused.view, ready.view);
+    assert.ok(refused.diagnostics.length > 0, JSON.stringify(payload));
+  }
+  const missing = reduce(ready, { type: 'STATE_DELTA', delta: [{ op: 'remove', path: '/lyraGen/view/root/children/9' }] });
+  assert.equal(missing.view, ready.view);
+  assert.ok(missing.diagnostics.length > 0);
+  const moved = reduce(ready, { type: 'STATE_DELTA', delta: [{ op: 'move', from: '/lyraGen/view/root/children/1', path: '/lyraGen/view/root/children/0' }] });
+  assert.deepEqual(moved.view?.root.children?.map(({ id }) => id), ['load', 'name'], JSON.stringify(moved.diagnostics));
+});
+
+test('containers without a view, contained parts and events that do not fit leave a usable state', () => {
+  const { initial, reduce } = reducer();
+  const liveOnly = reduce(initial, snapshot({ liveData: { load: 1 } }));
+  assert.deepEqual([liveOnly.status, liveOnly.view, liveOnly.liveData], ['idle', undefined, { load: 1 }]);
+  const patchedLive = reduce(liveOnly, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/liveData/load', value: 2 }] });
+  assert.deepEqual([patchedLive.status, patchedLive.liveData], ['idle', { load: 2 }]);
+  const ready = reduce(initial, snapshot({ view: view(), liveData: { load: 1 } }));
+  for (const [event, code] of [
+    [snapshot({ view: view(), bindingState: { name: 'far too long a name' } }), 'schema.length'],
+    [{ type: 'STATE_DELTA', delta: [{ op: 'test', path: '/lyraGen/liveData/load', value: 9 }] }, 'patch.test'],
+    [{ type: 'STATE_DELTA', delta: [{ op: 'add', path: '/lyraGen/bindingState', value: { name: 'far too long a name' } }] }, 'schema.length'],
+    [{ type: 'STATE_DELTA', delta: [{ op: 'move', from: '/chat', path: '/lyraGen/liveData/load' }] }, 'ag-ui.delta-scope'],
+    [{ type: 'STATE_DELTA', delta: [{ op: 'copy', from: '/chat', path: '/lyraGen/liveData/load' }] }, 'ag-ui.delta-scope'],
+  ] as const) {
+    const next = reduce(ready, event);
+    assert.deepEqual([next.status, next.diagnostics[0]?.code], ['rejected', code], JSON.stringify(event));
+    assert.deepEqual([next.view, next.liveData], [ready.view, ready.liveData], 'the previous view stays');
+  }
+  assert.equal(reduce(ready, { type: 'STATE_DELTA', delta: [{ op: 'copy', from: '/lyraGen/liveData/load', path: '/chat' }] }), ready);
+});
+
+test('an isolating reducer reports the parts it contained, also after a delta', () => {
+  const { initial, reduce } = createAgUiViewReducer({ catalog, surfaceId: 'board', recovery: 'isolate' });
+  const broken = view(); const children = [...broken.root.children!, { id: 'bad', type: 'metric', props: { value: 'text' } }];
+  const first = reduce(initial, snapshot({ view: { ...broken, root: { ...broken.root, children } } }));
+  assert.deepEqual([first.status, first.isolated?.length], ['ready', 1]);
+  const next = reduce(first, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/view/root/children/0/props/value', value: 'Next' }] });
+  assert.equal(next.view?.root.children?.[0]?.props?.['value'], 'Next', JSON.stringify(next.diagnostics));
+  assert.equal(next.isolated?.length, 1);
+});
+
+test('activity events need a message, a patch and a patch that parses', () => {
+  const { initial, reduce } = createAgUiViewReducer({ catalog, surfaceId: 'board', activityType: 'VIEW' });
+  const activity = (type: string, extra: object) => ({ type, activityType: 'VIEW', ...extra });
+  assert.equal(reduce(initial, activity('ACTIVITY_SNAPSHOT', { content: { view: view() } })), initial);
+  const ready = reduce(initial, activity('ACTIVITY_SNAPSHOT', { messageId: 'm', content: { view: view(), liveData: { load: 1 } } }));
+  assert.deepEqual([ready.status, ready.activityMessageId], ['ready', 'm']);
+  assert.equal(reduce(ready, activity('ACTIVITY_DELTA', { messageId: 'm' })), ready);
+  const rejected = reduce(ready, activity('ACTIVITY_DELTA', { messageId: 'm', patch: [{ op: 'launch', path: '' }] }));
+  assert.deepEqual([rejected.status, rejected.diagnostics[0]?.code, rejected.view], ['rejected', 'patch.invalid', ready.view]);
+  const cleared = reduce(ready, { type: 'STATE_SNAPSHOT', snapshot: { other: 1 } });
+  assert.deepEqual([cleared.status, cleared.activityMessageId], ['idle', 'm']);
+});
+
+test('a delta that moves a value which is not there is rejected and keeps the shown view', () => {
+  const { initial, reduce } = reducer();
+  const ready = reduce(initial, snapshot({ view: view(), liveData: { load: 1 } }));
+  const next = reduce(ready, { type: 'STATE_DELTA', delta: [{ op: 'move', from: '/lyraGen/liveData/none', path: '/lyraGen/view/root/props/title' }] });
+  assert.equal(next.status, 'rejected');
+  assert.deepEqual(next.diagnostics.map(item => item.code), ['patch.path']);
+  assert.equal(next.view, ready.view);
+});

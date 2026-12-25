@@ -32,7 +32,6 @@ export function keepPdfToolbarFocus(host: HTMLElement, focusedPart: string | nul
 }
 
 export interface PdfToolbarContext {
-  readonly ready: boolean;
   readonly page: number;
   readonly pageCount: number;
   readonly zoom: number;
@@ -46,7 +45,6 @@ export interface PdfToolbarContext {
 }
 
 export function renderPdfToolbar(context: PdfToolbarContext): TemplateResult {
-  if (!context.ready) return html``;
   const numberFormat = getNumberFormat(context.locale);
   const formattedZoom = numberFormat.format(Math.round(context.zoom * 100));
   return html`<div part="toolbar">

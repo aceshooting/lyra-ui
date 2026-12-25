@@ -62,8 +62,7 @@ function applyPatchOperation(root: unknown, operation: SharedStatePatchOperation
     }
   }
 
-  const key = segments.at(-1);
-  if (key === undefined) return root;
+  const key = segments.at(-1)!;
   if (Array.isArray(parent)) {
     if (key === '-') {
       if (operation.op === 'add') parent.push(operation.value);

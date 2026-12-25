@@ -558,3 +558,13 @@ describe('allDefined', () => {
     });
   });
 });
+
+it('waits for additional elements in the page registry when the root belongs to a document without one', async () => {
+  const root = document.implementation.createHTMLDocument('').body;
+  let ready = false;
+  const waiting = allDefined({ root, additionalElements: ['windowless-extra'] }).then(() => { ready = true; });
+  await Promise.resolve();
+  expect(ready).to.equal(false);
+  customElements.define('windowless-extra', class extends HTMLElement {});
+  await waiting;
+});

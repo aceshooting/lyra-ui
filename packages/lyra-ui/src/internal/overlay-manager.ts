@@ -49,8 +49,9 @@ export interface OverlayActivationOptions {
   suspendWhenUnrendered?: boolean | undefined;
   /** Ref-counts a document scroll lock for exactly as long as this entry is registered. */
   lockScroll?: boolean | undefined;
-  /** The scrollbar width read with `scrollbarWidthOf()` earlier in the same task, for the first
-   *  lock only. A later registration reads it again. */
+  /** With `lockScroll`: the document's scrollbar width in pixels (`innerWidth` minus the root
+   *  element's `clientWidth`), when the caller already read it earlier in the same task. It saves a
+   *  second layout on the first lock; a later registration reads it again. */
   scrollbarWidth?: number | undefined;
   /** Resolved after the synchronous focus return of a restoring close: the deferred pass for a
    *  target the host only re-shows afterward, or `undefined` to skip it. A pass still pending for

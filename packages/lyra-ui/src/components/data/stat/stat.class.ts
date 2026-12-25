@@ -433,7 +433,7 @@ export class LyraStat extends LyraElement {
   // aria-labelledby, so a keyboard user tabbing straight to the (focusable,
   // tooltip-bearing) value still gets an accessible name like "Revenue
   // $1.2K" instead of the bare value.
-  private readonly labelId = nextId('stat-label');
+  private readonly labelId = 'stat-label';
   private readonly valueId = `${this.labelId}-value`;
   private readonly unitId = `${this.labelId}-unit`;
   // One id per `rows` entry, regenerated only when the `rows` array itself is

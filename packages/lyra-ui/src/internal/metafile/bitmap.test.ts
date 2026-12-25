@@ -6,7 +6,7 @@ import {
 import { buildDib, COLOR_DIB, emfCopy, emfStretch, pngRows, type DibSpec } from '../../../test/metafile-fixtures.js';
 import { propertyRuns } from '../../../test/property-options.js';
 import { BinaryReader } from '../binary-reader.js';
-import { decodeDib } from './dib-decoder.js';
+import { decodeDib, restoreAlpha } from './dib-decoder.js';
 import { parseEmf } from './emf-parser.js';
 import { MetafileBudget } from './metafile-budget.js';
 import { encodePng } from './png-encoder.js';
@@ -48,12 +48,58 @@ describe('device-independent bitmaps', () => {
     expect(await pixels(buildDib({ width: 1, height: -2, depth: 32, bits: longs(0xff0000, 0xff) }))).to.deep.equal(['ff0000', '0000ff']);
   });
 
+  it('undoes the multiplication of colours by their alpha', () => {
+    const restored = (alpha: number): number[] => {
+      const rgba = Uint8Array.of(64, 128, 200, 0);
+      restoreAlpha(rgba, 0, alpha);
+      return [...rgba];
+    };
+    expect(restored(255)).to.deep.equal([64, 128, 200, 255]);
+    expect(restored(128), 'never brighter than full').to.deep.equal([128, 255, 255, 128]);
+    expect(restored(0)).to.deep.equal([0, 0, 0, 0]);
+  });
+
   it('expands literal runs, line ends and jumps, and drops pixels past a side', async () => {
     const palette = Array.from({ length: 4 }, (_value, index) => [index, 0, 0, 0] as const);
     const read = (bits: number[]): Promise<string[] | null> => pixels(buildDib({ width: 3, height: 2, depth: 8, compression: 1, palette, bits }));
     expect(await read([0, 3, 1, 2, 3, 0, 0, 0, 9, 1, 0, 1])).to.deep.equal(['000001 000001 000001', '000001 000002 000003']);
     expect(await read([0, 2, 1, 1, 2, 3])).to.deep.equal(['000000 000003 000003', '000000 000000 000000']);
+    expect(await read([2, 3, 0, 2]), 'a jump cut off').to.deep.equal(['000000 000000 000000', '000003 000003 000000']);
     expect(await read([0, 9, 1]), 'cut off').to.deep.equal(['000000 000000 000000', '000001 000000 000000']);
+  });
+
+  it('reads old, extended and packed headers, and refuses contradictory ones', async () => {
+    const core = concat(longs(12), words(2, 1, 1, 1), [0, 0, 255, 255, 0, 0], [0b01000000, 0, 0, 0]);
+    expect(await pixels(core), 'three-byte colours').to.deep.equal(['ff0000 0000ff']);
+    const large = (depth: number, compression: number, masks: number[], ...bits: number[]): Uint8Array =>
+      concat(longs(56, 2, 1), words(1, depth), longs(compression, 0, 0, 0, 0, 0, ...masks), longs(...bits));
+    expect(await pixels(large(32, 3, [0xff0000, 0xff00, 0xff, 0], 0xff0000, 0xff))).to.deep.equal(['ff0000 0000ff']);
+    expect(await pixels(large(16, 6, [0x7c00, 0, 0x1f, 0x8000], 0x03ff7fff)), 'no green field').to.deep.equal(['ff00ff 0000ff']);
+    expect(await pixels(buildDib({ width: 2, height: 1, depth: 32, compression: 6, masks: [0xff0000, 0xff00, 0xff, 0], bits: longs(0xff0000, 0xff) })))
+      .to.deep.equal(['ff0000 0000ff']);
+    const palette = Array.from({ length: 4 }, (_value, index) => [index, 0, 0, 0] as const);
+    const nibbles = (bits: number[]): Promise<string[] | null> => pixels(buildDib({ width: 3, height: 1, depth: 4, compression: 2, palette, bits }));
+    expect(await nibbles([0, 3, 0x12, 0x30])).to.deep.equal(['000001 000002 000003']);
+    expect(await nibbles([0, 3, 0x12]), 'cut off').to.deep.equal(['000001 000002 000000']);
+
+    const decode = (bytes: Uint8Array, at = {}): unknown => decodeDib(new BinaryReader(bytes), { header: 0, bits: null, ...at }, new MetafileBudget());
+    const eight = buildDib({ width: 1, height: 1, depth: 8, palette, bits: [0, 0, 0, 0] });
+    expect(decode(eight)).not.to.equal(null);
+    expect(decode(eight, { paletteIndexes: true }), 'colours of a palette that is elsewhere').to.equal(null);
+    expect(decode(eight, { bits: 10_000 }), 'pixels outside').to.equal(null);
+    expect(decode(eight, { bitsLength: 2 }), 'too few pixels').to.equal(null);
+    expect(decode(core.slice(0, 8)), 'cut header').to.equal(null);
+    for (const [offset, value] of [[0, 20], [0, 5_000], [0, 124], [32, 257], [32, 0x7fffffff]] as const) {
+      const forged = eight.slice();
+      writeLong(forged, offset, value);
+      expect(decode(forged), `${value} at ${offset}`).to.equal(null);
+    }
+    const jpeg = concat([0xff, 0xd8, 0xff, 0xc0, 0, 9, 8, 0, 1, 0, 1, 0]);
+    const stored = buildDib({ width: 1, height: 1, depth: 0, compression: 4, bits: jpeg });
+    writeLong(stored, 20, 0);
+    expect((decode(stored) as { content: unknown }).content, 'a length left out').to.deep.equal({ mimeType: 'image/jpeg', bytes: jpeg });
+    writeLong(stored, 20, 13);
+    expect(decode(stored), 'a length past the end').to.equal(null);
   });
 
   it('refuses sizes and lengths that do not fit before reserving memory', () => {
@@ -169,6 +215,44 @@ describe('EMF+ pictures', () => {
     expect(images(emf(comment(plus(0x4008, 0x500, raw), draw), emfRecord(43, longs(0, 0, 5, 5)))).length, 'plain records win').to.equal(0);
   });
 
+  it('follows transforms and saved states', () => {
+    const view = (...records: Uint8Array[]): string | null => emf(comment(plus(0x4008, 0x500, raw), ...records, draw)).getAttribute('viewBox');
+    const [scale, shift] = [plus(0x402e, 0, floats(2, 2)), floats(1, 0)];
+    const [save, restore, reset] = [0x4025, 0x4026, 0x402b].map((type) => plus(type, 0, new Uint8Array(0))) as [Uint8Array, Uint8Array, Uint8Array];
+    expect(view(plus(0x402d, 0, floats(1, 2)))).to.equal('11 22 30 40');
+    expect(view(scale, plus(0x402d, 0, shift)), 'shifted, then scaled').to.equal('22 40 60 80');
+    expect(view(scale, plus(0x402d, 0x2000, shift)), 'scaled, then shifted').to.equal('21 40 60 80');
+    expect(view(plus(0x402c, 0, floats(1, 0, 0, 1, 3, 4)))).to.equal('13 24 30 40');
+    expect(view(save, scale, restore, restore, plus(0x4001, 0, longs(0)))).to.equal('10 20 30 40');
+    expect(view(scale, reset)).to.equal('10 20 30 40');
+    expect(failureOf(() => view(plus(0x402e, 0, floats(NaN, 1))))).to.equal('BinaryFormatError');
+    expect(failureOf(() => view(...Array.from({ length: 257 }, () => save)))).to.equal('BinaryFormatError');
+    expect(failureOf(() => view(longs(0x4025, 4, 0)))).to.equal('BinaryFormatError');
+  });
+
+  it('reads the uncompressed pixel layouts, and leaves out images it cannot trust', async () => {
+    const image = (format: number, stride: number, width: number, height: number, ...bits: number[]): Uint8Array =>
+      concat(longs(0xdbc01002, 1, width, height, stride, format, 0), bits);
+    const shown = async (data: Uint8Array): Promise<string[]> => rows(images(emf(comment(plus(0x4008, 0x500, data), draw)))[0]);
+    expect(await shown(image(0x21808, 4, 1, 1, 3, 2, 1, 0))).to.deep.equal(['010203']);
+    expect(await shown(image(0x22009, 4, 1, 1, 3, 2, 1, 0))).to.deep.equal(['010203']);
+    expect(await shown(image(0xe200b, 4, 1, 1, 0, 0, 0x40, 0x80)), 'multiplied').to.deep.equal(['80000080']);
+    const refused: Record<string, Uint8Array> = {
+      'not a bitmap': longs(0xdbc01002, 2, 1, 1, 4, 0x26200a, 0, 0), short: raw.slice(0, 20), 'pixel format': image(0x30803, 4, 1, 1, 0, 0, 0, 0),
+      'no height': image(0x26200a, 4, 1, 0, 0, 0, 0, 0), huge: image(0x26200a, 262_140, 0xffff, 0xffff, 0, 0, 0, 0),
+      'narrow rows': image(0x26200a, 3, 1, 1, 0, 0, 0, 0), 'negative rows': image(0x26200a, -4, 1, 1, 0, 0, 0, 0), cut: raw.slice(0, 32),
+      'a file of another kind': concat(longs(0xdbc01002, 1, 0, 0, 0, 0, 1), new TextEncoder().encode('<svg/>')),
+    };
+    for (const [name, data] of Object.entries(refused)) {
+      expect(failureOf(() => emf(comment(plus(0x4008, 0x500, data), draw))), name).to.equal('BinaryFormatError');
+    }
+    const relative = plus(0x401b, 0x4800, concat(longs(0, 2), floats(0, 0, 1, 1), longs(3), words(0, 0, 9, 0, 0, 9)));
+    for (const [name, record] of Object.entries({ 'another object': plus(0x4008, 0x300, raw), 'an empty slot': plus(0x4008, 0x501, raw) })) {
+      expect(failureOf(() => emf(comment(record, draw))), name).to.equal('BinaryFormatError');
+    }
+    expect(failureOf(() => emf(comment(plus(0x4008, 0x500, raw), relative))), 'relative points').to.equal('BinaryFormatError');
+  });
+
   it('joins an object stored in pieces, and an embedded file', () => {
     const file = concat(longs(0xdbc01002, 1, 0, 0, 0, 0, 1), TINY_PNG);
     const size = longs(file.length);
@@ -176,6 +260,8 @@ describe('EMF+ pictures', () => {
     const points = plus(0x401b, 0x4000, concat(longs(0, 2), floats(0, 0, 1, 1), longs(3), words(0, 0, 9, 0, 0, 9)));
     const svg = emf(comment(pieces[0]!), comment(pieces[1]!, points));
     expect([images(svg).length, svg.getAttribute('viewBox')]).to.deep.equal([1, '0 0 9 9']);
+    const last = emf(comment(pieces[0]!, plus(0x4008, 0x500, file.slice(40)), points));
+    expect(images(last).length, 'a last piece without the mark').to.equal(1);
     const forged = plus(0x4008, 0x8500, concat(longs(0x7fffffff), file));
     expect(failureOf(() => emf(comment(forged, points)))).to.equal('BinaryFormatError');
   });

@@ -434,3 +434,15 @@ describe('<lr-reorder-item> owner projection and content naming', () => {
     expect(rowName(el)).to.equal('Row more');
   });
 });
+
+it('requests no move from a button clicked right after the item was disabled', async () => {
+  const el = await fixture<LyraReorderItem>(html`<lr-reorder-item value="a">Alpha</lr-reorder-item>`);
+  const moves: string[] = [];
+  el.addEventListener('lr-move-request', (event) => { moves.push((event as CustomEvent<{ direction: string }>).detail.direction); });
+  const buttons = ['up', 'down'].map((name) => el.shadowRoot!.querySelector<HTMLElement>(`[part="move-${name}-button"]`)!);
+  for (const button of buttons) button.click();
+  expect(moves).to.deep.equal(['up', 'down']);
+  el.disabled = true;
+  for (const button of buttons) button.click();
+  expect(moves).to.deep.equal(['up', 'down']);
+});

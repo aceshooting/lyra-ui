@@ -204,7 +204,7 @@ class LineReader {
     while (this.line[this.position] === ' ') this.position++;
     return !this.atEnd();
   }
-  /** The extent of a quoted string or bracketed JSON value starting at the cursor. */
+  /** The extent of the quoted string or bracketed JSON value whose opening character is at the cursor. */
   jsonExtent(): number {
     const start = this.position;
     let depth = 0;
@@ -218,7 +218,7 @@ class LineReader {
       }
       if (character === '"') inString = true;
       else if (character === '[' || character === '{') depth++;
-      else if (character === ']' || character === '}') { depth--; if (depth === 0) return index + 1; if (depth < 0) break; }
+      else if (character === ']' || character === '}') { depth--; if (depth === 0) return index + 1; }
     }
     return this.fail('lines.unterminated', 'The string, array or object does not end on this line.', start, this.line.length - start);
   }
@@ -311,7 +311,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     const words: string[] = [];
     while (!reader.atEnd()) {
       const start = reader.position;
-      if (line[start] === '"') { reader.position = reader.jsonExtent(); const word = reader.json(line.slice(start, reader.position), start); words.push(typeof word === 'string' ? word : ''); }
+      if (line[start] === '"') { reader.position = reader.jsonExtent(); words.push(reader.json(line.slice(start, reader.position), start) as string); }
       else { let end = line.indexOf(' ', start); if (end < 0) end = line.length; words.push(line.slice(start, end)); reader.position = end; }
       reader.separator();
     }
@@ -323,12 +323,12 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     let indent = 0;
     while (line[indent] === ' ') indent++;
     let level = 0;
+    if (!rootSeen && indent > 0) throw new LinesFailure('lines.indent', 'The root node starts at column 1.', 0, indent);
     if (indent > 0) {
-      if (!unit && rootSeen && stack.length) unit = indent;
+      if (!unit && stack.length) unit = indent;
       if (!unit || indent % unit !== 0) throw new LinesFailure('lines.indent', 'Indentation must be a whole number of steps.', 0, indent);
       level = indent / unit;
     }
-    if (!rootSeen && level !== 0) throw new LinesFailure('lines.indent', 'The root node starts at column 1.', 0, indent);
     if (rootSeen && level === 0) throw new LinesFailure('lines.multiple-roots', 'A view has exactly one root node.', 0, 1);
     if (level > stack.length) throw new LinesFailure('lines.indent', 'A child is indented exactly one step deeper than its parent.', 0, indent);
     if (level + 1 > limits.maxDepth) throw new LinesFailure('lines.limit-depth', 'The view nests deeper than the limit.', 0, indent);
@@ -346,6 +346,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     const type = typeMatch[0];
     if (!Object.hasOwn(catalog.components, type)) reader.fail('lines.unknown-type', `The type ${type} is not in the catalog.`, indent, type.length);
     const role = catalog.components[type]!;
+    const schemaOf = (key: string): LyraGenSchema | undefined => (Object.hasOwn(role.properties, key) ? role.properties[key] : undefined);
     reader.position += type.length;
     if (reader.position < line.length && line[reader.position] !== ' ' && line[reader.position] !== '#') reader.fail('lines.type', 'A type is followed by #id, a space or the end of the line.');
     let id: string | undefined;
@@ -392,7 +393,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
           members[key as Member] = reader.value(undefined, false);
         } else {
           if (Object.hasOwn(props, key)) reader.fail('lines.duplicate', `The property ${key} is set twice.`, start, whole.length);
-          props[key] = reader.value(Object.hasOwn(role.properties, key) ? role.properties[key] : undefined, true);
+          props[key] = reader.value(schemaOf(key), true);
         }
         named = true;
         continue;
@@ -400,7 +401,7 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
       if (named) reader.fail('lines.positional-order', 'Positional values come before key=value pairs.', start);
       const key = required[positional];
       if (key === undefined) reader.fail('lines.positional-count', `${type} takes ${required.length} positional value${required.length === 1 ? '' : 's'} (${required.join(', ') || 'none'}).`, start);
-      props[key] = reader.value(Object.hasOwn(role.properties, key) ? role.properties[key] : undefined, true);
+      props[key] = reader.value(schemaOf(key), true);
       positional++;
     }
     return {
@@ -426,11 +427,14 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     rootSeen = true;
     dirty = true;
   };
+  const attempt = (raw: string): void => {
+    try { consume(raw); } catch (error) { if (error instanceof LinesFailure) failAt(error); else throw error; }
+  };
   const drain = (final: boolean): void => {
     for (let newline = buffer.indexOf('\n'); newline >= 0 && !failure; newline = buffer.indexOf('\n')) {
       const raw = buffer.slice(0, newline);
       buffer = buffer.slice(newline + 1);
-      try { consume(raw); } catch (error) { if (error instanceof LinesFailure) failAt(error); else throw error; }
+      attempt(raw);
       lineStart += raw.length + 1;
     }
     if (failure) return;
@@ -438,11 +442,10 @@ export function createLinesParser(catalog: LyraGenCatalog, options: LyraGenLines
     if (final && buffer.length) {
       const raw = buffer;
       buffer = '';
-      try { consume(raw); } catch (error) { if (error instanceof LinesFailure) failAt(error); else throw error; }
+      attempt(raw);
     }
   };
   const candidate = (): { root: LyraGenNode; open: Set<string> } | undefined => {
-    if (!stack.length) return undefined;
     const open = new Set<string>();
     let built: LyraGenNode | undefined;
     for (let level = stack.length - 1; level >= 0; level--) {

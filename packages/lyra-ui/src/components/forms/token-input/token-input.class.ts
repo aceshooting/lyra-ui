@@ -23,7 +23,7 @@ import {
 } from '../../../internal/anchored-validity.js';
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { autocorrectConverter, spellcheckConverter, blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
@@ -675,8 +675,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   /** Consumer-supplied validation message reflected through `custom-error`.
    */
   declare customError: string | null;
-  private labelId = nextId('token-input-label');
-  private readonly supportingId = nextId('token');
+  private labelId = 'token-input-label';
+  private readonly supportingId = 'token';
   private _value: readonly string[] = Object.freeze([]);
   private _defaultValue: readonly string[] = Object.freeze([]);
   private _valueDirty = false;

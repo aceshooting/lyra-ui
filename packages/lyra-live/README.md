@@ -1,5 +1,7 @@
 # @aceshooting/lyra-live
 
+[![Coverage](https://img.shields.io/endpoint?url=https://aceshooting.github.io/lyra-ui/badges/coverage-lyra-live.json)](https://codecov.io/gh/aceshooting/lyra-ui)
+
 Live chat dashboards for Lyra UI. A user asks a question; a model answers in a chat and draws a
 validated `lr-gen-view` dashboard beside it. The package supplies:
 

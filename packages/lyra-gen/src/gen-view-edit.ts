@@ -1,4 +1,5 @@
-import { own, type LyraGenEditStringKey } from './gen-view-helpers.js';
+import type { LyraGenEditStringKey } from './gen-view-helpers.js';
+import { own } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import type { RenderedNode } from './rendered-node.js';
 import type { LyraGenPatch, LyraGenPatchOperation } from './runtime.js';
@@ -175,7 +176,6 @@ export class PanelEditController {
     const ctx = this.currentCtx;
     if (!ctx || bar.dataset['genEditMode'] === 'title') return;
     const buttons = focusableToolbarButtons(bar);
-    if (buttons.length === 0) return;
     const current = buttons.indexOf(event.target as HTMLButtonElement);
     if (current < 0) return;
     const forwardKey = ctx.rtl ? 'ArrowLeft' : 'ArrowRight';

@@ -93,7 +93,7 @@ export class LyraFormatDate extends LyraElement {
     const value = resolveDateSource(this.date);
     if (!value) return html`<slot></slot>`;
     const options = dateTimeFormatOptions(this);
-    const attempts: Intl.DateTimeFormatOptions[] = [options];
+    const attempts: [Intl.DateTimeFormatOptions, ...Intl.DateTimeFormatOptions[]] = [options];
     if (options.timeZone !== undefined) {
       // A rejected zone falls back to local time before any other option is discarded.
       const local = { ...options };

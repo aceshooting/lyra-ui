@@ -38,10 +38,7 @@ const columnCurrency = (value: string | undefined): string | undefined => value?
 /** The canonical form of one BCP 47 language tag, or `undefined` when it is not one. */
 function canonicalLocale(value: unknown): string | undefined {
   if (typeof value !== 'string' || value === '') return undefined;
-  try {
-    const locales = Intl.getCanonicalLocales(value);
-    return locales.length === 1 ? locales[0] : undefined;
-  } catch { return undefined; }
+  try { return Intl.getCanonicalLocales(value)[0]; } catch { return undefined; }
 }
 
 /** Explains why a schema-valid format's fields contradict each other, or returns `undefined`. */
@@ -117,20 +114,20 @@ function isoDate(value: string, datetime: boolean): Date | undefined {
   return Number.isFinite(instant.getTime()) ? instant : undefined;
 }
 
-const plainFormatters = new Map<string, Intl.NumberFormat | undefined>();
+const plainFormatters = new Map<string, Intl.NumberFormat>();
 /**
  * An unformatted finite number in the locale, with the plain number format's three-digit default,
  * so `0.1 + 0.2` reads "0.3" and a large value gets the locale's grouping.
  */
 function formatPlainNumber(value: number, requestedLocale: string): string {
   const locale = formattingLocale(requestedLocale);
-  if (!plainFormatters.has(locale)) {
-    let formatter: Intl.NumberFormat | undefined;
-    try { formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { formatter = undefined; }
+  let formatter = plainFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
     if (plainFormatters.size >= 64) plainFormatters.clear();
     plainFormatters.set(locale, formatter);
   }
-  return plainFormatters.get(locale)?.format(value) ?? String(value);
+  return formatter.format(value);
 }
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();

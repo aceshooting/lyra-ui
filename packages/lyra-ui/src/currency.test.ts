@@ -471,3 +471,9 @@ describe('loadCurrencyRates', () => {
     expect(signals[0] === signals[1]).to.equal(false);
   });
 });
+
+it('shows no rows for a catalog that cannot be read', () => {
+  const { proxy, revoke } = Proxy.revocable<string[]>([], {});
+  revoke();
+  expect(getCurrencyCatalog('en', proxy as never)).to.deep.equal([]);
+});

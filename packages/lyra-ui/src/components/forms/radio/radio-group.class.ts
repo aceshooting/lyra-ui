@@ -14,7 +14,7 @@ import {
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { tag } from '../../../internal/prefix.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -344,8 +344,8 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
-  private readonly labelId = nextId('radio-group-label');
-  private readonly supportingId = nextId('radio-group');
+  private readonly labelId = 'radio-group-label';
+  private readonly supportingId = 'radio-group';
   private managedRadios = new Set<LyraRadio>();
   private syncingRadios = false;
   private membershipObserver?: OwnedMutationObserver;
@@ -999,7 +999,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     });
   }
   setCustomValidity(message: string = ''): void {
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.reflectValidityStates();
   }
   /** Clears consumer-supplied validity and restores the current required/value constraint. */

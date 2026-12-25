@@ -1,0 +1,280 @@
+/** What the reader sees, and the page hears, when an answer, a store, a catalog or a scripted step does not come out as planned. */
+import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import type { HistoryRecord, HistorySummary } from '@aceshooting/lyra-live/history.js';
+import type { LiveTransport } from '@aceshooting/lyra-live/transports.js';
+import type { LiveErrorCode, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
+import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
+import '@aceshooting/lyra-live/live-chat.js';
+import { composerOf, doneEvent, fakeTransport, gate, loadDeferredParts, memoryStore, sendAndWait, serverConfig, settle, submit, transcript, waitFor } from './fake-transport.js';
+
+const MODELS = [{ id: 'model-a', label: 'Model A' }];
+const answer: LiveWireEvent[] = [{ type: 'text', text: 'Fine.' }, doneEvent('Q', 'Fine.')];
+const shadow = (element: LyraLiveChatElement, selector: string) => element.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+const errorShown = (element: LyraLiveChatElement): string => shadow(element, '[part~="error"] p')?.textContent?.trim() ?? '';
+const view = (text: string) => ({ version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'live', revision: 1, root: { id: 'root', type: 'text', text } });
+const dashboard = (text: string): LiveWireEvent => ({ type: 'dashboard', title: text, view: view(text) }) as LiveWireEvent;
+
+async function mount(transport: LiveTransport, extra: Partial<LyraLiveChatElement> = {}): Promise<LyraLiveChatElement> {
+  const element = document.createElement('lr-live-chat') as LyraLiveChatElement;
+  Object.assign(element, { mode: transport.mode, catalog: initialCatalog, transport, ...extra });
+  await fixture(html`<div>${element}</div>`);
+  await elementUpdated(element);
+  return element;
+}
+const server = (turns: LiveWireEvent[][] = [answer], extra: Partial<LyraLiveChatElement> = {}) => mount(fakeTransport({ config: serverConfig(MODELS), turns }), extra);
+
+describe('lr-live-chat failures', () => {
+  before(loadDeferredParts);
+
+  it('says so when the answer breaks off, and shows the host text for a code when there is one', async () => {
+    const element = await server([[{ type: 'text', text: 'Half' }]], { errorText: code => (code === 'network' ? 'Our line dropped.' : undefined) });
+    const failed = oneEvent(element, 'lr-live-error');
+    await submit(element, 'Q');
+    expect((await failed).detail.code).to.equal('network');
+    await elementUpdated(element);
+    expect(errorShown(element)).to.equal('Our line dropped.');
+    expect(composerOf(element).value).to.equal('Q');
+  });
+
+  it('refuses a question over the limit, also one asked while the limit still loads', async () => {
+    const loading = gate();
+    const transport = fakeTransport({ turns: [answer] });
+    transport.config = async () => { await loading.opened; return { ...serverConfig(MODELS), limits: { maxPromptChars: 5, maxContextBytes: 10 } } as never; };
+    const element = await mount(transport);
+    const errors: string[] = [];
+    element.addEventListener('lr-live-error', event => errors.push((event as CustomEvent<{ code: string }>).detail.code));
+    await submit(element, 'too long');
+    loading.open();
+    await waitUntil(() => errors.length === 1, 'refused after the limit arrived');
+    await submit(element, 'too long');
+    await waitUntil(() => errors.length === 2, 'refused at once');
+    element.requestContext = 'more than ten bytes';
+    await submit(element, 'Q');
+    await waitUntil(() => errors.length === 3, 'context refused');
+    expect(errors).to.deep.equal(['too-long', 'too-long', 'context-too-large']);
+    expect(transport.requests.length).to.equal(0);
+    element.endpoint = '/api';
+    expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'context-too-large', isError: true });
+  });
+
+  it('drops a question asked before a server turned out to answer none', async () => {
+    const loading = gate();
+    const transport = fakeTransport({ turns: [answer] });
+    transport.config = async () => { await loading.opened; return { ...serverConfig(MODELS), providers: [] }; };
+    const element = await mount(transport);
+    await submit(element, 'Q');
+    await elementUpdated(element);
+    expect(transcript(element)).to.deep.equal(['Q']);
+    loading.open();
+    await waitUntil(() => transcript(element).length === 0, 'question dropped');
+    expect(transport.requests.length).to.equal(0);
+    expect(errorShown(element)).to.equal('');
+  });
+
+  it('reports a configuration that fails without a code', async () => {
+    const transport = fakeTransport({ turns: [answer] });
+    transport.config = async () => { throw 'offline'; };
+    const element = await mount(transport);
+    await waitUntil(() => errorShown(element) !== '', 'error shown');
+    expect(errorShown(element)).to.include('Something went wrong');
+  });
+
+  it('asks for sign-in when a tool run is not authorized', async () => {
+    const element = await server([answer], { endpoint: '/api', fetch: (async () => Response.json({ error: 'unauthorized' }, { status: 401 })) as typeof fetch, tools: null as never });
+    const asked = oneEvent(element, 'lr-live-unauthorized');
+    expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'unauthorized', isError: true });
+    await asked;
+  });
+
+  it('announces and scrolls to a panel the dashboard added or changed, and nothing for a redraw without changes', async () => {
+    const element = await server([[dashboard('Board'), ...answer]]);
+    await sendAndWait(element, 'Q');
+    await waitFor(element, '[data-live-view]');
+    const target = element.liveView as unknown as HTMLElement & { elementForNode(id: string): HTMLElement | null; updateComplete: Promise<unknown> };
+    const asked: string[] = [];
+    target.elementForNode = id => { asked.push(id); return null; };
+    for (const changes of [{ changed: [], added: ['new'], removed: [] }, { changed: ['old'], added: ['new'], removed: [] }, { changed: [], added: [], removed: ['gone'] }]) {
+      target.dispatchEvent(new CustomEvent('lr-gen-ready', { detail: { surfaceId: 'live', revision: 1, changes } }));
+    }
+    expect(asked).to.deep.equal(['new', 'old']);
+  });
+
+  it('passes on what a turn cost', async () => {
+    const element = await server([[{ ...doneEvent('Q', 'Fine.'), costUsd: 0.25 } as LiveWireEvent]]);
+    expect((await sendAndWait(element, 'Q')).detail.costUsd).to.equal(0.25);
+  });
+
+  it('shows an error for a catalog loader that gives no catalog', async () => {
+    const element = await server([[dashboard('Board'), ...answer]], { catalog: (async () => undefined) as never });
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => errorShown(element) !== '', 'error shown');
+    expect(shadow(element, '[data-live-view]') === null).to.equal(true);
+  });
+
+  it('shows the dashboard of a new conversation whose predecessor still waited for the catalog', async () => {
+    const loading = gate();
+    const element = await server([[dashboard('Old'), ...answer], [dashboard('New'), ...answer]], { catalog: async () => { await loading.opened; return initialCatalog; } });
+    await sendAndWait(element, 'Q');
+    element.reset();
+    await sendAndWait(element, 'Q');
+    loading.open();
+    await waitFor(element, '[data-live-view]');
+    expect(shadow(element, '.canvas-title')?.textContent).to.equal('New');
+  });
+
+  it('ignores the late configuration of a server that was replaced', async () => {
+    const first = gate();
+    const asked: string[] = [];
+    const element = document.createElement('lr-live-chat') as LyraLiveChatElement;
+    Object.assign(element, { mode: 'server', endpoint: '/first', catalog: initialCatalog, fetch: async (input: RequestInfo | URL) => {
+      const late = String(input).includes('/first');
+      asked.push(String(input));
+      if (late) await first.opened;
+      return Response.json({ ...serverConfig([{ id: late ? 'old' : 'new', label: late ? 'Old' : 'New' }, ...MODELS]), stateful: false });
+    } });
+    await fixture(html`<div>${element}</div>`);
+    element.endpoint = '/second';
+    const model = () => (shadow(element, '[data-control="model"]') as (HTMLElement & { value: string }) | null)?.value;
+    await waitUntil(() => model() === 'new', 'model of the second server');
+    first.open();
+    await settle();
+    expect(model()).to.equal('new');
+    expect(new URL(asked.at(-1)!, location.href).pathname).to.equal('/second/config');
+  });
+});
+
+/** A scripted transport whose Back and Start over answer what the test says. */
+function steps(navigate: { back?: () => Promise<unknown>; restart?: () => Promise<unknown> }): LiveTransport {
+  return { ...fakeTransport({ mode: 'scripted', turns: [answer] }), choices: () => [{ id: 'a', label: 'A' }], canGoBack: () => true, ...navigate } as LiveTransport;
+}
+const goBack = (element: LyraLiveChatElement): void => shadow(element, '[data-action="back"]')?.click();
+
+describe('lr-live-chat scripted navigation', () => {
+  before(loadDeferredParts);
+
+  it('keeps the transcript and names the error when a step cannot be shown', async () => {
+    const outcomes: (() => Promise<unknown>)[] = [
+      async () => ({ ok: false, code: 'aborted' }), async () => ({ ok: false, code: 'timeout' satisfies LiveErrorCode }), async () => undefined, async () => { throw new Error('tree'); },
+    ];
+    const element = await mount(steps({ back: () => outcomes.shift()!() }));
+    await sendAndWait(element, 'Q');
+    const codes: string[] = [];
+    element.addEventListener('lr-live-error', event => codes.push((event as CustomEvent<{ code: string }>).detail.code));
+    for (const expected of [[], ['timeout'], ['timeout', 'failed'], ['timeout', 'failed', 'failed']]) {
+      goBack(element);
+      await settle(2);
+      await elementUpdated(element);
+      expect(codes).to.deep.equal(expected);
+      expect(transcript(element)).to.deep.equal(['Q', 'Fine.']);
+    }
+    expect(shadow(element, '[data-action="restart"]') === null, 'no Start over without a restart').to.equal(true);
+  });
+
+  it('drops a step that arrives after a new conversation, and Back pressed as the transport changes', async () => {
+    const step = gate();
+    let calls = 0;
+    const element = await mount(steps({ back: async () => { calls += 1; await step.opened; return { ok: true, reply: '', title: 'Late', view: view('Late') }; } }));
+    await sendAndWait(element, 'Q');
+    goBack(element);
+    element.reset();
+    step.open();
+    await settle();
+    expect(shadow(element, '[data-live-view]') === null).to.equal(true);
+    element.transport = fakeTransport({ mode: 'scripted', turns: [answer] });
+    goBack(element);
+    await elementUpdated(element);
+    expect(calls).to.equal(1);
+  });
+});
+
+describe('lr-live-chat history failures', () => {
+  before(loadDeferredParts);
+  const item: HistorySummary = { conversationId: 'stored-1', createdAt: '2026-12-01T10:00:00Z', updatedAt: 'no date', mode: 'hosted', provider: 'fake', model: 'model-a', firstPrompt: 'Stored', turns: 1 };
+  const refuse = async (): Promise<never> => { throw new Error('store'); };
+
+  async function open(store: ReturnType<typeof memoryStore>, transport?: LiveTransport): Promise<{ element: LyraLiveChatElement; codes: string[] }> {
+    const element = await mount(transport ?? fakeTransport({ config: serverConfig(MODELS), turns: [answer] }), { history: store });
+    const codes: string[] = [];
+    element.addEventListener('lr-live-error', event => codes.push((event as CustomEvent<{ code: string }>).detail.code));
+    await waitFor(element, '[data-action="history"]');
+    shadow(element, '[data-action="history"]')?.click();
+    return { element, codes };
+  }
+
+  it('shows an empty list and an error when the store cannot be listed', async () => {
+    const store = memoryStore();
+    store.list = refuse;
+    const { element, codes } = await open(store);
+    await waitFor(element, '.history-empty');
+    expect(codes).to.deep.equal(['failed']);
+  });
+
+  it('asks nothing when the host takes the store away right after Delete, and deletes nothing', async () => {
+    const store = memoryStore([item]);
+    let deleted = 0;
+    store.delete = async () => { deleted += 1; };
+    const { element, codes } = await open(store);
+    await waitFor(element, '[data-delete]');
+    shadow(element, '[data-delete]')!.click();
+    element.history = memoryStore();
+    await elementUpdated(element);
+    await settle(20);
+    expect(document.querySelector('[data-lr-confirm-action="confirm"]') === null).to.equal(true);
+    expect([deleted, codes]).to.deep.equal([0, []]);
+  });
+
+  it('keeps the conversation when an entry cannot be read or deleted, or a turn runs', async () => {
+    const running = gate();
+    const store = memoryStore([item]);
+    let reads = 0;
+    store.read = async () => { reads += 1; return refuse(); };
+    store.delete = refuse;
+    const { element, codes } = await open(store, fakeTransport({ config: serverConfig(MODELS), turns: [answer], before: () => running.opened }));
+    await waitFor(element, '[part~="history-open"]');
+    expect(shadow(element, '.history-meta')?.textContent, 'an unreadable date is left out').to.equal(' · fake');
+    shadow(element, '[part~="history-open"]')?.click();
+    await waitUntil(() => codes.length === 1, 'read failure reported');
+    shadow(element, '[data-delete]')?.click();
+    await waitUntil(() => document.querySelector('[data-lr-confirm-action="confirm"]') !== null, 'confirmation shown', { timeout: 3000 });
+    document.querySelector<HTMLElement>('[data-lr-confirm-action="confirm"]')!.click();
+    await waitUntil(() => codes.length === 2, 'delete failure reported');
+    expect(shadow(element, '[data-delete]') === null).to.equal(false);
+    const done = oneEvent(element, 'lr-live-turn');
+    await submit(element, 'Q');
+    shadow(element, '[part~="history-open"]')?.click();
+    running.open();
+    await done;
+    expect([reads, codes]).to.deep.equal([1, ['failed', 'failed']]);
+  });
+
+  it('lists every conversation again after a filter', async () => {
+    const asked: unknown[] = [];
+    const store = memoryStore([item]);
+    store.list = async query => { asked.push(query?.mode); return [item]; };
+    const { element } = await open(store);
+    await waitFor(element, '[part~="history-open"]');
+    const filter = shadow(element, '[data-control="history-filter"]') as HTMLElement & { value: string };
+    for (const value of ['byok', 'all']) {
+      filter.value = value;
+      filter.dispatchEvent(new CustomEvent('lr-change', { detail: { value } }));
+      await settle(1);
+    }
+    expect(asked).to.deep.equal([undefined, 'byok', undefined]);
+  });
+
+  it('shows a stored conversation whose turn failed without its missing answer', async () => {
+    const record = { conversationId: 'stored-1', createdAt: '2026-12-01T10:00:00Z', mode: 'hosted', provider: 'fake', model: 'model-a', prompt: 'Lost', reply: '', dashboards: [], toolCalls: [], usage: { input: 0, output: 0 }, usageSource: 'provider', outcome: 'error' } as unknown as HistoryRecord;
+    const { element } = await open(memoryStore([item], [record]));
+    await waitFor(element, '[part~="history-open"]');
+    shadow(element, '[part~="history-open"]')?.click();
+    await waitUntil(() => transcript(element).includes('Lost'), 'restored');
+  });
+
+  it('shows the chat when the host sets no list of examples, no quick tools and no view options', async () => {
+    const element = await server([[dashboard('Shown'), ...answer]], { examples: null as never, quickTools: 'none' as never, viewOptions: null as never });
+    expect(shadow(element, 'lr-suggestion-chips') === null).to.equal(true);
+    await sendAndWait(element, 'Q');
+    await waitUntil(() => shadow(element, 'lr-gen-view')?.shadowRoot?.textContent?.includes('Shown'), 'dashboard shown');
+  });
+});

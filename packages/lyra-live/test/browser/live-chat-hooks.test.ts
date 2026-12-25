@@ -50,6 +50,17 @@ describe('lr-live-chat hooks', () => {
     expect(shadow(element, '[part~="data"] caption')?.textContent).to.equal('Weather');
   });
 
+  it('lists the tools of a turn also where the browser has no list format', async () => {
+    const native = Intl.ListFormat;
+    try {
+      Object.defineProperty(Intl, 'ListFormat', { value: undefined, configurable: true, writable: true });
+      const second = { ...toolDone({ any: 1 }), id: 't2', name: 'get_time' } as LiveWireEvent;
+      const { element } = await mount([[toolDone({ any: 1 }), second, doneEvent('Q', 'A')]], undefined, { toolLabel: name => (name === 'get_weather' ? 'Weather' : 'Time') });
+      await sendAndWait(element, 'Q');
+      expect(shadow(element, '[part~="steps"]')?.getAttribute('summary')).to.equal('Tools used: Weather, Time');
+    } finally { Object.defineProperty(Intl, 'ListFormat', { value: native, configurable: true, writable: true }); }
+  });
+
   it('exposes liveView read-only and puts the view in lr-live-dashboard', async () => {
     const { element } = await mount([[dashboard('A'), doneEvent('Q', 'A')]]);
     expect(element.liveView === null).to.equal(true);

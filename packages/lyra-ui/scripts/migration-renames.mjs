@@ -21,6 +21,7 @@ import {
   serializeLocalDefault,
   skipBalanced,
 } from './migration-analysis.mjs';
+import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
 import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
 import { applyGlobals } from './migration-profile-globals.mjs';
@@ -888,8 +889,8 @@ export function migrateRenameText(original, contract, options) {
   }
 
   const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange }) => {
-    const propertyChange = forms.filter(([candidateKind]) => candidateKind === 'property')
-      .map(([, candidate]) => profile.propertyChangeFor(owner, candidate)).find(Boolean);
+    const propertyChange = forms.filter(([candidateKind]) => candidateKind === 'property' || candidateKind === 'attribute')
+      .map(([candidateKind, candidate]) => profile.propertyChangeFor(owner, candidate, candidateKind)).find(Boolean);
     if (propertyChange) reportPropertyChange(start, propertyChange);
     const review = forms.map(([candidateKind, candidate]) => profile.reviewFor(owner, candidateKind, candidate)).find(Boolean);
     if (review) reportReview(start, review);
@@ -915,7 +916,7 @@ export function migrateRenameText(original, contract, options) {
     ...profile.data.renames.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.from),
     ...profile.data.reviews.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.name),
     ...profile.data.retiredEvents.filter((entry) => entry.tag === owner).map((entry) => entry.event),
-    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner).flatMap((entry) => [entry.property, ...(entry.former ? [entry.former] : [])]),
+    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner).flatMap((entry) => [entry.property, ...formerNames(entry)]),
   ]);
 
   // --- Markup: event listeners on any element; attributes, properties, spreads and exportparts on the owner.
@@ -1270,6 +1271,8 @@ export function migrateRenameText(original, contract, options) {
     const start = match.index + match[0].length - name.length;
     const review = profile.reviewFor(owner, 'attribute', name);
     if (review) reportReview(start, review);
+    const propertyChange = profile.propertyChangeFor(owner, name, 'attribute');
+    if (propertyChange) reportPropertyChange(start, propertyChange);
     const rule = profile.renameFor(owner, 'attribute', name);
     if (!rule) continue;
     if (rule.polarity === 'inverted') {
@@ -1429,7 +1432,7 @@ export function migrateRenameText(original, contract, options) {
   }
   for (const entry of profile.data.propertyChanges) {
     if (!mentioned.has(entry.tag)) continue;
-    for (const name of [entry.property, ...(entry.former ? [entry.former] : [])]) addAccess(name, { tag: entry.tag, propertyChange: entry, call: false });
+    for (const name of [entry.property, ...formerNames(entry)]) addAccess(name, { tag: entry.tag, propertyChange: entry, call: false });
   }
   if (accessRules.size) {
     const inString = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
@@ -1475,6 +1478,8 @@ export function migrateRenameText(original, contract, options) {
     for (const tag of mentioned) {
       const review = profile.reviewFor(tag, 'attribute', name);
       if (review) reportReview(start, review);
+      const propertyChange = profile.propertyChangeFor(tag, name, 'attribute');
+      if (propertyChange) reportPropertyChange(start, propertyChange);
       const rule = profile.renameFor(tag, 'attribute', name);
       if (!rule) continue;
       warn(start, {

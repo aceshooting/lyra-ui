@@ -52,6 +52,20 @@ describe('lr-token-input listener changes', () => {
     expect([el.value.at(-1), el.isConnected, blurs]).to.deep.equal(['four', false, []]);
   });
 
+  it('stays usable when paging commits an edit whose listener empties the field', async () => {
+    const el = await mount();
+    el.maxTokensVisible = 2;
+    await el.updateComplete;
+    await edit(el, 'uno');
+    el.addEventListener('lr-token-edit-request', () => { el.value = []; });
+    all(el, 'next-page')[0]!.click();
+    await el.updateComplete;
+    expect([el.value, all(el, 'token').length]).to.deep.equal([[], 0]);
+    el.value = ['four'];
+    await el.updateComplete;
+    expect(all(el, 'token').length).to.equal(1);
+  });
+
   it('clears a custom error given a nullish message', async () => {
     const el = await mount();
     el.setCustomValidity('Taken');

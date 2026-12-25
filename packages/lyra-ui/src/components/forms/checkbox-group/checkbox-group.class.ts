@@ -19,7 +19,7 @@ import {
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
 import { syncValidityStates } from '../../../internal/custom-states.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -283,9 +283,9 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   private validityController: FormControlController;
   /** Consumer-supplied validation message reflected through `custom-error`. */
   declare customError: string | null;
-  private labelId = nextId('checkbox-group-label');
-  private readonly supportingId = nextId('checkbox-group');
-  private requiredDescriptionId = nextId('checkbox-group-required');
+  private labelId = 'checkbox-group-label';
+  private readonly supportingId = 'checkbox-group';
+  private requiredDescriptionId = 'checkbox-group-required';
   /** Host `aria-describedby` ahead of the fieldset's own descriptions, plus the required text. */
   private readonly descriptions = new HostDescriptionController(
     this,
@@ -889,7 +889,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    */
   setCustomValidity(message: string): void {
     if ((message ?? '') === this.validityController.customValidityMessage) return;
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.reflectValidityStates();
     // `aria-invalid` is rendered from `internals.validity`, which the call above just moved.
     this.requestUpdate();

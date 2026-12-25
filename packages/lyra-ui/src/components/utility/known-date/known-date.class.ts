@@ -20,7 +20,6 @@ import {
 } from '../../../internal/anchored-validity.js';
 import {
   isAccessibilityVisible,
-  nextId,
 } from '../../../internal/a11y.js';
 import {
   acquireResolvedAriaRelationship,
@@ -409,11 +408,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.announceVisibleError();
   };
 
-  private readonly supportingId = nextId('known-date');
+  private readonly supportingId = 'known-date';
 
-  private readonly dayId = nextId('known-date-day');
-  private readonly monthId = nextId('known-date-month');
-  private readonly yearId = nextId('known-date-year');
+  private readonly dayId = 'known-date-day';
+  private readonly monthId = 'known-date-month';
+  private readonly yearId = 'known-date-year';
 
   /** Hidden native date mirror used by integrations that inspect native constraints directly.
    *  Stays a writable `@query` field rather than a readonly `get`: `wa-known-date` declares it

@@ -116,3 +116,7 @@ it('masks a value whose prototype cannot be read instead of publishing it', () =
   });
   expect(redactField({ call: hostile }, 'args', ['args.call.token'], '***')).to.deep.equal({ call: '***' });
 });
+
+it('masks everything when a path names the whole value', () => {
+  expect(redact({ secret: 's' }, 'args', 'args.secret')).to.equal(HIDDEN);
+});

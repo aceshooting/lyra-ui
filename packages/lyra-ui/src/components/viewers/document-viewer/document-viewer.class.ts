@@ -9,9 +9,9 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
-import { safeDocumentNavigationUrl, safeDownloadHref } from '../../../internal/safe-url.js';
+import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import type { LyraViewerLinks } from '../../../internal/viewer-links.js';
+import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 import type { DialogCloseReason, LyraDialogCloseDetail } from '../../overlays/dialog/dialog.class.js';
 import {
   adaptDocumentRenderer,
@@ -853,18 +853,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   private resolveExternalBodyHref(raw: string): string | undefined {
     const trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith('#')) return undefined;
-    const safe = safeDocumentNavigationUrl(trimmed);
-    if (!safe) return undefined;
-    try {
-      const UrlCtor = this.ownerDocument.defaultView?.URL ?? URL;
-      const url = new UrlCtor(safe, this.ownerDocument.baseURI);
-      if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
-        return url.href;
-      }
-    } catch {
-      // Invalid URLs stay passive.
-    }
-    return undefined;
+    return externalDocumentHref(trimmed, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.URL);
   }
 
   private onBodyLinkEvent = (event: Event): void => {
@@ -896,7 +885,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       if (
         uncanceled
         && mode === 'native'
-        && (this.links ?? 'event') === mode
+        && this.links === mode
         && this.isConnected
         && this.showingDocument
         && this.generation === generation

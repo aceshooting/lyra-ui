@@ -1,6 +1,6 @@
 import type { Area } from './address.js';
 import { AreaIndex } from './area-index.js';
-import { isFixed, referenceArea, tokenizeFormula, type FormulaReference } from './formula-tokens.js';
+import { isFixed, referenceArea, tokenizeFormula, type FormulaReference, type FormulaToken } from './formula-tokens.js';
 import type { CellRecord } from './sheet-scanner.js';
 
 /** One defined name. `sheet` is the worksheet it belongs to, or null for the whole workbook. */
@@ -10,6 +10,8 @@ interface Read { readonly sheet: number; readonly reference: FormulaReference }
 
 /** Functions whose precedents cannot be read from their text. */
 const opaque = new Set(['OFFSET', 'INDIRECT', 'CELL', 'INFO']);
+/** Functions that read as many cells from their third argument as from the first, whatever its size is. */
+const resizing = new Set(['SUMIF', 'AVERAGEIF']);
 const maxNameDepth = 8, maxNameReads = 256;
 /** Work ceilings for one workbook. A formula beyond them counts as dependent on everything. */
 const maxReads = 4_000_000, maxEntries = 3_000_000;
@@ -25,13 +27,14 @@ class ReferenceReader {
     for (const name of names) this.names.set(nameKey(name.sheet, name.name), name);
   }
   read(text: string, home: number, depth = 0): readonly Read[] | null {
-    const reads: Read[] = [];
-    for (const token of tokenizeFormula(text)) {
+    const reads: Read[] = [], tokens = tokenizeFormula(text);
+    for (const [index, token] of tokens.entries()) {
       const sheet = token.sheet === undefined ? home : this.sheets.get(token.sheet.toLowerCase());
       if (sheet === undefined) return null;
       if (token.kind === 'reference') reads.push({ sheet, reference: token.reference! });
       else if (token.kind === 'function') {
-        if (token.sheet !== undefined || opaque.has(token.name!.toUpperCase()) || this.names.has(nameKey(null, token.name!))) return null;
+        if (token.sheet !== undefined || opaque.has(token.name!.toUpperCase()) || this.names.has(nameKey(null, token.name!)) || this.names.has(nameKey(home, token.name!))) return null;
+        if (resizing.has(token.name!.toUpperCase()) && !this.sameSize(tokens, index, home, depth)) return null;
       } else if (token.kind === 'name') {
         const name = this.names.get(nameKey(sheet, token.name!)) ?? this.names.get(nameKey(null, token.name!));
         const inner = name && this.resolve(name, sheet, depth);
@@ -42,6 +45,36 @@ class ReferenceReader {
       if (depth > 0 && reads.length > maxNameReads) return null;
     }
     return reads;
+  }
+  /** Whether the first and third argument of the function at `index` are ranges of one size, or there is no third. */
+  private sameSize(tokens: readonly FormulaToken[], index: number, home: number, depth: number): boolean {
+    const parts: FormulaToken[][] = [[]];
+    let nesting = 0;
+    for (const token of tokens.slice(index + 1)) {
+      if (token.kind === 'close' || token.kind === 'close-array') { if (--nesting === 0) break; }
+      if (token.kind === 'comma' && nesting === 1) parts.push([]);
+      else if (token.kind !== 'space' && nesting) parts.at(-1)!.push(token);
+      if (token.kind === 'open' || token.kind === 'open-array') nesting++;
+    }
+    const size = (part: readonly FormulaToken[]): string | null => {
+      const [token] = part;
+      if (part.length !== 1 || !token) return null;
+      let { reference } = token;
+      if (token.kind === 'name') {
+        const sheet = token.sheet === undefined ? home : this.sheets.get(token.sheet.toLowerCase()) ?? null;
+        const name = this.names.get(nameKey(sheet, token.name!)) ?? this.names.get(nameKey(null, token.name!));
+        const reads = name && this.resolve(name, home, depth);
+        reference = reads?.length === 1 ? reads[0]!.reference : undefined;
+      }
+      if (!reference) return null;
+      const { from, to } = reference, last = to ?? from;
+      // Moving the formula resizes a range with one fixed end.
+      if (from.fixedRow !== last.fixedRow || from.fixedColumn !== last.fixedColumn) return null;
+      return `${Math.abs(last.row - from.row)}:${Math.abs(last.column - from.column)}`;
+    };
+    if (parts.length < 3) return true;
+    const first = size(parts[0]!);
+    return first !== null && first === size(parts[2]!);
   }
   private resolve(name: DefinedName, home: number, depth: number): readonly Read[] | null {
     const known = this.resolved.get(name);

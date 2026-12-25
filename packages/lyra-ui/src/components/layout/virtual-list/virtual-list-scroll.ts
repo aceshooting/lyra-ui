@@ -249,7 +249,7 @@ export class VirtualListScroll {
       const transformable = style.display !== 'contents' && style.display !== 'inline';
       if (transformable && style.scale && style.scale !== 'none') {
         const values = style.scale.split(/\s+/).map(Number);
-        const blockScale = values[1] ?? values[0] ?? Number.NaN;
+        const blockScale = values[1] ?? values[0]!;
         if (!Number.isFinite(blockScale) || blockScale <= 0) return null;
         scale *= blockScale;
       }

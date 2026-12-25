@@ -33,6 +33,7 @@ import {
   type ChartThemeColors as ThemeColors,
 } from './chart-colors.js';
 import { ChartTokenCache } from './chart-token-cache.js';
+import { projectChartStrings } from './chart-input-projection.js';
 import { chartDataTableVisible, hasSlottedChartDataTable, chartSeriesRows } from './chart-data-table.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import {
@@ -344,6 +345,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   /** Category labels for the x axis, aligned by index with each series' summaries. Property-only; assign a new array after changes. */
   @property({ attribute: false }) labels: readonly string[] = [];
+  #labelMemo?: { source: unknown; value: readonly string[] };
+  /** `labels` as text; a missing or unreadable list has none. */
+  get #labelTexts(): readonly string[] {
+    if (!this.#labelMemo || this.#labelMemo.source !== this.labels) {
+      this.#labelMemo = { source: this.labels, value: projectChartStrings(this.labels) ?? [] };
+    }
+    return this.#labelMemo.value;
+  }
   #datasets: readonly LyraBoxPlotSeries[] = Object.freeze([]);
   #datasetsSource: unknown = this.#datasets;
   /**
@@ -748,7 +757,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       // boxplot isn't in chart.js's static ChartType union — same cast the seed uses.
       type: 'boxplot' as never,
       data: {
-        labels: sample.rowIndexes.map((index) => this.labels[index] ?? ''),
+        labels: sample.rowIndexes.map((index) => this.#labelTexts[index] ?? ''),
         datasets: sample.seriesIndexes.map((sourceIndex) => {
           const s = this.datasets[sourceIndex]!;
           const baseColor = this.seriesColor(sourceIndex, palette);
@@ -836,7 +845,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
                             ...(datasetIndex === undefined ? {} : { datasetIndex }),
                             ...(index === undefined
                               ? {}
-                              : { index, label: this.labels[index] || undefined }),
+                              : { index, label: this.#labelTexts[index] || undefined }),
                             ...(datasetIndex === undefined
                               ? {}
                               : { seriesLabel: this.datasets[datasetIndex]?.label }),
@@ -1110,7 +1119,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         min: this.#formatValue(min, 'spoken', {
           datasetIndex: index,
           index: minIndex,
-          label: this.labels[minIndex] || undefined,
+          label: this.#labelTexts[minIndex] || undefined,
           seriesLabel: series.label,
           statistic: 'median',
           axis: 'y',
@@ -1118,7 +1127,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         max: this.#formatValue(max, 'spoken', {
           datasetIndex: index,
           index: maxIndex,
-          label: this.labels[maxIndex] || undefined,
+          label: this.#labelTexts[maxIndex] || undefined,
           seriesLabel: series.label,
           statistic: 'median',
           axis: 'y',
@@ -1153,7 +1162,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         datums.push({
           datasetIndex,
           index,
-          label: this.labels[index] || undefined,
+          label: this.#labelTexts[index] || undefined,
           value: summaryOf(point),
         });
       }
@@ -1260,7 +1269,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.activateBox({
       datasetIndex,
       index,
-      label: this.labels[index] || undefined,
+      label: this.#labelTexts[index] || undefined,
       value: this.validPoint(point) ? summaryOf(point) : null,
     });
   }
@@ -1342,7 +1351,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     if (this.#sampleMemo?.datasets === this.datasets && this.#sampleMemo.labels === this.labels) return this.#sampleMemo.value;
     // Avoid spreading an unbounded consumer-provided list into Math.max(); this
     // table remains the bounded accessible fallback even for very wide data.
-    let rowCount = this.labels.length;
+    let rowCount = this.#labelTexts.length;
     for (const series of this.datasets) rowCount = Math.max(rowCount, series.data.length);
     const indexes = sampleChartTableIndexes(rowCount, this.datasets.length);
     const value = { rowCount, seriesCount: this.datasets.length, ...indexes };
@@ -1386,13 +1395,13 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           const metadata: LyraChartFormatterMetadata = {
             datasetIndex: seriesIndex,
             index,
-            label: this.labels[index] || undefined,
+            label: this.#labelTexts[index] || undefined,
             seriesLabel: series.label,
             axis: 'y',
           };
           return this.validPoint(point) ? html`
           <tr>
-            <th scope="row">${isolateHtml(normalizeLabel(this.labels[index]) ?? this.localize('chartPointLabel', undefined, {
+            <th scope="row">${isolateHtml(normalizeLabel(this.#labelTexts[index]) ?? this.localize('chartPointLabel', undefined, {
               n: numberFormat.format(index + 1),
             }), direction)}</th>
             <td>${isolateHtml(this.#seriesDisplayLabel(series), direction)}</td>

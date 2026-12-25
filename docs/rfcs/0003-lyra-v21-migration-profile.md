@@ -297,7 +297,7 @@ The file is `packages/lyra-ui/scripts/fixtures/lyra-renames.json`, schema 1, wit
 | `defaults` | `tag`, `attribute`, `value` (string, number, `true`) | — | insert where the attribute and its renamed counterpart are both absent |
 | `detailChanges` | `tag`, `event` (Lyra 22 name), one-line `summary` | — | report listeners |
 | `retiredEvents` (optional) | `tag`, `event` (removed name), `replacement` (current event), one-line `summary` | published policy history, not a current deprecation | report listeners and strings; never rewrite listener reach |
-| `propertyChanges` (optional) | `tag`, `property`, one-line `summary` | — | report assignments whose accepted values or behavior change without a rename |
+| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
 | `slotContent` | `tag`, `slot`, exactly one of `report` or `allow` (element names), `summary` | — | report matching direct children |
 
 `retiredEvents` may also be omitted by older profiles and runtime projections. Its entries apply
@@ -373,6 +373,10 @@ projects exactly as before, so published captures of earlier releases stay byte-
     replacement.
   - `locale-key`: a removed localization key. Reported only, at an object key or quoted string, in
     files that mention `registerLyraLocale`, `bridgeLyraLocale`, `.strings` or the package.
+  - `retired-export`: a name one package entry (`module`: `"."`, a barrel, an entry such as
+    `./events`, or an exact `.js` subpath) stopped exporting without a one-to-one successor. Reported only.
+  - `part`: a part of one `tag` whose meaning changed, or that is gone (`removed: true`, checked against
+    the current surface). `to` is guidance. Reported only, in `::part()` selectors.
 - **`rules`** is a sorted list of named structural rules implemented and tested in the codemod
   (`theme-scopes` today). Running a profile with a rule runs the rule's analysis on each scanned file
   and merges its edits and reports into the profile's: markers are inserted, reports go through the

@@ -178,3 +178,22 @@ test('grid cells carry the constraint minimum sizes', () => {
   assert.equal(layout[0]?.minW, 2);
   assert.equal(layout[0]?.minH, 2);
 });
+
+test('shared state, navigation and layout refuse limits and values a host or a stored layout got wrong', async () => {
+  assert.throws(() => new SharedDashboardState(() => true, 0), /limits/u);
+  assert.throws(() => new DashboardNavigation(() => true, 1.5), /limits/u);
+  const shared = new SharedDashboardState(() => true);
+  for (const update of [null, [], () => 1, { filters: null }, { filters: [] }, { selection: 'a' }, { selection: [7] }]) assert.throws(() => shared.update('scope', 'here', update as never), /Invalid shared state/u, JSON.stringify(update));
+  assert.equal(shared.snapshot('scope').revision, 0);
+  const frame = { destination: 'a', label: 'A', scroll: { inline: 0, block: 0 }, state: {} };
+  const navigation = new DashboardNavigation(() => true);
+  for (const change of [{ destination: '' }, { label: 7 }, { scroll: null }, { scroll: { inline: 0 } }, { state: [] }, { state: () => 1 }]) await assert.rejects(navigation.enter({ ...frame, ...change } as never), /Invalid navigation (?:frame|state)/u, JSON.stringify(change));
+  assert.equal(navigation.current, undefined);
+  const constraints = { columns: 4, maxRows: 4, maxPanels: 3, collision: 'reject' } as const;
+  const panel = { id: 'a', column: 0, row: 0, width: 2, height: 2 };
+  for (const panels of ['none', () => 1, [null], [{ ...panel, id: '' }], [panel, panel], [{ ...panel, row: 0.5 }], [{ ...panel, width: 9, pinned: true }]]) assert.throws(() => constrainDashboardLayout(panels as never, constraints), Error, JSON.stringify(panels));
+  assert.throws(() => constrainDashboardLayout([{ ...panel, width: 4, height: 4 }, { ...panel, id: 'b' }], { ...constraints, collision: 'pack' }), /available space/u);
+  for (const edit of [null, { type: 'grow', id: 'a' }, { type: 'pin', id: 'a', pinned: 'yes' }, () => 1]) assert.throws(() => editDashboardLayout([panel], edit as never, constraints), /Invalid layout edit/u, JSON.stringify(edit));
+  assert.deepEqual(editDashboardLayout([panel], { type: 'move', id: 'a', columns: 1, rows: 2 }, constraints).map(({ column, row }) => [column, row]), [[1, 2]]);
+  for (const [previous, proposed] of [['x', []], [[], 'x'], [() => 1, []]]) assert.throws(() => regenerateDashboardLayout(previous as never, proposed as never, constraints), /Invalid layout regeneration/u);
+});

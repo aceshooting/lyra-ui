@@ -12,7 +12,7 @@ const CHECKED_STATE = { all: 'true', none: 'false', partial: 'mixed' } as const;
 
 export interface HierarchySourceViewOptions<T> {
   readonly label: string;
-  readonly rtl: boolean | (() => boolean);
+  readonly rtl: () => boolean;
   readonly multiple: boolean;
   readonly loading: string;
   readonly error: string;
@@ -59,10 +59,6 @@ interface HierarchyViewState<T> {
 }
 
 const viewStates = new WeakMap<object, HierarchyViewState<unknown>>();
-
-function resolveRtl(rtl: boolean | (() => boolean)): boolean {
-  return typeof rtl === 'function' ? rtl() : rtl;
-}
 
 /** Flat semantic tree; virtual-list remains the sole owner of window and scroll geometry. */
 export function hierarchySourceView<T>(control: HierarchySourceController<T>, options: HierarchySourceViewOptions<T>): TemplateResult {
@@ -119,7 +115,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       tabindex=${!row.disabled && !control.error && control.activeKey === row.key ? '0' : '-1'}
       @focusin=${(event: Event) => { if (currentRow(event)) control.focusRow(index, row); }}
       @click=${(event: Event) => { if (currentRow(event)) { control.focusRow(index, row); if (currentRow(event)) options.select(row); } }}
-      @keydown=${(event: KeyboardEvent) => { rowKeyEvents.add(event); if (currentRow(event)) control.keydown(event, row, index, resolveRtl(options.rtl), options.select); }}>
+      @keydown=${(event: KeyboardEvent) => { rowKeyEvents.add(event); if (currentRow(event)) control.keydown(event, row, index, options.rtl(), options.select); }}>
       ${row.childCount ? html`<button part="source-toggle" type="button" tabindex="-1"
         aria-label=${row.expanded ? options.collapse : options.expand} ?disabled=${row.disabled || control.loading || control.error}
         @click=${(event: Event) => { event.stopPropagation(); if (currentRow(event)) void control.project({ type: 'toggle', key: row.key, expanded: !row.expanded }, true, row); }}
@@ -130,7 +126,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
   return html`<div ${ref(state.treeRef)} part="base tree" class="source-tree" role="tree" aria-label=${options.label}
     aria-multiselectable=${String(options.multiple)} aria-busy=${String(control.loading)}
     tabindex=${control.mountedActive ? '-1' : '0'}
-    @keydown=${(event: KeyboardEvent) => { if (!rowKeyEvents.has(event) && current(event)) control.keydown(event, undefined, control.firstMountedIndex - 1, resolveRtl(state.options.rtl), state.options.select); }}>
+    @keydown=${(event: KeyboardEvent) => { if (!rowKeyEvents.has(event) && current(event)) control.keydown(event, undefined, control.firstMountedIndex - 1, state.options.rtl(), state.options.select); }}>
     ${control.error ? html`<div part="source-error">${options.error}<button part="source-toggle" type="button" @click=${(event: Event) => { if (current(event) && control.error) control.retry(); }}>${options.retry}</button></div>` : nothing}
     ${control.loading ? html`<div part="source-status">${options.loading}</div>` : nothing}
     ${control.projection ? html`<div part="source-status">${options.summary}</div>` : nothing}

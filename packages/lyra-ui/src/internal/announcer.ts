@@ -654,8 +654,7 @@ export function acquireAnnouncementSink(
       // or concatenate text: every retained node is exactly a message a caller supplied.
       let evicted = false;
       while (ownMessages.size > MAX_PENDING_MESSAGES_PER_HANDLE) {
-        const oldest = ownMessages.values().next().value;
-        if (!oldest) break;
+        const oldest = ownMessages.values().next().value!;
         const entry = record.pending.get(oldest);
         if (entry) {
           removePendingAnnouncement(record, entry);
@@ -663,8 +662,7 @@ export function acquireAnnouncementSink(
         }
       }
       while (record.pending.size > MAX_PENDING_MESSAGES_PER_SINK) {
-        const oldest = record.pending.values().next().value;
-        if (!oldest) break;
+        const oldest = record.pending.values().next().value!;
         removePendingAnnouncement(record, oldest);
         evicted = true;
       }

@@ -18,7 +18,7 @@ class DemandHost extends LitElement {
   override render() {
     this.paints++;
     return html`<style>lr-virtual-list { --lr-virtual-list-height:${this.viewport}px } [part~="source-row"] { height:40px }</style>${hierarchySourceView(this.control, {
-      label: 'Rows', rtl: false, multiple: false, loading: 'Loading rows', error: 'Unable to load rows', empty: 'No rows',
+      label: 'Rows', rtl: () => false, multiple: false, loading: 'Loading rows', error: 'Unable to load rows', empty: 'No rows',
       retry: 'Retry', expand: 'Expand', collapse: 'Collapse', summary: 'Rows', name: value => value.slice(0, 8),
       content: value => value.slice(0, 8), select: () => {},
     })}`;

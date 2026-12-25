@@ -304,7 +304,8 @@ it('accepts matching authored positions and rejects a conflict only in the verti
 
 it('requires metadata roots to be plain records while accepting an empty null-prototype root', async () => {
   const owner = control(), raw = scene(), node = raw.nodes[0]!;
-  for (const data of [null, 1, 'label', [], new Map(), new Date(0)]) {
+  const madeByNothing: unknown = Object.create(Object.create(null, { constructor: { value: 5 } }) as object);
+  for (const data of [null, 1, 'label', [], new Map(), new Date(0), Object.create(() => {}) as unknown, madeByNothing]) {
     owner.bind({ source: source(async () => ({ ...raw, nodes: [{ ...node, value: { ...node.value, data } }] })),
       epoch: 0, locale: 'en' });
     expect(await owner.request(intent())).to.equal(false);

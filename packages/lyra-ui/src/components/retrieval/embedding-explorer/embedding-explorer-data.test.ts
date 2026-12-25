@@ -27,6 +27,7 @@ describe('EmbeddingRows', () => {
     expect(rows.clusters).to.deep.equal(['', 'alpha', 'beta']);
     expect([0, 1, 2].map((index) => rows.category(index))).to.deep.equal([2, 1, 0]);
     expect(rows.category(99), 'a row beyond the data reads as the unnamed bucket').to.equal(0);
+    expect(new EmbeddingRows(null, [{ id: 'only', x: 0, y: 0, cluster: 'alpha' }]).category(99), 'or as the first bucket').to.equal(0);
   });
 
   it('serves typed-column rows with their label, depth and cluster name when those columns exist', () => {

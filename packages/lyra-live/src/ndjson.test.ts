@@ -81,3 +81,7 @@ test('encoded events read back unchanged', async () => {
   ];
   assert.deepEqual(await collect(streamOf(events.map(encodeNdjson))), events);
 });
+
+test('a line that only its last chunk makes too long is dropped', async () => {
+  assert.deepEqual(await collect(streamOf(['{"a":1}\n', '"1234567"\n', '"1234567']), 8), [{ a: 1 }]);
+});

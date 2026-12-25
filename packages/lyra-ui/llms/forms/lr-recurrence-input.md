@@ -69,8 +69,7 @@ read-only. The inherited parts are `base`, `form-control`, `form-control-label`,
   `--lr-input-gap`, `--lr-input-line-height`, `--lr-input-number-direction`, `--lr-input-padding-block`,
   `--lr-input-padding-inline`, `--lr-input-placeholder-color`, `--lr-input-radius`,
   `--lr-input-text-align`, `--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
-  `--lr-input-time-picker-focus-ring`, `--lr-input-time-picker-hover-bg`, and
-  `--lr-keypad-key-min-size`.
+  `--lr-input-time-picker-focus-ring`, and `--lr-input-time-picker-hover-bg`.
 
 ```js
 import { describeRecurrence } from '@aceshooting/lyra-ui/components/lr-recurrence-input.js';

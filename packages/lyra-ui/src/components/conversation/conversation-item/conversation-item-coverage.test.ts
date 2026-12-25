@@ -48,3 +48,15 @@ it('rebinds the host description to a same-id element in its new owner document 
     iframe.remove();
   }
 });
+
+it('focuses the name editor while renaming and the row otherwise', async () => {
+  const el = await fixture<LyraConversationItem>(html`<lr-conversation-item conversation-id="a" label="A conversation"></lr-conversation-item>`);
+  const active = (): string => el.shadowRoot!.activeElement?.getAttribute('part') ?? '';
+  el.focus();
+  expect(active()).to.include('select-button');
+  el.shadowRoot!.querySelector<HTMLElement>('[part~="rename-button"]')!.click();
+  await el.updateComplete;
+  await waitUntil(() => active() === 'label-input');
+  el.focus();
+  expect(active()).to.equal('label-input');
+});

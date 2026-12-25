@@ -175,3 +175,33 @@ test('httpConversationStore bounds list, read and export responses', async () =>
   await assert.rejects(() => store.list({ limit: 10, offset: 0 }), /too large/u);
   assert.equal(cancelled, true);
 });
+
+test('every malformed member of an untrusted record is refused', () => {
+  const nested = (depth: number): unknown => (depth ? [nested(depth - 1)] : 'x');
+  const call = (input: unknown) => ({ toolCalls: [{ name: 'tool', input, isError: false }] });
+  const cases: [Partial<Record<keyof HistoryRecord, unknown>>, 'request' | 'too-large'][] = [
+    [{ provider: 7 }, 'request'], [{ provider: '' }, 'request'], [{ createdAt: 'soon' }, 'request'],
+    [{ dashboards: 'x' }, 'request'], [{ dashboards: ['x'] }, 'request'], [{ toolCalls: [{ name: 'tool', input: 1 }] }, 'request'],
+    [call(nested(70)), 'request'], [call(Number.NaN), 'request'], [call(() => 1), 'request'],
+    [{ usage: 'x' }, 'request'], [{ usage: { input: 1, output: 1, estimated: 'yes' } }, 'request'],
+    [{ usage: { input: 1, output: 1, serverTools: [] } }, 'request'],
+    [{ usage: { input: 1, output: 1, serverTools: Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`t${i}`, 1])) } }, 'too-large'],
+  ];
+  for (const [patch, code] of cases) assert.deepEqual(check(patch), { ok: false, code }, JSON.stringify(patch).slice(0, 80));
+});
+
+test('a history answer that is unreadable or no list rejects, over the page fetch by default', async t => {
+  const own = globalThis.fetch;
+  t.after(() => { globalThis.fetch = own; });
+  const store = httpConversationStore('https://example.test');
+  const answers: [() => Response, RegExp][] = [[() => new Response(null), /unreadable/u], [() => new Response('{'), /malformed/u], [() => new Response('{}'), /malformed/u]];
+  for (const [answer, message] of answers) {
+    globalThis.fetch = (async () => answer()) as typeof fetch;
+    await assert.rejects(store.list({ limit: 1, offset: 0 }), message);
+    await assert.rejects(store.read('conversation-1'), message);
+  }
+});
+
+test('a hostile object that throws while it is read is not mistaken for a malformed record', () => {
+  assert.throws(() => check({ usage: { get input(): number { throw new RangeError('trap'); }, output: 1 } }), RangeError);
+});

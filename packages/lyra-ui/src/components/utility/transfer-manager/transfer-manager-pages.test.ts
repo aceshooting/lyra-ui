@@ -63,6 +63,16 @@ describe('lr-transfer-manager pages', () => {
     expect(pager(el) === null).to.equal(true);
   });
 
+  it('keeps focus in the component when a queue is emptied from the pager', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page-size="3" .transfers=${files(9)}></lr-transfer-manager>`);
+    await pager(el)!.updateComplete;
+    await focusByKeyboard(pager(el)!.shadowRoot!.querySelector<HTMLElement>('button:not(:disabled)')!);
+    el.transfers = [];
+    await el.updateComplete;
+    expect(shown(el).length).to.equal(0);
+    expect(document.activeElement === el).to.equal(true);
+  });
+
   it('adds page-size rows with Show more when pages are off, 100 by default', async () => {
     const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager .transfers=${files(250)}></lr-transfer-manager>`);
     const more = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[data-more]')!;

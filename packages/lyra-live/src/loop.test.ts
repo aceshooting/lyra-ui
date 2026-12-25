@@ -528,3 +528,53 @@ test('requiresApproval pauses for approval, executes when approved, denies clean
   assert.equal(rAbort.error, 'aborted');
   assert.equal(runs, 1);
 });
+
+test('a stopped caller, a broken connector and a non-text locale end the turn before or at the first call', async () => {
+  const stopped = turn([textRound('never')], { signal: AbortSignal.abort() });
+  assert.equal((await stopped.run()).error, 'aborted');
+  assert.equal(stopped.connector.calls, 0);
+  assert.equal((await turn([]).run()).error, 'failed');
+  assert.equal((await turn([textRound('x')], { locale: 7 as unknown as string }).run()).error, 'request');
+});
+
+test('a language without an English name is given by its tag alone', async () => {
+  for (const [locale, line] of [['qaa', /reply in qaa\./u], ['en-u-ca-gregory', /reply in en-u-ca-gregory\./u]] as const) {
+    const t = turn([textRound('x')], { locale });
+    await t.run();
+    assert.match(userText(t.connector.requests[0]!.messages.at(-1)), line);
+  }
+});
+
+test('empty text is not streamed and odd server-tool counts are not counted', async () => {
+  const t = turn([[{ type: 'text-delta', text: '' }, ...textRound('Hi', { input: 1, output: 1, serverTools: { search: -4, fetch: Number.NaN } })]], { limits: { maxServerToolUses: 1 } });
+  assert.equal((await t.run()).ok, true);
+  assert.deepEqual(types(t.events), ['text', 'done']);
+});
+
+test('an approval hook that throws denies the call, and arguments that are no object are not passed to it', async () => {
+  let args: unknown;
+  let ran = false;
+  const guarded: LiveTool = { ...tool('wipe', async () => { ran = true; return 'x'; }), requiresApproval: true, validate: () => ({ ok: true, value: 'text' }) };
+  const t = turn([toolRound([{ id: 'c', name: 'wipe', input: {} }]), textRound('ok')], { tools: [guarded], approveTool: async request => { args = request.args; throw new Error('dialog closed'); } });
+  assert.equal((await t.run()).ok, true);
+  assert.deepEqual([args, ran], [{}, false]);
+  assert.equal(results(t.connector.requests[1]!.messages.at(-1))[0]!.output, 'tool call denied by user');
+});
+
+test('a connector that ends normally after a stop does not finish the turn', async () => {
+  const controller = new AbortController();
+  const connector: AgentTurnOptions['connector'] = { provider: 'fake', async *stream() { yield { type: 'text-delta', text: 'late' }; controller.abort(); yield { type: 'stop', reason: 'end' }; } };
+  const { events, run } = turn([], { connector, signal: controller.signal });
+  const result = await run();
+  assert.deepEqual([result.ok, result.error, result.history.length], [false, 'aborted', prior.length]);
+  assert.equal(types(events).includes('done'), false);
+});
+
+test('a turn stopped while its last stream closes ends as aborted, not as an answer', async () => {
+  const controller = new AbortController();
+  const connector = { ...fakeConnector([]), async *stream(): AsyncGenerator<LiveStreamEvent> { yield* textRound('Late'); controller.abort(); } };
+  const { run, events } = turn([], { connector, signal: controller.signal });
+  const result = await run();
+  assert.deepEqual([result.ok, result.error], [false, 'aborted']);
+  assert.equal(types(events).includes('done'), false);
+});

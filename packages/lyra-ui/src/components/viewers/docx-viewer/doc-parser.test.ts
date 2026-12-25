@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { buildCfbf } from '../../../../test/cfbf-fixture.js';
-import { buildDoc, buildEmf, concat, damage, docPicture, failureOf, longs, TINY_PNG, words, writeLong, type DocSpec } from '../../../../test/legacy-office-fixtures.js';
+import { buildDoc, buildEmf, concat, damage, docPicture, failureOf, longs, record, TINY_PNG, words, writeLong, type DocSpec } from '../../../../test/legacy-office-fixtures.js';
 import { metafileBlip } from '../../../../test/metafile-fixtures.js';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { buildDocContent } from './doc-content.js';
@@ -58,6 +58,7 @@ describe('Word binary documents', () => {
         { length: 1, properties: [...special] }, { length: 1, properties: [] }, { length: 1, properties: [...special] },
       ],
     })).to.equal('<p>→a)b(</p>');
+    expect(markup({ paragraphs: [paragraph('(')], runs: [{ length: 1, properties: [...special] }] })).to.equal('<p>(</p>');
   });
 
   it('nests lists without ever skipping a level', () => {
@@ -82,6 +83,7 @@ describe('Word binary documents', () => {
       paragraphs: [paragraph('a\x13HYPERLINK "javascript:x"\x14link\x15b\x05hid')],
       runs: [{ length: 34, properties: [] }, { length: 3, properties: [...property(0x083c, 1)] }],
     })).to.equal('<p>alinkb</p>');
+    expect(markup({ paragraphs: [paragraph('a\x13PAGE\x15b')] }), 'a field without a result').to.equal('<p>ab</p>');
     expect(markup({
       paragraphs: [paragraph('keepgone')],
       runs: [{ length: 4, properties: [] }, { length: 4, properties: [...property(0x0800, 1)] }],
@@ -97,6 +99,43 @@ describe('Word binary documents', () => {
     expect(markup(spec)).to.match(/^<p><img alt="" src="data:image\/png;base64,[\w+/=]+">text<\/p>$/);
     expect(markup({ ...spec, data: concat(longs(0x7fffffff), new Uint8Array(100)) })).to.equal('<p>text</p>');
     expect(markup({ ...spec, data: undefined })).to.equal('<p>text</p>');
+  });
+
+  it('finds a picture behind its name or stored on its own, and skips formats it cannot show', () => {
+    const show = (data: Uint8Array): string => markup({
+      paragraphs: [paragraph('\x01\x01text')], data,
+      runs: [
+        { length: 1, properties: [...concat(property(0x0855, 1), property(0x6a03, 0, 0, 0, 0))] },
+        { length: 1, properties: [...concat(property(0x0855, 1), property(0x6a03, 0, 0, 0, 0), property(0x0806, 1))] },
+      ],
+    });
+    const image = /^<p><img alt="" src="data:image\/png;base64,[\w+/=]+">text<\/p>$/;
+    const blip = record(0xf01e, concat(new Uint8Array(17), TINY_PNG), 0x6e0);
+    const stored = (kind: number, header: number, ...parts: Uint8Array[]): Uint8Array => {
+      const data = docPicture(undefined, concat(...parts));
+      data.set(words(header, kind), 4);
+      return data;
+    };
+    // A form field's data marks the second placeholder, which is no picture.
+    expect(show(stored(0x64, 0x44, blip))).to.match(image);
+    expect(show(stored(0x66, 0x44, Uint8Array.of(3, 97, 98, 99), record(0xf029, []), blip))).to.match(image);
+    expect(show(stored(0x64, 0x44, record(0xf029, [])))).to.equal('<p>text</p>');
+    expect(show(stored(0x64, 0x40, blip)), 'another header').to.equal('<p>text</p>');
+  });
+
+  it('keeps tabs, soft hyphens and text around stray marks', () => {
+    expect(markup({ paragraphs: [{ text: 'a\tb\x1fc\x14d\x15e\x0c' }, { text: 'last' }] })).to.equal('<p>a\tb\u00adcde</p><p>last</p>');
+    // The run of bold text starts two letters late.
+    expect(markup({
+      paragraphs: [paragraph('abcd')], runs: [{ length: 4, properties: [...property(0x0835, 1)] }],
+      patch: (file) => writeLong(file, file.length - 512, 1_026),
+    })).to.equal('<p>ab<strong>cd</strong></p>');
+  });
+
+  it('closes a cell at the end of its row, and refuses an endless row', () => {
+    expect(markup({ paragraphs: [{ text: 'open\r', properties: [...IN_TABLE] }, rowEnd] })).to.equal('<table><tbody><tr><td><p>open</p></td></tr></tbody></table>');
+    const long = { text: `${'\x07'.repeat(257)}`, properties: [...IN_TABLE] };
+    expect(failureOf(() => parseDoc(buildDoc({ paragraphs: [long] })))).to.equal('BinaryFormatError');
   });
 
   it('lists a metafile once and leaves it out until it is drawn', () => {
@@ -132,6 +171,9 @@ describe('Word binary documents', () => {
     expect(failure((file) => writeLong(file, 0x1a2, 0xfffffff0)), 'piece table outside the stream').to.equal('BinaryFormatError');
     expect(failure((_file, table, clx) => writeLong(table, clx + 9, 0)), 'piece that does not advance').to.equal('BinaryFormatError');
     expect(failure((_file, table, clx) => writeLong(table, clx + 15, 0x3ffffff0)), 'piece outside the file').to.equal('BinaryFormatError');
+    expect(failure((_file, table, clx) => writeLong(table, clx + 1, 4)), 'empty piece table').to.equal('BinaryFormatError');
+    expect(failure((_file, table, clx) => writeLong(table, clx + 5, 1)), 'late first piece').to.equal('BinaryFormatError');
+    expect(failure((file) => file.set(words(0), 0x0a)), 'no table stream').to.equal('BinaryFormatError');
     expect(failure((_file, table, clx) => { table[clx] = 1; }), 'only property blocks').to.equal('BinaryFormatError');
     expect(failureOf(() => parseDoc(buildCfbf([]))), 'no document').to.equal('BinaryFormatError');
     expect(failureOf(() => parseDoc(buildDoc({ paragraphs: [{ text: `${'\x13'.repeat(300)}\r` }] }))), 'nested fields').to.equal('BinaryFormatError');

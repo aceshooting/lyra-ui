@@ -163,3 +163,38 @@ test('mcpTools integrates requiresApproval predicates end-to-end with runAgentTu
   assert.deepEqual(prompted, ['db_mutate:false']);
   assert.deepEqual(calls, [{ name: 'mutate', args: { dryRun: true } }]);
 });
+
+test('untrusted MCP definitions and results are reduced to plain bounded JSON', async () => {
+  const signal = new AbortController().signal;
+  let options: unknown;
+  const deep = (depth: number): unknown => (depth ? { a: deep(depth - 1) } : 1);
+  const replies: McpToolCallResult[] = [
+    { structuredContent: { ok: true, n: Number.NaN, list: [Symbol('s'), null], run: () => 1, constructor: 'x', deep: deep(30) } },
+    { structuredContent: { text: 'x'.repeat(4000) } },
+    { isError: true },
+    { content: ['text', { type: 'resource', resource: { uri: 'file:///a' } }, { type: 'resource', resource: {} }, { type: 'audio' }, { type: 7 }] },
+  ] as unknown as McpToolCallResult[];
+  const client: McpClientLike = {
+    async listTools(_params, given) {
+      options = given;
+      return { tools: [null, { name: '' }, { name: 'hidden' }, { name: 'read', inputSchema: { type: 'object', properties: 'none' } }] as unknown as McpToolDefinition[] };
+    },
+    async callTool() { return replies.shift()!; },
+  };
+  const [read, ...rest] = await mcpTools(client, { signal, deny: ['mcp_hidden'], prefix: 'mcp_', requiresApproval: true, maxOutputBytes: 1024 });
+  assert.deepEqual([options, rest, read!.name, read!.requiresApproval, read!.inputSchema], [{ signal }, [], 'mcp_read', true, { type: 'object', properties: {} }]);
+
+  const ctx = { signal, conversation: [] };
+  assert.match(String((await runTool(read!, 'text', ctx, 1000)).output), /expected a JSON object/u);
+  const plain = (await runTool(read!, {}, ctx, 1000)).output as Record<string, unknown>;
+  assert.deepEqual({ ...plain, deep: undefined }, { ok: true, n: null, list: [null, null], deep: undefined });
+  assert.match(JSON.stringify(plain['deep']), /null/u, 'nesting is cut at a fixed depth');
+  assert.match(String((await runTool(read!, {}, ctx, 1000)).output), /\[truncated\]$/u);
+  assert.deepEqual(await runTool(read!, {}, ctx, 1000), { output: 'MCP tool failed', isError: true });
+  assert.equal((await runTool(read!, {}, ctx, 1000)).output, '[resource: file:///a]\n[resource]\n[audio]');
+  const none = { listTools: async () => ({}), callTool: client.callTool } as unknown as McpClientLike;
+  assert.deepEqual(await mcpTools(none), []);
+  const { client: echo, calls } = fakeMcpClient([{ name: 'ping' }], () => ({ content: [{ type: 'text', text: 'pong' }] }));
+  assert.equal(await (await mcpTools(echo))[0]!.run(undefined as never, ctx), 'pong');
+  assert.deepEqual(calls, [{ name: 'ping', args: {} }], 'a host that runs the tool without input sends empty arguments');
+});

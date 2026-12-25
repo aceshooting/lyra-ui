@@ -10,7 +10,7 @@ import type { LiveTool, LiveToolResult } from './tools.js';
 import { LiveStoppedError, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveMessage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { readBoundedResponseText, utf8Bytes } from './utf8.js';
+import { readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
 
 /** A finished tool step: the `lr-live-tool` detail and the `toolResultView` argument. */
 export interface LiveToolStep {
@@ -86,15 +86,6 @@ export interface ToolRunOptions {
 
 const failed = (code: string): LiveToolResult => ({ output: code, isError: true });
 
-function toolStatusCode(status: number): string {
-  if (status === 401 || status === 403) return 'unauthorized';
-  if (status === 413) return 'too-large';
-  if (status === 429) return 'rate-limited';
-  if (status === 408 || status === 504) return 'timeout';
-  if (status === 400 || status === 404 || status === 405 || status === 415) return 'request';
-  return 'failed';
-}
-
 async function postTool(endpoint: string, name: string, input: JsonValue, o: ToolRunOptions, signal: AbortSignal): Promise<LiveToolResult> {
   const response = await (o.fetch ?? fetch)(`${withoutTrailingSlashes(endpoint)}/tools`, {
     method: 'POST',
@@ -108,7 +99,7 @@ async function postTool(endpoint: string, name: string, input: JsonValue, o: Too
     return failed('unauthorized');
   }
   const read = await readBoundedResponseText(response, MAX_TOOL_RESPONSE_BYTES);
-  if (!read.ok) return failed(read.reason === 'too-large' ? 'too-large' : !response.ok ? toolStatusCode(response.status) : 'failed');
+  if (!read.ok) return failed(read.reason === 'too-large' ? 'too-large' : statusErrorCode(response.status));
   let body: unknown;
   try {
     body = JSON.parse(read.text) as unknown;
@@ -117,7 +108,7 @@ async function postTool(endpoint: string, name: string, input: JsonValue, o: Too
   }
   if (!response.ok || !isRecord(body) || !Object.hasOwn(body, 'output')) {
     const rawCode = isRecord(body) && typeof body['error'] === 'string' && ERROR_CODE.test(body['error']) ? body['error'] : undefined;
-    return failed(rawCode ?? (!response.ok ? toolStatusCode(response.status) : 'failed'));
+    return failed(rawCode ?? statusErrorCode(response.status));
   }
   // A tool that ran and failed reports its own short message; the element shows only a code.
   return body['isError'] === true ? failed('tool-failed') : { output: body['output'] as JsonValue, isError: false };

@@ -22,6 +22,13 @@ export function freeze<T>(value: T, seen: WeakSet<object> = new WeakSet()): T {
   return value;
 }
 
+/** `definition` with only the `selected` of its child roles; limits on the others go with them. */
+export function keepChildRoles(definition: LyraGenComponent, selected: readonly string[]): LyraGenComponent {
+  const { childLimits, ...rest } = definition;
+  const limits = Object.entries(childLimits ?? {}).filter(([child]) => selected.includes(child));
+  return { ...rest, children: selected, optionalChildren: selected.filter(child => definition.optionalChildren?.includes(child)), ...(limits.length ? { childLimits: Object.fromEntries(limits) } : {}) };
+}
+
 /** Deep-freeze plain schema data, including parts below an already frozen object, so its admission is reusable. */
 export function freezeSchema(value: unknown, seen: WeakSet<object> = new WeakSet()): void {
   if (value === null || typeof value !== 'object' || seen.has(value)) return;

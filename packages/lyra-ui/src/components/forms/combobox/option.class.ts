@@ -355,7 +355,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     const first = this.firstChild;
     if (first === null) return '';
     if (first === this.lastChild && first.nodeType === 3) {
-      const value = first.nodeValue ?? '';
+      const value = first.nodeValue!;
       if (value.length <= SIMPLE_TEXT_LABEL_MAX) return value.replace(/\s+/g, ' ').trim();
     }
     const roots = Array.from(this.childNodes ?? []).filter((node) => isDefaultLabelNode(node));

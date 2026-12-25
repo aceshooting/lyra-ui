@@ -596,6 +596,8 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     retainAcrossMove: () => !this.acquiringMessage,
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
+      // A load whose src was replaced before its successor started reports nothing.
+      if (this.src !== this.lastLoadSrc) return;
       this.acquiringMessage = false;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
@@ -619,7 +621,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   } | null = null;
 
   protected override textContentRoot(): Element | null {
-    return this.renderRoot.querySelector('[part="body"]');
+    return this.renderRoot?.querySelector('[part="body"]') ?? null;
   }
 
   protected override buildTextScope(root: Element): ReturnType<typeof scopeFromElement> {

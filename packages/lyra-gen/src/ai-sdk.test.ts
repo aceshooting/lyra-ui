@@ -310,3 +310,40 @@ test('transient revisions cannot roll back when a persistent owner registers lat
   assert.equal(selected.resolveData({ type: 'data-view', transient: true, data: view(2) })?.status, 'error');
   assert.equal(selected.resolveData({ type: 'data-view', transient: true, data: view(6) })?.status, 'ready');
 });
+
+test('an SDK bridge needs a bounded message identity and refuses parts and chunks without one', () => {
+  for (const messageId of ['', 7, 'x'.repeat(1025)]) assert.throws(() => new LyraGenAiSdkBridge({ ...options(), messageId: messageId as string }), TypeError);
+  for (const id of ['', 7, 'x'.repeat(1025)]) {
+    assert.equal(bridge().resolve(data(view(), id as string))?.diagnostics[0]?.code, 'identity.invalid');
+    assert.equal(bridge().resolveData({ type: 'data-view', id: id as string, data: view() })?.diagnostics[0]?.code, 'identity.invalid');
+  }
+  assert.equal(bridge().resolve({ ...data(view()), state: 'streaming' })?.status, 'loading');
+  assert.equal(bridge().resolveData({ type: 'data-view', id: 'x' }), undefined, 'a chunk without data is not a view');
+});
+
+test('transient views are checked like stored ones: invalid, another surface, too many surfaces, a contained part', () => {
+  const selected = bridge();
+  const chunk = (document: unknown, id?: string) => ({ type: 'data-view', data: document, transient: true, ...(id ? { id } : {}) });
+  assert.deepEqual([selected.resolveData(chunk({ no: 'view' }))?.status, selected.resolveData(chunk({ no: 'view' }))?.partId], ['error', '']);
+  assert.equal(selected.resolve(data(view()))?.status, 'ready');
+  assert.equal(selected.resolveData(chunk({ ...view(3), surfaceId: 'elsewhere' }, 'view-data'))?.diagnostics[0]?.code, 'revision.conflict');
+  const small = new LyraGenAiSdkBridge({ ...options(), limits: { maxNodes: 20 } });
+  const codes = Array.from({ length: 21 }, (_, index) => small.resolveData(chunk({ ...view(), surfaceId: `s${index}` }))?.diagnostics[0]?.code);
+  assert.deepEqual([codes[19], typeof codes[20]], [undefined, 'string']);
+  const stack: LyraGenCatalog = { ...catalog, components: { ...catalog.components, stack: { tag: 'div', properties: {}, children: true } } };
+  const contained = new LyraGenAiSdkBridge({ ...options(), catalog: stack, recovery: 'isolate' }).resolveData(chunk({ ...view(), root: { id: 'r', type: 'stack', children: [{ id: 'ok', type: 'text', text: 'x' }, { id: 'bad', type: 'text', props: { nope: 1 } }] } }));
+  assert.equal(contained?.status, 'ready');
+  assert.equal(contained?.isolated?.length, 1);
+});
+
+test('only plain frozen data is taken as unchanged; shared, classed and computed members are read again', () => {
+  const root = Object.freeze({ id: 'summary', type: 'text', text: 'Generated answer' });
+  const shared = Object.freeze({ id: catalog.id, version: catalog.version });
+  const selected = bridge();
+  assert.equal(selected.resolve(data(Object.freeze({ ...view(), catalog: shared, root })))?.status, 'ready');
+  let reads = 0;
+  const computed = Object.freeze({ ...view(1), get root() { reads++; return root; } });
+  assert.equal(bridge().resolve(data(computed))?.status, 'error');
+  assert.equal(reads, 0, 'an accessor is never run');
+  assert.equal(bridge().resolve(data(Object.freeze(Object.assign(Object.create({ inherited: 1 }) as object, view()))))?.status, 'error');
+});

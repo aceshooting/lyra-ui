@@ -1027,7 +1027,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.persistReady = true;
     this.resizer.syncBaseWidth(this.peek.peeking);
     this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
-    this.resizer.observePosition();
+    if (this.resizer.observePosition()) return;
     const resizerDirection = this.effectiveDirection;
     if (!this.resizer.positionObserverActive || changed.has('railWidth') || changed.has('frame') ||
         changed.has('mode') || changed.has('resizable') || changed.has('dir') ||
@@ -1047,8 +1047,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         if (!this.isConnected) return;
         this.syncSlottedItems();
         this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
-        this.resizer.observePosition();
-        this.resizer.syncPosition();
+        if (!this.resizer.observePosition()) this.resizer.syncPosition();
         this.mobileOverlay.syncExternalTriggerA11y();
       });
     }

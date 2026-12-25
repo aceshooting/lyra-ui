@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { capOptionRows } from './option-selection.js';
+import { capOptionRows, isOptionSelectedWrite, notifyOptionSelectedWrite } from './option-selection.js';
 
 describe('bounded option rows', () => {
   const rows = Array.from({ length: 1100 }, (_, index) => ({ index }));
@@ -27,4 +27,17 @@ it('preserves unchanged readonly input identity including fully retained rows', 
   expect(capOptionRows(rows, 0, rows).rows === rows).equal(true);
   expect(capOptionRows(rows, 1).rows.map(row => row.value)).deep.equal([1]);
   expect(rows.map(row => row.value)).deep.equal([1, 2]);
+});
+
+it('keeps an option marked as written by its owner until the outermost notification ends', () => {
+  const option = new EventTarget();
+  const seen: boolean[] = [];
+  option.addEventListener('change', (event) => seen.push(isOptionSelectedWrite(event)));
+  const fire = () => option.dispatchEvent(new Event('change'));
+  notifyOptionSelectedWrite(option, () => {
+    notifyOptionSelectedWrite(option, fire);
+    fire();
+  });
+  fire();
+  expect(seen).to.deep.equal([true, true, false]);
 });

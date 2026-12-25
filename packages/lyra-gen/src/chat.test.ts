@@ -384,3 +384,137 @@ test('a replayed island whose attributes arrive in another order is the same isl
   sources.set('report', { id: 'report', label: 'Reviewed report' });
   assert.equal(chat.refreshSources().islands[0]?.status, 'ready');
 });
+
+test('a chat needs short identities and host suggestions it can offer', () => {
+  const suggestion = { id: 'ask:a', label: 'More', question: 'Why?' };
+  const cases: [Partial<LyraGenChatOptions>, RegExp][] = [
+    [{ messageId: '' }, /identities/u], [{ surfaceId: 'x y' }, /identities/u],
+    [{ suggestions: Array.from({ length: 129 }, (_, index) => ({ ...suggestion, id: `ask:${index}` })) }, /Too many/u],
+    [{ suggestions: [{ ...suggestion, id: 'tell:a' }] }, /Invalid host chat suggestion/u], [{ suggestions: [suggestion, suggestion] }, /Invalid host chat suggestion/u],
+    [{ suggestions: [{ ...suggestion, label: ' ' }] }, /Invalid host chat suggestion/u], [{ suggestions: [{ ...suggestion, question: 'x'.repeat(4097) }] }, /Invalid host chat suggestion/u],
+    [{ suggestions: [{ ...suggestion, context: Number.NaN }] }, /context/u],
+  ];
+  for (const [extra, message] of cases) assert.throws(() => createChatStream(options(extra)), message);
+});
+
+test('a chat that ended, was released or was disposed ignores later transport calls', () => {
+  const calls = (chat: ReturnType<typeof createChatStream>) => [() => chat.finish(), () => chat.interrupt(true), () => chat.push('late')];
+  const ended = createChatStream(options());
+  assert.equal(ended.retry(), ended.snapshot, 'nothing to retry while it streams');
+  ended.push(ready);
+  const complete = ended.finish();
+  for (const call of calls(ended)) assert.equal(call(), complete);
+  ended.releaseSource();
+  for (const call of calls(ended)) assert.ok(call().diagnostics.some(diagnostic => diagnostic.code === 'chat.source-released'));
+  ended.dispose();
+  const last = ended.snapshot;
+  for (const call of [...calls(ended), () => ended.refreshSources()]) assert.equal(call(), last);
+});
+
+test('an interruption the host cannot resume closes the open island', () => {
+  const open = '```lyra\n<text id="partial">Bro';
+  const chat = createChatStream(options());
+  chat.push(open);
+  const stopped = chat.interrupt(false);
+  assert.deepEqual([stopped.status, stopped.resumable, stopped.islands[0]?.status], ['interrupted', false, 'incomplete']);
+  const prose = createChatStream(options());
+  prose.push('Half a sentence');
+  const part = prose.interrupt(true).parts[0];
+  assert.deepEqual(part?.interruption, { resumable: true });
+});
+
+test('a source is offered only while its registry entry can be read and names itself', () => {
+  const entry = { id: 'a', label: 'Report' };
+  const sources = new Map([['a', entry]]);
+  const chat = createChatStream(options({ sources: { get: (id: string) => { if (id === 'broken') throw new Error('registry'); return sources.get(id); } } as LyraGenChatOptions['sources'] }));
+  chat.push('```lyra\n<stack id="root"><source-card id="card" sourceId="a" heading="x" /><citation id="bad" sourceId="broken" label="x" /><text id="note">Note</text></stack>\n```\n');
+  const document = chat.finish().islands[0]!.document!;
+  assert.deepEqual(document.root.children!.map(node => node.type), ['source-card', 'text', 'text']);
+  assert.deepEqual(['card', 'bad', 'note', 'none'].map(id => chat.resolveCitation(document.surfaceId, id)?.label), ['Report', undefined, undefined, undefined]);
+  assert.equal(chat.resolveCitation('another-surface', 'card'), undefined);
+});
+
+test('a source card that can be disabled stays in its slot as an unavailable card', () => {
+  const card = catalog.components['source-card']!;
+  const slotted: LyraGenCatalog = { ...catalog, components: { ...catalog.components, stack: { ...catalog.components['stack']!, slots: ['', 'aside'] },
+    'source-card': { ...card, properties: { ...card.properties, disabled: { type: 'boolean' } } } } };
+  const chat = createChatStream(options({ catalog: slotted }));
+  chat.push('```lyra\n<stack id="root"><source-card id="card" slot="aside" sourceId="gone" heading="Claim" /><citation id="cite" slot="aside" sourceId="gone" label="Claim" /></stack>\n```\n');
+  const [shown, cited] = chat.finish().islands[0]!.document!.root.children!;
+  assert.deepEqual(shown, { id: 'card', type: 'source-card', props: { sourceId: 'gone', heading: 'Source unavailable', disabled: true }, slot: 'aside' });
+  assert.deepEqual(cited, { id: 'cite', type: 'text', text: 'Source unavailable', slot: 'aside' });
+});
+
+test('a replay that changes an island already shown is refused', () => {
+  const nested: LyraGenCatalog = { id: 'chat-nested', version: '1', components: { ...catalog.components, list: { tag: 'div', properties: {}, children: ['source-card'] } } };
+  const chat = createChatStream(options({ catalog: nested, provenance: 'Generated' }));
+  const island = (heading: string) => `\`\`\`lyra\n<list id="l"><source-card id="s" sourceId="report" heading="${heading}" /></list>\n\`\`\`\n`;
+  chat.push(island('First'));
+  assert.equal(chat.finish().islands[0]?.status, 'error');
+  chat.retry();
+  chat.push(island('Second, longer'));
+  const replayed = chat.finish().islands[0];
+  assert.equal(replayed?.status, 'error');
+  assert.equal(replayed?.provenance, 'Generated');
+  assert.ok(replayed?.diagnostics.some(diagnostic => diagnostic.code === 'chat.identity-conflict'));
+});
+
+test('a host request that fails after it was aborted counts as disabled', async () => {
+  let fail!: (error: Error) => void;
+  const chat = createChatStream(options({ suggestions: [{ id: 'ask:a', label: 'More', question: 'Why?' }], onAsk: () => new Promise<void>((_, reject) => { fail = reject; }) }));
+  chat.finish();
+  const pending = chat.requestSuggestion('ask:a', 'activation');
+  chat.dispose();
+  fail(new Error('aborted'));
+  assert.equal(await pending, 'disabled');
+});
+
+test('a replay is compared with the published island by content: list, length, shape and member count', () => {
+  const shapes: LyraGenCatalog = { id: 'chat-shapes', version: '1', components: { ...catalog.components, list: { tag: 'div', children: ['source-card'], properties: { data: { type: 'object', properties: { a: { anyOf: [
+    { type: 'array', items: { type: 'number' } }, { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } } }] } } } } } } };
+  const island = (data: unknown) => `\`\`\`lyra\n<list id="l" data={${JSON.stringify(data)}}><source-card id="s" sourceId="gone" heading="H" /></list>\n\`\`\`\n`;
+  for (const [first, second, conflict] of [[{ a: [1, 2] }, { a: { x: 1 } }, true], [{ a: [1, 2] }, { a: [1] }, true], [{ a: { x: 1 } }, { a: { x: 1, y: 2 } }, true], [{ a: [1, 2] }, { a: [1, 2] }, false]] as const) {
+    for (const provenance of [undefined, 'Generated']) {
+      const chat = createChatStream(options({ catalog: shapes, ...(provenance ? { provenance } : {}) }));
+      chat.push(island(first)); assert.equal(chat.finish().islands[0]?.status, 'error');
+      chat.retry(); chat.push(island(second));
+      const shown = chat.finish().islands[0];
+      assert.equal(shown?.diagnostics.some(item => item.code === 'chat.identity-conflict'), conflict, JSON.stringify(second));
+      assert.equal(shown?.provenance, provenance);
+    }
+  }
+});
+
+test('progressive true uses the defaults, and a stream over its source budget ends in an error', () => {
+  const chat = createChatStream(options({ progressive: true, limits: { maxLength: 200 } }));
+  assert.equal(chat.push('Intro ').status, 'streaming');
+  chat.push('x'.repeat(400));
+  const ended = chat.finish();
+  assert.equal(ended.status, 'error');
+  assert.ok(ended.diagnostics.some(item => item.severity === 'error'));
+});
+
+test('a source card without an identity is unavailable, and one keeps the directives the host does not own', () => {
+  const card = catalog.components['source-card']!;
+  const open: LyraGenCatalog = { ...catalog, components: { ...catalog.components, 'source-card': { ...card, required: ['heading'], properties: { ...card.properties, note: { type: 'string' }, disabled: { type: 'boolean' } } }, field: { tag: 'input', properties: { value: { type: 'string' } }, bindings: { value: { event: 'input', property: 'value' } } } } };
+  const chat = createChatStream(options({ catalog: open, sources: new Map([['a', { id: 'a', label: 'Host label' }]]) }));
+  chat.push('```lyra\n<stack id="root"><source-card id="lost" heading="H" /><source-card id="kept" sourceId="a" heading="H" reads={{"note":"/note","heading":"/note"}} /><field id="n" bindings={{"value":"/note"}} /></stack>\n```\n');
+  const done = chat.finish();
+  assert.ok(done.islands[0]?.document, JSON.stringify(done));
+  const [lost, kept] = done.islands[0]!.document!.root.children!;
+  assert.deepEqual(lost!.props, { sourceId: '', heading: 'Source unavailable', disabled: true });
+  assert.deepEqual([kept!.props, kept!.reads], [{ sourceId: 'a', heading: 'Host label' }, { note: '/note' }]);
+});
+
+test('an invalid island and an interrupted answer keep their provenance and state after the source is released', () => {
+  const sources = new Map([['a', { id: 'a', label: 'Host label' }]]);
+  const chat = createChatStream(options({ provenance: 'Generated', sources }));
+  chat.push('```lyra\n<citation id="c" sourceId="a" label="x" />\n```\n```lyra\n<text id="t">open');
+  chat.interrupt(true, 'network');
+  assert.equal(chat.interrupt(true, 'again'), chat.snapshot, 'only a streaming answer can be interrupted');
+  chat.releaseSource(); sources.clear();
+  const after = chat.refreshSources();
+  assert.equal(after.islands[0]?.document?.root.text, 'Source unavailable');
+  assert.deepEqual(after.parts.map(part => part.state), ['complete', 'interrupted']);
+  assert.equal(after.parts[1]?.interruption?.resumable, false);
+});

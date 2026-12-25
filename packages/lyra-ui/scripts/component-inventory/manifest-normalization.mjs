@@ -125,6 +125,7 @@ const PROPERTY_ONLY_FIELDS = new Set([
   'currentTime',
   'filter',
   'files',
+  'highlights',
   'keyframes',
   'languages',
   'marked',

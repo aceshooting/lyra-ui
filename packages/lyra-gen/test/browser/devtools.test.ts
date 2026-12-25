@@ -187,6 +187,25 @@ describe('lr-gen-devtools', () => {
     expect(panelText(inspector)).to.not.contain('typed-secret');
   });
 
+  it('keeps showing what the reader entered while a streamed preview covers the same surface', async () => {
+    const { target, inspector } = await setup();
+    typeInto(target, 'name', 'Grace');
+    target.partial = { view: view(1, { id: 'root', type: 'stack', children: [{ id: 'intro', type: 'text', text: 'Next' }] }), partialNodes: ['root'], sequence: 1, receivedCodeUnits: 1 };
+    await target.updateComplete;
+    expect(target.surfaceState).to.equal(undefined);
+    inspector.refresh();
+    await showTab(inspector, 'state');
+    expect(panelText(inspector)).to.contain('Grace');
+    expect(panelText(inspector)).to.contain('/name');
+    // Other host values make the entries history: the panel shows what the host has now.
+    target.bindingState = { name: 'Edsger', token: 'initial-secret' };
+    await target.updateComplete;
+    inspector.refresh();
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.contain('Edsger');
+    expect(panelText(inspector)).to.not.contain('Grace');
+  });
+
   it('bounds the event log and is read-only toward the target', async () => {
     const { target, inspector } = await setup();
     inspector.logCapacity = 3;
@@ -541,5 +560,71 @@ describe('lr-gen-devtools', () => {
       await setForcedColors('none');
     }
   });
-});
 
+  it('reaches every tree row and tab from the keyboard and leaves other keys alone', async () => {
+    const { inspector } = await setup();
+    const press = async (key: string) => { await sendKeys({ press: key }); await inspector.updateComplete; return shadow(inspector).activeElement; };
+    await focusByKeyboard(shadow(inspector).querySelector<HTMLElement>('[role="treeitem"][data-node-id="root"]')!);
+    const row = async (key: string) => (await press(key))?.getAttribute('data-node-id');
+    expect(await row('End')).to.equal('token');
+    expect(await row('ArrowUp')).to.equal('name');
+    expect(await row('ArrowLeft')).to.equal('root');
+    expect(await row('ArrowRight')).to.equal('intro');
+    expect(await row('Escape')).to.equal('intro');
+    expect(await row('F2')).to.equal('intro');
+    expect(inspector.selectedNodeId).to.equal(undefined);
+    await focusByKeyboard(shadow(inspector).querySelector<HTMLElement>('#tab-tree')!);
+    for (const [key, tab] of [['ArrowLeft', 'catalog'], ['Home', 'tree'], ['End', 'catalog'], ['F2', 'catalog'], ['ArrowRight', 'tree']] as const) {
+      expect((await press(key))?.id, key).to.equal(`tab-${tab}`);
+      expect(inspector.tab).to.equal(tab);
+    }
+  });
+
+  it('lists catalog actions with their confirmation, and says when a view has nothing to show', async () => {
+    const { target, inspector } = await setup();
+    const acting = createCatalog({ ...catalog, actions: { save: { payload: { type: 'null' }, confirm: true }, open: { payload: { type: 'null' } } } });
+    target.catalog = acting;
+    await showTab(inspector, 'catalog');
+    await waitUntil(() => panelText(inspector).includes('save'));
+    const rows = [...shadow(inspector).querySelectorAll('[part="panel"] tr')].map(line => [...line.querySelectorAll('td')].map(cell => cell.textContent!.trim()));
+    const confirm = (name: string) => rows.find(([first]) => first === name)![1];
+    expect(confirm('save')).to.not.equal(confirm('open'));
+    target.document = undefined as never;
+    await showTab(inspector, 'tree');
+    await waitUntil(() => shadow(inspector).querySelectorAll('[role="treeitem"]').length === 0);
+    expect(shadow(inspector).querySelector('[part="panel"] .quiet')!.textContent).to.not.equal('');
+  });
+
+  it('opens and closes a branch from its glyph, masks an unbound secret and ignores a malformed list of edited paths', async () => {
+    const { target, inspector } = await setup();
+    const rows = (): number => shadow(inspector).querySelectorAll('[role="treeitem"]').length;
+    const all = rows();
+    for (const expected of [1, all]) {
+      shadow(inspector).querySelector<HTMLElement>('[part="twisty"]')!.click();
+      await inspector.updateComplete;
+      expect(rows()).to.equal(expected);
+    }
+    target.partial = { view: view(1, { id: 'root', type: 'stack', children: [{ id: 'intro', type: 'text', text: 'Next' }] }), partialNodes: ['root'], sequence: 1, receivedCodeUnits: 1 };
+    await target.updateComplete;
+    target.dispatchEvent(new CustomEvent('lr-gen-state-change', { detail: { surfaceId: 'inspect', revision: 0, nodeId: 'name', values: { name: 'Forged' }, dirty: '/forged-path' } }));
+    await showTab(inspector, 'state');
+    expect(panelText(inspector)).to.contain('Forged');
+    expect(panelText(inspector)).to.not.contain('/forged-path');
+    target.partial = undefined;
+    target.document = view(2, { id: 'root', type: 'stack', children: [{ id: 'loose', type: 'secret', props: { value: 'plain-secret' } }] });
+    await target.updateComplete;
+    inspector.refresh();
+    inspector.selectedNodeId = 'loose';
+    await showTab(inspector, 'tree');
+    expect(panelText(inspector)).to.contain('loose');
+    expect(panelText(inspector)).to.not.contain('plain-secret');
+  });
+
+  it('ignores a tree key that arrives after the document left', async () => {
+    const { target, inspector } = await setup();
+    const tree = shadow(inspector).querySelector<HTMLElement>('[role="tree"]')!;
+    target.document = undefined;
+    const press = (): KeyboardEvent => { const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }); tree.dispatchEvent(event); return event; };
+    expect(press().defaultPrevented).to.equal(false);
+  });
+});

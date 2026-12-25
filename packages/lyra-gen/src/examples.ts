@@ -90,7 +90,7 @@ export function selectExamples(catalog: LyraGenCatalog, task: LyraGenExampleTask
   const artifact = (): LyraGenExampleArtifact => ({ format: 'lyra-gen-examples', version: '1', libraryVersion: exampleLibrary.version,
     catalog: { id: catalog.id, version: catalog.version }, task, examples: selected });
   if (encoder.encode(JSON.stringify(artifact())).byteLength > maxBytes) return failure('examples.budget', 'The example envelope exceeds its byte budget.');
-  for (const example of [...exampleLibrary.examples].sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)) {
+  for (const example of [...exampleLibrary.examples].sort((left, right) => left.id < right.id ? -1 : 1)) {
     if (selected.length >= maxExamples) break;
     if (example.task !== task) continue;
     const checked = validateView({ version: '1', catalog: { id: catalog.id, version: catalog.version },

@@ -513,7 +513,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   }
 
   private contentRoot(): Element | null {
-    return this.renderRoot.querySelector('[part="content"]');
+    return this.renderRoot?.querySelector('[part="content"]') ?? null;
   }
 
   private resetSearchForContentChange(): void {
@@ -634,10 +634,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     ) {
       inspected++;
       const heading = node as Element;
-      const tagName = heading.tagName;
-      if (tagName.length !== 2 || tagName.charCodeAt(0) !== 72) continue;
-      const level = tagName.charCodeAt(1) - 48;
-      if (level < 1 || level > 6) continue;
+      if (!/^H[1-6]$/.test(heading.tagName)) continue;
+      const level = Number(heading.tagName[1]);
       const label = heading.textContent.trim();
       const slug = slugger.slug(label);
       if (slug) heading.id = slug;
@@ -950,7 +948,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     }
     const count = Math.min(totalMatches, MAX_DOCX_PAINTED_SEARCH_MATCHES);
     const half = MAX_DOCX_PAINTED_SEARCH_MATCHES >> 1;
-    const centre = this.searchState.activeIndex < 0 ? 0 : this.searchState.activeIndex;
+    const centre = Math.max(0, this.searchState.activeIndex);
     const start = Math.max(0, Math.min(centre - half, totalMatches - count));
     const end = start + count;
     if (

@@ -1002,3 +1002,10 @@ describe('<lr-accordion>', () => {
     await expect(accordion).to.be.accessible();
   });
 });
+
+it('hands focus to the item before a removed last item', async () => {
+  const { items } = await renderAccordion();
+  items.at(-1)!.focus();
+  items.at(-1)!.remove();
+  await waitUntil(() => document.activeElement === items.at(-2));
+});

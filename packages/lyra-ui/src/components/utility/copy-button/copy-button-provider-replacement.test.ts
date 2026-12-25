@@ -44,3 +44,20 @@ it('reports an error when its provider returns no text', async () => {
     await copied;
   });
 });
+
+it('returns to rest without copying when the provider itself makes its request obsolete', async () => {
+  const written: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {
+    const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none"></lr-copy-button>`);
+    const reports: string[] = [];
+    for (const name of ['lr-copy', 'lr-error']) el.addEventListener(name, () => reports.push(name));
+    for (const change of [() => { el.disabled = true; }, () => { el.value = 'fixed'; }]) {
+      Object.assign(el, { disabled: false, value: '', valueProvider: () => { change(); return 'obsolete'; } });
+      await el.updateComplete;
+      el.click();
+      await waitUntil(() => !busy(el));
+      await el.updateComplete;
+      expect([busy(el), reports, written]).to.deep.equal([false, [], []]);
+    }
+  });
+});

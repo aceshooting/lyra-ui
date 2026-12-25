@@ -526,7 +526,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const width = Math.max(span.status === 'running' ? 1 : 0, Math.min(100 - start, ((end - span.startMs) / extent) * 100));
     return html`<span class="source-span" ?data-active=${this.activeSpanId === span.id}>
       <span part="icon">${KIND_ICON[span.kind]()}</span><span part="name">${span.name}</span>
-      <span part="detail">${span.detail ?? ''}</span>
+      <span part="detail">${span.detail}</span>
       <span part="status-text" data-status=${span.status}>${this.localize(STATUS_LABEL_KEY[span.status])}</span>
       ${!this.withoutBars ? html`<span part="bar-track"><span part="bar" data-status=${span.status}
         style=${styleMap({ '--_lr-trace-tree-bar-start': `${start}%`, 'inline-size': `${width}%` })}></span></span>` : nothing}

@@ -22,3 +22,10 @@ describe('<lr-agent-run> non-array metrics', () => {
     expect(metricLabels(el)).to.deep.equal(['Cost']);
   });
 });
+
+it('lists a step whose id and label are not text instead of failing', async () => {
+  const steps = [{ id: 7, label: null, status: { kind: 'running' } }, { id: 'b', label: 'Search', status: { kind: 'done' } }];
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run .run=${{ ...run, steps } as unknown as AgentRun}></lr-agent-run>`);
+  const list = el.shadowRoot!.querySelector<HTMLElement & { items: { label: string }[] }>('lr-task-list')!;
+  expect(list.items.map(item => item.label)).to.deep.equal(['', 'Search']);
+});

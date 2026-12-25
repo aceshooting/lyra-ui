@@ -47,14 +47,14 @@ jobs:
       && github.event.workflow_run.head_branch == 'main'
       && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
-    # About a minute, plus at most the 25-minute badge-totals step below.
+    # About a minute, plus at most the 27-minute badge-totals step below.
     timeout-minutes: 35
     permissions:
       actions: read
       contents: read
     env:
       # The flags declared in codecov.yml; scripts/ci-workflow-policy.test.mjs keeps the two lists equal.
-      BADGE_FLAGS: lyra-ui lyra-map lyra-3d lyra-docs lyra-flags lyra-ide lyra-translations lyra-cdn
+      BADGE_FLAGS: lyra-ui lyra-map lyra-3d lyra-docs lyra-gen lyra-live lyra-flags lyra-ide lyra-translations lyra-cdn
     outputs:
       current: ${{ steps.head.outputs.current }}
     steps:
@@ -82,7 +82,7 @@ jobs:
       - name: Wait for Codecov and read the coverage totals
         if: steps.head.outputs.current == 'true'
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 27
         env:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           WAIT_SECONDS: '900'

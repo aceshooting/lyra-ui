@@ -12,7 +12,7 @@ import { live } from 'lit/directives/live.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { property, query, state } from 'lit/decorators.js';
-import { nextId } from '../../../internal/a11y.js';
+import { } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -482,8 +482,8 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
 
-  private inputId = nextId('phone-input');
-  private readonly supportingId = nextId('phone');
+  private inputId = 'phone-input';
+  private readonly supportingId = 'phone';
   private explicitCountry = '';
   /** Composing `input` was relayed without parsing; `compositionend` still has to commit it. */
   private compositionPending = false;

@@ -896,7 +896,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (onMore && e.key === 'Delete') return;
     if (!hasMore && navigable.length === 0) return;
     const origin = this.keyboardOriginTab(e, navigable);
-    const currentIndex = origin ? navigable.indexOf(origin) : -1;
+    const currentIndex = navigable.indexOf(origin!);
 
     if (e.key === 'Delete') {
       if (!origin?.closable) return;
@@ -1051,26 +1051,25 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             @focusout=${menuMode ? this.overflowController.onMenuStripFocusOut : nothing}
             @keydown=${this.onTabListKeyDown}
             @scroll=${this.overflowController.onTabListScroll}
-          >
-            ${repeat(
+            >${repeat(
               stripTabs,
               (tab) => tab.slotName,
               (tab) => this.renderTab(tab, rovingTab),
-            )}
-            ${menuMode ? this.overflowController.renderMore(rovingTab) : nothing}
-          </div>`;
+            )
+            }${menuMode ? this.overflowController.renderMore(rovingTab) : nothing
+          }</div>`;
     return html`<slot ?hidden=${this.tabs.length > 0}></slot
-      ><div part="base tab-group">
-        <div part="nav">
-          <div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div>
-          <div part="nav-start"><slot name="nav-start"></slot></div>
-          ${this.overflowController.renderScrollControl('start')}
-          ${drawerMode ? this.overflowController.renderDrawer(strip) : strip}
-          ${this.overflowController.renderScrollControl('end')}
-          <div part="nav-end"><slot name="nav-end"></slot></div>
-          ${this.overflowController.menuOpen ? this.overflowController.renderOverflowMenu() : nothing}
-        </div>
-        ${repeat(
+      ><div part="base tab-group"
+        ><div part="nav"
+          ><div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div
+          ><div part="nav-start"><slot name="nav-start"></slot></div
+          >${this.overflowController.renderScrollControl('start')
+          }${drawerMode ? this.overflowController.renderDrawer(strip) : strip
+          }${this.overflowController.renderScrollControl('end')
+          }<div part="nav-end"><slot name="nav-end"></slot></div
+          >${this.overflowController.menuOpen ? this.overflowController.renderOverflowMenu() : nothing
+        }</div
+        >${repeat(
           // Keyed, so a focused close action is never reused for another tab's.
           this.tabs.filter((tab) => tab.closable && this.projection.isNavigable(tab)),
           (tab) => tab.slotName,
@@ -1078,8 +1077,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             aria-label=${this.localize('tabCloseAction', undefined, { label: tab.label })}
             @click=${() => tab.element.requestCloseFromOwner()}
           >${closeIcon()}</button>`,
-        )}
-        ${this.noPanels
+        )
+        }${this.noPanels
           ? nothing
           : html`<div part="body">${repeat(
               this.tabs,

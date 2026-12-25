@@ -130,3 +130,29 @@ test('multibyte UTF-8 unterminated and comment lines are measured in bytes, not 
   await assert.rejects(collect(parseSse(streamOf([euros]), { maxEventBytes: 64 })), SseLimitError);
   await assert.rejects(collect(parseSse(streamOf([`: ${euros}\n\n`]), { maxEventBytes: 64 })), SseLimitError);
 });
+
+test('a stop ends iteration at every point of the read, a broken stream rejects', async () => {
+  const stopped = new AbortController();
+  stopped.abort();
+  assert.deepEqual(await collect(parseSse(streamOf(['data: a\n\n']), { signal: stopped.signal })), []);
+
+  const between = new AbortController();
+  const seen: string[] = [];
+  for await (const event of parseSse(streamOf(['data: a\n\ndata: b\n\n']), { signal: between.signal })) { seen.push(event.data); between.abort(); }
+  assert.deepEqual(seen, ['a']);
+
+  for (const abort of [true, false]) {
+    const during = new AbortController();
+    const body = new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error('reset')); if (abort) during.abort(); } }, { highWaterMark: 0 });
+    const read = collect(parseSse(body, { signal: during.signal }));
+    if (abort) assert.deepEqual(await read, []);
+    else await assert.rejects(read, /reset/u);
+  }
+});
+
+test('an event that arrives a few bytes at a time is read in linear time', { timeout: 10_000 }, async () => {
+  const bytes = new TextEncoder().encode(`data: ${'x'.repeat(1_000_000)}\r\n\r\n`);
+  let at = 0;
+  const body = new ReadableStream<Uint8Array>({ pull(controller) { if (at < bytes.length) controller.enqueue(bytes.slice(at, at += 13)); else controller.close(); } });
+  assert.equal((await collect(parseSse(body)))[0]!.data.length, 1_000_000);
+});

@@ -121,3 +121,14 @@ describe('png-snapshot temporary canvas disposal', () => {
     }
   });
 });
+
+it('refuses a background when the browser gives no drawing context', () => {
+  const source = makeImageCanvas(8, 8);
+  const original = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;
+  try {
+    expect(() => encodeSnapshotPng(source, 'rgb(0, 0, 0)')).to.throw(DOMException, '2D context');
+  } finally {
+    HTMLCanvasElement.prototype.getContext = original;
+  }
+});

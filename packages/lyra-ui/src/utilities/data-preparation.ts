@@ -146,7 +146,9 @@ interface SchedulerLike {
   readonly yield?: () => Promise<void>;
 }
 
-interface UnrefablePort extends MessagePort {
+/** Node keeps the process alive for a referenced port; browsers have neither method. */
+interface NodePort extends MessagePort {
+  ref?: () => void;
   unref?: () => void;
 }
 
@@ -162,15 +164,15 @@ function getYieldChannel(): MessageChannel | undefined {
   if (typeof MessageChannel !== 'function') return undefined;
   if (sharedYieldChannel) return sharedYieldChannel;
   const channel = new MessageChannel();
-  (channel.port1 as UnrefablePort).unref?.();
-  (channel.port2 as UnrefablePort).unref?.();
-  channel.port1.onmessage = () => {
+  const receiver: NodePort = channel.port1;
+  receiver.onmessage = () => {
     const callback = yieldWaiters[yieldWaiterHead];
     yieldWaiters[yieldWaiterHead] = null;
     yieldWaiterHead += 1;
     if (yieldWaiterHead === yieldWaiters.length) {
       yieldWaiters.length = 0;
       yieldWaiterHead = 0;
+      receiver.unref?.();
     }
     callback?.();
   };
@@ -206,6 +208,7 @@ function yieldChunk(signal: AbortSignal): Promise<void> {
         resolve();
       });
       signal.addEventListener('abort', onAbort, { once: true });
+      (channel.port1 as NodePort).ref?.();
       channel.port2.postMessage(undefined);
     });
   }

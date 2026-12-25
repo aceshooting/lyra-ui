@@ -4,6 +4,7 @@ import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { assertAgenticSsrFixtures } from './ssr-agentic-fixtures.mjs';
+import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
 import {
@@ -83,6 +84,7 @@ assertIsolatedNodeImport(
     ${noBrowserGlobals}
   `
 );
+assertServerHelperFixtures(assertIsolatedNodeImport);
 assertIsolatedNodeImport(
   'shared public test setup stays inert in plain Node',
   `

@@ -66,3 +66,31 @@ test('converters refuse accessors without evaluating them', () => {
   assert.equal(tableToView(input).ok, false);
   assert.equal(calls, 0);
 });
+
+test('an artifact or view that is not what the converters wrote is refused by its code', () => {
+  const encoded = tableToView(table);
+  assert.ok(encoded.ok);
+  const { value: artifact } = encoded;
+  const withView = (change: object) => ({ ...artifact, view: { ...artifact.view, ...change } });
+  const withProps = (change: object) => withView({ root: { ...artifact.view.root, props: { ...artifact.view.root.props, ...change } } });
+  const codeOf = (result: { diagnostics: readonly { code: string }[] }) => result.diagnostics[0]?.code;
+  for (const input of [null, [], { kind: 'other', view: {} }, { kind: 'lyra-gen-table', view: 'x' }]) assert.equal(codeOf(viewToTable(input)), 'convert.artifact', JSON.stringify(input));
+  assert.equal(codeOf(viewToTable(withView({ root: { id: 'x', type: 'text', text: 'A' } }))), 'convert.view');
+  assert.equal(codeOf(viewToTable(withProps({ columns: [{ key: 'c0', label: 'Other' }] }))), 'convert.columns');
+  assert.equal(codeOf(viewToTable(withProps({ rows: [{ c0: 'A' }] }))), 'convert.rows');
+  for (const input of [() => 1, { ...artifact, columns: [] }, { ...artifact, view: { version: '9' } }, withProps({ rows: [{ c0: 1, c1: 2, c2: true }] })]) assert.equal(viewToTable(input).ok, false);
+  assert.equal(codeOf(tableToView('text')), 'convert.table');
+  for (const input of [() => 1, { ...table, columns: [{ key: 'constructor', label: 'C', type: 'string' }], rows: [] }]) assert.equal(tableToView(input).ok, false);
+  assert.equal(tableToView(table, { nodeId: '' }).ok, false);
+  assert.equal(tableToView(table, { revision: -1 }).ok, false);
+});
+
+test('a chart view without a type reads as a bar chart, and a foreign view is refused', () => {
+  const chart = { label: 'Sales', type: 'bar' as const, labels: ['a', 'b'], series: [{ label: 'x', values: [1, null] }] };
+  const encoded = chartToView(chart);
+  assert.ok(encoded.ok);
+  const { type: _, ...props } = encoded.value.root.props!;
+  assert.deepEqual(viewToChart({ ...encoded.value, root: { ...encoded.value.root, props } }), { ok: true, value: chart, diagnostics: [] });
+  for (const input of [() => 1, { version: '9' }, { ...encoded.value, root: { ...encoded.value.root, props: { ...encoded.value.root.props, datasets: [{ label: 'x', data: [1] }] } } }]) assert.equal(viewToChart(input).ok, false);
+  assert.equal(chartToView({ ...chart, labels: 'none' }).ok, false);
+});

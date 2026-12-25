@@ -239,3 +239,101 @@ test('open-data clamps early worldBank start_year, rejects rolled-over calendar 
   }))) as typeof fetch;
   await assert.rejects(safeJsonFetch('https://api.worldbank.org/x', fetchOptions(stallingCancel, { maxBytes: 1000 })), /too large/u);
 });
+
+/** Serve one JSON body per URL pattern, and a found place for every geocoding request. */
+function serve(routes: Record<string, unknown>): typeof fetch {
+  return (async (url: string | URL | Request) => {
+    const hit = Object.entries({ ...routes, 'geocoding-api': routes['geocoding-api'] ?? { results: [{ latitude: 1, longitude: 2 }] } }).find(([part]) => String(url).includes(part));
+    return typeof hit?.[1] === 'string' ? new Response(hit[1]) : json(JSON.stringify(hit?.[1] ?? null));
+  }) as typeof fetch;
+}
+
+test('arguments outside a tool\'s bounds are refused before any request', async () => {
+  const all = tools((async () => { throw new Error('unexpected request'); }) as typeof fetch);
+  const range = (start_date: string, end_date: string, resolution?: string) => ({ places: ['Paris'], start_date, end_date, ...(resolution ? { resolution } : {}) });
+  const cases: [string, unknown, RegExp][] = [
+    ['get_football', [], /must be an object/u],
+    ['get_football', { league: 'bl9' }, /league must be one of/u],
+    ['get_weather_forecast', { places: [] }, /must list 1 to 4/u],
+    ['get_weather_forecast', { places: ['Paris'], days: 17 }, /integer from 1 to 16/u],
+    ['get_weather_history', range('2025-1-1', '2025-02-01'), /YYYY-MM-DD/u],
+    ['get_weather_history', range('2025-02-01', '2025-01-01'), /ascending/u],
+    ['get_weather_history', range('2025-01-01', '2025-12-31', 'day'), /at most 92 days/u],
+    ['get_weather_history', range('2022-01-01', '2025-12-31', 'week'), /at most two years/u],
+  ];
+  for (const [name, input, message] of cases) await assert.rejects(run(all[name], input), message);
+});
+
+test('answers without the expected fields give nulls, empty series or a plain message', async () => {
+  const empty = tools(serve({ '/v1/forecast': { current: { weather_code: 1234 } }, '/v1/archive': {} }));
+  const forecast = await run(empty['get_weather_forecast'], { places: ['Nowhere, X'] }) as any;
+  assert.deepEqual(forecast.places[0], { place: 'Nowhere, X', current: { temperature: null, wind: null, condition: null }, daily: { date: [], tmax: [], tmin: [], precip: [], windMax: [] } });
+  const history = { places: [','.repeat(3)], start_date: '2026-01-01', end_date: '2026-06-30' };
+  assert.deepEqual((await run(empty['get_weather_history'], history) as any).places[0].monthly, { month: [], tmaxMean: [], tminMean: [], precipTotal: [], windMax: [], days: [] });
+  const holes = tools(serve({ '/v1/archive': { daily: { time: ['2026-01-01', 'soon', 7] } } }));
+  assert.deepEqual((await run(holes['get_weather_history'], history) as any).places[0].monthly, { month: ['2026-01'], tmaxMean: [null], tminMean: [null], precipTotal: [null], windMax: [null], days: [1] });
+  const daily = await run(holes['get_weather_history'], { ...history, end_date: '2026-01-03' }) as any;
+  assert.deepEqual(daily.places[0].daily.date, ['2026-01-01', 'soon', null]);
+
+  const refused: [string, unknown, unknown, RegExp][] = [
+    ['get_weather_forecast', { 'geocoding-api': {} }, { places: ['Atlantis'] }, /No place found/u],
+    ['get_crypto_prices', {}, { coins: ['bitcoin'] }, /No prices/u],
+    ['get_football', { getbltable: {} }, { include: 'table' }, /sent no table/u],
+    ['get_football', { getmatchdata: {} }, { include: 'matches', matchday: 3 }, /sent no matches/u],
+    ['get_world_bank_indicator', { worldbank: [0, [null]] }, { countries: ['LUX'], indicator: 'population' }, /The data source failed/u],
+  ];
+  for (const [name, routes, input, message] of refused) await assert.rejects(run(tools(serve(routes as Record<string, unknown>))[name], input), message);
+});
+
+test('prices, scores and statistics keep a readable precision and mark what is missing', async () => {
+  const day = 86_400_000;
+  const crypto = await run(tools(serve({ coingecko: { prices: [[0, 0], [day, 1234.56], [2 * day, 0.00012345], ['x', 1]] } }))['get_crypto_prices'], { coins: ['x-coin'] }) as any;
+  assert.deepEqual(crypto.series[0].price, [0, 1235, 0.000123]);
+  assert.equal(crypto.series[0].changePercent, null, 'no change can be given from zero');
+
+  const spring = openDataTools({ now: () => new Date('2026-03-01T00:00:00Z'), fetch: serve({
+    getbltable: [{}],
+    getmatchdata: [{ matchResults: [{ resultTypeID: 1, pointsTeam1: 2, pointsTeam2: 'x' }] }, {}],
+  }) }).find(tool => tool.name === 'get_football');
+  const football = await run(spring, { matchday: 3 }) as any;
+  assert.equal(football.season, '2025/26', 'the season starts in July');
+  assert.deepEqual([football.table[0].team, football.table[0].goals], [null, 'null:null']);
+  assert.deepEqual(football.matches.map((match: any) => match.score), ['2:null', null]);
+
+  const rows = [{ date: 'x', value: null }, { countryiso3code: 'LUX', date: '2024', value: 12.345 }];
+  const bank = await run(tools(serve({ worldbank: [0, rows] }))['get_world_bank_indicator'], { countries: ['LUX'], indicator: 'population' }) as any;
+  assert.deepEqual(bank.series, [{ country: 'LUX', years: [2024], values: [12.35] }, { country: '', years: [null], values: [null] }]);
+
+  const csv = 'Entity,Code,Year,Value\n"Korea, ""South""",KOR,2023,1.5\nshort\n';
+  const fao = await run(tools(serve({ ourworldindata: csv }))['get_fao_agriculture'], { series: 'eggs_thousand_tonnes', countries: ['KOR'] }) as any;
+  assert.equal(fao.unit, 'thousand tonnes');
+  assert.deepEqual(fao.data, [{ country: 'Korea, "South"', years: [2023], values: [1.5] }]);
+});
+
+test('a slow, silent or cancelled source is named without its answer; the page fetch is the default', async t => {
+  const own = globalThis.fetch;
+  t.after(() => { globalThis.fetch = own; });
+  const url = 'https://api.worldbank.org/x';
+  const slow = (async () => { throw new DOMException('slow', 'TimeoutError'); }) as typeof fetch;
+  await assert.rejects(safeJsonFetch(url, fetchOptions(slow)), /did not respond in time/u);
+  await assert.rejects(safeJsonFetch(url, fetchOptions((async () => new Response(null)) as typeof fetch)), /sent no body/u);
+  const cut = (async () => new Response(new ReadableStream({ start(controller) { controller.error(new Error(SECRET)); } }))) as typeof fetch;
+  await assert.rejects(safeJsonFetch(url, fetchOptions(cut)), /did not respond in time/u);
+  const controller = new AbortController();
+  const left = (async () => { controller.abort(); return new Response(SECRET, { status: 503 }); }) as typeof fetch;
+  await assert.rejects(safeJsonFetch(url, fetchOptions(left, { signal: controller.signal })), /was cancelled/u);
+
+  globalThis.fetch = serve({ worldbank: [] });
+  const { fetch: _, ...options } = fetchOptions(slow);
+  assert.deepEqual(await safeJsonFetch(url, options), []);
+  for (const timeoutMs of [Number.NaN, -1, 500]) {
+    const tool = openDataTools({ now: NOW, timeoutMs }).find(candidate => candidate.name === 'get_world_bank_indicator');
+    assert.deepEqual((await run(tool, { countries: ['LUX'], indicator: 'population' }) as any).series, []);
+  }
+});
+
+test('a country the csv leaves unnamed goes by its code', async () => {
+  const csvFetch = (async () => new Response('Entity,Code,Year,value\n,FRA,2023,42\n', { headers: { 'content-type': 'text/csv' } })) as typeof fetch;
+  const out = await run(tools(csvFetch)['get_fao_agriculture'], { series: 'wheat_tonnes', countries: ['FRA'] }) as { data: unknown[] };
+  assert.deepEqual(out.data, [{ country: 'FRA', years: [2023], values: [42] }]);
+});

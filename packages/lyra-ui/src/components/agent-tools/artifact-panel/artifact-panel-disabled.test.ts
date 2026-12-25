@@ -147,3 +147,15 @@ it('repairs focus at the version boundary and leaves later disablement under hos
   expect(panel.activeVersionId).to.equal('v2');
   expect(previous.disabled && next.disabled).to.equal(true);
 });
+
+it('keeps its view when a request listener disables or removes the panel', async () => {
+  for (const stop of [(el: LyraArtifactPanel) => { el.disabled = true; }, (el: LyraArtifactPanel) => el.remove()]) {
+    const panel = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel .versions=${versions}><pre slot="code">x</pre></lr-artifact-panel>`);
+    let committed = 0;
+    panel.addEventListener('lr-artifact-view-change', () => { committed += 1; });
+    panel.addEventListener('lr-artifact-view-change-request', () => stop(panel));
+    action(panel, '[data-view="code"]').click();
+    expect(panel.view).to.equal('preview');
+    expect(committed).to.equal(0);
+  }
+});

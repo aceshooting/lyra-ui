@@ -137,12 +137,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     super.willUpdate(changed);
     this.setAttribute('role', 'menuitem');
     this.setAttribute('aria-disabled', String(this.disabled));
-    if (this.hasMenu) {
-      this.setAttribute('aria-haspopup', 'menu');
-      this.setAttribute('aria-expanded', String(this.expanded));
-    } else {
-      this.removeAttribute('aria-haspopup'); this.removeAttribute('aria-expanded');
-    }
+    // Before the expanded state is written: disabling an open title closes its menu.
     if (changed.has('disabled')) {
       if (this.disabled) void this.closeMenu();
       this.owner?.itemStateChanged(this);
@@ -152,6 +147,12 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
         this.tabIndex = -1;
         if (activeFocusFromHost(this) === this) this.blur();
       }
+    }
+    if (this.hasMenu) {
+      this.setAttribute('aria-haspopup', 'menu');
+      this.setAttribute('aria-expanded', String(this.expanded));
+    } else {
+      this.removeAttribute('aria-haspopup'); this.removeAttribute('aria-expanded');
     }
   }
 
@@ -188,10 +189,10 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   }
 
   /** @internal Closes the panel while preserving native Tab order during its exit transition. */
-  async closeMenu(options?: { focusItem?: boolean }): Promise<void> {
+  async closeMenu(): Promise<void> {
     const panel = this.panel; const generation = this.generation;
     if (!panel || !this.attached) return;
-    const hidden = panel[submenuPanelController].hide({ focusTrigger: options?.focusItem });
+    const hidden = panel[submenuPanelController].hide();
     this.deferInert();
     await hidden;
     if (!this.isConnected || this.panel !== panel || generation !== this.generation) return;

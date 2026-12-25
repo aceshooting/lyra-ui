@@ -5,6 +5,8 @@
  * each chunk synchronously so backing-buffer reuse cannot corrupt buffered bytes.
  */
 
+import type { LiveErrorCode } from './types.js';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const fatalDecoder = new TextDecoder('utf-8', { fatal: true });
@@ -32,7 +34,7 @@ export type BoundedBytesResult =
 /** Outcome of {@link readBoundedResponseText}. */
 export type BoundedTextResult =
   | { ok: true; text: string }
-  | { ok: false; reason: 'no-body' | 'too-large' | 'read-error' | 'decode-error' };
+  | { ok: false; reason: 'no-body' | 'too-large' | 'read-error' };
 
 /**
  * Read at most `maxBytes` bytes and `maxChunks` chunks from `body`. Copies every chunk into a
@@ -79,13 +81,12 @@ export async function readBoundedBytes(
 }
 
 /**
- * Read a `Response` body as UTF-8 text under `maxBytes` and `maxChunks`. Checks `content-length`
+ * Read a `Response` body as UTF-8 text under `maxBytes`. Checks `content-length`
  * up front and cancels the body without awaiting on overflow.
  */
 export async function readBoundedResponseText(
   response: Response,
   maxBytes: number,
-  opts: { fatal?: boolean; maxChunks?: number } = {},
 ): Promise<BoundedTextResult> {
   const declared = Number(response.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
@@ -93,11 +94,16 @@ export async function readBoundedResponseText(
     return { ok: false, reason: 'too-large' };
   }
   if (!response.body) return { ok: false, reason: 'no-body' };
-  const read = await readBoundedBytes(response.body, maxBytes, opts.maxChunks);
-  if (!read.ok) return read;
-  try {
-    return { ok: true, text: opts.fatal ? decodeUtf8Fatal(read.bytes) : decodeUtf8(read.bytes) };
-  } catch {
-    return { ok: false, reason: 'decode-error' };
-  }
+  const read = await readBoundedBytes(response.body, maxBytes);
+  return read.ok ? { ok: true, text: decodeUtf8(read.bytes) } : read;
 }
+
+const STATUS_CODES: Readonly<Record<number, LiveErrorCode>> = {
+  400: 'request', 404: 'request', 405: 'request', 415: 'request',
+  401: 'unauthorized', 403: 'unauthorized',
+  408: 'timeout', 504: 'timeout',
+  413: 'too-large', 429: 'rate-limited',
+};
+
+/** What the HTTP status of a `lyra-live/1` answer means when its body carries no usable error code. */
+export const statusErrorCode = (status: number): LiveErrorCode => STATUS_CODES[status] ?? 'failed';

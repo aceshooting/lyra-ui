@@ -95,3 +95,17 @@ it('settles animation cancellation and explicit teardown', async () => {
     surface.remove();
   }
 });
+
+it('ends a surface wait once when it is cancelled more than once', async () => {
+  const surface = document.body.appendChild(document.createElement('div'));
+  surface.style.transition = 'opacity 20s';
+  try {
+    const wait = waitForTransitionSettle(surface, surface);
+    expect(wait.pending).to.equal(true);
+    wait.cancel();
+    wait.cancel();
+    await wait.finished;
+  } finally {
+    surface.remove();
+  }
+});

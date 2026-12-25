@@ -206,3 +206,16 @@ test('validateDashboardInput and lookupCatalogDocs fail closed on cyclic objects
   assert.equal(validateDashboardInput(catalog, { title: 'Revoked', board: revoked.proxy }, { surfaceId: 's', revision: 0 }).ok, false);
   assert.equal(lookupCatalogDocs(catalog, revoked.proxy).ok, false);
 });
+
+test('a board that answers differently on every read is judged by the copy that is kept', () => {
+  const shifting = (board: object, key: string, accessorAt = 0): object => {
+    let reads = 0;
+    return new Proxy(board, { getOwnPropertyDescriptor: (target, name) => name === key && reads++ === accessorAt
+      ? { get: () => 'board', configurable: true, enumerable: true } : Reflect.getOwnPropertyDescriptor(target, name) });
+  };
+  const judged = (input: unknown) => { const result = validateDashboardInput(catalog, input, envelope); return result.ok ? [] : codes(result); };
+  assert.deepEqual(judged({ title: 'T', board: shifting({ id: 'board', type: 'stack', children: [text('a')] }, 'type') }), ['dashboard-input.board-type']);
+  assert.deepEqual(judged({ title: 'T', board: shifting({ id: 'board', type: 'board', children: [] }, 'children') }), ['dashboard-input.children']);
+  assert.deepEqual(judged(shifting({ title: 'T', board: board(panel('a')) }, 'board', 1)), ['dashboard-input.board']);
+  assert.deepEqual(judged(Object.defineProperty({ title: 'T' }, 'board', { enumerable: true, get: () => board(panel('a')) })), ['tool-input.invalid']);
+});

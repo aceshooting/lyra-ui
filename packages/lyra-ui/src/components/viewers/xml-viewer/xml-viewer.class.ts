@@ -431,6 +431,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: (error) => {
+      // A load whose src was replaced before its successor started reports nothing.
+      if (this.src !== this.loadingSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.xmlState = {
         kind: 'error',
@@ -441,6 +443,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       this.emit('lr-render-error', { error: failure });
     },
   });
+  private loadingSrc = '';
   private explicitRefresh = 0;
   private highlightDeps?: unknown[];
   private treeMemo?: { deps: unknown[]; template: TemplateResult; virtualized: boolean };
@@ -636,6 +639,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.treeSource !== undefined || this._xml !== undefined) return;
     this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
     this.xmlState = this.src ? { kind: 'loading' } : { kind: 'idle' };
+    this.loadingSrc = this.src;
     await this.transport.begin(this.src);
   }
 

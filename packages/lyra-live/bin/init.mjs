@@ -36,7 +36,7 @@ function packageNameFor(directory) {
  * The Lyra UI or Lyra Gen range a starter pins: a published manifest's concrete peer range, else the
  * version installed next to this package (a workspace link), else `latest`.
  */
-async function peerPin(metadata, name) {
+export async function peerPin(metadata, name) {
   const range = String(metadata.peerDependencies?.[name] ?? '');
   if (/^[\^~]\d+\.\d+\.\d+$/u.test(range)) return range;
   if (SEMVER.test(range)) return `^${range}`;
@@ -49,7 +49,8 @@ async function peerPin(metadata, name) {
   return 'latest';
 }
 
-const versionOf = file => file.match(/(\d+)\.(\d+)\.(\d+)/u)?.slice(1).map(Number) ?? [0, 0, 0];
+/** The version in a tarball name that `tarballPins` matched. */
+const versionOf = file => file.match(/(\d+)\.(\d+)\.(\d+)/u).slice(1).map(Number);
 const byVersion = (a, b) => versionOf(a).reduce((diff, part, i) => diff || part - versionOf(b)[i], 0);
 
 /** `file:` pins from the `aceshooting-lyra-<ui|gen|live>-<version>.tgz` files in `directory` (newest wins). */

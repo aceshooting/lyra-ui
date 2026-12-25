@@ -4,6 +4,7 @@ import {
   hasExternalHostBlockSize,
   revealInKnownScrollers,
   revealInOwnScroller,
+  revealRow,
 } from './reveal-row.js';
 
 async function nested(style = '') {
@@ -306,4 +307,13 @@ it('treats a collapsed or zero-scaled scrollport as unscaled', async () => {
   revealInKnownScrollers(hidden.target, hidden.box);
   revealInOwnScroller(hidden.target, 'nearest', 'auto', hidden.box);
   expect(hidden.box.scrollTop).to.equal(0);
+});
+
+it('leaves a collapsed or non-overflowing container where it is', async () => {
+  const hidden = await fixture<HTMLElement>(html`<div style="display: none"><div>Row</div></div>`);
+  revealRow(hidden, hidden.firstElementChild as HTMLElement);
+  expect(hidden.scrollTop).to.equal(0);
+  const roomy = await fixture<HTMLElement>(html`<div style="block-size: 100px; overflow: auto"><div style="block-size: 20px">Row</div></div>`);
+  revealInKnownScrollers(roomy.firstElementChild!, roomy);
+  expect([roomy.scrollTop, roomy.scrollLeft]).to.deep.equal([0, 0]);
 });

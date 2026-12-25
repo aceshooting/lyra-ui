@@ -1079,21 +1079,21 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     for (const item of pending) item.resolve(false);
   }
 
-  private resolveApproval(approved: boolean): void {
-    const [current, ...rest] = this.approvalQueue;
-    if (!current) return;
-    this.approvalQueue = rest;
-    current.resolve(approved);
+  /** Answer the request on screen. The second click of a double click would hit a request the reader has not read. */
+  private answerApproval(shown: { resolve(approved: boolean): void }, approved: boolean) {
+    return (event: MouseEvent): void => {
+      if (event.detail < 2) {
+        this.approvalQueue = this.approvalQueue.filter(item => item !== shown);
+        shown.resolve(approved);
+      }
+    };
   }
 
   private readonly handleApproval: LiveToolApprovalHandler = async (request, signal) => {
     if (this.approveTool) return await this.approveTool(request, signal);
     if (signal.aborted || !this.isConnected) return false;
     return await new Promise<boolean>(resolve => {
-      let settled = false;
       const done = (approved: boolean): void => {
-        if (settled) return;
-        settled = true;
         signal.removeEventListener('abort', onAbort);
         resolve(approved);
       };
@@ -1126,8 +1126,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         ${preview ? html`<p class="approval-args">${preview}</p>` : nothing}
       </div>
       <div class="approval-actions">
-        <lr-button size="s" variant="brand" appearance="accent" data-action="approve-tool" .strings=${this.strings} @click=${() => this.resolveApproval(true)}>${this.t('liveApprove')}</lr-button>
-        <lr-button size="s" appearance="outlined" data-action="deny-tool" .strings=${this.strings} @click=${() => this.resolveApproval(false)}>${this.t('liveDeny')}</lr-button>
+        <lr-button size="s" variant="brand" appearance="accent" data-action="approve-tool" .strings=${this.strings} @click=${this.answerApproval(active, true)}>${this.t('liveApprove')}</lr-button>
+        <lr-button size="s" appearance="outlined" data-action="deny-tool" .strings=${this.strings} @click=${this.answerApproval(active, false)}>${this.t('liveDeny')}</lr-button>
       </div>
     </div>`;
   }

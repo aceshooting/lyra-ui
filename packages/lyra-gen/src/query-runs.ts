@@ -1,4 +1,5 @@
 import { validateAdmittedValue } from './json-admission.js';
+import { own } from './json-bytes.js';
 import { readPointer } from './references.js';
 import { snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDataQuery, LyraGenLimits, LyraGenNode, LyraGenQueryDefinition, LyraGenView } from './types.js';
@@ -143,6 +144,3 @@ export class QueryRuns {
     return request;
   }
 }
-
-const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
-  record && Object.hasOwn(record, key) ? record[key] : undefined;

@@ -124,9 +124,7 @@ export class DashboardApplication {
     const next = ++this.#ticket;
     const restore = (): void => { if (!this.#superseded(next) && !this.#route) this.#route = route; };
     try {
-      const result = await this.#navigate(route, next, true);
-      if (result === 'cancelled') restore();
-      return result;
+      return await this.#navigate(route, next, true);
     } catch (error) {
       restore();
       throw error;

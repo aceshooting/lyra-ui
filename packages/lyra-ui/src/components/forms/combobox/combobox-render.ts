@@ -92,40 +92,37 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
     statusText,
   } = p;
 
-  return html`
-    <div part="form-control">
-      <label
+  return html`<div part="form-control"
+      ><label
         part="form-control-label"
         for=${inputId}
         ?hidden=${!p.hasLabel}
-      >
-        <span part="label">${p.label}<slot name="label"></slot></span>
-      </label>
-      <div
+        ><span part="label">${p.label}<slot name="label"></slot></span
+      ></label
+      ><div
         part="combobox"
         @mousedown=${listbox.onComboMouseDown}
         @focusout=${listbox.onComboFocusOut}
-      >
-        <span part="form-control-input" class="control-contents">
-          <span part="start" ?hidden=${!slotPresence.has('start')}>
-            <slot name="start"></slot>
-          </span>
-          <div part="tags">
-            ${p.shownTags.map((value, index) => renderComboboxTag(catalog, value, index, p.onRemoveValueAt, listbox.focusInputSilently))}
-            ${p.extraTagCount > 0
+        ><span part="form-control-input" class="control-contents"
+          ><span part="start" ?hidden=${!slotPresence.has('start')}
+            ><slot name="start"></slot
+          ></span
+          ><div part="tags"
+            >${p.shownTags.map((value, index) => renderComboboxTag(catalog, value, index, p.onRemoveValueAt, listbox.focusInputSilently))
+            }${p.extraTagCount > 0
               ? html`<span part="tag tag-overflow" aria-hidden="true"
                   >${localize('comboboxSelectedOverflow', undefined, {
                     n: getNumberFormat(p.effectiveLocale).format(p.extraTagCount),
                   })}</span
                 >`
-              : ''}
-          </div>
-          ${p.multiple && p.hasValue
+              : ''
+          }</div
+          >${p.multiple && p.hasValue
             ? html`<span id="combobox-value" class="sr-only"
                 >${catalog.selectedLabels}</span
               >`
-            : ''}
-          <input
+            : ''
+          }<input
             id=${inputId}
             part="combobox-input"
             dir=${p.displayValue ? 'auto' : nothing}
@@ -157,11 +154,10 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
             @keydown=${p.onKeyDown}
             @focus=${listbox.onInputFocus}
             @blur=${p.onInputBlur}
-          />
-          ${p.singleValueUnknown
+          >${p.singleValueUnknown
             ? html`<span part="unknown-value">${localize('notInCatalog')}</span>`
-            : ''}
-          ${(p.clearable || p.withClear) &&
+            : ''
+          }${(p.clearable || p.withClear) &&
           (p.hasValue || p.hasVisibleQuery)
             ? html`<span class="clear-action"><button
                 part="clear-button"
@@ -175,26 +171,24 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
                   if (!p.onClear() && !retainsFocus()) return;
                   listbox.focusInputSilently();
                 }}
-              >
-                <span aria-hidden="true" inert
+                ><span aria-hidden="true" inert
                   ><slot name="clear-icon">${closeIcon()}</slot></span
-                >
-              </button></span>`
-            : ''}
-          ${p.pending && !p.loadingRowShown
+              ></button></span>`
+            : ''
+          }${p.pending && !p.loadingRowShown
             ? html`<span part="spinner" aria-hidden="true" inert>${spinnerIcon()}</span>`
-            : ''}
-          <span part="end" ?hidden=${!slotPresence.has('end')}>
-            <slot name="end"></slot>
-          </span>
-          ${p.withoutExpandIcon
+            : ''
+          }<span part="end" ?hidden=${!slotPresence.has('end')}
+            ><slot name="end"></slot
+          ></span
+          >${p.withoutExpandIcon
             ? nothing
             : html`<span part="expand-icon" aria-hidden="true" inert
                 ><slot name="expand-icon">${chevronIcon()}</slot></span
-              >`}
-        </span>
-      </div>
-      <div
+              >`
+        }</span
+      ></div
+      ><div
         part="listbox"
         ?hidden=${p.listboxHidden}
         ?data-positioned=${live(p.listboxPositioned)}
@@ -210,17 +204,16 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
         @mousedown=${listbox.onListboxMouseDown}
         @focusout=${listbox.onListboxFocusOut}
         @click=${p.onListboxClick}
-      >
-        <span class="glass-scroll-layer" aria-hidden="true"></span>
-        ${!p.listboxRendered
+        ><span class="glass-scroll-layer" aria-hidden="true"></span
+        >${!p.listboxRendered
           ? nothing
           : p.showLoadingRow
           ? html`<div class="loading" part="status loading" role="option" aria-selected="false" aria-disabled="true"
               ><slot name="loading">${statusText('loading', p.loadingText)}</slot></div
             >`
           : p.sourceErrorShown
-          ? html`<div class="source-error" part="source-error-row" role="presentation">
-              ${renderDataState(
+          ? html`<div class="source-error" part="source-error-row" role="presentation"
+              >${renderDataState(
                 host,
                 {
                   loading: false,
@@ -235,8 +228,8 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
                 },
                 { error: 'source-error' },
                 'lr-retry-request',
-              )}
-            </div>`
+              )
+            }</div>`
           : p.rows.length === 0
           ? p.query === ''
             ? html`<div class="empty" part="status empty" role="option" aria-selected="false" aria-disabled="true"
@@ -245,8 +238,8 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
             : html`<div class="empty" part="status no-results" role="option" aria-selected="false" aria-disabled="true"
                 ><slot name="no-results">${statusText('noMatches', p.emptyText)}</slot></div
               >`
-          : html`${renderComboboxRows(catalog, listId, p.rowHtml, p.rows, p.activeId)}
-            ${p.overflow > 0
+          : html`${renderComboboxRows(catalog, listId, p.rowHtml, p.rows, p.activeId)
+            }${p.overflow > 0
               ? html`<div part="option-overflow">${statusText(
                     'comboboxOverflow',
                     p.overflowText,
@@ -254,23 +247,22 @@ export function renderComboboxTemplate(p: ComboboxRenderParams): TemplateResult 
                       n: getNumberFormat(p.effectiveLocale).format(p.overflow),
                     },
                   )}</div>`
-              : ''}
-            ${p.rowHtmlUnavailable && p.rows.some((row) => row.html !== undefined)
+              : ''
+            }${p.rowHtmlUnavailable && p.rows.some((row) => row.html !== undefined)
               ? html`<div part="option-html-fallback">${localize('comboboxRichContentUnavailable')}</div>`
-              : ''}`}
-      </div>
-      ${renderFormControlHintError({
+              : ''}`
+      }</div
+      >${renderFormControlHintError({
         ...supporting,
         idPrefix: 'combobox',
         hint: p.hint || p.helpText,
         errorText: slotPresence.has('error') ? '' : p.errorText,
         helpTextSlot: true,
-      })}
-    </div>
-    <slot
+      })
+    }</div
+    ><slot
       @slotchange=${catalog.collectOptions}
       @lr-option-change=${catalog.onOptionChange}
       hidden
-    ></slot>
-  `;
+    ></slot>`;
 }

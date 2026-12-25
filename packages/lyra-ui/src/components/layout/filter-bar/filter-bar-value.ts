@@ -265,7 +265,7 @@ export function formatFilterDisplayValue(
     return value;
   }
   const [startText, endText] = segments;
-  const start = parseIso(startText ?? '');
+  const start = parseIso(startText!);
   const end = endText === undefined ? undefined : parseIso(endText);
   if (!start || (endText !== undefined && (!end || end.getTime() < start.getTime()))) return value;
   return end ? formatter.formatRange(start, end) : formatter.format(start);

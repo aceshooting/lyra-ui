@@ -12,6 +12,12 @@ const result = await runNodeCoverage({
     'scripts/lib/coverage/staged-script.mjs',
     'scripts/lib/coverage/libraries.mjs',
     'scripts/lib/coverage/v8-report.mjs',
+    'scripts/lib/coverage/companion-coverage.mjs',
+    'scripts/lib/coverage/instrumented-build.mjs',
+    'scripts/lib/coverage/merged-v8.mjs',
+    'scripts/lib/coverage/redirect.mjs',
+    'scripts/lib/coverage/redirect-hooks.mjs',
+    'scripts/lib/coverage/wtr-native.mjs',
   ],
   exclude: [{ pattern: /^scripts\/lib\/coverage\/.*\.test\.mjs$/u, reason: 'test' }],
 });

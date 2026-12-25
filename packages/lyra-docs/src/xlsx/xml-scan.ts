@@ -36,7 +36,9 @@ export function decodeXml(bytes: Uint8Array): XmlSource {
   return { text: mark ? text.slice(1) : text, mark };
 }
 export function encodeXml(text: string, mark: boolean): Uint8Array {
-  return encoder.encode(mark ? `\ufeff${text}` : text);
+  // A part declared as ASCII gets character references, which only new cell texts can need.
+  const own = /^<\?xml[^>]*\sencoding\s*=\s*["']us-ascii["']/i.test(text) ? text.replace(/[^\0-\x7f]/gu, character => `&#${character.codePointAt(0)!};`) : text;
+  return encoder.encode(mark ? `\ufeff${own}` : own);
 }
 
 /** Offsets are positions in the scanned text: `start` is the tag's `<`, `end` is just after its `>`. */

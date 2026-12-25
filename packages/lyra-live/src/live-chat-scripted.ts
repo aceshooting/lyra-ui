@@ -59,12 +59,10 @@ export interface ChipsOptions {
 export function renderChips(o: ChipsOptions): TemplateResult | typeof nothing {
   const transport = o.transport;
   const scripted = isScripted(transport);
-  const examples = Array.isArray(o.examples) ? o.examples : [];
-  const quickTools = Array.isArray(o.quickTools) ? o.quickTools : [];
   const suggestions = o.keep('chips', scripted
     ? transport.choices().map(choice => ({ suggestionId: choice.id, label: choice.label }))
-    : examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label })));
-  const quick = quickTools.filter(tool => typeof tool?.name === 'string');
+    : o.examples.filter(e => typeof e === 'string' && e.trim()).map((label, i) => ({ suggestionId: `example-${i}`, label })));
+  const quick = o.quickTools.filter(tool => typeof tool?.name === 'string');
   if (!suggestions.length && !quick.length) return nothing;
   return html`<div class="transcript-chips">${suggestions.length
     ? html`<lr-suggestion-chips class="chips" wrap label=${o.t(scripted ? 'liveChooseFollowUp' : 'liveExamples')} .suggestions=${suggestions} .strings=${o.strings} ?disabled=${o.disabled}

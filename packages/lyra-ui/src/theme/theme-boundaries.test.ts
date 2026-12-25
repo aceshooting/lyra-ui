@@ -560,6 +560,39 @@ describe('theme validation, canvas fallback, legacy ownership, and preset bounda
     }
   });
 
+  it('adopts a legacy ownership list it cannot delete, at runtime and before paint', () => {
+    const root = document.documentElement;
+    const legacyKey = Symbol.for('@aceshooting/lyra-ui.theme-tokens.v1');
+    const storageKey = 'lyra-theme-legacy-sealed';
+    const token = '--lr-theme-color-text-normal';
+    Object.defineProperty(root, legacyKey, { configurable: false, writable: true, value: [token] });
+    try {
+      for (const start of [() => startLyraStyle({ storageKey }), () => applyLyraThemeBootstrapForTesting({ storageKey })]) {
+        root.style.setProperty(token, '#222222');
+        start();
+        expect(root.style.getPropertyValue(token)).to.equal('');
+      }
+    } finally {
+      (root as unknown as Record<symbol, unknown>)[legacyKey] = undefined;
+      root.style.removeProperty(token);
+      localStorage.removeItem(storageKey);
+      resetLyraStyle();
+    }
+  });
+
+  it('replaces an ownership record with malformed entries instead of trusting any of it', () => {
+    const key = Symbol.for('@aceshooting/lyra-ui.style-ownership.v1');
+    for (const entry of [null, 'light', { before: 1, written: null, priority: '' }]) {
+      const scope = document.createElement('section');
+      Reflect.set(scope, key, { attributes: new Map([['data-theme', entry]]), properties: new Map() });
+      scope.setAttribute('data-theme', 'application');
+      applyLyraStyleScope(scope, { mode: 'dark' });
+      expect(scope.getAttribute('data-lr-theme')).to.equal('dark');
+      applyLyraStyleScope(scope, null);
+      expect(scope.getAttribute('data-theme')).to.equal('application');
+    }
+  });
+
   it('falls back to legacy MediaQueryList addListener/removeListener when addEventListener is absent', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Legacy media query"></iframe>`);
     const frameDoc = frame.contentDocument!;

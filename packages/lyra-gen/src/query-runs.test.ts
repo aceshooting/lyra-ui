@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createCatalog } from './catalog.js';
+import { changedQueries, QueryRuns, type QueryCall } from './query-runs.js';
+import { resolveLimits } from './schema.js';
+import type { JsonValue, LyraGenDataQuery, LyraGenNode, LyraGenView } from './types.js';
+
+const catalog = createCatalog({ id: 'q', version: '1', components: { stack: { tag: 'div', properties: {}, children: true } },
+  queries: { sales: { params: { type: 'object', properties: { region: { type: 'string' } }, additionalProperties: false } } } });
+const limits = resolveLimits();
+const view = (queries: Record<string, LyraGenDataQuery>, surfaceId = 's'): LyraGenView => ({ version: '1', surfaceId, revision: 0, catalog: { id: 'q', version: '1' },
+  root: { id: 'root', type: 'stack', children: Object.entries(queries).map(([id, dataQuery]): LyraGenNode => ({ id, type: 'stack', dataQuery })) } });
+
+test('queries run once per parameters, are asked again after a failure and end with their surface', async () => {
+  const asked: { readonly params: JsonValue; readonly signal: AbortSignal }[] = [], settled: QueryCall[] = [];
+  let failing = true;
+  const provider = async (request: { readonly params: JsonValue; readonly signal: AbortSignal }): Promise<JsonValue> => { asked.push(request); if (failing) throw new Error('offline'); return { total: 1 }; };
+  const runs = new QueryRuns(() => limits, call => settled.push(call));
+  const sync = (shown: LyraGenView | undefined, values: JsonValue = {}): void => runs.sync(shown, values, catalog, limits, provider as never);
+  const until = async (count: number): Promise<void> => { while (settled.length < count) await new Promise(resolve => { setImmediate(resolve); }); };
+  // An undeclared query and parameters outside the schema are never asked; a filter without a value is left out.
+  sync(view({ a: { name: 'sales', paramReads: { region: '/region' } }, b: { name: 'sales' }, gone: { name: 'unknown' }, bad: { name: 'sales', params: { region: 5 } } }));
+  await until(1);
+  assert.deepEqual(asked.map(request => request.params), [{}]);
+  assert.deepEqual([runs.get('a')?.status, runs.get('gone'), runs.get('bad')], ['error', undefined, undefined]);
+  failing = false;
+  runs.retryFailed();
+  const before = runs.read();
+  sync(view({ a: { name: 'sales' } }));
+  await until(2);
+  assert.deepEqual(runs.get('a')?.value, { total: 1 });
+  assert.deepEqual([...changedQueries(before, runs.read())].sort(), ['a', 'b']);
+  runs.keepSurface('s');
+  assert.equal(runs.get('a')?.status, 'ready');
+  runs.keepSurface('other');
+  assert.equal(runs.get('a'), undefined);
+  sync(view({ a: { name: 'sales' } }, 'other'));
+  sync(undefined);
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.equal(asked.at(-1)?.signal.aborted, true);
+  assert.equal(settled.length, 2, 'an ended call is not reported');
+});

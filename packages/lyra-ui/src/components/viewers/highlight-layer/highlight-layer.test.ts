@@ -890,6 +890,22 @@ describe('lr-highlight-layer', () => {
     expect(itemActions(el).map((target) => target.getAttribute('part'))).to.deep.equal(['rect-target', 'rect-target']);
   });
 
+  it('keeps in-place targets for near highlights when the theme sets no usable minimum hit size', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="position:relative; width:200px; height:200px; --lr-icon-button-size: none">
+        <lr-highlight-layer style="--lr-icon-button-size: none"
+          .items=${[
+            { id: 'a', rects: [{ x: 10, y: 10, width: 5, height: 5 }] },
+            { id: 'b', rects: [{ x: 20, y: 10, width: 5, height: 5 }] },
+          ]}
+        ></lr-highlight-layer>
+      </div>
+    `);
+    const el = wrapper.querySelector('lr-highlight-layer') as LyraHighlightLayer;
+    await el.updateComplete;
+    expect(itemActions(el).map((target) => target.getAttribute('part'))).to.deep.equal(['rect-target', 'rect-target']);
+  });
+
   it('keeps keyboard focus on the same highlight when the host prepends one', async () => {
     const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
     await focusByKeyboard(itemActions(el)[1]!);
@@ -1041,4 +1057,12 @@ describe('highlight-layer animation timing', () => {
     expect(maxPairedAnimationEndMs('flash', 'not-a-time', '10px')).to.equal(0);
     expect(maxPairedAnimationEndMs('flash', 'NaNms', 'Infinitys')).to.equal(0);
   });
+});
+
+it('keeps its targets when an application asks for an update without replacing the items', async () => {
+  const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+  expect(el.shadowRoot!.querySelectorAll('[part="rect"]').length).to.equal(2);
+  el.requestUpdate('items');
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="rect"]').length).to.equal(2);
 });

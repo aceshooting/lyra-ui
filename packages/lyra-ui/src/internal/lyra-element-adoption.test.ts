@@ -227,3 +227,35 @@ it('clones foreign-realm retained sheets across adoption, shares them per docume
     first.remove(); second.remove(); third.remove(); iframe.remove();
   }
 });
+
+class NativeSheetStyled extends LyraElement {
+  static override styles = [LyraElement.styles, nativeSheet()];
+  override render() { return html`<span>text</span>`; }
+}
+defineElement('adoption-native-sheet-test', NativeSheetStyled);
+function nativeSheet(): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(':host { display: block; padding-top: 9px; }');
+  return sheet;
+}
+
+it('keeps a component styled by a native sheet styled in another document and in one without a window', async () => {
+  const iframe = await frame();
+  const inert = document.implementation.createHTMLDocument('inert');
+  const moved = document.createElement(tag('adoption-native-sheet-test')) as NativeSheetStyled;
+  const inline = document.createElement(tag('adoption-native-sheet-test')) as NativeSheetStyled;
+  document.body.append(moved);
+  await moved.updateComplete;
+  try {
+    const destination = iframe.contentDocument!;
+    destination.body.append(destination.adoptNode(moved));
+    await moved.updateComplete;
+    expect(destination.defaultView!.getComputedStyle(moved).paddingTop).to.equal('9px');
+    inert.body.append(inert.adoptNode(inline));
+    await inline.updateComplete;
+    const styles = [...inline.shadowRoot!.querySelectorAll('style')].map((style) => style.textContent);
+    expect(styles.some((text) => text.includes('padding-top: 9px'))).to.equal(true);
+  } finally {
+    moved.remove(); inline.remove(); iframe.remove();
+  }
+});

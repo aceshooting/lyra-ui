@@ -119,3 +119,5 @@ Not supported yet:
 - Merged areas are not drawn as one cell, and frozen rows scroll. Frozen columns stay in place while they take at
   most half of the width.
 - Hidden rows, columns and sheets are kept and not shown.
+- A picture or linked data type inside a cell shows its stored text, often `#VALUE!`, and stays in the file until
+  that cell is changed.

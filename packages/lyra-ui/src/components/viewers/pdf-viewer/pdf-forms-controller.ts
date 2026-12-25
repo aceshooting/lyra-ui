@@ -4,8 +4,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
-import type { LyraViewerLinks } from '../../../internal/viewer-links.js';
+import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 import {
   PDF_ANNOTATION_LIMITS,
   pdfRectToViewportBox,
@@ -39,22 +38,6 @@ const LINK_ANNOTATION_TYPE = 2;
 const MAX_PDF_LINKS = 500;
 const MAX_LINK_LABEL_LENGTH = 1024;
 
-function resolveExternalPdfHref(raw: string): string | undefined {
-  const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
-  if (!trimmed || trimmed.startsWith('//')) return undefined;
-  const safe = safeDocumentNavigationUrl(trimmed);
-  if (!safe) return undefined;
-  try {
-    const url = new URL(safe);
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
-      return url.href;
-    }
-  } catch {
-    // Non-absolute or malformed PDF link targets stay passive.
-  }
-  return undefined;
-}
-
 function readLinkLabel(item: object, fallbackHref: string): string {
   const title = readOwnDataValue(item, 'title');
   if (typeof title === 'string' && title.trim()) return title.trim().slice(0, MAX_LINK_LABEL_LENGTH);
@@ -81,7 +64,7 @@ function readPdfExternalLinks(raw: unknown, page: number): readonly PdfExternalL
     if (subtype !== 'Link' && annotationType !== LINK_ANNOTATION_TYPE) continue;
     const rawUrl = readOwnDataValue(item, 'url') ?? readOwnDataValue(item, 'unsafeUrl');
     if (typeof rawUrl !== 'string') continue;
-    const href = resolveExternalPdfHref(rawUrl);
+    const href = externalDocumentHref(rawUrl);
     if (!href) continue;
     const rect = snapshotPdfRect(readOwnDataValue(item, 'rect'));
     if (!rect || rect[2] <= rect[0] || rect[3] <= rect[1]) continue;
@@ -153,10 +136,6 @@ export class PdfFormsController implements ReactiveController {
 
   get pageGeometries(): ReadonlyMap<number, PdfPageGeometry> {
     return this.#pageGeometries;
-  }
-
-  geometry(pageNumber: number): PdfPageGeometry | undefined {
-    return this.#pageGeometries.get(pageNumber);
   }
 
   hasNativeFields(pageNumber: number): boolean {

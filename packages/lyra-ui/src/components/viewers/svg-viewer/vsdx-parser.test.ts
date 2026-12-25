@@ -62,6 +62,114 @@ describe('Visio drawings', () => {
     for (const broken of ['NURBS(1,3,0,0,0,1)', 'NURBS(1,99,0,0,0,1,0,1)', 'x']) expect(await draw(broken)).to.deep.equal(['M96 144', '288 144']);
   });
 
+  it('draws every other row type, and skips deleted, empty and endless ones', async () => {
+    const draw = async (...rows: string[]): Promise<string> =>
+      paths(await parse({ pages: [{ shapes: shape(`${BOX}<Section N="Geometry" IX="0">${row(1, 'MoveTo', { X: 0, Y: 0 })}${rows.join('')}</Section>`) }] }))[0]![0]!;
+    expect(await draw(row(2, 'RelCubBezTo', { X: 1, Y: 1, A: 0, B: 1, C: 1, D: 0 }))).to.equal('M96 144C96 48 288 144 288 48');
+    expect(await draw(row(2, 'RelQuadBezTo', { X: 1, Y: 0, A: 0.5, B: 0.75 }))).to.equal('M96 144C160 96 224 96 288 144');
+    expect(await draw(row(2, 'PolylineTo', { X: 2, Y: 1 }), row(3, 'InfiniteLine', { X: 9, Y: 9 }), '<Row IX="4"/>', '<Row T="LineTo" IX="5" Del="1"/>'))
+      .to.equal('M96 144L288 48');
+    expect(await draw(`<Row N="7" T="LineTo">${visioCells({ X: 1 })}</Row>`, '<Row T="LineTo"><Cell/></Row>'), 'rows and cells without a name')
+      .to.equal('M96 144L96 144L192 144');
+    // A negative bow bulges to the other side; without a chord there is no arc.
+    expect((await draw(row(2, 'ArcTo', { X: 2, Y: 0, A: -1 }))).split('C')[1]!.endsWith('192 48')).to.equal(true);
+    expect(await draw(row(2, 'ArcTo', { X: 0, Y: 0, A: 1 }))).to.equal('M96 144L96 144Z');
+    expect((await draw(row(2, 'EllipticalArcTo', { X: 2, Y: 0, A: 1, B: 1, C: 0, D: 0 }))).split('C').length, 'an impossible ratio').to.equal(3);
+  });
+
+  it('flips shapes and takes colours by number', async () => {
+    const triangle = `<Section N="Geometry" IX="0">${row(1, 'MoveTo', { X: 0, Y: 0 })}${row(2, 'LineTo', { X: 2, Y: 0 })}${row(3, 'LineTo', { X: 2, Y: 1 })}${row(4, 'LineTo', { X: 0, Y: 0 })}</Section>`;
+    const svg = await parse({ pages: [{ shapes: [
+      { FlipX: 1, FillForegnd: '0', LineColor: '1' }, { FlipY: 1, FillForegnd: 'THEMEVAL()', LinePattern: 2 }, { FillPattern: 0, LineWeight: 99 }, { LinePattern: 0 },
+    ].map((cells) => shape(`${BOX}${visioCells(cells as unknown as Record<string, string>)}${triangle}<Text>a</Text>`, 'ID="1" FillStyle="none"')).join('') }] });
+    expect(paths(svg)).to.deep.equal([
+      ['M288 144L96 144L96 48L288 144Z', '#000000', '#ffffff'], ['M96 48L288 48L288 144L96 48Z', '#ffffff', '#000000'],
+      ['M96 144L288 144L288 48L96 144Z', 'none', '#000000'], ['M96 144L288 144L288 48L96 144Z', '#ffffff', null],
+    ]);
+    expect([...svg.querySelectorAll('path')].map((path) => [path.getAttribute('stroke-width'), path.hasAttribute('stroke-dasharray')]))
+      .to.deep.equal([['0.96', false], ['0.96', true], ['0.96', false], [null, false]]);
+    // Only a vertical flip turns the letters over.
+    const turns = [...svg.querySelectorAll('text')].map((text) => Math.abs(Number(/rotate\((\S+)/.exec(text.getAttribute('transform') ?? '')?.[1] ?? 0)) % 360);
+    expect(turns).to.deep.equal([0, 180, 0, 0]);
+  });
+
+  it('survives splines with repeated, falling and weightless points', async () => {
+    const draw = async (cells: Record<string, number | string>): Promise<string[]> => {
+      const curve = `<Section N="Geometry" IX="0">${row(1, 'MoveTo', { X: 0, Y: 0 })}<Row T="NURBSTo" IX="2">${visioCells({ X: 2, Y: 0, ...cells })}</Row></Section>`;
+      const svg = await parse({ pages: [{ shapes: shape(BOX + curve) }] });
+      expect(svg.outerHTML).to.not.match(/NaN|Infinity/);
+      return paths(svg)[0]![0]!.split('L');
+    };
+    const bent = await draw({ A: 1, B: 1, C: 0, D: 1, E: 'NURBS(1, 1, 0, 0, 0,1,0,1)' });
+    expect([bent.length, bent[16], bent[17]], 'an empty span adds nothing').to.deep.equal([18, '96 48', '288 144']);
+    const falling = await draw({ A: 1, B: 1, C: 0, D: 1, E: 'NURBS(5, 2, 1, 1, 1,1,9,1, 2,1,0,1)' });
+    expect([falling.length > 17, falling.at(-1)]).to.deep.equal([true, '288 144']);
+    expect(await draw({ A: 1, B: 0, C: 0, D: 0, E: 'NURBS(1, 1, 0, 0, 0,1,0,0)' }), 'no weight').to.deep.equal(['M96 144', '288 144']);
+    expect(await draw({})).to.deep.equal(['M96 144', '288 144']);
+  });
+
+  it('lets members name shapes of the master, and leaves out deleted shapes and sections', async () => {
+    const child = shape(`${BOX}${visioCells({ FillForegnd: '#00ff00' })}${RECTANGLE}`, 'ID="6"');
+    const member = (content: string, attributes: string): string => shape(content, `ID="9" ${attributes}`);
+    const svg = await parse({
+      masters: [shape(`<Shapes>${child}</Shapes>`, 'ID="5"')],
+      pages: [{ shapes: shape(`<Shapes>${[
+        member('', 'MasterShape="6"'), member('', 'MasterShape="7"'), member('', 'MasterShape="6" Del="1"'),
+        member('<Section N="Geometry" IX="0" Del="1"/>', 'MasterShape="6"'),
+        member(`<Section N="Geometry" IX="0"><Cell N="NoFill" V="1"/><Cell N="NoLine" V="1"/></Section>${visioCells({ PinX: 3 })}`, 'MasterShape="6"'),
+        member(`<Section N="Geometry" IX="0">${row(3, 'RelLineTo', { X: 0.5 })}</Section>`, 'MasterShape="6"'),
+      ].join('')}</Shapes>`, 'ID="1" Master="0"') + shape(RECTANGLE, 'ID="2" Master="8" MasterShape="6"') }],
+    });
+    expect(paths(svg).slice(0, 2).map(([d, fill]) => [d, fill])).to.deep.equal([
+      ['M96 144L288 144L288 48L96 48L96 144Z', '#00ff00'], ['M96 144L288 144L192 48L96 48L96 144Z', '#00ff00'],
+    ]);
+  });
+
+  it('wraps, aligns and styles text by its first rows', async () => {
+    const label = (align: string, text: string): string => shape(`${BOX}<Section N="Character"><Row IX="0">${
+      visioCells({ Size: 0.125, Style: 7, Color: '#ff0000' })}</Row></Section><Section N="Paragraph"><Row IX="0">${visioCells({ HorzAlign: align })}</Row></Section><Text>${text}</Text>`);
+    const [first, second] = ['a'.repeat(20), 'b'.repeat(20)];
+    const svg = await parse({ pages: [{ shapes: label('0', `${first} ${second}`) + label('2', 'c\nd') + label('1', ' ') }] });
+    const names = ['x', 'text-anchor', 'fill', 'font-weight', 'font-style', 'text-decoration'];
+    expect([...svg.querySelectorAll('text')].map((text) => [text.textContent, ...names.map((name) => text.getAttribute(name))])).to.deep.equal([
+      [first, '96', null], [second, '96', null], ['c', '288', 'end'], ['d', '288', 'end'],
+    ].map((line) => [...line, '#ff0000', '700', 'italic', 'underline']));
+  });
+
+  it('takes formulas, letters and text of a master, also for a shape without a width', async () => {
+    const letters = `<Section N="Character"><Row IX="0">${visioCells({ Size: 0.25, Color: '#0000ff' })}</Row></Section><Section/>`;
+    const curve = `<Section N="Geometry" IX="0">${row(1, 'MoveTo', { X: 0, Y: 0 })}<Row T="NURBSTo" IX="2">${visioCells({ X: 2, A: 1, B: 1, D: 1, E: 'NURBS(1, 1, 0, 0, 0,1,0,1)' })}</Row></Section>`;
+    const svg = await parse({
+      masters: [shape(`${BOX}${letters}${curve}<Text>one two three four five six</Text>`, 'ID="5"')],
+      pages: [{ shapes: shape(visioCells({ Width: 0 }), 'ID="1" Master="0"') }],
+    });
+    expect([...svg.querySelectorAll('text')].map((text) => ['font-size', 'fill'].map((name) => text.getAttribute(name)).concat(text.textContent!)))
+      .to.deep.equal([['24', '#0000ff', 'one two three four five six']]);
+    expect(paths(svg)[0]![0]!.split('L').length).to.equal(18);
+  });
+
+  it('reads a package without masters, sizes or a root relationship, in a document without a window', async () => {
+    const kinds = 'http://schemas.microsoft.com/visio/2010/relationships';
+    const namespace = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const links = (content: string): string => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${content}</Relationships>`;
+    const pages = [{ shapes: shape(BOX + RECTANGLE, 'ID="1" Master="0"') }];
+    const main = 'visio/_rels/document.xml.rels';
+    const parts = {
+      '_rels/.rels': links(''), [main]: links(`<Relationship Id="a" Type="${kinds}/pages" Target="pages/pages.xml"/>`),
+      'visio/pages/pages.xml': `<Pages ${namespace}><Page><Rel r:id="rId1"/></Page></Pages>`,
+      'visio/document.xml': '<VisioDocument><StyleSheets><StyleSheet/></StyleSheets></VisioDocument>',
+    };
+    const svg = await parseVsdx(buildVsdx({ pages, parts }), document.implementation.createHTMLDocument());
+    expect([svg.getAttribute('viewBox'), paths(svg).length]).to.deep.equal(['0 0 816 1056', 1]);
+    const lost = { 'visio/masters/_rels/masters.xml.rels': links('') };
+    expect(paths(await parse({ pages, masters: [shape(RECTANGLE)], parts: lost })).length, 'a master that is not there').to.equal(1);
+    for (const [name, broken] of Object.entries<Record<string, string>>({
+      'no pages part': { [main]: links('') }, 'pages elsewhere': { [main]: links(`<Relationship Id="a" Type="${kinds}/pages" Target="none.xml"/>`) },
+      'an external page': { 'visio/pages/_rels/pages.xml.rels': links(`<Relationship Id="rId1" Type="${kinds}/page" Target="https://example.com/" TargetMode="External"/>`) },
+      'a page without a reference': { 'visio/pages/pages.xml': '<Pages><Page/></Pages>' }, 'no relationships': { [main]: '<none/>' },
+    })) expect(await failure({ pages, parts: broken }), name).to.equal('BinaryFormatError');
+  });
+
   it('hides hidden text and aligns text to the top, middle or bottom of its box', async () => {
     const label = (cells: Record<string, number>): string => shape(`${BOX}${visioCells(cells)}<Section N="Character"><Row IX="0">${visioCells({ Size: 0.125 })}</Row></Section><Text>a</Text>`);
     const svg = await parse({ pages: [{ shapes: [label({ HideText: 1 }), label({ VerticalAlign: 0 }), label({}), label({ VerticalAlign: 2 })].join('') }] });
@@ -98,7 +206,7 @@ describe('Visio drawings', () => {
   it('lets masters share one part', async () => {
     const parts = {
       'visio/masters/masters.xml': `<Masters xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${
-        ['0', '1'].map((id) => `<Master ID="${id}"><Rel r:id="rId1"/></Master>`).join('')}</Masters>`,
+        ['0', '1'].map((id) => `<Master ID="${id}"><Rel r:id="rId1"/></Master>`).join('')}<Master><Rel r:id="rId1"/></Master></Masters>`,
     };
     const svg = await parse({
       parts, masters: [shape(BOX + RECTANGLE, 'ID="5"')], pages: [{ shapes: shape('', 'ID="1" Master="0"') + shape('', 'ID="2" Master="1"') }],

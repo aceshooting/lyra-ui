@@ -610,3 +610,15 @@ it('exposes a redacted range to assistive technology as text, not only as a high
   expect(getComputedStyle(cue).position).to.equal('absolute');
   expect(getComputedStyle(mark).textDecorationLine).to.equal('underline');
 });
+
+it('keeps an authored host role as the only group and badges a citation without a source id', async () => {
+  const el = await fixture<LyraContextInspector>(html`<lr-context-inspector role="region" aria-label="Prompt context" .segments=${[
+    { id: 's1', label: 'Chunk', text: 'Paris', tokens: 2, citation: { id: 'c1', label: 'report.pdf' } },
+  ] as unknown as ContextInspectorSegment[]}></lr-context-inspector>`);
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  expect(base.hasAttribute('role')).to.equal(false);
+  expect(base.hasAttribute('aria-label')).to.equal(false);
+  const badge = el.shadowRoot!.querySelector('[part="citation"]')!;
+  expect(badge.getAttribute('source-id')).to.equal('');
+  expect(badge.textContent!.trim()).to.equal('report.pdf');
+});

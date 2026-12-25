@@ -90,3 +90,63 @@ test('parseModelContext strips labels on sensitive or isolated nodes and rejects
   assert.equal(isolated.ok, true);
   if (isolated.ok) assert.equal(isolated.value.nodes?.[0]?.label, undefined);
 });
+
+test('each member with a wrong shape is refused under its own code', () => {
+  const node = { id: 'name', type: 'field' };
+  const cases: [unknown, string][] = [
+    [{ ...good, surfaceId: 'a b' }, 'surface'], [{ ...good, revision: -1 }, 'revision'], [{ ...good, nodes: 'none' }, 'nodes'], [{ ...good, nodes: ['x'] }, 'nodes'], [{ ...good, nodes: [{ ...node, role: 'x' }] }, 'nodes'],
+    [{ ...good, nodes: [{ ...node, type: '1 x' }] }, 'nodes'], [{ ...good, nodes: [{ ...node, label: 7 }] }, 'nodes'], [{ ...good, nodes: [{ ...node, label: 'x'.repeat(1001) }] }, 'nodes'], [{ ...good, nodes: [node, node] }, 'nodes'],
+    [{ ...good, values: [] }, 'values'], [{ ...good, dirty: '/a' }, 'dirty'], [{ ...good, dirty: [7] }, 'dirty'], [{ ...good, dirty: [`/${'x'.repeat(256)}`] }, 'dirty'], [{ ...good, truncated: false }, 'shape'],
+  ];
+  for (const [input, code] of cases) assert.equal(parseModelContext(input).diagnostics[0]?.code, `model-context.${code}`, JSON.stringify(input).slice(0, 120));
+  assert.equal(parseModelContext({ ...good, values: { text: 'é'.repeat(400) } }, { maxBytes: 512 }).ok, false);
+  assert.equal(parseModelContext(good, { private: [7 as never] }).diagnostics[0]?.code, 'model-context.private');
+  assert.equal(parseModelContext({ ...good, nodes: [node, { ...node, id: 'b' }] }, { maxNodes: 1 }).diagnostics[0]?.code, 'model-context.nodes');
+  const cut = parseModelContext({ surfaceId: 'surface', revision: 2, truncated: true });
+  assert.deepEqual(cut.ok && cut.value, { surfaceId: 'surface', revision: 2, truncated: true });
+});
+
+test('long, deep and live values are cut to the plan without breaking a character', () => {
+  const plain: LyraGenView = { ...view, root: { id: 'root', type: 'column', props: { label: `${'x'.repeat(6)}\u{1f600}tail` } } };
+  const state = createSurfaceState(plain);
+  const deep = Array.from({ length: 9 }).reduce<unknown>(inner => ({ next: inner, list: [inner] }), 'end');
+  const result = createModelContext(plain, state, { maxStringLength: 8, liveData: { deep: deep as never } });
+  assert.ok(result.ok);
+  assert.equal(result.value.nodes![0]!.label, 'xxxxxx…');
+  assert.match(JSON.stringify(result.value.liveData), /\[\]|\{\}/u);
+  assert.match(toPromptText(result.value), /^live \{/mu);
+  assert.match(toPromptText({ surfaceId: 7 as never, revision: Number.NaN, truncated: true }), /^surface 7 revision 0 \(truncated\)$|^surface "7" revision 0 \(truncated\)$/u);
+  assert.equal(createModelContext({ ...plain, surfaceId: 'other' }, state).ok, false);
+  assert.equal(createModelContext(plain, state, { private: [7 as never] }).ok, false);
+  const sized = createModelContext(plain, { ...state, values: { a: { b: 1 }, c: 2 } } as never, { private: ['/a', ''] });
+  assert.deepEqual(sized.ok && sized.value.values, {});
+});
+
+test('a context over its size, private data as a whole and values that are no data never leave', () => {
+  const big = { ...good, values: { form: { name: 'x'.repeat(900) } } };
+  const tooLarge = parseModelContext(big, { view, maxBytes: 600 });
+  assert.equal(tooLarge.ok, false); assert.match(tooLarge.diagnostics[0]!.code, /^(?:limit\.bytes|model-context\.size)$/u);
+  const state = createSurfaceState(view, { form: { name: 'Ada' } });
+  const hidden = createModelContext(view, state, { private: [''], liveData: { a: 1 } });
+  assert.ok(hidden.ok, JSON.stringify(hidden.diagnostics)); assert.equal(JSON.stringify(hidden.value).includes('Ada'), false);
+  assert.equal(createModelContext(view, { ...state, values: { x: () => 1 } as never }).ok, false);
+  const fields = Array.from({ length: 80 }, (_, index) => ({ id: `f${index}`, type: 'field', bindings: { value: `/form/f${index}` } }));
+  const wide: LyraGenView = { ...view, root: { ...view.root, children: fields } };
+  const crowded = createModelContext(wide, createSurfaceState(wide, { form: Object.fromEntries(fields.map(field => [field.id, 'v'.repeat(40)])) }), { maxBytes: 1 });
+  assert.ok(crowded.ok); assert.deepEqual([crowded.value.truncated, crowded.value.values], [true, undefined]);
+  const source = createModelContext({ acceptedView: view, surfaceState: state } as never);
+  assert.ok(source.ok); assert.equal(source.value.surfaceId, 'surface');
+  const twice = { ...view, root: { ...view.root, children: [...view.root.children!, view.root.children![0]!] } };
+  assert.equal(createModelContext(twice, state).ok && (createModelContext(twice, state) as { value: LyraGenModelContext }).value.nodes!.length, 2);
+  assert.match(toPromptText({ surfaceId: 's', revision: 0, values: undefined } as never), /^surface s revision 0/u);
+});
+
+test('a context may not add children to a node of the view, nor name bindings of a field that only looks sensitive', () => {
+  const code = (nodes: unknown[], at = view, catalog?: LyraGenCatalog) => parseModelContext({ ...good, nodes }, { view: at, ...(catalog ? { catalog } : {}) }).diagnostics[0]?.code ?? 'ok';
+  assert.equal(code([{ id: 'name', type: 'field', children: ['root'] }]), 'model-context.nodes');
+  const secret: LyraGenCatalog = { id: 'c', version: '1', components: { column: { tag: 'div', properties: {}, children: true }, field: { tag: 'input', properties: { label: { type: 'string' }, value: { type: 'string' } }, bindings: { value: { event: 'input', property: 'value' } }, fieldPurpose: 'password' } } };
+  const parsed = parseModelContext(good, { view, catalog: secret });
+  assert.equal(parsed.ok && JSON.stringify(parsed.value).includes('Ada'), false);
+  const odd = (bindings?: object) => ({ ...view, root: { ...view.root, children: [{ ...view.root.children![0]!, bindings }] } }) as unknown as LyraGenView;
+  for (const bindings of [undefined, { value: 7 }]) assert.equal(parseModelContext({ surfaceId: 'surface', revision: 2 }, { view: odd(bindings), catalog: secret }).ok, true);
+});

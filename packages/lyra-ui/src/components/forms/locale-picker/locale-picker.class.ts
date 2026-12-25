@@ -943,7 +943,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
    * The message is caller-supplied content, so it is used verbatim and never localized here.
    */
   setCustomValidity(message: string): void {
-    this.validityController.setCustomValidity(message ?? '');
+    this.validityController.setCustomValidity(message);
     this.syncCustomStates();
     // Write data-invalid directly because updated() only refreshes it for touched, required or
     // value changes. Request a render to refresh aria-invalid.
@@ -1500,13 +1500,12 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     ]
       .filter(Boolean)
       .join(' ');
-    return html`
-      ${this.inputLimited ? html`<p part="limit">${this.localize('localePickerInputLimit')}</p>` : nothing}
-      <div part="form-control">
-        <label part="form-control-label" for=${this.controlId} ?hidden=${!hasLabel}>
-          ${this.label}<slot name="label"></slot>
-        </label>
-        <button
+    return html`${this.inputLimited ? html`<p part="limit">${this.localize('localePickerInputLimit')}</p>` : nothing
+      }<div part="form-control"
+        ><label part="form-control-label" for=${this.controlId} ?hidden=${!hasLabel}
+          >${this.label}<slot name="label"></slot
+        ></label
+        ><button
           id=${this.controlId}
           part="trigger"
           class=${flagOnly ? 'flag-only' : nothing}
@@ -1526,16 +1525,15 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
           @keydown=${this.onKeyDown}
           @focus=${this.onTriggerFocus}
           @blur=${this.onTriggerBlur}
-        >
-          ${!this.withoutFlags && this.triggerDisplay !== 'label'
+          >${!this.withoutFlags && this.triggerDisplay !== 'label'
             ? previewEntry?.country
               ? html`<lr-flag part="trigger-flag" country=${previewEntry.country} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
               : html`<lr-flag part="trigger-flag" language=${previewTag} fidelity="compact" aria-hidden="true" inert .strings=${this.strings}></lr-flag>`
-            : ''}
-          <span id="locale-picker-value" part="trigger-label" class=${flagOnly ? 'trigger-label sr-only' : 'trigger-label'}>${bdi(this.labelFor(previewTag))}</span>
-          ${flagOnly ? nothing : html`<span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>`}
-        </button>
-        <div
+            : ''
+          }<span id="locale-picker-value" part="trigger-label" class=${flagOnly ? 'trigger-label sr-only' : 'trigger-label'}>${bdi(this.labelFor(previewTag))}</span
+          >${flagOnly ? nothing : html`<span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>`
+        }</button
+        ><div
           part="listbox"
           ?hidden=${this.listboxHidden}
           id=${this.listId}
@@ -1543,10 +1541,8 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
           aria-label=${this.searchable ? this.localize('localePickerLabel') : nothing}
           @mousedown=${this.onListboxMouseDown}
           @click=${this.onListboxClick}
-        >
-          <span class="glass-scroll-layer" aria-hidden="true"></span>
-          ${this.searchable ? html`
-            <input
+          ><span class="glass-scroll-layer" aria-hidden="true"></span
+          >${this.searchable ? html`<input
               part="search-input"
               dir=${this.searchQuery ? 'auto' : nothing}
               type="search"
@@ -1573,23 +1569,19 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
               @keydown=${this.onSearchKeyDown}
               @focus=${this.onTriggerFocus}
               @blur=${this.onTriggerBlur}
-            >
-            <div id=${`${this.listId}-matches`} role="listbox" aria-label=${this.localize('localePickerLabel')}>
-              ${this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))}
-            </div>
-            ${rows.length ? nothing : html`<div part="empty" id=${`${this.listId}-empty`}>${this.localize('localePickerEmpty')}</div>`}
-          ` : this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))}
-        </div>
-        ${this.loadingTag !== undefined || this.loadFailureTag !== undefined ? html`
-          <div id="locale-picker-load-status" part="load-status" data-form-control-row ?data-failed=${this.loadingTag === undefined}>
-            ${this.loadingTag !== undefined ? this.localize('loading') : this.localize('statusError')}
+            ><div id=${`${this.listId}-matches`} role="listbox" aria-label=${this.localize('localePickerLabel')}
+              >${this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))
+            }</div
+            >${rows.length ? nothing : html`<div part="empty" id=${`${this.listId}-empty`}>${this.localize('localePickerEmpty')}</div>`}` : this.listboxHidden ? nothing : guard([rows, this.value, this.withoutFlags, this.optionDisplay, this.effectiveLocale, this.strings], () => this.renderRows(rows))
+        }</div
+        >${this.loadingTag !== undefined || this.loadFailureTag !== undefined ? html`<div id="locale-picker-load-status" part="load-status" data-form-control-row ?data-failed=${this.loadingTag === undefined}
+            >${this.loadingTag !== undefined ? this.localize('loading') : this.localize('statusError')}
             ${this.loadFailureTag !== undefined ? html`<button part="load-retry" type="button" ?disabled=${this.effectiveDisabled} @click=${this.retryLocaleLoad}
               @focus=${this.onTriggerFocus}
-              @blur=${this.onTriggerBlur}>${this.localize('retry')}</button>` : nothing}
-          </div>` : nothing}
-        ${renderFormControlHintError({ idPrefix: 'locale-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}
-      </div>
-    `;
+              @blur=${this.onTriggerBlur}>${this.localize('retry')}</button>` : nothing
+          }</div>` : nothing
+        }${renderFormControlHintError({ idPrefix: 'locale-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })
+      }</div>`;
   }
 }
 

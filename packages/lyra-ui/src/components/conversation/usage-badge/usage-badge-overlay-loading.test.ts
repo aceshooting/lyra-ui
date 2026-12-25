@@ -304,3 +304,14 @@ it('settles a failed first-load attempt and permits a later opening to retry', a
   await badge.updateComplete;
   expect(tooltip(badge)!.hidden).to.be.false;
 });
+
+it('stays closed when Escape is pressed while its tooltip is still loading', async () => {
+  const badge = await fixture<LyraUsageBadge>(html`<lr-usage-badge tokens-in="12"></lr-usage-badge>`);
+  const release = holdRuntime(badge);
+  enter(badge);
+  base(badge).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+  release();
+  await settleCancelled(badge);
+  await frame();
+  expect(tooltip(badge)?.hidden ?? true).to.equal(true);
+});

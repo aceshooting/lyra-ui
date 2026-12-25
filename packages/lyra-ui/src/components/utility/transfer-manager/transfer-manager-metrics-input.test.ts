@@ -72,3 +72,14 @@ it('offers no custom action when none of the supplied ones is usable', () => {
   expect(row?.id).to.equal('a');
   expect(row?.actions).to.equal(undefined);
 });
+
+it('keeps the named icon and its library on a custom action', () => {
+  const [row] = normalizeTransfers([{ id: 'a', name: 'A', status: 'active', actions: [
+    { id: 'open', label: 'Open', iconName: 'folder', iconLibrary: 'lucide', iconOnly: true },
+    { id: 'share', label: 'Share', iconName: ' ', iconLibrary: 7 },
+  ] }]);
+  expect(row?.actions).to.deep.equal([
+    { id: 'open', label: 'Open', iconName: 'folder', iconLibrary: 'lucide', iconOnly: true },
+    { id: 'share', label: 'Share' },
+  ]);
+});

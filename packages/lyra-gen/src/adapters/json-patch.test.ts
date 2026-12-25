@@ -165,3 +165,44 @@ test('wide sibling lists translate with anchors in one pass', () => {
   const inserts = (patch?.operations ?? []).filter(operation => operation.op === 'insert');
   assert.ok(inserts.every(operation => operation.before === undefined || Number(operation.before.slice(1)) % 2 === 0));
 });
+
+test('an operation that is incomplete, out of place or over a limit changes nothing', () => {
+  for (const [patch, code] of [[{}, 'patch.invalid'], [[7], 'patch.invalid'], [[{ op: 'add' }], 'patch.invalid'], [[{ op: 'add', path: '/a' }], 'patch.invalid'], [[{ op: 'move', path: '/a' }], 'patch.invalid'], [[{ op: 'copy', path: '/a', from: 'a' }], 'pointer.invalid']] as const) {
+    assert.equal(parseJsonPatch(patch).diagnostics[0]?.code, code, JSON.stringify(patch));
+  }
+  assert.equal(parseJsonPatch(() => 1).ok, false);
+  assert.equal(applyJsonPatch({ a: 1 }, [{ op: 'remove', path: '' }]).ok, false);
+  assert.deepEqual(applyJsonPatch({ a: 1 }, [{ op: 'add', path: '', value: { b: 2 } }, { op: 'replace', path: '', value: { c: 3 } }]), { ok: true, value: { c: 3 }, diagnostics: [] });
+  assert.equal(applyJsonPatch((() => 1) as never, []).ok, false);
+  assert.equal(applyJsonPatch({ a: 1 }, 'patch' as never).ok, false);
+  assert.deepEqual(applyJsonPatch({ a: 1 }, [{ op: 'replace', path: '', value: [2] }]), { ok: true, value: [2], diagnostics: [] });
+  const view = admitted();
+  assert.equal(jsonPatchToViewPatch(view, [{ op: 'replace', path: '/surfaceId', value: 'other' }], catalog).ok, false);
+  assert.equal(jsonPatchToViewPatch(view, [{ op: 'remove', path: '/root/children/9' }], catalog).ok, false);
+  assert.equal(jsonPatchToViewPatch({ version: '9' } as never, [], catalog).ok, false);
+});
+
+test('view identity, limits and the document root hold whatever a patch does', () => {
+  const view = admitted();
+  for (const path of ['/surfaceId', '/version', '/catalog/id']) assert.equal(jsonPatchToScopedPatch(view, [{ op: 'replace', path, value: 'other' }]).diagnostics[0]?.code, 'patch.reserved', path);
+  const deep = jsonPatchToScopedPatch(view, [{ op: 'copy', from: '/root/children', path: '/root/children/1/children/0/children' }], { maxDepth: 7 });
+  assert.equal(deep.ok, false); assert.match(deep.diagnostics[0]!.code, /^limit\./u);
+  assert.deepEqual(applyJsonPatch({ a: 1 }, [{ op: 'add', path: '', value: { b: 2 } }, { op: 'copy', from: '', path: '/copy' }]), { ok: true, value: { b: 2, copy: { b: 2 } }, diagnostics: [] });
+  const plain = JSON.parse(JSON.stringify(view)) as LyraGenView;
+  const next = jsonPatchToViewPatch(plain, [{ op: 'replace', path: '/root/props/title', value: 'New' }], catalog);
+  assert.ok(next.ok); assert.deepEqual([next.value.root.props!['title'], plain.root.props!['title']], ['New', 'Board']);
+});
+
+test('two views become member patches; another root or too many changes replace the root as one', () => {
+  const wide: LyraGenCatalog = { ...catalog, components: { ...catalog.components, row: { ...catalog.components['row']!, properties: { title: { type: 'string' }, note: { type: 'string' } } } } };
+  const make = (root: unknown, revision = 3): LyraGenView => { const result = validateView({ version: '1', catalog: { id: 'patch', version: '1' }, surfaceId: 'surface', revision, root }, wide); assert.ok(result.ok, JSON.stringify(result.diagnostics)); return result.value; };
+  const diff = (from: LyraGenView, to: LyraGenView) => { const result = viewPatchToJsonPatch(from, to); assert.ok(result.ok); return result.value; };
+  const before = make({ id: 'root', type: 'row', props: { title: 'A' } });
+  assert.deepEqual(diff(before, make({ id: 'root', type: 'row', props: { note: 'B' } })), [{ op: 'remove', path: '/root/props/title' }, { op: 'add', path: '/root/props/note', value: 'B' }]);
+  const other = make({ id: 'top', type: 'row' }, 4);
+  assert.deepEqual(diff(before, other).map(operation => operation.path), ['/root', '/revision']);
+  const many = (text: string, revision: number) => make({ id: 'root', type: 'row', children: Array.from({ length: 130 }, (_, index) => ({ id: `t${index}`, type: 'text', text: text + index })) }, revision);
+  const from = many('a', 3), to = many('b', 4), patch = diff(from, to);
+  assert.deepEqual(patch.map(operation => operation.path), ['/root', '/revision']);
+  assert.deepEqual(applyJsonPatch(from as never, patch), { ok: true, value: JSON.parse(JSON.stringify(to)), diagnostics: [] });
+});

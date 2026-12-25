@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from './column-resize.js';
+import { ColumnResizePointerSession, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from './column-resize.js';
 
 describe('column separator interaction math', () => {
   it('clamps monotonically and idempotently while preserving every width inside the bounds', () => {
@@ -63,4 +63,13 @@ describe('columnResizeKeyboardWidth shortcuts', () => {
       }
     }
   });
+});
+
+it('does not start a pointer session in a document without a window', () => {
+  const inert = document.implementation.createHTMLDocument('');
+  const handle = inert.body.appendChild(inert.createElement('div'));
+  const fail = () => { throw new Error('unexpected'); };
+  const session = new ColumnResizePointerSession(fail, fail, fail);
+  expect(session.start(new PointerEvent('pointerdown', { pointerId: 1 }), handle)).to.equal(false);
+  expect(() => session.stop()).not.to.throw();
 });

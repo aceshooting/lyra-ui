@@ -63,3 +63,9 @@ it('ends damaged files in a bounded error or a result', () => {
     },
   ), propertyRuns());
 });
+
+it('refuses to read a storage entry as a stream', () => {
+  const archive = parseCfbf(sample(), 'Word');
+  expect(archive.entries[0]!.objectType).to.not.equal(2);
+  expect(failureOf(() => archive.readStream(archive.entries[0]!))).to.equal('Error');
+});

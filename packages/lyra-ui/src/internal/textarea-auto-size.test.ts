@@ -120,3 +120,16 @@ it('leaves a textarea without layout unsized and its container as it was', () =>
   expect(textarea.style.blockSize).to.equal('auto');
   expect(textarea.parentElement!.style.minBlockSize).to.equal('7px');
 });
+
+it('keeps the scroll offset of a textarea whose height is capped', async () => {
+  const textarea = await fixture<HTMLTextAreaElement>(html`<textarea style="max-block-size: 60px; line-height: 20px"></textarea>`);
+  textarea.value = Array.from({ length: 30 }, (_, index) => `Line ${index}`).join('\n');
+  fitTextareaToContent(textarea);
+  textarea.scrollTop = 200;
+  fitTextareaToContent(textarea);
+  expect(textarea.scrollTop).to.equal(200);
+  textarea.style.maxBlockSize = 'none';
+  textarea.style.writingMode = 'vertical-rl';
+  fitTextareaToContent(textarea);
+  expect(textarea.style.overflowY).to.equal('auto');
+});

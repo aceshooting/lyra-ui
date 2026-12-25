@@ -19,7 +19,7 @@ import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -574,7 +574,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private validityController: FormControlController;
   /** Consumer-supplied validation message reflected through `custom-error`. */
   declare customError: string | null;
-  private baseId = nextId('rubric-form');
+  private baseId = 'rubric-form';
   private aggregateLabelId = `${this.baseId}-label`;
   private _fieldsetDisabled = false;
   private _name = '';

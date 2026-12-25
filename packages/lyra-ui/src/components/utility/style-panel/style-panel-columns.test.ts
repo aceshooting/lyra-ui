@@ -96,3 +96,14 @@ describe('<lr-style-panel> panel columns', () => {
     await expect(panel).to.be.accessible();
   });
 });
+
+it('returns to the default launcher order when the order is removed', async () => {
+  const el = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" without-language launcher-order="end mode"></lr-style-panel>`);
+  const reference = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" without-language></lr-style-panel>`);
+  const order = (panel: LyraStylePanel): string[] => [...panel.shadowRoot!.querySelectorAll('[id$="-trigger"], slot[name="end"]')]
+    .map(node => node.id || node.getAttribute('name')!);
+  expect(order(el)).not.to.deep.equal(order(reference));
+  el.removeAttribute('launcher-order');
+  await el.updateComplete;
+  expect(order(el)).to.deep.equal(order(reference));
+});

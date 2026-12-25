@@ -127,3 +127,31 @@ describe('shared viewer pager', () => {
     expect(document.activeElement === outside).to.equal(true);
   });
 });
+
+describe('focus after a pager button is gone', () => {
+  const twins = new Map([['previous-button', 'next-button']]);
+  async function pager(): Promise<{ host: HTMLElement; button: (name: string) => HTMLButtonElement; fallback: HTMLElement }> {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<button part="previous-button">1</button><button part="next-button">2</button><button class="other">3</button><div tabindex="-1">4</div>';
+    return { host, button: (name) => root.querySelector(name)!, fallback: root.querySelector('div')! };
+  }
+
+  it('goes to the fallback when neither button can take it, and nowhere without one', async () => {
+    for (const usable of [true, false]) {
+      const { host, button, fallback } = await pager();
+      button('[part="previous-button"]').disabled = button('[part="next-button"]').disabled = true;
+      if (!usable) fallback.remove();
+      keepPagerFocus(host, 'previous-button', twins, fallback);
+      expect(host.shadowRoot!.activeElement === (usable ? fallback : null)).to.equal(true);
+    }
+  });
+
+  it('is not taken from another control of the viewer', async () => {
+    const { host, button, fallback } = await pager();
+    button('.other').focus();
+    button('[part="previous-button"]').disabled = true;
+    keepPagerFocus(host, 'previous-button', twins, fallback);
+    expect(host.shadowRoot!.activeElement?.className).to.equal('other');
+  });
+});

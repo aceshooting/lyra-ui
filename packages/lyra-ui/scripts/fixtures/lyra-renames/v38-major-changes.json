@@ -1498,5 +1498,524 @@
     "syntax": "ts",
     "input": "import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';",
     "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "html",
+    "input": "<lr-native-time-input password-toggle password-visible type></lr-native-time-input>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "css",
+    "input": "lr-native-time-input[password-toggle] { color: red; } lr-native-time-input[password-visible] { color: red; } lr-native-time-input[type] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "lit",
+    "input": "html`<lr-native-time-input .passwordToggle=${this.v} .passwordVisible=${this.v}></lr-native-time-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "react",
+    "input": "<lr-native-time-input passwordToggle={v} passwordVisible={v} />",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-native-time-input type",
+    "syntax": "ts",
+    "input": "const field = document.querySelector('lr-native-time-input'); field.passwordToggle = v; document.querySelector('lr-native-time-input').setAttribute('password-toggle', '');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "html",
+    "input": "<lr-number-input keypad-commit mask password-toggle password-visible type></lr-number-input>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "css",
+    "input": "lr-number-input[keypad-commit] { color: red; } lr-number-input[mask] { color: red; } lr-number-input[password-toggle] { color: red; } lr-number-input[password-visible] { color: red; } lr-number-input[type] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "lit",
+    "input": "html`<lr-number-input .formatValue=${this.v} .keypadCommit=${this.v} .mask=${this.v} .parseValue=${this.v} .passwordToggle=${this.v} .passwordVisible=${this.v}></lr-number-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "react",
+    "input": "<lr-number-input formatValue={v} keypadCommit={v} mask={v} parseValue={v} passwordToggle={v} passwordVisible={v} />",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "ts",
+    "input": "const field = document.querySelector('lr-number-input'); field.formatValue = v; document.querySelector('lr-number-input').setAttribute('keypad-commit', '');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "html",
+    "input": "<lr-recurrence-input keypad keypad-commit mask no-spin-buttons password-toggle password-visible type></lr-recurrence-input>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "css",
+    "input": "lr-recurrence-input[keypad] { color: red; } lr-recurrence-input[keypad-commit] { color: red; } lr-recurrence-input[mask] { color: red; } lr-recurrence-input[no-spin-buttons] { color: red; } lr-recurrence-input[password-toggle] { color: red; } lr-recurrence-input[password-visible] { color: red; } lr-recurrence-input[type] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "lit",
+    "input": "html`<lr-recurrence-input .formatValue=${this.v} .keypad=${this.v} .keypadCommit=${this.v} .mask=${this.v} .noSpinButtons=${this.v} .parseValue=${this.v} .passwordToggle=${this.v} .passwordVisible=${this.v}></lr-recurrence-input>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "react",
+    "input": "<lr-recurrence-input formatValue={v} keypad={v} keypadCommit={v} mask={v} noSpinButtons={v} parseValue={v} passwordToggle={v} passwordVisible={v} />",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-recurrence-input type",
+    "syntax": "ts",
+    "input": "const field = document.querySelector('lr-recurrence-input'); field.formatValue = v; document.querySelector('lr-recurrence-input').setAttribute('keypad', '');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:type",
+      "PROPERTY_CHANGE_REVIEW:type"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-number-input type",
+    "syntax": "html",
+    "input": "<lr-input type=\"password\" password-toggle mask=\"##\"></lr-input>",
+    "reports": []
+  },
+  {
+    "entry": "globals lr-recurrence-input part keypad",
+    "syntax": "css",
+    "input": "lr-recurrence-input::part(keypad) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:keypad"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input part keypad-key",
+    "syntax": "css",
+    "input": "lr-recurrence-input::part(keypad-key) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:keypad-key"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input part keypad-output",
+    "syntax": "css",
+    "input": "lr-recurrence-input::part(keypad-output) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:keypad-output"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input part password-toggle",
+    "syntax": "css",
+    "input": "lr-native-time-input::part(password-toggle) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input part password-toggle",
+    "syntax": "css",
+    "input": "lr-number-input::part(password-toggle) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input part password-toggle",
+    "syntax": "css",
+    "input": "lr-recurrence-input::part(password-toggle) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle"
+    ]
+  },
+  {
+    "entry": "globals lr-native-time-input part password-toggle-button",
+    "syntax": "css",
+    "input": "lr-native-time-input::part(password-toggle-button) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle-button"
+    ]
+  },
+  {
+    "entry": "globals lr-number-input part password-toggle-button",
+    "syntax": "css",
+    "input": "lr-number-input::part(password-toggle-button) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle-button"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input part password-toggle-button",
+    "syntax": "css",
+    "input": "lr-recurrence-input::part(password-toggle-button) { color: red; }",
+    "reports": [
+      "GLOBAL_REVIEW:password-toggle-button"
+    ]
+  },
+  {
+    "entry": "globals lr-recurrence-input part keypad",
+    "syntax": "css",
+    "input": "lr-number-input::part(keypad) { color: red; }",
+    "reports": []
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalDecideRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalDecideRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalDecideRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToolApprovalDecideRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraToolApprovalDecideRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToolApprovalDecideRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraCheckboxToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraCheckboxToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCheckboxToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraCheckboxToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraCheckboxToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCheckboxToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraCheckboxGroupToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraCheckboxGroupToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCheckboxGroupToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraCheckboxGroupToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraCheckboxGroupToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCheckboxGroupToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraChipToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraChipToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraChipToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraChipToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraChipToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraChipToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraResizeInputEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraResizeInputEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResizeInputEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraResizeInputEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraResizeInputEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResizeInputEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraExampleToolApprovalDecideRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraExampleToolApprovalDecideRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraExampleToolApprovalDecideRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraExampleToolApprovalDecideRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraExampleToolApprovalDecideRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraExampleToolApprovalDecideRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRadioSelectRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraRadioSelectRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRadioSelectRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRadioSelectRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraRadioSelectRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRadioSelectRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRepositionRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraRepositionRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRepositionRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraRepositionRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraRepositionRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRepositionRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraSwitchToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraSwitchToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSwitchToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraSwitchToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraSwitchToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSwitchToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToggleToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraToggleToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToggleToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToggleToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraToggleToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToggleToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToggleGroupToggleRequestEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraToggleGroupToggleRequestEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToggleGroupToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraToggleGroupToggleRequestEvent ./event-classes",
+    "syntax": "ts",
+    "input": "import { LyraToggleGroupToggleRequestEvent } from '@aceshooting/lyra-ui/event-classes';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraToggleGroupToggleRequestEvent"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraResizeInputEvent ./events",
+    "syntax": "ts",
+    "input": "import { LyraResizeEvent } from '@aceshooting/lyra-ui/events';",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-code-editor diagnostics",
+    "syntax": "lit",
+    "input": "html`<lr-code-editor .diagnostics=${this.v}></lr-code-editor>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:diagnostics"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel path",
+    "syntax": "lit",
+    "input": "html`<lr-drilldown-panel .path=${this.v}></lr-drilldown-panel>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:path"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drilldown-panel types",
+    "syntax": "lit",
+    "input": "html`<lr-drilldown-panel .types=${this.v}></lr-drilldown-panel>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:types"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-chat-viewport unreadStartIndex",
+    "syntax": "lit",
+    "input": "html`<lr-chat-viewport .unreadStartIndex=${this.v}></lr-chat-viewport>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:unreadStartIndex"
+    ]
+  },
+  {
+    "entry": "globals lr-dialog part close-button",
+    "syntax": "css",
+    "input": "lr-dialog::part(close-button) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button"
+    ]
+  },
+  {
+    "entry": "globals lr-dialog part close-button__base",
+    "syntax": "css",
+    "input": "lr-dialog::part(close-button__base) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button__base"
+    ]
+  },
+  {
+    "entry": "globals lr-drawer part close-button",
+    "syntax": "css",
+    "input": "lr-drawer::part(close-button) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button"
+    ]
+  },
+  {
+    "entry": "globals lr-drawer part close-button__base",
+    "syntax": "css",
+    "input": "lr-drawer::part(close-button__base) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button__base"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-code-block highlights",
+    "syntax": "lit",
+    "input": "html`<lr-code-block .highlights=${this.v}></lr-code-block>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:highlights"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-code-block-core highlights",
+    "syntax": "lit",
+    "input": "html`<lr-code-block-core .highlights=${this.v}></lr-code-block-core>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:highlights"
+    ]
   }
 ]

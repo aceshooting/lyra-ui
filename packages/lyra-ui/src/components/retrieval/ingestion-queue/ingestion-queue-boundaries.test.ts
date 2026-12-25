@@ -97,3 +97,14 @@ describe('lr-ingestion-queue boundaries', () => {
     expect(document.activeElement === document.body).to.equal(true);
   });
 });
+
+it('shows the empty state for items that are not a list', async () => {
+  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .items=${rowsOf(2)}></lr-ingestion-queue>`);
+  expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(2);
+  for (const items of [null, 'r0', { length: 2, 0: queued('r0') }]) {
+    (el as unknown as { items: unknown }).items = items;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(0);
+    expect(el.shadowRoot!.querySelector('[part="empty"]') === null).to.equal(false);
+  }
+});

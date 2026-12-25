@@ -45,6 +45,11 @@ describe('lr-live-chat tool approvals', () => {
     expect(shadow(element, '[data-action="approve-tool"]')?.textContent?.trim()).to.equal('Allow run');
     expect(shadow(element, '[data-action="deny-tool"]')?.textContent?.trim()).to.equal('Block run');
 
+    // The second click of a double click may belong to the request answered just before.
+    shadow(element, '[data-action="approve-tool"]')!.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, composed: true }));
+    await elementUpdated(element);
+    expect(runs).to.equal(0);
+    expect(shadow(element, '[part~="approval"]') === null).to.equal(false);
     shadow(element, '[data-action="approve-tool"]')!.click();
     await done;
     await elementUpdated(element);
@@ -58,7 +63,7 @@ describe('lr-live-chat tool approvals', () => {
     const danger = defineTool({
       name: 'drop_table',
       description: 'Drop table.',
-      inputSchema: { type: 'object', properties: { table: { type: 'string' } }, required: ['table'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { table: { type: 'string' } }, additionalProperties: false },
       requiresApproval: true,
       run: async () => {
         runs += 1;
@@ -68,7 +73,7 @@ describe('lr-live-chat tool approvals', () => {
     const fetch = providerFetch([
       toolStream('drop_table', { table: 'orders' }),
       textStream('Action was denied.'),
-      toolStream('drop_table', { table: 'users' }),
+      toolStream('drop_table', {}),
       textStream('Never reached.'),
     ]);
     const element = await fixture<LyraLiveChatElement>(html`
@@ -90,9 +95,41 @@ describe('lr-live-chat tool approvals', () => {
     const aborted = oneEvent(element, 'lr-live-error');
     await submit(element, 'Drop users');
     await waitFor(element, '[part~="approval"]');
+    expect(shadow(element, '.approval-args') === null, 'no empty argument preview').to.equal(true);
     element.stop();
     expect((await aborted).detail.code).to.equal('aborted');
     await waitUntil(() => shadow(element, '[part~="approval"]') === null, 'approval cleared on stop');
     expect(runs).to.equal(0);
+  });
+
+  it('leaves the question to approveTool, and refuses a pending tool when the element goes away', async () => {
+    const ran: string[] = [];
+    const publish = defineTool({
+      name: 'publish', description: 'Publish.', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+      requiresApproval: true, run: async input => { ran.push(String((input as Record<string, unknown>)['text']).slice(0, 5)); return 'ok'; },
+    });
+    const mount = (extra: Partial<LyraLiveChatElement> = {}): Promise<LyraLiveChatElement> => fixture<LyraLiveChatElement>(html`
+      <lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[publish]} .approveTool=${extra.approveTool}
+        .fetch=${providerFetch([toolStream('publish', { text: `first ${'x'.repeat(400)}` }), textStream('Done.')])}></lr-live-chat>`);
+    const asked: string[] = [];
+    const own = await mount({ approveTool: async request => { asked.push(request.name); return true; } });
+    await waitFor(own, '[data-control="model"]');
+    const done = oneEvent(own, 'lr-live-turn');
+    await submit(own, 'Publish');
+    await done;
+    expect([asked, ran, shadow(own, '[part~="approval"]') === null]).to.deep.equal([['publish'], ['first'], true]);
+
+    const element = await mount();
+    await waitFor(element, '[data-control="model"]');
+    await submit(element, 'Publish');
+    await waitFor(element, '[part~="approval"]');
+    const preview = shadow(element, '.approval-args')?.textContent ?? '';
+    expect([preview.length, preview.endsWith('…')]).to.deep.equal([240, true]);
+    const parent = element.parentElement!;
+    element.remove();
+    parent.append(element);
+    await elementUpdated(element);
+    expect(shadow(element, '[part~="approval"]') === null).to.equal(true);
+    expect(ran).to.deep.equal(['first']);
   });
 });

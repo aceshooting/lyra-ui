@@ -353,6 +353,14 @@ test('config says why a provider lists no models, and a turn without a model rep
   assert.deepEqual(await collect(transport.send(request({ model: '' }), new AbortController().signal)), [{ type: 'error', code: 'request' }]);
 });
 
+test('config reports a model list that failed for no known reason as failed', async () => {
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  const config = await browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, fetch: (async () => { throw new Error('socket'); }) as typeof fetch }).config!(new AbortController().signal);
+  assert.equal(JSON.stringify(config).includes('socket'), false);
+  assert.ok(config.providers[0]?.modelsError);
+});
+
 test('config stops waiting for a model list that never arrives', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const keys = keyStore();
@@ -439,7 +447,7 @@ test('a history store that never answers ends the turn after 30 seconds, and the
   const second = send('Two');
   assert.equal(await afterMs(t, 29_999, first), undefined);
   assert.deepEqual((await afterMs(t, 1, first))?.slice(-2).map(event => (event.type === 'status' ? event.tool : event.type)), ['done', 'history-failed']);
-  assert.equal((await afterMs(t, 0, second))?.at(-1)?.type, 'done');
+  assert.equal((await second).at(-1)?.type, 'done');
   assert.deepEqual(asked, ['One', 'Two']);
 });
 
@@ -449,4 +457,69 @@ test('browserTransport rejects reserved and duplicate host tool names', () => {
   assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('render_dashboard')] }), TypeError);
   assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('read_element_docs')] }), TypeError);
   assert.throws(() => browserTransport({ keys, catalog: liveDashboardCatalog, tools: [make('dup'), make('dup')] }), TypeError);
+});
+
+test('presets that cannot be used are left out or refused, and the hosted ones are the default', async () => {
+  const signal = new AbortController().signal;
+  const plain = browserTransport({ keys: keyStore(), catalog: liveDashboardCatalog });
+  const defaults = (await plain.config!(signal)).providers;
+  assert.ok(defaults.length > 1 && defaults.every(provider => provider.keyRequired));
+  const broken = browserTransport({ presets: ['ollama'], baseUrls: { ollama: 'not a url' }, keys: keyStore(), catalog: liveDashboardCatalog });
+  const config = await broken.config!(signal);
+  assert.deepEqual([config.providers, config.defaultProvider], [[], undefined]);
+  assert.deepEqual(await collect(broken.send({ prompt: 'Hi', history: [], model: 'm' }, signal)), [{ type: 'error', code: 'request' }]);
+
+  const keys = keyStore();
+  keys.set('anthropic', KEY, false);
+  const unversioned = browserTransport({ presets: ['anthropic'], keys, catalog: liveDashboardCatalog });
+  assert.equal((await unversioned.config!(signal)).providers[0]!.modelsError, 'request');
+  const sent: Captured[] = [];
+  const versioned = browserTransport({ presets: ['anthropic'], anthropicVersion: 'v1', keys, catalog: liveDashboardCatalog, fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+    sent.push({ url: String(url), init: init ?? {} });
+    return Response.json({ data: [] });
+  }) as typeof fetch });
+  await versioned.config!(signal);
+  assert.equal(new Headers(sent[0]!.init.headers).get('anthropic-version'), 'v1');
+});
+
+test('effort, view context and limits reach the model, and a refusal without a conversation id is stored as one', async () => {
+  const records: HistoryRecord[] = [];
+  const history = { append: async (record: HistoryRecord) => { records.push(record); } } as unknown as ConversationStore;
+  const keys = keyStore();
+  keys.set('openai', KEY, false);
+  let body: Record<string, unknown> = {};
+  const transport = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, history, limits: { maxTokens: 321 }, fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
+    body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return sse(`${delta({}, 'content_filter')}data: [DONE]\n\n`);
+  }) as typeof fetch });
+  const { conversationId: _, provider: __, ...rest } = request({ effort: 'high', viewContext: 'view text' });
+  assert.equal((await collect(transport.send(rest, new AbortController().signal))).some(event => event.type === 'error' && event.code === 'refusal'), true);
+  assert.match(JSON.stringify(body), /321/u);
+  assert.match(JSON.stringify(body['messages']), /view text/u);
+  assert.deepEqual([records[0]!.outcome, records[0]!.errorCode], ['refusal', 'refusal']);
+  assert.match(records[0]!.conversationId, /^[0-9a-f-]{36}$/u);
+});
+
+test('a tool that returns nothing reports null; one whose result is no JSON, or cannot be told apart, reports none', async () => {
+  const circular: Record<string, unknown> = {};
+  circular['self'] = circular;
+  const inputSchema = { type: 'object', properties: {} } as const;
+  const tools: LiveTool[] = [
+    defineTool({ name: 'quiet', description: 'd', inputSchema, run: async () => undefined as unknown as string }),
+    defineTool({ name: 'circular', description: 'd', inputSchema, run: async () => circular as never }),
+    { name: 'rewritten', description: 'd', inputSchema, validate: () => ({ ok: true, value: 'same' }), run: async () => 'ok' },
+  ];
+  const calls = [{ name: 'quiet', args: {} }, { name: 'circular', args: {} }, { name: 'rewritten', args: { a: 1 } }, { name: 'rewritten', args: { a: 2 } }];
+  const events = finished(await collect(toolTurn(tools, calls).send(request(), new AbortController().signal)));
+  assert.deepEqual(events.map(event => [event.name, event.state, 'result' in event ? event.result : 'none']), [
+    ['quiet', 'done', null], ['circular', 'error', 'none'], ['rewritten', 'done', 'none'], ['rewritten', 'done', 'none'],
+  ]);
+});
+
+test('a caller that stops while the first catalog loads gets no reply', async () => {
+  const controller = new AbortController();
+  const { transport, keys, captured } = setup([textRound('late')], { catalog: async () => { controller.abort(); return liveDashboardCatalog; } });
+  keys.set('openai', KEY, false);
+  assert.deepEqual(await collect(transport.send(request(), controller.signal)), [{ type: 'error', code: 'aborted' }]);
+  assert.equal(captured.length, 0);
 });

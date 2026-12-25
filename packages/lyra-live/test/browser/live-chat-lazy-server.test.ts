@@ -20,7 +20,12 @@ describe('lr-live-chat with an endpoint', () => {
       await answer.opened;
       return new Response(null, { status: 503 });
     }) as typeof fetch;
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" endpoint="/api/assistant" .fetch=${fetchFn}></lr-live-chat>`);
+    // An endpoint replaced while the transport module still loads is never asked.
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const element = Object.assign(document.createElement('lr-live-chat') as LyraLiveChatElement, { mode: 'server', endpoint: '/api/old', fetch: fetchFn });
+    host.append(element);
+    await element.updateComplete;
+    element.endpoint = '/api/assistant';
     await waitFor(element, '[part~="composer"] [data-control="model"]');
     expect(DASHBOARD_MODULES.filter(requested)).to.deep.equal([]);
     await submit(element, 'Weather');

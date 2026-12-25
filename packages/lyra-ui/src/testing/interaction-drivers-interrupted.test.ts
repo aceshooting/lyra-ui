@@ -87,3 +87,9 @@ describe('interaction drivers interrupted while they wait for rendering', () => 
     expect([el.open, clicks]).to.deep.equal([false, 0]);
   });
 });
+
+it('reports a currency picker whose control is gone', async () => {
+  const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker></lr-currency-picker>`);
+  picker.renderRoot.replaceChildren();
+  expect(await failure(chooseCurrency(picker, 'EUR'))).to.equal('chooseCurrency(): the currency picker has not rendered its control yet.');
+});

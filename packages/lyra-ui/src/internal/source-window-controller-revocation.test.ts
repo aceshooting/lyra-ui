@@ -629,3 +629,20 @@ it('rejects duplicate indexed identities without replacing the first admitted ro
     expect(test.control.source.keyAt!(0)).to.equal('first');
   } finally { test.cleanup(); }
 });
+
+it('answers null when cancelling the previous lookup replaces the source', async () => {
+  const test = setup();
+  const reads: string[] = [];
+  test.bind({ count: 2, read: async () => [], indexOfKey: (key: string, context: LyraSourceContext) => {
+    reads.push(key);
+    context.signal.addEventListener('abort', () => test.bind({ count: 3, itemAt: index => ({ key: `new-${index}` }), indexOfKey: () => 2 }, 2), { once: true });
+    return 1;
+  } } as unknown as LyraIndexedView<Row>);
+  try {
+    expect(await test.control.resolveKey('first')).to.equal(1);
+    expect(await test.control.resolveKey('second')).to.equal(null);
+    expect(reads).to.deep.equal(['first']);
+    expect(test.control.source.count).to.equal(3);
+    expect(await test.control.resolveKey('new-2')).to.equal(2);
+  } finally { test.cleanup(); }
+});

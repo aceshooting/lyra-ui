@@ -32,3 +32,17 @@ describe('lr-entity-dossier hardening', () => {
     }
   });
 });
+
+it('passes supporting rows to the confidence and ignores a tab it does not have', async () => {
+  const el = await fixture<LyraEntityDossier>(html`<lr-entity-dossier .entity=${{ id: 'e1', label: 'Ada' }}
+    .confidence=${{ label: 'Confidence', value: '80', rows: [{ label: 'Sources', value: '4' }] } as unknown as LyraEntityDossierConfidence}></lr-entity-dossier>`);
+  const stat = el.shadowRoot!.querySelector('[part="confidence"]') as HTMLElement & { rows: readonly unknown[] };
+  expect(stat.rows.length).to.equal(1);
+  const shown: unknown[] = [];
+  el.addEventListener('lr-tab-show', (event) => { shown.push(event.detail); });
+  const tabs = el.shadowRoot!.querySelector('lr-tab-group')!;
+  const before = tabs.active;
+  tabs.dispatchEvent(new CustomEvent('lr-tab-show', { bubbles: true, composed: true, detail: { name: 'secrets' } }));
+  await el.updateComplete;
+  expect([shown.length, tabs.active]).to.deep.equal([0, before]);
+});

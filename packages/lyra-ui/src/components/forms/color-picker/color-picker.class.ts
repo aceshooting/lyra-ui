@@ -14,7 +14,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import {
   deferredPlaceReady as place,
   loadAnchoredOverlayRuntime,
@@ -610,10 +610,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.externalDescriptionLease = undefined;
   }
 
-  private labelId = nextId('color-picker-label');
-  private valueTextId = nextId('color-picker-value');
-  private triggerId = nextId('color-picker-trigger');
-  private panelId = nextId('color-picker-panel');
+  private labelId = 'color-picker-label';
+  private valueTextId = 'color-picker-value';
+  private triggerId = 'color-picker-trigger';
+  private panelId = 'color-picker-panel';
 
   /** Manages pointer-captured drag previews on the saturation grid and sliders. */
   private readonly dragController = new ColorSurfaceDragController({

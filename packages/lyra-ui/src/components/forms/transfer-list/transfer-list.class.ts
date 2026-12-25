@@ -1,7 +1,7 @@
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -284,11 +284,11 @@ export class LyraTransferList extends FormAssociated(
   @state() private _availableViewportHeight = DEFAULT_VIEWPORT_HEIGHT;
   @state() private _selectedViewportHeight = DEFAULT_VIEWPORT_HEIGHT;
 
-  private readonly idPrefix = nextId('transfer-list');
-  private readonly availableListId = nextId('transfer-available');
-  private readonly selectedListId = nextId('transfer-selected');
-  private readonly availableRowPrefix = nextId('transfer-avail-row');
-  private readonly selectedRowPrefix = nextId('transfer-sel-row');
+  private readonly idPrefix = 'transfer-list';
+  private readonly availableListId = 'transfer-available';
+  private readonly selectedListId = 'transfer-selected';
+  private readonly availableRowPrefix = 'transfer-avail-row';
+  private readonly selectedRowPrefix = 'transfer-sel-row';
 
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);

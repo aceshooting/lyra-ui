@@ -15,8 +15,7 @@ export function normalizeLyraTimestamp(value: LyraTimestamp | undefined): Date |
         ? readDateEpochMs(value)
         : new Date(value).getTime();
     if (epoch === undefined || !Number.isFinite(epoch)) return undefined;
-    const date = new Date(epoch);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    return new Date(epoch);
   } catch {
     return undefined;
   }

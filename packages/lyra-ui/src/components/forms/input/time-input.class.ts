@@ -19,7 +19,7 @@ import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../interna
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
@@ -542,11 +542,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   /** Each column's keyboard-roved option, recorded against the selection it roved away from so a
    *  later selection change in that column hands the tab stop back to the selected option. */
   private readonly rovedOptions = new Map<SegmentName, { value: number | DayPeriod; selected: number | DayPeriod | null }>();
-  private inputId = nextId('time-input');
-  private labelId = nextId('time-input-label');
-  private readonly supportingId = nextId('time');
-  private requiredDescriptionId = nextId('time-input-required');
-  private popupId = nextId('time-input-popup');
+  private inputId = 'time-input';
+  private labelId = 'time-input-label';
+  private readonly supportingId = 'time';
+  private requiredDescriptionId = 'time-input-required';
+  private popupId = 'time-input-popup';
   private readonly hostDescription = new HostDescriptionController(
     this,
     () => this.renderRoot.querySelector<HTMLElement>('[part~="input"]'),

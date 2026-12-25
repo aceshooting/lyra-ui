@@ -96,3 +96,14 @@ it('retires queued requests when a host changes composition and lets the old com
   expect(replacement.scope.isCurrent()).to.equal(true);
   release!();
 });
+
+it('tells every retired subscriber even when one of them fails', () => {
+  const first = registered(), told: string[] = [];
+  first.scope.onInvalidate(() => { told.push('first'); throw new Error('subscriber failure'); });
+  first.scope.onInvalidate(() => { told.push('second'); });
+  const second = registered(first.owner);
+  expect(told).to.deep.equal(['first', 'second']);
+  first.scope.onInvalidate(() => { told.push('late'); });
+  expect(told).to.deep.equal(['first', 'second', 'late']);
+  expect(second.scope.isCurrent()).to.equal(true);
+});

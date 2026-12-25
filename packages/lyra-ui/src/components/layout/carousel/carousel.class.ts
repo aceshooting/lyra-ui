@@ -829,7 +829,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const format = getNumberFormat(this.effectiveLocale);
 
     slides.forEach((slide, slideIndex) => {
-      const snapshot = this.snapshots.get(slide)!;
+      // Moving focus above can run a listener that removes the carousel, which restores its slides.
+      const snapshot = this.snapshots.get(slide);
+      if (!snapshot) return;
       if (slide.localName === tag('carousel-item')) {
         this.restoreAttribute(slide, 'role', snapshot.role ?? 'group');
         this.restoreAttribute(

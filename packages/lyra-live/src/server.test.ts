@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import { fakeConnector, textRound } from '../test/fake-connector.js';
-import { chat, get, harness, ORIGIN, post, SECRET, url } from '../test/server-fixtures.js';
+import { fakeConnector, textRound, unanswered } from '../test/fake-connector.js';
+import { chat, get, harness, memoryStore, ORIGIN, post, SECRET, url } from '../test/server-fixtures.js';
 import { createLiveChatHandler, LIVE_PROTOCOL } from './server.js';
+import { sameOwner } from './server-http.js';
 import { defineTool, LiveToolError } from './tools.js';
 
 const echoTool = defineTool({
@@ -249,4 +250,49 @@ test('readJsonBody enforces chunk cap and copies reused chunk buffers safely', a
   } as RequestInit));
   assert.equal(capped.status, 413);
   assert.equal(await errorOf(capped), 'too-large');
+});
+
+test('/config leaves out a provider without models and falls back to the first one that has some', async t => {
+  const empty = { ...fakeConnector([]), listModels: async () => [] };
+  const silent = { ...fakeConnector([]), listModels: () => unanswered() };
+  const listed = { ...fakeConnector([]), listModels: async () => [{ id: 'm', label: '' }] };
+  t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+  const h = harness([], { defaultProvider: 'empty', providers: {
+    empty: { connector: empty, models: 'list' }, silent: { connector: silent, models: 'list' },
+    local: { connector: fakeConnector([]), models: ['a'], baseUrl: 'http://localhost:1234/v1' },
+  } });
+  const config = await (await h.handler(get('/config'))).json() as { defaultProvider: string; providers: { id: string; dataLeavesHost: boolean }[] };
+  assert.deepEqual([config.defaultProvider, config.providers.map(p => [p.id, p.dataLeavesHost])], ['local', [['local', false]]]);
+  assert.deepEqual([(await harness([], { providers: { empty: { connector: empty, models: 'list' } } }).handler(get('/config'))).status], [502]);
+  t.mock.restoreAll();
+  const labelled = await (await harness([], { providers: { listed: { connector: listed, models: 'list' } } }).handler(get('/config'))).json() as { providers: { models: unknown[] }[] };
+  assert.deepEqual(labelled.providers[0]!.models, [{ id: 'm', label: 'm' }]);
+});
+
+test('paths with malformed or unknown segments are refused without asking the store', async () => {
+  const h = harness();
+  for (const [path, status] of [['', 404], ['/history/%E0%A4%A', 400], ['/history/short/export', 400], ['/history/conversation-1/other', 404]] as const) {
+    assert.equal((await h.handler(get(path))).status, status, path);
+  }
+});
+
+test('a body that is missing, untyped or breaks off is refused, and a fault of the host answers 500 without a reason', async () => {
+  const h = harness();
+  const send = (init: RequestInit) => h.handler(new Request(url('/tools'), { method: 'POST', ...init }));
+  const cut = new ReadableStream({ start(controller) { controller.error(new Error('reset')); } });
+  assert.equal((await send({})).status, 415);
+  assert.equal((await send({ headers: { 'content-type': 'application/json' } })).status, 400);
+  assert.equal((await send({ headers: { 'content-type': 'application/json' }, body: cut, duplex: 'half' } as RequestInit)).status, 400);
+  for (const path of ['/chat', '/history']) assert.equal((await h.handler(post(path, []))).status, 400, path);
+  const fault = harness([], { get historyAppend(): 'public' { return 'public'; }, store: { ...memoryStore(), get list(): never { throw new Error('secret'); } } });
+  const response = await fault.handler(get('/history'));
+  assert.deepEqual([response.status, await response.json()], [500, { error: 'failed' }]);
+});
+
+test('owners are equal by value whatever their key order, and never across shapes', () => {
+  const pairs: [unknown, unknown, boolean][] = [
+    [undefined, null, true], ['a', 'a', true], ['a', 'b', false], ['a', null, false], [{ a: 1, b: [1, 2] }, { b: [1, 2], a: 1 }, true],
+    [{ a: 1 }, { a: 1, b: 2 }, false], [{ a: undefined }, { b: undefined }, false], [[1], [2], false], [[1], { 0: 1 }, false], [[1], [1, 2], false], [1, { a: 1 }, false],
+  ];
+  for (const [a, b, equal] of pairs) assert.deepEqual([sameOwner(a, b), sameOwner(b, a)], [equal, equal], `${JSON.stringify(a)} ${JSON.stringify(b)}`);
 });

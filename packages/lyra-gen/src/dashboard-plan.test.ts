@@ -266,3 +266,46 @@ test('dryRunDashboard treats an undefined live member as empty rather than inval
   assert.equal(repeatUndefined.panels[0]!.status, 'empty');
   assert.equal(repeatUndefined.publishable, true);
 });
+
+test('a dry run tells an empty, an unreadable and an unasked source apart', async () => {
+  const dry = (children: unknown[], options: object) => dryRunDashboard(view(children), catalog, { queryProvider: async () => ({ total: 1 }), ...options } as never);
+  const statusOf = async (children: unknown[], options: object = {}) => (await dry(children, options)).panels.at(-1)?.status;
+  assert.equal(await statusOf([picker, revenue]), 'ok');
+  assert.equal(await statusOf([picker, revenue], { maxQueries: 0 }), 'failed');
+  assert.equal(await statusOf([picker, revenue], { maxQueries: Number.NaN, timeoutMs: -1 }), 'ok');
+  assert.equal(await statusOf([picker, revenue], { queryProvider: async () => ({ total: () => 1 }) }), 'invalid-result');
+  assert.equal((await dry([picker, revenue], { signal: AbortSignal.abort() })).aborted, true);
+  const live = { id: 'live', type: 'total', props: { label: 'Now' }, liveReads: { value: '/a/b' } };
+  assert.equal(await statusOf([live], { liveData: { a: { b: 5 } } }), 'ok');
+  assert.equal(await statusOf([live], { liveData: { a: 5 } }), 'empty');
+  assert.equal(await statusOf([live], { liveData: { a: { get b() { return 5; } } } }), 'invalid-result');
+  assert.equal(await statusOf([live], { liveData: { a: new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('no'); } }) } }), 'invalid-result');
+  const list = { id: 'list', type: 'list', repeat: { items: '/rows', key: '/id' }, children: [{ id: 'row', type: 'row', itemReads: { value: '/v' } }] };
+  assert.equal(await statusOf([list], { liveData: { rows: [] } }), 'empty');
+  assert.equal(await statusOf([list], { liveData: { get rows() { return []; } } }), 'invalid-result');
+});
+
+test('the last-row warning names a comparison and an empty state adds none', () => {
+  const boards: LyraGenCatalog = { ...catalog, components: { ...catalog.components, board: { tag: 'div', properties: {}, children: true } } };
+  const when = (op: string, value: JsonValue) => ({ source: 'state', pointer: '/region', op, value });
+  const warned = (...children: unknown[]) => planDashboard(view([{ id: 'b', type: 'board', children }]), boards).warnings.filter(warning => warning.code === 'layout.last-row').map(warning => warning.message);
+  const one = warned({ id: 'x', type: 'total', visible: when('in', ['eu', 'us']) });
+  assert.equal(one.length, 1); assert.match(one[0]!, /when \/region in \["eu","us"\]/u);
+  assert.match(warned({ id: 'x', type: 'total', visible: when('gt', 3) })[0]!, /when \/region gt 3/u);
+});
+
+test('parameters below an owned path are owned, and hostile or missing data is judged, not thrown', async () => {
+  const nested = view([{ ...picker, bindings: { value: '/filter' } }, { ...revenue, dataQuery: { name: 'revenue', paramReads: { region: '/filter/region' } } }]);
+  assert.deepEqual(planDashboard(nested, catalog).panels[1]!.sources.query!.params, [{ name: 'region', source: 'state', pointer: '/filter/region', owned: true }]);
+  const live = view([{ id: 'v', type: 'total', props: { label: 'V' }, liveReads: { value: '/a/b' } }]);
+  const status = async (liveData: unknown): Promise<string> => (await dryRunDashboard(live, catalog, { liveData: liveData as JsonValue, queryProvider: () => null })).panels[0]!.status;
+  const throwing = new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('no'); }, get() { throw new Error('no'); } });
+  for (const [data, expected] of [[{ a: { b: 1 } }, 'ok'], [{ a: { b: () => 1 } }, 'invalid-result'], [{ a: throwing }, 'invalid-result'], [{ a: 5 }, 'empty'], [{}, 'empty']] as const) assert.equal(await status(data), expected);
+  const repeated = view([{ id: 'l', type: 'list', dataQuery: { name: 'rows' }, repeat: { items: '/rows', key: '/id', max: 5 }, children: [{ id: 'r', type: 'row', itemReads: { value: '/v' } }] }]);
+  const rows = async (value: unknown) => (await dryRunDashboard(repeated, catalog, { queryProvider: () => value as JsonValue })).panels[0]!.status;
+  for (const [value, expected] of [[{ rows: [] }, 'empty'], [{ rows: 'x' }, 'empty'], [{ rows: [{ id: '1', v: 1 }] }, 'ok']] as const) assert.equal(await rows(value), expected);
+  const fromLive = view([{ id: 'l', type: 'list', repeat: { from: 'live', items: '/rows', key: '/id', max: 5 }, children: [{ id: 'r', type: 'row', itemReads: { value: '/v' } }] }]);
+  assert.equal((await dryRunDashboard(fromLive, catalog, { liveData: { rows: [{ id: '1', v: 1 }] }, queryProvider: () => null })).panels[0]!.status, 'ok');
+  const run = await dryRunDashboard(base, catalog, { bindingState: 'not an object', queryProvider: () => ({ total: 1 }) });
+  assert.equal(run.panels.length, 2);
+});

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { peerPin } from '../bin/init.mjs';
 
 const cli = fileURLToPath(new URL('../bin/lyra-live.mjs', import.meta.url));
 const scratchRoot = fileURLToPath(new URL('../.test-output/', import.meta.url));
@@ -92,7 +93,9 @@ test('a partial earlier scaffold is refused before any file is written', () => s
 }));
 
 test('bad arguments exit 2 with usage on stderr', () => {
-  for (const args of [['init', 'app', '--mode', 'desktop'], ['init', 'a', 'b'], ['init', '--mode'], ['init', '--color', 'red'], ['deploy'], ['check-server']]) {
+  for (const args of [['init', 'app', '--mode', 'desktop'], ['init', 'a', 'b'], ['init', '--mode'], ['init', '--color', 'red'], ['deploy'], [], ['check-server'],
+    ['init', '--mode', 'server', '--mode', 'server'], ['init', '--smoke', '--smoke'],
+    ['check-server', 'https://user:password@example.com/'], ['check-server', 'http://fake.test/?a=1'], ['check-server', 'http://fake.test/#a']]) {
     const result = run(...args);
     assert.equal(result.status, 2, `${args.join(' ')} exits 2`);
     assert.match(result.stderr, /lyra-live init \[directory\] \[--mode server\|browser\]/u, `${args.join(' ')} prints usage`);
@@ -101,6 +104,24 @@ test('bad arguments exit 2 with usage on stderr', () => {
   const help = run('--help');
   assert.equal(help.status, 0);
   assert.match(help.stdout, /lyra-live check-server <url>/u);
+});
+
+test('a target that cannot be written is reported as JSON without its path', () => scratch(async base => {
+  await writeFile(join(base, 'file'), '');
+  for (const target of [join('file', 'app'), 'x'.repeat(300)]) {
+    const result = run('init', join(base, target));
+    assert.equal(result.status, 1);
+    assert.equal(JSON.parse(result.stdout).diagnostics[0].code, 'cli.failed');
+    assert.equal(result.stdout.includes(base), false);
+  }
+}));
+
+test('a starter pins the declared range, else the installed version, else latest', async () => {
+  const pin = (range, name = '@aceshooting/lyra-ui') => peerPin({ peerDependencies: { [name]: range } }, name);
+  assert.deepEqual([await pin('^40.1.2'), await pin('~40.1.2'), await pin('40.1.2')], ['^40.1.2', '~40.1.2', '^40.1.2']);
+  assert.match(await pin('workspace:^'), /^\^\d+\.\d+\.\d+$/u);
+  assert.equal(await pin('workspace:^', '@aceshooting/not-installed'), 'latest');
+  assert.equal(await peerPin({}, '@aceshooting/not-installed'), 'latest');
 });
 
 test('the server starter imports only public lyra-live and lyra-gen subpaths, node builtins and its own files', () => scratch(async base => {

@@ -134,3 +134,46 @@ test('ssr renderGenSnapshot and live-dashboard-catalog bundles exclude browser l
   const pureCode = pureBundle.outputFiles[0].text;
   assert.equal(pureCode.includes('lr-chat-viewport.js'), false, 'initialCatalog must tree-shake away when only reviewedExamples is imported');
 });
+
+const markupOf = async (root, options) => {
+  const result = renderGenSnapshot(snapshotFor(root), initialCatalog, options);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  return collectResult(render(result.value.template));
+};
+
+test('SSR names what its static profile cannot show', () => {
+  const table = { caption: 'T', columns: [{ key: 'c0', label: 'A' }], rows: [{ c0: 1 }] };
+  const cases = [
+    [{ id: 'n', type: 'text', text: 'x', visible: { source: 'live', pointer: '/a', op: 'truthy' } }, /live data/u], [{ id: 'n', type: 'text', text: 'x', a11y: { description: 'more' } }, /accessible-name label/u],
+    [{ id: 'n', type: 'option', props: { value: 'a' }, text: 'A' }, /children of a select/u], [{ id: 'n', type: 'table', props: { ...table, maxRows: 1, rows: [{ c0: 1 }, { c0: 2 }] } }, /row limit/u],
+  ];
+  for (const [root, message] of cases) {
+    const result = renderGenSnapshot(snapshotFor(root), initialCatalog);
+    assert.equal(result.ok, false, JSON.stringify(root));
+    assert.match(JSON.stringify(result.diagnostics), message);
+  }
+  assert.equal(renderGenSnapshot(snapshotFor({ id: 'group', type: 'row', children: Array.from({ length: 5 }, (_, index) => ({ id: `c${index}`, type: 'card' })) }), initialCatalog, { limits: { maxDiagnostics: 2 } }).diagnostics.length, 2);
+});
+
+test('SSR refuses a locale or direction that is none', () => {
+  for (const options of [{ direction: 'up' }, { locale: 7 }, { locale: 'x'.repeat(65) }, { locale: '' }]) {
+    assert.equal(renderGenSnapshot(snapshotFor({ id: 't', type: 'text', text: 'x' }), initialCatalog, options).diagnostics[0].code, 'ssr.context', JSON.stringify(options));
+  }
+});
+
+test('SSR connects hints and errors to their field and names controls by their accessibility label', async () => {
+  const markup = await markupOf({ id: 'form', type: 'form', a11y: { label: 'Order' }, children: [
+    { id: 'amount', type: 'input', props: { label: 'Amount', hint: 'Whole numbers', errorText: 'Too large', value: '9' } }, { id: 'notes', type: 'textarea', props: { label: 'Notes', errorText: 'Missing' } },
+    { id: 'send', type: 'button', text: 'Send', a11y: { label: 'Send the order' } }, { id: 'pick', type: 'select', props: { label: 'Pick', value: 'none' } }, { id: 'empty', type: 'stack' },
+  ] });
+  assert.match(markup, /aria-label="Order"/u);
+  assert.match(markup, /aria-describedby="gen-ssr-server-test-amount-hint gen-ssr-server-test-amount-error"/u);
+  assert.match(markup, /<small id="gen-ssr-server-test-notes-error">[^/]*Missing/u);
+  assert.match(markup, /aria-label="Send the order"/u);
+});
+
+test('SSR shows cells without a format as they are', async () => {
+  const root = { id: 'table', type: 'table', props: { caption: 'T', columns: [{ key: 'c0', label: 'A' }, { key: 'c1', label: 'B' }], rows: [{ c0: 1234.5, c1: null }, { c0: true, c1: 'x' }] } };
+  const cells = markup => [...markup.matchAll(/<td>(.*?)<\/td>/gsu)].map(match => match[1].replace(/<!--.*?-->/gsu, ''));
+  assert.deepEqual(cells(await markupOf(root)), ['1234.5', '', 'true', 'x']);
+});

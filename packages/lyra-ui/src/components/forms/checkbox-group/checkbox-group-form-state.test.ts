@@ -532,6 +532,10 @@ describe('lr-checkbox-group setCustomValidity()', () => {
 
     form.requestSubmit();
     expect(submits, 'a custom error blocks submission').to.equal(1);
+
+    el.setCustomValidity(undefined as unknown as string);
+    expect(el.validity.customError, 'a missing message clears it').to.equal(false);
+    expect(el.checkValidity()).to.equal(true);
   });
 
   it('survives an intrinsic revalidation', async () => {

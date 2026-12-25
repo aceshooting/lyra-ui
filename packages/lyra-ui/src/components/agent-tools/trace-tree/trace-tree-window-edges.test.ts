@@ -1,6 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-trace-tree.js';
 import type { LyraTraceTree } from '../../lr-trace-tree.js';
+import { projectLyraSpans } from './span-projection.js';
 import type { LyraSpan } from './span.js';
 
 const spans = (count: number): LyraSpan[] => Array.from({ length: count }, (_, index) => ({
@@ -58,4 +59,18 @@ describe('lr-trace-tree window edges', () => {
     await el.updateComplete;
     expect(tabStops(el)).to.deep.equal(['s0']);
   });
+});
+
+it('hands the tab stop to the collapsed ancestor when a refresh hides the focused span', async () => {
+  const nested = (): LyraSpan[] => spans(4).map((span, index) => index === 1 || index === 2 ? { ...span, parentId: `s${index - 1}` } : span);
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${nested()} active-span-id="s2"></lr-trace-tree>`);
+  expect(tabStops(el)).to.deep.equal(['s2']);
+  el.shadowRoot!.querySelector<HTMLElement>('[data-id="s0"] [part="toggle"]')!.click();
+  await el.updateComplete;
+  expect(rows(el).map(row => row.dataset['id'])).to.deep.equal(['s0', 's3']);
+  expect(tabStops(el)).to.deep.equal(['s0']);
+});
+
+it('renders an unloaded span list as an empty trace', () => {
+  expect(projectLyraSpans(null as unknown as LyraSpan[]).spans.length).to.equal(0);
 });

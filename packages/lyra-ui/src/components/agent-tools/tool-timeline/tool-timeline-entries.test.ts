@@ -336,3 +336,16 @@ it('restores opened result surfaces and syncs input truncation tracking across d
   expect(resultLoads).to.equal(1);
   expect(sinkTexts('polite').slice(before)).not.to.include('Retained 10,000 of 10,001');
 });
+
+it('returns to an earlier entries list without losing or repeating rows', async () => {
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline></lr-tool-timeline>`);
+  el.entries = [makeEntry({ id: 'a', name: 'First' })];
+  const first = el.entries;
+  await el.updateComplete;
+  el.entries = [makeEntry({ id: 'b', name: 'Second' }), makeEntry({ id: 'c', name: 'Third' })];
+  await el.updateComplete;
+  expect(entriesEl(el).length).to.equal(2);
+  el.entries = first;
+  await el.updateComplete;
+  expect(entriesEl(el).length).to.equal(1);
+});

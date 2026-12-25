@@ -217,6 +217,8 @@ promotes to a named `role="dialog"` and remains open while pointer or focus is w
 from either the trigger or popup closes it; Escape from popup content returns focus to the trigger's
 real composed focus target. Bubbling `focusin`/`focusout` keeps the tooltip open when focus moves
 within a wrapper trigger or between interactive popup controls.
+A closed tooltip does not inspect its content: the role is settled in the update that opens it, and the
+description when the trigger takes focus. In `label` mode the content is always tracked.
 The content scan follows the live composed assignment through forwarding slots. Reassignment,
 external descendant text/actionability changes, and relevant composed-ancestor visibility changes
 update both the hidden description proxy and popup role; when a forwarding slot becomes genuinely

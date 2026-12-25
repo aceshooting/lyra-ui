@@ -113,7 +113,8 @@ export function decodeDib(reader: BinaryReader, at: DibLocation, budget: Metafil
 
   const paletteEntry = core ? 3 : 4;
   const declared = core ? 0 : reader.u32(header + 32);
-  const colors = depth > 8 ? declared : declared || 2 ** depth;
+  // A PNG or JPEG has a depth of zero, and no palette unless it declares one.
+  const colors = depth > 8 || depth === 0 ? declared : declared || 2 ** depth;
   const masksAfterHeader = headerBytes >= MASKED_HEADER_BYTES
     ? 0
     : compression === BIT_FIELDS ? 12 : compression === ALPHA_BIT_FIELDS ? 16 : 0;

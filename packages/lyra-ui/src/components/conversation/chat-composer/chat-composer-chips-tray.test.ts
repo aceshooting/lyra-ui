@@ -70,3 +70,19 @@ describe('lr-chat-composer chips tray', () => {
     await waitUntil(() => tray.tabIndex === 0, 'the grown chip makes the tray scroll');
   });
 });
+
+it('shows the focused control, not its wrapper, when one wrapper holds every chip', async () => {
+  const el = await composer(0);
+  const wrapper = document.createElement('div');
+  wrapper.slot = 'chips';
+  wrapper.style.flex = 'none';
+  wrapper.append(...Array.from({ length: 8 }, (_, index) => chip(`file ${index}`)));
+  for (const node of wrapper.children) (node as HTMLElement).style.display = 'block';
+  el.append(wrapper);
+  await waitUntil(() => trayOf(el).tabIndex === 0);
+  for (const index of [7, 0, 4]) {
+    const target = wrapper.children[index] as HTMLElement;
+    await focusByKeyboard(target);
+    await waitUntil(() => room(el, target) >= 0, `chip ${index} is in view`);
+  }
+});

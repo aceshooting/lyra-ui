@@ -107,9 +107,19 @@ describe('lr-live-chat layout', () => {
     element.addEventListener('lr-live-save', event => event.preventDefault(), { once: true });
     shadow(element, '[part~="more"]')!.dispatchEvent(new CustomEvent('lr-select', { detail: { item: items[0] } }));
     expect((await saved).detail.title).to.equal('Sales by region');
+    shadow(element, '[part~="more"]')!.dispatchEvent(new CustomEvent('lr-select', { detail: { item: items[2] } }));
+    await dialogOpen(element, 'history', true);
+    // Without a store and a dashboard there is nothing left to offer.
+    element.history = undefined;
+    await elementUpdated(element);
+    expect([...element.shadowRoot!.querySelectorAll<HTMLElement & { value: string }>('[part~="more"] > lr-dropdown-item')].map(item => item.value)).to.deep.equal(['save', 'export']);
+    element.reset();
+    await waitUntil(() => shadow(element, '[data-action="more"]') === null, 'empty More menu dropped');
+    element.history = memoryStore();
+    await waitFor(element, '[data-action="more"]');
     element.style.inlineSize = '1200px';
     await waitUntil(() => shadow(element, '[data-action="more"]') === null, 'wide bar drops the More menu');
-    expect(shadow(element, '[part~="header"] [data-action="save"]') !== null).to.equal(true);
+    expect(shadow(element, '[part~="header"] [data-action="history"]') !== null).to.equal(true);
   });
 
   it('shows no mode switch for a single mode and no Settings in scripted mode', async () => {

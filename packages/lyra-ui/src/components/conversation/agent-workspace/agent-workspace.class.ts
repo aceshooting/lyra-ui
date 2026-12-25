@@ -68,6 +68,8 @@ const toolIdentity = (entry: ToolTimelineEntry): unknown => {
   return `${typeof sourceKey === 'string' ? sourceKey : ''}\u0000${id}`;
 };
 
+const NO_MESSAGES: readonly ChatMessage[] = Object.freeze([]);
+
 interface EffectiveWorkspaceMessage {
   message: ChatMessage;
   sourceIndex: number;
@@ -498,7 +500,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   private messagesMemo?: { source: readonly ChatMessage[]; result: readonly EffectiveWorkspaceMessage[] };
 
   private get effectiveMessages(): readonly EffectiveWorkspaceMessage[] {
-    const source = this.messages;
+    const source = this.messages ?? NO_MESSAGES;
     if (this.messagesMemo?.source === source) return this.messagesMemo.result;
     const loss = publicCollectionTruncation(this, 'messages');
     const sourceOffset = loss?.kept === 'newest' ? loss.source - source.length : 0;

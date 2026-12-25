@@ -274,4 +274,18 @@ describe('ModalSurfaceController.show', () => {
       await host.updateComplete;
     });
   }
+
+  it('gives an authored visibility back, and leaves a popover mode the author changed meanwhile', async function () {
+    const host = await fixture<ModalHost>(fixtureHtml`<h3c-modal-host style="visibility: inherit !important"><button autofocus>Apply</button></h3c-modal-host>`);
+    if (typeof host.showPopover !== 'function') this.skip();
+    host.open = true;
+    await host.updateComplete;
+    expect([presented(host), host.style.getPropertyValue('visibility'), host.style.getPropertyPriority('visibility')])
+      .to.deep.equal([true, 'inherit', 'important']);
+    host.setAttribute('popover', 'auto');
+    host.open = false;
+    await host.updateComplete;
+    await waitUntil(() => !presented(host));
+    expect(host.getAttribute('popover')).to.equal('auto');
+  });
 });

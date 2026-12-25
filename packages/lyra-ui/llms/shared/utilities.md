@@ -487,8 +487,10 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   scroll lock as part of deactivation and instead returns the release function, so a component with
   a visible exit animation can hold the lock until that animation actually finishes rather than the
   instant it starts closing; it is ignored (returns `undefined`) when the entry never requested
-  `lockScroll`.
-  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`,
+  `lockScroll`. `scrollbarWidth` optionally passes the document's scrollbar width in pixels
+  (`innerWidth` minus the root element's `clientWidth`) when the caller already read it in the same
+  task, which saves a layout on the first lock.
+  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`, `scrollbarWidth`,
   `suspendWhenUnrendered`, `onEscape`, `onBackdrop`, `preferredInitialFocus`,
   `beforeInitialFocus`, `restoreFocusTo`, `trapFocus`, `onTab`, and `deferredReturn` (resolved after
   the synchronous focus return of a restoring close: a deferred pass for a target the host only
@@ -508,7 +510,7 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
 null; modalRoot?: () => HTMLElement | null; auxiliaryRoots?: () => readonly HTMLElement[]; onEscape: () => void; onBackdrop?: () => void;
 preferredInitialFocus?: () => HTMLElement | null; beforeInitialFocus?: () => boolean;
 restoreFocusTo?: OverlayRestoreFocusTarget; modal?: boolean; trapFocus?: boolean; onTab?: () =>
-void; suspendWhenUnrendered?: boolean; lockScroll?: boolean; deferredReturn?: () =>
+void; suspendWhenUnrendered?: boolean; lockScroll?: boolean; scrollbarWidth?: number; deferredReturn?: () =>
 DeferredFocusReturnPass | undefined }`, `OverlayDeactivateOptions {
 restoreFocus?: boolean; deferScrollLockRelease?: boolean }`, and `OverlayHandle { focusInitial():
 void; focusAutofocus(): boolean; updateRestoreFocusTo(target: OverlayRestoreFocusTarget): void;

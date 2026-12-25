@@ -87,3 +87,42 @@ test('refresh reports superseded when the route changed while its leave prompt w
   assert.equal(app.current?.metadata.id, 'b');
   app.dispose();
 });
+
+test('a disposed or unconfigured application refuses, and a refresh without a route does nothing', async () => {
+  const app = new DashboardApplication({ store: heldStore(), context: () => viewer, mount: () => () => undefined });
+  assert.equal(await app.refresh(), 'cancelled');
+  await assert.rejects(app.openLink('x'), /share-link/u);
+  app.dispose();
+  for (const call of [() => app.navigate({ documentId: 'a' }), () => app.gallery(), () => app.openLink('x')]) await assert.rejects(async () => call(), /disposed/u);
+});
+
+test('leaving the application at any point of a navigation supersedes it and cleans up what it mounted', async () => {
+  for (const point of ['leave', 'context', 'mount', 'change', 'fail']) {
+    let cleaned = 0;
+    const stop = (at: string) => { if (at === point) app.dispose(); };
+    const app: DashboardApplication = new DashboardApplication({ store: heldStore(),
+      beforeLeave: () => { stop('leave'); return true; }, context: () => { stop('context'); return viewer; },
+      mount: () => { stop('mount'); if (point === 'fail') { app.dispose(); throw new Error('mount'); } return () => { cleaned += 1; }; }, onChange: shown => { if (shown) stop('change'); } });
+    assert.equal(await app.navigate({ documentId: 'a', policy: { mode: 'follow' } as never }), 'superseded', point);
+    assert.equal(cleaned, point === 'mount' || point === 'change' ? 1 : 0, point);
+  }
+});
+
+test('a host that disposes the application while its screen is taken down mounts nothing more', async () => {
+  let mounts = 0;
+  let disposing = false;
+  const held = deferred<void>();
+  const app = new DashboardApplication({ store: heldStore(new Map([['slow', held.promise]])), context: () => viewer, mount: () => { mounts++; return () => undefined; },
+    onChange: current => { if (!current && disposing) { disposing = false; app.dispose(); } } });
+  assert.equal(await app.navigate({ documentId: 'a' }), 'mounted');
+  disposing = true;
+  assert.equal(await app.refresh(), 'superseded');
+  assert.deepEqual([mounts, app.current], [1, undefined]);
+  const next = new DashboardApplication({ store: heldStore(new Map([['slow', held.promise]])), context: () => viewer, mount: () => { mounts++; return () => undefined; } });
+  const opening = next.navigate({ documentId: 'slow' });
+  await new Promise(resolve => { setImmediate(resolve); });
+  next.dispose();
+  held.resolve();
+  assert.equal(await opening, 'superseded');
+  assert.equal(mounts, 1);
+});

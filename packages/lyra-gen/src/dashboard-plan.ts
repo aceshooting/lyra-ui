@@ -1,4 +1,5 @@
 import { exportableRoles } from './data-export.js';
+import { own } from './json-bytes.js';
 import { parsePointer, readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
 import { resolveHostDataLimits } from './json-admission.js';
@@ -56,8 +57,6 @@ export interface LyraDashboardPlanOptions {
 const LABEL_PROPERTIES = ['title', 'label', 'heading', 'name', 'caption', 'aria-label'] as const;
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const freeze = <T extends object>(value: T): T => Object.freeze(value);
-const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
-  record && Object.hasOwn(record, key) ? record[key] : undefined;
 
 function labelOf(node: LyraGenNode, catalog: LyraGenCatalog): string | undefined {
   const declared = own(catalog.components, node.type)?.accessibleName?.properties ?? [];

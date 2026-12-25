@@ -159,11 +159,9 @@ describe('size and frame', () => {
     expect(part(el, 'status').textContent!.trim()).to.equal('Approved');
   });
 
-  // Regression guard for the trap that `[part='status']:empty { display: none }` sets: that rule
-  // never matches (Chromium's `:empty` does not ignore the whitespace-only text nodes lit leaves in
-  // the part), and it must stay that way -- `decide()` focuses `[part='status']` synchronously
-  // *before* `decision` is set, so an undecided status that were `display: none` would make
-  // `.focus()` a no-op and drop focus to `<body>` the instant the buttons unmount.
+  // `decide()` focuses `[part='status']` synchronously *before* `decision` is set, so an empty status
+  // hidden by a `:empty { display: none }` rule would make `.focus()` a no-op and drop focus to
+  // `<body>` the instant the buttons unmount.
   it('keeps the undecided [part="status"] rendered-but-zero-sized rather than display:none', async () => {
     const el = (await fixture(html`<lr-confirm-bar size="s"></lr-confirm-bar>`)) as LyraConfirmBar;
     const status = part(el, 'status');

@@ -16,3 +16,12 @@ describe('lr-code-block light-DOM changes', () => {
     expect(code()).to.not.include('Stop');
   });
 });
+
+it('shows no code after the source is edited and removed in one step', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-code-block']>(html`<lr-code-block><pre><code>first</code></pre></lr-code-block>`);
+  const text = (): string => el.shadowRoot!.querySelector('[part~="code"], code')?.textContent?.trim() ?? '';
+  await waitUntil(() => text() === 'first');
+  el.querySelector('code')!.firstChild!.nodeValue = 'second';
+  el.querySelector('pre')!.remove();
+  await waitUntil(() => text() === '', 'the removed source is still shown');
+});

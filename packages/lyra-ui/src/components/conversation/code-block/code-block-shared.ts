@@ -1169,13 +1169,13 @@ export class CodeBlockInteractionController {
   private readonly feedback: RecordCopyFeedback;
 
   constructor(private readonly options: CodeBlockInteractionOptions) {
-    this.feedback = new RecordCopyFeedback(options.host, () => options.host.sourceCode ?? '', options.reportCopy, status => {
+    this.feedback = new RecordCopyFeedback(options.host, () => options.host.sourceCode, options.reportCopy, status => {
       options.setJustCopied(status === 'success');
       options.setCopyFailed(status === 'error');
     });
   }
 
-  copy = (): Promise<void> => this.feedback.write(this.options.host.sourceCode ?? '');
+  copy = (): Promise<void> => this.feedback.write(this.options.host.sourceCode);
 
   disconnect(): void {
     this.feedback.reset();
@@ -1205,7 +1205,7 @@ export class CodeBlockInteractionController {
     this.lineButtons.clear();
     this.focusedLine = focusedLine;
     this.countedCode = this.options.host.sourceCode;
-    this.countedLines = codeBlockLineCount(this.countedCode ?? '');
+    this.countedLines = codeBlockLineCount(this.countedCode);
     if (!interactive || !source) return;
     for (const button of source.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]')) {
       const line = Number(button.dataset['line']);
@@ -1230,7 +1230,7 @@ export class CodeBlockInteractionController {
     const { host } = this.options;
     if (host.sourceCode !== this.countedCode) {
       this.countedCode = host.sourceCode;
-      this.countedLines = codeBlockLineCount(host.sourceCode ?? '');
+      this.countedLines = codeBlockLineCount(host.sourceCode);
     }
     const action = codeBlockLineKeyAction(
       e.key,

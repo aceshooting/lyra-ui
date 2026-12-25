@@ -294,3 +294,29 @@ test('validateProtocolValue guards Object.prototype keys in additionalProperties
   assert.deepEqual(validateProtocolValue('error', {}, requireToString), ['/: required toString']);
   assert.deepEqual(validateProtocolValue('error', { error: 'request' }, schemas, '#/__proto__'), ['/: schema error.schema.json#/__proto__ is missing']);
 });
+
+test('the validator reports each keyword it implements, in any schema a server ships', () => {
+  const errorsOf = (schema: unknown, value: unknown) => validateProtocolValue('error', value, new Map([['error.schema.json', schema]]));
+  const deep = { $ref: '#' };
+  const cases: [unknown, unknown, string[]][] = [
+    [{ type: 'null' }, null, []], [{ type: 'null' }, 0, ['/: type null']], [{ type: 'date' }, 0, ['/: type date']],
+    [{ enum: ['a'] }, 'b', ['/: enum']], [{ oneOf: [true] }, 'b', []],
+    [{ minimum: 1, maximum: 2 }, 0, ['/: minimum']], [{ minimum: 1, maximum: 2 }, 3, ['/: maximum']],
+    [{ minItems: 1 }, [], ['/: minItems']], [{ maxItems: 0 }, [1], ['/: maxItems']],
+    [{ maxProperties: 1 }, { a: 1, b: 2 }, ['/: maxProperties']],
+    [{ additionalProperties: { type: 'string' } }, { a: 1 }, ['/a: type string']],
+    [deep, 1, ['/: depth']],
+  ];
+  for (const [schema, value, errors] of cases) assert.deepEqual(errorsOf(schema, value), errors, JSON.stringify(schema));
+});
+
+test('the ordering checker names repeated starts, repeated runs and events outside their tool or mode', () => {
+  const start = { type: 'start', turnId: 't' };
+  const tool = { type: 'tool', id: 'a', name: 'n', state: 'running' };
+  const end = [{ ...tool, state: 'done' }, { type: 'done' }];
+  assert.deepEqual(protocolStreamErrors(['x'], 'server'), ['the first event is start', 'exactly one terminal done or error, last']);
+  assert.deepEqual(protocolStreamErrors([start, start, tool, tool, ...end], 'server'), ['start appears once', 'tool a runs once']);
+  assert.deepEqual(protocolStreamErrors([start, { type: 'status', tool: 'n' }, { type: 'dashboard' }, { type: 'dashboard-candidate', turnId: 't', callId: 'a' }, { type: 'done' }], 'client'), [
+    'status names a running tool', 'dashboard only under server validation', 'dashboard-candidate names a running tool call',
+  ]);
+});

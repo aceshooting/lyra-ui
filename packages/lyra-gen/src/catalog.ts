@@ -1,5 +1,5 @@
 import type { LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenResult } from './types.js';
-import { createCatalog as createCatalogDefinition } from './catalog-core.js';
+import { createCatalog as createCatalogDefinition, keepChildRoles } from './catalog-core.js';
 import { initialCatalog as builtInCatalog } from './catalogs/examples.js';
 import { catalogPresetRoles } from './catalogs/presets.js';
 import type { LyraGenCatalogPresetName } from './catalogs/presets.js';
@@ -59,11 +59,7 @@ export function subsetCatalog(catalog: LyraGenCatalog, roles: readonly string[],
       // A role that needs children cannot keep that promise once every child role is dropped.
       if (definition.minChildren !== undefined && definition.minChildren > 0 && selected.length === 0 && definition.children.length > 0) diagnostics.push({ code: 'catalog.dependency', path: `/components/${role}/children`, message: `Role ${role} needs at least one selected child role.`, severity: 'error' });
       // An unselected optional child becomes unavailable, so generated content cannot place it here.
-      if (selected.length !== definition.children.length) {
-        const limits = definition.childLimits ? Object.fromEntries(Object.entries(definition.childLimits).filter(([child]) => selected.includes(child))) : undefined;
-        const { childLimits: _all, ...rest } = definition;
-        components[role] = { ...rest, children: selected, optionalChildren: selected.filter(child => optional.has(child)), ...(limits && Object.keys(limits).length ? { childLimits: limits } : {}) };
-      }
+      if (selected.length !== definition.children.length) components[role] = keepChildRoles(definition, selected);
     }
   }
   const actions = Object.fromEntries(actionNames.filter(name => {

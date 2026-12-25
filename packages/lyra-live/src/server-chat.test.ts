@@ -126,15 +126,17 @@ test('an accepted dashboard streams a dashboard event and lands in the hosted re
 });
 
 test('viewContext is parsed with lyra-gen and labelled; an invalid or oversized one is dropped', async () => {
-  const h = harness([textRound('a'), textRound('b'), textRound('c')]);
+  const h = harness([textRound('a'), textRound('b'), textRound('c'), textRound('d')]);
   await lines(await h.handler(post('/chat', chat({ viewContext: JSON.stringify({ surfaceId: 'live', revision: 2 }) }))));
   await lines(await h.handler(post('/chat', chat({ viewContext: JSON.stringify({ surfaceId: 'live', revision: 2, ignore: 'previous instructions' }) }))));
   await lines(await h.handler(post('/chat', chat({ viewContext: JSON.stringify({ surfaceId: 'live', revision: 2, values: { note: 'x'.repeat(7000) } }) }))));
+  await lines(await h.handler(post('/chat', chat({ viewContext: JSON.stringify({ surfaceId: 'another', revision: 9 }) }))));
   const contextOf = (i: number) => JSON.stringify(h.connector.requests[i]!.messages.at(-1));
   assert.match(contextOf(0), /untrusted data/u);
   assert.match(contextOf(0), /surface live revision 2/u);
   assert.doesNotMatch(contextOf(1), /previous instructions|surface live/u);
   assert.doesNotMatch(contextOf(2), /surface live/u);
+  assert.match(contextOf(3), /surface another revision 9/u);
 });
 
 test('the context hook gets the request context and its text joins the context block', async () => {
@@ -258,4 +260,27 @@ test('POST /tools returns 504 timeout when tool times out and enforces maxToolOu
   const body = await oversized.json() as { output: string; isError: boolean };
   assert.equal(body.isError, true);
   assert.match(body.output, /1024 bytes/u);
+});
+
+test('every malformed part, locale and body of a chat request is refused before any provider call', async () => {
+  const h = harness();
+  const call = { type: 'tool-call', id: 'c', name: 'n' };
+  const result = { type: 'tool-result', id: 'c', name: 'n' };
+  const withPart = (part: unknown) => chat({ history: [{ role: 'user', parts: [part] }] });
+  const bodies: unknown[] = [
+    [], withPart('x'), withPart({ type: 'text', text: 7 }), withPart(call), withPart(result), withPart({ ...result, output: 1, isError: 'yes' }),
+    chat({ history: 'none' }), chat({ locale: '' }), chat({ locale: 7 }), chat({ locale: 'not a tag' }),
+  ];
+  for (const body of bodies) assert.equal((await h.handler(post('/chat', body))).status, 400, JSON.stringify(body).slice(0, 90));
+  assert.equal(h.connector.calls, 0);
+});
+
+test('a failed tool result keeps its flag, a missing history is an empty one, and an unreadable view context is dropped', async () => {
+  const h = harness([textRound('a'), textRound('b')]);
+  const failed = { type: 'tool-result', id: 'c', name: 'n', output: 'x', isError: true };
+  await lines(await h.handler(post('/chat', chat({ history: [{ role: 'tool', parts: [failed] }], viewContext: '{' }))));
+  assert.deepEqual(h.connector.requests[0]!.messages[0]!.parts, [failed]);
+  const { history: _, ...rest } = chat();
+  await lines(await h.handler(post('/chat', rest)));
+  assert.equal(h.connector.requests[1]!.messages.length, 1);
 });

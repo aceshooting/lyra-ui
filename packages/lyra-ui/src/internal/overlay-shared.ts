@@ -223,9 +223,8 @@ export function resolveOverlayAccessibleTrigger(trigger: HTMLElement): HTMLEleme
 
 /** Detached or not-yet-laid-out nodes can throw on `matches(':hover')` in some engines. */
 export function isHovered(element: Element | null | undefined): boolean {
-  if (!element) return false;
   try {
-    return element.matches(':hover');
+    return element?.matches(':hover') ?? false;
   } catch {
     return false;
   }

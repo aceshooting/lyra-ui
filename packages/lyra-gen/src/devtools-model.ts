@@ -261,7 +261,7 @@ export interface DevtoolsRoles {
 }
 
 export function catalogRoles(catalog: LyraGenCatalog): DevtoolsRoles {
-  const byName = (left: { name: string }, right: { name: string }) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+  const byName = (left: { name: string }, right: { name: string }) => (left.name < right.name ? -1 : 1);
   return {
     id: catalog.id,
     version: catalog.version,

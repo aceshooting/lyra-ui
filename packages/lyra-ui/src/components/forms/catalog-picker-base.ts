@@ -192,9 +192,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   protected get allowsUnknownValue(): boolean { return false; }
   /** Cache key for resolved catalog rows; subclasses override when presentation props reshape labels. */
   protected get rowCacheKey(): string { return this.effectiveLocale; }
-  protected resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined {
-    return this.rows.find((row) => row.code === entry.code);
-  }
+  protected abstract resolveSingleRow(entry: SelectionCatalogEntry): SelectionCatalogRow | undefined;
   protected normalizeValue(value: unknown): string { return normalizeSelectionValue(value); }
   protected renderAdornment(_row: SelectionCatalogRow): TemplateResult | typeof nothing { return nothing; }
   /** The option's visible label and secondary line. */

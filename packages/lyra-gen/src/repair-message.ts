@@ -39,7 +39,7 @@ const compareNodes = (a: string, b: string): number => {
   for (let index = 0; index < Math.min(left.length, right.length); index++) if (left[index] !== right[index]) return left[index]! - right[index]!;
   return left.length - right.length;
 };
-const compareText = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
+const compareText = (a: string, b: string): number => a < b ? -1 : 1;
 const nodeAt = (view: LyraGenView | undefined, nodePath: string): unknown => {
   let node: unknown = ownValue(view, 'root');
   if (node === null || typeof node !== 'object') return undefined;

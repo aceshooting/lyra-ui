@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { runLiveTool } from './live-chat-tools.js';
+import { boundedContext, runLiveTool, toolCanvas } from './live-chat-tools.js';
+import type { JsonValue } from './types.js';
 
 /** A `/tools` route that never answers, as a fetch that only its signal ends. */
 function silentServer() {
@@ -57,4 +58,31 @@ test('postTool bounds response size, validates error codes and uses own-property
     await runLiveTool('lookup', {}, { endpoint: '/api/live', fetch: timeout504, tools: [], conversation: [], signal: new AbortController().signal }),
     { output: 'timeout', isError: true },
   );
+});
+
+test('a server tool answer maps to one code or one output, whatever shape it has', async t => {
+  const own = globalThis.fetch;
+  t.after(() => { globalThis.fetch = own; });
+  const cut = () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('cut')); } }), { status: 429 });
+  const cases: [() => Response, string, boolean][] = [
+    ...([[401, 'unauthorized'], [403, 'unauthorized'], [413, 'too-large'], [429, 'rate-limited'], [408, 'timeout'], [504, 'timeout'], [400, 'request'], [404, 'request'], [405, 'request'], [415, 'request'], [500, 'failed']] as const)
+      .map(([status, code]): [() => Response, string, boolean] => [() => new Response('{', { status }), code, true]),
+    [cut, 'rate-limited', true],
+    [() => Response.json({ other: 1 }), 'failed', true],
+    [() => Response.json({ output: 'secret detail', isError: true }), 'tool-failed', true],
+    [() => Response.json({ output: 'fine' }), 'fine', false],
+    [() => { throw new TypeError('offline'); }, 'failed', true],
+  ];
+  for (const [answer, output, isError] of cases) {
+    globalThis.fetch = (async () => answer()) as typeof fetch;
+    assert.deepEqual(await runLiveTool('lookup', {}, { endpoint: '/api/live/', tools: [], conversation: [], signal: new AbortController().signal }), { output, isError });
+  }
+});
+
+test('a tool step falls back to its table when the view hook throws, and a context that is no JSON is not sent', () => {
+  const step = { name: 'lookup', input: {}, result: [{ a: 1 }] };
+  assert.deepEqual(toolCanvas(step, () => { throw new Error('hook'); }, 'Lookup'), { data: { title: 'Lookup', columns: ['a'], rows: [[1]] } });
+  const circular: Record<string, JsonValue> = {};
+  circular['self'] = circular;
+  assert.deepEqual([boundedContext(circular), boundedContext((() => 1) as never), boundedContext('x', 2), boundedContext('x', 3)], [undefined, undefined, false, 'x']);
 });

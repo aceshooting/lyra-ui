@@ -141,7 +141,7 @@ export class LyraDivider extends LyraElement {
     if (this.labelRuntime) return this.labelRuntime.slottedLabel();
     let text = '';
     for (let node = this.firstChild; node; node = node.nextSibling) {
-      if (node.nodeType === 3) text += node.textContent ?? '';
+      if (node.nodeType === 3) text += node.textContent!;
       else if (node.nodeType === 1 && ((node as Element).getAttribute('slot') ?? '') === '') return undefined;
     }
     return normalizeLabel(text.replace(/\s+/g, ' '));

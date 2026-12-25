@@ -35,6 +35,14 @@ describe('filter bar icon snapshots', () => {
     ]) expect(icon(hostile)).to.equal(undefined);
   });
 
+  it('keeps a hole in directive arguments and drops arguments whose length cannot be read', () => {
+    const sparse: unknown[] = [];
+    sparse[1] = 'x';
+    expect(icon({ _$litDirective$: classMap, values: sparse })).to.have.property('values').that.deep.equals([undefined, 'x']);
+    const unreadable = new Proxy([], { getOwnPropertyDescriptor: () => { throw new Error('read'); } });
+    expect(icon({ _$litDirective$: classMap, values: unreadable })).to.equal(undefined);
+  });
+
   it('returns no filters or value for revoked and non-array input', () => {
     const { proxy, revoke } = Proxy.revocable([], {});
     revoke();

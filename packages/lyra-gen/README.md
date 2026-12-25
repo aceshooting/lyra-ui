@@ -1,5 +1,7 @@
 # @aceshooting/lyra-gen
 
+[![Coverage](https://img.shields.io/endpoint?url=https://aceshooting.github.io/lyra-ui/badges/coverage-lyra-gen.json)](https://codecov.io/gh/aceshooting/lyra-ui)
+
 Generated views, interactive chat and saved/live dashboard contracts for Lyra UI. It accepts a
 reviewed component catalog and bounded declarative data; the host supplies model requests, authorized
 data, action handling and storage. Check the installed package's version and compatibility profile.

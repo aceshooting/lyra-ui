@@ -16,8 +16,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { isObjectValue } from '../../../internal/data-descriptors.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
-import type { LyraViewerLinks } from '../../../internal/viewer-links.js';
+import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 import {
   DocumentAnchorTarget,
   prioritizedHighlightCandidates,
@@ -142,22 +141,6 @@ function isInternalEpubHtmlLink(element: Element, rawHref: string | null): boole
     && isSafeRelativeChapterHref(rawHref);
 }
 
-function resolveExternalEpubHref(raw: string): string | undefined {
-  const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
-  if (!trimmed || trimmed.startsWith('//')) return undefined;
-  const safe = safeDocumentNavigationUrl(trimmed);
-  if (!safe) return undefined;
-  try {
-    const url = new URL(safe);
-    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
-      return url.href;
-    }
-  } catch {
-    // Non-absolute or malformed URLs stay passive.
-  }
-  return undefined;
-}
-
 /** Chapter policy: the book's own archived resources (blob/data URLs) and inline styles only,
  *  with `<base>` and form submissions disallowed. */
 const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
@@ -203,7 +186,7 @@ function silenceChapterNetwork(chapter: Document): void {
       }
       for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
       element.removeAttributeNS(XLINK_NAMESPACE, 'href');
-      const externalHref = rawHref ? resolveExternalEpubHref(rawHref) : undefined;
+      const externalHref = externalDocumentHref(rawHref);
       if (externalHref) element.setAttribute('data-viewer-href', externalHref);
     }
   }
@@ -1522,7 +1505,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
           for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
           for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
           element.removeAttributeNS(XLINK_NAMESPACE, 'href');
-          const externalHref = rawHref ? resolveExternalEpubHref(rawHref) : undefined;
+          const externalHref = externalDocumentHref(rawHref);
           if (externalHref) {
             this.chapterLinkDestinations.set(element, externalHref);
             binding.links.add(element);

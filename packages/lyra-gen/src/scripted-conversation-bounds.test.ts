@@ -195,3 +195,86 @@ test('with assign: false the host owns the view document; readiness follows the 
   assert.deepEqual(readies, [first.revision]);
   connection.disconnect();
 });
+
+test('a disposed conversation answers every call with disposed and publishes nothing more', async () => {
+  let aborted = 0, published = 0;
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'end', buildStep: (_path, _controls, { signal }) => { signal.addEventListener('abort', () => { aborted++; }); return new Promise(() => {}); } });
+  conversation.subscribe(() => { published++; });
+  assert.equal(conversation.setControls({ year: 1 }), 'accepted', 'controls set before the first step wait for it');
+  assert.deepEqual([conversation.snapshot.status, conversation.snapshot.controls], ['idle', { year: 1 }]);
+  conversation.restart(); conversation.dispose();
+  const before = published; conversation.dispose();
+  assert.deepEqual([aborted, published], [1, before]);
+  for (const call of [() => conversation.choose('x'), () => conversation.back(), () => conversation.goTo([]), () => conversation.setControls({}), () => conversation.restart(), () => conversation.retry()]) assert.equal(call(), 'disposed');
+  conversation.subscribe(() => { published++; })();
+  await settle(); assert.equal(published, before);
+});
+
+test('a step that returns no view, or a patch that does not fit, fails and keeps the shown document', async () => {
+  const answers: unknown[] = [{ root: { id: 'root', type: 'stack' } }, { operations: [{ op: 'remove', nodeId: 'gone' }] }, { something: 'else' }, 'text'];
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'bad', buildStep: () => answers.shift() as never });
+  conversation.restart(); await settle();
+  const shown = conversation.snapshot.document; assert.ok(shown);
+  for (const code of ['identity.conflict', 'scripted.build', 'scripted.build']) {
+    conversation.setControls({ again: code }); await settle();
+    assert.deepEqual([conversation.snapshot.status, conversation.snapshot.diagnostics[0]?.code], ['error', code]);
+    assert.equal(conversation.snapshot.document, shown);
+  }
+});
+
+test('a build that disposes or restarts its own conversation never lands', async () => {
+  let builds = 0;
+  const conversation: ReturnType<typeof createScriptedConversation> = createScriptedConversation({ tree, catalog, surfaceId: 'self', buildStep: () => { if (++builds === 1) conversation.restart(); return { root: { id: 'root', type: 'stack' } }; } });
+  conversation.restart(); await settle();
+  assert.deepEqual([builds, conversation.snapshot.status, conversation.snapshot.generation], [2, 'ready', 2]);
+  let once = true;
+  conversation.subscribe(snapshot => { if (snapshot.status === 'building' && once) { once = false; conversation.dispose(); } });
+  conversation.restart(); await settle();
+  assert.equal(conversation.snapshot.status, 'disposed');
+});
+
+test('a connection ignores events without a detail and can be ended twice', async () => {
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'view', buildStep: () => ({ root: { id: 'root', type: 'stack' } }) });
+  const view = Object.assign(new EventTarget(), { catalog }) as EventTarget & { catalog: typeof catalog; document?: LyraGenView };
+  const connection = connectScriptedConversation(conversation, view);
+  conversation.restart(); await settle();
+  view.dispatchEvent(new Event('lr-gen-ready'));
+  assert.equal(conversation.snapshot.rendered, false);
+  connection.disconnect(); connection.disconnect();
+  view.dispatchEvent(new CustomEvent('lr-gen-ready', { detail: { surfaceId: 'view', revision: view.document!.revision } }));
+  assert.equal(conversation.snapshot.rendered, false);
+});
+
+test('a patch that replaces a defective part keeps its warning when a failed build used up a revision', async () => {
+  let build = 0;
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'repaired', validation: { recovery: 'isolate' }, buildStep: path => {
+    if (++build === 1) return body(path);
+    if (build === 2) throw new Error('lost');
+    return { operations: [{ op: 'insert', parentId: 'root', node: { id: 'odd', type: 'gone' } }] };
+  } });
+  conversation.restart(); await settle();
+  for (const status of ['error', 'ready']) { conversation.setControls({ again: status }); await settle(); assert.equal(conversation.snapshot.status, status); }
+  assert.equal(conversation.snapshot.document?.revision, 3);
+  assert.deepEqual(conversation.snapshot.diagnostics.map(item => [item.code, item.severity]), [['catalog.component', 'warning']]);
+});
+
+test('a build that ends its conversation before it throws stays disposed, and a listener may end the connection it feeds', async () => {
+  const conversation: ReturnType<typeof createScriptedConversation> = createScriptedConversation({ tree, catalog, surfaceId: 'ended', buildStep: () => { conversation.dispose(); throw new Error('lost'); } });
+  conversation.restart(); await settle();
+  assert.deepEqual([conversation.snapshot.status, conversation.snapshot.diagnostics], ['disposed', []]);
+  const running = createScriptedConversation({ tree, catalog, surfaceId: 'view', buildStep: body });
+  const view = Object.assign(new EventTarget(), { catalog }) as EventTarget & { catalog: typeof catalog; document?: LyraGenView };
+  let connection: { disconnect(): void } | undefined;
+  running.subscribe(() => connection?.disconnect());
+  connection = connectScriptedConversation(running, view);
+  running.restart(); await settle();
+  assert.deepEqual([running.snapshot.status, view.document], ['ready', undefined]);
+});
+
+test('a conversation whose revisions are used up reports it instead of repeating one', async () => {
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'last', revisionStart: Number.MAX_SAFE_INTEGER, buildStep: body });
+  conversation.restart(); await settle();
+  assert.equal(conversation.snapshot.document?.revision, Number.MAX_SAFE_INTEGER);
+  conversation.restart(); await settle();
+  assert.deepEqual([conversation.snapshot.status, conversation.snapshot.diagnostics.map(item => item.code)], ['error', ['revision.exhausted']]);
+});

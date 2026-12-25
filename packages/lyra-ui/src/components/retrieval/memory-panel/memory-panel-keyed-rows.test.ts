@@ -48,3 +48,15 @@ it('disambiguates repeated short-term promotion labels while caching collapsed c
   expect(labels[2]).to.include('Distinct item');
   expect(labels[2]).to.not.include('3');
 });
+
+for (const property of ['shortTerm', 'longTerm'] as const) {
+  it(`keeps focus in a ${property} row when the application only asks for the memories to be read again`, async () => {
+    const el = await fixture<LyraMemoryPanel>(html`<lr-memory-panel .shortTerm=${[item('a'), item('b')]} .longTerm=${[item('c'), item('d')]}></lr-memory-panel>`);
+    const row = el.shadowRoot!.querySelectorAll<HTMLElement>(`[data-scope="${property === 'shortTerm' ? 'short-term' : 'long-term'}"] [part="item"]`)[1]!;
+    await focusByKeyboard(row.querySelector<HTMLElement>('[part="remove-button"]')!);
+    el.requestUpdate(property);
+    await el.updateComplete;
+    const focused = el.shadowRoot!.activeElement as HTMLElement | null;
+    expect(focused?.closest<HTMLElement>('[part="item"]')?.dataset['id']).to.equal(property === 'shortTerm' ? 'b' : 'd');
+  });
+}

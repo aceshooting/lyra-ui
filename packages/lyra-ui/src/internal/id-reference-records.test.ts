@@ -43,3 +43,9 @@ it('counts an added subtree past the scan budget as a change', async () => {
   const records = await recordsOf(root, () => root.append(added));
   expect(idReferenceRecordsMatter(records, new Set(['absent']), new Set())).to.equal(true);
 });
+
+it('counts a very large batch of separately added elements as a change', async () => {
+  const root = await fixture<HTMLElement>(html`<div></div>`);
+  const records = await recordsOf(root, () => root.append(...Array.from({ length: 600 }, () => document.createElement('i'))));
+  expect(idReferenceRecordsMatter(records, new Set(['absent']), new Set())).to.equal(true);
+});

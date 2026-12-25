@@ -529,3 +529,16 @@ it('restores the first row tab stop when the focused task is removed', async () 
   expect(itemRow(el, 'prepare').tabIndex).to.equal(0);
   expect(el.shadowRoot!.querySelectorAll('[part="item"][tabindex="0"]').length).to.equal(1);
 });
+
+it('proposes no move for a task that was removed in the same turn', async () => {
+  const el = await fixture<LyraTaskList>(html`<lr-task-list reorderable .items=${clone()}></lr-task-list>`);
+  const moves: string[] = [];
+  el.addEventListener('lr-reorder', (event) => moves.push((event as CustomEvent<{ taskId: string }>).detail.taskId));
+  const row = itemRow(el, 'write');
+  el.items = clone().filter((item) => item.id !== 'write');
+  modifiedArrow(row, 'ArrowDown');
+  expect(moves).to.deep.equal([]);
+  await el.updateComplete;
+  modifiedArrow(itemRow(el, 'prepare'), 'ArrowDown');
+  expect(moves).to.deep.equal(['prepare']);
+});

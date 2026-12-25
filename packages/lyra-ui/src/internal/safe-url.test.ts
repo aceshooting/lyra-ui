@@ -404,3 +404,11 @@ describe('document location arguments', () => {
     }
   });
 });
+
+it('refuses a custom-scheme resource that carries credentials, even on the document origin', () => {
+  const app: SafeUrlDocumentLocation = { protocol: 'app:', host: 'host', origin: 'app://host' };
+  expect(safeFetchUrl('app://host/a.json', URL, app)).to.equal('app://host/a.json');
+  for (const url of ['app://user@host/a.json', 'app://user:secret@host/a.json', 'app://:secret@host/a.json']) {
+    expect(safeFetchUrl(url, URL, app), url).to.equal(null);
+  }
+});

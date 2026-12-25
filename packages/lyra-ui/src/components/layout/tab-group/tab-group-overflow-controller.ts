@@ -607,6 +607,9 @@ export class TabGroupOverflowController {
       )}</div>`;
   }
 
+  /** Whether the strip has overflowed, or always shows its controls. Until then they do nothing. */
+  private scrollControlsBound = false;
+
   renderScrollControl(edge: 'start' | 'end'): TemplateResult | typeof nothing {
     // A drawer-enabled strip cannot determine its presentation before descriptor projection.
     // Wait for the first measured layout before creating either set of interactive controls.
@@ -623,6 +626,9 @@ export class TabGroupOverflowController {
       return nothing;
     }
     const available = edge === 'start' ? this._scrollStartAvailable : this._scrollEndAvailable;
+    // Kept once bound: a press that scrolls to the edge must still end on the button it began on.
+    if (available || this.host.fixedScrollControls) this.scrollControlsBound = true;
+    const bound = this.scrollControlsBound;
     const part =
       edge === 'start'
         ? 'scroll-button scroll-button__base scroll-button__button scroll-button-start scroll-button--start'
@@ -637,17 +643,16 @@ export class TabGroupOverflowController {
       aria-label=${edge === 'start'
         ? this.deps.localize('scrollPrevious')
         : this.deps.localize('scrollNext')}
-      @pointerdown=${this.onScrollControlPointerDown}
-      @pointerup=${this.onScrollControlPointerEnd}
-      @pointercancel=${this.onScrollControlPointerEnd}
-      @lostpointercapture=${this.onScrollControlPointerEnd}
-      @mousedown=${this.onScrollControlMouseDown}
-      @click=${() => {
+      @pointerdown=${bound ? this.onScrollControlPointerDown : nothing}
+      @pointerup=${bound ? this.onScrollControlPointerEnd : nothing}
+      @pointercancel=${bound ? this.onScrollControlPointerEnd : nothing}
+      @lostpointercapture=${bound ? this.onScrollControlPointerEnd : nothing}
+      @mousedown=${bound ? this.onScrollControlMouseDown : nothing}
+      @click=${bound ? () => {
         if (available) this.scrollTabs(edge);
-      }}
-    >
-      <span part="scroll-button-glyph" aria-hidden="true">${chevronIcon()}</span>
-    </button>`;
+      } : nothing}
+      ><span part="scroll-button-glyph" aria-hidden="true">${chevronIcon()}</span
+    ></button>`;
   }
 
   renderDrawer(strip: TemplateResult): TemplateResult {

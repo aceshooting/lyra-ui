@@ -8,6 +8,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { buildFixture, serveFixture } from './lib/browser-fixture.mjs';
 import { prepareBrowserOutputPaths } from './lib/browser-output.mjs';
 import { assertNoAxeViolations, openFileChooser, paints, screenshot, zipParts } from './lib/harness.mjs';
+import { contractSuites } from './xlsx-contracts-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
@@ -480,6 +481,8 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
 
   async layout(page, check) {
     await check('320 pixels: nothing overflows and frozen columns leave room to scroll', async () => {
+      // The pointer still rests where this layout puts a tool, and its tooltip would fade in during the contrast check.
+      await page.mouse.move(0, 0);
       await mount(page, { width: '320px' });
       const sizes = await editor(page).evaluate(element => ({ host: element.getBoundingClientRect().width, over: [...element.shadowRoot.querySelectorAll('[part~="toolbar"],[part~="formula-bar"],[part~="grid"],[part~="sheets"],[part~="status"]')].filter(node => node.getBoundingClientRect().width > element.getBoundingClientRect().width).map(node => node.getAttribute('part')) }));
       assert.deepEqual(sizes, { host: 320, over: [] });
@@ -547,6 +550,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       assert.deepEqual(await page.evaluate(() => window.__xlsxTest.violations), [], 'content security policy');
     });
   },
+  ...contractSuites({ id, mount, editor, part, textOf, field, cell, select, until, value, log, heard, paste }),
 };
 
 /** Adds this page to the measurements of the DOCX suite, under the folder this bundle is written to. */

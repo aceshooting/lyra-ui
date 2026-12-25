@@ -379,9 +379,9 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     if (this.renaming) this.labelInput?.click();
     else
       (
-        this.renderRoot.querySelector(
+        this.renderRoot?.querySelector(
           '[part="select-button"]'
-        ) as HTMLElement | null
+        ) as HTMLElement | null | undefined
       )?.click();
   }
 

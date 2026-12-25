@@ -182,6 +182,10 @@ test('a store that throws LiveHistoryConflictError answers 409 conflict', async 
   const response = await h.handler(post('/history', byokRecord()));
   assert.equal(response.status, 409);
   assert.equal(await errorOf(response), 'conflict');
+  h.store.append = async () => { throw new Error('disk /var/data is full'); };
+  const broken = await h.handler(post('/history', byokRecord()));
+  assert.equal(broken.status, 500);
+  assert.equal(await errorOf(broken), 'failed', 'the cause stays on the server');
 });
 
 test('renderWith shows a board with layout warnings while asking the model for a fix', async () => {
@@ -321,4 +325,52 @@ test('async onTurn, onToolError and price rejections are ignored without unhandl
   } finally {
     process.off('unhandledRejection', onUnhandled);
   }
+});
+
+test('an owner that is empty, no object or no JSON names nobody', async () => {
+  for (const owner of ['', 'x'.repeat(201), 7, [1], { id: 1n }, { id: 'x'.repeat(3000) }]) {
+    const reports: LiveTurnReport[] = [];
+    const h = harness([textRound('Hi')], { identify: () => owner as string, onTurn: report => { reports.push(report); } });
+    await lines(await h.handler(post('/chat', chat())));
+    assert.equal('owner' in reports[0]!, false, String(owner).slice(0, 20));
+  }
+});
+
+test('the context hook sees effort and locale, and may answer nothing', async () => {
+  let body: unknown;
+  const h = harness([textRound('Hi')], { context: async (_request, given) => { body = given; return undefined; } });
+  const events = await lines(await h.handler(post('/chat', chat({ effort: 'low', locale: 'fr', conversationId: 'conversation-1' }))));
+  assert.equal(events.at(-1)!['type'], 'done');
+  assert.deepEqual(body, { provider: 'fake', model: 'model-a', prompt: 'Weather in Paris?', conversationId: 'conversation-1', effort: 'low', locale: 'fr' });
+});
+
+test('a handler without an authorize function, a usable connector or a model is refused at construction', () => {
+  const connector = fakeConnector([]);
+  const base = { catalog: liveDashboardCatalog, authorize: async () => true };
+  const cases: [unknown, RegExp][] = [
+    [{ ...base, providers: { p: { connector: {}, models: ['m'] } } }, /needs a connector/u],
+    [{ ...base, providers: { p: { connector, models: [] } } }, /at least one model/u],
+    [{ catalog: liveDashboardCatalog, tools: [echoTool] }, /authorize function/u],
+    [base, /provider or tool/u],
+  ];
+  for (const [options, message] of cases) assert.throws(() => createLiveChatHandler(options as never), message);
+});
+
+test('a request stopped before its stream starts ends as aborted, and a call without input is recorded as null', async () => {
+  const controller = new AbortController();
+  const h = harness([textRound('never')]);
+  const { url, headers } = post('/chat', chat());
+  // The reader stops while the last part of the prompt arrives.
+  const body = new ReadableStream({ pull(stream) {
+    stream.enqueue(new TextEncoder().encode(JSON.stringify(chat())));
+    stream.close();
+    controller.abort();
+  } }, { highWaterMark: 0 });
+  const stopped = new Request(url, { method: 'POST', headers, body, duplex: 'half', signal: controller.signal } as RequestInit);
+  assert.deepEqual((await lines(await h.handler(stopped))).map(event => event['code'] ?? event['type']), ['start', 'aborted']);
+  assert.equal(h.connector.calls, 0);
+  const bare = harness([toolRound([{ id: 'c1', name: 'render_dashboard' } as never]), textRound('Sorry.')]);
+  const events = await lines(await bare.handler(post('/chat', chat())));
+  assert.equal(events.at(-1)!['type'], 'done');
+  assert.deepEqual(bare.store.records[0]!.toolCalls, [{ name: 'render_dashboard', input: null, isError: true }]);
 });

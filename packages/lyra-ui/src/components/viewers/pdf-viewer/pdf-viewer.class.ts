@@ -466,7 +466,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   #pendingRevealPage: number | null = null;
   #revealGeneration = 0;
   #lastObservedVisibleStart = 1;
-  #observedViewport?: HTMLElement;
+  #observedViewport?: HTMLElement | null;
   #virtualListCache?: LyraVirtualList;
   #scrollContainerCache?: HTMLElement;
   readonly #viewportObserver = new OwnedResizeObserver(this, () => this.#onViewportResize());
@@ -1231,7 +1231,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   #syncViewportObserver(): void {
     const list = this.isConnected && this.loadState.kind === 'ready'
-      ? this.#virtualList() ?? undefined
+      ? this.#virtualList()
       : undefined;
     if (list !== this.#observedViewport) {
       this.#viewportObserver.clear();
@@ -1358,7 +1358,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     switch (this.loadState.kind) {
       case 'ready': {
         return html`${renderPdfToolbar({
-          ready: true,
           page: this.page,
           pageCount: this.loadState.pageCount,
           zoom: this.zoom,

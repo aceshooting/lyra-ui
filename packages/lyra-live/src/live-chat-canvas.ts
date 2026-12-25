@@ -85,16 +85,16 @@ function fractionDigits(value: number): number {
  * Options for formatting a numeric column, every cell with the column's own fraction digits (at
  * most 2) so the decimals line up; a column is numeric when every filled cell is a number.
  */
-function columnFormat(table: LiveDataTable, index: number): Intl.NumberFormatOptions | undefined {
+function columnFormat(table: LiveDataTable, column: string, index: number): Intl.NumberFormatOptions | undefined {
   const values = table.rows.map(row => row[index]).filter(value => value !== null && value !== '');
   if (!values.length || !values.every(value => typeof value === 'number')) return undefined;
   const digits = Math.max(...values.map(value => fractionDigits(value as number)));
-  const ungrouped = UNGROUPED.test(table.columns[index] ?? '') && digits === 0;
+  const ungrouped = UNGROUPED.test(column) && digits === 0;
   return { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: !ungrouped };
 }
 
 function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): TemplateResult {
-  const formats = table.columns.map((_, i) => columnFormat(table, i));
+  const formats = table.columns.map((column, i) => columnFormat(table, column, i));
   const caption = table.caption ?? table.title;
   return html`<div part="data" class="data" tabindex="0" role="region" aria-label=${caption || t('liveCanvas')}>
     <table>
@@ -112,8 +112,7 @@ function renderTable(table: LiveDataTable, locale: string, t: LiveTranslate): Te
 
 /** The canvas: heading, generated view, then the live dashboard data area. */
 export function renderCanvas(o: CanvasOptions): TemplateResult {
-  const { data } = o;
-  const viewOptions = isRecord(o.viewOptions) ? (o.viewOptions as LiveViewOptions) : {};
+  const { data, viewOptions } = o;
   const empty = !o.view && !data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
@@ -149,9 +148,7 @@ export function countNodes(view: LyraGenView | undefined): number {
   if (!isRecord(view) || !isRecord(view['root'])) return 0;
   let count = 0;
   const stack: LyraGenNode[] = [view['root'] as unknown as LyraGenNode];
-  while (stack.length && count < MAX_COUNTED_NODES) {
-    const node = stack.pop();
-    if (!isRecord(node)) continue;
+  for (let node = stack.pop(); node && count < MAX_COUNTED_NODES; node = stack.pop()) {
     count += 1;
     const children = (node as unknown as Record<string, unknown>)['children'];
     if (Array.isArray(children)) {

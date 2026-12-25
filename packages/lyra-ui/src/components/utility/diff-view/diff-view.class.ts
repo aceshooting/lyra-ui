@@ -1158,12 +1158,11 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.inlineDiffCache.set(op, null);
       return null;
     }
-    const oldOp = op.type === 'remove' ? op : partner;
-    const newOp = op.type === 'add' ? op : partner;
+    const [oldOp, newOp] = op.type === 'remove' ? [op, partner] : [partner, op];
     const result = computeInlineWordDiff(oldOp.text, newOp.text);
     this.inlineDiffCache.set(oldOp, result ? result.oldSegments : null);
     this.inlineDiffCache.set(newOp, result ? result.newSegments : null);
-    return op.type === 'remove' ? (result ? result.oldSegments : null) : (result ? result.newSegments : null);
+    return this.inlineDiffCache.get(op)!;
   }
 
   private renderInlineContent(op: LyraDiffOp, highlighted: string | undefined): unknown {

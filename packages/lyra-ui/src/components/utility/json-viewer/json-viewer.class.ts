@@ -237,19 +237,12 @@ function snapshotJsonObject(
 ): JsonSnapshotValue | typeof OMIT_JSON_SNAPSHOT {
   const projected = Object.create(null) as Record<string, JsonSnapshotValue>;
   copies.set(source, projected);
-  let keys: string[];
   try {
     // Object.keys()/for-in resolve every key's enumerability first, which lets one hostile Proxy
     // descriptor trap abort its later valid siblings before getOwnDataDescriptor() can contain it.
     // The own-key list crosses only [[OwnPropertyKeys]]; individual descriptor reads below stay
     // bounded and independently fail closed.
-    keys = Object.getOwnPropertyNames(source);
-  } catch {
-    copies.delete(source);
-    budget.truncated = true;
-    return OMIT_JSON_SNAPSHOT;
-  }
-  try {
+    const keys = Object.getOwnPropertyNames(source);
     for (const key of keys) {
       if (budget.remainingInspections <= 0) {
         budget.truncated = true;

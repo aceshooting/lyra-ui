@@ -8,7 +8,7 @@ export function placedAttribute(selector: string, attribute: string) {
     const key = Symbol(name);
     Object.defineProperty(prototype, name, {
       configurable: true,
-      get(this: Record<symbol, boolean | undefined>): boolean { return this[key] ?? false; },
+      get(this: Record<symbol, boolean | undefined>): boolean { return this[key] === true; },
       set(this: Record<symbol, boolean> & { renderRoot?: ParentNode }, next: boolean): void {
         if (this[key] === next) return;
         this[key] = next;

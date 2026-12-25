@@ -18,3 +18,16 @@ test('references use host maps, enforce freshness and budgets, and never interpr
   assert.deepEqual(resolveReferences({ $ref: '@data:sales#/nested' }, context), { ok: true, value: { $ref: '@tool:secret' }, diagnostics: [] });
   assert.equal(resolveReferences(Array.from({ length: 10 }, () => ({ $ref: '@data:item' })), { data: new Map([['item', { value: 'x'.repeat(100) }]]), limits: { maxBytes: 500 } }).ok, false);
 });
+
+test('a reference object is one bounded reference, and what it cannot reach is refused by its code', () => {
+  const data = new Map([['sales', { value: { rows: [1, 'text'] } }], ['bad', { value: (() => 1) as never }]]);
+  const codeOf = (input: unknown) => resolveReferences(input, { data }).diagnostics[0]?.code;
+  assert.equal(codeOf({ $ref: 7 }), 'reference.invalid');
+  assert.equal(codeOf({ $ref: '@data:sales#/rows', extra: 1 }), 'reference.invalid');
+  assert.equal(codeOf({ $ref: '@data:sales#/rows/1/deep' }), 'pointer.missing');
+  assert.equal(codeOf({ $ref: '@data:sales#/rows/01' }), 'pointer.invalid');
+  assert.equal(resolveReferences({ $ref: '@data:bad' }, { data }).ok, false);
+  assert.equal(resolveReferences(() => 1, { data }).ok, false);
+  assert.equal(codeOf(Array.from({ length: 257 }, () => ({ $ref: '@data:sales#/rows/0' }))), 'reference.invalid');
+  assert.deepEqual(resolveReferences([{ $ref: '@data:sales#/rows/0' }, null, 'a'], { data }), { ok: true, value: [1, null, 'a'], diagnostics: [] });
+});

@@ -222,17 +222,15 @@ export function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateRe
     @keydown=${props.onKeyDown}
     @focus=${props.onFocus}
     @blur=${props.onBlur}
-  >
-    <span
+    ><span
       part="start"
       aria-hidden="true"
       inert
       ?hidden=${!props.hasStartAdornment}
-    >
-      <slot name="start"></slot>
-      <slot part="prefix" name="prefix"></slot>
-    </span>
-    <span
+      ><slot name="start"></slot
+      ><slot part="prefix" name="prefix"></slot
+    ></span
+    ><span
       id=${props.valueTextId}
       class=${props.multiple && props.hasValue ? 'trigger-label sr-only' : 'trigger-label'}
       part="display-input"
@@ -245,22 +243,20 @@ export function renderSelectTrigger(props: SelectTriggerRenderProps): TemplateRe
         : props.emptyDisplayText}${props.singleValueUnknown
         ? html`<span part="unknown-value">${props.notInCatalogLabel}</span>`
         : ''}</span
-    >
-    <span
+    ><span
       part="end"
       aria-hidden="true"
       inert
       ?hidden=${!props.hasEndAdornment}
-    >
-      <slot name="end"></slot>
-      <slot part="suffix" name="suffix"></slot>
-    </span>
-    ${props.isSingleOption
+      ><slot name="end"></slot
+      ><slot part="suffix" name="suffix"></slot
+    ></span
+    >${props.isSingleOption
       ? nothing
       : html`<span part="expand-icon" aria-hidden="true" inert
           ><slot name="expand-icon">${chevronIcon()}</slot></span
-        >`}
-  </button>`;
+        >`
+  }</button>`;
 }
 
 /** Renders the `[part="clear-button"]` sibling control when `with-clear`/`clearable` is active. */

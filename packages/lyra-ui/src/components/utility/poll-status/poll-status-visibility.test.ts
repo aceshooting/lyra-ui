@@ -103,3 +103,14 @@ describe('lr-poll-status pause-when-hidden', () => {
     });
   }
 });
+
+it('keeps counting down after a move that happens while another change is still rendering', async () => {
+  const el = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="150"></lr-poll-status>`);
+  const parent = el.parentElement!;
+  let due = 0;
+  el.addEventListener('lr-poll-due', () => due++);
+  el.requestUpdate();
+  el.remove();
+  parent.append(el);
+  await waitUntil(() => due === 1, 'the moved countdown never became due');
+});

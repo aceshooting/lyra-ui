@@ -78,3 +78,12 @@ it('returns an instant it cannot place in the zone unchanged', () => {
   const invalid = new Date(Number.NaN);
   expect(calendarAnchor(invalid, 'Europe/Paris') === invalid).to.equal(true);
 });
+
+it('reads zones without an offset, and stays right after more half days than it remembers', function () {
+  this.timeout(20_000);
+  expect(instantToZonedDate(new Date(0), 'UTC')).to.equal('1970-01-01');
+  const read = offsetReader('Africa/Tunis');
+  const hour = 3_600_000;
+  for (let day = 0; day < 17_000; day += 1) read(day * 24 * hour);
+  expect([read(0), read(16_999 * 24 * hour), read(0)]).to.deep.equal([hour, hour, hour]);
+});

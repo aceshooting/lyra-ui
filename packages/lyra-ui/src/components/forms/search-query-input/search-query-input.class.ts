@@ -1,6 +1,6 @@
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { nextId } from '../../../internal/a11y.js';
+import { } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -421,9 +421,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   @query('[part="listbox"]') private listboxEl?: HTMLElement;
 
   private readonly inputId = 'search-query-input';
-  private readonly labelId = nextId('search-query-label');
-  private readonly listboxId = nextId('search-query-listbox');
-  private readonly supportingId = nextId('search-query');
+  private readonly labelId = 'search-query-label';
+  private readonly listboxId = 'search-query-listbox';
+  private readonly supportingId = 'search-query';
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly hostDescription = new HostDescriptionController(this, () => this.inputEl ?? null);
   private readonly announcer = new AnnouncementSinkController(this);

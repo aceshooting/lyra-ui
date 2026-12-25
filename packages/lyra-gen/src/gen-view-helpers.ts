@@ -1,5 +1,6 @@
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import { HARD_LIMIT_VALUES, jsonEqual } from './json-admission.js';
+import { own } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { numberFormatter } from './catalogs/number-format.js';
 import type { QueryReading } from './query-runs.js';
@@ -50,7 +51,6 @@ export const ISOLATED_DEFINITION: LyraGenComponent = Object.freeze({ tag: 'p', p
 export interface LoadState {
   status: 'loading' | 'ready' | 'error';
   generation: number;
-  data?: boolean;
 }
 
 export interface ViewIdentity {
@@ -125,8 +125,6 @@ export const compare = (left: JsonValue | undefined, condition: LyraGenCondition
 export const hostOwnedDefaults = (definition: LyraGenComponent): Record<string, JsonValue> =>
   Object.fromEntries((definition.hostOwned ?? []).map(key => [key, definition.defaults![key]!]));
 
-/** A failed component load, as opposed to data the component could not accept. */
-export const failedLoad = (state: LoadState): boolean => state.status === 'error' && !state.data;
 
 /**
  * Runs `callback` on the next animation frame. A page that cannot paint (a hidden tab or an
@@ -178,19 +176,13 @@ export const viewIdentity = (view: unknown): ViewIdentity | undefined => {
   return typeof surfaceId === 'string' && typeof revision === 'number' && Number.isFinite(revision) ? { surfaceId, revision } : undefined;
 };
 
-export const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
-  record && Object.hasOwn(record, key) ? record[key] : undefined;
-
 export const countNodes = (node: LyraGenNode): number => {
   let count = 1;
   for (const child of node.children ?? []) count += countNodes(child);
   return count;
 };
 
-export const hasEntries = (record: Readonly<Record<string, unknown>> | undefined): boolean => {
-  for (const key in record) if (Object.hasOwn(record, key)) return true;
-  return false;
-};
+export const hasEntries = (record: Readonly<Record<string, unknown>> | undefined): boolean => record !== undefined && Object.keys(record).length > 0;
 
 const computedFormatters = new WeakMap<LyraGenNumberFormat, { readonly locale: string; readonly format: (value: number) => string }>();
 

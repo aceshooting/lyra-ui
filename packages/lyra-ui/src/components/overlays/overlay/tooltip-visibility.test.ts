@@ -92,9 +92,9 @@ it('retains authored focus stops whose text is omitted from accessible descripti
   stylesheet.style.display = 'block';
   tooltip.append(stylesheet);
   const role = () => tooltip.shadowRoot!.querySelector('[part~="popup"]')!.getAttribute('role');
-  await waitUntil(() => role() === 'dialog');
   expect(getComputedStyle(stylesheet).display).to.equal('block');
   await tooltip.show();
+  await waitUntil(() => role() === 'dialog');
   await focusByKeyboard(stylesheet);
   expect(document.activeElement === stylesheet).to.equal(true);
   expect(inspect(tooltip)).to.include({ text: 'Explanation', actionable: true });

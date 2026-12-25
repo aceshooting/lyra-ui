@@ -512,9 +512,8 @@ export class VirtualListMeasurementsController<T> {
     }
     let lo = 0;
     let hi = count - 1;
-    const smallCount = count <= 0x7fffffff;
     while (lo < hi) {
-      const mid = smallCount ? (lo + hi) >>> 1 : lo + Math.floor((hi - lo) / 2);
+      const mid = lo + Math.floor((hi - lo) / 2);
       if (this.rowBottomAt(mid) <= offset) lo = mid + 1;
       else hi = mid;
     }
@@ -535,9 +534,8 @@ export class VirtualListMeasurementsController<T> {
     if (!isIndexedSource(this.deps.effectiveSource())) return this.offsetIndex.indexBefore(offset);
     let lo = 0;
     let hi = count - 1;
-    const smallCount = count <= 0x7fffffff;
     while (lo < hi) {
-      const mid = smallCount ? (lo + hi + 1) >>> 1 : lo + Math.ceil((hi - lo) / 2);
+      const mid = lo + Math.ceil((hi - lo) / 2);
       if (this.groupTopAt(mid) < offset) lo = mid;
       else hi = mid - 1;
     }

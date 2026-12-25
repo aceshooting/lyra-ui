@@ -14,6 +14,10 @@ test('addUsage sums server tool counts per key', () => {
   );
 });
 
+test('addUsage keeps server tool counts the other side does not report', () => {
+  assert.deepEqual(addUsage({ input: 0, output: 0, serverTools: { web_search: 2 } }, { input: 1 }), { input: 1, output: 0, serverTools: { web_search: 2 } });
+});
+
 test('addUsage keeps estimated sticky once any side is estimated', () => {
   assert.equal(addUsage({ input: 1, output: 1, estimated: true }, { input: 1 }).estimated, true);
   assert.equal(addUsage({ input: 1, output: 1 }, { input: 1, estimated: true }).estimated, true);
@@ -36,4 +40,9 @@ test('addUsage handles prototype property names in serverTools without coercion 
   assert.equal(summed.serverTools?.['constructor'], 3);
   assert.equal(Object.getOwnPropertyDescriptor(summed.serverTools, '__proto__')?.value, 4);
   assert.equal(Object.getPrototypeOf(summed.serverTools), Object.prototype);
+});
+
+test('addUsage reads a cache counter only one side reports', () => {
+  assert.deepEqual(addUsage({ input: 0, output: 0, cacheWrite: 1 }, { cacheWrite1h: 2 }), { input: 0, output: 0, cacheWrite: 1, cacheWrite1h: 2 });
+  assert.deepEqual(addUsage({ input: 0, output: 0, cacheWrite1h: 3 }, { cacheWrite: 4 }), { input: 0, output: 0, cacheWrite: 4, cacheWrite1h: 3 });
 });

@@ -243,6 +243,17 @@ it('restores focus moved with a chat surface inside an iframe document', async (
   expect(doc.activeElement === surface && surface.shadowRoot!.activeElement === button).to.equal(true);
 });
 
+it('moves a chat surface with whatever move the browser offers, and leaves focus elsewhere alone', async () => {
+  const host = await fixture<HTMLElement>(html`<div><div id="from"><p id="surface">Answer</p></div><div id="to"><i></i></div><button>Outside</button></div>`);
+  const [surface, target, outside] = ['#surface', '#to', 'button'].map(selector => host.querySelector<HTMLElement>(selector)!) as [HTMLElement, HTMLElement, HTMLElement];
+  outside.focus();
+  moveChatSurface(surface, target, target.firstElementChild);
+  expect([surface.parentNode === target, target.firstElementChild === surface, document.activeElement === outside]).to.deep.equal([true, true, true]);
+  const detached = document.createElement('div');
+  moveChatSurface(surface, detached);
+  expect(surface.parentNode === detached).to.equal(true);
+});
+
 describe('progressive chat islands', () => {
   const strings = { loading: 'Loading', incomplete: 'Interrupted', invalid: 'Invalid', sourceUnavailable: 'Source unavailable' };
   const island = '```lyra\n<stack id="answer">\n<heading id="title">Overview</heading>\n<text id="one">First finding.</text>\n'

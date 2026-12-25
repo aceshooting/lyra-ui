@@ -48,7 +48,7 @@ function regionChoropleth(regions: AdmittedRegions, values: Readonly<Record<stri
   for (const [id] of entries) if (!regions.ids.has(id)) throw new TypeError('Choropleth values must name declared regions.');
   const features = entries.map(([id, value]) => {
     const feature = regions.features[regions.ids.get(id)!]!;
-    return { ...feature, properties: { ...(feature['properties'] as Record<string, unknown> | null ?? {}), [REGION_FIELD]: value } };
+    return { ...feature, properties: { ...(feature['properties'] as Record<string, unknown> | null), [REGION_FIELD]: value } };
   });
   const numbers = entries.map(([, value]) => value);
   const minimum = numbers.length ? Math.min(...numbers) : 0;

@@ -502,12 +502,12 @@ export class PdfAnnotationsController implements ReactiveController {
     let created = false;
     for (const [page, boxes] of boxesByPage) {
       const geometry = geometries.get(page)!;
-      created = this.#createAnnotation({
+      if (this.#createAnnotation({
         kind: 'highlight',
         page,
         rects: runtime.viewportBoxesToPdfRects(geometry, boxes),
         text: text.trim(),
-      }) || created;
+      })) created = true;
     }
     return created;
   }
@@ -626,8 +626,8 @@ export class PdfAnnotationsController implements ReactiveController {
       strokes?: readonly (readonly LyraPdfPoint[])[];
       value?: string;
     } | null;
-    const strokes = pad?.strokes ?? [];
-    if (!request?.open || !this.host[request.mode] || !this.hooks.currentDocument() || !strokes.length) return;
+    const strokes = pad?.strokes;
+    if (!request?.open || !this.host[request.mode] || !this.hooks.currentDocument() || !strokes?.length) return;
     const image = typeof pad?.value === 'string' && pad.value.startsWith('data:image/png;base64,')
       ? pad.value
       : undefined;

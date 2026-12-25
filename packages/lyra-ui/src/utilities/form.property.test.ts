@@ -54,4 +54,10 @@ describe('serializeFormData properties', () => {
       iframe.remove();
     }
   });
+
+  it('serializes a form in a document that has no window', () => {
+    const form = document.implementation.createHTMLDocument('').createElement('form');
+    form.innerHTML = '<input name="note" value="kept">';
+    expect(serialize(form)).to.deep.equal({ note: 'kept' });
+  });
 });

@@ -104,9 +104,11 @@ const AUTHORED_PROFILE_KEYS = ['origin', 'fromMajor', 'toMajor', 'aliasRemovalMa
  * `locale-key` reports a removed localization string key (`to` names its replacement and may be
  * omitted when there is none; `tag` scopes it to the one component that stopped reading a key others
  * keep), `css-property` a removed custom property (or prefix of them) and `part` a part whose meaning
- * changed on one component; the last three never edit.
+ * changed on one component, or that it no longer has (`removed: true`); the last three never edit.
  */
 const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'retired-export']);
+/** A package entry without a file name, such as `./events`. */
+const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
 const EXPORT_BARREL_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*$/;
 /** Structural rules a profile can enable; each is implemented and tested in the codemod. */
 const PROFILE_RULES = Object.freeze(['theme-scopes']);
@@ -240,7 +242,7 @@ function validateModuleReviewEntry(findings, label, entry, projected) {
 }
 
 function validateGlobalEntry(findings, label, entry) {
-  const unknown = unknownKeys(entry, ['kind', 'from', 'to', 'module', 'prefix', 'except', 'tag', 'summary', 'since']);
+  const unknown = unknownKeys(entry, ['kind', 'from', 'to', 'module', 'prefix', 'except', 'tag', 'removed', 'summary', 'since']);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   if (!GLOBAL_KINDS.includes(entry.kind)) {
     findings.push(`${label}: kind must be one of ${GLOBAL_KINDS.join(', ')}`);
@@ -248,13 +250,14 @@ function validateGlobalEntry(findings, label, entry) {
   }
   if (typeof entry.summary !== 'string' || !entry.summary.trim()) findings.push(`${label}: summary text missing`);
   if (!parseVersion(entry.since)) findings.push(`${label}: since must be a version`);
+  if (Object.hasOwn(entry, 'removed') && (entry.kind !== 'part' || entry.removed !== true)) findings.push(`${label}: removed may only be true, on a part entry`);
   if (entry.kind === 'retired-export') {
     if (['to', 'prefix', 'except', 'tag'].some((field) => Object.hasOwn(entry, field))) {
       findings.push(`${label}: retired-export entries take only module, from, summary and since; put the guidance in summary`);
     }
     if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
     const entryPoint = typeof entry.module === 'string' && !entry.module.includes('..') &&
-      (entry.module === '.' || EXPORT_BARREL_PATTERN.test(entry.module) || (MODULE_PATH_PATTERN.test(entry.module) && entry.module.endsWith('.js')));
+      (entry.module === '.' || PACKAGE_ENTRY_PATTERN.test(entry.module) || EXPORT_BARREL_PATTERN.test(entry.module) || (MODULE_PATH_PATTERN.test(entry.module) && entry.module.endsWith('.js')));
     if (!entryPoint) findings.push(`${label}: module must be "." or an exact JavaScript package subpath`);
     return;
   }
@@ -432,12 +435,26 @@ function validateRetiredEventEntry(findings, label, entry, projected) {
   validateProjectedSince(findings, label, entry, projected);
 }
 
+/** Removed property names a change records: one name, or a list when several went together. */
+export const formerNames = (entry) => (Array.isArray(entry.former) ? entry.former : entry.former === undefined ? [] : [entry.former]);
+
 function validatePropertyChangeEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'property', 'former', 'summary', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'property', 'former', 'attributes', 'summary', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   validateName(findings, label, 'property', 'property', entry.property);
-  if (Object.hasOwn(entry, 'former') && validateName(findings, label, 'property', 'former', entry.former) && entry.former === entry.property) {
-    findings.push(`${label}: former must differ from property`);
+  if (Object.hasOwn(entry, 'former')) {
+    for (const name of formerNames(entry)) {
+      if (validateName(findings, label, 'property', 'former', name) && name === entry.property) findings.push(`${label}: former must differ from property`);
+    }
+  }
+  if (Object.hasOwn(entry, 'attributes')) {
+    if (!Array.isArray(entry.attributes)) findings.push(`${label}: attributes must be a list of removed attribute names`);
+    else for (const name of entry.attributes) validateName(findings, label, 'attribute', 'attributes', name);
+  }
+  for (const key of ['former', 'attributes']) {
+    if (Array.isArray(entry[key]) && (!entry[key].length || new Set(entry[key]).size !== entry[key].length)) {
+      findings.push(`${label}: ${key} must be a non-empty list without duplicates`);
+    }
   }
   validateSummary(findings, label, entry.summary);
   validateProjectedSince(findings, label, entry, projected);
@@ -995,7 +1012,8 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         // A property change keeps its name, so it may record a mirrored member whose behavior moved
         // to its upstream meaning; only a `former` name has to be Lyra-only.
         if (!surfaceEntry(propertyOwner, 'property', entry.property)) findings.push(`${label}: the property is not on the public surface`);
-        if (entry.former && surfaceEntry(propertyOwner, 'property', entry.former)) findings.push(`${label}: the former property name is still on the public surface`);
+        if (formerNames(entry).some((name) => surfaceEntry(propertyOwner, 'property', name))) findings.push(`${label}: the former property name is still on the public surface`);
+        if ((entry.attributes ?? []).some((name) => surfaceEntry(propertyOwner, 'attribute', name))) findings.push(`${label}: a removed attribute is still on the public surface`);
       }
     }
 
@@ -1043,10 +1061,13 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
       const label = entryLabel(origin, 'globals', entry);
       if (entry.kind === 'part') {
         const component = ownerFor(components, compatibilityContext, entry.tag);
-        // A part renamed outright is gone today; the published capture still records it.
+        // A part renamed outright is gone today; the published capture still records it. One published
+        // after the last capture says `removed`, and must be gone.
         const published = compatibilityContext?.sourceComponents?.[entry.tag] ?? null;
         if (!component) findings.push(`${label}: component is not in the inventory`);
-        else if (!surfaceEntry(component, 'part', entry.from) && !surfaceEntry(published, 'part', entry.from)) {
+        else if (entry.removed) {
+          if (surfaceEntry(component, 'part', entry.from)) findings.push(`${label}: the removed part is still on the public surface`);
+        } else if (!surfaceEntry(component, 'part', entry.from) && !surfaceEntry(published, 'part', entry.from)) {
           findings.push(`${label}: the part is not on the public surface`);
         }
       } else if (entry.kind === 'locale-key' && entry.tag) {
@@ -1261,8 +1282,9 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
     const fieldsByEvent = indexBy(data.detailFields ?? [], (entry) => entry.event);
     const retiredByOwner = new Map(data.retiredEvents.map((entry) => [ownerKey(entry.tag, 'event', entry.event), entry]));
     const retiredByName = indexBy(data.retiredEvents, (entry) => entry.event);
-    const propertiesByOwner = new Map(data.propertyChanges.flatMap((entry) => [entry.property, ...(entry.former ? [entry.former] : [])]
+    const propertiesByOwner = new Map(data.propertyChanges.flatMap((entry) => [entry.property, ...formerNames(entry)]
       .map((name) => [ownerKey(entry.tag, 'property', name), entry])));
+    const removedAttributes = new Map(data.propertyChanges.flatMap((entry) => (entry.attributes ?? []).map((name) => [ownerKey(entry.tag, 'attribute', name), entry])));
     const exposure = new Map(
       EXPOSURE_KINDS.map((kind) => [kind, new Map(Object.entries(data.exposure[kind]).map(([name, tags]) => [name, new Set(tags)]))]),
     );
@@ -1297,7 +1319,9 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
       detailFieldsNamed: (event) => fieldsByEvent.get(event) ?? [],
       retiredEventFor: (tag, event) => retiredByOwner.get(ownerKey(tag, 'event', event)) ?? null,
       retiredEventsNamed: (event) => retiredByName.get(event) ?? [],
-      propertyChangeFor: (tag, property) => propertiesByOwner.get(ownerKey(tag, 'property', property)) ?? null,
+      /** The recorded change behind a property, or behind an attribute that the change removed. */
+      propertyChangeFor: (tag, name, kind = 'property') =>
+        (kind === 'property' ? propertiesByOwner : removedAttributes).get(ownerKey(tag, kind, name)) ?? null,
       defaultsFor: (tag) => defaultsByTag.get(tag) ?? [],
       preservedDefaultsFor: (tag) => allDefaults.filter((entry) => entry.tag === tag),
       defaultAliasesFor: (tag, attribute) => {

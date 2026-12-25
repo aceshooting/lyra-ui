@@ -100,7 +100,8 @@ export class DashboardGridBinding {
     if (this.disposed) throw new Error('Dashboard binding disposed');
     const view = this.views.get(id);
     const checked = validateView(document, this.options.catalog);
-    if (!view || !checked.ok || checked.value.surfaceId !== view.document?.surfaceId || checked.value.revision <= (view.document?.revision ?? -1)) throw new Error('Invalid or stale dashboard panel update');
+    const shown = view?.document;
+    if (!view || !shown || !checked.ok || checked.value.surfaceId !== shown.surfaceId || checked.value.revision <= shown.revision) throw new Error('Invalid or stale dashboard panel update');
     view.document = checked.value;
   }
   async setPinned(id: string, pinned: boolean): Promise<boolean> {

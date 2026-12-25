@@ -107,3 +107,26 @@ test('templates reject truthy non-object bindings or reads and disallow itemRead
   assert.equal(itemReads.ok, false);
   assert.equal(itemReads.diagnostics[0]?.code, 'template.identity');
 });
+
+test('hostile rows, mappings and nested children are refused by their code', () => {
+  const rows = [{ key: 'a', name: 'Alice' }];
+  const cases: [unknown, unknown, string][] = [
+    [template, { key: 'a' }, 'template.rows'], [{ ...template, root: { id: 'person', type: 'row', children: 'none' } }, rows, 'template.identity'], [{ ...template, values: [] }, rows, 'template.mapping'],
+    [{ ...template, values: { name: { text: 7 } } }, rows, 'template.mapping'], [{ ...template, values: { name: { text: 'name' } } }, rows, 'template.mapping'], [{ ...template, values: { field: { props: { value: 7 } } } }, rows, 'template.mapping'], [{ ...template, values: { field: { props: [] } } }, rows, 'template.mapping'],
+    [{ ...template, id: 'x'.repeat(128) }, rows, 'template.identity'], [template, [{ key: 'a', name: 7 }], 'template.value'], [template, [{ key: 'x'.repeat(25), name: 'A' }], 'template.key'],
+  ];
+  for (const [input, data, code] of cases) assert.equal(expandTemplate(input as LyraGenTemplate, data, catalog).diagnostics[0]?.code, code, JSON.stringify(input).slice(0, 160));
+  assert.equal(expandTemplate(template, [() => 1], catalog).ok, false);
+  assert.equal(expandTemplate(template, Array.from({ length: 20 }, (_, key) => ({ key, name: 'x'.repeat(30) })), catalog, { limits: { maxBytes: 3000 } }).ok, false);
+});
+
+test('reads of state are scoped to their row like bindings', () => {
+  const field = template.root.children![1]!;
+  const reading = { ...template, root: { ...template.root, children: [field, { id: 'copy', type: 'input', reads: { value: '/value' } }] }, values: {} };
+  const expanded = expandTemplate(reading, [{ key: 'a' }], catalog);
+  assert.ok(expanded.ok, JSON.stringify(expanded.diagnostics));
+  const [bound, copy] = expanded.value.nodes[0]!.children!;
+  assert.equal(copy!.reads!['value'], bound!.bindings!['value']);
+  assert.match(copy!.reads!['value']!, /^\/_templates\/people\/s0061\/value$/u);
+  assert.equal(expandTemplate({ ...reading, root: { ...template.root, children: [{ id: 'copy', type: 'input', reads: { value: '' } }] } }, [{ key: 'a' }], catalog).diagnostics[0]?.code, 'template.binding');
+});

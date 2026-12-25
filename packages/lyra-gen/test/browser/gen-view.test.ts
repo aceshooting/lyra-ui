@@ -331,3 +331,15 @@ it('forwards per-instance strings to generated Lyra children, before and after t
   await element.updateComplete;
   expect(child.strings).to.deep.equal(next);
 });
+
+it('shows a node for each condition operator only when the live value meets it', async () => {
+  const cases: [string, unknown, unknown, boolean][] = [
+    ['falsy', 0, undefined, true], ['falsy', 'a', undefined, false], ['truthy', [], undefined, false], ['notEquals', 'a', 'b', true], ['notEquals', 'a', 'a', false], ['in', 'a', ['a', 'b'], true], ['in', 'c', ['a', 'b'], false],
+    ['gt', 2, 1, true], ['gte', 1, 1, true], ['gte', 0, 1, false], ['lt', 0, 1, true], ['lt', 1, 1, false], ['lte', 1, 1, true], ['lte', 2, 1, false], ['lte', '0', 1, false],
+  ];
+  const root = { id: 'root', type: 'stack', children: cases.map(([op, , value], index) => ({ id: `n${index}`, type: 'text', text: op, visible: { source: 'live', pointer: `/${index}`, op, ...(value === undefined ? {} : { value }) } })) } as LyraGenNode;
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .document=${view(root)} .catalog=${initialCatalog} .liveData=${Object.fromEntries(cases.map(([, left], index) => [index, left]))}></lr-gen-view>`);
+  await waitUntil(() => element.status === 'ready');
+  const shown = (index: number) => (element.shadowRoot!.querySelector(`[data-gen-id="n${index}"]`)?.getClientRects().length ?? 0) > 0;
+  for (const [index, [op, left, value, expected]] of cases.entries()) expect(shown(index), `${JSON.stringify(left)} ${op} ${JSON.stringify(value)}`).to.equal(expected);
+});

@@ -2,8 +2,11 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { setForcedColors } from '../../../lyra-ui/test/wtr-media.js';
+import { createCatalog } from '../../src/catalog.js';
 import { liveDashboardCatalog } from '../../src/live-dashboard-catalog.js';
+import { PanelEditController, type GenViewEditContext } from '../../src/gen-view-edit.js';
 import { LyraGenViewElement, type LyraGenPatchRequest } from '../../src/gen-view.js';
+import type { RenderedNode } from '../../src/rendered-node.js';
 import { applyViewPatch } from '../../src/runtime.js';
 import type { LyraGenView } from '../../src/types.js';
 
@@ -162,6 +165,8 @@ describe('lr-gen-view editable mode', () => {
     aBar.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
     await waitUntil(() => aBar.querySelector('[part="edit-title-input"]') !== null, 'title input re-opened');
     const input2 = aBar.querySelector<HTMLInputElement>('[part="edit-title-input"]')!;
+    // Arrow keys move the caret of the title, not the focus of the toolbar.
+    expect(input2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))).to.equal(true);
     input2.value = '   ';
     await sendKeys({ press: 'Enter' });
     expect(requests.length).to.equal(0);
@@ -246,5 +251,60 @@ describe('lr-gen-view editable mode', () => {
     view.partial = { view: dashboardView(2), partialNodes: ['board'], sequence: 1, receivedCodeUnits: 120 };
     await waitUntil(() => view.acceptedView === undefined, 'partial preview active');
     expect(view.shadowRoot!.querySelectorAll('[part="edit-controls"]').length).to.equal(0);
+  });
+
+  it('relabels an open title editor, moves back with the arrow key and drops the editor of a removed panel', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
+    );
+    await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
+    const bar = controlsFor(view, 'panel-b')!;
+    await focusByKeyboard(bar.querySelector<HTMLButtonElement>('[part~="edit-move-later"]')!);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-earlier');
+    bar.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
+    await waitUntil(() => bar.querySelector('[part="edit-title-input"]') !== null);
+    const input = bar.querySelector<HTMLInputElement>('[part="edit-title-input"]')!;
+    input.value = 'Draft';
+    view.strings = { genViewEditTitleInput: 'Card name', genViewEditTitleSave: 'Keep it', genViewEditTitleCancel: 'Forget it' };
+    await view.updateComplete;
+    expect(input.getAttribute('aria-label')).to.equal('Card name');
+    expect(bar.querySelector('[part~="edit-title-save"]')!.textContent).to.contain('Keep it');
+    expect(bar.querySelector('[part~="edit-title-cancel"]')!.textContent).to.contain('Forget it');
+    expect(input.value).to.equal('Draft');
+    const next = dashboardView(2);
+    view.document = { ...next, root: { ...next.root, children: next.root.children!.filter(({ id }) => id !== 'panel-b') } };
+    await waitUntil(() => view.elementForNode('panel-b') === null || view.elementForNode('panel-b') === undefined);
+    await waitUntil(() => controlsFor(view, 'panel-b') === null, 'the bar of the removed panel is gone');
+    expect(view.shadowRoot!.querySelectorAll('[part="edit-controls"]').length).to.equal(2);
+  });
+
+  it('closes a title editor when another catalog no longer shows its node as a panel', async () => {
+    const withTag = (tag: string) => createCatalog({ id: 'tiles', version: '1', components: { board: { tag: 'div', properties: {}, children: true }, tile: { tag, properties: { label: { type: 'string' } } } } });
+    const [panels, plain] = [withTag('lr-widget'), withTag('section')];
+    const document: LyraGenView = { version: '1', surfaceId: 'tiles', revision: 1, catalog: { id: 'tiles', version: '1' }, root: { id: 'board', type: 'board', children: [{ id: 'tile', type: 'tile', props: { label: 'Sales' } }] } };
+    const view = await fixture<LyraGenViewElement>(html`<lr-gen-view editable .catalog=${panels} .document=${document}></lr-gen-view>`);
+    await waitUntil(() => controlsFor(view, 'tile') !== null, 'edit controls', { timeout: 5000 });
+    controlsFor(view, 'tile')!.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
+    await waitUntil(() => controlsFor(view, 'tile')?.querySelector('[part="edit-title-input"]') != null);
+    view.catalog = plain;
+    await waitUntil(() => controlsFor(view, 'tile') === null);
+    view.catalog = panels;
+    await waitUntil(() => controlsFor(view, 'tile') !== null);
+    expect(controlsFor(view, 'tile')!.querySelector('[part="edit-title-input"]') === null).to.equal(true);
+  });
+
+  it('removes its toolbars when editing is no longer allowed', async () => {
+    const element = await fixture<HTMLElement>(html`<div></div>`);
+    const { root } = dashboardView();
+    const nodes = new Map(root.children!.map(node => [node.id, { node, element, ready: true } as unknown as RenderedNode]));
+    const context: GenViewEditContext = { ownerDocument: document, editable: true, rtl: false, view: dashboardView(), catalog: liveDashboardCatalog, nodes, localize: key => key, canEmit: () => true, emitPatch: () => undefined };
+    const controller = new PanelEditController();
+    for (const change of [{ editable: false }, { view: undefined }, { catalog: undefined }]) {
+      controller.sync(context);
+      expect(element.querySelectorAll('[role="toolbar"]').length).to.be.greaterThan(0);
+      controller.sync({ ...context, ...change });
+      expect(element.querySelectorAll('[role="toolbar"]').length).to.equal(0);
+    }
   });
 });

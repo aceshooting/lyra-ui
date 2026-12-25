@@ -1875,17 +1875,27 @@ jobs:
           WTR_STRICT_CONSOLE: "1"
         run: |
           pnpm --filter @aceshooting/lyra-translations assemble
-          pnpm --filter @aceshooting/lyra-gen build
-          pnpm --filter @aceshooting/lyra-gen test:browser
-          pnpm --filter @aceshooting/lyra-gen test:saved-dashboard
+          if [ "$WTR_BROWSER" = 'chromium' ]; then
+            pnpm --filter @aceshooting/lyra-gen test:coverage
+            node scripts/prepare-codecov-lcov.mjs lyra-gen
+          else
+            pnpm --filter @aceshooting/lyra-gen build
+            pnpm --filter @aceshooting/lyra-gen test:browser
+            pnpm --filter @aceshooting/lyra-gen test:saved-dashboard
+          fi
       - name: Qualify the live chat companion
         if: (matrix.install_browser == 'firefox' && matrix.shard_index == 2) || (matrix.shard_index == 1 && (matrix.install_browser == 'chromium' || matrix.install_browser == 'webkit'))
         env:
           WTR_BROWSER: ${{ matrix.install_browser }}
           WTR_STRICT_CONSOLE: "1"
         run: |
-          pnpm --filter @aceshooting/lyra-live build
-          pnpm --filter @aceshooting/lyra-live test:browser
+          if [ "$WTR_BROWSER" = 'chromium' ]; then
+            pnpm --filter @aceshooting/lyra-live test:coverage
+            node scripts/prepare-codecov-lcov.mjs lyra-live
+          else
+            pnpm --filter @aceshooting/lyra-live build
+            pnpm --filter @aceshooting/lyra-live test:browser
+          fi
       - name: Compare recorded generated-view visual baselines
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
         run: |
@@ -1898,6 +1908,54 @@ jobs:
           name: gen-recorded-visual-${{ github.run_attempt }}
           path: artifacts/gen-recorded-visual
           if-no-files-found: warn
+          retention-days: 7
+      - name: Upload generated-view coverage to Codecov
+        if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: packages/lyra-gen/coverage/codecov.lcov
+          flags: lyra-gen
+          disable_search: true
+          disable_file_fixes: true
+          plugins: noop
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      - name: Archive generated-view coverage
+        if: always() && matrix.install_browser == 'chromium' && matrix.shard_index == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lyra-gen-${{ github.run_attempt }}
+          path: |
+            packages/lyra-gen/coverage/coverage-summary.json
+            packages/lyra-gen/coverage/coverage-metadata.json
+            packages/lyra-gen/coverage/lcov.info
+            packages/lyra-gen/coverage/codecov.lcov
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload live chat coverage to Codecov
+        if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: packages/lyra-live/coverage/codecov.lcov
+          flags: lyra-live
+          disable_search: true
+          disable_file_fixes: true
+          plugins: noop
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      - name: Archive live chat coverage
+        if: always() && matrix.install_browser == 'chromium' && matrix.shard_index == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lyra-live-${{ github.run_attempt }}
+          path: |
+            packages/lyra-live/coverage/coverage-summary.json
+            packages/lyra-live/coverage/coverage-metadata.json
+            packages/lyra-live/coverage/lcov.info
+            packages/lyra-live/coverage/codecov.lcov
+          if-no-files-found: error
           retention-days: 7
       - name: Upload DOCX coverage to Codecov
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1

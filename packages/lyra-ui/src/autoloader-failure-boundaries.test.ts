@@ -138,4 +138,22 @@ describe('autoloader failure boundaries', () => {
     expect(marked(queued)).to.equal(false);
     expect(win.customElements.get('lr-badge')).to.equal(undefined);
   });
+
+  it('releases healthy markers when elements that left for another document cannot give theirs back', async () => {
+    const { doc, win } = await realm('Adopted insertion');
+    await start(doc);
+    const adopted = refusing(doc, 'removeAttribute', new Error('adopted'));
+    const stubborn = refusing(doc, 'removeAttribute', new Error('stubborn'));
+    const healthy = doc.createElement('lr-badge');
+    const inert = doc.implementation.createHTMLDocument('');
+    // Runs after the loader queued the insertion and before it reads the queued elements.
+    const observer = new win.MutationObserver(() => { observer.disconnect(); inert.body.append(adopted); });
+    observer.observe(doc.body, { childList: true });
+    doc.body.append(adopted, stubborn, healthy);
+    await aTimeout(0);
+    expect(marked(healthy)).to.equal(false);
+    expect(win.customElements.get('lr-badge')).to.equal(undefined);
+    doc.body.append(doc.createElement('lr-badge'));
+    await win.customElements.whenDefined('lr-badge');
+  });
 });

@@ -105,7 +105,7 @@ export class PdfPageRenderer {
   #visibleStart = 1;
   #visibleEnd = 1;
   #fitObserver?: ResizeObserver;
-  #fitViewport?: HTMLElement;
+  #fitViewport?: HTMLElement | null;
   fittedZoom?: number;
   readonly #tasks = new Map<number, { cancel(): void }>();
   readonly #pageCanvasRefs = new Map<number, (canvas: Element | undefined) => void>();
@@ -339,7 +339,7 @@ export class PdfPageRenderer {
   updateFit = (): void => {
     const fitting = this.host.fit === 'width' || this.host.fit === 'page';
     const viewport = this.host.isConnected && fitting && this.pages.loadState.kind === 'ready'
-      ? virtualListScrollContainer(this.host) ?? undefined : undefined;
+      ? virtualListScrollContainer(this.host) : undefined;
     if (viewport !== this.#fitViewport) {
       this.#fitObserver?.disconnect();
       this.#fitViewport = viewport;

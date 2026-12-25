@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-message-feedback.js';
 import type { LyraMessageFeedback } from '../../lr-message-feedback.js';
+import { ownFeedbackDetail, projectFeedbackDetail } from './feedback-detail-projection.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
@@ -69,4 +70,18 @@ it('drops an open-panel clear when its feedback change immediately disables pers
   expect(el.pending).to.equal(false);
   expect(panel.hasAttribute('data-open')).to.equal(false);
   expect(requests).to.equal(0);
+});
+
+it('offers no reasons for a detail that is not a readable record', () => {
+  const unreadableLength = new Proxy([{ id: 'a', label: 'A' }], {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'length') throw new TypeError('denied');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  for (const detail of [null, 'reasons', { reasons: unreadableLength, commentable: true }, ownFeedbackDetail({ up: null }, 'up')]) {
+    const projected = projectFeedbackDetail(detail);
+    expect(projected.reasons.length).to.equal(0);
+    expect(projected.commentable).to.equal(typeof detail === 'object' && detail !== null);
+  }
 });

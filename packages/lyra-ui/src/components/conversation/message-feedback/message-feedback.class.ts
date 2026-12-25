@@ -424,11 +424,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
   private readonly countAnnounceTimer = new OwnedTimeout(this);
 
-  private readonly panelId = nextId('message-feedback-panel');
-  private readonly reasonDescriptionId = nextId('message-feedback-reason-description');
-  private readonly commentHintId = nextId('message-feedback-comment-hint');
-  private readonly commentErrorId = nextId('message-feedback-comment-error');
-  private readonly errorId = nextId('message-feedback-error');
+  private readonly panelId = 'message-feedback-panel';
+  private readonly reasonDescriptionId = 'message-feedback-reason-description';
+  private readonly commentHintId = 'message-feedback-comment-hint';
+  private readonly commentErrorId = 'message-feedback-comment-error';
+  private readonly errorId = 'message-feedback-error';
   private readonly upToolbarAction = this.createToolbarAction('up');
   private readonly downToolbarAction = this.createToolbarAction('down');
 

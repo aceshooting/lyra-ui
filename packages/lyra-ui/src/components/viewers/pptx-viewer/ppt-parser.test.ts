@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import {
-  buildEmf, buildPpt, concat, container, damage, failureOf, longs, pictureEntry, pptChild, pptGroup, pptShape, record, TINY_PNG, words, writeLong, type PptSpec,
+  buildEmf, buildPpt, concat, container, damage, failureOf, latin, longs, pictureEntry, pptChild, pptGroup, pptShape, record, TINY_PNG, words, writeLong, type PptSpec,
 } from '../../../../test/legacy-office-fixtures.js';
 import { metafileBlip } from '../../../../test/metafile-fixtures.js';
 import { buildCfbf, type CfbfNodeSpec } from '../../../../test/cfbf-fixture.js';
@@ -98,6 +98,97 @@ describe('PowerPoint binary presentations', () => {
     const both = { name: 'PP97_DUALSTORAGE', type: 1, children: [stream('Current User'), stream('PowerPoint Document')] } as const;
     expect(parsePpt(buildCfbf([...older, { ...both, children: [...both.children] }])).slides[0]!.map(textOf)).to.deep.equal([['New']]);
     expect(() => parsePpt(buildCfbf(older))).to.throw('The presentation version is not supported.');
+  });
+
+  it('takes the newest version of a slide from an incremental save', () => {
+    const shape = (text: string): Uint8Array => pptShape(FULL, { text: { type: 4, text } });
+    const save = (longsOfEdit: number[], directoryType = 0x1772): ArrayBuffer => {
+      let file = new Uint8Array();
+      let edit = 0;
+      buildPpt({ slides: [{ shapes: [shape('Old')] }, { shapes: [shape('Kept')] }], patch: (document, offsets) => {
+        file = document.slice();
+        edit = offsets.edit;
+      } });
+      const slide = container(0x03ee, container(0x040c, container(0xf002, container(0xf003, container(0xf004), shape('New')))));
+      const directory = record(directoryType, longs(2 | 1 << 20, file.length));
+      const newest = record(0x0ff5, longs(0, 0, edit, file.length + slide.length, 1, 0, 0, ...longsOfEdit));
+      return buildCfbf([
+        { name: 'Current User', type: 2, data: record(0x0ff6, longs(20, 0xe391c05f, file.length + slide.length + directory.length, 0)) },
+        { name: 'PowerPoint Document', type: 2, data: concat(file, slide, directory, newest) },
+      ]);
+    };
+    expect(parsePpt(save([0])).slides.map((slide) => slide.map(textOf))).to.deep.equal([[['New']], [['Kept']]]);
+    expect(failureOf(() => parsePpt(save([7]))), 'an encryption record').to.equal('BinaryFormatError');
+    expect(failureOf(() => parsePpt(save([], 0x1771))), 'not a directory').to.equal('BinaryFormatError');
+  });
+
+  it('reads every kind of anchor and text record, and leaves out deleted shapes', () => {
+    const text = (...records: Uint8Array[]): Uint8Array => container(0xf00d, ...records);
+    const flags = (value: number): Uint8Array => record(0xf00a, longs(9, value), 1, 2);
+    const bytes = text(record(0x0fa8, latin('lost')), record(0x0f9f, longs(0)), record(0x0fa8, latin('Caf\xe9')), record(0x0fa6, []));
+    const wide = record(0xf010, longs(2_160, 0, 5_760, 4_320));
+    const slide = parsePpt(buildPpt({
+      pictures: [record(0xf01e, concat(new Uint8Array(17), TINY_PNG), 0x6e0)],
+      slides: [{ outline: [{ type: 1, text: ' ' }, { type: 0, text: 'Unplaced' }], shapes: [
+        container(0xf004, flags(0), wide, bytes), container(0xf004, bytes), container(0xf004, flags(8), wide, bytes), record(0xf012, []),
+        pptShape(FULL, { picture: 1 }), container(0xf004, record(0xf00b, words(0x0104, 1, 0, 0x4105, 1, 0), 2, 3), wide),
+        container(0xf003, container(0xf004), pptChild([0, 0, 576, 432], 'No frame')),
+        pptGroup([576, 432, 1_152, 864], [0, 0], pptChild([5, 5, 9, 9], 'Flat')),
+      ] }],
+    })).slides[0]!;
+    expect(slide.map((shape) => [textOf(shape)[0], shape.box])).to.deep.equal([
+      ['Café', { x: 0, y: 0.5, width: 1, height: 0.5 }], ['Café', { x: 0.05, y: 0.04, width: 0.9, height: 0.17 }],
+      ['No frame', { x: 0, y: 0, width: 0.1, height: 0.1 }], ['Flat', { x: 0.1, y: 0.1, width: 0, height: 0 }],
+      ['Unplaced', { x: 0.05, y: 0.04, width: 0.9, height: 0.17 }],
+    ]);
+  });
+
+  it('steps over every optional field of a style record', () => {
+    const paragraph = (count: number, align: number): Uint8Array => concat(
+      longs(count), words(9), longs(0x3fffff), words(0, 1, 2, 3), longs(4), words(align, 5, 6, 7, 8, 9, 10, 2), longs(11, 12), words(13, 14, 15),
+    );
+    const letters = concat(longs(2), longs(0xffffff), words(4, 1, 2, 3, 4, 999), longs(5), words(6));
+    const shape = parsePpt(buildPpt({ slides: [{ shapes: [pptShape(FULL, {
+      text: { type: 4, text: 'ab\rcd', style: concat(paragraph(3, 3), paragraph(3, 9), letters) },
+    })] }] })).slides[0]![0]!;
+    const run = { bold: false, italic: false, underline: false, size: 0 };
+    expect(shape.text!.paragraphs).to.deep.equal([
+      { level: 4, bullet: false, align: 'justify', runs: [{ ...run, text: 'ab', underline: true }] },
+      { level: 4, bullet: false, align: 'start', runs: [{ ...run, text: 'cd' }] },
+    ]);
+  });
+
+  it('shows at most two thousand different pictures', () => {
+    const shape = (picture: number): Uint8Array => pptShape([0, 0, 9, 9], { picture });
+    const entries = Array.from({ length: 2_000 }, () => record(0xf007, new Uint8Array(36), 6, 2));
+    const shown = (first: number): number => parsePpt(buildPpt({
+      pictures: [...entries, pictureEntry()],
+      slides: [{ shapes: entries.slice(first).map((_entry, index) => shape(index + first + 1)) }, { shapes: [shape(2_001)] }],
+    })).slides[1]!.length;
+    expect([shown(1), shown(0)]).to.deep.equal([1, 0]);
+  });
+
+  it('opens a presentation whose slide list or drawing is missing as empty', () => {
+    /** Renames the first record of a type, which hides it from the reader. */
+    const without = (type: number) => (file: Uint8Array): void => {
+      const [low, high] = words(type);
+      const at = file.findIndex((byte, index) => byte === low && file[index + 1] === high && index % 4 === 2);
+      file.set(words(0x0123), at);
+    };
+    const slides = [{ shapes: [pptShape(FULL, { text: { type: 4, text: 'Hidden' } })] }];
+    expect(parsePpt(buildPpt({ slides, patch: without(0x0ff0) })).slides).to.deep.equal([]);
+    expect(parsePpt(buildPpt({ slides, patch: without(0x040c) })).slides).to.deep.equal([[]]);
+    expect(failureOf(() => parsePpt(buildPpt({ slides, patch: (file, { directory }) => writeLong(file, directory + 8, 5 | 2 << 20) }))), 'dangling').to.equal('BinaryFormatError');
+  });
+
+  it('refuses a presentation without settings, a slide size or a well formed group', () => {
+    const failure = (spec: Partial<PptSpec>): string | null => failureOf(() => parsePpt(buildPpt({ slides: [{}], ...spec })));
+    expect(failure({ patch: (file) => file.set(words(0x03ea), 10) }), 'settings').to.equal('BinaryFormatError');
+    expect(failure({ patch: (file) => writeLong(file, 16, 0) }), 'width').to.equal('BinaryFormatError');
+    expect(failure({ patch: (file) => writeLong(file, 20, 100_001) }), 'height').to.equal('BinaryFormatError');
+    expect(failure({ patch: (file, { edit }) => file.set(words(0x0ff4), edit + 2) }), 'edit').to.equal('BinaryFormatError');
+    expect(failure({ slides: [{ shapes: [container(0xf003, record(0xf012, []))] }] }), 'group').to.equal('BinaryFormatError');
+    expect(failureOf(() => parsePpt(buildCfbf([]))), 'no presentation').to.equal('BinaryFormatError');
   });
 
   it('counts stored picture bytes for every entry that names them', () => {

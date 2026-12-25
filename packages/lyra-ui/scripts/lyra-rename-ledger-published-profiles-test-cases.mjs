@@ -103,6 +103,7 @@ test('globals of every kind and the former property name are shape- and surface-
   invalid((part) => { delete part.tag; }, /tag must be an lr-\* element name/);
   invalid((part) => { part.to = ''; }, /to must name the replacement/);
   invalid((part) => { part.prefix = true; }, /prefix applies to custom properties only/);
+  invalid((part) => { part.removed = 'yes'; }, /removed may only be true, on a part entry/);
   invalid((part, property) => { property.from = '--x-old'; }, /a prefix needs prefix: true and a name ending in a hyphen/);
   invalid((part, property) => { property.tag = 'lr-details'; }, /custom properties are not tag-owned/);
   const record = (patch) => {
@@ -114,6 +115,11 @@ test('globals of every kind and the former property name are shape- and surface-
   assert.deepEqual(record({ former: 'oldOpen' }), []);
   assertFinding(record({ former: 'open' }), /former must differ from property/);
   assertFinding(record({ former: 'not-an-identifier' }), /former must be a valid property name/);
+  assert.deepEqual(record({ former: ['oldOpen', 'olderOpen'], attributes: ['old-open'] }), []);
+  assertFinding(record({ former: [] }), /former must be a non-empty list without duplicates/);
+  assertFinding(record({ former: ['oldOpen', 'open'] }), /former must differ from property/);
+  assertFinding(record({ attributes: 'old-open' }), /attributes must be a list/);
+  assertFinding(record({ attributes: ['old-open', 'old-open'] }), /attributes must be a non-empty list without duplicates/);
   const inventoryFindings = (globals, propertyChanges) => {
     const value = syntheticLedger();
     const profile = value.profiles.find((entry) => entry.origin === 'lyra-v26');
@@ -124,11 +130,14 @@ test('globals of every kind and the former property name are shape- and surface-
   assertFinding(inventoryFindings([part('lr-ghost', 'a')], []), /component is not in the inventory/);
   assertFinding(inventoryFindings([part('lr-sample-panel', 'no-such-part')], []), /the part is not on the public surface/);
   assert.deepEqual(inventoryFindings([part('lr-sample-panel', 'body')], []).filter((finding) => /global part/.test(finding)), []);
+  assertFinding(inventoryFindings([{ ...part('lr-sample-panel', 'body'), removed: true }], []), /the removed part is still on the public surface/);
+  assert.deepEqual(inventoryFindings([{ ...part('lr-sample-panel', 'no-such-part'), removed: true }], []).filter((finding) => /global part/.test(finding)), []);
   const publishedOnly = syntheticLedger();
   Object.assign(publishedOnly.profiles.find((entry) => entry.origin === 'lyra-v26'), { globals: [part('lr-sample-panel', 'retired-part')], propertyChanges: [] });
   const context = { sourceComponents: { 'lr-sample-panel': { tag: 'lr-sample-panel', surface: { parts: [{ name: 'retired-part' }] } } } };
   assert.deepEqual(validateRenameLedger(publishedOnly, { inventory, compatibilityContext: context }).filter((finding) => /global part/.test(finding)), []);
   assertFinding(inventoryFindings([], [{ tag: 'lr-details', property: 'open', former: 'open', summary: 'x' }]), /former must differ|still on the public surface/);
+  assertFinding(inventoryFindings([], [{ tag: 'lr-sample-panel', property: 'heading', attributes: ['heading'], summary: 'The value semantics changed.' }]), /a removed attribute is still on the public surface/);
 });
 
 test('the checked-in v26 profile covers the remaining 27.0.0 migration items', () => {

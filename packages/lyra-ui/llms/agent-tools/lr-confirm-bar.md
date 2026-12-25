@@ -173,7 +173,7 @@ repainting everything else that reads them.
 
 - `[part="status"]` is always rendered and must never be given `display: none`. Deciding moves focus
   to it synchronously, before the Deny/Approve buttons unmount, so hiding it would drop focus to
-  `<body>`. The shipped `:empty` rule on it has never matched, and that is load-bearing.
+  `<body>`. Do not hide it while it is empty.
 - `[part="deny-button"]`/`[part="approve-button"]` are `<lr-button>` hosts. Deny is
   `variant="neutral"`; Approve is `variant="brand"` (`"danger"` under this component's own
   `variant="danger"`). Their default appearances are `outlined` and `accent`, respectively.

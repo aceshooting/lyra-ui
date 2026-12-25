@@ -1192,4 +1192,30 @@ describe('lr-dataset-viewer parquet integration', () => {
       await waitUntil(() => counts.at(-1) === 1, 'replayed search');
     } finally { window.fetch = original; }
   });
+
+  it('shows an empty Parquet file as empty, and only the newest of two sources', async () => {
+    const fields = [schemaRoot(1), schemaLeaf({ name: 'label', type: 6, rep: 0, convertedType: 0 })];
+    const value = plainByteArray(['Old']);
+    const old = buildParquet(fields, [{
+      numRows: 1, columns: [{ name: 'label', type: 6, codec: 0, pages: [makeDataPageV1(value, value, 1, 0)], numValues: 1 }],
+    }]);
+    const viewer = await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer name="letters.parquet"></lr-dataset-viewer>`);
+    const original = window.fetch;
+    window.fetch = async (input) => new Response(String(input).includes('old') ? old : buildParquet(fields, []));
+    let loaded = false;
+    viewer.addEventListener('lr-load', () => { loaded = true; });
+    const empty = (): boolean => loaded && viewer.shadowRoot!.querySelector('[part="table"], [part="error"]') === null;
+    try {
+      // The source changes a few steps later each time, so it also lands inside the reader.
+      for (const steps of [0, 2, 4, 8, 16, 32]) {
+        viewer.src = `https://example.test/old-${steps}`;
+        await viewer.updateComplete;
+        for (let step = 0; step < steps; step++) await Promise.resolve();
+        loaded = false;
+        viewer.src = `https://example.test/new-${steps}`;
+        await waitUntil(empty, `empty after ${steps}`);
+        expect(viewer.shadowRoot!.textContent).to.not.include('Old');
+      }
+    } finally { window.fetch = original; }
+  });
 });

@@ -32,6 +32,22 @@ describe('lr-segmented items replacement', () => {
     expect(week.getAttribute('aria-checked')).to.equal('false');
   });
 
+  it('re-reads an item object that was changed in place', async () => {
+    const list = items();
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${list} value="week"></lr-segmented>`);
+    (list[1] as { disabled?: boolean }).disabled = true;
+    el.items = [...list];
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal([]);
+    Object.assign(list[1]!, { disabled: false });
+    el.items = [...list];
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal(['week']);
+    el.items = list.map((item) => ({ ...item, value: `${item.value}-2` }));
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal([]);
+  });
+
   it('ignores scrollToValue for a value with no segment', async () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${items()} value="week"></lr-segmented>`);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;

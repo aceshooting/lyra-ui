@@ -181,4 +181,15 @@ describe('lr-graph actual optional companion binding', function () {
     expect(redAt(el, third, await capture(el, third), screen(el, 'reconnected-left'))).to.equal(true);
     expect(el.getNodePosition3d('new-left')).to.equal(undefined); await pick(el, 'reconnected-right');
   });
+
+  it('G06 replaces the default companion when glow is turned on while it is shown', async () => {
+    const el = await graph('glowing'); const plain = await ready(el);
+    let fallbacks = 0; el.addEventListener('lr-engine-fallback', () => { fallbacks++; });
+    el.glow = true; await el.updateComplete;
+    await waitUntil(() => !plain.isConnected, 'The plain canvas must be retired', { timeout: 15000 });
+    expect(await ready(el) === plain).to.equal(false);
+    expect(performance.getEntriesByType('resource').some((entry) => entry.name.includes('/three'))).to.equal(true);
+    await pick(el, 'glowing-right');
+    expect(fallbacks).to.equal(0);
+  });
 });

@@ -665,49 +665,46 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     const hasReasonSlot = this.slotPresence.has('approve-disabled-reason');
     const hasApproveDisabledReason = hasReasonSlot || Boolean(normalizeLabel(this.approveDisabledReason));
     const showApproveDisabledReason = !decided && this.approveDisabled && hasApproveDisabledReason;
-    return html`
-      <div
+    return html`<div
         part="base"
         role="group"
         aria-label=${hostLabel ?? nothing}
         aria-labelledby=${hostLabel === null ? this.headingId : nothing}
         @keydown=${this.onBaseKeyDown}
-      >
-        <div
+        ><div
           part="heading"
           id=${this.headingId}
           role=${headingLevel ? 'heading' : nothing}
           aria-level=${headingLevel ?? nothing}
-        >${this.renderHeading()}</div>
-        <div part="body" ?hidden=${!this.slotPresence.has('')}><slot></slot></div>
-        ${this.args !== undefined
+        >${this.renderHeading()}</div
+        ><div part="body" ?hidden=${!this.slotPresence.has('')}><slot></slot></div
+        >${this.args !== undefined
           ? html`<lr-details .strings=${this.strings} part="args" summary=${this.localize('toolApprovalArgsLabel')}
               @lr-toggle=${this.stopNestedLifecycle}
               @lr-show=${this.stopNestedLifecycle}
               @lr-after-show=${this.stopNestedLifecycle}
               @lr-hide=${this.stopNestedLifecycle}
-              @lr-after-hide=${this.stopNestedLifecycle}>
-              <lr-json-viewer .strings=${this.strings}
+              @lr-after-hide=${this.stopNestedLifecycle}
+              ><lr-json-viewer .strings=${this.strings}
                 .data=${this.args}
                 @lr-copy=${this.stopNestedLifecycle}
                 @lr-error=${this.stopNestedLifecycle}
                 @lr-copy-error=${this.stopNestedLifecycle}
                 @lr-search-change=${this.stopNestedLifecycle}
-              ></lr-json-viewer>
-            </lr-details>`
-          : nothing}
-        <div part="footer" ?hidden=${decided && !this.slotPresence.has('footer')}>
-          <slot name="footer"></slot>
-          ${decided
+              ></lr-json-viewer
+            ></lr-details>`
+          : nothing
+        }<div part="footer" ?hidden=${decided && !this.slotPresence.has('footer')}
+          ><slot name="footer"></slot
+          >${decided
             ? nothing
-            : html`
-                ${renderDenyAction({
+            : html`${renderDenyAction({
                   label: this.localize('deny'), loading: this.pendingAction === 'deny',
                   disabled: this.disabled || this.pendingAction === 'approve',
                   appearance: this.denyAppearance,
                   onClick: () => this.decide('denied'),
-                })}
-                <lr-button
+                })
+                }<lr-button
                   part="approve-button"
                   variant=${this.variant === 'danger' ? 'danger' : 'brand'}
                   appearance=${this.approveAppearance ?? nothing}
@@ -717,22 +714,20 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   ?disabled=${this.disabled || this.approveDisabled || this.pendingAction === 'deny'}
                   exportparts="base:approve-button-base, button:approve-button-base, label:approve-button-label, start:approve-button-start, end:approve-button-end, spinner:approve-button-spinner"
                   @click=${() => this.decide('approved')}
-                >${this.localize('approve')}</lr-button>
-              `}
-        </div>
-        <div
+                >${this.localize('approve')}</lr-button>`
+        }</div
+        ><div
           part="approve-disabled-reason"
           id=${this.approveDisabledReasonId}
           ?hidden=${!showApproveDisabledReason}
-        >${hasReasonSlot ? nothing : this.approveDisabledReason}<slot name="approve-disabled-reason"></slot></div>
-        <div part="status" tabindex="-1">
-          ${decided
+        >${hasReasonSlot ? nothing : this.approveDisabledReason}<slot name="approve-disabled-reason"></slot></div
+        ><div part="status" tabindex="-1"
+          >${decided
             ? html`${this.decision === 'approved' ? statusSuccessIcon() : statusErrorIcon()}<span>${this.statusText()}</span>`
-            : nothing}
-        </div>
-        <lr-live-region mode="polite"></lr-live-region>
-      </div>
-    `;
+            : nothing
+        }</div
+        ><lr-live-region mode="polite"></lr-live-region
+      ></div>`;
   }
 }
 

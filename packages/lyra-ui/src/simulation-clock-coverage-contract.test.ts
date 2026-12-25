@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { createSimulationClock, SimulationClockError, type ClockScheduler } from './simulation-clock.js';
+import { createSimulationClock, SimulationClockError, simulationClockLifetime, type ClockScheduler } from './simulation-clock.js';
 
 function scheduler() {
   let next = 0;
@@ -65,4 +65,50 @@ describe('simulation clock command contract', () => {
       expect(clock.snapshot.instant).to.be.within(before, after);
     } finally { clock.dispose(); }
   });
+});
+
+describe('simulation clock lifetime', () => {
+  it('knows only its own clocks and answers a late dispose hook at once', () => {
+    const time = scheduler(), clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: time.api });
+    for (const value of [5, null, undefined, {}]) expect(simulationClockLifetime(value)).to.equal(undefined);
+    const lifetime = simulationClockLifetime(clock)!, calls: string[] = [];
+    const remove = lifetime.onDispose(() => calls.push('removed'));
+    remove();
+    lifetime.onDispose(() => calls.push('early'));
+    clock.dispose();
+    lifetime.onDispose(() => calls.push('late'))();
+    expect(calls).to.deep.equal(['early', 'late']);
+  });
+
+  it('skips delivery hooks removed or disposed by an earlier one', () => {
+    for (const ending of ['remove', 'dispose'] as const) {
+      const time = scheduler(), clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: time.api });
+      const lifetime = simulationClockLifetime(clock)!, calls: string[] = [];
+      let removeSecond = (): void => {};
+      lifetime.onDelivery(() => { calls.push('first'); if (ending === 'remove') removeSecond(); else clock.dispose(); });
+      removeSecond = lifetime.onDelivery(() => { calls.push('second'); });
+      clock.subscribe(() => {});
+      clock.seek(10);
+      clock.play();
+      for (const job of [...time.jobs.values()]) job();
+      expect(calls, ending).to.deep.equal(['first']);
+      clock.dispose();
+    }
+  });
+});
+
+it('reports a failing lifetime hook and still runs the others', () => {
+  const time = scheduler(), errors: string[] = [], calls: string[] = [];
+  const clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: time.api, onSubscriberError: error => { errors.push((error as Error).message); } });
+  const lifetime = simulationClockLifetime(clock)!;
+  lifetime.onDelivery(() => { throw new Error('delivery'); });
+  lifetime.onDelivery(() => { calls.push('delivery'); });
+  lifetime.onDispose(() => { throw new Error('dispose'); });
+  lifetime.onDispose(() => { calls.push('dispose'); });
+  clock.subscribe(() => {});
+  clock.play();
+  for (const job of [...time.jobs.values()]) job();
+  clock.dispose();
+  expect(calls).to.deep.equal(['delivery', 'dispose']);
+  expect(errors).to.deep.equal(['delivery', 'dispose']);
 });

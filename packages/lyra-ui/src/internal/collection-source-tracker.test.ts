@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { CollectionSourceTracker, SnapshotProperty } from './collection-source-tracker.js';
+import { CollectionSourceTracker, SnapshotProperty, snapshotOptionalProperty } from './collection-source-tracker.js';
 
 it('tracks only the latest source per property without replacing it on snapshot round trips', () => {
   const tracker = new CollectionSourceTracker();
@@ -141,4 +141,33 @@ describe('SnapshotProperty', () => {
     expect(property.assign(host, 'items', source)).to.equal(true);
     expect(property.read()).to.deep.equal(['a', 'b']);
   });
+});
+
+it('an optional snapshot property reads a source again once it has been cleared', () => {
+  const updates: unknown[] = [];
+  let reads = 0;
+  class Holder {
+    declare items: readonly string[] | undefined;
+    requestUpdate(_name?: PropertyKey, previous?: unknown): void { updates.push(previous); }
+  }
+  snapshotOptionalProperty<readonly string[]>((value) => {
+    reads += 1;
+    return Array.isArray(value) ? Object.freeze([...(value as string[])]) : undefined;
+  })(Holder.prototype, 'items');
+  const holder = new Holder();
+  const source = ['a'];
+  holder.items = undefined;
+  holder.items = source;
+  const snapshot = holder.items;
+  holder.items = source;
+  holder.items = snapshot;
+  expect([reads, updates.length]).to.deep.equal([1, 1]);
+  const invalid = 'text' as unknown as readonly string[];
+  holder.items = invalid;
+  expect(holder.items).to.equal(undefined);
+  holder.items = invalid;
+  expect(reads).to.equal(2);
+  holder.items = undefined;
+  holder.items = invalid;
+  expect(reads).to.equal(3);
 });

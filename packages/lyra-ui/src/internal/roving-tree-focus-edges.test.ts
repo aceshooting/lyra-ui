@@ -189,3 +189,12 @@ describe('RovingTreeFocus edges', () => {
     expect(focused()).to.equal('lone');
   });
 });
+
+it('treats a control outside every row as a row of its own and leaves printable keys alone', async () => {
+  const tree = await fixture<HTMLElement>(html`<div><button id="loose">Loose</button><div class="row"><button>Row</button></div></div>`);
+  const roving = new RovingTreeFocus({ tree: () => tree, row: '.row', control: 'button', direction: () => 'ltr' });
+  tree.addEventListener('keydown', roving.onKeyDown);
+  const [loose, inRow] = [...tree.querySelectorAll('button')];
+  expect([press(loose!, 'ArrowDown'), press(loose!, 'ArrowRight'), press(inRow!, 'a')].map((event) => event.defaultPrevented))
+    .to.deep.equal([true, false, false]);
+});

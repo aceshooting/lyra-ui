@@ -13,7 +13,7 @@ import { orAborted } from './time-limit.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { readBoundedResponseText, utf8Bytes } from './utf8.js';
+import { readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -53,15 +53,6 @@ type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-
-function statusCode(status: number): LiveErrorCode {
-  if (status === 401 || status === 403) return 'unauthorized';
-  if (status === 413) return 'too-large';
-  if (status === 429) return 'rate-limited';
-  if (status === 400 || status === 404 || status === 405 || status === 415) return 'request';
-  if (status === 408 || status === 504) return 'timeout';
-  return 'failed';
-}
 
 /** Codes match the protocol's `errorCode` shape; hosts may add their own, shown as the generic error unless the element's `errorText` knows them. */
 const errorCode = (value: unknown): LiveErrorCode | undefined => (typeof value === 'string' && CODE.test(value) ? (value as LiveErrorCode) : undefined);
@@ -181,7 +172,7 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
  */
 export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const base = withoutTrailingSlashes(o.url);
-  const send = o.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const send = o.fetch ?? ((input, init) => fetch(input, init));
   const credentials = o.credentials ?? 'same-origin';
   const surfaceId = o.surfaceId ?? 'lyra-live';
   let cached: LiveTransportConfig | undefined;
@@ -199,7 +190,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     const response = await send(`${base}/config`, { method: 'GET', headers: { accept: 'application/json' }, credentials, signal });
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
-      throw new LiveTransportError(statusCode(response.status), response.status);
+      throw new LiveTransportError(statusErrorCode(response.status), response.status);
     }
     const read = await readBoundedResponseText(response, MAX_CONFIG_BYTES);
     let body: unknown;
@@ -307,7 +298,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         return;
       }
       if (!response.ok || !response.body) {
-        let code = statusCode(response.status);
+        let code = statusErrorCode(response.status);
         if (code !== 'unauthorized' && (response.headers.get('content-type') ?? '').includes('json')) {
           const read = await readBoundedResponseText(response, MAX_ERROR_BYTES);
           let parsed: unknown;

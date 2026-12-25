@@ -652,7 +652,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  and loading items remain inert. */
   override click(): void {
     if (this.interactionDisabled) return;
-    this.renderRoot.querySelector<HTMLElement>('[part~="base"]')?.click();
+    this.renderRoot?.querySelector<HTMLElement>('[part~="base"]')?.click();
   }
 
   /** Activates this item through its owning menu (no-op while `disabled` or `loading`). Called by

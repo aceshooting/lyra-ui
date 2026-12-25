@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRepairRequest, LyraGenRepairSession } from './repair.js';
-import type { LyraGenPatch } from './runtime.js';
+import { validateView, type LyraGenPatch } from './runtime.js';
 import type { LyraGenCatalog, LyraGenView } from './types.js';
 const catalog: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'span', text: true, properties: {} } } };
 const view: LyraGenView = { version: '1', catalog: { id: 'test', version: '1' }, surfaceId: 'surface', revision: 0, root: { id: 'text', type: 'text', text: 'Old' } };
@@ -100,4 +100,37 @@ test('repair sessions reject malformed requests in constructor and overlapping a
   revoked.revoke();
   const hostileRes = new LyraGenRepairSession(request.value).apply(revoked.proxy as unknown as LyraGenView, overlapping, treeCatalog, 1);
   assert.equal(hostileRes.ok, false);
+});
+
+test('a request names existing, distinct, bounded nodes', () => {
+  const problem = { code: 'a11y.name', path: '/root', message: 'Name required.', severity: 'error' as const };
+  const code = (at: LyraGenView, ids: string[], diagnostics: unknown[] = [problem]): string => createRepairRequest(at, ids, diagnostics as never).diagnostics[0]?.code ?? 'ok';
+  for (const ids of [[], ['text', 'text'], ['gone'], Array.from({ length: 33 }, (_, index) => `n${index}`)]) assert.equal(code(view, ids), 'repair.scope', JSON.stringify(ids).slice(0, 40));
+  assert.equal(code(view, ['text'], [{ ...problem, code: 'schema.type', path: 7 }]), 'repair.forbidden', 'a value problem needs the property it is in');
+  for (const diagnostics of [[], [null], ['a11y.name'], [{ ...problem, code: 7 }]]) assert.equal(code(view, ['text'], diagnostics), 'repair.forbidden');
+  assert.match(code({ ...view, root: { ...view.root, text: 'x'.repeat(100_000) } }, ['text']), /^limit\./u);
+});
+
+test('a session refuses malformed requests, boundaries and answers by code', () => {
+  for (const request of [null, [], 'x', () => 1]) assert.throws(() => new LyraGenRepairSession(request as never), TypeError);
+  const strict: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'span', properties: { label: { type: 'string' } } } } };
+  const invalid = { ...view, root: { id: 'text', type: 'text', props: { label: 42 } } };
+  const request = createRepairRequest(invalid, ['text'], [{ code: 'schema.type', path: '/root/props/label', message: 'Expected string.', severity: 'error' }]);
+  assert.ok(request.ok);
+  const node = { id: 'text', type: 'text', props: { label: 'Fixed' } };
+  const envelope = { surfaceId: 'surface', expectedRevision: 0 };
+  const good = { ...envelope, operations: [{ op: 'replace', nodeId: 'text', node }] };
+  const code = (current: unknown, patch: unknown): string => new LyraGenRepairSession(request.value).apply(current as LyraGenView, patch as LyraGenPatch, strict, 1).diagnostics[0]?.code ?? 'ok';
+  const accepted = validateView({ ...invalid, root: node }, strict); assert.ok(accepted.ok);
+  for (const [current, patch, expected] of [
+    [invalid, good, 'ok'], [accepted.value, good, 'ok'], [[], good, 'revision.conflict'], [null, good, 'revision.conflict'],
+    [invalid, { ...good, extra: 1 }, 'patch.invalid'], [invalid, { ...envelope, operations: [] }, 'patch.invalid'],
+    [invalid, { ...envelope, operations: [{ ...good.operations[0], extra: 1 }] }, 'patch.invalid'],
+    [invalid, { ...envelope, operations: [{ op: 'replace', nodeId: 'text', node: { ...node, id: 'other' } }] }, 'identity.conflict'],
+    [invalid, { ...envelope, operations: [good.operations[0], good.operations[0]] }, 'identity.conflict'],
+    [invalid, { ...envelope, surfaceId: 'other', operations: good.operations }, 'revision.conflict'],
+    [invalid, { ...envelope, operations: [{ op: 'remove', nodeId: 'text' }] }, 'repair.scope'],
+    [{ ...invalid, catalog: { id: 'test', version: '9' } }, good, 'repair.forbidden'],
+  ] as const) assert.equal(code(current, patch), expected, JSON.stringify([current, patch]));
+  assert.notEqual(code(invalid, { ...good, operations: [() => 1] }), 'ok');
 });

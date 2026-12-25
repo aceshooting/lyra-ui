@@ -32,7 +32,7 @@ export function completeJsonView(source: string, catalog: LyraGenCatalog, option
   }
   if (options.policy !== 'close-envelope-eof' || typeof source !== 'string'
     || strict.diagnostics.length !== 1 || strict.diagnostics[0]?.code !== 'json.syntax'
-    || !source.trimStart().startsWith('{') || !['}', ']'].includes(source.trimEnd().at(-1) ?? '')) return strict;
+    || !source.trimStart().startsWith('{') || !/[}\]]$/u.test(source.trimEnd())) return strict;
   // Exactly one final envelope brace is authorized. Never finish tokens, members, tags or arrays.
   const completedSource = `${source}}`;
   const completed = parseJson(completedSource, options.limits);
