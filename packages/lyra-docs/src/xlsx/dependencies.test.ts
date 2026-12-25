@@ -3,6 +3,8 @@ import test from 'node:test';
 import { formula, number, row, workbook } from '../../test/xlsx-fixtures.js';
 import { cellAt, commit, edit, openSession } from '../../test/xlsx-session.js';
 import { xlsxCellName } from './address.js';
+import { DependencyGraph, type FormulaSource } from './dependencies.js';
+import type { CellRecord } from './sheet-scanner.js';
 
 /** The names of the formulas on the first sheet that lose their result when A1 changes. */
 async function staleAfter(formulas: Readonly<Record<string, string>>, more: { names?: string; other?: string; change?: string; sheet?: number } = {}): Promise<string[]> {
@@ -54,4 +56,22 @@ test('a long chain, wide ranges and running totals stay linear', async () => {
   assert(result.ok);
   assert.equal(result.value.cells.length, size * 3);
   assert.ok(performance.now() - start < 5_000, 'a quadratic walk takes minutes here');
+});
+
+test('cross-sheet formulas cannot bypass the workbook-wide dependency index entry cap', () => {
+  // Every formula lives on sheet 1 while indexing ranges on sheet 0, so sheet 1 index entries stay 0.
+  const formulas: FormulaSource[] = Array.from({ length: 40 }, (_, index) => {
+    const record: CellRecord = {
+      row: index, column: 0, style: 0, type: 'n', value: '1', start: 0, open: 0, end: 0, valueStart: -1, valueEnd: -1,
+      formula: { text: `Sheet1!A${index * 2 + 1}:C${index * 2 + 2}`, start: 0, end: 0, shared: null, area: null, dataTable: false, always: false, id: index },
+    };
+    return { sheet: 1, cell: record };
+  });
+  const graph = new DependencyGraph(['Sheet1', 'Sheet2'], [], formulas, 20);
+  for (let id = 0; id < formulas.length; id++) graph.addFormula(id);
+  graph.reset();
+  // An edit to an unrelated cell on Sheet2 must mark overflowed formulas stale via unknown[].
+  const stale = graph.change([{ sheet: 1, row: 99, column: 99 }]);
+  assert.ok(stale.includes(39), 'overflowed cross-sheet formula must be tracked in unknown[]');
+  assert.ok(!stale.includes(0), 'earlier formulas within the budget remain precisely tracked');
 });

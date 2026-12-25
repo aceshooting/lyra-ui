@@ -24,11 +24,17 @@ test('incomplete or unreadable formulas are refused', () => {
 
 test('formulas that reach outside the workbook are refused', () => {
   for (const text of ['WEBSERVICE("https://example.com")', 'webservice(A1)', '_xlfn.WEBSERVICE(A1)', '1+IF(A1,RTD("a","b"),2)', 'cmd|\'/c calc\'!A0', '\'cmd|x\'!A1', 'CALL("a","b")', 'REGISTER.ID("a","b")', '[1]Data!A1', '\'[Book.xlsx]Data\'!A1',
-    '\'C:\\dir\\[Book.xlsx]Data\'!A1', '[Book.xlsx]Data!A1', '\'https://example.com/x\'!A1', '_xll.THING(1)', 'CUBEVALUE("a")', 'PY(1)', '_xlfn._xlws.PY(1)', 'IMAGE("https://example.com")', '[1]!Name']) assert.equal(check(text), 'unsafe-formula', text);
+    '\'C:\\dir\\[Book.xlsx]Data\'!A1', '[Book.xlsx]Data!A1', '\'https://example.com/x\'!A1', '_xll.THING(1)', '_xlfn._xll.THING(1)', '_xludf.CUSTOM(1)', '_xlfn._xludf.CUSTOM(1)', 'CUBEVALUE("a")', 'PY(1)', '_xlfn._xlws.PY(1)', '_xlws.PY(1)', '_XLWS.WEBSERVICE("https://example.com")', '_xlfn._xlfn.WEBSERVICE("https://example.com")', 'IMAGE("https://example.com")', '[1]!Name']) assert.equal(check(text), 'unsafe-formula', text);
 });
 
 test('formulas this editor cannot store correctly are refused as unsupported', () => {
-  for (const text of ['FILTER(A:A,B:B)', '_xlfn._xlws.SORT(A:A)', 'LET(x,1,x)', 'LAMBDA(x,x)(1)', 'UNIQUE(A:A)', 'Table1[Amount]', 'SUM(Table1[[#All],[A]])', 'A1#', '@A1', 'SUM(Data:Other!A1)', 'SUM(\'Data:Other\'!A1)', 'data!Own(1)']) assert.equal(check(text), 'unsupported-formula', text);
+  for (const text of ['FILTER(A:A,B:B)', '_xlfn._xlws.SORT(A:A)', '_xlws.SORT(A:A)', '_XLWS.FILTER(A:A,B:B)', 'LET(x,1,x)', 'LAMBDA(x,x)(1)', 'UNIQUE(A:A)', 'Table1[Amount]', 'SUM(Table1[[#All],[A]])', 'A1#', '@A1', 'SUM(Data:Other!A1)', 'SUM(Data :Other!A1)', 'SUM(Data: Other!A1)', 'SUM(Data : Other!A1)', 'SUM(\'Data:Other\'!A1)', 'data!Own(1)']) assert.equal(check(text), 'unsupported-formula', text);
+});
+
+test('stored prefixes are canonicalized to lower case with upper-case function names', () => {
+  assert.equal(check('_XLFN.concat(A1)'), '_xlfn.CONCAT(A1)');
+  assert.equal(check('_XLFN._XLWS.custom(A1)'), '_xlfn._xlws.CUSTOM(A1)');
+  assert.equal(check('_XLWS.custom(A1)'), '_xlws.CUSTOM(A1)');
 });
 
 test('stored prefixes are hidden from people, and only where they come back', () => {

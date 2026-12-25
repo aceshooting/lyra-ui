@@ -109,9 +109,10 @@ export class DependencyGraph {
   private stamps = new Int32Array(0);
   private run = 0;
   private reads = 0;
+  private totalEntries = 0;
 
   /** `sheetNames` has worksheets only, so a formula that names another kind of sheet is not understood. */
-  constructor(sheetNames: readonly string[], names: readonly DefinedName[], readonly formulas: readonly FormulaSource[]) {
+  constructor(sheetNames: readonly string[], names: readonly DefinedName[], readonly formulas: readonly FormulaSource[], private readonly entryLimit = maxEntries) {
     this.reader = new ReferenceReader(sheetNames, names);
     this.indexes = sheetNames.map(() => new AreaIndex());
   }
@@ -124,19 +125,25 @@ export class DependencyGraph {
       reads = this.shared.get(group);
       if (reads === undefined) this.shared.set(group, reads = group.text === null ? null : this.reader.read(group.text, sheet));
     } else reads = this.reader.read(formula.text, sheet);
-    if (!reads || (this.reads += reads.length) > maxReads || this.indexes[sheet]!.entries > maxEntries) { this.unknown.push(id); return; }
+    if (!reads || (this.reads += reads.length) > maxReads || this.totalEntries >= this.entryLimit) { this.unknown.push(id); return; }
     const rows = group ? cell.row - group.row : 0, columns = group ? cell.column - group.column : 0;
     const areas = reads.map(read => ({ sheet: read.sheet, area: referenceArea(read.reference, rows, columns) }));
     if (areas.some(read => read.area === null)) { this.unknown.push(id); return; }
-    for (const { sheet: target, area } of areas) this.dependOn(id, target, area!);
+    for (const { sheet: target, area } of areas) {
+      if (!this.dependOn(id, target, area!)) { this.unknown.push(id); return; }
+    }
   }
-  private dependOn(id: number, sheet: number, area: Area): void {
+  private dependOn(id: number, sheet: number, area: Area): boolean {
     const key = `${sheet}:${area.startRow}:${area.startColumn}:${area.endRow}:${area.endColumn}`;
     const known = this.areas.get(key);
-    if (known !== undefined) { this.dependents[known]!.push(id); return; }
+    if (known !== undefined) { this.dependents[known]!.push(id); return true; }
+    if (this.totalEntries >= this.entryLimit) return false;
     this.areas.set(key, this.dependents.length);
-    this.indexes[sheet]!.add(area, this.dependents.length, true);
+    const index = this.indexes[sheet]!, before = index.entries;
+    index.add(area, this.dependents.length, true);
+    this.totalEntries += index.entries - before;
     this.dependents.push([id]);
+    return true;
   }
   /** Records a cell that an array formula or data table fills, so its value goes together with the formula's. */
   addSpill(id: number, cell: CellRecord): void {

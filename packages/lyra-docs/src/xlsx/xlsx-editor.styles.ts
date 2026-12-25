@@ -25,6 +25,8 @@ export const styles = css`
     overflow: hidden;
   }
 
+  [part='base']:focus:not(:focus-visible) { outline: none; }
+
   [part='toolbar'] {
     display: flex;
     flex-wrap: wrap;
@@ -111,8 +113,18 @@ export const styles = css`
     text-align: center;
     color: var(--lr-color-text-quiet);
   }
-  [part='error'], [part='edit-error'] { color: var(--lr-color-danger); }
+  [part='error'], [part='edit-error'] {
+    color: var(--lr-color-danger);
+    border-inline-start: var(--lr-border-width-thick) solid var(--lr-color-danger);
+  }
   [part='edit-error'] { padding-block: var(--lr-space-xs); }
+
+  @media (forced-colors: active) {
+    [part='error'], [part='edit-error'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+      border-inline-start-width: var(--lr-border-width-thick);
+    }
+  }
 
   [part='status'] {
     display: flex;

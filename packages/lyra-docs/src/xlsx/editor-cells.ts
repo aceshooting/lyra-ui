@@ -6,10 +6,13 @@ import type { LyraTextarea } from '@aceshooting/lyra-ui/components/forms/textare
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { xlsxCellName } from './address.js';
 import type { Localize } from './editor-chrome.js';
+import {
+  copyTextForCell, hasActiveTextSelection, parseHtmlTable, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv, writeClipboardText,
+} from './editor-clipboard.js';
 import { columnOf, SheetView, type GridPosition, type GridRow, type SheetGrid } from './editor-grid.js';
 import { dataGridTag, tabGroupTag, tabTag, textareaTag } from './editor-tags.js';
 import { refused, XLSX_LIMITS, type SessionLimits } from './limits.js';
-import type { XlsxCellValue, XlsxEditResult, XlsxRange, XlsxRefusalCode, XlsxResult, XlsxSession, XlsxSnapshot } from './types.js';
+import type { XlsxCellValue, XlsxEditResult, XlsxRange, XlsxRefusalCode, XlsxResult, XlsxRevision, XlsxSession, XlsxSnapshot } from './types.js';
 import type { LyraXlsxEditor } from './xlsx-editor.class.js';
 
 export type XlsxCellEditSource = 'editor' | 'formula-bar' | 'paste' | 'cut' | 'clear';
@@ -60,22 +63,33 @@ export class EditorCells {
   private lastSelection = '';
   private revealing = 0;
   private followed: ShadowRoot | null = null;
-  private refusedPart: string | null = null;
+  private cutToken = 0;
+  private clipboard: { readonly tsv: string; readonly values: readonly (readonly (XlsxCellValue | undefined)[])[]; readonly texts: readonly (readonly string[])[] } | null = null;
   private announceTimer: { readonly view: Window; readonly id: number } | null = null;
+  private clickTimer: { readonly view: Window; readonly id: number } | null = null;
 
   constructor(private readonly element: LyraXlsxEditor, private readonly host: CellsHost) {}
 
   reset(): void {
-    this.view = this.range = this.draft = this.editError = null;
+    this.unfollow();
+    this.view = this.range = this.draft = this.editError = this.clipboard = null;
     this.viewKey = this.lastSelection = '';
     this.places.clear();
     this.revealing++;
+    this.cutToken++;
     this.cancelAnnouncement();
+    this.cancelClick();
+  }
+  private unfollow(): void {
+    this.followed?.removeEventListener('focusin', this.onGridFocus as EventListener);
+    this.followed = null;
   }
   /** Follow the focus inside a new grid. A move between two cells is not seen outside the grid's own root. */
   follow(): void {
     const root = this.grid?.shadowRoot ?? null;
-    if (!root || root === this.followed) return;
+    if (root === this.followed) return;
+    this.unfollow();
+    if (!root) return;
     this.followed = root;
     root.addEventListener('focusin', this.onGridFocus as EventListener);
   }
@@ -89,7 +103,7 @@ export class EditorCells {
       this.editError = null;
       const { sheet } = this.view;
       this.view.refresh(this.grid, result.value.cells.filter(cell => cell.sheet === sheet.index));
-      }
+    }
     this.element.requestUpdate();
     return result;
   }
@@ -98,6 +112,22 @@ export class EditorCells {
     this.editError = message;
     this.element.requestUpdate();
     this.host.announce(message, true);
+  }
+
+  private commitChanges(source: XlsxCellEditSource, session: XlsxSession, view: SheetView, revision: XlsxRevision, changes: readonly XlsxCellChange[]): boolean {
+    const sheet = view.sheet.index;
+    const detail: XlsxCellEditDetail = Object.freeze({ source, sheet, changes: Object.freeze(changes) });
+    if (!this.host.requestEdit(detail) || !this.element.isConnected || this.host.session !== session || this.view !== view) return false;
+    const editResult = session.setCells(changes.map(({ row, column, value }) => ({ sheet, row, column, value })), { expectedRevision: revision });
+    if (!this.element.isConnected || this.host.session !== session) return false;
+    const result = this.applied(editResult);
+    if (!result.ok) { this.refuse(this.host.refusalText(result.code)); return false; }
+    this.cutToken++;
+    this.host.edited(detail);
+    if (this.element.isConnected && this.host.session === session && changes.length > 1) {
+      this.host.announce(this.host.text('xlsxEditorCellsChanged', { count: this.host.count(changes.length) }));
+    }
+    return true;
   }
 
   /** Propose typed texts to the application, then apply them. */
@@ -111,19 +141,18 @@ export class EditorCells {
       if (!value.ok) { this.refuse(this.host.refusalText(value.code)); return false; }
       changes.push(Object.freeze({ row, column, previousValue: view.read(row, column).cell?.value ?? null, value: value.value }));
     }
-    const detail: XlsxCellEditDetail = Object.freeze({ source, sheet, changes: Object.freeze(changes) });
-    if (!this.host.requestEdit(detail) || this.host.session !== session) return false;
-    const result = this.applied(session.setCells(changes.map(({ row, column, value }) => ({ sheet, row, column, value })), { expectedRevision: revision }));
-    if (!result.ok) { this.refuse(this.host.refusalText(result.code)); return false; }
-    this.host.edited(detail);
-    if (changes.length > 1) this.host.announce(this.host.text('xlsxEditorCellsChanged', { count: this.host.count(changes.length) }));
-    return true;
+    return this.commitChanges(source, session, view, revision, changes);
   }
 
   travel(command: 'undo' | 'redo'): void {
+    const { session } = this.host;
     this.settle();
-    const result = this.applied(this.host.session?.[command]());
+    if (!session || !this.element.isConnected || this.host.session !== session) return;
+    const editResult = session[command]();
+    if (!this.element.isConnected || this.host.session !== session) return;
+    const result = this.applied(editResult);
     if (!result.ok) { if (result.code !== 'not-ready') this.refuse(this.host.refusalText(result.code)); return; }
+    this.cutToken++;
     this.host.announce(this.host.text(command === 'undo' ? 'xlsxEditorUndo' : 'xlsxEditorRedo'));
     const { cells } = result.value, here = this.view?.sheet.index;
     // Show the change when all of it is on another sheet.
@@ -132,20 +161,27 @@ export class EditorCells {
 
   /** Apply text that is still in an open field. Text that is refused is dropped with its reason, as when focus leaves the field. */
   settle(): void {
-    const { grid } = this;
+    const { session } = this.host, { grid } = this;
     if (grid?.editingCell && !grid.stopEditing()) grid.stopEditing({ cancel: true });
-    this.commitDraft();
+    if (!this.element.isConnected || this.host.session !== session) return;
+    this.commitDraft(true);
   }
 
   // ---- Formula bar -----------------------------------------------------------------------------
 
-  private commitDraft(): boolean {
+  private commitDraft(dropOnFailure = true): boolean {
     const { draft, view } = this;
     if (!draft) return true;
     this.draft = null;
     this.element.requestUpdate();
     if (!view || draft.text === view.read(draft.row, draft.column).editText) return true;
-    return this.propose('formula-bar', [draft]);
+    const ok = this.propose('formula-bar', [draft]);
+    if (!ok && !dropOnFailure && this.draft === null && this.view === view && this.element.isConnected &&
+      this.active.row === draft.row && this.active.column === draft.column) {
+      this.draft = draft;
+      this.element.requestUpdate();
+    }
+    return ok;
   }
   private readonly onFormulaInput = (event: Event): void => {
     this.draft = { ...(this.draft ?? this.active), text: (event.currentTarget as LyraTextarea).value };
@@ -154,7 +190,7 @@ export class EditorCells {
   };
   private readonly onFormulaBlur = (): void => {
     // A window switch keeps the text.
-    if (this.element.ownerDocument.hasFocus()) this.commitDraft();
+    if (this.element.ownerDocument.hasFocus()) this.commitDraft(true);
   };
   private readonly onFormulaKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || isComposing(event)) return;
@@ -169,7 +205,7 @@ export class EditorCells {
       this.draft = { ...(this.draft ?? this.active), text: field.value };
       this.element.requestUpdate();
       return;
-    } else if (!this.commitDraft()) { event.preventDefault(); return; }
+    } else if (!this.commitDraft(false)) { event.preventDefault(); return; }
     event.preventDefault();
     void this.show(true);
   };
@@ -221,28 +257,40 @@ export class EditorCells {
   }
 
   showSheet(sheet: number, focus: boolean): void {
-    const sheets = this.host.session?.sheets();
-    if (!sheets?.ok || !sheets.value[sheet] || sheet === this.element.activeSheet) return;
+    const { session } = this.host, sheets = session?.sheets();
+    if (!session || !sheets?.ok || !sheets.value[sheet] || sheet === this.element.activeSheet) return;
     this.settle();
+    if (!this.element.isConnected || this.host.session !== session) return;
+    const currentSheets = session.sheets();
+    if (!currentSheets.ok || !currentSheets.value[sheet] || sheet === this.element.activeSheet) return;
     this.element.activeSheet = sheet;
     this.syncView();
-    const { name } = sheets.value[sheet];
+    this.cutToken++;
+    const { name } = currentSheets.value[sheet];
     this.host.announce(this.host.text('xlsxEditorSheetShown', { sheet: name }));
     this.host.sheetChanged({ sheet, name });
-    void this.show(focus);
+    if (this.element.isConnected && this.host.session === session && this.element.activeSheet === sheet) void this.show(focus);
   }
 
   selectRange(range: XlsxRange): XlsxResult<void> {
-    const own = ownDataRecord(range) as unknown as XlsxRange | null, { session } = this.host;
-    if (!session?.sheets().ok) return refused('not-ready');
-    // Both corners are read, which checks them, without the cells between them.
+    const own = ownDataRecord(range) as unknown as XlsxRange | null, { session } = this.host, sheets = session?.sheets();
+    if (!session || !sheets?.ok) return refused('not-ready');
+    // Both corners are read and checked for visibility before settling or changing the active sheet.
     if (!own || !session.readCells({ ...own, endRow: own.startRow, endColumn: own.startColumn }).ok || !session.readCells({ ...own, startRow: own.endRow, startColumn: own.endColumn }).ok ||
       own.endRow < own.startRow || own.endColumn < own.startColumn) return refused('invalid-option');
+    const targetSheet = sheets.value[own.sheet];
+    if (!targetSheet || !SheetView.isVisible(targetSheet, this.limits, own.startRow, own.startColumn) ||
+      !SheetView.isVisible(targetSheet, this.limits, own.endRow, own.endColumn)) return refused('invalid-option');
     this.settle();
+    if (!this.element.isConnected || this.host.session !== session) return refused('not-ready');
+    const currentSheets = session.sheets(), currentSheet = currentSheets.ok ? currentSheets.value[own.sheet] : undefined;
+    if (!currentSheet || !SheetView.isVisible(currentSheet, this.limits, own.startRow, own.startColumn) ||
+      !SheetView.isVisible(currentSheet, this.limits, own.endRow, own.endColumn)) return refused('invalid-option');
     this.element.activeSheet = own.sheet;
     this.syncView();
     const { view } = this, position = { row: own.startRow, column: own.startColumn };
-    if (!view || view.rowPosition(position.row) < 0 || view.columnPosition(position.column) < 0) return refused('invalid-option');
+    if (!view || view.rowPosition(position.row) < 0 || view.columnPosition(position.column) < 0 ||
+      view.rowPosition(own.endRow) < 0 || view.columnPosition(own.endColumn) < 0) return refused('invalid-option');
     this.setActive(position);
     this.range = own.startRow === own.endRow && own.startColumn === own.endColumn ? null : Object.freeze({ ...own });
     this.lastSelection = JSON.stringify(this.selection);
@@ -284,6 +332,11 @@ export class EditorCells {
     this.announceTimer = null;
     announceTimer?.view.clearTimeout(announceTimer.id);
   }
+  private cancelClick(): void {
+    const { clickTimer } = this;
+    this.clickTimer = null;
+    clickTimer?.view.clearTimeout(clickTimer.id);
+  }
   /** Tell the address, which the grid itself does not give. Quick movement tells only where it ends. */
   private announceActive(): void {
     const view = this.element.ownerDocument.defaultView;
@@ -309,57 +362,260 @@ export class EditorCells {
     const { grid, view } = this, { columnId, rowKey } = event.detail;
     if (!grid || !view || columnOf(columnId) >= 0) return;
     // A row number selects its row, after the grid has finished the click, which ends an earlier range.
-    this.element.ownerDocument.defaultView?.setTimeout(() => {
+    const owner = this.element.ownerDocument.defaultView;
+    this.cancelClick();
+    if (!owner) return;
+    this.clickTimer = { view: owner, id: owner.setTimeout(() => {
+      this.clickTimer = null;
       if (this.view !== view || !this.element.isConnected) return;
       this.range = view.sheetRange({ anchor: { rowKey, columnId }, focus: { rowKey, columnId } })!.range;
       grid.cellRange = view.gridRange(this.range);
       this.selectionMoved();
-    });
+    }) };
   };
 
   private readonly onGridEditRequest = (event: CustomEvent<{ source: string; changes: readonly { row: GridRow; columnId: string; value: unknown }[] }>): void => {
     event.preventDefault();
-    if (this.view) this.view.reportRefusals = false;
     const { source, changes } = event.detail;
-    const { refusedPart } = this;
-    this.refusedPart = null;
-    if (this.propose(source as XlsxCellEditSource, changes.map(({ row: { row }, columnId, value }) => ({ row, column: columnOf(columnId), text: String(value) })))) this.editError = refusedPart;
+    this.propose(source as XlsxCellEditSource, changes.map(({ row: { row }, columnId, value }) => ({ row, column: columnOf(columnId), text: String(value) })));
   };
-  /** The grid announces the first reason itself and shows it in an open field; the count and the reason stay visible here. */
+  /** The grid announces the first reason itself and shows it in an open field; keep the reason visible here. */
   private readonly onGridEditInvalid = (event: CustomEvent<{ rejected: readonly { message: string }[] }>): void => {
-    if (this.view) this.view.reportRefusals = false;
     const { rejected } = event.detail, reason = rejected[0]?.message ?? '';
     this.editError = rejected.length > 1 ? this.host.text('xlsxEditorCellsRefused', { count: this.host.count(rejected.length), reason }) : reason;
-    // The grid applies the cells of a paste or a cut that can change right after this; the reason for the others stays.
-    this.refusedPart = this.editError;
-    queueMicrotask(() => { this.refusedPart = null; });
     this.element.requestUpdate();
   };
 
-  /** From here until the grid has handled the event, refused cells are reported. */
-  private startReport(): void {
-    if (!this.view) return;
-    this.view.reportRefusals = true;
-    this.endReport();
-  }
-  private readonly endReport = (): void => {
-    const { view } = this;
-    this.element.ownerDocument.defaultView?.setTimeout(() => { if (view) view.reportRefusals = false; });
-  };
-  readonly onClipboardStart = (): void => {
-    if (this.gridHasFocus && !this.grid?.editingCell && this.canEditSheet) this.startReport();
-  };
   private get canEditSheet(): boolean { return this.host.snapshot?.status === 'ready' && !this.element.readOnly && !this.view?.sheet.readOnlyReason; }
+  private sheetRefusalReason(): XlsxRefusalCode {
+    if (this.host.snapshot?.status !== 'ready') return 'not-ready';
+    if (this.element.readOnly) return 'read-only';
+    return this.view?.sheet.readOnlyReason ?? 'read-only';
+  }
+
+  private applyBatch(
+    source: 'paste' | 'cut' | 'clear',
+    session: XlsxSession,
+    view: SheetView,
+    revision: XlsxRevision,
+    entries: readonly (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[],
+  ): void {
+    if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
+    if (entries.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
+    const sheet = view.sheet.index;
+    const accepted: XlsxCellChange[] = [], rejected: XlsxRefusalCode[] = [];
+    for (const entry of entries) {
+      const { row, column } = entry;
+      const { reason } = session.can({ sheet, row, column });
+      if (reason) { rejected.push(reason); continue; }
+      let nextValue: XlsxCellValue;
+      if (entry.text !== undefined) {
+        const interpreted = session.interpretInput({ sheet, row, column }, entry.text);
+        if (!interpreted.ok) { rejected.push(interpreted.code); continue; }
+        nextValue = interpreted.value;
+      } else {
+        const candidate = entry.value ?? null;
+        if (candidate && typeof candidate === 'object' && 'formula' in candidate) {
+          const interpreted = session.interpretInput({ sheet, row, column }, `=${candidate.formula}`);
+          if (!interpreted.ok) { rejected.push(interpreted.code); continue; }
+          nextValue = interpreted.value;
+        } else nextValue = candidate;
+      }
+      const previousValue = view.read(row, column).cell?.value ?? null;
+      if (sameCellValue(previousValue, nextValue)) continue;
+      accepted.push(Object.freeze({ row, column, previousValue, value: nextValue }));
+    }
+    const refusalMessage = rejected.length
+      ? rejected.length > 1
+        ? this.host.text('xlsxEditorCellsRefused', { count: this.host.count(rejected.length), reason: this.host.refusalText(rejected[0]!) })
+        : this.host.refusalText(rejected[0]!)
+      : null;
+    if (!accepted.length) {
+      if (refusalMessage) this.refuse(refusalMessage);
+      return;
+    }
+    const ok = this.commitChanges(source, session, view, revision, accepted);
+    if (refusalMessage && this.element.isConnected && this.host.session === session && this.view === view && (ok || !this.editError)) {
+      this.refuse(refusalMessage);
+    }
+  }
+
+  private clearPositions(source: 'cut' | 'clear', session: XlsxSession, view: SheetView, revision: XlsxRevision, rows: readonly number[], columns: readonly number[]): void {
+    if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
+    const entries: (GridPosition & { readonly value: null })[] = [];
+    for (const row of rows) for (const column of columns) entries.push({ row, column, value: null });
+    this.applyBatch(source, session, view, revision, entries);
+  }
+
+  private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[]): {
+    readonly tsv: string;
+    readonly html: string;
+    readonly values: readonly (readonly (XlsxCellValue | undefined)[])[];
+    readonly texts: readonly (readonly string[])[];
+  } {
+    const texts: string[][] = [], values: (XlsxCellValue | undefined)[][] = [];
+    for (const row of rows) {
+      const textRow: string[] = [], valueRow: (XlsxCellValue | undefined)[] = [];
+      for (const column of columns) {
+        const cell = view.read(row, column).cell;
+        textRow.push(copyTextForCell(cell));
+        valueRow.push(cell?.formulaHidden ? undefined : (cell?.value ?? null));
+      }
+      texts.push(textRow);
+      values.push(valueRow);
+    }
+    return { tsv: serializeTsv(texts), html: serializeHtmlTable(texts), values, texts };
+  }
+
+  private pasteEntries(
+    view: SheetView,
+    textRows: readonly (readonly string[])[],
+    valueRows?: readonly (readonly (XlsxCellValue | undefined)[])[],
+  ): (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] | null {
+    if (!textRows.length || !textRows.some(row => row.length > 0)) return [];
+    const entries: (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] = [];
+    const selection = this.selection;
+    const makeEntry = (row: number, column: number, r: number, c: number) => {
+      const internal = valueRows?.[r]?.[c];
+      return internal !== undefined ? { row, column, value: internal } : { row, column, text: textRows[r]![c]! };
+    };
+    if (textRows.length === 1 && textRows[0]!.length === 1) {
+      const { rows, columns } = view.selectedPositions(selection);
+      if (rows.length * columns.length > XLSX_LIMITS.edits) return null;
+      for (const row of rows) for (const column of columns) entries.push(makeEntry(row, column, 0, 0));
+      return entries;
+    }
+    const startRowPos = view.rowPosition(selection.startRow), startColPos = view.columnPosition(selection.startColumn);
+    if (startRowPos < 0 || startColPos < 0) return [];
+    for (let r = 0; r < textRows.length; r++) {
+      const row = view.rowAt(startRowPos + r);
+      if (row === undefined) break;
+      const line = textRows[r]!;
+      for (let c = 0; c < line.length; c++) {
+        const column = view.columnAt(startColPos + c);
+        if (column === undefined) continue;
+        if (entries.length >= XLSX_LIMITS.edits) return null;
+        entries.push(makeEntry(row, column, r, c));
+      }
+    }
+    return entries;
+  }
+
+  private ownsClipboard(event: ClipboardEvent): boolean {
+    const { view, grid } = this;
+    if (event.defaultPrevented || !view || !grid || !this.host.session || grid.editingCell) return false;
+    const path = event.composedPath();
+    for (const node of path) {
+      if (node === grid) break;
+      const el = node as Partial<HTMLElement>;
+      if (el.localName === 'input' || el.localName === 'textarea' || el.isContentEditable) return false;
+    }
+    if (event.type !== 'paste' && hasActiveTextSelection(this.element.ownerDocument, grid.shadowRoot)) return false;
+    if (path.includes(grid)) return true;
+    if (!this.gridHasFocus) return false;
+    return !path.some(node => (node as Partial<Element>).localName === grid.localName && node !== grid);
+  }
+
+  readonly onClipboardEvent = (event: ClipboardEvent): void => {
+    if (!this.ownsClipboard(event) || !event.clipboardData) return;
+    const { view } = this, { session } = this.host, revision = session?.snapshot().revision;
+    if (!view || !session || !revision) return;
+    if (event.type === 'paste') {
+      event.preventDefault();
+      if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
+      const text = event.clipboardData.getData('text/plain');
+      if (text !== '') {
+        if (this.clipboard && text === this.clipboard.tsv) {
+          const entries = this.pasteEntries(view, this.clipboard.texts, this.clipboard.values);
+          if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
+          this.applyBatch('paste', session, view, revision, entries);
+          return;
+        }
+        const parsed = parseTsv(text, XLSX_LIMITS.edits + 1);
+        if (parsed.tooMany) { this.refuse(this.host.refusalText('resource-limit')); return; }
+        const entries = this.pasteEntries(view, parsed.rows);
+        if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
+        this.applyBatch('paste', session, view, revision, entries);
+        return;
+      }
+      const html = event.clipboardData.getData('text/html');
+      if (html !== '') {
+        const parsed = parseHtmlTable(html, this.element.ownerDocument, XLSX_LIMITS.edits + 1);
+        if (parsed.tooMany) { this.refuse(this.host.refusalText('resource-limit')); return; }
+        const entries = this.pasteEntries(view, parsed.rows);
+        if (!entries) { this.refuse(this.host.refusalText('resource-limit')); return; }
+        this.applyBatch('paste', session, view, revision, entries);
+      }
+      return;
+    }
+    const cut = event.type === 'cut';
+    if (cut && !this.canEditSheet) {
+      event.preventDefault();
+      this.refuse(this.host.refusalText(this.sheetRefusalReason()));
+      return;
+    }
+    const { rows, columns } = view.selectedPositions(this.selection);
+    if (!rows.length || !columns.length) return;
+    if (rows.length * columns.length > XLSX_LIMITS.edits) {
+      event.preventDefault();
+      this.refuse(this.host.refusalText('resource-limit'));
+      return;
+    }
+    const copied = this.buildCopyData(view, rows, columns);
+    this.clipboard = { tsv: copied.tsv, values: copied.values, texts: copied.texts };
+    event.clipboardData.setData('text/plain', copied.tsv);
+    event.clipboardData.setData('text/html', copied.html);
+    event.preventDefault();
+    if (cut) this.clearPositions('cut', session, view, revision, rows, columns);
+  };
 
   /** Before the grid sees a key or a double click. */
   private readonly onGridActivate = (event: KeyboardEvent | MouseEvent): void => {
     const { view, grid } = this, position = view?.positionFrom(event.composedPath());
-    if (!view || !grid || !position || position.column < 0 || grid.editingCell || event.defaultPrevented) return;
+    if (!view || !grid || !position || grid.editingCell || event.defaultPrevented) return;
+    if ('key' in event) {
+      if (isComposing(event)) return;
+      const { key } = event, lower = key.length === 1 ? key.toLowerCase() : key;
+      const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+      if (command && (lower === 'c' || lower === 'x') && !hasActiveTextSelection(this.element.ownerDocument, grid.shadowRoot)) {
+        if (position.column < 0 && !this.range) return;
+        const { session } = this.host, revision = session?.snapshot().revision;
+        if (!session || !revision) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const cut = lower === 'x';
+        if (cut && !this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
+        const { rows, columns } = view.selectedPositions(this.selection);
+        if (!rows.length || !columns.length) return;
+        if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
+        const copied = this.buildCopyData(view, rows, columns);
+        this.clipboard = { tsv: copied.tsv, values: copied.values, texts: copied.texts };
+        const cutToken = ++this.cutToken;
+        const writing = writeClipboardText(this.element.ownerDocument, copied.tsv);
+        if (cut) {
+          void writing.then(ok => {
+            if (!ok || cutToken !== this.cutToken || !this.element.isConnected || this.host.session !== session || this.view !== view) return;
+            if (session.snapshot().revision !== revision || this.grid?.editingCell) return;
+            this.clearPositions('cut', session, view, revision, rows, columns);
+          });
+        } else void writing;
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (key === 'Delete' || key === 'Backspace') {
+        if (position.column < 0 && !this.range) return;
+        const { session } = this.host, revision = session?.snapshot().revision;
+        if (!session || !revision) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
+        const { rows, columns } = view.selectedPositions(this.selection);
+        this.clearPositions('clear', session, view, revision, rows, columns);
+        return;
+      }
+    }
+    if (position.column < 0) return;
     const key = 'key' in event ? event.key : '', shown = view.read(position.row, position.column);
-    // The grid clears a cut only after the clipboard has taken it, and then tells about the copy.
-    view.reportRefusals = 'key' in event && key.toLowerCase() === 'x' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && this.canEditSheet;
-    if ('key' in event && (isComposing(event) || event.ctrlKey || event.metaKey || event.altKey)) return;
-    if (key === 'Delete' || key === 'Backspace') { if (this.canEditSheet) this.startReport(); return; }
     const opens = event.type === 'dblclick' || key === 'F2' || (key === 'Enter' && !(event as KeyboardEvent).shiftKey);
     if (!opens && [...key].length !== 1) return;
     if (!view.editable(position.row, position.column)) {
@@ -393,7 +649,7 @@ export class EditorCells {
         .locale=${this.host.messageLocale} .strings=${this.element.strings} label=${this.host.text('xlsxEditorGrid', { sheet: view.sheet.name })}
         .maxRows=${XLSX_LIMITS.rows} .columns=${view.columns} .data=${view.rows} ?editable=${this.canEditSheet}
         @lr-cell-range-change=${this.onRangeChange} @lr-cell-click=${this.onCellClick}
-        @lr-cell-edit-request=${this.onGridEditRequest} @lr-cell-edit-invalid=${this.onGridEditInvalid} @lr-copy=${this.endReport} @lr-copy-error=${this.endReport}
+        @lr-cell-edit-request=${this.onGridEditRequest} @lr-cell-edit-invalid=${this.onGridEditInvalid}
         @keydown=${{ handleEvent: this.onGridActivate, capture: true }} @dblclick=${{ handleEvent: this.onGridActivate, capture: true }}></${dataGridTag}>`)}
       <${tabGroupTag} part="sheets" placement="bottom" aria-label=${this.host.text('xlsxEditorSheets')} .locale=${this.host.messageLocale} .strings=${this.element.strings}
         .active=${live(`sheet-${view.sheet.index}`)} @lr-tab-show=${(event: CustomEvent<{ name: string }>) => { this.showSheet(Number(event.detail.name.slice(6)), false); }}>

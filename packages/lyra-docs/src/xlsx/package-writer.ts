@@ -1,5 +1,5 @@
 import { Deflate } from 'fflate';
-import { inspectDocxZip } from '@aceshooting/lyra-ui/utils/docx-zip-admission.js';
+import { DocxZipAdmissionError, inspectDocxZip } from '@aceshooting/lyra-ui/utils/docx-zip-admission.js';
 import { CRC32_TABLE } from '../shared/crc32.js';
 import { XLSX_LIMITS } from './limits.js';
 import { checkpoint, refuse, type Cancellation } from './xml-scan.js';
@@ -66,6 +66,7 @@ export async function writePackage(source: XlsxPackage, changed: ReadonlyMap<str
   const output = concatenate([...files, ...directory, end]);
   if (output.length > XLSX_LIMITS.bytes) refuse('resource-limit');
   // The result passes the same archive check as any file that is opened.
-  inspectDocxZip(output, undefined, false);
+  try { inspectDocxZip(output, undefined, false); }
+  catch (error) { refuse(error instanceof DocxZipAdmissionError ? error.code : 'save-failed'); }
   return output;
 }

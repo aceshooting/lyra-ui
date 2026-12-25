@@ -142,6 +142,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   private assertiveSink: AnnouncementSink | null = null;
   private armed = false;
   private resizes: ResizeObserver | null = null;
+  private boundView: Window | null = null;
 
   private readonly text: Localize = (key, values) => this.localize(key, undefined, values);
   private readonly refusalText = (code: XlsxRefusalCode): string => refusalText(code, this.effectiveLocale, this.text);
@@ -172,8 +173,12 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     for (const type of innerEvents) this.renderRoot.addEventListener(type, stopInnerEvent);
     this.addEventListener('keydown', this.onKeyDown);
     const view = this.ownerDocument.defaultView;
+    if (this.boundView) {
+      for (const type of ['copy', 'cut', 'paste']) this.boundView.removeEventListener(type, this.cells.onClipboardEvent as EventListener, true);
+    }
+    this.boundView = view ?? null;
     // Before the grid's own listener, which sits on the document.
-    for (const type of ['paste', 'cut']) view?.addEventListener(type, this.cells.onClipboardStart, true);
+    for (const type of ['copy', 'cut', 'paste']) this.boundView?.addEventListener(type, this.cells.onClipboardEvent as EventListener, true);
     if (view?.ResizeObserver) { this.resizes = new view.ResizeObserver(entries => { this.cells.fit(entries.at(-1)!.contentRect.width); }); this.resizes.observe(this); }
   }
 
@@ -181,7 +186,8 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.supersedeSource();
     for (const type of innerEvents) this.renderRoot.removeEventListener(type, stopInnerEvent);
     this.removeEventListener('keydown', this.onKeyDown);
-    for (const type of ['paste', 'cut']) this.ownerDocument.defaultView?.removeEventListener(type, this.cells.onClipboardStart, true);
+    for (const type of ['copy', 'cut', 'paste']) this.boundView?.removeEventListener(type, this.cells.onClipboardEvent as EventListener, true);
+    this.boundView = null;
     this.resizes?.disconnect();
     this.resizes = null;
     this.wasDisconnected = this.session !== null || this.wasDisconnected;
@@ -283,18 +289,26 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (!checked) return this.failed('invalid-option');
     if (isUint8Array(input)) {
       // Copied at once: the caller may change its bytes while the file is inspected.
-      const bytes = uint8ArrayByteLength(input) > (this.nextLimits ?? XLSX_LIMITS).bytes ? null : new Uint8Array(input);
-      return this.begin(checked.signal, async () => bytes ? { ok: true, value: { bytes, name: checked.name ?? '' } } : refused('resource-limit'));
+      const limit = this.nextLimits?.bytes ?? XLSX_LIMITS.bytes;
+      let bytes: Uint8Array | null = null;
+      if (uint8ArrayByteLength(input) <= limit) {
+        try { bytes = new Uint8Array(input); }
+        catch { return this.failed('invalid-option'); }
+      }
+      return this.begin(checked.signal, async (_, limits) => bytes && bytes.byteLength <= limits.bytes
+        ? { ok: true, value: { bytes, name: checked.name ?? '' } } : refused('resource-limit'));
     }
     let file: { size: unknown; read: unknown; name: unknown };
     try { file = { size: input?.size, read: input?.arrayBuffer, name: input?.name }; }
     catch { return this.failed('invalid-option'); }
     const { size, read, name } = file;
     if (typeof read !== 'function' || typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) return this.failed('invalid-option');
-    return this.begin(checked.signal, async () => {
-      if (size > (this.nextLimits ?? XLSX_LIMITS).bytes) return refused('resource-limit');
+    return this.begin(checked.signal, async (_, limits) => {
+      if (size > limits.bytes) return refused('resource-limit');
       const buffer: unknown = await (read as () => Promise<unknown>).call(input);
-      return isArrayBuffer(buffer) ? { ok: true, value: { bytes: new Uint8Array(buffer), name: checked.name ?? (typeof name === 'string' ? name : '') } } : refused('open-failed');
+      if (!isArrayBuffer(buffer)) return refused('open-failed');
+      if (buffer.byteLength > limits.bytes) return refused('resource-limit');
+      return { ok: true, value: { bytes: new Uint8Array(buffer), name: checked.name ?? (typeof name === 'string' ? name : '') } };
     });
   }
 
@@ -308,28 +322,34 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (!checked) return this.failed('invalid-option');
     const view = this.ownerDocument.defaultView;
     if (!view || typeof view.fetch !== 'function') return refused('not-ready');
-    return this.begin(checked.signal, async signal => {
+    return this.begin(checked.signal, async (signal, limits) => {
       let place: DocumentLocation | null = null;
       try { place = view.location ?? null; } catch { place = null; }
-      const fetched = await fetchXlsxBytesIn(url, { signal, baseUrl: this.ownerDocument.baseURI, fetch: view.fetch.bind(view) }, place);
+      const fetched = await fetchXlsxBytesIn(url, { signal, baseUrl: this.ownerDocument.baseURI, fetch: view.fetch.bind(view) }, place, limits.bytes);
       return fetched.ok ? { ok: true, value: { bytes: fetched.value, name: checked.name ?? '' } } : fetched;
     });
   }
 
   /** Read a source, then replace the workbook. A newer source supersedes this one at any point before the replacement. */
-  private async begin(signal: AbortSignal | undefined, read: (signal: AbortSignal) => Promise<XlsxResult<{ bytes: Uint8Array; name: string }>>): Promise<XlsxResult<XlsxRevision>> {
+  private async begin(
+    signal: AbortSignal | undefined,
+    read: (signal: AbortSignal, limits: SessionLimits) => Promise<XlsxResult<{ bytes: Uint8Array; name: string }>>,
+  ): Promise<XlsxResult<XlsxRevision>> {
     if (!this.isConnected) return refused('not-ready');
     if (isSignalAborted(signal)) return refused('aborted');
     if (this.currentSnapshot?.status === 'opening') return refused('busy');
+    const limits = this.nextLimits;
+    if (!limits) return this.failed('invalid-option');
     const turn = this.supersedeSource(), controller = new AbortController(), abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     this.remoteLoad = controller;
     this.opening = true;
     const current = () => turn === this.sourceReads && this.isConnected && !controller.signal.aborted;
     try {
-      const source = await read(controller.signal);
+      const source = await read(controller.signal, limits);
       if (!current()) return refused('aborted');
       if (!source.ok) return source.code === 'aborted' ? source : this.failed(source.code);
+      if (source.value.bytes.byteLength > limits.bytes) return this.failed('resource-limit');
       // The reader and the session load with the first workbook.
       const { createXlsxSession, inspectXlsxPackage } = await import('./create-session.js');
       const info = await inspectXlsxPackage(source.value.bytes, { signal: controller.signal });
@@ -338,7 +358,10 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
       const { kind, hasMacros } = info.value;
       const event = this.emit('lr-before-open', { kind, hasMacros, currentRevision: this.currentSnapshot?.revision ?? null }, { cancelable: true });
       if (event.defaultPrevented || !current()) return refused('aborted');
-      return await this.replace(createXlsxSession, source.value, controller.signal);
+      const latestLimits = this.nextLimits;
+      if (!latestLimits) return this.failed('invalid-option');
+      if (source.value.bytes.byteLength > latestLimits.bytes) return this.failed('resource-limit');
+      return await this.replace(createXlsxSession, source.value, latestLimits, controller.signal, current);
     } catch {
       return current() ? this.failed('open-failed') : refused('aborted');
     } finally {
@@ -348,13 +371,17 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   }
 
   private async replace(
-    createXlsxSession: typeof import('./create-session.js').createXlsxSession, { bytes, name }: { bytes: Uint8Array; name: string }, signal: AbortSignal,
+    createXlsxSession: typeof import('./create-session.js').createXlsxSession,
+    { bytes, name }: { bytes: Uint8Array; name: string },
+    limits: SessionLimits,
+    signal: AbortSignal,
+    current: () => boolean,
   ): Promise<XlsxResult<XlsxRevision>> {
-    const limits = this.nextLimits, again = this.session !== null;
-    const created = limits ? createXlsxSession({ readOnly: this.readOnly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes })
-      : refused<XlsxSession>('invalid-option');
-    if (!limits || !created.ok) return this.failed('invalid-option');
+    const again = this.session !== null;
+    const created = createXlsxSession({ readOnly: this.readOnly, locale: this.effectiveLocale, maxRows: limits.rows, maxColumns: limits.columns, maxCells: limits.cells, maxBytes: limits.bytes });
+    if (!created.ok) return this.failed('invalid-option');
     this.disposeSession();
+    if (!current()) { created.value.destroy(); return refused('aborted'); }
     const session = this.session = created.value;
     this.cells.limits = limits;
     this.localError = null;
@@ -363,12 +390,12 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (again) this.activeSheet = 0;
     this.unsubscribe = session.subscribe(() => { this.syncSession(); });
     const result = await session.open(bytes, { signal });
-    if (this.session !== session) return refused('aborted');
+    if (this.session !== session || !this.isConnected) return refused('aborted');
     this.syncSession();
-    if (this.session !== session) return refused('aborted');
+    if (this.session !== session || !this.isConnected) return refused('aborted');
     if (result.ok) {
       await this.updateComplete;
-      if (this.session === session) void this.cells.show(false);
+      if (this.session === session && this.isConnected) void this.cells.show(false);
     } else {
       this.filename = '';
       if (result.code === 'aborted') this.disposeSession();
@@ -379,11 +406,17 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
 
   /** Close the workbook and forget its history, without a question about unsaved changes. */
   close(): void {
+    const hadFocus = this.hasEditorFocus();
     this.supersedeSource();
     this.opening = this.confirming = false;
     this.localError = null;
     this.filename = '';
     this.disposeSession();
+    if (hadFocus && this.isConnected) {
+      void this.updateComplete.then(() => {
+        if (this.isConnected && !this.session && !this.hasEditorFocus()) this.focusFallback();
+      });
+    }
   }
 
   /**
@@ -391,23 +424,24 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
    * until `acknowledgeSaved()` confirms that they were stored. Text in an open cell or formula field is applied first.
    */
   async save(options: XlsxSerializationOptions = {}): Promise<XlsxResult<XlsxSaveReceipt>> {
-    const result = await this.serialize(session => session.save(options));
-    if (result.ok) this.emit('lr-save', { receipt: result.value });
-    return result;
+    return this.serialize(session => session.save(options), receipt => { this.emit('lr-save', { receipt }); });
   }
   /** The bytes of a saved copy. An earlier receipt of `save()` stays valid. */
   exportBytes(options: XlsxSerializationOptions = {}): Promise<XlsxResult<Uint8Array>> {
     return this.serialize(session => session.exportBytes(options));
   }
-  private async serialize<T>(write: (session: XlsxSession) => Promise<XlsxResult<T>>): Promise<XlsxResult<T>> {
+  private async serialize<T>(write: (session: XlsxSession) => Promise<XlsxResult<T>>, onSaved?: (value: T) => void): Promise<XlsxResult<T>> {
     this.cells.settle();
     const { session } = this;
-    if (!session) return refused('not-ready');
+    if (!this.isConnected || !session) return refused('not-ready');
     const result = await write(session);
-    if (this.session !== session) return refused('destroyed');
+    if (this.session !== session || !this.isConnected) return refused('destroyed');
     this.syncSession();
-    if (result.ok) this.localError = null;
-    else if (result.code === 'save-failed' || result.code === 'resource-limit') this.reportError(result.code);
+    if (this.session !== session || !this.isConnected) return refused('destroyed');
+    if (result.ok) {
+      this.localError = null;
+      onSaved?.(result.value);
+    } else if (result.code === 'save-failed' || result.code === 'resource-limit') this.reportError(result.code);
     return result;
   }
   /** Confirm that the bytes of the latest `save()` were stored. */
@@ -453,8 +487,42 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     this.focusToolbar();
     return refused('not-ready');
   }
-  private focusToolbar(): void {
-    [...this.renderRoot.querySelectorAll<HTMLElement & { disabled: boolean }>('[part~="tool"]')].find(button => !button.disabled)?.focus();
+  private hasEditorFocus(): boolean {
+    let active: Element | null = this.ownerDocument.activeElement;
+    while (active) {
+      if (active === this) return true;
+      active = active.shadowRoot?.activeElement ?? null;
+    }
+    return false;
+  }
+  private focusToolbar(): boolean {
+    const button = [...this.renderRoot.querySelectorAll<HTMLElement & { disabled: boolean }>('[part~="tool"]')].find(candidate => !candidate.disabled);
+    if (!button) return false;
+    button.focus();
+    return true;
+  }
+  private focusFallback(): void {
+    if (this.focusToolbar()) return;
+    this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
+  }
+  private runHistory(command: 'undo' | 'redo'): void {
+    const { session } = this;
+    const button = this.renderRoot.querySelector<HTMLElement>(`[part~="${command}-button"]`);
+    const hadFocus = button !== null && this.shadowRoot?.activeElement === button;
+    this.cells.travel(command);
+    if (!hadFocus || !this.isConnected || this.session !== session) return;
+    const snapshot = this.currentSnapshot;
+    if (snapshot?.status !== 'ready' || snapshot.commands[command].enabled) return;
+    const opposite = command === 'undo' ? 'redo' : 'undo';
+    void this.updateComplete.then(() => {
+      if (!this.isConnected || this.session !== session) return;
+      const current = this.currentSnapshot;
+      if (current?.status === 'ready' && current.commands[opposite].enabled) {
+        const next = this.renderRoot.querySelector<HTMLElement>(`[part~="${opposite}-button"]`);
+        if (next) { next.focus(); return; }
+      }
+      if (!this.focusToolbar()) void this.cells.show(true);
+    });
   }
 
   // ---- Toolbar and keys ------------------------------------------------------------------------
@@ -482,15 +550,29 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     const event = this.emit('lr-open-request', { source: 'toolbar', currentRevision: this.currentSnapshot?.revision ?? null }, { cancelable: true });
     if (event.defaultPrevented || !this.isConnected || this.session !== session || turn !== this.sourceReads) return;
     this.cells.settle();
+    if (!this.isConnected || this.session !== session || turn !== this.sourceReads) return;
     if (this.currentSnapshot?.dirty) {
       this.confirming = true;
-      void this.updateComplete.then(() => { this.renderRoot.querySelector<HTMLElement>('[part="keep-button"]')?.focus(); });
+      void this.updateComplete.then(() => { if (this.confirming && this.isConnected) this.renderRoot.querySelector<HTMLElement>('[part="keep-button"]')?.focus(); });
     } else this.pickFile();
   }
   private pickFile(): void {
+    const wasConfirming = this.confirming;
     this.confirming = false;
+    if (wasConfirming) this.focusOpenReturn();
     this.renderRoot.querySelector<HTMLInputElement>('[part="file-input"]')?.click();
   }
+  private focusOpenReturn(): void {
+    const open = this.renderRoot.querySelector<HTMLElement & { disabled: boolean }>('[part~="open-button"]');
+    if (open && !open.disabled) { open.focus(); return; }
+    if (!this.focusToolbar()) {
+      if (this.cells.view) void this.cells.show(true);
+      else this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
+    }
+  }
+  private readonly onFileCancel = (): void => {
+    if (this.isConnected && !this.hasEditorFocus()) this.focusOpenReturn();
+  };
   private keep(): void {
     this.confirming = false;
     void this.cells.show(true);
@@ -512,9 +594,9 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     return staticHtml`<div part="toolbar" role="group" aria-label=${localize('xlsxEditorTools')}>
       ${files.map(name => renderTool(name, { localize, disabled: name === 'open' ? this.opening || snapshot?.activity === 'saving' : !ready, run: () => { this.runTool(name); } }))}
       ${snapshot?.status === 'ready' ? (['undo', 'redo'] as const).map(name => renderTool(name, { localize, disabled: !snapshot.commands[name].enabled,
-        shortcut: name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Y Meta+Shift+Z', run: () => { this.cells.travel(name); } })) : nothing}
+        shortcut: name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Y Meta+Shift+Z', run: () => { this.runHistory(name); } })) : nothing}
     </div>
-    <input part="file-input" type="file" accept=${accept} tabindex="-1" aria-hidden="true" @change=${this.onFilePicked}>`;
+    <input part="file-input" type="file" accept=${accept} tabindex="-1" aria-hidden="true" @change=${this.onFilePicked} @cancel=${this.onFileCancel}>`;
   }
 
   private renderStatus(): TemplateResult {
@@ -530,8 +612,9 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
   }
 
   override render(): TemplateResult {
-    const { text } = this, { view, editError } = this.cells, label = this.getAttribute('aria-label') ?? (this.label || text('xlsxEditorLabel'));
-    return staticHtml`<section part="base" aria-label=${label}>
+    const { text } = this, { view, editError } = this.cells;
+    const label = this.getAttribute('aria-label')?.trim() || this.label.trim() || text('xlsxEditorLabel');
+    return staticHtml`<section part="base" tabindex="-1" aria-label=${label}>
       ${this.renderToolbar()}
       ${this.confirming ? staticHtml`<div part="confirm" role="group" aria-label=${text('xlsxEditorDiscardQuestion')}>
         <span>${text('xlsxEditorDiscardQuestion')}</span>

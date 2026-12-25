@@ -40,6 +40,7 @@ export interface WorkbookModel {
 
 /** Index entries for all regions of a workbook, a bound on the memory that overlapping areas can take. */
 const maxRegionEntries = 2_000_000;
+const maxFormatCode = 1_024;
 const macroSheets = new Set(['xlMacrosheet', 'xlIntlMacrosheet']);
 interface SheetEntry { readonly name: string; readonly part: string; readonly visible: boolean }
 interface WorkbookIndex { readonly sheets: SheetEntry[]; readonly names: DefinedName[]; date1904: boolean; namespace: string }
@@ -84,7 +85,7 @@ async function readIndex(source: XlsxPackage, relationships: readonly Relationsh
   /** Position in the workbook's list of all sheets, to worksheet number. */
   const positions = new Map<number, number>(), seen = new Set<string>(), parts = new Set<string>();
   const waiting: { name: string; local: number | undefined; text: string }[] = [];
-  let section = '', listed = 0, text: string[] | null = null, tag: SaxesTagNS | null = null;
+  let section = '', listed = 0, text: string[] | null = null, textLength = 0, tag: SaxesTagNS | null = null;
   await scanXml((await source.readXml(source.workbook, cancellation)).text, source.budget, {
     open(opened, depth) {
       if (depth === 1) {
@@ -110,12 +111,18 @@ async function readIndex(source: XlsxPackage, relationships: readonly Relationsh
         parts.add(part);
         positions.set(listed - 1, index.sheets.length);
         index.sheets.push({ name: decodeCellText(name), part, visible: !/^(?:hidden|veryHidden)$/.test(attribute(opened, 'state') ?? '') });
-      } else if (depth === 3 && section === 'definedNames' && opened.local === 'definedName') { tag = opened; text = []; }
+      } else if (depth === 3 && section === 'definedNames' && opened.local === 'definedName') { tag = opened; text = []; textLength = 0; }
     },
-    text(chunk) { text?.push(chunk); },
+    text(chunk) {
+      if (!text) return;
+      text.push(chunk);
+      if ((textLength += chunk.length) > XLSX_LIMITS.formula * 7) refuse('resource-limit');
+    },
     close(_, depth) {
       if (depth !== 3 || !tag) return;
-      waiting.push({ name: attribute(tag, 'name') ?? refuse(), local: count(tag, 'localSheetId'), text: decodeCellText(text!.join('')) });
+      const decoded = decodeCellText(text!.join(''));
+      if (decoded.length > XLSX_LIMITS.formula) refuse('resource-limit');
+      waiting.push({ name: attribute(tag, 'name') ?? refuse(), local: count(tag, 'localSheetId'), text: decoded });
       tag = null; text = null;
     },
   }, cancellation);
@@ -134,7 +141,13 @@ async function readStyles(source: XlsxPackage, part: string, namespace: string, 
   await scanXml((await source.readXml(part, cancellation)).text, source.budget, { open(tag, depth) {
     if (tag.uri !== namespace) return;
     if (depth === 2) section = tag.local;
-    else if (depth === 3 && section === 'numFmts' && tag.local === 'numFmt') codes.set(count(tag, 'numFmtId') ?? refuse(), decodeCellText(attribute(tag, 'formatCode') ?? ''));
+    else if (depth === 3 && section === 'numFmts' && tag.local === 'numFmt') {
+      const id = count(tag, 'numFmtId') ?? refuse(), rawCode = attribute(tag, 'formatCode') ?? '';
+      if (rawCode.length > maxFormatCode * 7) refuse('resource-limit');
+      const decoded = decodeCellText(rawCode);
+      if (decoded.length > maxFormatCode) refuse('resource-limit');
+      codes.set(id, decoded);
+    }
     else if (depth === 3 && section === 'cellXfs' && tag.local === 'xf') raw.push({ format: count(tag, 'numFmtId') ?? 0, locked: true, hidden: false });
     else if (depth === 4 && section === 'cellXfs' && tag.local === 'protection' && raw.length) {
       const style = raw[raw.length - 1]!;
@@ -153,15 +166,19 @@ async function readStyles(source: XlsxPackage, part: string, namespace: string, 
 
 async function readStrings(source: XlsxPackage, part: string, namespace: string, cancellation?: Cancellation): Promise<string[]> {
   const strings: string[] = [];
-  let pieces: string[] = [], reading = false, phonetic = 0;
+  let pieces: string[] = [], piecesLength = 0, reading = false, phonetic = 0;
   await scanXml((await source.readXml(part, cancellation)).text, source.budget, {
     open(tag, depth) {
       if (tag.uri !== namespace) return;
-      if (depth === 2 && tag.local === 'si') pieces = [];
+      if (depth === 2 && tag.local === 'si') { pieces = []; piecesLength = 0; }
       else if (tag.local === 'rPh') phonetic++;
       else if (tag.local === 't' && !phonetic) reading = true;
     },
-    text(chunk) { if (reading) pieces.push(chunk); },
+    text(chunk) {
+      if (!reading) return;
+      pieces.push(chunk);
+      if ((piecesLength += chunk.length) > XLSX_LIMITS.text * 7) refuse('resource-limit');
+    },
     close(tag, depth) {
       if (tag.uri !== namespace) return;
       if (tag.local === 't') reading = false;

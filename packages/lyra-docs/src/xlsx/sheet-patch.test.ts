@@ -4,6 +4,10 @@ import { changedCells, changedParts, partText, readSheet } from '../../test/xlsx
 import { formula, GENERAL, MAIN, number, row, workbook, zip, workbookParts } from '../../test/xlsx-fixtures.js';
 import { cellAt, commit, edit, editedBytes, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
 import { applySplices, rewriteTag } from './sheet-patch.js';
+import { readXlsxPackage } from './package-reader.js';
+import { readWorkbook } from './workbook-reader.js';
+import { saveWorkbook } from './workbook-patch.js';
+import { XLSX_LIMITS } from './limits.js';
 
 const SHEET = 'xl/worksheets/sheet1.xml';
 const cellsOf = (bytes: Uint8Array) => readSheet(partText(bytes, SHEET)).cells;
@@ -124,4 +128,67 @@ test('splices that overlap are refused, and tags keep what they are not asked to
   assert.throws(() => applySplices('abcdef', [{ start: 0, end: 3, text: '' }, { start: 2, end: 4, text: '' }]), { code: 'save-failed' });
   assert.equal(applySplices('abc', [{ start: 1, end: 2, text: 'X' }, { start: 1, end: 1, text: '1' }, { start: 1, end: 1, text: '2' }]), 'a12Xc');
   assert.equal(rewriteTag('<c  r = "A1"\n s=\'2\' x:t="a>b" />', ['s', 't'], { t: 'b' }), '<c  r = "A1" x:t="a>b" t="b"/>');
+});
+
+test('workbook-patch XML scans stop immediately when cancelled', async () => {
+  const bytes = workbook({
+    sheets: [row(1, formula('A1', 'B1') + number('B1', 1))],
+    styles: Array.from({ length: 400 }, () => GENERAL),
+    calcChain: ['A1'],
+  });
+  const pkg = await readXlsxPackage(bytes, XLSX_LIMITS.bytes);
+  const model = await readWorkbook(pkg, { rows: XLSX_LIMITS.rows, columns: XLSX_LIMITS.columns, cells: XLSX_LIMITS.cells, bytes: XLSX_LIMITS.bytes });
+  const originalReadXml = pkg.readXml.bind(pkg);
+  const realEntries = pkg.entries;
+  let aborted = false, reachedWorkbook = false, reachedContentTypes = false, enteredWritePackage = false;
+  Object.defineProperty(pkg, 'entries', { get() { enteredWritePackage = true; return realEntries; }, configurable: true });
+
+  // 1) addDateStyles must abort before saveWorkbook advances to xl/workbook.xml.
+  pkg.readXml = async (name, cancellation) => {
+    if (name === 'xl/workbook.xml') reachedWorkbook = true;
+    const result = await originalReadXml(name, cancellation);
+    if (name === 'xl/styles.xml') aborted = true;
+    return result;
+  };
+  await assert.rejects(
+    saveWorkbook(model, {
+      writes: [[{ row: 0, column: 1, value: { kind: 'number', number: 46381 }, style: 0, dated: true }]],
+      stale: [[]],
+    }, { aborted: () => aborted }),
+    { code: 'aborted' },
+  );
+  assert.equal(reachedWorkbook, false, 'addDateStyles scanXml must abort before reading workbook.xml');
+
+  // 2) dropCalculationChain must abort inside rels scan before reading [Content_Types].xml.
+  aborted = false;
+  pkg.readXml = async (name, cancellation) => {
+    if (name === '[Content_Types].xml') reachedContentTypes = true;
+    const result = await originalReadXml(name, cancellation);
+    if (name === 'xl/_rels/workbook.xml.rels') aborted = true;
+    return result;
+  };
+  await assert.rejects(
+    saveWorkbook(model, {
+      writes: [[{ row: 0, column: 0, value: { kind: 'number', number: 5 }, style: 0, dated: false }]],
+      stale: [[]],
+    }, { aborted: () => aborted }),
+    { code: 'aborted' },
+  );
+  assert.equal(reachedContentTypes, false, 'dropCalculationChain scanXml must abort before reading [Content_Types].xml');
+
+  // 3) calculateOnLoad must abort inside workbook.xml scan before entering writePackage.
+  aborted = false;
+  pkg.readXml = async (name, cancellation) => {
+    const result = await originalReadXml(name, cancellation);
+    if (name === 'xl/workbook.xml') aborted = true;
+    return result;
+  };
+  await assert.rejects(
+    saveWorkbook(model, {
+      writes: [[{ row: 0, column: 1, value: { kind: 'number', number: 2 }, style: 0, dated: false }]],
+      stale: [[]],
+    }, { aborted: () => aborted }),
+    { code: 'aborted' },
+  );
+  assert.equal(enteredWritePackage, false, 'calculateOnLoad scanXml must abort before writePackage');
 });

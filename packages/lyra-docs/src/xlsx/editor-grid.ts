@@ -1,6 +1,6 @@
 import type { DataGridColumn, LyraDataGrid } from '@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js';
 import { xlsxColumnName } from './address.js';
-import type { SessionLimits } from './limits.js';
+import { XLSX_LIMITS, type SessionLimits } from './limits.js';
 import type { XlsxCell, XlsxRange, XlsxRefusalCode, XlsxSession, XlsxSheet } from './types.js';
 
 /** A row of the grid is only its number. Every shown text is read from the session when the grid asks for it. */
@@ -38,8 +38,6 @@ export interface GridCell {
 export class SheetView {
   rows: readonly GridRow[] = [];
   columns: readonly DataGridColumn<GridRow>[] = [];
-  /** Set while the grid handles a paste, a cut or a clear: refused cells then take part and are reported, not left out in silence. */
-  reportRefusals = false;
   private readonly visibleColumns: number[] = [];
   private readonly widths: number[] = [];
   private readonly headingWidth: number;
@@ -72,7 +70,7 @@ export class SheetView {
         value: ({ row }) => this.read(row, column).editText,
         formatter: (_, { row }) => this.read(row, column).display,
         cellAlign: ({ row }) => this.read(row, column).cell?.numeric ? 'end' : undefined,
-        editable: ({ row }) => this.reportRefusals || this.editable(row, column),
+        editable: ({ row }) => this.editable(row, column),
         // The session holds the values, so a changed row only needs to be a new object.
         valueSetter: ({ row }) => ({ row }),
         validate: (text, { row }) => this.complaint(row, column, String(text)),
@@ -84,12 +82,29 @@ export class SheetView {
 
   /** True when the frozen columns would leave too little of `width` to scroll in. */
   static tooWide(sheet: XlsxSheet, width: number, rem: number): boolean {
+    const half = width / 2;
     let used = 3.5 * rem;
-    for (let column = 0; column < sheet.frozenColumns; column++) {
+    if (used > half) return true;
+    const limit = sheet.frozenColumns > 0 ? Math.min(sheet.frozenColumns, XLSX_LIMITS.columns) : 0;
+    for (let column = 0; column < limit; column++) {
       const known = sheet.columns.find(({ start, end }) => column >= start && column <= end);
-      if (!known?.hidden) used += Math.min(30, Math.max(3, (known?.width ?? 9) * 0.5 + 1.5)) * rem;
+      if (!known?.hidden) {
+        used += Math.min(30, Math.max(3, (known?.width ?? 9) * 0.5 + 1.5)) * rem;
+        if (used > half) return true;
+      }
     }
-    return used > width / 2;
+    return false;
+  }
+
+  /** True when a cell falls within the grid bounds built for `sheet` and is neither in a hidden row nor hidden column. */
+  static isVisible(sheet: XlsxSheet, limits: SessionLimits, row: number, column: number): boolean {
+    const rowLimit = Math.min(limits.rows, Math.max(leastRows, sheet.rowCount + spareRows));
+    const columnLimit = Math.min(limits.columns, Math.max(leastColumns, sheet.columnCount + spareColumns));
+    if (row < 0 || row >= rowLimit || column < 0 || column >= columnLimit) return false;
+    if (sheet.hiddenRows.some(({ start, end }) => row >= start && row <= end)) return false;
+    let hidden = false;
+    for (const span of sheet.columns) if (column >= span.start && column <= span.end) hidden = span.hidden;
+    return !hidden;
   }
 
   /** Add rows when the sheet has grown. Existing rows keep their identity. True when something changed. */
@@ -144,7 +159,26 @@ export class SheetView {
     return -1;
   }
   columnPosition(column: number): number { return this.visibleColumns.indexOf(column); }
+  rowAt(position: number): number | undefined { return this.rows[position]?.row; }
+  columnAt(position: number): number | undefined { return this.visibleColumns[position]; }
   get firstCell(): GridPosition { return { row: this.rows[0]?.row ?? 0, column: this.visibleColumns[0] ?? 0 }; }
+
+  /** Visible rows and columns within `range`, in ascending sheet order. */
+  selectedPositions(range: XlsxRange): { readonly rows: readonly number[]; readonly columns: readonly number[] } {
+    let low = 0, high = this.rows.length;
+    while (low < high) { const middle = (low + high) >> 1; if (this.rows[middle]!.row < range.startRow) low = middle + 1; else high = middle; }
+    const rows: number[] = [], columns: number[] = [];
+    for (let index = low; index < this.rows.length; index++) {
+      const { row } = this.rows[index]!;
+      if (row > range.endRow) break;
+      rows.push(row);
+    }
+    for (const column of this.visibleColumns) {
+      if (column > range.endColumn) break;
+      if (column >= range.startColumn) columns.push(column);
+    }
+    return { rows, columns };
+  }
 
   /** The sheet position of a grid cell in an event's path, with column -1 for a row number; null elsewhere. */
   positionFrom(path: readonly EventTarget[]): GridPosition | null {

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { partText } from '../../test/xlsx-compare.js';
-import { formula, MAIN, number, row, workbook, type SheetInput } from '../../test/xlsx-fixtures.js';
-import { cellAt, commit, edit, openCode, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
+import { formula, GENERAL, MAIN, number, row, workbook, type SheetInput } from '../../test/xlsx-fixtures.js';
+import { cellAt, commit, edit, editedBytes, openCode, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
+import { XLSX_LIMITS } from './limits.js';
+import { SheetView } from './editor-grid.js';
 
 const sheetOf = (rows: string, more: SheetInput = {}) => workbook({ sheets: [{ rows, ...more }] });
 
@@ -68,4 +70,50 @@ test('malformed sheets are refused, not repaired', async () => {
   assert.equal(await openCode(sheetOf('', { after: '<mergeCells><mergeCell ref="A0"/></mergeCells>' })), 'invalid-document');
   const without = await openSession(workbook({ sheets: [{ part: `<worksheet xmlns="${MAIN}"/>` }] }));
   assert.deepEqual(without.can({ sheet: 0, row: 0, column: 0 }), { enabled: false, reason: 'unsupported-markup' });
+});
+
+test('frozen pane splits are clamped to session ceilings and tooWide exits early', async () => {
+  const huge = '<sheetViews><sheetView workbookViewId="0"><pane xSplit="9007199254740991" ySplit="9007199254740991" state="frozen"/></sheetView></sheetViews>';
+  const full = await openSession(sheetOf(row(1, number('A1', 1)), { before: huge }));
+  const fullSheets = full.sheets();
+  assert(fullSheets.ok);
+  assert.equal(fullSheets.value[0]!.frozenColumns, XLSX_LIMITS.columns);
+  assert.equal(fullSheets.value[0]!.frozenRows, XLSX_LIMITS.rows);
+  const narrow = await openSession(sheetOf(row(1, number('A1', 1)), { before: huge }), { maxColumns: 12, maxRows: 50 });
+  const narrowSheets = narrow.sheets();
+  assert(narrowSheets.ok);
+  assert.equal(narrowSheets.value[0]!.frozenColumns, 12);
+  assert.equal(narrowSheets.value[0]!.frozenRows, 50);
+  const start = performance.now();
+  assert.equal(SheetView.tooWide({ ...fullSheets.value[0]!, frozenColumns: Number.MAX_SAFE_INTEGER }, 1280, 16), true);
+  assert.ok(performance.now() - start < 200, 'SheetView.tooWide must exit early without looping over unbounded frozenColumns');
+});
+
+test('ISO 8601 date cells (t="d") read, display, edit and round-trip as dates', async () => {
+  const isoStyle = GENERAL.replace('numFmtId="0"', 'numFmtId="164"');
+  const before = workbook({
+    formats: '<numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>',
+    styles: [isoStyle],
+    sheets: [row(1,
+      '<c r="A1" t="d"><v>2026-12-25</v></c>' +
+      '<c r="B1" t="d" s="1"><v>2026-12-25T15:04:05</v></c>' +
+      '<c r="C1" t="d"><v>2026-12-25T15:04:05</v></c>' +
+      '<c r="D1" t="d"><f>A1+1</f><v>2026-12-26</v></c>'
+    )],
+  });
+  const session = await openSession(before);
+  const a1 = cellAt(session, 'A1')!, b1 = cellAt(session, 'B1')!, c1 = cellAt(session, 'C1')!, d1 = cellAt(session, 'D1')!;
+  assert.deepEqual([a1.kind, a1.value, a1.display, a1.editText, a1.numeric], ['date', { date: '2026-12-25' }, '12/25/2026', '2026-12-25', true]);
+  assert.deepEqual([b1.kind, b1.value, b1.display, b1.editText, b1.numeric], ['date', { date: '2026-12-25T15:04:05' }, '2026-12-25', '2026-12-25 15:04:05', true]);
+  assert.deepEqual([c1.kind, c1.value, c1.editText, c1.numeric], ['date', { date: '2026-12-25T15:04:05' }, '2026-12-25 15:04:05', true]);
+  assert.match(c1.display, /^12\/25\/2026,? 3:04[\u00a0\u202f ]PM$/u);
+  assert.deepEqual([d1.kind, d1.display, d1.numeric], ['formula', '12/26/2026', true]);
+  // Writing back the unchanged date leaves the original t="d" XML untouched.
+  commit(session, edit('A1', { date: '2026-12-25' }));
+  assert.equal(session.snapshot().dirty, false);
+  assert.equal(Buffer.from(await savedBytes(session)).equals(Buffer.from(before)), true);
+  // Editing to a new date round-trips cleanly.
+  const after = await editedBytes(before, edit('A1', { date: '2027-01-02' }));
+  const reopened = await openSession(after);
+  assert.deepEqual([cellAt(reopened, 'A1')!.kind, cellAt(reopened, 'A1')!.value, cellAt(reopened, 'A1')!.display], ['date', { date: '2027-01-02' }, '1/2/2027']);
 });

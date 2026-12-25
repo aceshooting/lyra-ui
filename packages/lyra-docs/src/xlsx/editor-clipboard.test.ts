@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { copyTextForCell, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv } from './editor-clipboard.js';
+import type { XlsxCell } from './types.js';
+
+const cell = (overrides: Partial<XlsxCell>): XlsxCell => ({
+  sheet: 0, row: 0, column: 0, kind: 'text', value: '', display: '', editText: '',
+  stale: false, formulaHidden: false, numeric: false, refusal: null, ...overrides,
+});
+
+test('parseTsv preserves leading apostrophes and handles quoted fields cleanly', () => {
+  assert.deepEqual(parseTsv('\'=SUM(A1:A10)'), { rows: [['\'=SUM(A1:A10)']], tooMany: false });
+  assert.deepEqual(parseTsv('\'\'hello\t1\r\n3\t4\r\n'), { rows: [['\'\'hello', '1'], ['3', '4']], tooMany: false });
+  assert.deepEqual(parseTsv('"""hello"""'), { rows: [['"hello"']], tooMany: false });
+  assert.deepEqual(parseTsv('"two\nlines"\tb'), { rows: [['two\nlines', 'b']], tooMany: false });
+  assert.deepEqual(parseTsv('"hello" world'), { rows: [['"hello" world']], tooMany: false });
+  assert.deepEqual(parseTsv('"unclosed'), { rows: [['"unclosed']], tooMany: false });
+  assert.deepEqual(parseTsv(''), { rows: [], tooMany: false });
+  const capped = parseTsv('a\tb\nc\td', 3);
+  assert.equal(capped.tooMany, true);
+});
+
+test('serializeTsv and parseTsv round-trip quotes, tabs, newlines and escaped text', () => {
+  const matrix = [['\'=SUM(A1:A10)', '"quoted"', 'two\nlines', 'a\tb', '-1234.5', '1234.5']];
+  assert.deepEqual(parseTsv(serializeTsv(matrix)), { rows: matrix, tooMany: false });
+  assert.match(serializeHtmlTable([['<a>', 'x\ny']]), /^<table><tbody><tr><td>&lt;a&gt;<\/td><td>x<br>y<\/td><\/tr><\/tbody><\/table>$/);
+});
+
+test('copyTextForCell keeps numbers unformatted, escapes text formulas and hides protected formulas', () => {
+  assert.equal(copyTextForCell(null), '');
+  assert.equal(copyTextForCell(cell({ kind: 'number', value: 1234.5, display: '1,234.50 EUR', editText: '1234.5', numeric: true })), '1234.5');
+  assert.equal(copyTextForCell(cell({ kind: 'number', value: -0.5, display: '-1', editText: '-0.5', numeric: true })), '-0.5');
+  assert.equal(copyTextForCell(cell({ kind: 'text', value: '=1+1', display: '=1+1', editText: '\'=1+1' })), '\'=1+1');
+  // Even a text-formatted (@) cell whose editText lacks a leading quote must be escaped on copy.
+  assert.equal(copyTextForCell(cell({ kind: 'text', value: '=SUM(A1:A2)', display: '=SUM(A1:A2)', editText: '=SUM(A1:A2)' })), '\'=SUM(A1:A2)');
+  assert.equal(copyTextForCell(cell({ kind: 'text', value: '\'lead', display: '\'lead', editText: '\'lead' })), '\'\'lead');
+  // Hidden formulas expose only their visible display (escaped if leading = or '), never the formula text.
+  assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '=secret', editText: '', formulaHidden: true })), '\'=secret');
+  assert.equal(copyTextForCell(cell({ kind: 'formula', value: null, display: '42', editText: '', formulaHidden: true })), '42');
+});
+
+test('sameCellValue compares scalars and structured cell values accurately', () => {
+  assert.equal(sameCellValue(0, -0), true);
+  assert.equal(sameCellValue({ formula: 'A1+1' }, { formula: 'A1+1' }), true);
+  assert.equal(sameCellValue({ date: '2026-12-25' }, { date: '2026-12-25' }), true);
+  assert.equal(sameCellValue({ error: '#N/A' }, { error: '#REF!' }), false);
+  assert.equal(sameCellValue({ date: '2026-12-25' }, '2026-12-25'), false);
+});

@@ -20,7 +20,8 @@ const unsafe = new Set(('CALL REGISTER REGISTER.ID RTD DDE EXEC EVALUATE SQL.REQ
 const dynamic = new Set(('ANCHORARRAY ARRAYTOTEXT BYCOL BYROW CHOOSECOLS CHOOSEROWS DROP EXPAND FILTER GROUPBY HSTACK ISOMITTED LAMBDA LET ' +
   'MAKEARRAY MAP MODE.MULT PERCENTOF PIVOTBY RANDARRAY REDUCE REGEXEXTRACT REGEXREPLACE REGEXTEST SCAN SEQUENCE SINGLE SORT SORTBY TAKE ' +
   'TEXTSPLIT TOCOL TOROW TRIMRANGE UNIQUE VSTACK WRAPCOLS WRAPROWS').split(' '));
-const storedPrefix = /^_xlfn\.(?:_xlws\.)?/i;
+const storedPrefix = /^(_xlfn\.)?(_xlws\.)?/i;
+const stackedPrefix = /^(?:_XLFN\.|_XLWS\.)+/;
 const maxNesting = 64;
 
 export type FormulaCheck = Readonly<{ ok: true; formula: string }> | Readonly<{ ok: false; code: XlsxCellRefusalCode }>;
@@ -48,8 +49,16 @@ export function checkFormula(input: string, hasSheet: (name: string) => boolean)
   return formula.length > XLSX_LIMITS.formula ? refused('invalid-formula') : { ok: true, formula };
 }
 function storedName(name: string): string {
-  const upper = name.toUpperCase();
-  return prefixed.has(upper) ? `_xlfn.${upper}` : name.includes('.') && storedPrefix.test(name) ? name : upper;
+  const match = /^(?:(_xlfn\.)?(_xlws\.)?)(.+)$/i.exec(name);
+  const base = (match?.[3] ?? name).toUpperCase();
+  const xlfn = match?.[1] ? '_xlfn.' : '', xlws = match?.[2] ? '_xlws.' : '';
+  if (xlfn || xlws) return `${xlfn}${xlws}${base}`;
+  return prefixed.has(base) ? `_xlfn.${base}` : base;
+}
+
+function previousNonSpace(tokens: readonly FormulaToken[], from: number): number {
+  for (let at = from - 1; at >= 0; at--) if (tokens[at]!.kind !== 'space') return at;
+  return -1;
 }
 
 function checkMeaning(text: string, tokens: readonly FormulaToken[], hasSheet: (name: string) => boolean): XlsxCellRefusalCode | null {
@@ -68,14 +77,16 @@ function checkMeaning(text: string, tokens: readonly FormulaToken[], hasSheet: (
     }
     if (token.sheet !== undefined) {
       if (/[[\]\\/|]/.test(token.sheet)) return 'unsafe-formula';
+      const prev1 = previousNonSpace(tokens, index), prev2 = prev1 >= 0 ? previousNonSpace(tokens, prev1) : -1;
       if (token.sheet.includes(':')) unsupported = true;
-      else if (tokens[index - 1]?.kind === 'operator' && text[tokens[index - 1]!.start] === ':' && tokens[index - 2]?.kind === 'name') unsupported = true;
+      else if (prev1 >= 0 && tokens[prev1]!.kind === 'operator' && text[tokens[prev1]!.start] === ':' && prev2 >= 0 && tokens[prev2]!.kind === 'name') unsupported = true;
       else if (!hasSheet(token.sheet)) invalid = true;
     }
     if (token.kind === 'function') {
-      const name = token.name!.toUpperCase().replace(/^_XLFN\.(?:_XLWS\.)?/, '');
-      if (unsafe.has(name) || name.startsWith('_XLL.')) return 'unsafe-formula';
+      const upper = token.name!.toUpperCase(), name = upper.replace(stackedPrefix, '');
+      if (unsafe.has(name) || name.startsWith('_XLL.') || name.startsWith('_XLUDF.')) return 'unsafe-formula';
       if (dynamic.has(name) || token.sheet !== undefined) unsupported = true;
+      else if (upper.replace(/^(?:_XLFN\.)?(?:_XLWS\.)?/, '') !== name) invalid = true;
     }
   }
   return unsupported ? 'unsupported-formula' : invalid ? 'invalid-formula' : null;
@@ -142,7 +153,7 @@ function arrayEnd(text: string, tokens: readonly FormulaToken[], open: number): 
 
 /** A stored formula as a person writes it: without the prefix of a function this editor puts back when it saves. */
 export function readableFormula(stored: string): string {
-  if (!stored.includes('_xlfn.')) return stored;
+  if (!/_xl(?:fn|ws)\./i.test(stored)) return stored;
   return tokenizeFormula(stored).map(token => {
     const own = stored.slice(token.start, token.end);
     if (token.kind !== 'function') return own;

@@ -3,7 +3,7 @@ import { INDEX_COLUMNS } from './area-index.js';
 import { editableNumber, editableText, errorValues, interpretText, type InputContext } from './cell-input.js';
 import { checkFormula, readableFormula } from './formula-policy.js';
 import { XLSX_LIMITS, type SessionLimits } from './limits.js';
-import { dateToSerial, NumberDisplay, serialToDate, type NumberFormat } from './number-display.js';
+import { dateToSerial, isoDateToSerial, NumberDisplay, serialHasTime, serialToDate, type NumberFormat } from './number-display.js';
 import { findCell, firstFrom, formulaText, isSeparable, isSharedSource, type StoredValue } from './sheet-patch.js';
 import type { CellRecord } from './sheet-scanner.js';
 import type { PendingChanges, PendingWrite } from './workbook-patch.js';
@@ -102,7 +102,7 @@ export class WorkbookState {
   /** One cell as the session shows it. Takes a position from `locate()`. */
   cell(sheetIndex: number, row: number, column: number): XlsxCell {
     const sheet = this.model.sheets[sheetIndex]!, record = findCell(sheet.rowIndex.get(row), column), write = this.writes[sheetIndex]!.get(keyOf(row, column));
-    const style = this.style(this.styleIndex(sheet, row, column, record)), format = write?.dated ? shortDate : style.format;
+    const style = this.style(this.styleIndex(sheet, row, column, record));
     const refusal = this.refusal(sheetIndex, row, column);
     const address = { sheet: this.publicIndex.get(sheetIndex)!, row, column };
     const stored = write ? write.value : this.original(record);
@@ -111,14 +111,23 @@ export class WorkbookState {
     if (stored.kind === 'formula') {
       const formulaHidden = style.hidden && sheet.protected, text = formulaHidden || !stored.text ? '' : `=${readableFormula(stored.text)}`;
       const result = stale || record!.value === null ? null : this.result(record!);
+      const format = this.cellFormat(record, write, style, result ?? blank);
       return Object.freeze({ ...address, kind: 'formula', value: formulaHidden ? null : Object.freeze({ formula: text.slice(1) }),
         display: result ? this.display(result, format) : text,
         editText: text, stale: !result, formulaHidden, numeric: result?.kind === 'number', refusal });
     }
     // The other cells of an array lose their values together with the formula's.
-    const shown = stale ? blank : stored, value = this.publicValue(shown, format);
+    const shown = stale ? blank : stored, format = this.cellFormat(record, write, style, shown), value = this.publicValue(shown, format);
     return Object.freeze({ ...address, kind: shown.kind === 'number' && typeof value === 'object' ? 'date' : shown.kind, value,
       display: this.display(shown, format), editText: this.editText(shown, format), stale, formulaHidden: false, numeric: shown.kind === 'number', refusal });
+  }
+  private cellFormat(record: CellRecord | undefined, write: PendingWrite | undefined, style: CellStyle, stored: StoredValue): NumberFormat {
+    if (write?.dated) return shortDate;
+    const styleShowsDate = style.format.kind === 'short-date' || (style.format.kind === 'date' && style.format.hasDate);
+    if (!write && record?.type === 'd' && stored.kind === 'number' && !styleShowsDate) {
+      return { kind: 'short-date', time: serialHasTime(stored.number, this.model.date1904) };
+    }
+    return style.format;
   }
   private publicValue(value: StoredValue, format: NumberFormat): XlsxCellValue {
     switch (value.kind) {
@@ -151,6 +160,10 @@ export class WorkbookState {
   private result({ type, value }: CellRecord): StoredValue {
     if (value === null || (value === '' && type !== 'str' && type !== 'inlineStr')) return blank;
     if (type === 'n') return { kind: 'number', number: Number(value) || 0 };
+    if (type === 'd') {
+      const serial = isoDateToSerial(value, this.model.date1904);
+      return serial === null ? { kind: 'text', text: value } : { kind: 'number', number: serial };
+    }
     if (type === 's') return { kind: 'text', text: this.model.strings[Number(value)]! };
     if (type === 'b') return { kind: 'boolean', boolean: value === '1' || value === 'true' };
     if (type === 'e') return { kind: 'error', text: value };
@@ -188,11 +201,13 @@ export class WorkbookState {
   }
 
   interpret(sheetIndex: number, row: number, column: number, text: string): XlsxResult<XlsxCellValue> {
-    const cell = this.cell(sheetIndex, row, column), dated = this.writes[sheetIndex]!.get(keyOf(row, column))?.dated;
+    const cell = this.cell(sheetIndex, row, column), write = this.writes[sheetIndex]!.get(keyOf(row, column));
     // Text nobody changed keeps its value, even one that could not be typed.
     if (text === cell.editText && !cell.formulaHidden) return { ok: true, value: cell.value };
-    const sheet = this.model.sheets[sheetIndex]!, format = this.style(this.styleIndex(sheet, row, column, findCell(sheet.rowIndex.get(row), column))).format;
-    return interpretText(text, dated ? shortDate : format, this.input);
+    const sheet = this.model.sheets[sheetIndex]!, record = findCell(sheet.rowIndex.get(row), column);
+    const style = this.style(this.styleIndex(sheet, row, column, record));
+    const format = this.cellFormat(record, write, style, write ? write.value : this.original(record));
+    return interpretText(text, format, this.input);
   }
 
   /** Checks every edit and returns the step that makes them, without changing anything. */
@@ -225,12 +240,15 @@ export class WorkbookState {
     const sheet = this.model.sheets[sheetIndex]!, record = findCell(sheet.rowIndex.get(row), column), before = this.writes[sheetIndex]!.get(keyOf(row, column)) ?? null;
     const style = this.styleIndex(sheet, row, column, record), { format } = this.style(style);
     const showsDate = format.kind === 'short-date' || (format.kind === 'date' && format.hasDate);
-    if (date && !showsDate && (this.model.stylesPart === null || !this.model.styles.length)) return refused('unsupported');
-    // A cell that got a date format keeps it, as it would in a spreadsheet program.
-    const dated = (date && !showsDate) || !!before?.dated, original = this.original(record);
+    const original = this.original(record), originalIsoDate = record?.type === 'd' && original.kind === 'number';
     const same = (stored: StoredValue, asDate: boolean) => sameValue(stored, value) || this.readsAs(stored, value, date && asDate);
-    if (same(before ? before.value : original, showsDate || !!before?.dated) && dated === !!before?.dated) return { ok: true, value: null };
-    const untouched = !dated && same(original, showsDate);
+    const sameOriginal = (!originalIsoDate || date) && same(original, showsDate || originalIsoDate);
+    if (!before && originalIsoDate && sameOriginal) return { ok: true, value: null };
+    if (date && !showsDate && !sameOriginal && (this.model.stylesPart === null || !this.model.styles.length)) return refused('unsupported');
+    // A cell that got a date format keeps it, as it would in a spreadsheet program.
+    const dated = (date && !showsDate) || !!before?.dated;
+    if (before ? same(before.value, showsDate || before.dated) && dated === before.dated : sameOriginal && !dated) return { ok: true, value: null };
+    const untouched = (originalIsoDate && sameOriginal) || (!dated && sameOriginal);
     return { ok: true, value: { before, after: untouched ? null : { row, column, value, style, dated }, fresh: !record } };
   }
   /**

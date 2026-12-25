@@ -50,6 +50,7 @@ function readSections(code: string): Piece[][] | null {
 }
 
 export function classifyFormat(code: string): NumberFormat {
+  if (code.length > 1_024) return { kind: 'plain' };
   if (/^(?:general)?$/i.test(code.trim())) return { kind: 'general' };
   const sections = readSections(code);
   if (!sections || sections.length > 4) return { kind: 'plain' };
@@ -126,7 +127,8 @@ function readDate(section: readonly Piece[]): NumberFormat {
 
 /** Moves the decimal point of a number written by `String()`, without rounding it. */
 export function scaleDecimal(text: string, places: number): string {
-  const match = /^(-?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text)!;
+  const match = /^(-?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+  if (!match) return text;
   const fraction = match[3] ?? '', digits = match[2]! + fraction, point = match[2]!.length + Number(match[4] ?? 0) + places;
   if (Math.abs(point) > 400) return text;
   const whole = digits.slice(0, Math.max(point, 0)).padEnd(Math.max(point, 0), '0').replace(/^0+(?=\d)/, '') || '0';
@@ -135,15 +137,19 @@ export function scaleDecimal(text: string, places: number): string {
 }
 
 const day = 86_400;
+/** Seconds since 1970 for `10000-01-01T00:00:00Z`; anything at or above this leaves 4-digit ISO years. */
+const maxDateSeconds = 253_402_300_800;
 /** The seconds since 1970 of a stored date, or null when it is not a date a calendar can show. */
 function serialToSeconds(serial: number, date1904: boolean): number | null {
   // The 1900 system has a 29 February 1900 that never was, as number 60, and no day before number 1.
   if (!Number.isFinite(serial) || serial < (date1904 ? 0 : 1) || serial >= (date1904 ? 2_957_004 : 2_958_466)) return null;
   if (!date1904 && Math.floor(serial) === 60) return null;
   const epoch = date1904 ? 24_107 : serial < 60 ? 25_568 : 25_569;
-  return Math.round(serial * day) - epoch * day;
+  const seconds = Math.round(serial * day) - epoch * day;
+  return seconds >= maxDateSeconds ? null : seconds;
 }
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?Z?)?$/;
 /** The stored number of `YYYY-MM-DD`, with an optional time, or null when the date does not exist or cannot be stored. */
 export function dateToSerial(date: string, date1904: boolean): number | null {
   const match = datePattern.exec(date);
@@ -154,6 +160,20 @@ export function dateToSerial(date: string, date1904: boolean): number | null {
   const since = days.getTime() / 1000 / day;
   const serial = date1904 ? since + 24_107 : since + 25_569 < 61 ? since + 25_568 : since + 25_569;
   return serial < (date1904 ? 0 : 1) ? null : serial + (hour * 3600 + minute * 60 + second) / day;
+}
+/** The stored serial of an OOXML `t="d"` ISO 8601 date string, or null when unrepresentable. */
+export function isoDateToSerial(date: string, date1904: boolean): number | null {
+  const match = isoDatePattern.exec(date);
+  if (!match) return null;
+  const base = dateToSerial(`${match[1]}-${match[2]}-${match[3]}${match[4] === undefined ? '' : `T${match[4]}:${match[5]}${match[6] === undefined ? '' : `:${match[6]}`}`}`, date1904);
+  if (base === null) return null;
+  const serial = match[7] === undefined ? base : base + Number(`0.${match[7]}`) / day;
+  return serialToSeconds(serial, date1904) === null ? null : serial;
+}
+/** True when a valid date serial represents a non-midnight time of day. */
+export function serialHasTime(serial: number, date1904: boolean): boolean {
+  const seconds = serialToSeconds(serial, date1904);
+  return seconds !== null && seconds % day !== 0;
 }
 /** `YYYY-MM-DD`, with the time when it is not midnight. */
 export function serialToDate(serial: number, date1904: boolean): string | null {
@@ -171,6 +191,7 @@ const cachedFormats = 256;
 export class NumberDisplay {
   private readonly numbers = new Map<string, Intl.NumberFormat>();
   private readonly dates = new Map<string, Intl.DateTimeFormat>();
+  private dayPeriods: readonly [string, string] | null = null;
   readonly decimal: string;
   readonly group: string;
   readonly minus: string;
@@ -190,6 +211,7 @@ export class NumberDisplay {
   }
   /** What a cell with this format shows for a number. */
   show(value: number, format: NumberFormat): string {
+    if (!Number.isFinite(value)) return String(value);
     if (format.kind === 'short-date') {
       const seconds = serialToSeconds(value, this.date1904);
       return seconds === null ? this.general(value) : this.shortDate(format.time).format(seconds * 1000);
@@ -197,7 +219,7 @@ export class NumberDisplay {
     if (format.kind === 'date') return this.showDate(value, format) ?? this.general(value);
     if (format.kind !== 'number') return this.general(value);
     const { sections } = format, own = value < 0 && sections.length > 1 ? 1 : value === 0 && sections.length > 2 ? 2 : 0, section = sections[own];
-    return section ? this.showNumber(own === 1 ? -value : value, section) : this.general(value);
+    return (section && this.showNumber(own === 1 ? -value : value, section)) ?? this.general(value);
   }
   /** A number without a format: all digits that carry meaning, without grouping. */
   general(value: number): string {
@@ -205,35 +227,53 @@ export class NumberDisplay {
     if (size !== 0 && (size >= 1e15 || size < 1e-9)) return this.number({ notation: 'scientific', maximumFractionDigits: 14 }, String(value));
     return this.number({ useGrouping: false, maximumSignificantDigits: 15 }, String(value));
   }
-  private showNumber(value: number, { prefix, suffix, digits, percent }: NumberSection): string {
+  private showNumber(value: number, { prefix, suffix, digits, percent }: NumberSection): string | null {
     if (!digits) return prefix + suffix;
     const negative = value < 0, size = scaleDecimal(String(Math.abs(value)), percent ? 2 : 0);
     let shown: string;
     if (digits.exponent) {
-      const [mantissa, exponent] = Number(size).toExponential(Math.min(digits.minimum, 20)).split('e') as [string, string];
-      shown = `${this.number({ minimumFractionDigits: digits.minimum, maximumFractionDigits: digits.minimum }, mantissa)}E${exponent[0]}${exponent.slice(1).padStart(digits.exponent, '0')}`;
+      const fraction = Math.min(digits.minimum, 20), expDigits = Math.min(digits.exponent, 10), scaled = Number(size);
+      if (!Number.isFinite(scaled)) return null;
+      const [mantissa, exponent] = scaled.toExponential(fraction).split('e');
+      if (!mantissa || !exponent) return null;
+      shown = `${this.number({ minimumFractionDigits: fraction, maximumFractionDigits: fraction }, mantissa)}E${exponent[0]}${exponent.slice(1).padStart(expDigits, '0')}`;
     } else {
       shown = this.number({ useGrouping: digits.grouped, minimumIntegerDigits: Math.min(Math.max(digits.integer, 1), 21),
         minimumFractionDigits: Math.min(digits.minimum, 20), maximumFractionDigits: Math.min(digits.maximum, 20) }, size);
     }
     return (negative ? this.minus : '') + prefix + shown + suffix;
   }
+  private localDigits(text: string): string {
+    return this.digits[0] === '0' ? text : Array.from(text, character => this.digits[character.charCodeAt(0) - 48] ?? character).join('');
+  }
+  private dayPeriod(pm: boolean, short: boolean): string {
+    if (!this.dayPeriods) {
+      const formatter = this.dateFormat({ hour: 'numeric', hour12: true });
+      const read = (hour: number, fallback: string) =>
+        formatter.formatToParts(Date.UTC(2024, 0, 1, hour)).find(part => part.type === 'dayPeriod')?.value ?? fallback;
+      this.dayPeriods = [read(6, 'AM'), read(18, 'PM')];
+    }
+    const [amText, pmText] = this.dayPeriods, own = pm ? pmText : amText;
+    if (!short) return own;
+    const amFirst = [...amText][0] ?? '', pmFirst = [...pmText][0] ?? '';
+    return amFirst && pmFirst && amFirst !== pmFirst ? (pm ? pmFirst : amFirst) : own;
+  }
   private showDate(value: number, format: Extract<NumberFormat, { kind: 'date' }>): string | null {
     // A format with only a time also shows the days before the first date.
     const seconds = format.hasDate ? serialToSeconds(value, this.date1904) : value >= 0 && value < 2_958_466 ? Math.round(value * day) : null;
     if (seconds === null) return null;
     const date = new Date(seconds * 1000), hour = date.getUTCHours();
-    const pad = (part: number, length: number) => String(part).padStart(Math.min(length, 2), '0');
+    const pad = (part: number, length: number) => this.localDigits(String(part).padStart(Math.min(length, 2), '0'));
     const name = (options: Intl.DateTimeFormatOptions) => this.dateFormat(options).format(date);
     return format.pieces.map(piece => {
       if (typeof piece === 'string') return piece;
       const { field, length } = piece;
-      if (field === 'year') return length > 2 ? String(date.getUTCFullYear()) : pad(date.getUTCFullYear() % 100, 2);
+      if (field === 'year') return length > 2 ? this.localDigits(String(date.getUTCFullYear())) : pad(date.getUTCFullYear() % 100, 2);
       if (field === 'month') return length > 2 ? name({ month: length === 3 ? 'short' : 'long' }) : pad(date.getUTCMonth() + 1, length);
       if (field === 'weekday') return name({ weekday: length === 3 ? 'short' : 'long' });
       if (field === 'day') return pad(date.getUTCDate(), length);
       if (field === 'hour') return pad(format.halfDay ? hour % 12 || 12 : hour, length);
-      if (field === 'half-day') return (hour < 12 ? 'AM' : 'PM').slice(0, length === 5 ? 2 : 1);
+      if (field === 'half-day') return this.dayPeriod(hour >= 12, length !== 5);
       return pad(field === 'minute' ? date.getUTCMinutes() : date.getUTCSeconds(), length);
     }).join('');
   }

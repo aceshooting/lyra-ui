@@ -22,6 +22,9 @@ export function fetchXlsxBytes(url: string, options: XlsxFetchOptions = {}): Pro
   return fetchXlsxBytesIn(url, options, (globalThis as { location?: DocumentLocation }).location);
 }
 /** `fetchXlsxBytes()` for a requesting realm, whose `location` is `place`. Component-internal. */
-export function fetchXlsxBytesIn(url: string, options: XlsxFetchOptions, place: DocumentLocation | null | undefined): Promise<XlsxResult<Uint8Array>> {
-  return fetchDocumentBytes(url, options, place, XLSX_REMOTE_LIMITS);
+export function fetchXlsxBytesIn(
+  url: string, options: XlsxFetchOptions, place: DocumentLocation | null | undefined, maxBytes = XLSX_REMOTE_LIMITS.bytes,
+): Promise<XlsxResult<Uint8Array>> {
+  const limits = maxBytes === XLSX_REMOTE_LIMITS.bytes ? XLSX_REMOTE_LIMITS : { ...XLSX_REMOTE_LIMITS, bytes: maxBytes };
+  return fetchDocumentBytes(url, options, place, limits);
 }

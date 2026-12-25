@@ -3,6 +3,7 @@ import test from 'node:test';
 import { formula, GENERAL, number, row, workbook } from '../../test/xlsx-fixtures.js';
 import { address, cellAt, commit, edit, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
 import { createXlsxSession, fetchXlsxBytes, inspectXlsxPackage, XLSX_LIMITS, XLSX_REMOTE_LIMITS, type XlsxRange, type XlsxSession, type XlsxSessionOptions } from './index.js';
+import { fetchXlsxBytesIn } from './workbook-source.js';
 
 const book = () => workbook({ sheets: [row(1, number('A1', 1) + formula('B1', 'A1*2', 2)) + row(2, '<c r="A2" t="inlineStr"><is><t>x</t></is></c>'), { name: 'Hidden', state: 'hidden', rows: row(1, formula('A1', 'Sheet1!A1')) }, row(1, formula('A1', 'Sheet1!A1', 7))] });
 const fresh = (options?: XlsxSessionOptions): XlsxSession => { const created = createXlsxSession(options); assert(created.ok); return created.value; };
@@ -201,4 +202,63 @@ test('workbook bytes are fetched within bounds', async () => {
   const large = (async () => new Response(null, { headers: { 'content-length': String(XLSX_REMOTE_LIMITS.bytes + 1) } })) as typeof globalThis.fetch;
   const missing = (async () => new Response(null, { status: 404 })) as typeof globalThis.fetch;
   assert.deepEqual([await fetchXlsxBytes('javascript:alert(1)', { fetch }), await fetchXlsxBytes('https://example.com/a', { fetch: missing }), await fetchXlsxBytes('https://example.com/a', { fetch: large })].map(result => result.ok || result.code).slice(0, 2), ['invalid-option', 'fetch-failed']);
+  assert.deepEqual(await fetchXlsxBytesIn('https://example.com/a.xlsx', { fetch }, null, 100), { ok: false, code: 'resource-limit' });
+});
+
+test('hostile inputs never throw and cannot bypass the edit ceiling', async () => {
+  const session = await openSession(book());
+  const { proxy: revoked, revoke } = Proxy.revocable([], {});
+  revoke();
+  assert.deepEqual(session.setCells(revoked as never), { ok: false, code: 'invalid-option', index: null });
+
+  let iterated = false;
+  const hostileIterator = [edit('A1', 2)];
+  Object.defineProperty(hostileIterator, Symbol.iterator, {
+    value: function* () {
+      iterated = true;
+      for (let count = 0; count < XLSX_LIMITS.edits + 5; count++) yield edit('A1', count);
+    },
+  });
+  assert.equal(session.setCells(hostileIterator).ok, true);
+  assert.equal(iterated, false, 'setCells must snapshot indexed own properties, never Symbol.iterator');
+
+  let getterRan = false;
+  const withGetter: unknown[] = [edit('A1', 3)];
+  Object.defineProperty(withGetter, 0, { get() { getterRan = true; throw new Error('boom'); }, enumerable: true, configurable: true });
+  assert.deepEqual(session.setCells(withGetter as never), { ok: false, code: 'invalid-option', index: 0 });
+  assert.equal(getterRan, false);
+
+  const bytes = book();
+  const detachedBuffer = bytes.buffer.slice(0);
+  const detached = new Uint8Array(detachedBuffer);
+  structuredClone(detachedBuffer, { transfer: [detachedBuffer] });
+  assert.deepEqual(await fresh().open(detached), { ok: false, code: 'invalid-option' });
+  assert.deepEqual(await inspectXlsxPackage(detached), { ok: false, code: 'invalid-option' });
+});
+
+test('reentrant subscribers during save cannot pin a stale receipt or outlive destroy', async () => {
+  const session = await openSession(book());
+  commit(session, edit('A1', 5));
+  let mutated = false;
+  const stop = session.subscribe(() => {
+    if (!mutated && session.snapshot().activity === null && session.snapshot().revision?.value === 1) {
+      mutated = true;
+      commit(session, edit('A1', 6));
+    }
+  });
+  const saved = await session.save();
+  stop();
+  assert(saved.ok);
+  assert.equal(mutated, true);
+  assert.deepEqual(session.acknowledgeSaved(saved.value), { ok: false, code: 'stale-save' });
+  // Internal receipt must have been cleared by the reentrant edit, never overwritten afterward.
+  assert.equal((session as unknown as { receipt: unknown }).receipt, null);
+
+  const doomed = await openSession(book());
+  commit(doomed, edit('A1', 5));
+  doomed.subscribe(() => {
+    if (doomed.snapshot().activity === null) doomed.destroy();
+  });
+  assert.deepEqual(await doomed.save(), { ok: false, code: 'destroyed' });
+  assert.equal((doomed as unknown as { receipt: unknown }).receipt, null);
 });

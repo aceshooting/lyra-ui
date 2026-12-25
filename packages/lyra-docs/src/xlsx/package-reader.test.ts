@@ -112,6 +112,31 @@ test('counts of strings and formulas are bounded', async () => {
   assert.equal(await openCode(workbook({ sheets: [lines.join('')] })), 'resource-limit');
 });
 
+test('definedName text and numFmt formatCode lengths are bounded', async () => {
+  const longName = `<definedName name="Big">${'A1+'.repeat(3_000)}1</definedName>`;
+  assert.equal(await openCode(workbook({ sheets: [''], names: longName })), 'resource-limit');
+  const longFormat = `<numFmt numFmtId="164" formatCode="${'0'.repeat(1_025)}"/>`;
+  assert.equal(await openCode(workbook({ sheets: [''], formats: longFormat })), 'resource-limit');
+});
+
+test('saving past the archive expanded-size ceiling returns resource-limit', async () => {
+  // Keep each part under XLSX_LIMITS.partBytes and total expanded size just below XLSX_LIMITS.expandedBytes on open.
+  const filler = new Uint8Array(XLSX_LIMITS.partBytes - 5_000);
+  const parts = workbookParts({
+    sheets: [row(1, number('A1', 1))],
+    parts: {
+      'xl/media/a.bin': filler,
+      'xl/media/b.bin': filler,
+      'xl/media/c.bin': filler,
+      'xl/media/d.bin': filler,
+    },
+  });
+  const session = await openSession(zip(parts));
+  commit(session, edit('A1', 'x'.repeat(25_000)));
+  const saved = await session.save();
+  assert.deepEqual(saved, { ok: false, code: 'resource-limit' });
+});
+
 test('tables, pivot tables, merges, arrays and protection refuse edits with their own reason', async () => {
   const session = await openSession(zip(everything()));
   assert.deepEqual(['A1', 'C1', 'B9', 'A9', 'A10', 'C7', 'D7', 'A2', 'Z99'].map(name => session.can({ sheet: 0, ...{ row: Number(/\d+/.exec(name)![0]) - 1, column: name.charCodeAt(0) - 65 } }).reason ?? null),

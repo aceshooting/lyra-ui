@@ -31,7 +31,7 @@ export async function saveWorkbook(model: WorkbookModel, { writes, stale }: Pend
     await checkpoint(cancellation);
   }
   if (!changed.size) return source.bytes.slice();
-  if (dated.size) await patchPart(source, model.stylesPart ?? refuse('unsupported'), changed, text => addDateStyles(text, [...dated.keys()], model.styles.length), cancellation);
+  if (dated.size) await patchPart(source, model.stylesPart ?? refuse('unsupported'), changed, (text, cancel) => addDateStyles(text, [...dated.keys()], model.styles.length, cancel), cancellation);
   const formulasChanged = model.sheets.some((sheet, index) => writes[index]!.some(write => write.value.kind === 'formula' ||
     findCell(sheet.rowIndex.get(write.row), write.column)?.formula));
   if (formulasChanged) await dropCalculationChain(source, changed, removed, cancellation);
@@ -39,15 +39,16 @@ export async function saveWorkbook(model: WorkbookModel, { writes, stale }: Pend
   return writePackage(source, changed, removed, cancellation);
 }
 
-type Edit = (text: string) => Promise<readonly Splice[]>;
+type Edit = (text: string, cancellation?: Cancellation) => Promise<readonly Splice[]>;
 async function patchPart(source: XlsxPackage, part: string, changed: Map<string, Uint8Array>, edit: Edit, cancellation?: Cancellation): Promise<void> {
-  const { text, mark } = await source.readXml(part, cancellation), splices = await edit(text);
+  const { text, mark } = await source.readXml(part, cancellation), splices = await edit(text, cancellation);
   if (splices.length) changed.set(part, encodeXml(applySplices(text, splices), mark));
 }
-const scan = (text: string, handlers: XmlHandlers): Promise<void> => scanXml(text, { nodes: XLSX_LIMITS.nodes }, handlers);
+const scan = (text: string, handlers: XmlHandlers, cancellation?: Cancellation): Promise<void> =>
+  scanXml(text, { nodes: XLSX_LIMITS.nodes }, handlers, cancellation);
 
 /** Asks the spreadsheet program to calculate every formula when it opens the file. */
-async function calculateOnLoad(text: string): Promise<readonly Splice[]> {
+async function calculateOnLoad(text: string, cancellation?: Cancellation): Promise<readonly Splice[]> {
   const before = new Set(['sheets', 'functionGroups', 'externalReferences', 'definedNames']);
   let existing: Splice | null = null, place = -1, prefix = '';
   await scan(text, {
@@ -57,13 +58,13 @@ async function calculateOnLoad(text: string): Promise<readonly Splice[]> {
     },
     // The format fixes the order of these elements, and calcPr follows all of them.
     close(tag, depth, _, end) { if (depth === 2 && tag.uri === SHEET_NS && before.has(tag.local)) place = end; },
-  });
+  }, cancellation);
   if (existing) return [existing];
   return place < 0 ? refuse('save-failed') : [{ start: place, end: place, text: `<${prefix}calcPr fullCalcOnLoad="1"/>` }];
 }
 
 /** Adds one copy of each given cell format, showing a short date. Existing formats keep their numbers. */
-async function addDateStyles(text: string, bases: readonly number[], known: number): Promise<readonly Splice[]> {
+async function addDateStyles(text: string, bases: readonly number[], known: number, cancellation?: Cancellation): Promise<readonly Splice[]> {
   if (known + bases.length > maxStyles) refuse('resource-limit');
   let section = '', index = -1, start = 0, list: Splice | null = null, place = -1;
   const formats = new Map<number, string>(), wanted = new Set(bases);
@@ -82,7 +83,7 @@ async function addDateStyles(text: string, bases: readonly number[], known: numb
         formats.set(index, rewriteTag(own.slice(0, tagEnd), [], { numFmtId: shortDate, applyNumberFormat: '1' }) + own.slice(tagEnd));
       }
     },
-  });
+  }, cancellation);
   if (!list || index + 1 !== known) return refuse('save-failed');
   return [list, { start: place, end: place, text: bases.map(base => formats.get(base) ?? refuse('save-failed')).join('') }];
 }
@@ -96,13 +97,13 @@ async function dropCalculationChain(source: XlsxPackage, changed: Map<string, Ui
   const ids = new Set(chains.map(chain => chain.id)), parts = new Set(chains.flatMap(chain => chain.target === null ? [] : [chain.target]));
   for (const part of parts) removed.add(part);
   const names = new Set([...parts].map(part => `/${part.toLowerCase()}`));
-  const drop = (matches: (id: string | undefined, part: string | undefined) => boolean): Edit => async text => {
+  const drop = (matches: (id: string | undefined, part: string | undefined) => boolean): Edit => async (text, cancel) => {
     const splices: Splice[] = [];
     let start = -1;
     await scan(text, {
       open(tag, depth, at) { if (depth === 2 && matches(attribute(tag, 'Id'), attribute(tag, 'PartName')?.toLowerCase())) start = at; },
       close(_, depth, __, end) { if (depth === 2 && start >= 0) { splices.push({ start, end, text: '' }); start = -1; } },
-    });
+    }, cancel);
     return splices;
   };
   await patchPart(source, source.find(relationshipsPart(source.workbook)) ?? refuse('save-failed'), changed, drop(id => id !== undefined && ids.has(id)), cancellation);

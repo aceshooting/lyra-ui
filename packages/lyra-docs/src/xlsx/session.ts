@@ -20,6 +20,33 @@ export const codeOf = (error: unknown, fallback: XlsxRefusalCode): XlsxRefusalCo
 // Page-unique and unguessable without `crypto.randomUUID()`, which only secure contexts expose.
 const randomId = () => Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)), part => part.toString(36)).join('-');
 
+/** Copies a brand-checked `Uint8Array`, returning null if its backing buffer was detached. */
+export function copyUint8Array(bytes: Uint8Array): Uint8Array | null {
+  try { return new Uint8Array(bytes); }
+  catch { return null; }
+}
+/** Snapshots indexed own data properties of an edits array without running getters or `Symbol.iterator`. */
+function snapshotEdits(edits: unknown): Readonly<{ ok: true; value: readonly XlsxCellEdit[] }> | Readonly<{ ok: false; code: 'invalid-option' | 'resource-limit'; index: number | null }> {
+  try {
+    if (!Array.isArray(edits)) return { ok: false, code: 'invalid-option', index: null };
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(edits, 'length');
+    if (!lengthDescriptor || !Object.hasOwn(lengthDescriptor, 'value') || typeof lengthDescriptor.value !== 'number') {
+      return { ok: false, code: 'invalid-option', index: null };
+    }
+    const length = lengthDescriptor.value;
+    if (!Number.isSafeInteger(length) || length < 0) return { ok: false, code: 'invalid-option', index: null };
+    if (length > XLSX_LIMITS.edits) return { ok: false, code: 'resource-limit', index: null };
+    const copy: XlsxCellEdit[] = [];
+    for (let index = 0; index < length; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(edits, index);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value')) return { ok: false, code: 'invalid-option', index };
+      copy.push(descriptor.value as XlsxCellEdit);
+    }
+    return { ok: true, value: copy };
+  } catch {
+    return { ok: false, code: 'invalid-option', index: null };
+  }
+}
 /** The canonical form of a locale tag, or null. */
 export function normalizeLocale(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -99,10 +126,12 @@ export class InternalXlsxSession implements XlsxSession {
     if (isSignalAborted(signal)) return refused('aborted');
     // The intrinsic length is what a copy allocates; an own property cannot make it look smaller.
     if (uint8ArrayByteLength(bytes) > this.limits.bytes) return refused('resource-limit');
-    const own = new Uint8Array(bytes), destroyed = () => this.snapshot().status === 'destroyed';
+    const own = copyUint8Array(bytes), destroyed = () => this.snapshot().status === 'destroyed';
+    if (!own) return refused('invalid-option');
     const cancellation: Cancellation = { aborted: () => destroyed() || isSignalAborted(signal) };
     this.status = 'opening';
     this.publish();
+    if (destroyed()) return refused('destroyed');
     let state: WorkbookState;
     try {
       const source = await readXlsxPackage(own, this.limits.bytes, cancellation);
@@ -157,13 +186,16 @@ export class InternalXlsxSession implements XlsxSession {
   }
 
   setCells(edits: readonly XlsxCellEdit[], options: { readonly expectedRevision?: XlsxRevision } = {}): XlsxEditResult {
+    const initialGate = this.editGate();
+    if (initialGate) return refusedEdit(initialGate);
+    const checked = operationOptions(options, ['expectedRevision']);
+    if (!checked) return refusedEdit('invalid-option');
+    const snapshot = snapshotEdits(edits);
+    if (!snapshot.ok) return refusedEdit(snapshot.code, snapshot.index);
     const gate = this.editGate();
     if (gate) return refusedEdit(gate);
-    const checked = operationOptions(options, ['expectedRevision']);
-    if (!checked || !Array.isArray(edits)) return refusedEdit('invalid-option');
     if (checked.expectedRevision && !this.isCurrent(checked.expectedRevision)) return refusedEdit('stale-revision');
-    if (edits.length > XLSX_LIMITS.edits) return refusedEdit('resource-limit');
-    const prepared = this.state!.prepare(Array.from(edits as readonly XlsxCellEdit[]));
+    const prepared = this.state!.prepare(snapshot.value);
     if (!prepared.ok) return refusedEdit(prepared.code, prepared.index);
     if (!prepared.step.length) return Object.freeze({ ok: true, value: Object.freeze({ revision: this.revision!, cells: Object.freeze([]) }) });
     this.redoSteps.length = 0;
@@ -206,15 +238,13 @@ export class InternalXlsxSession implements XlsxSession {
   }
 
   async save(options: XlsxSerializationOptions = {}): Promise<XlsxResult<XlsxSaveReceipt>> {
-    const result = await this.serialize(options);
-    if (result.ok) { this.receipt = result.value; }
-    return result;
+    return this.serialize(options, true);
   }
   async exportBytes(options: XlsxSerializationOptions = {}): Promise<XlsxResult<Uint8Array>> {
-    const result = await this.serialize(options);
+    const result = await this.serialize(options, false);
     return result.ok ? ok(result.value.bytes) : result;
   }
-  private async serialize(options: XlsxSerializationOptions): Promise<XlsxResult<XlsxSaveReceipt>> {
+  private async serialize(options: XlsxSerializationOptions, keepReceipt: boolean): Promise<XlsxResult<XlsxSaveReceipt>> {
     const gate = this.gate();
     if (gate) return refused(gate);
     const checked = operationOptions(options, ['signal', 'expectedRevision']);
@@ -225,6 +255,7 @@ export class InternalXlsxSession implements XlsxSession {
     const destroyed = () => this.snapshot().status === 'destroyed', changes = state.pending();
     this.saving = true;
     this.publish();
+    if (destroyed()) return refused('destroyed');
     let result: XlsxResult<XlsxSaveReceipt>;
     try {
       const bytes = await saveWorkbook(state.model, changes, { aborted: () => destroyed() || isSignalAborted(signal) });
@@ -232,6 +263,7 @@ export class InternalXlsxSession implements XlsxSession {
     } catch (error) { result = refused(codeOf(error, 'save-failed')); }
     if (destroyed()) return refused('destroyed');
     this.saving = false;
+    if (keepReceipt && result.ok) this.receipt = result.value;
     this.publish();
     return destroyed() ? refused('destroyed') : result;
   }

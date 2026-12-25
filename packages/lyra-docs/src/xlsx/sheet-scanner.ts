@@ -208,8 +208,12 @@ export async function scanSheet(text: string, namespace: string, limits: Session
         } else if (section === 'tableParts' && name === 'tablePart') sheet.tables.push(relationshipId(tag) ?? refuse());
         else if (section === 'sheetViews' && name === 'sheetView') views++;
       } else if (depth === 4 && section === 'sheetViews' && name === 'pane' && views === 1 && attribute(tag, 'state')?.startsWith('frozen')) {
-        const split = (value: string | undefined): number => { const lines = Number(value ?? 0); return Number.isSafeInteger(lines) && lines > 0 ? lines : 0; };
-        sheet.frozenRows = split(attribute(tag, 'ySplit')); sheet.frozenColumns = split(attribute(tag, 'xSplit'));
+        const split = (value: string | undefined, max: number): number => {
+          const lines = Number(value ?? 0);
+          return Number.isSafeInteger(lines) && lines > 0 ? Math.min(lines, max) : 0;
+        };
+        sheet.frozenRows = split(attribute(tag, 'ySplit'), limits.rows);
+        sheet.frozenColumns = split(attribute(tag, 'xSplit'), limits.columns);
       }
     },
     text(chunk) {

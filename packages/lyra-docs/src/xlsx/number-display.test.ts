@@ -75,3 +75,27 @@ test('editing text reads back as the same value', () => {
   assert.deepEqual(['abc', '12', '=1', '\'x', '', 'wahr', 'true', '1.1.2020'].map(value => text(value)), ['abc', '\'12', '\'=1', '\'\'x', '\'', 'wahr', '\'true', '\'1.1.2020']);
   assert.deepEqual([text('12', '@'), text('\'x', '@'), text('=1', '@')], ['12', '\'\'x', '=1']);
 });
+
+test('extreme number formats, scientific overflow and year-10000 rounding never throw or corrupt dates', () => {
+  assert.doesNotThrow(() => show(1.23, `0.${'0'.repeat(25)}E+00`));
+  const padded = show(1.23, `0.0E+${'0'.repeat(40)}`);
+  assert.ok(padded.length < 30, `exponent padding must be bounded: ${padded}`);
+  assert.equal(show(1e307, '0.00E+00%'), '1E307');
+  assert.equal(show(-1e307, '0.00E+00%;(0.00E+00%)'), '-1E307');
+  assert.equal(serialToDate(2_958_465.999999, false), null);
+  assert.equal(serialToDate(2_957_003.999999, true), null);
+  assert.equal(show(2_958_465.999999, 'yyyy-mm-dd'), '2958465.999999');
+});
+
+test('date formats localize digits and day periods', () => {
+  const moment = 46381 + (15 * 3600 + 4 * 60 + 5) / 86_400;
+  const morning = 46381 + (3 * 3600 + 4 * 60 + 5) / 86_400;
+  const arabic = new NumberDisplay('ar-EG', false);
+  const shownArabic = arabic.show(moment, classifyFormat('yyyy-mm-dd h:mm AM/PM'));
+  assert.ok(!/[0-9]/.test(shownArabic), `expected localized digits in ${shownArabic}`);
+  assert.ok(!/\b(?:AM|PM)\b/.test(shownArabic), `expected localized day period in ${shownArabic}`);
+  const japanese = new NumberDisplay('ja', false);
+  const jaAm = japanese.show(morning, classifyFormat('h:mm A/P'));
+  const jaPm = japanese.show(moment, classifyFormat('h:mm A/P'));
+  assert.notEqual(jaAm, jaPm, 'short day periods must remain distinct across AM and PM');
+});
