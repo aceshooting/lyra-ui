@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'ထည့်သွင်းမှုကန့်သတ်ချက်သို့ ရောက်ရှိသွားသောကြောင့် စီးဆင်းမှုပုံ၏ နိုဒ်များ၊ အနားများ သို့မဟုတ် နိုဒ်ဒေတာ အချို့ကို ချန်လှပ်ထားသည်။',
   flowCanvasSummary: 'နိုဒ် {nodeCount} ခုနှင့် အနား {edgeCount} ခုပါ လုပ်ငန်းစဉ်',
   flowNode: 'နိုဒ် {label}',
+  flowNodeWithStatus: '{label}၊ {status}',
   flowNodeAfter: '{label}၊ {predecessors} ပြီးနောက်',
   flowPredecessors: '{predecessors} ပြီးနောက်',
   flowPredecessorsMore: 'နောက်ထပ် {count} ခု',

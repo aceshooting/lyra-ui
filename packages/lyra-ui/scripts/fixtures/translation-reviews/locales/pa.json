@@ -139,6 +139,10 @@
       "rationale": "This is a compact value or formatting template whose words are supplied by translated labels or data, with no English prose."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowRunStatusCount",
       "rationale": "This is a compact value or formatting template whose words are supplied by translated labels or data, with no English prose."
     },

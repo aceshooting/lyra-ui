@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'برخی گره‌ها، یال‌ها یا معلومات گره‌های نمودار جریان به‌دلیل رسیدن به حد ورودی حذف شدند.',
   flowCanvasSummary: 'جریان کاری با {nodeCount} گره و {edgeCount} یال',
   flowNode: 'گره {label}',
+  flowNodeWithStatus: '{label}، {status}',
   flowNodeAfter: '{label}، بعد از {predecessors}',
   flowPredecessors: 'بعد از {predecessors}',
   flowPredecessorsMore: '{count} مورد دیگر',

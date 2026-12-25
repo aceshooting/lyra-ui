@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Sebahagian nod, sambungan atau data nod rajah alir telah digugurkan kerana had input dicapai.',
   flowCanvasSummary: 'Aliran kerja dengan {nodeCount} nod dan {edgeCount} sambungan',
   flowNode: 'Nod {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, selepas {predecessors}',
   flowPredecessors: 'Selepas {predecessors}',
   flowPredecessorsMore: '{count} lagi',

@@ -254,6 +254,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'È stato raggiunto un limite di input. Elementi omessi: nodi, collegamenti o dati dei nodi del flusso di lavoro.',
   flowCanvasSummary: 'Flusso di lavoro con {nodeCount} nodi e {edgeCount} collegamenti',
   flowNode: 'Nodo {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, dopo {predecessors}',
   flowPredecessors: 'Dopo {predecessors}',
   flowPredecessorsMore: 'altri {count}',

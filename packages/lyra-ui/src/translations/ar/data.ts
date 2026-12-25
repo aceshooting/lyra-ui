@@ -272,6 +272,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'حُذف بعض العقد أو الحواف أو بيانات العقد في مخطط التدفق لبلوغ حد الإدخال.',
   flowCanvasSummary: 'سير عمل يضم {nodeCount} عقدة و{edgeCount} حافة',
   flowNode: 'العقدة {label}',
+  flowNodeWithStatus: '{label}، {status}',
   flowNodeAfter: '{label}، بعد {predecessors}',
   flowPredecessors: 'بعد {predecessors}',
   flowPredecessorsMore: '{count} أخرى',

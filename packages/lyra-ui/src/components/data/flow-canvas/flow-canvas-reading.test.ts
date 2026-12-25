@@ -145,7 +145,193 @@ describe('flow canvas predecessor names', () => {
   });
 });
 
+describe('flow canvas run states in names', () => {
+  it('adds the shown state to the control on canvas and list, and follows a change', async () => {
+    const el = await canvas();
+    el.describePredecessors = true;
+    el.nodes = nodes.map((node) => (node.id === 'extract' ? { ...node, accessibleLabel: 'Extract the invoice lines' } : node));
+    el.decorations = {
+      merge: { status: 'running', statusVariant: 'uncertain', statusLabel: 'Uncertain' },
+      extract: { status: 'success' },
+    };
+    await el.updateComplete;
+    const name = (id: string): string | null => control(el, id).getAttribute('aria-label');
+    for (const presentation of ['canvas', 'list'] as const) {
+      el.presentation = presentation;
+      await el.updateComplete;
+      expect([name('merge'), name('extract'), name('check')], presentation).to.deep.equal([
+        'Node Merge, Uncertain, after Extract and Check',
+        'Extract the invoice lines, Success',
+        'Node Check',
+      ]);
+    }
+    expect(query(el, '[data-node-id="merge"]').parentElement!.textContent).to.include('After Extract and Check');
+    await expect(el).to.be.accessible();
+    for (const [status, text] of [['pending', 'Pending'], ['running', 'Running'], ['error', 'Error'], ['denied', 'Denied']] as const) {
+      el.decorations = { check: { status } };
+      await el.updateComplete;
+      expect(name('check')).to.equal(`Node Check, ${text}`);
+    }
+    el.strings = { flowNodeWithStatus: '{status}: {label}' };
+    await el.updateComplete;
+    expect(name('check')).to.equal('Denied: Node Check');
+  });
+});
+
+describe('flow canvas tab stops', () => {
+  const press = (target: Element, key: string): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  };
+  const edge = (el: LyraFlowCanvas): SVGElement => query(el, '[data-edge-id="e1"] [part="edge"]');
+
+  it('drops the viewport stop only while read-only nodes can take focus', async () => {
+    const el = await canvas();
+    const stop = (): string | null => query(el, '[part="viewport"]').getAttribute('tabindex');
+    expect(stop()).to.equal('0');
+    el.readonly = true;
+    await el.updateComplete;
+    expect(stop()).to.equal('-1');
+    el.nodes = nodes.map((node) => ({ ...node, disabled: true }));
+    el.edges = [];
+    await el.updateComplete;
+    expect(stop()).to.equal('0');
+  });
+
+  it('keeps edges in the arrow order unless without-edge-selection is set', async () => {
+    const el = await canvas();
+    expect(el.withoutEdgeSelection).to.equal(false);
+    press(control(el, 'extract'), 'End');
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'edge');
+
+    el.setAttribute('without-edge-selection', '');
+    el.selectedEdgeIds = ['e1'];
+    await el.updateComplete;
+    expect([...el.shadowRoot!.querySelectorAll('[tabindex="0"]')].map((item) => item.getAttribute('part')))
+      .to.deep.equal(['viewport', 'node-control']);
+    press(control(el, 'extract'), 'End');
+    await waitUntil(() => focusedNode(el) === 'publish');
+    expect([edge(el).getAttribute('role'), edge(el).getAttribute('aria-label'), edge(el).hasAttribute('tabindex')])
+      .to.deep.equal(['img', 'Edge from Node Extract to Node Merge', false]);
+    expect(el.shadowRoot!.querySelectorAll('[part="edge-hit-area"]').length).to.equal(0);
+    expect([getComputedStyle(edge(el)).pointerEvents, edge(el).hasAttribute('data-selected')]).to.deep.equal(['none', true]);
+    let activated = 0;
+    el.addEventListener('lr-edge-activate', () => { activated += 1; });
+    edge(el).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    edge(el).dispatchEvent(new FocusEvent('focus'));
+    press(edge(el), 'Enter');
+    expect(activated).to.equal(0);
+    await expect(el).to.be.accessible();
+  });
+});
+
+describe('flow canvas with a long graph', () => {
+  const chain = Array.from({ length: 40 }, (_, index) => ({ id: `step_${index}` }));
+  const links = chain.slice(1).map(({ id }, index) => ({ id: `link_${index}`, source: `step_${index}`, target: id }));
+  async function long(init: Partial<LyraFlowCanvas> = {}, dir = 'ltr'): Promise<LyraFlowCanvas> {
+    const box = await fixture<HTMLElement>(html`<div dir=${dir} style="width:700px"></div>`);
+    const el = Object.assign(document.createElement('lr-flow-canvas'), { nodes: chain, edges: links, readonly: true, ...init });
+    box.append(el);
+    await waitUntil(() => el.viewport.x !== 0);
+    await el.updateComplete;
+    return el;
+  }
+  const inView = (el: LyraFlowCanvas, id: string): boolean => {
+    const view = query(el, '[part="viewport"]').getBoundingClientRect();
+    const box = query(el, `[data-node-id="${id}"]`)?.getBoundingClientRect();
+    return !!box && box.left >= view.left - 1 && box.right <= view.right + 1 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+  };
+
+  it('shrinks to min-zoom by default and starts readable at the first layer with initial-min-zoom', async () => {
+    const plain = await long();
+    expect([plain.initialMinZoom, plain.viewport.zoom]).to.deep.equal([undefined, 0.25]);
+    for (const [dir, orientation] of [['ltr', 'horizontal'], ['rtl', 'horizontal'], ['ltr', 'vertical']] as const) {
+      const el = await long({ initialMinZoom: 0.8, orientation }, dir);
+      expect(el.viewport.zoom, orientation).to.equal(0.8);
+      expect([inView(el, 'step_0'), inView(el, 'step_39')], `${dir} ${orientation}`).to.deep.equal([true, false]);
+    }
+    const short = await long({ initialMinZoom: 0.8, nodes: chain.slice(0, 2), edges: links.slice(0, 1) });
+    expect([inView(short, 'step_0'), inView(short, 'step_1')], 'a short graph stays centered').to.deep.equal([true, true]);
+    expect((await long({ initialMinZoom: 9 })).viewport.zoom).to.equal(2);
+    expect((await long({ initialMinZoom: Number.NaN })).viewport.zoom).to.equal(0.25);
+    const free = await long({ initialMinZoom: 0.8, readonly: false });
+    free.fit();
+    expect(free.viewport.zoom).to.equal(0.25);
+  });
+
+  it('stays locked while read-only unless pan-while-readonly is set', async () => {
+    const el = await long({ initialMinZoom: 0.8 });
+    const before = el.viewport;
+    expect(wheel(el, { deltaX: 200, deltaY: 0 })).to.equal(false);
+    expect(el.viewport).to.deep.equal(before);
+  });
+
+  for (const dir of ['ltr', 'rtl']) {
+    it(`scrolls a read-only graph to its ends without zooming (${dir})`, async () => {
+      const el = await long({ initialMinZoom: 0.8, panWhileReadonly: true }, dir);
+      const sign = dir === 'rtl' ? -1 : 1;
+      const start = el.viewport;
+      expect(wheel(el, { deltaX: -200 * sign, deltaY: 0 }), 'at the start the page keeps the wheel').to.equal(false);
+      expect(wheel(el, { deltaY: 200 }), 'nothing below').to.equal(false);
+      expect(wheel(el, { ctrlKey: true }), 'no zoom').to.equal(false);
+      expect(wheel(el, { deltaX: 100 * sign, deltaY: 0 })).to.equal(true);
+      expect(el.viewport).to.deep.equal({ ...start, x: start.x - 100 });
+      expect(wheel(el, { deltaY: 100 * sign, shiftKey: true })).to.equal(true);
+      expect(el.viewport.x).to.equal(start.x - 200);
+      expect(wheel(el, { deltaX: 1e6 * sign, deltaY: 0 })).to.equal(true);
+      await waitUntil(() => inView(el, 'step_39'));
+      expect(wheel(el, { deltaX: 10 * sign, deltaY: 0 }), 'at the end').to.equal(false);
+
+      const surface = query(el, '[part="viewport"]');
+      const end = el.viewport;
+      press(surface, dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
+      expect(el.viewport.x).to.equal(end.x + 32);
+      press(surface, '-');
+      expect(el.viewport.zoom).to.equal(0.8);
+      const background = query(el, '[part="background"]');
+      const pointer = (type: string, clientX: number): void => {
+        (type === 'pointerdown' ? background : window).dispatchEvent(
+          new PointerEvent(type, { pointerId: 9, isPrimary: true, button: 0, clientX, bubbles: true, composed: true }),
+        );
+      };
+      pointer('pointerdown', 100);
+      pointer('pointermove', 100 + 50 * sign);
+      pointer('pointerup', 100 + 50 * sign);
+      expect(el.viewport.x).to.equal(end.x + 82);
+    });
+  }
+
+  it('leaves vertical scrolling to the page with cooperative gestures', async () => {
+    const el = await long({ initialMinZoom: 0.8, panWhileReadonly: true, orientation: 'vertical' });
+    expect(getComputedStyle(query(el, '[part="viewport"]')).touchAction).to.equal('none');
+    expect(wheel(el, { deltaY: 100 })).to.equal(true);
+    expect(wheel(el, { deltaY: 1, deltaMode: 1 })).to.equal(true);
+    expect(wheel(el, { deltaY: 1, deltaMode: 2 })).to.equal(true);
+    el.cooperativeGestures = true;
+    await el.updateComplete;
+    expect(wheel(el, { deltaY: 100 })).to.equal(false);
+    expect(getComputedStyle(query(el, '[part="viewport"]')).touchAction).to.contain('pan-y');
+  });
+  const press = (target: Element, key: string): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  };
+});
+
 describe('flow canvas list presentation', () => {
+  it('places the nodes of one layer side by side where they fit', async () => {
+    const el = await canvas({ presentation: 'list', width: 900 });
+    const top = (id: string): number => Math.round(query(el, `[data-node-id="${id}"]`).getBoundingClientRect().top);
+    expect(el.shadowRoot!.querySelectorAll('[part="list-layer"]').length).to.equal(3);
+    expect(top('extract')).to.equal(top('check'));
+    expect(top('merge')).to.be.greaterThan(top('check'));
+    expect(el.scrollWidth).to.be.at.most(el.clientWidth);
+    await expect(el).to.be.accessible();
+    el.style.setProperty('--lr-flow-canvas-list-item-size', '100%');
+    expect(top('check')).to.be.greaterThan(top('extract'));
+    el.style.removeProperty('--lr-flow-canvas-list-item-size');
+    el.parentElement!.style.width = '320px';
+    expect(top('check')).to.be.greaterThan(top('extract'));
+  });
+
   it('keeps the canvas at any width unless the presentation is changed', async () => {
     const el = await canvas({ width: 300 });
     expect(el.presentation).to.equal('canvas');

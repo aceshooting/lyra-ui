@@ -266,6 +266,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Xi nodi, truf jew data tan-nodi tħallew barra għax intlaħaq limitu tal-input.',
   flowCanvasSummary: 'Fluss tax-xogħol b’{nodeCount} nodi u {edgeCount} truf',
   flowNode: 'Nodu {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, wara {predecessors}',
   flowPredecessors: 'Wara {predecessors}',
   flowPredecessorsMore: '{count} oħra',

@@ -240,6 +240,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'โหนด เส้นเชื่อม หรือข้อมูลโหนดบางส่วนถูกละไว้เนื่องจากถึงขีดจำกัดข้อมูลขาเข้า',
   flowCanvasSummary: 'เวิร์กโฟลว์มี {nodeCount} โหนดและ {edgeCount} เส้นเชื่อม',
   flowNode: 'โหนด {label}',
+  flowNodeWithStatus: '{label} {status}',
   flowNodeAfter: '{label} ต่อจาก {predecessors}',
   flowPredecessors: 'ต่อจาก {predecessors}',
   flowPredecessorsMore: 'อีก {count} รายการ',

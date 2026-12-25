@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Ορισμένοι κόμβοι, ακμές ή δεδομένα κόμβων παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εισόδου.',
   flowCanvasSummary: 'Ροή εργασίας με {nodeCount} κόμβους και {edgeCount} ακμές',
   flowNode: 'Κόμβος {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, μετά από {predecessors}',
   flowPredecessors: 'Μετά από {predecessors}',
   flowPredecessorsMore: '{count} ακόμη',

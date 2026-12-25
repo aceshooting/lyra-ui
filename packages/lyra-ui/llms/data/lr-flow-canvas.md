@@ -208,6 +208,11 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   still applies to a `readonly` canvas, and waits until the canvas has a rendered size (a hidden tab or
   closed dialog is framed when it is first shown). Selection, `lr-node-activate`/`lr-edge-activate`
   and arrow-key navigation keep working, and the wheel and touch swipes scroll the page.
+- `panWhileReadonly: boolean = false` (attribute `pan-while-readonly`, reflected) — keeps panning on a
+  `readonly` canvas: dragging the background, the wheel (with Shift, or sideways on a trackpad) and
+  the arrow keys on the viewport move over the graph and stop at its ends. Zoom and editing stay
+  locked. At an end the wheel scrolls the page; with `cooperativeGestures` a vertical wheel or swipe
+  always does.
 - `cooperativeGestures: boolean = false` (attribute `cooperative-gestures`, reflected) — shares
   scrolling with the page. The wheel zooms only while Ctrl or Meta is held; browsers that report a
   trackpad pinch as Ctrl+wheel keep pinch zoom. A vertical touch swipe scrolls the page, and a
@@ -215,9 +220,14 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   touch drag. Unset, every vertical wheel over an unlocked canvas zooms it.
 - `describePredecessors: boolean = false` (attribute `describe-predecessors`) — adds the nodes that
   lead directly to a node to its accessible name, for example “Node Merge, after Extract and Check”.
-  Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
+  A predecessor is named by its `data.label`, then its `accessibleLabel`, then its `id`, so a long
+  `accessibleLabel` does not repeat in the names of later nodes. Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
   rest counted (“and 2 more”). Repeated edges, loops and missing nodes are ignored. Edge names and
   selection announcements stay short.
+- `withoutEdgeSelection: boolean = false` (attribute `without-edge-selection`) — leaves edges out of
+  the arrow-key order and of pointer selection, so arrow keys, Home and End move between nodes only
+  and `lr-edge-activate` does not fire. Each edge stays a named image, and `selectedEdgeIds` set by
+  the application is still drawn.
 - `presentation: FlowPresentation = 'canvas'` (`'canvas' | 'auto' | 'list'`) — see
   [list presentation](#list-presentation).
 - `selectedNodeIds: readonly string[] = []`, `selectedEdgeIds: readonly string[] = []` (attribute:
@@ -227,12 +237,18 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   arrays before emitting `lr-selection-change`; model shrinkage prunes stale ids without claiming
   a user selection gesture occurred.
 - `minZoom: number = 0.25` (attribute `min-zoom`), `maxZoom: number = 2` (attribute `max-zoom`)
+- `initialMinZoom?: number` (attribute `initial-min-zoom`) — lowest zoom of the first automatic
+  framing, kept within `minZoom` and `maxZoom`. A graph too long for it starts at its first layer
+  instead of being shrunk until its cards are unreadable; combine it with `panWhileReadonly` on a
+  `readonly` canvas. `fit()` still frames every node. Unset, the first framing shows every node.
 - `grid: number = 8` — snap step in content px for drags/nudges/drop positions (`0` disables
   snapping); also the dotted background's base spacing
 - `layerGap: number = 64` (attribute `layer-gap`), `nodeGap: number = 24` (attribute `node-gap`) —
   auto-layout layer/sibling spacing. The canvas measures rendered cards in layout space before its
   first pass; live changes to orientation, gaps, or card size trigger a new pass.
-- `decorations: FlowRunDecorations | null = null` (attribute: false) —
+- `decorations: FlowRunDecorations | null = null` (attribute: false) — the state of a node, its
+  `statusLabel` or the built-in status name, is part of the accessible name of its control (“Node
+  Merge, Running”), so leave it out of `accessibleLabel`. Value:
   `Record<nodeOrEdgeId, FlowRunDecoration>`, where `FlowRunDecoration` has `status` plus optional
   `progress`, `durationMs`, and `detail`; assignment is detached, deeply frozen, bounded to 10,000
   keys plus finite nested depth/entry budgets, and invalid statuses and records with unreadable `status`, `progress`, `durationMs` or `detail` fields are omitted independently, retaining valid neighbors. Reassign the
@@ -248,6 +264,8 @@ does. The width is the canvas's own allocation, not the browser window's. The li
 - Nodes appear in downstream order, layer by layer, in one ordered list. A connector marks each new
   layer, and every node shows what it follows (“After Extract and Check”), also as the description of
   its control.
+- Nodes of one layer (`[part="list-layer"]`) stand side by side where each has at least
+  `--lr-flow-canvas-list-item-size` (default `var(--lr-size-20rem)`); `100%` keeps one per line.
 - The same cards are used, authored or built in, with run decorations but without connection
   handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
   `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
@@ -299,7 +317,7 @@ with a warning. Opposite-side companion slots share wrapping rails in narrow all
 authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
-`arrowhead`, `list`, `list-item` (carries `data-layer-start` when it opens a layer) and
+`arrowhead`, `list`, `list-layer` (the nodes of one layer), `list-item` (carries `data-layer-start` when it opens a layer) and
 `list-relation` (the list presentation), `stub`
 (a dangling-edge stub line), `connection-line` (in-progress connect gesture), `node`, `empty`,
 `node-control` (the native per-node roving/activation control), `live-region`, `edge-list` (a

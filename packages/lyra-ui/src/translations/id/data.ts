@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Sebagian simpul, sisi, atau data simpul diagram alur dihilangkan karena batas masukan tercapai.',
   flowCanvasSummary: 'Alur kerja dengan {nodeCount} simpul dan {edgeCount} sisi',
   flowNode: 'Simpul {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, setelah {predecessors}',
   flowPredecessors: 'Setelah {predecessors}',
   flowPredecessorsMore: '{count} lainnya',

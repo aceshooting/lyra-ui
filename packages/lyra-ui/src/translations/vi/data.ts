@@ -240,6 +240,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Một số nút, cạnh hoặc dữ liệu nút đã bị bỏ qua vì đã đạt giới hạn đầu vào.',
   flowCanvasSummary: 'Quy trình có {nodeCount} nút và {edgeCount} cạnh',
   flowNode: 'Nút {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, sau {predecessors}',
   flowPredecessors: 'Sau {predecessors}',
   flowPredecessorsMore: '{count} mục nữa',

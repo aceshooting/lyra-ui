@@ -46,6 +46,7 @@ interface ModelHost {
   readonly clientHeight: number;
   readonly selectedNodeIds: readonly string[];
   readonly selectedEdgeIds: readonly string[];
+  readonly withoutEdgeSelection: boolean;
 }
 
 interface ModelInputs {
@@ -188,7 +189,7 @@ export class FlowModelIndex {
       nodeIndex.set(node.id, i);
       return { kind: 'node', id: node.id, disabled: node.disabled === true };
     });
-    for (const { id, source, target } of this.inputs.edges()) {
+    for (const { id, source, target } of this.host.withoutEdgeSelection ? [] : this.inputs.edges()) {
       if (!nodeIndex.has(source) || !nodeIndex.has(target)) continue;
       edgeIndex.set(id, items.length);
       items.push({ kind: 'edge', id });

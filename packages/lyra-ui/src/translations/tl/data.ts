@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'May ilang node, edge, o datos ng node na hindi isinama dahil naabot ang limitasyon sa input.',
   flowCanvasSummary: 'Workflow na may {nodeCount} node at {edgeCount} edge',
   flowNode: 'Node {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, pagkatapos ng {predecessors}',
   flowPredecessors: 'Pagkatapos ng {predecessors}',
   flowPredecessorsMore: '{count} pa',

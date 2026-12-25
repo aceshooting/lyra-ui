@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Kiritish chegarasiga yetilgani sababli ayrim tugunlar, qirralar yoki tugun maʼlumotlari tushirib qoldirildi.',
   flowCanvasSummary: '{nodeCount} ta tugun va {edgeCount} ta qirrali ish jarayoni',
   flowNode: '{label} tuguni',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors}dan keyin',
   flowPredecessors: '{predecessors}dan keyin',
   flowPredecessorsMore: 'yana {count} ta',

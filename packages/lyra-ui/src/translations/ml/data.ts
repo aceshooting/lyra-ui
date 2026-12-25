@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'ഇൻപുട്ട് പരിധിയിലെത്തിയതിനാൽ ചില നോഡുകളോ എഡ്ജുകളോ നോഡ് ഡാറ്റയോ ഒഴിവാക്കി.',
   flowCanvasSummary: '{nodeCount} നോഡുകളും {edgeCount} എഡ്ജുകളുമുള്ള വർക്ക്‌ഫ്ലോ',
   flowNode: 'നോഡ് {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors} എന്നതിന് ശേഷം',
   flowPredecessors: '{predecessors} എന്നതിന് ശേഷം',
   flowPredecessorsMore: '{count} എണ്ണം കൂടി',

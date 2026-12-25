@@ -1555,6 +1555,7 @@ export type LyraMessageKey =
   | 'flowCanvasInputLimit'
   | 'flowCanvasSummary'
   | 'flowNode'
+  | 'flowNodeWithStatus'
   | 'flowNodeAfter'
   | 'flowPredecessors'
   | 'flowPredecessorsMore'

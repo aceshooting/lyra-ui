@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Sommige knooppunten, verbindingen of knooppuntgegevens zijn weggelaten omdat de invoerlimiet is bereikt.',
   flowCanvasSummary: 'Werkstroom met {nodeCount} knooppunten en {edgeCount} verbindingen',
   flowNode: 'Knooppunt {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, na {predecessors}',
   flowPredecessors: 'Na {predecessors}',
   flowPredecessorsMore: 'nog {count}',

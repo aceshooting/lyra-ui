@@ -126,6 +126,7 @@ export const LYRA_DEFAULT_flowNodeDeselected: LyraMessage = '{label} deselected'
 export const LYRA_DEFAULT_flowNodeMoved: LyraMessage = 'Moved {label} to {x}, {y}';
 export const LYRA_DEFAULT_flowNodeProgressLabel: LyraMessage = '{label} progress';
 export const LYRA_DEFAULT_flowNodeSelected: LyraMessage = '{label} selected';
+export const LYRA_DEFAULT_flowNodeWithStatus: LyraMessage = '{label}, {status}';
 export const LYRA_DEFAULT_flowOutputHandle: LyraMessage = 'Output {id}';
 export const LYRA_DEFAULT_flowPredecessors: LyraMessage = 'After {predecessors}';
 export const LYRA_DEFAULT_flowPredecessorsMore: LyraMessage = '{count} more';

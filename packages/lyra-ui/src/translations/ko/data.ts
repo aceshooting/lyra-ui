@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: '입력 한도에 도달하여 일부 노드, 연결선 또는 노드 데이터가 생략되었습니다.',
   flowCanvasSummary: '노드 {nodeCount}개와 연결선 {edgeCount}개가 있는 워크플로',
   flowNode: '노드 {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors} 다음',
   flowPredecessors: '{predecessors} 다음',
   flowPredecessorsMore: '{count}개 더',

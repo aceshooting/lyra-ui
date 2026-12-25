@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Sawetara simpul, sambungan, utawa data simpul ora dilebokake amarga wates input wis tekan.',
   flowCanvasSummary: 'Alur kerja kanthi {nodeCount} simpul lan {edgeCount} sambungan',
   flowNode: 'Simpul {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, sawise {predecessors}',
   flowPredecessors: 'Sawise {predecessors}',
   flowPredecessorsMore: '{count} liyane',

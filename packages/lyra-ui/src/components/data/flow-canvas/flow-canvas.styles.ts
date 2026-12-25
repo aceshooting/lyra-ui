@@ -68,7 +68,10 @@ export const styles = css`
   :host([readonly]) [part='viewport'] {
     touch-action: auto;
   }
-  :host([cooperative-gestures]:not([readonly])) [part='viewport'] {
+  :host([readonly][pan-while-readonly]) [part='viewport'] {
+    touch-action: none;
+  }
+  :host([cooperative-gestures]:is(:not([readonly]), [pan-while-readonly])) [part='viewport'] {
     touch-action: pan-y pinch-zoom;
   }
   :host([cooperative-gestures]) [part='viewport'][data-editing] [part='node'] {
@@ -277,7 +280,7 @@ export const styles = css`
   [part='viewport'][data-empty] .world {
     pointer-events: none;
   }
-  :host([readonly]) [part='background'] {
+  :host([readonly]:not([pan-while-readonly])) [part='background'] {
     cursor: default;
   }
   :host([orientation='horizontal']:dir(rtl)) [part='viewport'] {
@@ -316,21 +319,27 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  }
+  [part='list-layer'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lr-space-xs);
+    position: relative;
   }
   [part='list-item'] {
+    flex: 1 1 var(--lr-flow-canvas-list-item-size, var(--lr-size-20rem));
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    align-content: end;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--lr-space-2xs);
-    position: relative;
   }
   /* A short connector separates layers; nodes of one layer stay close together. */
-  [part='list-item'][data-layer-start]:not(:first-child) {
+  [part='list-layer']:not(:first-child) {
     padding-block-start: var(--lr-space-l);
   }
-  [part='list-item'][data-layer-start]:not(:first-child)::before {
+  [part='list-layer']:not(:first-child)::before {
     content: '';
     position: absolute;
     inset-block-start: 0;
@@ -395,13 +404,17 @@ export const styles = css`
      it clamped the press's 3.5 back to 2.5. Only the bare :active arm was affected; the
      [part='edge-hit-area']:active + [part='edge'] arm is (0,3,0), three compound selectors, and
      out-ranked it either way, so the press still worked through the fat hit target. */
-  [part='edge'][aria-pressed='true'] {
+  [part='edge'][data-selected] {
     stroke-width: calc(var(--lr-size-1px) * 2.5 / var(--_lr-flow-zoom, 1));
   }
   /* The hit area is the wide transparent twin painted immediately before its edge, so it wins the
      hit test everywhere outside the drawn 1.5px stroke; without the sibling selector the edge lit
      only on the pixels it did not cover. Matching the selected rule's 2.5 is deliberate: hovering
      an already-selected edge is a no-op because there is nothing further to say, not masking. */
+  /* An edge that cannot be selected takes no pointer. */
+  [part='edge'][role='img'] {
+    pointer-events: none;
+  }
   [part='edge']:hover,
   [part='edge-hit-area']:hover + [part='edge'] {
     stroke-width: calc(var(--lr-size-1px) * 2.5 / var(--_lr-flow-zoom, 1));

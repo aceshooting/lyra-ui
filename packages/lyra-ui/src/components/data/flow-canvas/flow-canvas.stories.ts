@@ -451,3 +451,33 @@ export const ListWhenNarrow: Story = {
     </div>
   `,
 };
+
+const longRun: readonly FlowNode[] = Array.from({ length: 12 }, (_, index) => ({
+  id: `step_${index + 1}`,
+  data: { label: `Step ${index + 1}` },
+}));
+const longRunEdges: readonly FlowEdge[] = longRun.slice(1).map(({ id }, index) => ({
+  id: `next_${index + 1}`,
+  source: `step_${index + 1}`,
+  target: id,
+}));
+
+/** A long read-only run starts at a readable size and scrolls. Only its nodes take focus, and each is
+ *  named with its state. */
+export const LongReadOnlyRun: Story = {
+  render: () => html`
+    <lr-flow-canvas readonly pan-while-readonly without-edge-selection describe-predecessors initial-min-zoom="0.8"
+      style="height:14rem" .nodes=${longRun} .edges=${longRunEdges}
+      .decorations=${{
+        step_1: { status: 'success' },
+        step_2: { status: 'running', statusVariant: 'uncertain', statusLabel: 'Uncertain' },
+      }}></lr-flow-canvas>
+  `,
+};
+
+/** On a wide canvas the nodes of one layer stand side by side. */
+export const WideList: Story = {
+  render: () => html`
+    <lr-flow-canvas readonly presentation="list" .nodes=${pipeline} .edges=${pipelineEdges}></lr-flow-canvas>
+  `,
+};

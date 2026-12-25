@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Amanye amanodi, imiphetho noma idatha yamanodi kushiyiwe ngoba kufinyelelwe emkhawulweni wokufaka.',
   flowCanvasSummary: 'Ukuhamba komsebenzi okunamanodi angu-{nodeCount} nemiphetho engu-{edgeCount}',
   flowNode: 'Inodi {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, ngemva kwe-{predecessors}',
   flowPredecessors: 'Ngemva kwe-{predecessors}',
   flowPredecessorsMore: '{count} ngaphezulu',

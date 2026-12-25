@@ -39,6 +39,7 @@ export const retrieval = {
     'Some nodes, edges, or node data were omitted because an input limit was reached.',
   flowCanvasSummary: 'Workflow with {nodeCount} nodes and {edgeCount} edges',
   flowNode: 'Node {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, after {predecessors}',
   flowPredecessors: 'After {predecessors}',
   flowPredecessorsMore: '{count} more',

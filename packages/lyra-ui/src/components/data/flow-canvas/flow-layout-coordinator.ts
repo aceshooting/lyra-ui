@@ -1,5 +1,5 @@
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { fitTransform } from '../../../internal/fit-transform.js';
+import { fitTransform, type FitBounds } from '../../../internal/fit-transform.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -42,6 +42,8 @@ export interface FlowLayoutCoordinatorHooks {
   readonly modelNodes: () => readonly FlowNode[];
   readonly modelEdges: () => readonly FlowEdge[];
   readonly zoomBounds: () => { min: number; max: number };
+  /** The lowest zoom of the first framing, within the zoom bounds. */
+  readonly initialMinZoom: () => number;
   readonly safeLayerGap: () => number;
   readonly safeNodeGap: () => number;
   readonly decorationOf: (id: string) => Readonly<FlowRunDecoration> | undefined;
@@ -352,7 +354,7 @@ export class FlowLayoutCoordinator {
       this.#runAutoLayoutIfNeeded();
       this.host.requestUpdate();
       this.flushFraming();
-      if (!this.#hasFitOnce) this.#hasFitOnce = this.applyFit();
+      if (!this.#hasFitOnce) this.#hasFitOnce = this.applyFit(DEFAULT_FIT_PADDING, true);
     });
   }
 
@@ -407,14 +409,12 @@ export class FlowLayoutCoordinator {
     if (this.applyFit(options?.padding)) this.#hasFitOnce = true;
   }
 
-  applyFit(requestedPadding = DEFAULT_FIT_PADDING): boolean {
+  /** The world extent of every node, or the source's own; `undefined` while there is none. */
+  contentBounds(): FitBounds | undefined {
     return this.withFallbackSizes(() => {
-      this.#fallbackSizes.clear();
-      const rect = this.camera.measure();
-      if (!rect?.width || !rect.height) return false;
       const world = this.hooks.hasSource() ? this.source.world : undefined;
       const nodes = this.hooks.modelNodes();
-      if (this.hooks.hasSource() ? !world : !nodes.length) return false;
+      if (this.hooks.hasSource() ? !world : !nodes.length) return undefined;
       let minX = world?.x ?? Infinity;
       let minY = world?.y ?? Infinity;
       let maxX = world ? minX + world.width : -Infinity;
@@ -428,14 +428,36 @@ export class FlowLayoutCoordinator {
           maxY = Math.max(maxY, resolved.y + resolved.height);
         }
       }
-      const transform = fitTransform(
-        { minX, minY, maxX, maxY },
+      return { minX, minY, maxX, maxY };
+    });
+  }
+
+  /** `initial` applies `initialMinZoom`; a graph too long for it then starts at its first layer. */
+  applyFit(requestedPadding = DEFAULT_FIT_PADDING, initial = false): boolean {
+    return this.withFallbackSizes(() => {
+      this.#fallbackSizes.clear();
+      const rect = this.camera.measure();
+      if (!rect?.width || !rect.height) return false;
+      const content = this.contentBounds();
+      if (!content) return false;
+      const bounds = this.hooks.zoomBounds();
+      const least = initial ? this.hooks.initialMinZoom() : bounds.min;
+      const padding = finiteRange(requestedPadding, DEFAULT_FIT_PADDING, 0);
+      const { x, y, zoom } = fitTransform(
+        content,
         rect,
-        finiteRange(requestedPadding, DEFAULT_FIT_PADDING, 0),
-        this.hooks.zoomBounds(),
+        padding,
+        { min: least, max: bounds.max },
         { minimumAvailableSize: 0, invalidZoomFallback: 1, centerWithMinimumExtent: true },
       );
-      this.camera.frame(transform.x, transform.y, transform.zoom);
+      const horizontal = this.host.orientation === 'horizontal';
+      const extent = horizontal ? content.maxX - content.minX : content.maxY - content.minY;
+      const overflows = least > bounds.min && extent * zoom > (horizontal ? rect.width : rect.height) - padding * 2;
+      this.camera.frame(
+        overflows && horizontal ? padding - content.minX * zoom : x,
+        overflows && !horizontal ? padding - content.minY * zoom : y,
+        zoom,
+      );
       return true;
     });
   }

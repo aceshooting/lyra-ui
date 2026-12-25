@@ -579,6 +579,10 @@
       "rationale": "This is a compact data/status template built from symbols, values, or conventional technical labels; its unchanged text is not an untranslated explanatory sentence. The retained value for flowNode is \"Node {label}\"."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowRunStatusCount",
       "rationale": "This is a compact data/status template built from symbols, values, or conventional technical labels; its unchanged text is not an untranslated explanatory sentence. The retained value for flowRunStatusCount is \"{status}: {count}\"."
     },

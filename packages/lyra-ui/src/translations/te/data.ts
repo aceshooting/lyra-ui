@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'ఇన్‌పుట్ పరిమితి చేరుకోవడంతో కొన్ని నోడ్‌లు, ఎడ్జ్‌లు లేదా నోడ్ డేటా వదిలివేయబడ్డాయి.',
   flowCanvasSummary: '{nodeCount} నోడ్‌లు, {edgeCount} ఎడ్జ్‌లతో వర్క్‌ఫ్లో',
   flowNode: 'నోడ్ {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors} తర్వాత',
   flowPredecessors: '{predecessors} తర్వాత',
   flowPredecessorsMore: 'మరో {count}',

@@ -240,6 +240,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'A yọ àwọn nóòdù, àwọn ìsopọ̀ tàbí dátà nóòdù kan kúrò nítorí a ti dé ààlà ìwọlé.',
   flowCanvasSummary: 'Ìṣàn iṣẹ́ pẹ̀lú nóòdù {nodeCount} àti ìsopọ̀ {edgeCount}',
   flowNode: 'Nóòdù {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, lẹ́yìn {predecessors}',
   flowPredecessors: 'Lẹ́yìn {predecessors}',
   flowPredecessorsMore: '{count} sí i',

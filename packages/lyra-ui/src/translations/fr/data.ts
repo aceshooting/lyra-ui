@@ -254,6 +254,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Certains nœuds, arêtes ou données de nœuds ont été omis car une limite d’entrée a été atteinte.',
   flowCanvasSummary: 'Workflow comportant {nodeCount} nœuds et {edgeCount} arêtes',
   flowNode: 'Nœud {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, après {predecessors}',
   flowPredecessors: 'Après {predecessors}',
   flowPredecessorsMore: '{count} de plus',

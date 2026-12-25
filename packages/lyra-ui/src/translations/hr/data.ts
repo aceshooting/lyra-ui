@@ -254,6 +254,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Neki čvorovi, veze ili podaci čvorova izostavljeni su jer je dosegnuto ograničenje ulaza.',
   flowCanvasSummary: 'Tijek rada s čvorovima ({nodeCount}) i vezama ({edgeCount})',
   flowNode: 'Čvor {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, nakon {predecessors}',
   flowPredecessors: 'Nakon {predecessors}',
   flowPredecessorsMore: 'još {count}',

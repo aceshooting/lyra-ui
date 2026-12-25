@@ -240,6 +240,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: '由於達到輸入限制，部分節點、邊或節點資料已被省略。',
   flowCanvasSummary: '包含{nodeCount}個節點和{edgeCount}條邊的工作流程',
   flowNode: '節點{label}',
+  flowNodeWithStatus: '{label}，{status}',
   flowNodeAfter: '{label}，位於{predecessors}之後',
   flowPredecessors: '位於{predecessors}之後',
   flowPredecessorsMore: '另外{count}個',

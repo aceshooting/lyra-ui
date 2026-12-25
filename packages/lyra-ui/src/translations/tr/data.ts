@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Girdi sınırına ulaşıldığı için bazı düğümler, kenarlar veya düğüm verileri atlandı.',
   flowCanvasSummary: '{nodeCount} düğüm ve {edgeCount} kenar içeren iş akışı',
   flowNode: '{label} düğümü',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, öncesinde: {predecessors}',
   flowPredecessors: 'Öncesinde: {predecessors}',
   flowPredecessorsMore: '{count} tane daha',

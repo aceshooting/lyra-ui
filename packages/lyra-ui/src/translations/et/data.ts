@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Osa sõlmi, servi või sõlmede andmeid jäeti välja, kuna sisendi piirang sai täis.',
   flowCanvasSummary: 'Töövoog: {nodeCount} sõlme ja {edgeCount} serva',
   flowNode: 'Sõlm {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, eelneb: {predecessors}',
   flowPredecessors: 'Eelneb: {predecessors}',
   flowPredecessorsMore: 'veel {count}',

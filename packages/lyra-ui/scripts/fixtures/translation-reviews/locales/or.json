@@ -139,6 +139,10 @@
       "rationale": "This template uses supplied data, labels, symbols, or established technical notation; it contains no English sentence prose."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowRunStatusCount",
       "rationale": "This template uses supplied data, labels, symbols, or established technical notation; it contains no English sentence prose."
     },

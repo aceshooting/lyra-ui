@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'E puer Kniet, Kanten oder Knuetdonnéeë goufen ewechgelooss, well eng Agabelimitt erreecht gouf.',
   flowCanvasSummary: 'Workflow mat {nodeCount} Kniet an {edgeCount} Kanten',
   flowNode: 'Knuet {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, no {predecessors}',
   flowPredecessors: 'No {predecessors}',
   flowPredecessorsMore: '{count} weider',

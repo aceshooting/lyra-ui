@@ -147,6 +147,10 @@
       "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowRunStatusCount",
       "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
     },

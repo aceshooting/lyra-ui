@@ -3,6 +3,8 @@ import { guard } from 'lit/directives/guard.js';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { normalizeFlowStatusLabel } from '../../../internal/flow-model.js';
+import type { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { tag } from '../../../internal/prefix.js';
@@ -33,6 +35,19 @@ function flowStatusTone(status: LyraToolStatus): LyraVariant {
   return 'neutral';
 }
 
+/** The state name a card shows for a decoration: the caller's own label or the built-in name. */
+export function flowStatusName(decoration: Readonly<FlowRunDecoration>, localize: LyraElement['localize']): string {
+  const own = normalizeFlowStatusLabel(decoration.statusLabel);
+  if (own) return own;
+  switch (decoration.status) {
+    case 'pending': return localize('statusPending');
+    case 'running': return localize('statusRunning');
+    case 'success': return localize('statusSuccess');
+    case 'error': return localize('statusError');
+    case 'denied': return localize('statusDenied');
+  }
+}
+
 export function flowNodeHeading(node: FlowNode): string {
   return normalizeLabel(node.data?.['label']) ?? node.id;
 }
@@ -42,6 +57,8 @@ export interface FlowEdgesRenderOptions {
   readonly renderedEdges: readonly FlowEdge[];
   readonly resolvedById: ReadonlyMap<string, ResolvedFlowNode>;
   readonly edgeIndex: Map<string, number>;
+  /** Whether edges are controls; otherwise each is a named image. */
+  readonly selectable: boolean;
   readonly activeIndex: number;
   readonly selectedEdgeIds: readonly string[];
   readonly decorations: FlowRunDecorations | null;
@@ -64,6 +81,7 @@ export function renderFlowEdges(options: FlowEdgesRenderOptions): SVGTemplateRes
     renderedEdges,
     resolvedById,
     edgeIndex,
+    selectable,
     activeIndex,
     selectedEdgeIds,
     decorations,
@@ -135,30 +153,33 @@ export function renderFlowEdges(options: FlowEdgesRenderOptions): SVGTemplateRes
             if (element) edgeWrappers.set(edge.id, element as SVGElement);
             else edgeWrappers.delete(edge.id);
           })}>
-            <path
-              part="edge-hit-area"
-              aria-hidden="true"
-              tabindex="-1"
-              d=${path}
-              @click=${activate}
-            ></path>
+            ${selectable
+              ? svg`<path
+                  part="edge-hit-area"
+                  aria-hidden="true"
+                  tabindex="-1"
+                  d=${path}
+                  @click=${activate}
+                ></path>`
+              : nothing}
             <path
               part="edge"
-              role="button"
-              tabindex=${active ? '0' : '-1'}
+              role=${selectable ? 'button' : 'img'}
+              tabindex=${selectable ? (active ? '0' : '-1') : nothing}
               aria-label=${edgeAccessibleText(edge)}
-              aria-pressed=${selected ? 'true' : 'false'}
+              aria-pressed=${selectable ? (selected ? 'true' : 'false') : nothing}
+              data-selected=${selected ? '' : nothing}
               d=${path}
               marker-end="url(#${arrowMarkerIds[tone]})"
               data-tone=${tone}
               data-running=${status === 'running' && !reducedMotion ? '' : nothing}
               data-running-static=${status === 'running' && reducedMotion ? '' : nothing}
-              @click=${activate}
+              @click=${selectable ? activate : nothing}
               @focus=${() => {
-                if (isCurrent()) onItemFocus(index);
+                if (selectable && isCurrent()) onItemFocus(index);
               }}
               @keydown=${(e: KeyboardEvent) =>
-                isCurrent() &&
+                selectable && isCurrent() &&
                 onItemKeyDown(e, index, (additive) => {
                   if (isCurrent()) onEdgeActivate(edge, additive);
                 })}

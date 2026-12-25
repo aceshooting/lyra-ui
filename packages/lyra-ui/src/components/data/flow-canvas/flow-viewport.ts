@@ -1,8 +1,9 @@
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
+import type { FitBounds } from '../../../internal/fit-transform.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { isNativeTopLayerElement } from '../../../internal/fixed-containing-block.js';
-import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
+import { wheelPanDelta, wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -11,6 +12,8 @@ import type { LyraSourceBounds } from '../../../data-sources.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 
 const KEYBOARD_PAN_STEP = 32;
+/** Room left around the graph where a locked canvas stops panning, as in its framing. */
+const LOCKED_PAN_MARGIN = 24;
 
 export interface OwnedAnimationFrame {
   handle: number;
@@ -44,6 +47,7 @@ interface ViewportHost extends HTMLElement {
   readonly orientation: LyraOrientation;
   readonly readonly: boolean;
   readonly cooperativeGestures: boolean;
+  readonly panWhileReadonly: boolean;
   zoomIn(): void;
   zoomOut(): void;
   resetZoom(): void;
@@ -51,6 +55,8 @@ interface ViewportHost extends HTMLElement {
 
 interface ViewportOptions {
   bounds(): { min: number; max: number };
+  /** The extent a locked canvas may pan over. */
+  content(): FitBounds | undefined;
   transformed(invalidate: boolean): void;
   scheduleChange(): void;
   requestFrame(callback: FrameRequestCallback): OwnedAnimationFrame | null;
@@ -213,9 +219,45 @@ export class FlowViewport {
     return { left: box.left, top: box.top, width: box.width / x, height: box.height / y, scaleX: x, scaleY: y };
   }
 
+  get #panLocked(): boolean {
+    return this.host.readonly && !this.host.panWhileReadonly;
+  }
+
+  /** Pans to a position; a locked canvas stops at the ends of the graph. Returns whether it moved. */
+  #panTo(x: number, y: number): boolean {
+    let [nextX, nextY] = [x, y];
+    if (this.host.readonly) {
+      const content = this.options.content();
+      const surface = this.surface;
+      if (!content || !surface) return false;
+      const stop = (next: number, current: number, min: number, max: number, size: number): number => {
+        const start = LOCKED_PAN_MARGIN - min * this.zoom;
+        const end = size - LOCKED_PAN_MARGIN - max * this.zoom;
+        return end >= start ? current : clamp(next, Math.min(end, current), Math.max(start, current));
+      };
+      nextX = stop(x, this.panX, content.minX, content.maxX, surface.clientWidth);
+      nextY = stop(y, this.panY, content.minY, content.maxY, surface.clientHeight);
+    }
+    if (nextX === this.panX && nextY === this.panY) return false;
+    this.frame(nextX, nextY, this.zoom);
+    return true;
+  }
+
+  /** The wheel scrolls a locked canvas; at an end, and vertically with cooperative gestures, the page. */
+  #wheelPan(e: WheelEvent): void {
+    if (e.ctrlKey || e.metaKey) return;
+    const { x, y } = wheelPanDelta(e, this.surface!.clientWidth, this.surface!.clientHeight);
+    const down = this.host.cooperativeGestures ? 0 : y;
+    if (this.#panTo(this.panX - x * this.rtlFlip(), this.panY - down)) e.preventDefault();
+  }
+
   #onWheel = (e: WheelEvent): void => {
-    if (this.host.readonly || !this.surface) return;
+    if (this.#panLocked || !this.surface) return;
     if (isFromTopLayerSurface(e, this.surface)) return;
+    if (this.host.readonly) {
+      this.#wheelPan(e);
+      return;
+    }
     // A trackpad pinch arrives as Ctrl+wheel, so it keeps zooming.
     if (this.host.cooperativeGestures && !e.ctrlKey && !e.metaKey) return;
     // A horizontal swipe carries no zoom and stays with the page.
@@ -250,7 +292,7 @@ export class FlowViewport {
   }
 
   startPan = (e: PointerEvent): void => {
-    if (this.host.readonly || !isPrimaryPress(e)) return;
+    if (this.#panLocked || !isPrimaryPress(e)) return;
     if (isFromTopLayerSurface(e, this.surface)) return;
     this.endPan(false);
     const target = e.target as HTMLElement;
@@ -281,21 +323,21 @@ export class FlowViewport {
     const e = event as PointerEvent;
     const drag = this.#pan;
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (this.host.readonly) {
+    if (this.#panLocked) {
       this.endPan(true);
       return;
     }
     // Panning tracks the pointer's *physical* direction, so under the RTL ancestor mirror the
     // stored panX delta must be negated to still visually follow the cursor.
-    this.panX = drag.startPanX + ((e.clientX - drag.startClientX) * drag.rtlFlip) / drag.scaleX;
-    this.panY = drag.startPanY + (e.clientY - drag.startClientY) / drag.scaleY;
-    this.applyWorldTransform();
-    this.options.scheduleChange();
+    this.#panTo(
+      drag.startPanX + ((e.clientX - drag.startClientX) * drag.rtlFlip) / drag.scaleX,
+      drag.startPanY + (e.clientY - drag.startClientY) / drag.scaleY,
+    );
   };
 
   #finishPan = (e: PointerEvent): void => {
     if (!this.#pan || e.pointerId !== this.#pan.pointerId) return;
-    this.endPan(this.host.readonly || e.type !== 'pointerup');
+    this.endPan(this.#panLocked || e.type !== 'pointerup');
   };
 
   endPan(rollback: boolean): void {
@@ -313,7 +355,8 @@ export class FlowViewport {
   #onKeyDown = (e: KeyboardEvent): void => {
     // Roving node/edge navigation is bound on each item individually and stops propagation, so
     // this only ever fires when the viewport region itself has focus.
-    if (e.target !== this.surface || this.host.readonly || shouldIgnoreNavigationKey(e)) return;
+    if (e.target !== this.surface || this.#panLocked || shouldIgnoreNavigationKey(e)) return;
+    if (this.host.readonly && !e.key.startsWith('Arrow')) return;
     if (e.key === '+' || e.key === '=') {
       e.preventDefault();
       this.host.zoomIn();
@@ -335,6 +378,6 @@ export class FlowViewport {
   };
 
   #panBy(dx: number, dy: number): void {
-    this.frame(this.panX + dx, this.panY + dy, this.zoom);
+    this.#panTo(this.panX + dx, this.panY + dy);
   }
 }

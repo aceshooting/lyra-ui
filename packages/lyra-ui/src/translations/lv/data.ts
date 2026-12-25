@@ -254,6 +254,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Daži mezgli, šķautnes vai mezglu dati tika izlaisti, jo tika sasniegts ievades ierobežojums.',
   flowCanvasSummary: 'Darbplūsma: mezgli: {nodeCount}, šķautnes: {edgeCount}',
   flowNode: 'Mezgls {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, pēc: {predecessors}',
   flowPredecessors: 'Pēc: {predecessors}',
   flowPredecessorsMore: 'vēl {count}',

@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'An tsallake wasu mahaɗai, layukan haɗi ko bayanan mahaɗai na zanen gudana saboda an kai iyakar shigarwa.',
   flowCanvasSummary: 'Tsarin aiki mai mahaɗai {nodeCount} da layukan haɗi {edgeCount}',
   flowNode: 'Mahaɗi {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, bayan {predecessors}',
   flowPredecessors: 'Bayan {predecessors}',
   flowPredecessorsMore: 'ƙarin {count}',

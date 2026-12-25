@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Einige Knoten, Kanten oder Knotendaten wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
   flowCanvasSummary: 'Workflow mit {nodeCount} Knoten und {edgeCount} Kanten',
   flowNode: 'Knoten {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, nach {predecessors}',
   flowPredecessors: 'Nach {predecessors}',
   flowPredecessorsMore: '{count} weitere',

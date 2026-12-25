@@ -183,6 +183,10 @@
       "rationale": "Formatting template only: this exact value contains placeholders, numbers and/or punctuation but no natural-language prose; changing it would alter the established interpolation or visual format."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowRunStatusCount",
       "rationale": "Formatting template only: this exact value contains placeholders, numbers and/or punctuation but no natural-language prose; changing it would alter the established interpolation or visual format."
     },

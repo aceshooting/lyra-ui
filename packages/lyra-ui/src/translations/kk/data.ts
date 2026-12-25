@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Енгізу шегіне жеткендіктен, кейбір ағын диаграммасының түйіндері, байланыстары немесе түйін деректері алынып тасталды.',
   flowCanvasSummary: 'Жұмыс процесі, түйіндер: {nodeCount}, байланыстар: {edgeCount}',
   flowNode: 'Түйін: {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, алдыңғылары: {predecessors}',
   flowPredecessors: 'Алдыңғылары: {predecessors}',
   flowPredecessorsMore: 'тағы {count}',

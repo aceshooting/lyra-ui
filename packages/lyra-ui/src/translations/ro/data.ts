@@ -250,6 +250,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Unele noduri, muchii sau date ale nodurilor au fost omise deoarece a fost atinsă limita de intrare.',
   flowCanvasSummary: 'Flux de lucru cu {nodeCount} noduri și {edgeCount} muchii',
   flowNode: 'Nodul {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, după {predecessors}',
   flowPredecessors: 'După {predecessors}',
   flowPredecessorsMore: 'încă {count}',

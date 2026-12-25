@@ -223,6 +223,10 @@
       "rationale": "Established loanword or technical term in this language, spelled the same as in English (\"Input {id}\")."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowOutputHandle",
       "rationale": "Established loanword or technical term in this language, spelled the same as in English (\"Output {id}\")."
     },

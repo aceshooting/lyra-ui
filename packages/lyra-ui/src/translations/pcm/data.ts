@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Dem leave some node, edge or node data because input don reach im limit.',
   flowCanvasSummary: 'Workflow wey get {nodeCount} nodes and {edgeCount} edges',
   flowNode: 'Node {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, e dey come after {predecessors}',
   flowPredecessors: 'E dey come after {predecessors}',
   flowPredecessorsMore: '{count} more dey',

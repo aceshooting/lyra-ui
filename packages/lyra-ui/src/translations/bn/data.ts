@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'ইনপুটের সীমা পূর্ণ হওয়ায় কিছু নোড, এজ বা নোডের তথ্য বাদ দেওয়া হয়েছে।',
   flowCanvasSummary: '{nodeCount}টি নোড ও {edgeCount}টি এজসহ ওয়ার্কফ্লো',
   flowNode: 'নোড {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors}-এর পরে',
   flowPredecessors: '{predecessors}-এর পরে',
   flowPredecessorsMore: 'আরও {count}টি',

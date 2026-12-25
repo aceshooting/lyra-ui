@@ -254,6 +254,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'חלק מהצמתים, הקשתות או נתוני הצמתים בתרשים הזרימה הושמטו משום שהקלט הגיע למגבלה.',
   flowCanvasSummary: 'זרימת עבודה עם {nodeCount} צמתים ו-{edgeCount} קשתות',
   flowNode: 'צומת {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, אחרי {predecessors}',
   flowPredecessors: 'אחרי {predecessors}',
   flowPredecessorsMore: 'עוד {count}',

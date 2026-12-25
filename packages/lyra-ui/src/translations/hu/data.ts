@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'A bemeneti korlát elérése miatt egyes folyamatábra-csomópontok, -élek vagy csomópontadatok kimaradtak.',
   flowCanvasSummary: 'Munkafolyamat, csomópontok: {nodeCount}, élek: {edgeCount}',
   flowNode: 'Csomópont: {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, megelőzi: {predecessors}',
   flowPredecessors: 'Megelőzi: {predecessors}',
   flowPredecessorsMore: 'további {count}',

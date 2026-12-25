@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'உள்ளீட்டு வரம்பை அடைந்ததால் சில முனைகள், விளிம்புகள் அல்லது முனைத் தரவு விடப்பட்டன.',
   flowCanvasSummary: '{nodeCount} முனைகளும் {edgeCount} விளிம்புகளும் கொண்ட பணிப்பாய்வு',
   flowNode: 'முனை {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors}-க்குப் பிறகு',
   flowPredecessors: '{predecessors}-க்குப் பிறகு',
   flowPredecessorsMore: 'மேலும் {count}',

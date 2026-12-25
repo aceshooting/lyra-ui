@@ -260,6 +260,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Kai kurie mazgai, briaunos arba mazgų duomenys praleisti, nes pasiekta įvesties riba.',
   flowCanvasSummary: 'Darbo eiga: mazgų {nodeCount}, briaunų {edgeCount}',
   flowNode: 'Mazgas {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, po: {predecessors}',
   flowPredecessors: 'Po: {predecessors}',
   flowPredecessorsMore: 'dar {count}',

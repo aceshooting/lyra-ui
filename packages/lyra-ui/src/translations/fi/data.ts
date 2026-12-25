@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Osa työnkulun solmuista, kaarista tai solmutiedoista jätettiin pois syöterajan täyttymisen vuoksi.',
   flowCanvasSummary: 'Työnkulku: {nodeCount} solmua ja {edgeCount} kaarta',
   flowNode: 'Solmu {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, edeltäjät: {predecessors}',
   flowPredecessors: 'Edeltäjät: {predecessors}',
   flowPredecessorsMore: '{count} muuta',

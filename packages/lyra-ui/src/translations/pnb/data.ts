@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'اِن پُٹ دی حد پوری ہون کارن کجھ نوڈ، کنارے یا نوڈ ڈیٹا چھڈ دتا گیا اے۔',
   flowCanvasSummary: '{nodeCount} نوڈ تے {edgeCount} کناریاں والا ورک فلو',
   flowNode: 'نوڈ {label}',
+  flowNodeWithStatus: '{label}، {status}',
   flowNodeAfter: '{label}، {predecessors} توں بعد',
   flowPredecessors: '{predecessors} توں بعد',
   flowPredecessorsMore: '{count} ہور',

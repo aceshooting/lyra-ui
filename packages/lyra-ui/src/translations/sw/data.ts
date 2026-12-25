@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Baadhi ya nodi, viungo au data ya nodi zimeachwa kwa sababu kikomo cha ingizo kimefikiwa.',
   flowCanvasSummary: 'Mtiririko wa kazi wenye nodi {nodeCount} na viungo {edgeCount}',
   flowNode: 'Nodi {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, baada ya {predecessors}',
   flowPredecessors: 'Baada ya {predecessors}',
   flowPredecessorsMore: '{count} zaidi',

@@ -45,16 +45,24 @@ export interface FlowListRenderOptions {
 }
 
 export function renderFlowList({ entries, label, idPrefix, relationText, renderNode }: FlowListRenderOptions): TemplateResult {
-  return html`<ol part="list" role="list" aria-label=${label}>
-    ${repeat(entries, ({ node }) => node.id, ({ node, startsLayer }, index) => {
-      const relation = relationText(node);
-      const relationId = relation === undefined ? undefined : `${idPrefix}-${index}`;
-      return html`<li part="list-item" ?data-layer-start=${startsLayer}>
-        ${relationId ? html`<span part="list-relation" id=${relationId}>${relation}</span>` : nothing}
-        ${renderNode(node, relationId)}
-      </li>`;
-    })}
-  </ol>`;
+  const layers: { readonly entry: FlowListEntry; readonly index: number }[][] = [];
+  entries.forEach((entry, index) => {
+    if (entry.startsLayer) layers.push([]);
+    layers.at(-1)!.push({ entry, index });
+  });
+  // Divisions with list roles: a layer wrapper inside an `ol` would be invalid content.
+  return html`<div part="list" role="list" aria-label=${label}>
+    ${layers.map((layer) => html`<div part="list-layer" role="none">
+      ${repeat(layer, ({ entry }) => entry.node.id, ({ entry: { node, startsLayer }, index }) => {
+        const relation = relationText(node);
+        const relationId = relation === undefined ? undefined : `${idPrefix}-${index}`;
+        return html`<div part="list-item" role="listitem" ?data-layer-start=${startsLayer}>
+          ${relationId ? html`<span part="list-relation" id=${relationId}>${relation}</span>` : nothing}
+          ${renderNode(node, relationId)}
+        </div>`;
+      })}
+    </div>`)}
+  </div>`;
 }
 
 /** Follows whether the canvas's own allocation is below its list breakpoint. */

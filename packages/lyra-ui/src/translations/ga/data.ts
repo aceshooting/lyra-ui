@@ -266,6 +266,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Fágadh roinnt nód, imeall nó sonraí nód ar lár mar gur sroicheadh teorainn ionchuir.',
   flowCanvasSummary: 'Sreabhadh oibre le {nodeCount} nód agus {edgeCount} imeall',
   flowNode: 'Nód {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, i ndiaidh {predecessors}',
   flowPredecessors: 'I ndiaidh {predecessors}',
   flowPredecessorsMore: '{count} eile',

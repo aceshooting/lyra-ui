@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'ଇନପୁଟ୍ ସୀମା ପୂରଣ ହେବାରୁ କିଛି ନୋଡ୍, ଏଜ୍ କିମ୍ବା ନୋଡ୍ ତଥ୍ୟ ବାଦ ଦିଆଯାଇଛି।',
   flowCanvasSummary: '{nodeCount}ଟି ନୋଡ୍ ଓ {edgeCount}ଟି ଏଜ୍‌ର ୱର୍କଫ୍ଲୋ',
   flowNode: 'ନୋଡ୍ {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors} ପରେ',
   flowPredecessors: '{predecessors} ପରେ',
   flowPredecessorsMore: 'ଆଉ {count}ଟି',

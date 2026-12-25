@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: '入力上限に達したため、フロー図のノード、エッジ、またはノードデータの一部が省略されました。',
   flowCanvasSummary: 'ノード {nodeCount} 個、エッジ {edgeCount} 本のワークフロー',
   flowNode: 'ノード {label}',
+  flowNodeWithStatus: '{label}、{status}',
   flowNodeAfter: '{label}、{predecessors} の後',
   flowPredecessors: '{predecessors} の後',
   flowPredecessorsMore: '他 {count} 件',

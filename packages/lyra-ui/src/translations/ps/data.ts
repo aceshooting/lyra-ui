@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'د ننوتلو حد ته د رسېدو له امله ځینې غوټې، څنډې یا د غوټو معلومات پرېښودل شوي دي.',
   flowCanvasSummary: 'د کار بهیر له {nodeCount} غوټو او {edgeCount} څنډو سره',
   flowNode: 'غوټه {label}',
+  flowNodeWithStatus: '{label}، {status}',
   flowNodeAfter: '{label}، له {predecessors} وروسته',
   flowPredecessors: 'له {predecessors} وروسته',
   flowPredecessorsMore: '{count} نور',

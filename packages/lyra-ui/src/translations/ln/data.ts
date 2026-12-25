@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Balongoli ndambo ya ba nœud, bikangiseli to ba donnée ya nœud ya diagrama ya ndenge misala etambolaka mpo motango ya kokɔtisa ekómi na ndelo.',
   flowCanvasSummary: 'Workflow na ba nœud {nodeCount} mpe ba lien {edgeCount}',
   flowNode: 'Nœud {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, nsima ya {predecessors}',
   flowPredecessors: 'Nsima ya {predecessors}',
   flowPredecessorsMore: '{count} mosusu',

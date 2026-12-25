@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Някои възли, връзки или данни на възли са пропуснати, защото е достигнато ограничение за входните данни.',
   flowCanvasSummary: 'Работен процес с {nodeCount} възела и {edgeCount} връзки',
   flowNode: 'Възел {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, след {predecessors}',
   flowPredecessors: 'След {predecessors}',
   flowPredecessorsMore: 'още {count}',

@@ -255,6 +255,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Pominięto niektóre węzły, krawędzie lub dane węzłów, ponieważ osiągnięto limit danych wejściowych.',
   flowCanvasSummary: 'Przepływ (węzły: {nodeCount}, krawędzie: {edgeCount})',
   flowNode: 'Węzeł {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, po: {predecessors}',
   flowPredecessors: 'Po: {predecessors}',
   flowPredecessorsMore: 'jeszcze {count}',

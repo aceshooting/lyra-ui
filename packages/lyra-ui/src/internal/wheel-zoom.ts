@@ -18,6 +18,14 @@ export function wheelZoomDelta(event: WheelEvent, pageSize: number): number {
   return finiteRange(event.deltaY * scale, 0, -WHEEL_DELTA_LIMIT, WHEEL_DELTA_LIMIT);
 }
 
+/** Both deltas of a wheel event in pixels, for a surface it scrolls; Shift turns a plain mouse wheel sideways. */
+export function wheelPanDelta(event: WheelEvent, pageWidth: number, pageHeight: number): { x: number; y: number } {
+  const pixels = (delta: number, page: number): number =>
+    finiteRange(delta * (event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? page : 1), 0);
+  const x = pixels(event.deltaX, pageWidth), y = pixels(event.deltaY, pageHeight);
+  return event.shiftKey && !x ? { x: y, y: 0 } : { x, y };
+}
+
 /** The multiplicative zoom for a normalized wheel delta: proportional to its magnitude, so dense
  *  trackpad or pinch events zoom smoothly and one mouse notch matches one keyboard zoom step. */
 export function wheelZoomFactor(delta: number): number {

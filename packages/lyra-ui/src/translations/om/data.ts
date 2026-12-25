@@ -245,6 +245,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Noodota, qarqaroota yookaan daataan noodotaa tokko tokko daangaan galtee waan ga\'eef dhiifamaniiru.',
   flowCanvasSummary: 'Yaa\'a hojii noodota {nodeCount} fi qarqaroota {edgeCount} qabu',
   flowNode: 'Noodii {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, {predecessors} booda',
   flowPredecessors: '{predecessors} booda',
   flowPredecessorsMore: '{count} dabalataa',

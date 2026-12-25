@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Noen noder, kanter eller nodedata ble utelatt fordi en inndatagrense ble nådd.',
   flowCanvasSummary: 'Arbeidsflyt med {nodeCount} noder og {edgeCount} kanter',
   flowNode: 'Node {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, etter {predecessors}',
   flowPredecessors: 'Etter {predecessors}',
   flowPredecessorsMore: '{count} til',

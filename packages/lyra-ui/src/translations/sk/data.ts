@@ -255,6 +255,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Niektoré uzly, hrany alebo údaje uzlov boli vynechané, pretože sa dosiahol limit vstupu.',
   flowCanvasSummary: 'Pracovný postup s uzlami ({nodeCount}) a hranami ({edgeCount})',
   flowNode: 'Uzol {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, nasleduje po: {predecessors}',
   flowPredecessors: 'Nasleduje po: {predecessors}',
   flowPredecessorsMore: 'ďalšie: {count}',

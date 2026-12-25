@@ -147,6 +147,10 @@
       "rationale": "This is a standardized file-format/media label or notebook prompt convention; the format name is intentionally shared across locales. The retained value for fileTypeWithSize is \"{label} ({size})\"."
     },
     {
+      "messagePath": "flowNodeWithStatus",
+      "rationale": "Formatting-only template: joins the caller-supplied node name ({label}) and the localized state ({status}) with a comma separator and contains no natural-language words."
+    },
+    {
       "messagePath": "flowStatusWithDetail",
       "rationale": "This is a compact data/status template built from symbols, values, or conventional technical labels; its unchanged text is not an untranslated explanatory sentence. The retained value for flowStatusWithDetail is \"{status} — {detail}\"."
     },

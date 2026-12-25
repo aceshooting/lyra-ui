@@ -255,6 +255,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'Nekatera vozlišča, povezave ali podatki vozlišč so bili izpuščeni, ker je bila dosežena omejitev vnosa.',
   flowCanvasSummary: 'Potek dela (vozlišča: {nodeCount}, povezave: {edgeCount})',
   flowNode: 'Vozlišče {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, predhodno: {predecessors}',
   flowPredecessors: 'Predhodno: {predecessors}',
   flowPredecessorsMore: 'še {count}',

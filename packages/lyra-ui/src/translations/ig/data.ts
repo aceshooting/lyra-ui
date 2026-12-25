@@ -242,6 +242,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'A hapụrụ ụfọdụ ebe njikọ, ahịrị njikọ ma ọ bụ data ebe njikọ nke eserese usoro n\'ihi na e ruru oke ntinye.',
   flowCanvasSummary: 'Usoro ọrụ nwere ebe njikọ {nodeCount} na ahịrị njikọ {edgeCount}',
   flowNode: 'Ebe njikọ {label}',
+  flowNodeWithStatus: '{label}, {status}',
   flowNodeAfter: '{label}, mgbe {predecessors} gachara',
   flowPredecessors: 'Mgbe {predecessors} gachara',
   flowPredecessorsMore: '{count} ọzọ',

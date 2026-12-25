@@ -248,6 +248,7 @@ const strings: LyraLocaleStrings = {
   flowCanvasInputLimit: 'የግቤት ገደብ ስለተደረሰ አንዳንድ የፍሰት ሥዕሉ ኖዶች፣ ጠርዞች ወይም የኖድ ውሂብ ተወግደዋል።',
   flowCanvasSummary: '{nodeCount} ኖዶች እና {edgeCount} ጠርዞች ያሉት የሥራ ፍሰት',
   flowNode: 'ኖድ {label}',
+  flowNodeWithStatus: '{label}፣ {status}',
   flowNodeAfter: '{label}፣ ከ{predecessors} በኋላ',
   flowPredecessors: 'ከ{predecessors} በኋላ',
   flowPredecessorsMore: '{count} ተጨማሪ',
