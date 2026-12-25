@@ -126,32 +126,32 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @slot header-start - A title or logo at the start of the top bar.
  * @slot header-end - Extra controls at the end of the top bar.
  * @slot notice - Extra notices under the provider notices.
- * @csspart header - The top bar.
- * @csspart modes - The mode switch, when two or more modes are offered.
- * @csspart settings-dialog - The settings dialog.
- * @csspart settings - The settings dialog's key controls.
- * @csspart key - The API key input, save/forget button and remember checkbox inside the settings dialog.
- * @csspart notices - The notices above the composer.
- * @csspart conversation - The chips, transcript, notices and composer column.
- * @csspart steps - The collapsible tool-step list inside an assistant message.
- * @csspart usage - The token-usage line under a finished assistant reply.
- * @csspart canvas - The dashboard canvas.
- * @csspart data - The live dashboard data area showing a tool result table or host template.
- * @csspart metrics - The latest dashboard's render time in the canvas header, when `show-metrics` is set.
- * @csspart composer - The message composer.
- * @csspart pickers - The provider, model and effort pickers.
- * @csspart data-note - The line under the composer naming the provider.
- * @csspart history - The history dialog.
- * @csspart history-open - A history entry's open button.
- * @csspart scripted-nav - Scripted mode: Back and Start over in the top bar.
- * @csspart auth-dialog - The modal sign-in dialog.
- * @csspart auth - The sign-in prompt and `auth` slot inside the sign-in dialog.
- * @csspart auth-prompt - After Cancel without scripted mode: the notice and the button that reopens sign-in.
- * @csspart save - The Save dashboard icon button, shown with a dashboard.
- * @csspart more - Narrow top bar: the More menu (Save, Export, History).
- * @csspart approval - The inline tool-approval bar shown when a flagged tool awaits user confirmation.
- * @csspart error - The error alert and its retry button.
- * @csspart provisional - The "being revised" hint over a provisional dashboard.
+ * @csspart header - Top bar.
+ * @csspart modes - Mode switch when two or more modes are offered.
+ * @csspart settings-dialog - Settings dialog.
+ * @csspart settings - Settings key controls.
+ * @csspart key - API key controls inside settings.
+ * @csspart notices - Notices above the composer.
+ * @csspart conversation - Chips, transcript, notices and composer column.
+ * @csspart steps - Collapsible tool-step list in a reply.
+ * @csspart usage - Token-usage line under a reply.
+ * @csspart canvas - Dashboard canvas.
+ * @csspart data - Tool result table or host template area.
+ * @csspart metrics - Render-time metrics when `show-metrics` is set.
+ * @csspart composer - Message composer.
+ * @csspart pickers - Provider, model and effort pickers.
+ * @csspart data-note - Provider line under the composer.
+ * @csspart history - History dialog.
+ * @csspart history-open - History entry open button.
+ * @csspart scripted-nav - Scripted Back and Start over controls.
+ * @csspart auth-dialog - Modal sign-in dialog.
+ * @csspart auth - Sign-in prompt and `auth` slot.
+ * @csspart auth-prompt - Reopen sign-in notice after cancel.
+ * @csspart save - Save dashboard button.
+ * @csspart more - Narrow top-bar overflow menu.
+ * @csspart approval - Inline tool-approval bar.
+ * @csspart error - Error alert and retry button.
+ * @csspart provisional - Hint over a provisional dashboard.
  * @cssprop [--lr-live-chat-block-size=var(--lr-size-36rem)] - Block size of the element.
  * @cssprop [--lr-live-chat-intrinsic-inline-size=var(--lr-size-20rem)] - Intrinsic inline size.
  * @cssprop [--lr-live-chat-message-gap=var(--lr-space-m)] - Space between messages in the conversation.
