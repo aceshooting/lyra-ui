@@ -1,5 +1,7 @@
 import { disposeAll } from '../core/dispose.js';
-import { Group, Scene, InstancedMesh, type MeshBasicMaterial, type Object3D, type Texture } from 'three';
+import { isAbortError } from '../core/errors.js';
+import { isThreeInstancedMesh } from '../core/three-brands.js';
+import { Group, Scene, type InstancedMesh, type MeshBasicMaterial, type Object3D, type Texture } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dEngine, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_WORLD_LIMIT, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, panBy, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { clientLayoutScale, createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
@@ -153,7 +155,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         add(array);
         if (!attributes.has(attribute)) { attributes.add(attribute); gpu += array.byteLength; }
       }
-      if (object instanceof InstancedMesh) for (const attribute of [object.instanceMatrix, object.instanceColor]) if (attribute) {
+      if (isThreeInstancedMesh(object)) for (const attribute of [object.instanceMatrix, object.instanceColor]) if (attribute) {
         add(attribute.array); if (!attributes.has(attribute)) { attributes.add(attribute); gpu += attribute.array.byteLength; }
       }
       const material = (object as InstancedMesh).material;
@@ -576,7 +578,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
           catch (error) {
             // Disabling glow, a style or context change, or disposal supersedes setup; the mount
             // itself stays valid, and a context loss resumes through the restore path.
-            if (!(error instanceof Error && error.name === 'AbortError')) throw error;
+            if (!isAbortError(error)) throw error;
           }
         }
         if (disposed || viewport !== current) return;

@@ -69,3 +69,50 @@ test('indexed rows beyond the vertex quota are refused while they are remapped',
   } finally { source.instance.dispose(); source.asset.dispose(); }
   assert.equal(source.budget.live.size, 0);
 });
+
+test('channel work recognizes cross-copy Three.js objects via brand flags without instanceof', async () => {
+  const api = await channelApi(), source = await prepare();
+  try {
+    const posArray = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const positionAttr = {
+      isBufferAttribute: true,
+      count: 3,
+      itemSize: 3,
+      normalized: false,
+      array: posArray,
+      getComponent(row, axis) { return posArray[row * 3 + axis]; },
+    };
+    const foreignGeometry = {
+      isBufferGeometry: true,
+      attributes: { position: positionAttr },
+      drawRange: { start: 0, count: Infinity },
+      groups: [],
+      getAttribute(name) { return this.attributes[name]; },
+      getIndex() { return null; },
+    };
+    const foreignMaterial = { isMaterial: true, flatShading: false };
+    const foreignMesh = {
+      isObject3D: true,
+      isMesh: true,
+      children: [],
+      geometry: foreignGeometry,
+      material: foreignMaterial,
+      matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    };
+    assert.equal(foreignMesh instanceof Object3D, false);
+    let disposed = 0;
+    const channels = drainWork(api.createMapModelChannelWork({
+      ...input(source),
+      instance: { object: foreignMesh, dispose() { disposed++; } },
+    }));
+    try {
+      assert.equal(channels.primitives.length, 1);
+      assert.equal(channels.counts.vertices, 3);
+      assert.equal(channels.counts.indices, 3);
+    } finally {
+      channels.dispose();
+    }
+    assert.equal(disposed, 1);
+  } finally { source.instance.dispose(); source.asset.dispose(); }
+  assert.equal(source.budget.live.size, 0);
+});

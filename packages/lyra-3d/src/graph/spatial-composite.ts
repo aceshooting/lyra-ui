@@ -6,8 +6,8 @@ import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Pl
 import { markAttributeFull, markAttributeRanges, markAttributeRows } from '../core/attribute-updates.js';
 import type { VisualStateRows } from '../core/visual-state.js';
 import type { Lyra3dViewport } from '../core/viewport.js';
-import { graphSpatialNodeFragment, type createGraphSpatialNodes, type GraphPreparedSpatialNodes } from './spatial-nodes.js';
-import { graphSpatialEdgeFragment, type createGraphSpatialEdges, type GraphPreparedSpatialEdges } from './spatial-edges.js';
+import { graphSpatialNodeFragment, type createGraphSpatialNodes } from './spatial-nodes.js';
+import { graphSpatialEdgeFragment, type createGraphSpatialEdges } from './spatial-edges.js';
 import { graphSpatialEdgeVertexChunk, graphSpatialNodeVertexChunk, graphSpatialProjectionChunk, graphSpatialView, graphViewForward, graphScale, type GraphSpatialView } from './spatial-paths.js';
 
 /**
@@ -52,38 +52,15 @@ export function preflightGraphSpatialMeshes(nodeCount: number, edgePrimitiveCoun
     scratchBytes: custom.triangleCount * 12 });
 }
 
-type CompositePresentation = Pick<Lyra3dViewport, 'width' | 'height' | 'orbit'>;
-export type GraphSpatialCompositePresentation = CompositePresentation;
 /** Native draw objects only. Child batches and the shared dash texture remain separately owned. */
-export interface GraphSpatialCompositeResources {
+interface GraphSpatialCompositeResources {
   readonly geometry: InstancedBufferGeometry;
   readonly material: ShaderMaterial;
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   readonly customPick?: ReturnType<typeof createGraphSpatialMeshPick>;
   disposed: boolean;
 }
-export interface GraphPreparedSpatialComposite {
-  readonly batch: ReturnType<typeof createGraphSpatialComposite>;
-  readonly resources: GraphSpatialCompositeResources;
-  readonly ownedBuffers: readonly ArrayBufferLike[];
-  readonly borrowedBuffers: readonly ArrayBufferLike[];
-}
-export interface GraphSpatialCompositeWorkStep {
-  readonly done: boolean;
-  readonly operations: number;
-  readonly allocatedBytes: number;
-  readonly visitedNodes: number;
-  readonly visitedEdgePrimitives: number;
-  readonly packedFaces: number;
-  readonly paintedFaces: number;
-  readonly initializedSlots: number;
-  readonly orderedRows: number;
-  readonly sortOperations: number;
-  readonly publishedRanges: number;
-  readonly value?: GraphPreparedSpatialComposite;
-}
-export interface GraphSpatialCompositeWork { step(maxOperations: number): GraphSpatialCompositeWorkStep; dispose(): void; }
-export function disposeGraphSpatialCompositeResources(resources: GraphSpatialCompositeResources): void {
+function disposeGraphSpatialCompositeResources(resources: GraphSpatialCompositeResources): void {
   if (resources.disposed) return;
   resources.disposed = true;
   disposeAll([
@@ -168,10 +145,6 @@ function createCompositeController(nodes: ReturnType<typeof createGraphSpatialNo
   const [p0, p1, p2, p3, p4] = staged as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
   const edgeArray = (name: string) => edges.mesh.geometry.getAttribute(name).array as Float32Array;
   const nodeArray = (name: string) => nodes.mesh.geometry.getAttribute(name).array as Float32Array;
-  const needsLoopOffsets = (i: number) => {
-    const stroke = edgeArray('stroke'), color = edgeArray('edgeColor'), path = edgeArray('edgePath');
-    return stroke[i * 3]! > 0 && color[i * 4 + 3]! > 0 && nodeUniforms['worldSizes']!.value < 0.5 && path[i * 4 + 2]! > 0 && stroke[i * 3 + 2]! < 0.5;
-  };
   const packEdge = (i: number) => {
     const start = edgeArray('edgeStart'), end = edgeArray('edgeEnd'), path = edgeArray('edgePath'), stroke = edgeArray('stroke'), color = edgeArray('edgeColor'), dash = edgeArray('dash'), curvature = edgeArray('edgeCurvature');
     if (!(stroke[i * 3]! > 0 && color[i * 4 + 3]! > 0)) return;
@@ -396,7 +369,7 @@ function createCompositeController(nodes: ReturnType<typeof createGraphSpatialNo
     for (let row = 0; row < active; row++) copyPayloadRow(row, order[row]! % INDEX_BITS);
     for (const payload of payloads) markAttributeFull(payload);
   };
-  const setView = (viewport: CompositePresentation): GraphSpatialView => {
+  const setView = (viewport: Pick<Lyra3dViewport, 'width' | 'height' | 'orbit'>): GraphSpatialView => {
     const view = graphSpatialView(viewport.width, viewport.height, viewport.orbit);
     material.uniforms['meshForcedColors']!.value = nodes.forcedColors ? 1 : 0;
     viewportSize.set(view.width, view.height); viewWindow.set(0, 0, viewport.width, viewport.height); lyraView.set(view.width, view.height, view.near, view.far);
@@ -456,51 +429,12 @@ function createCompositeController(nodes: ReturnType<typeof createGraphSpatialNo
     quiesce() { quiesced = true; cancelSettling(); },
     dispose() { disposeAll([() => batch.quiesce(), () => disposeGraphSpatialCompositeResources(resources)]); },
   };
-  let initialNodeStart = -1;
-  return { batch, needsLoopOffsets, packEdge, packNode,
-    get active() { return active; }, get translucent() { return translucent; },
-    finishEdges() { activeEdges = active; },
-    finishNodes() { activeOrdinary = active; },
+  return {
+    batch,
     initializeLocalFace(row: number, face: number) {
       const body = custom!.nodeMeshes[row]!, localFace = face - ranges![row]!;
       packGraphMeshFace(staged, ordinaryCount + face, row, [0, 0, 0], 0, body.positions, localFace * 9,
         body.normals.subarray(localFace * 3, localFace * 3 + 3), [0, 0, 0, 0]);
-    },
-    initializeFacePaint(row: number, face: number): number {
-      let changed = 0;
-      paintCustomFace(row, face, (index, payload, channel, value) => { if (writeCustom(index, payload, channel, value)) changed |= 1 << payload; });
-      return changed;
-    },
-    finishCompaction() {
-      active += customCount; translucent = nodes.translucent || edges.translucent;
-      if (material.transparent !== translucent) { material.transparent = translucent; material.needsUpdate = true; }
-      material.depthWrite = !translucent; geometry.instanceCount = active;
-      denseAllRanges = active ? [{ start: 0, count: active * 4 }] : []; denseNodeRanges = [];
-    },
-    initializeOrder(viewport: CompositePresentation) {
-      const view = graphSpatialView(viewport.width, viewport.height, viewport.orbit), forward = graphViewForward(viewport.orbit), camera = viewport.orbit;
-      sorted = forward; lastForward = forward;
-      lastLoopView = hasCssLoops || (customCount > 0 && nodeUniforms['worldSizes']!.value < 0.5)
-        ? [camera.distance, camera.target.x, camera.target.y, camera.target.z, view.height, view.width, view.near] : undefined;
-      const depthOrigin = camera.distance + camera.target.x * forward[0] + camera.target.y * forward[1] + camera.target.z * forward[2];
-      return { view, forward, depthOrigin };
-    },
-    initialDepthKey(row: number, order: { view: GraphSpatialView; forward: [number, number, number]; depthOrigin: number }) {
-      return depthKey(physicalSlot(row), order.forward, order.depthOrigin, order.view);
-    },
-    encodeInitialKey(row: number, min: number, scale: number) {
-      storage.keys[row] = Math.min(KEY_STEPS, Math.floor((storage.keys[row]! - min) * scale)) * INDEX_BITS + physicalSlot(row);
-    },
-    initializeOutputRow(row: number) {
-      const slot = translucent ? storage.keys[row]! % INDEX_BITS : physicalSlot(row);
-      outputRow[slot] = row; copyPayloadRow(row, slot);
-      if (slot >= activeEdges) { if (initialNodeStart < 0) initialNodeStart = row; }
-      else if (initialNodeStart >= 0) { denseNodeRanges.push({ start: initialNodeStart * 4, count: (row - initialNodeStart) * 4 }); initialNodeStart = -1; }
-    },
-    finishInitialization(viewport: CompositePresentation) {
-      if (initialNodeStart >= 0) { denseNodeRanges.push({ start: initialNodeStart * 4, count: (active - initialNodeStart) * 4 }); initialNodeStart = -1; }
-      setView(viewport); seenNodes = nodes.revision; seenEdges = edges.revision; rememberPaint();
-      for (const payload of payloads) markAttributeFull(payload);
     },
   };
 }
@@ -616,246 +550,4 @@ export function createGraphSpatialComposite(nodes: ReturnType<typeof createGraph
     try { retireCompositeAssembly(owner); } catch { /* Preserve the construction error after attempting every acquired handle. */ }
     throw error;
   }
-}
-
-interface HeapOrder {
-  end: number;
-  build: number;
-  building: boolean;
-  root: number;
-  child: number;
-  phase: 'root' | 'choose' | 'compare' | 'swap' | 'extract' | 'done';
-}
-function heapOrder(length: number): HeapOrder { return { end: length, build: Math.floor(length / 2) - 1, building: true, root: 0, child: 0, phase: 'root' }; }
-/** One comparison or swap per successful call; heap transitions retain only scalar state. */
-function advanceHeap(keys: Float64Array, state: HeapOrder): boolean {
-  for (;;) {
-    switch (state.phase) {
-      case 'root':
-        if (state.build < 0) { state.building = false; state.phase = 'extract'; continue; }
-        state.root = state.build--; state.phase = 'choose'; continue;
-      case 'choose': {
-        const left = state.root * 2 + 1;
-        if (left >= state.end) { state.phase = state.building ? 'root' : 'extract'; continue; }
-        state.child = left; state.phase = 'compare';
-        if (left + 1 < state.end) { if (keys[left + 1]! > keys[left]!) state.child++; return true; }
-        continue;
-      }
-      case 'compare':
-        state.phase = keys[state.root]! >= keys[state.child]! ? state.building ? 'root' : 'extract' : 'swap'; return true;
-      case 'swap': {
-        const previous = keys[state.root]!; keys[state.root] = keys[state.child]!; keys[state.child] = previous;
-        state.root = state.child; state.phase = 'choose'; return true;
-      }
-      case 'extract': {
-        if (state.end < 2) { state.phase = 'done'; continue; }
-        const previous = keys[0]!; keys[0] = keys[--state.end]!; keys[state.end] = previous;
-        state.root = 0; state.phase = 'choose'; return true;
-      }
-      case 'done': return false;
-    }
-  }
-}
-
-type CompositePhase = 'setup' | 'allocate' | 'prefix' | 'slots' | 'native' | 'local-faces' | 'edges' | 'nodes' | 'face-paint' | 'range-setup' | 'ranges' | 'keys' | 'depth' | 'encode' | 'heap' | 'output' | 'finish';
-interface InitialPickRanges { payload: number; ranges: { start: number; count: number }[]; covered: number; publish: { start: number; count: number }[]; }
-interface CompositeWorkState {
-  nodes: GraphPreparedSpatialNodes | undefined;
-  edges: GraphPreparedSpatialEdges | undefined;
-  presentation: GraphSpatialCompositePresentation | undefined;
-  custom: GraphNodeMeshData | undefined;
-  guard: (() => boolean) | undefined;
-  active: boolean;
-  owner: CompositeAssembly | undefined;
-  phase: CompositePhase;
-  row: number;
-  face: number;
-  customRow: number;
-  customRows: number[];
-  borrowed: ArrayBufferLike[];
-  borrowedSet: Set<ArrayBufferLike> | undefined;
-  nodeRevision: number;
-  edgeRevision: number;
-  dirty: InitialPickRanges[];
-  range: number;
-  order: ReturnType<ReturnType<typeof createCompositeController>['initializeOrder']> | undefined;
-  min: number;
-  max: number;
-  scale: number;
-  heap: HeapOrder | undefined;
-}
-function addCompositeBorrow(state: CompositeWorkState, buffer: ArrayBufferLike): void {
-  if (state.borrowedSet!.has(buffer)) return;
-  state.borrowedSet!.add(buffer); state.borrowed.push(buffer);
-}
-function recordInitialPickRanges(state: CompositeWorkState, face: number, changed: number): void {
-  for (const entry of state.dirty) if (changed & (1 << entry.payload)) {
-    const previous = entry.ranges.at(-1), start = face * 4;
-    if (previous && previous.start + previous.count === start) previous.count += 4;
-    else entry.ranges.push({ start, count: 4 });
-    entry.covered += 4;
-  }
-}
-
-/**
- * Prepares one detached visual owner from fresh, exclusively borrowed child batches. Each step
- * allocates one backing, performs fixed native work, or visits one slot, primitive, face or range.
- * Exact initial painter ordering uses the existing key encoding with scalar heap operations.
- */
-export function createGraphSpatialCompositeWork(nodes: GraphPreparedSpatialNodes, edges: GraphPreparedSpatialEdges, presentation: GraphSpatialCompositePresentation, custom?: GraphNodeMeshData, isCurrent?: () => boolean, deferInitialChanges = false): GraphSpatialCompositeWork {
-  const state: CompositeWorkState = { nodes, edges, presentation, custom, guard: isCurrent, active: true, owner: undefined, phase: 'setup', row: 0, face: 0,
-    customRow: 0, customRows: [], borrowed: [], borrowedSet: new Set(), nodeRevision: 0, edgeRevision: 0,
-    dirty: [0, 3, 4].map(payload => ({ payload, ranges: [], covered: 0, publish: [] })), range: 0,
-    order: undefined, min: Infinity, max: -Infinity, scale: 0, heap: undefined };
-  nodes = undefined as never; edges = undefined as never; presentation = undefined as never; custom = undefined; isCurrent = undefined;
-  let running = false;
-  const abort = (): never => { const error = new Error('Graph spatial composite preparation was superseded'); error.name = 'AbortError'; throw error; };
-  const checkpoint = (): void => {
-    const current = state.active && (!state.guard || state.guard());
-    if (!current || !state.active) abort();
-  };
-  const releaseInputs = (): void => {
-    state.active = false; state.nodes = undefined; state.edges = undefined; state.presentation = undefined; state.custom = undefined; state.guard = undefined;
-    state.customRows = []; state.borrowed = []; state.borrowedSet = undefined; state.dirty = []; state.order = undefined; state.heap = undefined;
-  };
-  const close = (): void => {
-    releaseInputs();
-    if (running) return;
-    const owner = state.owner; state.owner = undefined;
-    if (owner) retireCompositeAssembly(owner);
-  };
-  return {
-    step(maxOperations) {
-      if (!state.active || running) throw new DOMException('Graph spatial composite preparation is closed or running', 'InvalidStateError');
-      if (!Number.isSafeInteger(maxOperations) || maxOperations < 1) throw new RangeError('Invalid graph spatial composite preparation budget');
-      let operations = 0, allocatedBytes = 0, visitedNodes = 0, visitedEdgePrimitives = 0, packedFaces = 0, paintedFaces = 0;
-      let initializedSlots = 0, orderedRows = 0, sortOperations = 0, publishedRanges = 0;
-      running = true;
-      try {
-        while (operations < maxOperations) {
-          checkpoint();
-          const owner = state.owner;
-          switch (state.phase) {
-            case 'setup': {
-              const nodeInput = state.nodes!, edgeInput = state.edges!;
-              state.nodeRevision = nodeInput.batch.revision; state.edgeRevision = edgeInput.batch.revision;
-              if (nodeInput.resources.disposed || edgeInput.resources.disposed || state.nodeRevision !== 1 || state.edgeRevision !== 1) {
-                throw new DOMException('Fresh spatial child batches are required', 'InvalidStateError');
-              }
-              state.owner = compositeAssembly(nodeInput.batch, edgeInput.batch, state.custom);
-              for (const buffer of [...nodeInput.ownedBuffers, ...nodeInput.borrowedBuffers, ...edgeInput.ownedBuffers, ...edgeInput.borrowedBuffers]) addCompositeBorrow(state, buffer);
-              state.phase = 'allocate'; break;
-            }
-            case 'allocate':
-              if (owner!.allocation === 14 + Number(Boolean(state.custom))) { state.phase = 'prefix'; state.row = 0; continue; }
-              allocatedBytes += allocateComposite(owner!); break;
-            case 'prefix': {
-              if (!state.custom || state.row === owner!.nodeCount) { state.phase = 'slots'; state.row = 0; continue; }
-              const row = state.row++, body = state.custom.nodeMeshes[row], ranges = owner!.storage.ranges!;
-              ranges[row + 1] = ranges[row]! + (body?.positions.length ?? 0) / 9;
-              if (body) { state.customRows.push(row); addCompositeBorrow(state, body.positions.buffer); addCompositeBorrow(state, body.normals.buffer); }
-              visitedNodes++; break;
-            }
-            case 'slots':
-              if (state.row === owner!.count) { state.phase = 'native'; continue; }
-              owner!.storage.primitiveSlot![state.row] = -1; owner!.storage.outputRow![state.row++] = -1; initializedSlots++; break;
-            case 'native':
-              if (owner!.native === 7) { state.phase = 'local-faces'; continue; }
-              allocatedBytes += constructComposite(owner!); break;
-            case 'local-faces': {
-              if (state.face === (state.custom?.triangleCount ?? 0)) { state.phase = 'edges'; state.row = 0; continue; }
-              const row = state.customRows[state.customRow]!;
-              owner!.controller!.initializeLocalFace(row, state.face++); packedFaces++;
-              if (state.face === owner!.storage.ranges![row + 1]) state.customRow++;
-              break;
-            }
-            case 'edges':
-              if (state.row === owner!.edgeCount) { owner!.controller!.finishEdges(); state.phase = 'nodes'; state.row = 0; continue; }
-              if (!owner!.storage.loopOffsets && owner!.controller!.needsLoopOffsets(state.row)) {
-                owner!.storage.loopOffsets = new Float32Array(owner!.count * 2); allocatedBytes += owner!.storage.loopOffsets.byteLength; break;
-              }
-              owner!.controller!.packEdge(state.row++); visitedEdgePrimitives++; break;
-            case 'nodes':
-              if (state.row === owner!.nodeCount) {
-                owner!.controller!.finishNodes(); state.phase = 'face-paint'; state.face = 0; state.customRow = 0; continue;
-              }
-              owner!.controller!.packNode(state.row++); visitedNodes++; break;
-            case 'face-paint': {
-              if (state.face === (state.custom?.triangleCount ?? 0)) {
-                owner!.controller!.finishCompaction(); state.phase = 'range-setup'; state.row = 0; continue;
-              }
-              const row = state.customRows[state.customRow]!, face = state.face++;
-              recordInitialPickRanges(state, face, owner!.controller!.initializeFacePaint(row, face)); paintedFaces++;
-              if (state.face === owner!.storage.ranges![row + 1]) state.customRow++;
-              break;
-            }
-            case 'range-setup': {
-              if (!state.custom || state.row === 3) { state.phase = 'ranges'; state.row = 0; state.range = 0; continue; }
-              const entry = state.dirty[state.row++]!, attribute = owner!.customPick!.geometry.getAttribute(`payload${entry.payload}`) as InstancedBufferAttribute;
-              if (entry.ranges.length) {
-                const last = entry.ranges.at(-1)!;
-                entry.publish = entry.ranges.length > 64 && entry.covered >= attribute.array.length / 4
-                  ? [{ start: entry.ranges[0]!.start, count: last.start + last.count - entry.ranges[0]!.start }] : entry.ranges;
-                // Install the same native-only upload cleanup and one version change, then publish
-                // the already ordered ranges one at a time while this owner remains detached.
-                markAttributeFull(attribute); attribute.clearUpdateRanges();
-              }
-              break;
-            }
-            case 'ranges': {
-              if (!state.custom || state.row === 3) { state.phase = 'keys'; continue; }
-              const entry = state.dirty[state.row]!;
-              if (state.range === entry.publish.length) { state.row++; state.range = 0; continue; }
-              const range = entry.publish[state.range++]!;
-              (owner!.customPick!.geometry.getAttribute(`payload${entry.payload}`) as InstancedBufferAttribute).addUpdateRange(range.start, range.count); publishedRanges++; break;
-            }
-            case 'keys': {
-              const controller = owner!.controller!;
-              if (!controller.translucent) { state.phase = 'output'; state.row = 0; continue; }
-              state.order = controller.initializeOrder(state.presentation!); state.phase = 'depth'; state.row = 0;
-              if (controller.active === 0) continue;
-              owner!.storage.keys = new Float64Array(owner!.count); allocatedBytes += owner!.storage.keys.byteLength; break;
-            }
-            case 'depth': {
-              if (state.row === owner!.controller!.active) { state.scale = state.max > state.min ? KEY_STEPS / (state.max - state.min) : 0; state.phase = 'encode'; state.row = 0; continue; }
-              const key = owner!.controller!.initialDepthKey(state.row, state.order!);
-              owner!.storage.keys![state.row++] = key; if (key < state.min) state.min = key; if (key > state.max) state.max = key; break;
-            }
-            case 'encode':
-              if (state.row === owner!.controller!.active) { state.heap = heapOrder(owner!.controller!.active); state.phase = 'heap'; continue; }
-              owner!.controller!.encodeInitialKey(state.row++, state.min, state.scale); break;
-            case 'heap':
-              if (!advanceHeap(owner!.storage.keys!, state.heap!)) { state.phase = 'output'; state.row = 0; continue; }
-              sortOperations++; break;
-            case 'output':
-              if (state.row === owner!.controller!.active) { state.phase = 'finish'; continue; }
-              owner!.controller!.initializeOutputRow(state.row++); orderedRows++; break;
-            case 'finish': {
-              const prepared = owner!, controller = prepared.controller!, nodeInput = state.nodes!, edgeInput = state.edges!;
-              controller.finishInitialization(state.presentation!);
-              const value: GraphPreparedSpatialComposite = { batch: controller.batch, resources: prepared.resources!,
-                ownedBuffers: controller.batch.allocations().buffers, borrowedBuffers: state.borrowed };
-              const result: GraphSpatialCompositeWorkStep = { done: true, operations: operations + 1, allocatedBytes, visitedNodes, visitedEdgePrimitives,
-                packedFaces, paintedFaces, initializedSlots, orderedRows, sortOperations, publishedRanges, value };
-              checkpoint();
-              if (nodeInput.resources.disposed || edgeInput.resources.disposed || nodeInput.batch.revision !== state.nodeRevision || edgeInput.batch.revision !== state.edgeRevision) abort();
-              // These are the trusted fresh child controllers. Consume only after the final fence;
-              // no callback, guard or fallible candidate construction follows ownership transfer.
-              if (deferInitialChanges !== true) { nodeInput.batch.takeChanges(); edgeInput.batch.takeChanges(); }
-              state.owner = undefined; clearCompositeAssembly(prepared); releaseInputs();
-              return result;
-            }
-          }
-          operations++; checkpoint();
-        }
-        return { done: false, operations, allocatedBytes, visitedNodes, visitedEdgePrimitives, packedFaces, paintedFaces, initializedSlots, orderedRows, sortOperations, publishedRanges };
-      } catch (error) {
-        releaseInputs();
-        const owner = state.owner; state.owner = undefined;
-        try { if (owner) retireCompositeAssembly(owner); } catch { /* Preserve the operation failure after every acquired resource was attempted. */ }
-        throw error;
-      } finally { running = false; }
-    },
-    dispose: close,
-  };
 }

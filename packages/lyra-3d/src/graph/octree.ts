@@ -1,3 +1,5 @@
+import { inspectTypedArray } from '../core/typed-arrays.js';
+
 interface Cell {
   readonly min: readonly number[];
   readonly max: readonly number[];
@@ -30,13 +32,15 @@ export function drainGraphProgress<T>(work: Generator<void, T>): T {
 
 /** Counts each coordinate, index, or bounded cell; suspends only when its shared budget expires. */
 export function* buildGraphOctreeProgress(input: Float32Array, budget?: GraphProgressBudget): Generator<void, GraphOctree> {
-  if (!(input instanceof Float32Array) || input.length > 600_000 || input.length % 3 !== 0) {
+  const checked = inspectTypedArray(input, ['Float32Array']);
+  if (!checked || checked.length > 600_000 || checked.length % 3 !== 0) {
     throw new TypeError('Graph positions must be finite interleaved Float32 coordinates');
   }
-  const positions = new Float32Array(input.length);
-  for (let offset = 0; offset < input.length; offset += 1) {
-    if (!Number.isFinite(input[offset])) throw new TypeError('Graph positions must be finite interleaved Float32 coordinates');
-    positions[offset] = input[offset]!;
+  const source = checked.view;
+  const positions = new Float32Array(checked.length);
+  for (let offset = 0; offset < checked.length; offset += 1) {
+    if (!Number.isFinite(source[offset])) throw new TypeError('Graph positions must be finite interleaved Float32 coordinates');
+    positions[offset] = source[offset]!;
     if (!budget || --budget.remaining === 0) yield;
   }
   let nodeCount = 0;

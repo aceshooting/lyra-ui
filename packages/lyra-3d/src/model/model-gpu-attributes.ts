@@ -1,4 +1,6 @@
-import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, type Object3D } from 'three';
+import type { BufferAttribute, BufferGeometry, InterleavedBuffer, Object3D } from 'three';
+import { isThreeBufferAttribute, isThreeBufferGeometry, isThreeInterleavedBuffer, isThreeInterleavedBufferAttribute } from '../core/three-brands.js';
+import { typedArrayTag } from '../core/typed-arrays.js';
 import { ModelAdmissionError } from './model-admission-error.js';
 import { MODEL_LIMITS } from './limits.js';
 import { createModelGeneratorWork } from './model-work-generator.js';
@@ -7,9 +9,9 @@ import type { ModelIncrementalWork } from './model-work.js';
 const drawingAttributes = ['position', 'normal', 'uv', 'uv1', 'color'] as const;
 
 export function modelGpuAttributesNeedConversion(object: Object3D): boolean {
-  if (!('geometry' in object) || !(object.geometry instanceof BufferGeometry)) return false;
+  if (!('geometry' in object) || !isThreeBufferGeometry(object.geometry)) return false;
   const geometry = object.geometry;
-  return drawingAttributes.some(name => geometry.getAttribute(name)?.array instanceof Float64Array);
+  return drawingAttributes.some(name => typedArrayTag(geometry.getAttribute(name)?.array) === 'Float64Array');
 }
 
 /** GPU storage is private until installation; parser-owned attribute identities stay intact. */
@@ -21,13 +23,13 @@ export function createModelGpuAttributeWork(drawables: Iterable<{ readonly objec
     let allocated = 0;
     for (const { object } of drawables) {
       yield 'records';
-      if (!('geometry' in object) || !(object.geometry instanceof BufferGeometry) || geometries.has(object.geometry)) continue;
+      if (!('geometry' in object) || !isThreeBufferGeometry(object.geometry) || geometries.has(object.geometry)) continue;
       const geometry = object.geometry; geometries.add(geometry);
       for (const name of drawingAttributes) {
         yield 'records'; const attribute = geometry.getAttribute(name);
-        if (!attribute || !(attribute.array instanceof Float64Array)) continue;
-        const target = attribute instanceof InterleavedBufferAttribute ? attribute.data : attribute;
-        if (target instanceof BufferAttribute || target instanceof InterleavedBuffer) targets.set(target, attribute.array);
+        if (!attribute || typedArrayTag(attribute.array) !== 'Float64Array') continue;
+        const target = isThreeInterleavedBufferAttribute(attribute) ? attribute.data : attribute;
+        if (isThreeBufferAttribute(target) || isThreeInterleavedBuffer(target)) targets.set(target, attribute.array as Float64Array);
         else throw new ModelAdmissionError('invalid');
       }
     }

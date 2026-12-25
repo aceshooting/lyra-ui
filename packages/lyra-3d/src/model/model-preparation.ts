@@ -4,13 +4,38 @@ import { createModelDescriptorValidation } from './model-descriptor-validation.j
 import { createModelMaterialization, decodePreparedImages } from './model-materialization.js';
 import { aborted, type ParsedModel } from './model-parser-common.js';
 import { decodePreparedModel } from './model-preparation-kernel.js';
-import type { AdmittedModelInput, ModelDescriptor, OwnedModelInput } from './model-prepared-types.js';
+import type { AdmittedModelInput, ModelDescriptor, ModelJsonRecord, OwnedModelInput } from './model-prepared-types.js';
 import type { ModelWorkerResult, ModelWorkerStart } from './model-worker-protocol.js';
 import { runModelWork } from './model-work-runner.js';
 
 interface ModelPreparationServices { readonly worker?: () => Worker | undefined }
 let nextJob = 0;
 const createWorker = (): Worker | undefined => typeof Worker === 'function' ? new Worker(new URL('./model.worker.js', import.meta.url), { type: 'module' }) : undefined;
+
+function prepareWorkerAdmitted(admitted: AdmittedModelInput): AdmittedModelInput {
+  if (admitted.plan.format !== 'gltf' && admitted.plan.format !== 'glb') return admitted;
+  const { buffers: _buffers, images: rawImages, ...rest } = admitted.plan.document;
+  const document: ModelJsonRecord = Array.isArray(rawImages)
+    ? {
+        ...rest,
+        images: rawImages.map((entry): ModelJsonRecord => {
+          const record = entry as ModelJsonRecord;
+          return typeof record['name'] === 'string' ? { name: record['name'] } : {};
+        }),
+      }
+    : rest;
+  const resources = admitted.resources.map((resource) => (
+    resource.kind === 'image'
+      ? { ...resource, uri: null, bytes: new Uint8Array(0) }
+      : { ...resource, uri: null }
+  ));
+  return {
+    input: { format: admitted.input.format, bytes: new Uint8Array(0) },
+    counts: admitted.counts,
+    resources,
+    plan: { ...admitted.plan, document },
+  };
+}
 
 function decode(admitted: AdmittedModelInput, signal: AbortSignal | undefined, services: ModelPreparationServices): Promise<ModelDescriptor> {
   let worker: Worker | undefined;
@@ -45,7 +70,7 @@ function decode(admitted: AdmittedModelInput, signal: AbortSignal | undefined, s
     active.addEventListener('message', message); active.addEventListener('error', error); active.addEventListener('messageerror', unreadable);
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) { cancel(); return; }
-    try { active.postMessage({ protocol: 1, job, type: 'start', input: admitted.input } satisfies ModelWorkerStart); }
+    try { active.postMessage({ protocol: 1, job, type: 'start', admitted: prepareWorkerAdmitted(admitted) } satisfies ModelWorkerStart); }
     catch { fallback(); }
   });
 }

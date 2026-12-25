@@ -1,8 +1,19 @@
+import { inspectTypedArray, viewTypedArray } from '../core/typed-arrays.js';
 import { ModelAdmissionError } from './admission.js';
-import { snapshotModelInput } from './model-admission-policy.js';
-import { decodeOwnedModel } from './model-preparation-kernel.js';
+import { MODEL_LIMITS as LIMIT } from './limits.js';
+import { modelAdmissionCheck } from './model-admission-policy.js';
+import { decodeOwnedModel, decodePreparedModel } from './model-preparation-kernel.js';
+import type { OwnedModelInput } from './model-prepared-types.js';
 import { createModelTransferWork, type ModelWorkerScope, type ModelWorkerStart } from './model-worker-protocol.js';
 import { runModelWork } from './model-work-runner.js';
+
+function ownedWorkerInput(input: OwnedModelInput): OwnedModelInput {
+  modelAdmissionCheck(['gltf', 'glb', 'stl', 'obj', 'ply', 'xyz', 'pcd'].includes(input.format), 'unsupported');
+  const checked = inspectTypedArray(input.bytes, ['Uint8Array']);
+  modelAdmissionCheck(checked !== null);
+  modelAdmissionCheck(checked.byteLength <= LIMIT.encodedBytes, 'limit');
+  return { format: input.format, bytes: viewTypedArray(checked) };
+}
 
 export function serveModelPreparation(scope: ModelWorkerScope): void {
   let started = false;
@@ -14,9 +25,11 @@ export function serveModelPreparation(scope: ModelWorkerScope): void {
     scope.postMessage({ protocol: 1, job, type: 'ready' }, []);
     const execute = async (): Promise<void> => {
       try {
-        if (!message.input) throw new ModelAdmissionError('invalid');
-        const owned = snapshotModelInput(message.input.bytes, message.input.format);
-        const descriptor = await decodeOwnedModel(owned);
+        const descriptor = message.admitted
+          ? await decodePreparedModel(message.admitted)
+          : message.input
+            ? await decodeOwnedModel(ownedWorkerInput(message.input))
+            : (() => { throw new ModelAdmissionError('invalid'); })();
         const transfers = await runModelWork(createModelTransferWork(descriptor));
         scope.postMessage({ protocol: 1, job, type: 'result', descriptor }, transfers);
       } catch (error) {

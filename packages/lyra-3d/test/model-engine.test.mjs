@@ -268,3 +268,20 @@ test('model resize forwards to viewport once when rendering a point cloud', asyn
   assert.equal(resizeCalls, 1);
   h.engine.dispose();
 });
+
+test('point-cloud models release parsed geometry immediately after installing into the points engine', { timeout: 5000 }, async () => {
+  const h = harness(true);
+  await h.engine.mount({}, h.host);
+  const parsed = await parseModel(admitModel(utf8('0 0 0\n2 4 6\n'), 'xyz'));
+  let parsedDisposed = 0;
+  const origDispose = parsed.dispose.bind(parsed);
+  parsed.dispose = () => { parsedDisposed += 1; origDispose(); };
+  h.engine.setData({ format: 'xyz', bytes: utf8('0 0 0\n2 4 6\n') }, 0);
+  h.pending[0].resolve(parsed);
+  await h.whenLoaded();
+  assert.equal(parsedDisposed, 1, 'parsed point-cloud geometry is disposed immediately once copied into PointsEngine');
+  assert.deepEqual(h.engine.positionOf(1), { x: 2, y: 4, z: 6 });
+  assert.ok(h.engine.fit().distance > 0);
+  h.engine.dispose();
+  assert.equal(parsedDisposed, 1, 'disposing the engine does not double-dispose already-released parsed geometry');
+});

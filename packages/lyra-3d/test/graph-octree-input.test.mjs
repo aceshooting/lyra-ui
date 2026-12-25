@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { buildGraphOctree } from './graph-synchronous-fixture.mjs';
 
 test('the octree accepts only finite interleaved Float32 coordinates within the supported size', () => {
@@ -22,4 +23,13 @@ test('the octree owns a copy of its coordinates', () => {
   const tree = buildGraphOctree(input);
   input.fill(0);
   assert.deepEqual([...tree.positions], [1, 2, 3, 4, 5, 6]);
+});
+
+test('the octree accepts cross-realm Float32Array and refuses resizable buffers', () => {
+  const foreign = vm.runInNewContext('new Float32Array([1, 2, 3, 4, 5, 6])');
+  assert.equal(foreign instanceof Float32Array, false);
+  const tree = buildGraphOctree(foreign);
+  assert.deepEqual([...tree.positions], [1, 2, 3, 4, 5, 6]);
+  const resizable = new Float32Array(new ArrayBuffer(24, { maxByteLength: 48 }));
+  assert.throws(() => buildGraphOctree(resizable), TypeError);
 });

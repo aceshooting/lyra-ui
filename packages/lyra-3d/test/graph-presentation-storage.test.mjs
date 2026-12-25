@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { InstancedBufferGeometry } from 'three';
+import { BufferGeometry, InstancedBufferGeometry, PlaneGeometry, Vector2, Vector4 } from 'three';
+import { createGraphOrdinaryBatch } from '../dist/graph/ordinary-batches.js';
 import { createGraphSpatialNodes } from '../dist/graph/spatial-nodes.js';
 import { createGraphSpatialEdges } from '../dist/graph/spatial-edges.js';
+import { createGraphSpatialMeshPick } from '../dist/graph/spatial-node-meshes.js';
 import { createGraphEngine } from '../dist/graph/engine.js';
+import { resolveLyra3dStyle } from '../dist/core/style.js';
+import { DEFAULT_ORBIT_CAMERA } from '../dist/core/orbit.js';
 import { installFakeBrowser } from './fake-browser.mjs';
 import { triangleMesh } from './graph-node-mesh-fixtures.mjs';
 
@@ -85,6 +89,44 @@ test('engine teardown continues through a throwing geometry destructor and relea
   assert.equal(context.loseContextCalls, 1);
   assert.equal(browser.pendingFrames(), 0);
   assert.doesNotThrow(() => engine.dispose());
+});
+
+test('ordinary batch reports allocation buffers and cleans up partial handles on initialization failure', () => {
+  const world = { add() {}, remove() {} };
+  const pickWorld = { add() {}, remove() {} };
+  const view = { world, pickWorld, width: 300, height: 150, orbit: DEFAULT_ORBIT_CAMERA, style: resolveLyra3dStyle(), project: () => null };
+  const batch = createGraphOrdinaryBatch(view, { nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) });
+  batch.initializeLive();
+  const buffers = batch.allocationBuffers();
+  assert.ok(buffers.length > 0);
+  batch.dispose();
+
+  const failingView = { ...view, world: { add() { throw new Error('world add boom'); } } };
+  const failingBatch = createGraphOrdinaryBatch(failingView, { nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) });
+  assert.throws(() => failingBatch.initializeLive(), /world add boom/u);
+  assert.equal(failingBatch.allocationBuffers().length, 0);
+});
+
+test('createGraphSpatialMeshPick disposes partial geometry when attribute attachment throws', () => {
+  const base = new PlaneGeometry(2, 2);
+  const staged = Array.from({ length: 5 }, () => new Float32Array(8));
+  const uniforms = {
+    viewportSize: { value: new Vector2(100, 100) },
+    lyraView: { value: new Vector4(100, 100, 1, 1000) },
+    worldSizes: { value: 0 },
+  };
+  const origSetAttr = BufferGeometry.prototype.setAttribute;
+  let calls = 0;
+  BufferGeometry.prototype.setAttribute = function (...args) {
+    if (++calls === 4) throw new Error('attr boom');
+    return origSetAttr.apply(this, args);
+  };
+  try {
+    assert.throws(() => createGraphSpatialMeshPick(staged, 0, 2, uniforms, base), /attr boom/u);
+  } finally {
+    BufferGeometry.prototype.setAttribute = origSetAttr;
+    base.dispose();
+  }
 });
 
 for (const action of ['replace', 'dispose']) test(`task stop ${action} reentry cannot revive or overwrite a staged replacement`, async t => {

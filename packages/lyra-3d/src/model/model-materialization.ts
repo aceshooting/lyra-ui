@@ -1,4 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Line, LineBasicMaterial, LineLoop, LineSegments, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, LinearSRGBColorSpace, Mesh, MeshPhongMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter, NearestMipmapNearestFilter, NoColorSpace, Object3D, Points, PointsMaterial, RepeatWrapping, ClampToEdgeWrapping, Sphere, SRGBColorSpace, Texture, Vector3, type Material } from 'three';
+import { isThreeBufferAttribute } from '../core/three-brands.js';
 import { arrayBufferByteLength, typedArrayBuffer } from '../core/typed-arrays.js';
 import { MODEL_LIMITS } from './limits.js';
 import { ModelAdmissionError } from './admission.js';
@@ -119,7 +120,7 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
         if (source.index) geometry.setIndex(new BufferAttribute(source.index, 1));
         else if (source.indexAttribute) {
           const index = yield* attribute(source.indexAttribute);
-          if (!(index instanceof BufferAttribute) || index.itemSize !== 1 || index.normalized) throw new ModelAdmissionError('invalid');
+          if (!isThreeBufferAttribute(index) || index.itemSize !== 1 || index.normalized) throw new ModelAdmissionError('invalid');
           geometry.setIndex(index);
         }
         for (const group of source.groups) { yield 'records'; geometry.addGroup(group.start, group.count, group.materialIndex); }

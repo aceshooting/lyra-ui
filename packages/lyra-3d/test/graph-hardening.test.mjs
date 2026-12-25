@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Scene, Texture } from 'three';
+import vm from 'node:vm';
+import { BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Scene, Texture } from 'three';
 import { createGraphEngine } from '../dist/graph/engine.js';
-import { admitGraphDecorations, createGraphDecorations, createGraphDecorationsWork } from '../dist/graph/decorations.js';
+import { admitGraphDecorations, createGraphDecorations } from '../dist/graph/decorations.js';
 import { admitGraphSpatialAppearance } from '../dist/graph/spatial-appearance.js';
 import { createGraphSpatialEdges, graphSpatialEdgeFragment } from '../dist/graph/spatial-edges.js';
-import { graphSpatialEdgeVertexChunk } from '../dist/graph/spatial-paths.js';
+import { accumulateSpatialCurveExtrema, graphSpatialEdgeVertexChunk, spatialCurvePoint } from '../dist/graph/spatial-paths.js';
 import * as storage from '../dist/graph/node-mesh-storage.js';
-import { createGraphDataPreparationWork } from '../dist/graph/data-preparation.js';
-import { createGraphPresentationSnapshotWork, createGraphPresentationWork } from '../dist/graph/presentation-work.js';
 import { DEFAULT_ORBIT_CAMERA, projectOrbitPoint } from '../dist/core/orbit.js';
 import { resolveLyra3dStyle } from '../dist/core/style.js';
 import { triangleMesh } from './graph-node-mesh-fixtures.mjs';
@@ -47,14 +46,16 @@ function notifyAll(callbacks) { callbacks.hover(0); callbacks.pick(0, {}); callb
 const abortError = () => { const error = new Error('Glow setup was superseded'); error.name = 'AbortError'; return error; };
 
 test('a superseded glow setup during mount keeps the engine mounted and starts layout', async () => {
-  const viewport = fakeViewport({ setGlow: () => Promise.reject(abortError()) });
-  const { engine, jobs, host } = harness(viewport);
-  engine.setData(data(), 0); await engine.setGlow(true);
-  await engine.mount({}, host);
-  assert.equal(viewport.disposed, false);
-  assert.equal(jobs.length, 1);
-  assert.deepEqual(engine.positionOf(1), { x: 10, y: 0, z: 0 });
-  engine.dispose(); assert.equal(viewport.disposed, true);
+  for (const error of [abortError(), vm.runInNewContext('Object.assign(new Error("superseded"), { name: "AbortError" })')]) {
+    const viewport = fakeViewport({ setGlow: () => Promise.reject(error) });
+    const { engine, jobs, host } = harness(viewport);
+    engine.setData(data(), 0); await engine.setGlow(true);
+    await engine.mount({}, host);
+    assert.equal(viewport.disposed, false);
+    assert.equal(jobs.length, 1);
+    assert.deepEqual(engine.positionOf(1), { x: 10, y: 0, z: 0 });
+    engine.dispose(); assert.equal(viewport.disposed, true);
+  }
 });
 
 test('mount does not clobber a concurrent setData layout started while awaiting setGlow', async () => {
@@ -333,22 +334,34 @@ test('decoration construction failure detaches and releases every native owner',
   assert.deepEqual([canvas.width, canvas.height], [1, 1], 'the label canvas backing is released');
 });
 
-test('label preparation scans only rows whose label class is enabled', () => {
-  const nodes = 400, edges = 3;
-  const work = createGraphDataPreparationWork({ nodeCount: nodes, positions: new Float32Array(nodes * 3), source: new Uint32Array(edges), target: new Uint32Array(edges).fill(1),
-    labels: Array.from({ length: nodes }, () => 'n'), edgeLabels: Array.from({ length: edges }, () => 'e'), nodeLabels: 'none', withEdgeLabels: true });
-  let prepared;
-  for (let calls = 0; calls < 100000 && !prepared; calls++) { const step = work.step(4096); if (step.done) prepared = step.value.data; }
-  const context = { setTransform() {}, clearRect() {}, fillText() {} };
+test('decoration labels draw only enabled label classes', () => {
+  const viewport = { world: new Group(), pickWorld: new Group(), scene: new Scene(), width: 640, height: 480,
+    orbit: DEFAULT_ORBIT_CAMERA, style: resolveLyra3dStyle(), project(point) { return projectOrbitPoint(point, this.orbit, this); } };
+  const drawn = [];
+  const context = { setTransform() {}, clearRect() {}, fillText(text) { drawn.push(text); }, strokeText() {}, measureText: () => ({ width: 20 }) };
   const canvas = { width: 1, height: 1, getContext: () => context };
-  const decorations = createGraphDecorationsWork(prepared, { width: 640, height: 480, orbit: DEFAULT_ORBIT_CAMERA, style: resolveLyra3dStyle(),
-    state: emptyState(), fittedDistance: 500, revision: 0 }, () => canvas);
-  let considered = 0, value;
+  const nodes = 8, edges = 3;
+  const graph = {
+    nodeCount: nodes,
+    source: new Uint32Array([0, 1, 2]),
+    target: new Uint32Array([1, 2, 3]),
+    ...admitGraphDecorations({
+      labels: Array.from({ length: nodes }, (_, i) => `n${i}`),
+      edgeLabels: Array.from({ length: edges }, (_, i) => `e${i}`),
+      nodeLabels: 'none',
+      withEdgeLabels: true,
+    }, nodes, edges),
+  };
+  const decorations = createGraphDecorations(viewport, graph, () => canvas);
   try {
-    for (let calls = 0; calls < 100000 && !value; calls++) { const step = decorations.step(4096); considered += step.consideredLabels; value = step.value; }
-  } finally { decorations.dispose(); }
-  assert.ok(considered <= edges + 2, `considered ${considered} label rows`);
-  value.batch.dispose();
+    const positions = new Float32Array(nodes * 3);
+    for (let i = 0; i < nodes; i++) positions[i * 3] = (i - 4) * 20;
+    const positionOf = (row) => ({ x: positions[row * 3], y: positions[row * 3 + 1], z: positions[row * 3 + 2] });
+    decorations.update({ positionOf, state: emptyState(), fittedDistance: 500, time: 0, revision: 0 });
+    assert.deepEqual(drawn, ['e0', 'e1', 'e2']);
+  } finally {
+    decorations.dispose();
+  }
 });
 
 test('focused spatial edges paint the focus color with the emphasized stroke width', () => {
@@ -374,24 +387,23 @@ test('the dash atlas row reaches the fragment stage as a rounded flat value', ()
   assert.match(graphSpatialEdgeFragment, /flat varying float patternRow;/);
   assert.match(graphSpatialEdgeFragment, /floor\(patternRow\+0\.5\)\*64\.0/);
   assert.doesNotMatch(graphSpatialEdgeFragment, /pattern\.x/);
+
+  // Exercise the Z-smallest curve axis branch in both spatialCurvePoint and accumulateSpatialCurveExtrema.
+  const mid = spatialCurvePoint({ x: 0, y: 0, z: 0 }, { x: 10, y: 10, z: 1 }, 0.5, 0.5);
+  assert.ok(Number.isFinite(mid.x) && Number.isFinite(mid.y) && Number.isFinite(mid.z));
+  const extent = new Float64Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+  accumulateSpatialCurveExtrema(0, 0, 0, 10, 10, 1, 0.5, extent);
+  assert.ok(extent[0] <= extent[3] && extent[1] <= extent[4]);
 });
 
-test('staged presentation refuses non-finite, accessor or non-positive orbit inputs', () => {
-  const raw = { nodeCount: 1, positions: new Float32Array(3), source: new Uint32Array(), target: new Uint32Array() };
-  const drain = (work) => {
-    try { for (let calls = 0; calls < 100000; calls++) { const step = work.step(4096); if (step.done) return step.value; } }
-    finally { work.dispose(); }
-    assert.fail('work did not finish');
-  };
-  const prepared = drain(createGraphDataPreparationWork(raw));
-  const presentation = drain(createGraphPresentationSnapshotWork({ presentation: { style: {}, state: emptyState() }, inheritedStyle: resolveLyra3dStyle(), inheritedState: emptyState() }));
-  const input = (orbit) => ({ prepared, presentation, width: 640, height: 480, orbit, fittedDistance: 500, revision: 0, firstOwner: false, dependencies: {} });
-  const accessor = { ...DEFAULT_ORBIT_CAMERA };
-  Object.defineProperty(accessor, 'yaw', { enumerable: true, get() { return 0; } });
-  for (const orbit of [{ ...DEFAULT_ORBIT_CAMERA, yaw: Number.NaN }, { ...DEFAULT_ORBIT_CAMERA, distance: 0 }, { ...DEFAULT_ORBIT_CAMERA, distance: -5 },
-    { ...DEFAULT_ORBIT_CAMERA, target: { x: 0, y: Infinity, z: 0 } }, { ...DEFAULT_ORBIT_CAMERA, target: null }, accessor]) {
-    const work = createGraphPresentationWork(input(orbit));
-    try { assert.throws(() => { for (let calls = 0; calls < 100000; calls++) if (work.step(4096).done) break; }, RangeError); }
-    finally { work.dispose(); }
-  }
+test('scene storage accounting includes InstancedMesh instance attributes', async () => {
+  const viewport = fakeViewport({ pickScene: new Scene() });
+  const { engine, host } = harness(viewport);
+  engine.setData(data({ spatialAppearance: {} }), 0); await engine.mount({}, host);
+  const instanced = new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial(), 1);
+  instanced.setColorAt(0, new Color(1, 0, 0));
+  viewport.scene.add(instanced);
+  assert.doesNotThrow(() => engine.setNodeMeshes([triangleMesh(), null]));
+  instanced.geometry.dispose(); instanced.material.dispose(); instanced.dispose();
+  engine.dispose();
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { serveLyra3dTask, startLyra3dTask, transferablesOf } from '../dist/core/index.js';
 
 /** Counts to `input.steps`, emitting the running count as a fresh Float32Array every step. */
@@ -200,10 +201,22 @@ test('serves a kernel from a worker scope with transfer and bounded in-flight ou
   scope.send({ type: 'stop' });
 });
 
-test('reports a kernel error from a worker scope', async () => {
+test('reports a kernel error from a worker scope, including cross-realm Error and string throws', async () => {
   const scope = fakeScope();
   serveLyra3dTask(() => ({ step() { throw new Error('bad input'); } }), scope);
   scope.send({ type: 'start', input: {} });
   await wait(10);
   assert.deepEqual(scope.posted.map(({ message }) => message), [{ type: 'error', message: 'bad input' }]);
+
+  const foreignScope = fakeScope();
+  serveLyra3dTask(() => ({ step() { throw vm.runInNewContext('new Error("cross-realm fail")'); } }), foreignScope);
+  foreignScope.send({ type: 'start', input: {} });
+  await wait(10);
+  assert.deepEqual(foreignScope.posted.map(({ message }) => message), [{ type: 'error', message: 'cross-realm fail' }]);
+
+  const stringScope = fakeScope();
+  serveLyra3dTask(() => ({ step() { throw 'plain failure'; } }), stringScope);
+  stringScope.send({ type: 'start', input: {} });
+  await wait(10);
+  assert.deepEqual(stringScope.posted.map(({ message }) => message), [{ type: 'error', message: 'plain failure' }]);
 });

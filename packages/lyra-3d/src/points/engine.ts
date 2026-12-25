@@ -339,7 +339,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     async mount(nextContainer, nextHost) {
       if (disposed || mounted) throw new Error('Points engine cannot be mounted twice');
       mounted = true; mountEpoch++; container = nextContainer; host = nextHost;
-      openViewport();
+      try { openViewport(); }
+      catch (error) { container = undefined; host = undefined; throw error; }
     },
     prepareXrPresentation(options) {
       try {
@@ -365,6 +366,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       if (disposed) return;
       if (!Number.isSafeInteger(nextRevision) || nextRevision <= revision) throw new RangeError('Points revision must increase');
       const admitted = admitPointsData(input);
+      if (disposed) return;
+      if (nextRevision <= revision) throw new RangeError('Points revision must increase');
       closeNativeDraw();
       data = admitted; revision = nextRevision; profileEpoch++;
       try { camera = constrain(viewport?.orbit ?? camera); viewport?.setOrbit(camera); build(); }
@@ -374,6 +377,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     setStyle(next) {
       if (disposed) return;
       const owned = snapshotLyra3dStyle(next);
+      if (disposed) return;
       closeNativeDraw(); style = owned; profileEpoch++;
       try { viewport?.setStyle(owned); paint(); }
       finally { cancelPendingLabels(); }
@@ -382,7 +386,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     setState(next) {
       if (disposed) return;
       const update = snapshotVisualState(next, state, (data?.positions.length ?? 0) / 3);
-      if (!update.changed) return;
+      if (disposed || !update.changed) return;
       closeNativeDraw(); state = update.state; profileEpoch++;
       try { if (viewport) { points?.paintState(viewport.style, state, update.rows); frame(); viewport.invalidate(); } }
       finally { cancelPendingLabels(); }

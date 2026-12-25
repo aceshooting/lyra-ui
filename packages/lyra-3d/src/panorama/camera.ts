@@ -1,13 +1,18 @@
 import type { Lyra3dWorldPoint } from '../core/contract.js';
 import type { Lyra3dOrbitCamera } from '../core/orbit.js';
 import type { PanoramaCamera } from './types.js';
-const finite = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+function ownFinite(source: unknown, key: string, fallback: number): number {
+  if (typeof source !== 'object' || source === null) return fallback;
+  const descriptor = Object.getOwnPropertyDescriptor(source, key);
+  const value: unknown = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
 const tau = Math.PI * 2;
 export function normalizePanoramaCamera(value: Partial<PanoramaCamera>): PanoramaCamera {
-  const yaw = finite(value?.yaw, 0);
+  const yaw = ownFinite(value, 'yaw', 0);
   return { yaw: ((yaw + Math.PI) % tau + tau) % tau - Math.PI,
-    pitch: Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, finite(value?.pitch, 0))),
-    fieldOfView: Math.max(20, Math.min(100, finite(value?.fieldOfView, 75))) };
+    pitch: Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, ownFinite(value, 'pitch', 0))),
+    fieldOfView: Math.max(20, Math.min(100, ownFinite(value, 'fieldOfView', 75))) };
 }
 export function panoramaPoint(yaw: number, pitch: number, radius = 10): Lyra3dWorldPoint {
   return { x: radius * Math.sin(yaw) * Math.cos(pitch) || 0, y: -radius * Math.sin(pitch) || 0, z: -radius * Math.cos(yaw) * Math.cos(pitch) || 0 };

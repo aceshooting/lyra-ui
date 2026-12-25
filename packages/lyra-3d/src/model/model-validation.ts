@@ -1,11 +1,12 @@
-import { Box3, BufferAttribute, BufferGeometry, InterleavedBufferAttribute, Object3D, Vector3 } from 'three';
+import { Box3, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { isThreeBufferAttribute, isThreeBufferGeometry, isThreeInterleavedBufferAttribute } from '../core/three-brands.js';
 import { ModelAdmissionError } from './admission.js';
 import { MODEL_LIMITS as LIMIT } from './limits.js';
 import type { ModelAdmission } from './types.js';
 interface ParsedMeasurements { bounds: Box3 | null; vertices: number; indices: number }
 function requireValid(value: unknown): asserts value { if (!value) throw new ModelAdmissionError('invalid'); }
 function finite(value: number): void { requireValid(Number.isFinite(value) && Math.abs(value) <= LIMIT.coordinate); }
-function geometryObject(value: Object3D): value is Object3D & { geometry: BufferGeometry } { return 'geometry' in value && value.geometry instanceof BufferGeometry && 'material' in value; }
+function geometryObject(value: Object3D): value is Object3D & { geometry: BufferGeometry } { return 'geometry' in value && isThreeBufferGeometry(value.geometry) && 'material' in value; }
 
 /** Independently verify the loader's result before any camera calculation or GPU upload. */
 export function validateParsedModel(roots: readonly Object3D[], admission: ModelAdmission): ParsedMeasurements {
@@ -31,13 +32,13 @@ export function validateParsedModel(roots: readonly Object3D[], admission: Model
       if (!geometries.has(geometry)) {
         geometries.add(geometry);
         for (const attribute of Object.values(geometry.attributes)) {
-          requireValid(attribute instanceof BufferAttribute || attribute instanceof InterleavedBufferAttribute);
+          requireValid(isThreeBufferAttribute(attribute) || isThreeInterleavedBufferAttribute(attribute));
           requireValid(Number.isSafeInteger(attribute.count) && attribute.count === position.count && attribute.itemSize >= 1 && attribute.itemSize <= 4);
-          charge(attribute instanceof InterleavedBufferAttribute ? attribute.data.array.buffer : attribute.array.buffer);
+          charge(isThreeInterleavedBufferAttribute(attribute) ? attribute.data.array.buffer : attribute.array.buffer);
           for (let i = 0; i < attribute.count; i++) for (let axis = 0; axis < attribute.itemSize; axis++) finite(attribute.getComponent(i, axis));
         }
         if (geometry.index) {
-          requireValid(geometry.index instanceof BufferAttribute && !(geometry.index instanceof InterleavedBufferAttribute));
+          requireValid(isThreeBufferAttribute(geometry.index) && !isThreeInterleavedBufferAttribute(geometry.index));
           requireValid(geometry.index.itemSize === 1 && !geometry.index.normalized && Number.isSafeInteger(geometry.index.count) && geometry.index.count >= 0);
           charge(geometry.index.array.buffer);
           for (let i = 0; i < geometry.index.count; i++) {

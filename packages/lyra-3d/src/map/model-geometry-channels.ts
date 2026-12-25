@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, InterleavedBufferAttribute, Material, Object3D } from 'three';
+import type { BufferAttribute, BufferGeometry, InterleavedBufferAttribute, Material, Object3D } from 'three';
+import { isThreeBufferAttribute, isThreeBufferGeometry, isThreeInterleavedBufferAttribute, isThreeMaterial, isThreeObject3D } from '../core/three-brands.js';
 import { instantiatePreparedModel, snapshotModelLease, type ModelInstance, type ModelPreparationBudget, type ModelStorageLease, type ModelStorageReceipt, type PreparedModelAsset } from '../model/model-asset.js';
 import { ModelAdmissionError } from '../model/model-admission-error.js';
 import { MODEL_LIMITS } from '../model/limits.js';
@@ -61,7 +62,7 @@ function kindOf(node: Object3D): MapModelPrimitiveKind {
   return invalid();
 }
 function attribute(value: unknown, sizes: readonly number[], count?: number): Attribute {
-  if (!(value instanceof BufferAttribute) && !(value instanceof InterleavedBufferAttribute)) return invalid();
+  if (!isThreeBufferAttribute(value) && !isThreeInterleavedBufferAttribute(value)) return invalid();
   integer(value.count, MODEL_LIMITS.vertices);
   if (!sizes.includes(value.itemSize) || (count !== undefined && value.count !== count)) return invalid();
   return value;
@@ -101,7 +102,7 @@ export function createMapModelChannelWork(input: MapModelChannelInput): ModelInc
     if (retired) throw new DOMException('Model channel work was retired', 'AbortError');
   };
   try {
-    if (!instance || !(instance.object instanceof Object3D) || typeof instance.dispose !== 'function') return invalid();
+    if (!instance || !isThreeObject3D(instance.object) || typeof instance.dispose !== 'function') return invalid();
     budget = input.budget; signal = input.signal;
     if (!budget || typeof budget.reserve !== 'function') return invalid();
     current();
@@ -145,7 +146,7 @@ export function createMapModelChannelWork(input: MapModelChannelInput): ModelInc
     const count = range.count === Infinity ? total - start : integer(range.count, MODEL_LIMITS.indices);
     const end = Math.min(total, start + count), result: Membership[] = [];
     if (!Array.isArray(node.material)) {
-      if (!(node.material instanceof Material)) return invalid();
+      if (!isThreeMaterial(node.material)) return invalid();
       if (end > start) result.push({ index: 0, start, count: end - start, material: node.material });
       return result;
     }
@@ -156,7 +157,7 @@ export function createMapModelChannelWork(input: MapModelChannelInput): ModelInc
       const group = node.geometry.groups[index]!;
       const a = integer(group.start, total), size = integer(group.count, MODEL_LIMITS.indices);
       const material = node.material[integer(group.materialIndex, Math.max(0, node.material.length - 1))];
-      if (!(material instanceof Material)) return invalid();
+      if (!isThreeMaterial(material)) return invalid();
       const from = Math.max(start, a), to = Math.min(end, a + size);
       if (to > from) result.push({ index, start: from, count: to - from, material });
     }
@@ -179,7 +180,7 @@ export function createMapModelChannelWork(input: MapModelChannelInput): ModelInc
       if (!('geometry' in object)) continue;
       if (++drawableCount > MODEL_LIMITS.entries) return limited();
       const node = object as Drawable;
-      if (!(node.geometry instanceof BufferGeometry)) return invalid();
+      if (!isThreeBufferGeometry(node.geometry)) return invalid();
       const kind = kindOf(node);
       const position = attribute(node.geometry.getAttribute('position'), [3]);
       sourceVertices += position.count;

@@ -1,5 +1,6 @@
 import type { Lyra3dState } from '../core/contract.js';
 import { disposeAll } from '../core/dispose.js';
+import { isArrayBuffer } from '../core/typed-arrays.js';
 import type { ResolvedLyra3dStyle } from '../core/style.js';
 import { Lyra3dXrError } from '../xr/types.js';
 import type { Lyra3dXrErrorCode } from '../xr/types.js';
@@ -224,7 +225,7 @@ function initialize(work: Work): void {
 
 type Buffers = [ArrayBuffer, ArrayBuffer, ArrayBuffer | undefined, ArrayBuffer | undefined];
 function ownedBuffer(buffer: ArrayBufferLike): ArrayBuffer {
-  if (!(buffer instanceof ArrayBuffer)) throw new TypeError('Invalid label allocation backing store.');
+  if (!isArrayBuffer(buffer)) throw new TypeError('Invalid label allocation backing store.');
   return buffer;
 }
 

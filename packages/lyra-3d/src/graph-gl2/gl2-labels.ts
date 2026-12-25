@@ -3,21 +3,26 @@
  * of the raw WebGL2 graph surface, driven by a zero-allocation flat top-2 screen-space grid.
  */
 
-import type { Lyra3dState, Lyra3dStyle } from '../core/contract.js';
+import type { Lyra3dState } from '../core/contract.js';
 import { LYRA_3D_FIELD_OF_VIEW, orbitNearPlane, projectOrbitPoint, type Lyra3dOrbitCamera, type Lyra3dViewportSize } from '../core/orbit.js';
+import type { Lyra3dRgba, ResolvedLyra3dStyle } from '../core/style.js';
 
 const TEXT_WIDTH_LRU_MAX = 4096;
 const DEFAULT_CELL_PX = 128;
 const DEFAULT_CELL_CAP = 2;
+const MAX_LABEL_CANVAS = 2048;
+const MAX_GRID_CELLS = 4096;
 
-export interface Gl2LabelCandidate {
-  readonly index: number;
-  readonly x: number;
-  readonly y: number;
-  readonly radiusPx: number;
-  readonly text: string;
-  readonly priority: number;
-  readonly dimmed: boolean;
+function rgbaCss(color: Lyra3dRgba): string {
+  return `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a})`;
+}
+
+function labelHaloCss(style: ResolvedLyra3dStyle): string {
+  if (style.background.a >= 0.5) return rgbaCss(style.background);
+  const { r, g, b } = style.foreground;
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  return luminance > Math.sqrt(0.05 * 1.05) - 0.05 ? 'rgba(0, 0, 0, 0.85)' : 'rgba(255, 255, 255, 0.85)';
 }
 
 export interface Gl2LabelDrawInput {
@@ -31,7 +36,7 @@ export interface Gl2LabelDrawInput {
   readonly camera: Lyra3dOrbitCamera;
   readonly fittedDistance: number;
   readonly viewport: Lyra3dViewportSize;
-  readonly style: Lyra3dStyle;
+  readonly style: ResolvedLyra3dStyle;
   readonly state: Lyra3dState;
   readonly dimmedOpacity: number;
   readonly labelLimit: number;
@@ -70,49 +75,6 @@ export class Gl2TextWidthCache {
 
   clear(): void {
     this.cache.clear();
-  }
-}
-
-/**
- * Spatial cell bucket grid that prioritizes selected > focused > hovered > degree/radius
- * and caps visible labels per cell so 100k-node graphs stay legible and fast.
- */
-export class Gl2LabelGrid {
-  private readonly buckets = new Map<number, Gl2LabelCandidate[]>();
-  private readonly cellPx: number;
-
-  constructor(cellPx = DEFAULT_CELL_PX) {
-    this.cellPx = Math.max(32, cellPx);
-  }
-
-  clear(): void {
-    this.buckets.clear();
-  }
-
-  insert(candidate: Gl2LabelCandidate): void {
-    const cx = Math.floor(candidate.x / this.cellPx);
-    const cy = Math.floor(candidate.y / this.cellPx);
-    const key = ((cx + 0x40000) * 0x80000) + (cy + 0x40000);
-    let bucket = this.buckets.get(key);
-    if (!bucket) {
-      bucket = [];
-      this.buckets.set(key, bucket);
-    }
-    bucket.push(candidate);
-  }
-
-  collect(maxPerCell = DEFAULT_CELL_CAP, totalCap = 256): Gl2LabelCandidate[] {
-    const selected: Gl2LabelCandidate[] = [];
-    for (const bucket of this.buckets.values()) {
-      if (bucket.length > 1) bucket.sort((a, b) => b.priority - a.priority);
-      const take = Math.min(bucket.length, maxPerCell);
-      for (let i = 0; i < take; i++) selected.push(bucket[i]!);
-    }
-    if (selected.length > totalCap) {
-      selected.sort((a, b) => b.priority - a.priority);
-      selected.length = totalCap;
-    }
-    return selected;
   }
 }
 
@@ -173,7 +135,9 @@ export class Gl2LabelOverlay {
 
   draw(container: HTMLElement, input: Gl2LabelDrawInput): void {
     const zoom = input.fittedDistance / Math.max(input.camera.distance, 1e-4);
+    const limit = Number.isFinite(input.labelLimit) ? Math.max(0, Math.min(20_000, Math.floor(input.labelLimit))) : 256;
     const showLabels =
+      limit > 0 &&
       Boolean(input.labels && input.labels.length > 0) &&
       input.nodeLabels !== 'none' &&
       (input.nodeLabels === 'always' || zoom >= 0.5);
@@ -186,11 +150,11 @@ export class Gl2LabelOverlay {
     const ctx = this.ensureCanvas(container);
     if (!ctx || !this.canvas) return;
 
-    const dpr = Math.max(0.25, Math.min(4, input.style.devicePixelRatio || 1));
-    const cssW = Math.max(1, input.viewport.width);
-    const cssH = Math.max(1, input.viewport.height);
-    const pixelW = Math.max(1, Math.round(cssW * dpr));
-    const pixelH = Math.max(1, Math.round(cssH * dpr));
+    const cssW = Math.max(1, Number.isFinite(input.viewport.width) ? input.viewport.width : 1);
+    const cssH = Math.max(1, Number.isFinite(input.viewport.height) ? input.viewport.height : 1);
+    const ratio = Math.min(input.style.devicePixelRatio, MAX_LABEL_CANVAS / Math.max(1, cssW, cssH));
+    const pixelW = Math.max(1, Math.min(MAX_LABEL_CANVAS, Math.round(cssW * ratio)));
+    const pixelH = Math.max(1, Math.min(MAX_LABEL_CANVAS, Math.round(cssH * ratio)));
     if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;
@@ -200,17 +164,31 @@ export class Gl2LabelOverlay {
     }
     ctx.setTransform(pixelW / cssW, 0, 0, pixelH / cssH, 0, 0);
 
-    const fontSize = Math.max(1, input.style.fontSize || 12);
-    const font = `${fontSize}px ${input.style.fontFamily || 'system-ui, sans-serif'}`;
+    const fontSize = input.style.fontSize;
+    const font = `${fontSize}px ${input.style.fontFamily}`;
+    const rtl = input.style.direction === 'rtl';
     ctx.font = font;
     ctx.textBaseline = 'middle';
-    ctx.direction = input.style.direction === 'rtl' ? 'rtl' : 'ltr';
+    ctx.direction = rtl ? 'rtl' : 'ltr';
     let drew = false;
 
     if (showLabels && input.labels) {
       const margin = Math.max(24, fontSize * 2);
-      const cols = Math.max(1, Math.ceil((cssW + margin * 2) / DEFAULT_CELL_PX));
-      const rows = Math.max(1, Math.ceil((cssH + margin * 2) / DEFAULT_CELL_PX));
+      const spanW = cssW + margin * 2;
+      const spanH = cssH + margin * 2;
+      let cellPx = DEFAULT_CELL_PX;
+      let cols = Math.max(1, Math.ceil(spanW / cellPx));
+      let rows = Math.max(1, Math.ceil(spanH / cellPx));
+      if (cols * rows > MAX_GRID_CELLS) {
+        cellPx = Math.max(DEFAULT_CELL_PX, Math.sqrt((spanW * spanH) / MAX_GRID_CELLS));
+        cols = Math.max(1, Math.ceil(spanW / cellPx));
+        rows = Math.max(1, Math.ceil(spanH / cellPx));
+        while (cols * rows > MAX_GRID_CELLS) {
+          cellPx *= 1.25;
+          cols = Math.max(1, Math.ceil(spanW / cellPx));
+          rows = Math.max(1, Math.ceil(spanH / cellPx));
+        }
+      }
       const totalSlots = this.prepareCells(cols * rows);
       const cellIdx = this.cellIdx;
       const cellPrio = this.cellPrio;
@@ -237,7 +215,7 @@ export class Gl2LabelOverlay {
       const hasDimmed = state.dimmed.size > 0;
       const focusIdx = state.focus;
       const hoverIdx = state.hover;
-      const invCell = 1 / DEFAULT_CELL_PX;
+      const invCell = 1 / cellPx;
 
       for (let i = 0; i < input.nodeCount; i++) {
         const text = labels[i];
@@ -256,7 +234,8 @@ export class Gl2LabelOverlay {
         if (px < -margin || px > cssW + margin || py < -margin || py > cssH + margin) {
           continue;
         }
-        const diameter = sizes?.[i] ?? defaultDiameter;
+        const rawDiameter = sizes?.[i] ?? defaultDiameter;
+        const diameter = Number.isFinite(rawDiameter) && rawDiameter >= 0 ? rawDiameter : defaultDiameter;
         const radiusPx = worldSized ? (diameter * 0.5) * scale : diameter * 0.5;
         const selected = hasSelected && state.selected.has(i);
         const focused = focusIdx === i;
@@ -267,7 +246,7 @@ export class Gl2LabelOverlay {
           (hovered ? 500_000 : 0) +
           (degrees[i] ?? 0) * 100 +
           radiusPx;
-        const lx = px + radiusPx + 4;
+        const lx = rtl ? px - radiusPx - 4 : px + radiusPx + 4;
         const gx = Math.max(0, Math.min(cols - 1, Math.floor((lx + margin) * invCell)));
         const gy = Math.max(0, Math.min(rows - 1, Math.floor((py + margin) * invCell)));
         const s0 = (gy * cols + gx) * DEFAULT_CELL_CAP;
@@ -299,26 +278,25 @@ export class Gl2LabelOverlay {
       for (let s = 0; s < totalSlots; s++) {
         if (cellIdx[s]! >= 0) winnerSlots[winnerCount++] = s;
       }
-      const limit = Math.max(1, input.labelLimit);
       if (winnerCount > limit) {
         winnerSlots.subarray(0, winnerCount).sort((a, b) => cellPrio[b]! - cellPrio[a]!);
         winnerCount = limit;
       }
 
-      ctx.textAlign = 'left';
+      const dimmedOpacity = Number.isFinite(input.dimmedOpacity) ? Math.max(0, Math.min(1, input.dimmedOpacity)) : 0.35;
+      ctx.textAlign = rtl ? 'right' : 'left';
       ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
-      const strokeBg = input.style.background === 'rgba(0, 0, 0, 0)' ? 'rgba(255, 255, 255, 0.85)' : input.style.background;
-      ctx.strokeStyle = strokeBg;
-      ctx.fillStyle = input.style.foreground;
+      ctx.strokeStyle = labelHaloCss(input.style);
+      ctx.fillStyle = rgbaCss(input.style.foreground);
       for (let w = 0; w < winnerCount; w++) {
         const slot = winnerSlots[w]!;
         const x = cellX[slot]!;
         const y = cellY[slot]!;
         const text = labels[cellIdx[slot]!]!;
         const width = this.widths.measure(ctx, font, text);
-        if (x > cssW || x + width < 0) continue;
-        ctx.globalAlpha = cellDimmed[slot] !== 0 && !input.style.forcedColors ? input.dimmedOpacity : 1;
+        if (rtl ? (x < 0 || x - width > cssW) : (x > cssW || x + width < 0)) continue;
+        ctx.globalAlpha = cellDimmed[slot] !== 0 && !input.style.forcedColors ? dimmedOpacity : 1;
         ctx.strokeText(text, x, y);
         ctx.fillText(text, x, y);
         drew = true;
@@ -331,12 +309,13 @@ export class Gl2LabelOverlay {
       const projected = projectOrbitPoint(
         { x: input.positions[i * 3]!, y: input.positions[i * 3 + 1]!, z: input.positions[i * 3 + 2]! },
         input.camera,
-        input.viewport,
+        { width: cssW, height: cssH },
       );
       if (projected) {
-        const diameter = input.sizes?.[i] ?? input.style.pointSize;
+        const rawDiameter = input.sizes?.[i] ?? input.style.pointSize;
+        const diameter = Number.isFinite(rawDiameter) && rawDiameter >= 0 ? rawDiameter : input.style.pointSize;
         const radiusPx = input.sizeUnits === 'world' ? (diameter * 0.5) * projected.scale : diameter * 0.5;
-        ctx.strokeStyle = input.style.focus;
+        ctx.strokeStyle = rgbaCss(input.style.focus);
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(projected.x, projected.y, Math.max(6, radiusPx + 4), 0, Math.PI * 2);

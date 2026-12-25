@@ -1,4 +1,5 @@
 import { LoadingManager } from 'three';
+import { isAbortError } from '../core/errors.js';
 import { ModelAdmissionError, readModelAdmission } from './admission.js';
 import { aborted, disposeParserContext, type FormatParser, type ModelParserContext, type ParsedModel } from './model-parser-common.js';
 import { validateParsedModel } from './model-validation.js';
@@ -36,7 +37,7 @@ export async function parseModel(admission: ModelAdmission, options: ModelParseO
     let disposed = false; transferred = true;
     return { object, ...measured, dispose() { if (!disposed) { disposed = true; disposeParserContext(context); } } };
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    if (isAbortError(error)) throw error;
     if (error instanceof ModelAdmissionError) throw error;
     throw new ModelAdmissionError('invalid');
   } finally {

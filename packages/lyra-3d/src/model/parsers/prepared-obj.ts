@@ -16,13 +16,13 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
   const plan = input.plan;
   function* decode(): ModelWorkGenerator<ModelDescriptor> {
     yield 'records'; const sourcePositions = services.allocateAttribute('f64', plan.vertices * 3) as Float64Array;
-    yield 'records'; const sourceColors = services.allocateAttribute('f64', plan.vertices * 3) as Float64Array;
-    yield 'records'; const sourceNormals = services.allocateAttribute('f64', plan.normals * 3) as Float64Array;
-    yield 'records'; const sourceUvs = services.allocateAttribute('f64', plan.uvs * 2) as Float64Array;
+    const sourceColors = plan.hasColors ? (yield 'records', services.allocateAttribute('f64', plan.vertices * 3) as Float64Array) : undefined;
+    const sourceNormals = plan.normals > 0 ? (yield 'records', services.allocateAttribute('f64', plan.normals * 3) as Float64Array) : undefined;
+    const sourceUvs = plan.uvs > 0 ? (yield 'records', services.allocateAttribute('f64', plan.uvs * 2) as Float64Array) : undefined;
     yield 'records'; const positions = services.allocateAttribute('f32', input.counts.vertices * 3) as Float32Array;
     yield 'records'; const normals = services.allocateAttribute('f32', input.counts.vertices * 3) as Float32Array;
-    yield 'records'; const colors = services.allocateAttribute('f64', input.counts.vertices * 3) as Float64Array;
-    yield 'records'; const uvs = services.allocateAttribute('f32', input.counts.vertices * 2) as Float32Array;
+    const colors = plan.hasColors ? (yield 'records', services.allocateAttribute('f64', input.counts.vertices * 3) as Float64Array) : undefined;
+    const uvs = plan.uvs > 0 ? (yield 'records', services.allocateAttribute('f32', input.counts.vertices * 2) as Float32Array) : undefined;
     let vertexCount = 0; let normalCount = 0; let uvCount = 0;
     let positionOffset = 0; let normalOffset = 0; let colorOffset = 0; let uvOffset = 0;
     const section = (name: string, declared: boolean): ObjSection => ({ name, declared, smooth: true, kind: 'mesh', position: positionOffset, normal: normalOffset, color: colorOffset, uv: uvOffset, positions: 0, normals: 0, colors: 0, uvs: 0, hasUV: false });
@@ -32,7 +32,7 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
     });
     function* addColors(vertices: readonly number[]): ModelWorkGenerator<void> {
       // Admission keeps authored and unauthored colors out of one section.
-      if (Number.isNaN(sourceColors[vertices[0]! * 3]!)) return;
+      if (!sourceColors || !colors || Number.isNaN(sourceColors[vertices[0]! * 3]!)) return;
       yield modelWorkBatch('scalars', vertices.length * 3, (scalar) => {
         const axis = scalar % 3; colors[colorOffset++] = sourceColors[vertices[(scalar - axis) / 3]! * 3 + axis]!; current.colors++;
       });
@@ -43,7 +43,7 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
       yield addPositions(vertices); yield* addColors(vertices);
       if (a[2] !== undefined && a[2] !== '') {
         const sources = references.map(reference => indexOf(reference[2], normalCount));
-        yield modelWorkBatch('scalars', 9, (scalar) => { const axis = scalar % 3; normals[normalOffset++] = sourceNormals[sources[(scalar - axis) / 3]! * 3 + axis]!; current.normals++; });
+        yield modelWorkBatch('scalars', 9, (scalar) => { const axis = scalar % 3; normals[normalOffset++] = sourceNormals![sources[(scalar - axis) / 3]! * 3 + axis]!; current.normals++; });
       } else {
         yield 'records';
         const [ia, ib, ic] = vertices as [number, number, number];
@@ -53,10 +53,12 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
         const inverseLength = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); const normal = [x * inverseLength, y * inverseLength, z * inverseLength];
         yield modelWorkBatch('scalars', 9, (scalar) => { normals[normalOffset++] = normal[scalar % 3]!; current.normals++; });
       }
-      const hasUV = a[1] !== undefined && a[1] !== '';
-      if (hasUV) current.hasUV = true;
-      const sources = hasUV ? references.map(reference => indexOf(reference[1], uvCount)) : [];
-      yield modelWorkBatch('scalars', 6, (scalar) => { const axis = scalar % 2; uvs[uvOffset++] = hasUV ? sourceUvs[sources[(scalar - axis) / 2]! * 2 + axis]! : 0; current.uvs++; });
+      if (sourceUvs && uvs) {
+        const hasUV = a[1] !== undefined && a[1] !== '';
+        if (hasUV) current.hasUV = true;
+        const sources = hasUV ? references.map(reference => indexOf(reference[1], uvCount)) : [];
+        yield modelWorkBatch('scalars', 6, (scalar) => { const axis = scalar % 2; uvs[uvOffset++] = hasUV ? sourceUvs[sources[(scalar - axis) / 2]! * 2 + axis]! : 0; current.uvs++; });
+      }
     }
     const bytes = input.input.bytes; const decoder = new TextDecoder(); let start = 0;
     while (start < bytes.length) {
@@ -70,14 +72,14 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
       if (directive === 'v') {
         yield modelWorkBatch('scalars', 3, (axis) => {
           sourcePositions[vertexCount * 3 + axis] = Number.parseFloat(row[axis + 1]!);
-          sourceColors[vertexCount * 3 + axis] = row.length >= 7 ? Number.parseFloat(row[axis + 4]!) : NaN;
+          if (sourceColors) sourceColors[vertexCount * 3 + axis] = row.length >= 7 ? Number.parseFloat(row[axis + 4]!) : NaN;
         });
         vertexCount++;
       } else if (directive === 'vn') {
-        yield modelWorkBatch('scalars', 3, (axis) => { sourceNormals[normalCount * 3 + axis] = Number.parseFloat(row[axis + 1]!); });
+        yield modelWorkBatch('scalars', 3, (axis) => { sourceNormals![normalCount * 3 + axis] = Number.parseFloat(row[axis + 1]!); });
         normalCount++;
       } else if (directive === 'vt') {
-        yield modelWorkBatch('scalars', 2, (axis) => { sourceUvs[uvCount * 2 + axis] = Number.parseFloat(row[axis + 1]!); });
+        yield modelWorkBatch('scalars', 2, (axis) => { sourceUvs![uvCount * 2 + axis] = Number.parseFloat(row[axis + 1]!); });
         uvCount++;
       } else if (directive === 'o' || directive === 'g') {
         const name = line.slice(1).trim();
@@ -109,9 +111,11 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
         for (let index = 0; index < lineVertices.length - 1; index++) {
           yield addPositions([indexOf(lineVertices[index], vertexCount), indexOf(lineVertices[index + 1], vertexCount)]);
         }
-        for (let index = 0; index < lineUvs.length - 1; index++) for (const part of [lineUvs[index], lineUvs[index + 1]]) {
-          const uv = indexOf(part, uvCount);
-          yield modelWorkBatch('scalars', 2, (axis) => { uvs[uvOffset++] = sourceUvs[uv * 2 + axis]!; current.uvs++; });
+        if (sourceUvs && uvs) {
+          for (let index = 0; index < lineUvs.length - 1; index++) for (const part of [lineUvs[index], lineUvs[index + 1]]) {
+            const uv = indexOf(part, uvCount);
+            yield modelWorkBatch('scalars', 2, (axis) => { uvs[uvOffset++] = sourceUvs[uv * 2 + axis]!; current.uvs++; });
+          }
         }
       }
     }
@@ -123,14 +127,14 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
     if (cloud && vertexCount) {
       current.kind = 'points'; current.name = ''; current.smooth = true;
       yield modelWorkBatch('scalars', vertexCount * 3, (scalar) => { positions[positionOffset++] = sourcePositions[scalar]!; current.positions++; });
-      if (!Number.isNaN(sourceColors[0]!)) yield modelWorkBatch('scalars', vertexCount * 3, (scalar) => { colors[colorOffset++] = sourceColors[scalar]!; current.colors++; });
+      if (sourceColors && colors && !Number.isNaN(sourceColors[0]!)) yield modelWorkBatch('scalars', vertexCount * 3, (scalar) => { colors[colorOffset++] = sourceColors[scalar]!; current.colors++; });
     }
     for (const object of sections) {
       yield 'records'; if (!object.positions) continue;
       const attributes: Record<string, ModelAttributeDescriptor> = { position: attribute(positions.subarray(object.position, object.position + object.positions), 3) };
       if (object.normals) attributes['normal'] = attribute(normals.subarray(object.normal, object.normal + object.normals), 3);
-      if (object.colors) attributes['color'] = { ...attribute(colors.subarray(object.color, object.color + object.colors), 3), colorConversion: { space: 'srgb', scale: 1, output: 'f32' } };
-      if (object.hasUV) attributes['uv'] = attribute(uvs.subarray(object.uv, object.uv + object.uvs), 2);
+      if (object.colors && colors) attributes['color'] = { ...attribute(colors.subarray(object.color, object.color + object.colors), 3), colorConversion: { space: 'srgb', scale: 1, output: 'f32' } };
+      if (object.hasUV && uvs) attributes['uv'] = attribute(uvs.subarray(object.uv, object.uv + object.uvs), 2);
       const key = `${object.kind}_${object.smooth}_${!!object.colors}`;
       let material = cache.get(key);
       if (material === undefined) {

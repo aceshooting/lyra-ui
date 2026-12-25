@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial } from 'three';
 import { createModelGpuAttributeWork, modelGpuAttributesNeedConversion } from '../dist/model/model-gpu-attributes.js';
 const mesh = geometry => new Mesh(geometry, new MeshStandardMaterial());
@@ -55,4 +56,15 @@ test('malformed attribute-like storage cannot enter GPU conversion or mutate gen
   assert.throws(() => drain(work), error => error.code === 'invalid');
   assert.equal(geometry.getAttribute('position').array, source);
   assert.throws(() => work.step(budget), /no longer active/); work.dispose();
+});
+
+test('cross-realm Float64Array attributes are detected and converted to Float32Array', () => {
+  const foreign = vm.runInNewContext('new Float64Array([0.25, 0.5, 0.75])');
+  assert.equal(foreign instanceof Float64Array, false);
+  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(foreign, 3));
+  const object = mesh(geometry);
+  assert.equal(modelGpuAttributesNeedConversion(object), true);
+  drain(createModelGpuAttributeWork([{ object }]));
+  assert.ok(geometry.getAttribute('position').array instanceof Float32Array);
+  assert.deepEqual([...geometry.getAttribute('position').array], [0.25, 0.5, 0.75]);
 });

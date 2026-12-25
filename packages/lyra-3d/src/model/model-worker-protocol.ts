@@ -1,9 +1,11 @@
 import { isArrayBuffer } from '../core/typed-arrays.js';
 import type { ModelAdmissionFailure } from './types.js';
-import type { ModelDescriptor, OwnedModelInput } from './model-prepared-types.js';
+import type { AdmittedModelInput, ModelDescriptor, OwnedModelInput } from './model-prepared-types.js';
 import { createModelGeneratorWork } from './model-work-generator.js';
 
-export interface ModelWorkerStart { readonly protocol: 1; readonly job: number; readonly type: 'start'; readonly input: OwnedModelInput }
+export type ModelWorkerStart =
+  | { readonly protocol: 1; readonly job: number; readonly type: 'start'; readonly admitted: AdmittedModelInput; readonly input?: undefined }
+  | { readonly protocol: 1; readonly job: number; readonly type: 'start'; readonly input: OwnedModelInput; readonly admitted?: undefined };
 export type ModelWorkerResult = { readonly protocol: 1; readonly job: number; readonly type: 'ready' }
   | { readonly protocol: 1; readonly job: number; readonly type: 'result'; readonly descriptor: ModelDescriptor }
   | { readonly protocol: 1; readonly job: number; readonly type: 'error'; readonly code: ModelAdmissionFailure };

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { BufferGeometry, Float32BufferAttribute, Group, LoadingManager, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { admitModel } from '../dist/model/admission.js';
 import { parseModel } from '../dist/model/model-parsers.js';
@@ -187,4 +188,13 @@ test('normal-less PLY meshes use flat shading', async () => {
   const parsed = await parseModel(admitModel(fixtures[4][1], 'ply'));
   try { assert.equal(parsed.object.material.flatShading, true); }
   finally { parsed.dispose(); }
+});
+
+test('cross-realm AbortError thrown during format parsing propagates as AbortError instead of invalid', async () => {
+  const foreignAbort = vm.runInNewContext('Object.assign(new Error("aborted"), { name: "AbortError" })');
+  const receipt = admitModel(fixtures[2][1], 'obj');
+  await assert.rejects(
+    parseModel(receipt, {}, { loadFormat: async () => () => { throw foreignAbort; } }),
+    (error) => error === foreignAbort && error.name === 'AbortError',
+  );
 });

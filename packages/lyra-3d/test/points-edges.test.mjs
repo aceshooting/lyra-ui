@@ -120,3 +120,73 @@ test('a disposed points engine ignores every later call', async () => {
   assert.equal(engine.project(0), null);
   assert.equal(engine.focus(0), null);
 });
+
+test('reentrant disposal during points setData, setStyle, and setState getters retains no snapshot', async () => {
+  const engine = createPointsEngine();
+  engine.setData({
+    get positions() { engine.dispose(); return positions([1, 2, 3]); },
+  }, 1);
+  assert.equal(engine.positionOf(0), null);
+
+  const second = createPointsEngine();
+  let styleCalls = 0;
+  const viewport = {
+    canvas: {}, world: new Scene(), pickWorld: new Scene(), scene: new Scene(), width: 100, height: 100, orbit: DEFAULT_ORBIT_CAMERA, style: resolveLyra3dStyle(), lost: false, disposed: false,
+    setOrbit() {}, setStyle() { styleCalls++; }, invalidate() {}, onFrame() { return () => {}; }, resize() {}, project: () => null, pickAt: () => null, dispose() { this.disposed = true; },
+  };
+  const mounted = createPointsEngine({ viewport: () => viewport });
+  mounted.setData({ positions: positions([0, 0, 0]) }, 1);
+  await mounted.mount({}, { hover() {}, pick() {}, camera() {}, lost() {} });
+  styleCalls = 0;
+  mounted.setStyle(new Proxy({}, { getOwnPropertyDescriptor() { mounted.dispose(); return undefined; } }));
+  assert.equal(styleCalls, 0);
+
+  const third = createPointsEngine();
+  let invalidations = 0;
+  const thirdViewport = {
+    canvas: {}, world: new Scene(), pickWorld: new Scene(), scene: new Scene(), width: 100, height: 100, orbit: DEFAULT_ORBIT_CAMERA, style: resolveLyra3dStyle(), lost: false, disposed: false,
+    setOrbit() {}, setStyle() {}, invalidate() { invalidations++; }, onFrame() { return () => {}; }, resize() {}, project: () => null, pickAt: () => null, dispose() { this.disposed = true; },
+  };
+  const stateEngine = createPointsEngine({ viewport: () => thirdViewport });
+  stateEngine.setData({ positions: positions([0, 0, 0]) }, 1);
+  await stateEngine.mount({}, { hover() {}, pick() {}, camera() {}, lost() {} });
+  invalidations = 0;
+  stateEngine.setState({ get selected() { stateEngine.dispose(); return new Set([0]); }, dimmed: new Set(), hover: -1, focus: -1 });
+  assert.equal(invalidations, 0);
+
+  // Reentrant newer revision inside setData getter refuses the outer revision.
+  const racing = createPointsEngine();
+  assert.throws(() => {
+    racing.setData({
+      get positions() {
+        racing.setData({ positions: positions([9, 9, 9]) }, 5);
+        return positions([1, 2, 3]);
+      },
+    }, 1);
+  }, /revision/u);
+  assert.deepEqual(racing.positionOf(0), { x: 9, y: 9, z: 9 });
+  racing.dispose();
+  second.dispose();
+  third.dispose();
+});
+
+test('failed points mount releases container and host references', async () => {
+  let callbacks;
+  const hostCalls = [];
+  const engine = createPointsEngine({
+    viewport(_container, nextHost) {
+      callbacks = nextHost;
+      throw new Error('viewport rejected');
+    },
+  });
+  await assert.rejects(engine.mount({}, {
+    hover() { hostCalls.push('hover'); },
+    pick() { hostCalls.push('pick'); },
+    camera() { hostCalls.push('camera'); },
+    lost() { hostCalls.push('lost'); },
+  }), /viewport rejected/u);
+  callbacks.hover(0);
+  callbacks.lost('error');
+  assert.deepEqual(hostCalls, []);
+  engine.dispose();
+});

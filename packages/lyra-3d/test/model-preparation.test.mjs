@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { staticModuleSpecifiers } from '../../lyra-ui/scripts/module-specifiers.mjs';
 import { ModelAdmissionError, admitModel } from '../dist/model/admission.js';
 import { snapshotModelInput } from '../dist/model/model-admission-policy.js';
 import { prepareModel } from '../dist/model/model-preparation.js';
@@ -131,4 +135,58 @@ test('worker result transport failure reports invalid and retains single-job own
   receive({ data: { protocol: 1, type: 'start', job: 10, input: owned('4 5 6') } });
   assert.equal(resultAttempts, 1);
   assert.deepEqual(messages, [{ protocol: 1, job: 9, type: 'ready' }, { protocol: 1, job: 9, type: 'error', code: 'invalid' }]);
+});
+
+test('model.worker has zero transitive three imports and prepareModel sends pre-admitted payloads without image/raw glTF bytes', bounded, async () => {
+  const packageRoot = fileURLToPath(new URL('../', import.meta.url));
+  const visited = new Set();
+  const walk = (absPath) => {
+    if (visited.has(absPath)) return;
+    visited.add(absPath);
+    const code = readFileSync(absPath, 'utf8');
+    const specs = new Set(staticModuleSpecifiers(absPath, code));
+    for (const match of code.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/gu)) specs.add(match[1]);
+    for (const spec of specs) {
+      assert.ok(spec !== 'three' && !spec.startsWith('three/'), `Unexpected three import in worker graph: ${spec} in ${absPath}`);
+      if (spec.startsWith('.')) walk(path.resolve(path.dirname(absPath), spec));
+    }
+  };
+  walk(path.join(packageRoot, 'dist/model/model.worker.js'));
+  assert.ok(visited.size >= 10);
+
+  // glTF worker payload omits raw JSON bytes, document.buffers, and embedded image bytes.
+  const pngUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+  const doc = triangleJson();
+  doc.images = [{ name: 'tex', uri: pngUri }, { uri: pngUri }];
+  doc.textures = [{ source: 0 }];
+  doc.materials = [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }];
+  doc.meshes[0].primitives[0].material = 0;
+  const origBitmap = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+  try {
+    const worker = loopback();
+    const parsed = await prepareModel(snapshotModelInput(utf8(JSON.stringify(doc)), 'gltf'), {}, { worker: () => worker });
+    try {
+      assert.ok(worker.message.admitted, 'prepareModel posts pre-admitted payload to avoid duplicate admission');
+      assert.equal(worker.message.input, undefined);
+      assert.equal(worker.message.admitted.input.bytes.byteLength, 0);
+      assert.equal(worker.message.admitted.plan.document.buffers, undefined);
+      assert.deepEqual(worker.message.admitted.plan.document.images, [{ name: 'tex' }, {}]);
+      const imageResources = worker.message.admitted.resources.filter((resource) => resource.kind === 'image');
+      assert.equal(imageResources.length, 2);
+      assert.ok(imageResources.every((resource) => resource.bytes.byteLength === 0 && resource.uri === null));
+      assert.equal(parsed.vertices, 3);
+    } finally { parsed.dispose(); }
+  } finally {
+    if (origBitmap === undefined) delete globalThis.createImageBitmap; else globalThis.createImageBitmap = origBitmap;
+  }
+
+  // Plain glTF without images also strips buffers cleanly.
+  const plainWorker = loopback();
+  const plainParsed = await prepareModel(snapshotModelInput(utf8(JSON.stringify(triangleJson())), 'gltf'), {}, { worker: () => plainWorker });
+  try {
+    assert.equal(plainWorker.message.admitted.input.bytes.byteLength, 0);
+    assert.equal(plainWorker.message.admitted.plan.document.images, undefined);
+    assert.equal(plainParsed.vertices, 3);
+  } finally { plainParsed.dispose(); }
 });

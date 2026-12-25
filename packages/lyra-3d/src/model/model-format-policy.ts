@@ -74,9 +74,10 @@ function* obj(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFor
   });
   // Without primitives the vertices form one cloud, coloured when its first vertex is.
   check(output > 0 || sections > 1 || colored?.[0] !== 1 || uncolored === 0, 'unsupported');
-  charge(budget, vertices * 6 * 8 + normals * 3 * 8 + uvs * 2 * 8);
+  const hasColors = colored !== undefined;
+  charge(budget, vertices * (hasColors ? 6 : 3) * 8 + normals * 3 * 8 + uvs * 2 * 8);
   geometry(budget, output || vertices, 0);
-  return { format: 'obj', vertices, normals, uvs, outputVertices: output || vertices, entries };
+  return { format: 'obj', vertices, normals, uvs, hasColors, outputVertices: output || vertices, entries };
 }
 function* stl(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFormatPlan> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

@@ -1,7 +1,8 @@
-import { DoubleSide, Color, InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { DoubleSide, Color, InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import type { Lyra3dState } from '../core/contract.js';
 import { createPickColors } from '../core/picking.js';
 import type { ResolvedLyra3dStyle } from '../core/style.js';
+import { isThreePerspectiveCamera } from '../core/three-brands.js';
 import type { AdmittedPointsData } from './data.js';
 import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
 import type { VisualStateRows } from '../core/visual-state.js';
@@ -11,7 +12,7 @@ import { disposeLineBatchResources, disposePointBatchResources, type LineBatchRe
 // The draw hook retains only uniform resources, not the semantic batch factory's scope.
 function pointPickHook(viewportSize: Vector2, pickViewportSize: Vector2, pickMaterial: ShaderMaterial): Mesh['onBeforeRender'] {
   return (_renderer, _scene, camera) => {
-    const view = camera instanceof PerspectiveCamera ? camera.view : null;
+    const view = isThreePerspectiveCamera(camera) ? camera.view : null;
     pickViewportSize.copy(viewportSize);
     if (view?.enabled) pickViewportSize.set(viewportSize.x * view.width / view.fullWidth, viewportSize.y * view.height / view.fullHeight);
     pickMaterial.uniformsNeedUpdate = true;

@@ -15,6 +15,7 @@ export function isolatedInput(bytes, format) {
   const plan = format === 'obj' ? {
     format, vertices: rows.filter(row => row[0] === 'v').length,
     normals: rows.filter(row => row[0] === 'vn').length, uvs: rows.filter(row => row[0] === 'vt').length,
+    hasColors: rows.some(row => row[0] === 'v' && row.length >= 7),
     outputVertices: counts.vertices, entries: rows.filter(row => ['o', 'g', 's'].includes(row[0])).length,
   } : { format: admittedFormat, variant: binary ? 'binary' : 'ascii', facets: counts.vertices / 3, dataOffset: binary ? 84 : 0 };
   return { admission, prepared: { input, counts, resources: input.resources, plan } };

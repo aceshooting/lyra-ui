@@ -1,15 +1,14 @@
 import { disposeAll } from '../core/dispose.js';
-import { DoubleSide, Color, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NoBlending, PerspectiveCamera, PlaneGeometry, RedFormat, ShaderMaterial, SRGBColorSpace, Vector4 } from 'three';
+import { isThreePerspectiveCamera } from '../core/three-brands.js';
+import { DoubleSide, Color, DataTexture, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NoBlending, PlaneGeometry, RedFormat, ShaderMaterial, Vector4 } from 'three';
 import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
 import type { VisualStateRows } from '../core/visual-state.js';
 import { createPaintColors, type PaintColors } from '../core/paint-colors.js';
 import type { Lyra3dState, Lyra3dWorldPoint } from '../core/contract.js';
 import { encodePickId } from '../core/picking.js';
 import type { Lyra3dViewport } from '../core/viewport.js';
-import type { GraphPreparedDataColumns } from './data-preparation.js';
-import type { GraphSceneFacts } from './scene-facts-work.js';
 import { validateGraphSpatialSizes } from './spatial-appearance.js';
-import { GRAPH_ARROW_HALF_ANGLE, GRAPH_MAX_SPATIAL_PRIMITIVES, graphSpatialEdgeVertexChunk, graphSpatialProjectionChunk, graphSpatialView, spatialCurvePoint, spatialEdgeSegments, spatialPrimitiveCount, type GraphPositionLookup, type GraphSpatialData } from './spatial-paths.js';
+import { GRAPH_ARROW_HALF_ANGLE, graphSpatialEdgeVertexChunk, graphSpatialProjectionChunk, graphSpatialView, spatialCurvePoint, spatialEdgeSegments, spatialPrimitiveCount, type GraphPositionLookup, type GraphSpatialData } from './spatial-paths.js';
 
 type EdgeView = Pick<Lyra3dViewport, 'width' | 'height' | 'orbit'>;
 const vertex = graphSpatialProjectionChunk + graphSpatialEdgeVertexChunk + `
@@ -47,9 +46,8 @@ const fragment = graphSpatialEdgeFragment + '\nvoid main() { paintGraphSpatialEd
 const DANGLING_REACH = 28;
 
 type EdgeViewport = EdgeView & Pick<Lyra3dViewport, 'style'>;
-export interface GraphSpatialEdgePresentation extends EdgeViewport { readonly state: Lyra3dState; }
 /** Native resources only, without the semantic edge controller or its position lookup. */
-export interface GraphSpatialEdgeResources {
+interface GraphSpatialEdgeResources {
   readonly geometry: InstancedBufferGeometry;
   readonly material: ShaderMaterial;
   readonly pickMaterial: ShaderMaterial;
@@ -58,25 +56,9 @@ export interface GraphSpatialEdgeResources {
   readonly pick: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   disposed: boolean;
 }
-export interface GraphPreparedSpatialEdges {
-  readonly batch: ReturnType<typeof createGraphSpatialEdges>;
-  readonly resources: GraphSpatialEdgeResources;
-  readonly ownedBuffers: readonly ArrayBufferLike[];
-  readonly borrowedBuffers: readonly ArrayBufferLike[];
-}
-export interface GraphSpatialEdgeWorkStep {
-  readonly done: boolean;
-  readonly operations: number;
-  readonly allocatedBytes: number;
-  readonly visitedEdges: number;
-  readonly initializedPrimitives: number;
-  readonly copiedDashValues: number;
-  readonly value?: GraphPreparedSpatialEdges;
-}
-export interface GraphSpatialEdgeWork { step(maxOperations: number): GraphSpatialEdgeWorkStep; dispose(): void; }
 
 /** Retires a detached native owner without retaining its batch, graph or viewport. */
-export function disposeGraphSpatialEdgeResources(resources: GraphSpatialEdgeResources): void {
+function disposeGraphSpatialEdgeResources(resources: GraphSpatialEdgeResources): void {
   if (resources.disposed) return;
   resources.disposed = true;
   disposeAll([
@@ -86,13 +68,10 @@ export function disposeGraphSpatialEdgeResources(resources: GraphSpatialEdgeReso
 }
 function edgePickHook(window: Vector4, pickWindow: Vector4, material: ShaderMaterial): Mesh['onBeforeRender'] {
   return (_renderer, _scene, camera) => {
-    const view = camera instanceof PerspectiveCamera ? camera.view : null;
+    const view = isThreePerspectiveCamera(camera) ? camera.view : null;
     if (view?.enabled) pickWindow.set(view.offsetX, view.offsetY, view.width, view.height); else pickWindow.copy(window);
     material.uniformsNeedUpdate = true;
   };
-}
-function edgePositionLookup(positions: Float32Array): GraphPositionLookup {
-  return row => ({ x: positions[row * 3]!, y: positions[row * 3 + 1]!, z: positions[row * 3 + 2]! });
 }
 const edgeAttributeLayout = [
   ['edgeStart', 3], ['edgeEnd', 3], ['edgePath', 4], ['stroke', 3],
@@ -136,10 +115,7 @@ interface EdgePosition {
   targetRadius: number;
 }
 interface EdgePaint { r: number; g: number; b: number; a: number; bodyWidth: number; pickWidth: number; headWidth: number; }
-interface EdgeInitialization { edge: number; identity: EdgeIdentity; position: EdgePosition; paint: EdgePaint; }
 type RecordPrimitive = (attribute: InstancedBufferAttribute, index: number) => void;
-const noPrimitiveChange: RecordPrimitive = () => {};
-const directEdgePaint: PaintColors = (value, target) => target.setRGB(value.r, value.g, value.b, SRGBColorSpace);
 
 function createEdgeController(data: GraphSpatialData, resources: GraphSpatialEdgeResources, attributes: EdgeAttributes, storage: EdgeStorage, uniforms: EdgeUniforms, styleRadius: boolean) {
   const appearance = data.spatialAppearance, worldSizes = appearance.sizeUnits === 'world';
@@ -286,22 +262,7 @@ function createEdgeController(data: GraphSpatialData, resources: GraphSpatialEdg
     },
     dispose() { disposeGraphSpatialEdgeResources(resources); },
   };
-  return { batch,
-    initializeEdge(edge: number, view: GraphSpatialEdgePresentation, position: GraphPositionLookup): EdgeInitialization {
-      const coefficients = positionRow(edge, view, position);
-      return { edge, position: coefficients, identity: edgeIdentity(data, edge, patternRows[edge]!), paint: paintRow(edge, view, view.state, directEdgePaint) };
-    },
-    initializePrimitive(row: EdgeInitialization, primitive: number) {
-      const index = offsets[row.edge]! + primitive, arrow = primitive === row.identity.segments;
-      initializeEdgeIdentity(attributes, index, primitive, row.identity);
-      positionPrimitive(index, arrow, row.position); paintPrimitive(index, arrow, row.paint, true, noPrimitiveChange);
-    },
-    finishInitialization(view: GraphSpatialEdgePresentation, position: GraphPositionLookup) {
-      lookup = position; lastState = view.state; positionPointSize = view.style.pointSize; setView(view); finishPaint();
-      for (const attribute of [start, end, path, colors, stroke]) markAttributeFull(attribute);
-      fullChange = true; denseChange = false; changedRows.clear(); revision = 1;
-    },
-  };
+  return { batch };
 }
 
 type EdgeAssemblyPhase = 'tables' | 'metadata' | 'metadata-finish' | 'arrays' | 'atlas' | 'native' | 'ready';
@@ -362,7 +323,6 @@ function advanceEdgeAssembly(owner: EdgeAssembly): { allocatedBytes: number; vis
         storage.patternRows![edge] = index; result.visitedEdges = 1; return result;
       }
       case 'metadata-finish':
-        if (owner.derivedCount !== owner.count) throw new RangeError('Graph spatial edge facts do not match the owned columns');
         storage.offsets![data.source.length] = owner.count;
         owner.height = Math.max(1, Math.ceil(owner.patterns!.length / 32)); owner.dashRows = undefined;
         owner.phase = 'arrays'; owner.stage = 0; return result;
@@ -475,102 +435,4 @@ export function createGraphSpatialEdges(data: GraphSpatialData) {
     try { retireEdgeAssembly(owner); } catch { /* Preserve the construction error after attempting every acquired resource. */ }
     throw error;
   }
-}
-
-interface EdgeWorkState {
-  data: GraphPreparedDataColumns | undefined;
-  facts: Pick<GraphSceneFacts, 'spatialEdgePrimitiveCount'> | undefined;
-  presentation: GraphSpatialEdgePresentation | undefined;
-  guard: (() => boolean) | undefined;
-  owner: EdgeAssembly | undefined;
-  lookup: GraphPositionLookup | undefined;
-  row: EdgeInitialization | undefined;
-  active: boolean;
-  edge: number;
-  primitive: number;
-}
-function edgeColumns(data: GraphPreparedDataColumns): GraphSpatialData {
-  const appearance = data.spatialAppearance!;
-  return { nodeCount: data.nodeCount, source: data.source, target: data.target, sizes: data.sizes, directed: data.directed,
-    spatialAppearance: { sizeUnits: appearance.sizeUnits, dimmedOpacity: appearance.dimmedOpacity, edgeWidths: appearance.edgeWidths,
-      edgeColors: appearance.edgeColors, edgeCurvatures: appearance.edgeCurvatures, dangling: appearance.dangling } };
-}
-/**
- * Prepares detached strokes from admitted owned columns and a resolved owned presentation.
- * Inputs remain unchanged while borrowed. Each operation allocates one backing, constructs a
- * fixed native wrapper, visits one bounded dash/edge row, or writes one expanded primitive.
- */
-export function createGraphSpatialEdgesWork(data: GraphPreparedDataColumns, facts: Pick<GraphSceneFacts, 'spatialEdgePrimitiveCount'>, presentation: GraphSpatialEdgePresentation, isCurrent?: () => boolean): GraphSpatialEdgeWork {
-  const state: EdgeWorkState = { data, facts, presentation, guard: isCurrent, owner: undefined, lookup: undefined, row: undefined, active: true, edge: 0, primitive: 0 };
-  data = undefined as never; facts = undefined as never; presentation = undefined as never; isCurrent = undefined;
-  let running = false;
-  const releaseInputs = (): void => {
-    state.active = false; state.data = undefined; state.facts = undefined; state.presentation = undefined; state.guard = undefined; state.lookup = undefined; state.row = undefined;
-  };
-  const checkpoint = (): void => {
-    const current = state.active && (!state.guard || state.guard());
-    if (!current || !state.active) {
-      const error = new Error('Graph spatial edge preparation was superseded'); error.name = 'AbortError'; throw error;
-    }
-  };
-  const close = (): void => {
-    releaseInputs();
-    if (running) return;
-    const owner = state.owner; state.owner = undefined;
-    if (owner) retireEdgeAssembly(owner);
-  };
-  return {
-    step(maxOperations) {
-      if (!state.active || running) throw new DOMException('Graph spatial edge preparation is closed or running', 'InvalidStateError');
-      if (!Number.isSafeInteger(maxOperations) || maxOperations < 1) throw new RangeError('Invalid graph spatial edge preparation budget');
-      let operations = 0, allocatedBytes = 0, visitedEdges = 0, initializedPrimitives = 0, copiedDashValues = 0;
-      running = true;
-      try {
-        while (operations < maxOperations) {
-          checkpoint();
-          if (!state.owner) {
-            const input = state.data!, count = state.facts!.spatialEdgePrimitiveCount;
-            if (!input.spatialAppearance) throw new TypeError('Invalid spatial edge appearance');
-            if (!Number.isSafeInteger(count) || count! < 0 || count! > GRAPH_MAX_SPATIAL_PRIMITIVES) throw new RangeError('Invalid graph spatial edge primitive count');
-            state.owner = edgeAssembly(edgeColumns(input), count!, input.spatialAppearance.edgeDashes);
-            state.lookup = edgePositionLookup(input.positions); state.facts = undefined;
-          } else if (state.owner.phase !== 'ready') {
-            const step = advanceEdgeAssembly(state.owner);
-            allocatedBytes += step.allocatedBytes; visitedEdges += step.visitedEdges; copiedDashValues += step.copiedDashValues;
-          } else if (state.edge < state.owner.data!.source.length) {
-            if (!state.row) {
-              state.row = state.owner.controller!.initializeEdge(state.edge, state.presentation!, state.lookup!); visitedEdges++;
-            } else {
-              const owner = state.owner;
-              owner.controller!.initializePrimitive(state.row, state.primitive++); initializedPrimitives++;
-              if (state.primitive === owner.storage.offsets![state.edge + 1]! - owner.storage.offsets![state.edge]!) {
-                state.edge++; state.primitive = 0; state.row = undefined;
-              }
-            }
-          } else {
-            const owner = state.owner, controller = owner.controller!, resources = owner.resources!, storage = owner.storage as EdgeStorage;
-            controller.finishInitialization(state.presentation!, state.lookup!);
-            const geometry = resources.geometry, columns = owner.data!, appearance = columns.spatialAppearance;
-            const ownedBuffers: ArrayBufferLike[] = [geometry.index!.array.buffer, geometry.getAttribute('position').array.buffer,
-              geometry.getAttribute('normal').array.buffer, geometry.getAttribute('uv').array.buffer, ...owner.buffers.map(buffer => buffer.buffer),
-              storage.anchors.buffer, storage.patternRows.buffer, storage.offsets.buffer, storage.valid.buffer, storage.partialRows.buffer, storage.values.buffer];
-            const borrowedBuffers = [...new Set([columns.source, columns.target, state.data!.positions, columns.sizes, columns.directed,
-              appearance.edgeWidths, appearance.edgeColors, appearance.edgeCurvatures, appearance.dangling].filter(value => value !== undefined).map(value => value.buffer))];
-            const value: GraphPreparedSpatialEdges = { batch: controller.batch, resources, ownedBuffers, borrowedBuffers };
-            operations++; checkpoint();
-            state.owner = undefined; clearEdgeAssembly(owner); close();
-            return { done: true, operations, allocatedBytes, visitedEdges, initializedPrimitives, copiedDashValues, value };
-          }
-          operations++; checkpoint();
-        }
-        return { done: false, operations, allocatedBytes, visitedEdges, initializedPrimitives, copiedDashValues };
-      } catch (error) {
-        releaseInputs();
-        const owner = state.owner; state.owner = undefined;
-        try { if (owner) retireEdgeAssembly(owner); } catch { /* Keep the operation error after every acquired resource was attempted. */ }
-        throw error;
-      } finally { running = false; }
-    },
-    dispose: close,
-  };
 }

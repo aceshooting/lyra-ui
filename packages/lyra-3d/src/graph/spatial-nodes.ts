@@ -1,6 +1,8 @@
 import { disposeAll } from '../core/dispose.js';
+import { isThreePerspectiveCamera } from '../core/three-brands.js';
+import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import type { GraphNodeMeshData } from './node-mesh.js';
-import { DoubleSide, Color, SRGBColorSpace, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { DoubleSide, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
 import type { VisualStateRows } from '../core/visual-state.js';
 import { createPaintColors } from '../core/paint-colors.js';
@@ -8,9 +10,8 @@ import type { Lyra3dState } from '../core/contract.js';
 import { LYRA_3D_WORLD_LIMIT } from '../core/orbit.js';
 import type { Lyra3dRgba, ResolvedLyra3dStyle } from '../core/style.js';
 import type { PaintColors } from '../core/paint-colors.js';
-import type { GraphPreparedDataColumns } from './data-preparation.js';
 import type { Lyra3dViewport } from '../core/viewport.js';
-import { graphSpatialNodeMeshData, type GraphSpatialAppearance } from './spatial-appearance.js';
+import type { GraphSpatialAppearance } from './spatial-appearance.js';
 import { graphSpatialNodeVertexChunk, graphSpatialProjectionChunk, graphSpatialView } from './spatial-paths.js';
 
 interface SpatialNodeData {
@@ -111,11 +112,8 @@ interface NodeUniforms {
     readonly markerArm: { value: number };
   };
 }
-export interface GraphSpatialNodePresentation extends NodeViewport {
-  readonly state: Lyra3dState;
-}
 /** Native resources only; semantic batch state is deliberately not reachable through this record. */
-export interface GraphSpatialNodeResources {
+interface GraphSpatialNodeResources {
   readonly geometry: InstancedBufferGeometry;
   readonly material: ShaderMaterial;
   readonly pickMaterial: ShaderMaterial;
@@ -123,26 +121,9 @@ export interface GraphSpatialNodeResources {
   readonly pick: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   disposed: boolean;
 }
-export interface GraphPreparedSpatialNodes {
-  readonly batch: ReturnType<typeof createGraphSpatialNodes>;
-  readonly resources: GraphSpatialNodeResources;
-  readonly ownedBuffers: readonly ArrayBufferLike[];
-  readonly borrowedBuffers: readonly ArrayBufferLike[];
-}
-export interface GraphSpatialNodeWorkStep {
-  readonly done: boolean;
-  readonly operations: number;
-  readonly allocatedBytes: number;
-  readonly initializedRows: number;
-  readonly value?: GraphPreparedSpatialNodes;
-}
-export interface GraphSpatialNodeWork {
-  step(maxOperations: number): GraphSpatialNodeWorkStep;
-  dispose(): void;
-}
 
 /** Retires a detached native owner without retaining its batch, graph or viewport. */
-export function disposeGraphSpatialNodeResources(resources: GraphSpatialNodeResources): void {
+function disposeGraphSpatialNodeResources(resources: GraphSpatialNodeResources): void {
   if (resources.disposed) return;
   resources.disposed = true;
   disposeAll([
@@ -154,7 +135,7 @@ export function disposeGraphSpatialNodeResources(resources: GraphSpatialNodeReso
 // This callback's environment contains only native resources and fixed uniform values.
 function nodePickHook(viewportSize: Vector2, pickViewportSize: Vector2, material: ShaderMaterial): Mesh['onBeforeRender'] {
   return (_renderer, _scene, camera) => {
-    const view = camera instanceof PerspectiveCamera ? camera.view : null;
+    const view = isThreePerspectiveCamera(camera) ? camera.view : null;
     pickViewportSize.copy(viewportSize);
     if (view?.enabled) pickViewportSize.set(viewportSize.x * view.width / view.fullWidth, viewportSize.y * view.height / view.fullHeight);
     material.uniformsNeedUpdate = true;
@@ -165,7 +146,6 @@ function nodeUniforms(worldSize: boolean): NodeUniforms {
   return { viewportSize, pickViewportSize, lyraView,
     shared: { lyraView: { value: lyraView }, worldSizes: { value: worldSize ? 1 : 0 }, markerArm: { value: 3 } } };
 }
-const directPaintColor: PaintColors = (value, target) => target.setRGB(value.r, value.g, value.b, SRGBColorSpace);
 
 function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeResources, attributes: NodeAttributes, partialRows: Uint8Array, uniforms: NodeUniforms) {
   const { count, shapes, expandable, colors, sizes, categories, opacity, meshes } = columns;
@@ -256,8 +236,9 @@ function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeR
     if (touched.size || full) revision++;
   };
   const updatePositions = (viewport: NodeView, positions: Float32Array) => {
-    if (!(positions instanceof Float32Array) || positions.length !== count * 3 || !positions.every((value) => Number.isFinite(value) && Math.abs(value) <= LYRA_3D_WORLD_LIMIT)) throw new RangeError('Invalid spatial node positions');
-    setView(viewport); (position.array as Float32Array).set(positions); markAttributeFull(position); fullChange = true; revision++;
+    const checked = inspectTypedArray(positions, ['Float32Array']);
+    if (!checked || checked.length !== count * 3 || !checked.view.every((value) => Number.isFinite(value) && Math.abs(value) <= LYRA_3D_WORLD_LIMIT)) throw new RangeError('Invalid spatial node positions');
+    setView(viewport); (position.array as Float32Array).set(checked.view); markAttributeFull(position); fullChange = true; revision++;
   };
   const updateStyle = (viewport: NodeViewport, state: Lyra3dState) => {
     setView(viewport); shared.markerArm.value = Math.max(3, viewport.style.fontSize / 4);
@@ -269,7 +250,6 @@ function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeR
     pickColor.setXYZ(row, (id & 0xff) / 255, ((id >> 8) & 0xff) / 255, ((id >> 16) & 0xff) / 255);
     shape.setX(row, meshes?.nodeMeshes[row] ? -1 : shapes?.[row] ?? 0);
   };
-  const ignoreRecord: RecordRow = () => {};
   const batch = {
     mesh, pick,
     /** Retained node columns and the owned paint mask; geometry backing is inventoried separately. */
@@ -297,20 +277,7 @@ function createNodeController(columns: NodeColumns, resources: GraphSpatialNodeR
     },
     dispose() { disposeGraphSpatialNodeResources(resources); },
   };
-  return {
-    batch, initializeIdentity,
-    initializeRow(row: number, positions: Float32Array, viewport: NodeViewport, state: Lyra3dState) {
-      initializeIdentity(row);
-      position.setXYZ(row, positions[row * 3]!, positions[row * 3 + 1]!, positions[row * 3 + 2]!);
-      size.setX(row, (sizes?.[row] ?? viewport.style.pointSize) / 2);
-      paintRow(viewport.style, state, row, true, ignoreRecord, directPaintColor);
-    },
-    finishInitialization(viewport: NodeViewport) {
-      setView(viewport); shared.markerArm.value = Math.max(3, viewport.style.fontSize / 4);
-      forcedColors = viewport.style.forcedColors;
-      markAttributeFull(position); markAttributeFull(size); materialState(); fullPaintChange(); revision = 1;
-    },
-  };
+  return { batch, initializeIdentity };
 }
 
 interface NodeAssembly {
@@ -424,18 +391,28 @@ export function createGraphSpatialNodes(input: SpatialNodeData, meshes?: GraphNo
   if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new RangeError('Invalid spatial node opacity');
   const bytes = (value: Uint8Array | undefined, maximum: number) => {
     if (value === undefined) return undefined;
-    if (!(value instanceof Uint8Array) || value.length !== count || !value.every((item) => item <= maximum)) throw new RangeError('Invalid spatial node mask');
-    return value.slice();
+    const checked = inspectTypedArray(value, ['Uint8Array']);
+    if (!checked || checked.length !== count) throw new RangeError('Invalid spatial node mask');
+    const copy = copyTypedArray(checked);
+    if (!copy.every((item) => item <= maximum)) throw new RangeError('Invalid spatial node mask');
+    return copy;
   };
   const floats = (value: Float32Array | undefined, length: number, maximum: number) => {
     if (value === undefined) return undefined;
-    if (!(value instanceof Float32Array) || value.length !== length || !value.every((item) => Number.isFinite(item) && item >= 0 && item <= maximum)) throw new RangeError('Invalid spatial node values');
-    return value.slice();
+    const checked = inspectTypedArray(value, ['Float32Array']);
+    if (!checked || checked.length !== length) throw new RangeError('Invalid spatial node values');
+    const copy = copyTypedArray(checked);
+    if (!copy.every((item) => Number.isFinite(item) && item >= 0 && item <= maximum)) throw new RangeError('Invalid spatial node values');
+    return copy;
   };
   const shapes = bytes(appearance.nodeShapes, 2), expandable = bytes(appearance.expandable, 1);
   const colors = floats(appearance.nodeColors, count * 4, 1), sizes = floats(input.sizes, count, Number.MAX_VALUE);
-  if (input.categories !== undefined && (!(input.categories instanceof Uint16Array) || input.categories.length !== count)) throw new RangeError('Invalid spatial node categories');
-  const categories = input.categories?.slice();
+  let categories: Uint16Array | undefined;
+  if (input.categories !== undefined) {
+    const checkedCategories = inspectTypedArray(input.categories, ['Uint16Array']);
+    if (!checkedCategories || checkedCategories.length !== count) throw new RangeError('Invalid spatial node categories');
+    categories = copyTypedArray(checkedCategories);
+  }
   const owner = nodeAssembly({ count, shapes, expandable, colors, sizes, categories, opacity, worldSize: appearance.sizeUnits === 'world', meshes });
   try {
     while (owner.stage < 17) advanceNodeAssembly(owner);
@@ -447,80 +424,4 @@ export function createGraphSpatialNodes(input: SpatialNodeData, meshes?: GraphNo
     try { retireNodeAssembly(owner); } catch { /* Preserve the construction error after attempting every acquired resource. */ }
     throw error;
   }
-}
-
-interface NodeWorkState {
-  data: GraphPreparedDataColumns | undefined;
-  presentation: GraphSpatialNodePresentation | undefined;
-  guard: (() => boolean) | undefined;
-  owner: NodeAssembly | undefined;
-  active: boolean;
-  row: number;
-}
-/**
- * Prepares detached glyphs from owned spatial columns and a resolved, owned presentation snapshot.
- * Inputs remain unchanged while borrowed. Native backing allocation and fixed Three constructors
- * are indivisible; each row initializes a fixed set of attributes without a whole-scene update.
- */
-export function createGraphSpatialNodesWork(data: GraphPreparedDataColumns, presentation: GraphSpatialNodePresentation, isCurrent?: () => boolean): GraphSpatialNodeWork {
-  const state: NodeWorkState = { data, presentation, guard: isCurrent, owner: undefined, active: true, row: 0 };
-  data = undefined as never; presentation = undefined as never; isCurrent = undefined;
-  let running = false;
-  const checkpoint = (): void => {
-    const current = state.active && (!state.guard || state.guard());
-    if (!current || !state.active) {
-      const error = new Error('Graph spatial node preparation was superseded'); error.name = 'AbortError'; throw error;
-    }
-  };
-  const close = (): void => {
-    state.active = false; state.data = undefined; state.presentation = undefined; state.guard = undefined;
-    if (running) return;
-    const owner = state.owner; state.owner = undefined;
-    if (owner) retireNodeAssembly(owner);
-  };
-  return {
-    step(maxOperations) {
-      if (!state.active || running) throw new DOMException('Graph spatial node preparation is closed or running', 'InvalidStateError');
-      if (!Number.isSafeInteger(maxOperations) || maxOperations < 1) throw new RangeError('Invalid graph spatial node preparation budget');
-      let operations = 0, allocatedBytes = 0, initializedRows = 0;
-      running = true;
-      try {
-        while (operations < maxOperations) {
-          checkpoint();
-          if (!state.owner) {
-            const input = state.data!, appearance = input.spatialAppearance;
-            if (!appearance) throw new TypeError('Invalid spatial node appearance');
-            state.owner = nodeAssembly({ count: input.nodeCount, shapes: appearance.nodeShapes, expandable: appearance.expandable,
-              colors: appearance.nodeColors, sizes: input.sizes, categories: input.categories, opacity: appearance.dimmedOpacity ?? 0.35,
-              worldSize: appearance.sizeUnits === 'world', meshes: graphSpatialNodeMeshData(appearance) });
-          } else if (state.owner.stage < 17) allocatedBytes += advanceNodeAssembly(state.owner);
-          else if (state.row < state.owner.columns!.count) {
-            const view = state.presentation!;
-            state.owner.controller!.initializeRow(state.row++, state.data!.positions, view, view.state); initializedRows++;
-          } else {
-            const owner = state.owner, columns = owner.columns!, controller = owner.controller!, resources = owner.resources!;
-            controller.finishInitialization(state.presentation!);
-            const geometry = resources.geometry;
-            const ownedBuffers: ArrayBufferLike[] = [geometry.index!.array.buffer, geometry.getAttribute('position').array.buffer,
-              geometry.getAttribute('normal').array.buffer, geometry.getAttribute('uv').array.buffer,
-              ...owner.buffers.map(buffer => buffer.buffer), owner.partialRows!.buffer];
-            const borrowedBuffers = [...new Set([columns.shapes, columns.expandable, columns.colors, columns.sizes, columns.categories]
-              .filter(value => value !== undefined).map(value => value.buffer))];
-            const value: GraphPreparedSpatialNodes = { batch: controller.batch, resources, ownedBuffers, borrowedBuffers };
-            operations++; checkpoint();
-            state.owner = undefined; clearNodeAssembly(owner); close();
-            return { done: true, operations, allocatedBytes, initializedRows, value };
-          }
-          operations++; checkpoint();
-        }
-        return { done: false, operations, allocatedBytes, initializedRows };
-      } catch (error) {
-        state.active = false; state.data = undefined; state.presentation = undefined; state.guard = undefined;
-        const owner = state.owner; state.owner = undefined;
-        try { if (owner) retireNodeAssembly(owner); } catch { /* Keep the operation error after every acquired resource was attempted. */ }
-        throw error;
-      } finally { running = false; }
-    },
-    dispose: close,
-  };
 }

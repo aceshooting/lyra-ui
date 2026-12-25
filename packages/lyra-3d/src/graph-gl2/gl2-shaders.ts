@@ -511,13 +511,26 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  int endIdx = aRib.x < 0.5 ? int(e0.x + 0.5) : int(e0.y + 0.5);
-  vec4 nEnd = fetchTexel(uNodeTex, endIdx, 0);
-  vec4 clipEnd = uViewProj * vec4(nEnd.xyz, 1.0);
-  if (clipEnd.w <= 0.0) {
+  vec4 nSrc = fetchTexel(uNodeTex, int(e0.x + 0.5), 0);
+  vec4 nTgt = fetchTexel(uNodeTex, int(e0.y + 0.5), 0);
+  vec4 clipA = uViewProj * vec4(nSrc.xyz, 1.0);
+  vec4 clipB = uViewProj * vec4(nTgt.xyz, 1.0);
+  float dA = clipA.z + clipA.w;
+  float dB = clipB.z + clipB.w;
+  if (dA < 0.0 && dB < 0.0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
+  if (dA < 0.0) {
+    clipA = mix(clipA, clipB, (-dA) / (dB - dA));
+  } else if (dB < 0.0) {
+    clipB = mix(clipB, clipA, (-dB) / (dA - dB));
+  }
+  if (clipA.w <= 0.0 || clipB.w <= 0.0) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  vec4 clipEnd = aRib.x < 0.5 ? clipA : clipB;
   gl_Position = vec4(clipEnd.xy, clipEnd.z + 0.0002 * clipEnd.w, clipEnd.w);
   vec4 e1 = fetchTexel(uEdgeTex, id, 1);
   int state = int(e1.w + 0.5);

@@ -4,10 +4,17 @@
  * never triggers a synchronous GPU pipeline stall.
  */
 
+import { backingStoreAxisLimit, cappedPixelRatio } from '../core/viewport-sizing.js';
+
+const MAX_FENCE_WAIT_FRAMES = 30;
+
 interface AsyncPickSlot {
   buffer: WebGLBuffer | null;
   fence: WebGLSync | null;
   inFlight: boolean;
+  seq: number;
+  generation: number;
+  waitFrames: number;
 }
 
 export function decodeGl2PickPixel(rgba: Uint8Array): number | null {
@@ -22,9 +29,11 @@ export class Gl2Picker {
   private width = 0;
   private height = 0;
   private dirty = true;
+  private generation = 0;
+  private nextSeq = 0;
   private readonly slots: [AsyncPickSlot, AsyncPickSlot] = [
-    { buffer: null, fence: null, inFlight: false },
-    { buffer: null, fence: null, inFlight: false },
+    { buffer: null, fence: null, inFlight: false, seq: 0, generation: 0, waitFrames: 0 },
+    { buffer: null, fence: null, inFlight: false, seq: 0, generation: 0, waitFrames: 0 },
   ];
   private activeSlot = 0;
   private readonly pixel = new Uint8Array(4);
@@ -38,10 +47,27 @@ export class Gl2Picker {
     this.dirty = true;
   }
 
+  /** Invalidates all in-flight async hover readbacks and deletes their sync fences on a live context. */
+  cancelAsyncHover(gl?: WebGL2RenderingContext | null): void {
+    this.generation += 1;
+    const live = Boolean(gl && !gl.isContextLost());
+    for (const slot of this.slots) {
+      if (slot.fence && live) gl!.deleteSync(slot.fence);
+      slot.fence = null;
+      slot.inFlight = false;
+      slot.waitFrames = 0;
+    }
+  }
+
   private ensureTarget(gl: WebGL2RenderingContext, cssWidth: number, cssHeight: number, dpr: number): boolean {
     if (gl.isContextLost()) return false;
-    const nextW = Math.max(1, Math.ceil(Math.max(1, cssWidth) * dpr * 0.5));
-    const nextH = Math.max(1, Math.ceil(Math.max(1, cssHeight) * dpr * 0.5));
+    const maxAxis = backingStoreAxisLimit(gl);
+    const safeW = Math.min(Number.MAX_VALUE, Math.max(1, Number.isFinite(cssWidth) ? cssWidth : 1));
+    const safeH = Math.min(Number.MAX_VALUE, Math.max(1, Number.isFinite(cssHeight) ? cssHeight : 1));
+    const safeDpr = Number.isFinite(dpr) && dpr > 0 ? Math.min(4, dpr) : 1;
+    const ratio = cappedPixelRatio(safeW, safeH, safeDpr, maxAxis);
+    const nextW = Math.max(1, Math.min(maxAxis, Math.ceil(safeW * ratio * 0.5)));
+    const nextH = Math.max(1, Math.min(maxAxis, Math.ceil(safeH * ratio * 0.5)));
     if (this.fbo && this.colorTex && this.depthRb && this.width === nextW && this.height === nextH) {
       return true;
     }
@@ -178,16 +204,22 @@ export class Gl2Picker {
     slot.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!slot.fence) return { immediate: null, queued: false };
     slot.inFlight = true;
+    slot.seq = ++this.nextSeq;
+    slot.generation = this.generation;
+    slot.waitFrames = 0;
     this.activeSlot = (this.activeSlot + 1) & 1;
     gl.flush();
     return { queued: true };
   }
 
-  /** Polls ready async PBO readbacks with zero timeout (`undefined` while still in flight). */
+  /** Polls ready async PBO readbacks in submission order with zero timeout (`undefined` while in flight). */
   pollAsyncHover(gl: WebGL2RenderingContext): number | null | undefined {
     if (gl.isContextLost()) return undefined;
     let resolved: number | null | undefined = undefined;
-    for (const slot of this.slots) {
+    const ordered = this.slots[0].seq <= this.slots[1].seq
+      ? [this.slots[0], this.slots[1]] as const
+      : [this.slots[1], this.slots[0]] as const;
+    for (const slot of ordered) {
       if (!slot.inFlight || !slot.fence || !slot.buffer) continue;
       const status = gl.clientWaitSync(slot.fence, 0, 0);
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
@@ -198,11 +230,13 @@ export class Gl2Picker {
         gl.deleteSync(slot.fence);
         slot.fence = null;
         slot.inFlight = false;
-        resolved = decodeGl2PickPixel(this.pixel);
-      } else if (status === gl.WAIT_FAILED) {
+        slot.waitFrames = 0;
+        if (slot.generation === this.generation) resolved = decodeGl2PickPixel(this.pixel);
+      } else if (status === gl.WAIT_FAILED || ++slot.waitFrames >= MAX_FENCE_WAIT_FRAMES) {
         gl.deleteSync(slot.fence);
         slot.fence = null;
         slot.inFlight = false;
+        slot.waitFrames = 0;
       }
     }
     return resolved;
@@ -219,10 +253,14 @@ export class Gl2Picker {
     this.width = 0;
     this.height = 0;
     this.dirty = true;
+    this.generation += 1;
     for (const slot of this.slots) {
       slot.buffer = null;
       slot.fence = null;
       slot.inFlight = false;
+      slot.seq = 0;
+      slot.generation = 0;
+      slot.waitFrames = 0;
     }
   }
 
@@ -242,12 +280,16 @@ export class Gl2Picker {
   dispose(gl: WebGL2RenderingContext | null): void {
     if (gl && !gl.isContextLost()) {
       this.disposeTargets(gl);
+      this.generation += 1;
       for (const slot of this.slots) {
         if (slot.fence) gl.deleteSync(slot.fence);
         if (slot.buffer) gl.deleteBuffer(slot.buffer);
         slot.fence = null;
         slot.buffer = null;
         slot.inFlight = false;
+        slot.seq = 0;
+        slot.generation = 0;
+        slot.waitFrames = 0;
       }
     } else {
       this.resetContext();

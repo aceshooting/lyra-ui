@@ -1,4 +1,3 @@
-import { Matrix4, PropertyBinding, Quaternion, Vector3 } from 'three';
 import { ModelAdmissionError } from '../admission.js';
 import { createGltfAccessorLayout, gltfComponentBytes } from '../model-gltf-layout.js';
 import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from '../model-work-generator.js';
@@ -43,18 +42,70 @@ function readScalar(view: DataView, offset: number, component: number): number {
     default: throw new ModelAdmissionError('invalid');
   }
 }
-function transform(definition: ModelJsonRecord): number[] {
-  const matrix = new Matrix4(); const position = new Vector3(); const rotation = new Quaternion(); const scale = new Vector3(1, 1, 1);
-  if (definition['matrix'] !== undefined) {
-    matrix.fromArray(list(definition['matrix']) as readonly number[]);
-    // Object3D.applyMatrix4 decomposes before the next matrix update.
-    matrix.decompose(position, rotation, scale);
+function sanitizeNodeName(value: string): string {
+  return value.replace(/\s/gu, '_').replace(/[[\].:/]/gu, '');
+}
+function composeMatrix(
+  px: number, py: number, pz: number,
+  qx: number, qy: number, qz: number, qw: number,
+  sx: number, sy: number, sz: number,
+): number[] {
+  const x2 = qx + qx; const y2 = qy + qy; const z2 = qz + qz;
+  const xx = qx * x2; const xy = qx * y2; const xz = qx * z2;
+  const yy = qy * y2; const yz = qy * z2; const zz = qz * z2;
+  const wx = qw * x2; const wy = qw * y2; const wz = qw * z2;
+  return [
+    (1 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0,
+    (xy - wz) * sy, (1 - (xx + zz)) * sy, (yz + wx) * sy, 0,
+    (xz + wy) * sz, (yz - wx) * sz, (1 - (xx + yy)) * sz, 0,
+    px, py, pz, 1,
+  ];
+}
+function decomposeTransform(m: readonly number[]): number[] {
+  const px = m[12]!; const py = m[13]!; const pz = m[14]!;
+  const n11 = m[0]!; const n21 = m[1]!; const n31 = m[2]!;
+  const n12 = m[4]!; const n22 = m[5]!; const n32 = m[6]!;
+  const n13 = m[8]!; const n23 = m[9]!; const n33 = m[10]!;
+  const det = n11 * (n22 * n33 - n23 * n32) - n12 * (n21 * n33 - n23 * n31) + n13 * (n21 * n32 - n22 * n31);
+  if (det === 0) return composeMatrix(px, py, pz, 0, 0, 0, 1, 1, 1, 1);
+  let sx = Math.sqrt(n11 * n11 + n21 * n21 + n31 * n31);
+  const sy = Math.sqrt(n12 * n12 + n22 * n22 + n32 * n32);
+  const sz = Math.sqrt(n13 * n13 + n23 * n23 + n33 * n33);
+  if (det < 0) sx = -sx;
+  const invSX = 1 / sx; const invSY = 1 / sy; const invSZ = 1 / sz;
+  const m11 = n11 * invSX; const m21 = n21 * invSX; const m31 = n31 * invSX;
+  const m12 = n12 * invSY; const m22 = n22 * invSY; const m32 = n32 * invSY;
+  const m13 = n13 * invSZ; const m23 = n23 * invSZ; const m33 = n33 * invSZ;
+  const trace = m11 + m22 + m33;
+  let qx: number; let qy: number; let qz: number; let qw: number;
+  if (trace > 0) {
+    const s = 0.5 / Math.sqrt(trace + 1.0);
+    qw = 0.25 / s; qx = (m32 - m23) * s; qy = (m13 - m31) * s; qz = (m21 - m12) * s;
+  } else if (m11 > m22 && m11 > m33) {
+    const s = 2.0 * Math.sqrt(1.0 + m11 - m22 - m33);
+    qw = (m32 - m23) / s; qx = 0.25 * s; qy = (m12 + m21) / s; qz = (m13 + m31) / s;
+  } else if (m22 > m33) {
+    const s = 2.0 * Math.sqrt(1.0 + m22 - m11 - m33);
+    qw = (m13 - m31) / s; qx = (m12 + m21) / s; qy = 0.25 * s; qz = (m23 + m32) / s;
   } else {
-    if (definition['translation'] !== undefined) position.fromArray(list(definition['translation']) as readonly number[]);
-    if (definition['rotation'] !== undefined) rotation.fromArray(list(definition['rotation']) as readonly number[]);
-    if (definition['scale'] !== undefined) scale.fromArray(list(definition['scale']) as readonly number[]);
+    const s = 2.0 * Math.sqrt(1.0 + m33 - m11 - m22);
+    qw = (m21 - m12) / s; qx = (m13 + m31) / s; qy = (m23 + m32) / s; qz = 0.25 * s;
   }
-  return matrix.compose(position, rotation, scale).toArray();
+  return composeMatrix(px, py, pz, qx, qy, qz, qw, sx, sy, sz);
+}
+function transform(definition: ModelJsonRecord): number[] {
+  if (definition['matrix'] !== undefined) {
+    // Object3D.applyMatrix4 decomposes before the next matrix update.
+    return decomposeTransform(list(definition['matrix']) as readonly number[]);
+  }
+  const t = definition['translation'] !== undefined ? list(definition['translation']) as readonly number[] : undefined;
+  const r = definition['rotation'] !== undefined ? list(definition['rotation']) as readonly number[] : undefined;
+  const s = definition['scale'] !== undefined ? list(definition['scale']) as readonly number[] : undefined;
+  return composeMatrix(
+    t ? t[0]! : 0, t ? t[1]! : 0, t ? t[2]! : 0,
+    r ? r[0]! : 0, r ? r[1]! : 0, r ? r[2]! : 0, r ? r[3]! : 1,
+    s ? s[0]! : 1, s ? s[1]! : 1, s ? s[2]! : 1,
+  );
 }
 
 export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
@@ -70,7 +121,7 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
   const imageResources = new Map<number, number>(); const nodeIds = new Map<number, number>();
 
   function unique(value: string): string {
-    const cleaned = PropertyBinding.sanitizeNodeName(value); const count = uniqueNames.get(cleaned);
+    const cleaned = sanitizeNodeName(value); const count = uniqueNames.get(cleaned);
     if (count === undefined) { uniqueNames.set(cleaned, 0); return cleaned; }
     uniqueNames.set(cleaned, count + 1); return `${cleaned}_${count + 1}`;
   }

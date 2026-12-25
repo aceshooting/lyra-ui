@@ -8,6 +8,7 @@
  * kernel must return a fresh array for every output it emits.
  */
 
+import { errorMessage } from './errors.js';
 import { isArrayBuffer } from './typed-arrays.js';
 
 /** One unit of kernel work. `output`, when present, replaces the previously delivered output. */
@@ -124,7 +125,7 @@ export function serveLyra3dTask<Input, Output>(
     running = false;
     pending = undefined;
     kernel = undefined;
-    const message: ResultMessage<Output> = { type: 'error', message: error instanceof Error ? error.message : String(error) };
+    const message: ResultMessage<Output> = { type: 'error', message: errorMessage(error) };
     try { scope.postMessage(message, []); } catch { /* The channel itself is gone; nothing remains to report to. */ }
   };
   const loop = async () => {

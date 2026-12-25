@@ -1,7 +1,8 @@
-import { AmbientLight, type BufferGeometry, Color, DirectionalLight, Line, LineBasicMaterial, Material, MeshBasicMaterial, Object3D, Points, PointsMaterial, PerspectiveCamera, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
+import { AmbientLight, type Box3, type BufferGeometry, Color, DirectionalLight, LineBasicMaterial, Material, MeshBasicMaterial, Object3D, Points, PointsMaterial, PerspectiveCamera, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle, type Lyra3dWorldPoint } from '../core/contract.js';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, LYRA_3D_WORLD_LIMIT, orbitCameraPose, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle, type Lyra3dRgba } from '../core/style.js';
+import { isThreeColor, isThreeLine, isThreePoints, isThreePointsMaterial } from '../core/three-brands.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { snapshotVisualState, type VisualStateRows } from '../core/visual-state.js';
 import { createPointsEngine } from '../points/engine.js';
@@ -24,7 +25,8 @@ interface ModelEngineServices {
 interface MaterialPaint { material: Material; highlight: Material; opacity: number; transparent: boolean }
 interface Drawable { object: Object3D; center: Lyra3dWorldPoint; paints: MaterialPaint[]; painted?: Material[]; array: boolean; original: Material | Material[] }
 interface InstalledModel {
-  parsed: ParsedModel;
+  parsed?: ParsedModel;
+  bounds: Box3 | null;
   drawables: Drawable[];
   objects: Object3D[];
   objectIndices: Map<Object3D, number>;
@@ -44,7 +46,7 @@ function release(model: InstalledModel | undefined): void {
     }
   }
   try { model.points?.dispose(); } catch { /* Continue releasing the parsed asset. */ }
-  try { model.parsed.dispose(); } catch { /* Parsed disposal attempts every owned resource. */ }
+  try { model.parsed?.dispose(); } catch { /* Parsed disposal attempts every owned resource. */ }
 }
 function worldBounds(parsed: ParsedModel): void {
   if (!parsed.bounds) return;
@@ -58,9 +60,9 @@ function pointData(parsed: ParsedModel): PointsEngineData | null {
   const clouds: Points[] = []; let other = false; let count = 0; let hasColors = false;
   parsed.object.updateMatrixWorld(true);
   parsed.object.traverse((object) => {
-    if (object instanceof Points) {
+    if (isThreePoints(object)) {
       const material = object.material;
-      if (!(material instanceof PointsMaterial) || material.map || material.opacity !== 1 || material.transparent || material.alphaTest > 0 || object.geometry.getAttribute('color')?.itemSize === 4) { other = true; return; }
+      if (!isThreePointsMaterial(material) || material.map || material.opacity !== 1 || material.transparent || material.alphaTest > 0 || object.geometry.getAttribute('color')?.itemSize === 4) { other = true; return; }
       clouds.push(object); count += object.geometry.index?.count ?? object.geometry.getAttribute('position').count;
       hasColors ||= object.geometry.hasAttribute('color') || material.color.r !== 1 || material.color.g !== 1 || material.color.b !== 1;
     }
@@ -98,7 +100,7 @@ function drawableData(parsed: ParsedModel): { drawables: Drawable[]; objects: Ob
     const clones = materials.map((material) => material.clone());
     current.material = Array.isArray(current.material) ? clones : clones[0]!;
     const paints = clones.map((material): MaterialPaint => {
-      const highlight = object instanceof Points ? new PointsMaterial({ size: (material as PointsMaterial).size, sizeAttenuation: (material as PointsMaterial).sizeAttenuation }) : object instanceof Line ? new LineBasicMaterial() : new MeshBasicMaterial({ side: material.side });
+      const highlight = isThreePoints(object) ? new PointsMaterial({ size: (material as PointsMaterial).size, sizeAttenuation: (material as PointsMaterial).sizeAttenuation }) : isThreeLine(object) ? new LineBasicMaterial() : new MeshBasicMaterial({ side: material.side });
       return { material, highlight, opacity: material.opacity, transparent: material.transparent };
     });
     // The drawable's own geometry only: its child nodes are separate items.
@@ -133,7 +135,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       for (let i = 0; i < paints.length; i++) {
         const saved = paints[i]!;
         const material = override ? saved.highlight : saved.material;
-        if (override && 'color' in material && material.color instanceof Color) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
+        if (override && 'color' in material && isThreeColor(material.color)) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
         material.opacity = dimmed ? saved.opacity * 0.3 : saved.opacity;
         const transparent = dimmed || saved.transparent;
         if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
@@ -143,7 +145,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     } else {
       const saved = paints[0]!;
       const material = override ? saved.highlight : saved.material;
-      if (override && 'color' in material && material.color instanceof Color) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
+      if (override && 'color' in material && isThreeColor(material.color)) color(material.color, state.focus === index ? resolved.focus : selected ? resolved.accent : resolved.foreground);
       material.opacity = dimmed ? saved.opacity * 0.3 : saved.opacity;
       const transparent = dimmed || saved.transparent;
       // Three selects an opaque program variant from this flag, so a change needs a recompile.
@@ -190,11 +192,11 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
     return current.objectIndices.get(hits[0]!.object) ?? null;
   };
   const fit = (padding?: number): Lyra3dOrbitCamera => {
-    camera = current?.points?.fit?.(padding) ?? fitOrbitCamera(current?.parsed.bounds ?? null, viewport ?? pendingSize ?? { width: 1, height: 1 }, padding);
+    camera = current?.points?.fit?.(padding) ?? fitOrbitCamera(current?.bounds ?? null, viewport ?? pendingSize ?? { width: 1, height: 1 }, padding);
     viewport?.setOrbit(camera); return camera;
   };
   const install = async (parsed: ParsedModel, expected: number, refreshing?: InstalledModel, completed?: () => void, signal?: AbortSignal): Promise<void> => {
-    const candidate: InstalledModel = refreshing ?? { parsed, drawables: [], objects: [], objectIndices: new Map() };
+    const candidate: InstalledModel = refreshing ?? { parsed, bounds: parsed.bounds, drawables: [], objects: [], objectIndices: new Map() };
     let conversion: AbortController | undefined;
     let previous: InstalledModel | undefined; let committed = false;
     try {
@@ -205,6 +207,9 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
           const shared = new Proxy(viewport, { get(target, key) { return key === 'dispose' ? () => undefined : Reflect.get(target, key); } });
           candidate.points = createPointsEngine({ viewport: () => shared });
           candidate.points.setData(data, 0); candidate.points.setStyle(style); candidate.points.setState?.(state); candidate.points.setCamera(viewport.orbit);
+          // Points data has been copied into candidate.points; release parsed geometry immediately.
+          candidate.parsed = undefined;
+          try { parsed.dispose(); } catch { /* Points batch now owns its own geometry. */ }
           await candidate.points.mount({} as HTMLElement, host!);
         } else {
           const drawing = drawableData(parsed);
@@ -219,7 +224,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       previous = current; current = candidate; committed = true;
       if (viewport && !candidate.points) viewport.world.add(parsed.object);
       if (fitOnLoad && (!previous || refreshing) && !authoredCamera && viewport) fit();
-      paint(); completed?.(); if (previous?.parsed !== parsed) release(previous);
+      paint(); completed?.(); if (previous && previous !== candidate) release(previous);
     } catch (error) {
       const superseded = Boolean(refreshing && (disposed || current !== refreshing));
       if (committed) current = previous === candidate ? undefined : previous;
@@ -261,9 +266,10 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
         if (pendingSize) viewport.resize(pendingSize.width, pendingSize.height);
         ambient = new AmbientLight(0xffffff, 0.8); directional = new DirectionalLight(0xffffff, 1.8); directional.position.set(1, -1, 2);
         viewport.scene.add(ambient, directional);
-        if (current) {
-          const pending = current;
-          await install(pending.parsed, generation, pending, undefined, controller?.signal);
+        const pending = current;
+        const pendingParsed = pending?.parsed;
+        if (pending && pendingParsed) {
+          await install(pendingParsed, generation, pending, undefined, controller?.signal);
         }
         paint();
       } catch (error) {
@@ -289,7 +295,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       revision = nextRevision; pendingFailure = false; pendingProgress = undefined; const expected = ++generation;
       controller?.abort(); controller = new AbortController(); const signal = controller.signal;
       void (services.parse ?? parseModel)(admitted, { signal }).then(async (parsed) => {
-        if (disposed || expected !== generation) { release({ parsed, drawables: [], objects: [], objectIndices: new Map() }); return; }
+        if (disposed || expected !== generation) { release({ parsed, bounds: parsed.bounds, drawables: [], objects: [], objectIndices: new Map() }); return; }
         await install(parsed, expected, undefined, undefined, signal);
         if (!disposed && expected === generation) {
           if (host) notifyProgress(admitted.encodedBytes); else pendingProgress = [admitted.encodedBytes, admitted.encodedBytes];
@@ -337,7 +343,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
             }, active.signal);
             if (!settled) throw new DOMException('Model preparation was aborted', 'AbortError');
           } catch (error) {
-            if (parsed) release({ parsed, drawables: [], objects: [], objectIndices: new Map() });
+            if (parsed) release({ parsed, bounds: parsed.bounds, drawables: [], objects: [], objectIndices: new Map() });
             if (settled) return;
             if (disposed || expected !== generation || active.signal.aborted) { fail(new DOMException('Model preparation was aborted', 'AbortError')); return; }
             try { if (host) host.lost('error', 'model-parse-failed'); else pendingFailure = true; }

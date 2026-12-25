@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { panoramaPoint } from '../dist/panorama/camera.js';
+import { normalizePanoramaCamera, panoramaPoint } from '../dist/panorama/camera.js';
 import { createPanoramaEngine } from '../dist/panorama/engine.js';
 import { watchPanoramaVideo } from '../dist/panorama/video.js';
 import { installFakeBrowser } from './fake-browser.mjs';
@@ -100,4 +100,112 @@ test('repeated play events never queue a second animation frame', () => {
   assert.equal(frames.size, 1);
   watcher.dispose();
   assert.equal(frames.size, 0);
+});
+
+test('normalizePanoramaCamera reads only own finite data descriptors without invoking getters', () => {
+  let invoked = 0;
+  const hostile = {};
+  Object.defineProperty(hostile, 'yaw', { get() { invoked++; return 1; } });
+  Object.defineProperty(hostile, 'pitch', { get() { invoked++; return 0.5; } });
+  Object.defineProperty(hostile, 'fieldOfView', { get() { invoked++; return 50; } });
+  const normalized = normalizePanoramaCamera(hostile);
+  assert.equal(invoked, 0);
+  assert.deepEqual(normalized, { yaw: 0, pitch: 0, fieldOfView: 75 });
+  assert.deepEqual(normalizePanoramaCamera(null), { yaw: 0, pitch: 0, fieldOfView: 75 });
+});
+
+test('reentrant disposal during panorama setData, setStyle, and setState retains no media handles', async () => {
+  const source = { kind: 'image', image: { width: 4, height: 2 } };
+  const engine = createPanoramaEngine(mediaServices());
+  engine.setData({
+    get source() { engine.dispose(); return source; },
+    hotspotAngles: new Float32Array([0, 0]),
+  }, 1);
+  assert.equal(engine.positionOf(0), null);
+
+  const racing = createPanoramaEngine(mediaServices());
+  assert.throws(() => {
+    racing.setData({
+      get source() {
+        racing.setData({ source, hotspotAngles: new Float32Array([1, 0]) }, 4);
+        return source;
+      },
+      hotspotAngles: new Float32Array([0, 0]),
+    }, 1);
+  }, /revision/u);
+  racing.dispose();
+
+  const browser = installFakeBrowser();
+  try {
+    const styleEngine = createPanoramaEngine(mediaServices());
+    await styleEngine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+    styleEngine.setStyle(new Proxy({}, { getOwnPropertyDescriptor() { styleEngine.dispose(); return undefined; } }));
+    assert.equal(browser.container.children.length, 0);
+
+    const stateEngine = createPanoramaEngine(mediaServices());
+    await stateEngine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+    stateEngine.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
+    stateEngine.setState({ get selected() { stateEngine.dispose(); return new Set([0]); }, dimmed: new Set(), hover: -1, focus: -1 });
+    assert.equal(browser.container.children.length, 0);
+  } finally {
+    browser.restore();
+  }
+});
+
+test('panorama mount failure releases host and atomic disposal still releases viewport when resource disposal throws', async () => {
+  let callbacks;
+  const calls = [];
+  const failingMount = createPanoramaEngine({
+    ...mediaServices(),
+    viewport(_container, nextHost) { callbacks = nextHost; throw new Error('no gl'); },
+  });
+  await assert.rejects(failingMount.mount({}, {
+    hover() { calls.push('hover'); },
+    pick() { calls.push('pick'); },
+    camera() { calls.push('camera'); },
+    lost() { calls.push('lost'); },
+  }), /no gl/u);
+  callbacks.hover(0);
+  callbacks.lost('error');
+  assert.deepEqual(calls, []);
+  failingMount.dispose();
+
+  // Partial build() failure cleans up created GPU resources and triggers fail().
+  const browser = installFakeBrowser();
+  try {
+    const lost = [];
+    const buildFail = createPanoramaEngine(mediaServices());
+    await buildFail.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost: (reason) => lost.push(reason) });
+    const source = { kind: 'image', image: { width: 4, height: 2 } };
+    buildFail.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
+    // Force a throw during dispose of sphere geometry and verify viewport.dispose() still runs!
+    const origLose = browser.gl.loseContextCalls ?? 0;
+    const fakeViewport = {
+      canvas: browser.canvas,
+      scene: { add() { throw new Error('scene add failed'); } },
+      world: { add() {} },
+      pickWorld: { add() {} },
+      camera: { fov: 75, updateProjectionMatrix() {} },
+      width: 300,
+      height: 150,
+      style: { pointSize: 8, foreground: { r: 1, g: 1, b: 1, a: 1 }, muted: { r: 0.5, g: 0.5, b: 0.5, a: 1 }, accent: { r: 0, g: 0, b: 1, a: 1 }, focus: { r: 0, g: 1, b: 0, a: 1 }, palette: [{ r: 1, g: 0, b: 0, a: 1 }], forcedColors: false },
+      lost: false,
+      disposed: false,
+      setStyle() {},
+      setOrbit() {},
+      invalidate() {},
+      onFrame() { return () => {}; },
+      resize() {},
+      pickAt() { return null; },
+      dispose() { this.disposed = true; },
+    };
+    const partial = createPanoramaEngine({ ...mediaServices(), viewport: () => fakeViewport });
+    partial.setData({ source, hotspotAngles: new Float32Array([0, 0]) }, 1);
+    await assert.rejects(partial.mount({}, { hover() {}, pick() {}, camera() {}, lost() {} }), /scene add failed/u);
+    assert.equal(fakeViewport.disposed, true);
+    buildFail.dispose();
+    assert.ok(browser.gl.loseContextCalls > origLose);
+  } finally {
+    browser.restore();
+  }
 });

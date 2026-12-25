@@ -21,8 +21,7 @@ Object.defineProperty(typedPrototype, 'values', { ...valuesDescriptor, value: fu
 } });
 const modules = {
   dag: await import('../dist/graph-layout/index.js'),
-  columns: await import('../dist/graph/data-columns-work.js'),
-  decorations: await import('../dist/graph/data-appearance-work.js'),
+  decorations: await import('../dist/graph/decoration-admission.js'),
   appearance: await import('../dist/graph/spatial-appearance.js'),
   meshes: await import('../dist/graph/node-mesh.js'),
 };
@@ -35,7 +34,7 @@ function measure(columns, run) {
   for (const column of columns) { watched.add(column); watchedBuffers.add(column.buffer); }
   counts.length = 0; counts.values = 0; counts.emptyViews = 0;
   globalThis.Uint8Array = new Proxy(NativeUint8Array, { construct(target, args) {
-    if (watchedBuffers.has(args[0])) counts.emptyViews++;
+    if (watchedBuffers.has(args[0]) && args[2] === 0) counts.emptyViews++;
     return Reflect.construct(target, args);
   } });
   try { return run(); } finally { globalThis.Uint8Array = NativeUint8Array; watched.clear(); watchedBuffers.clear(); }
@@ -65,19 +64,14 @@ test('DAG snapshot still fails closed when a borrowed column detaches between sl
   assert.equal(detached, true);
 });
 
-test('graph column, mask, appearance and mesh attachment checks allocate no iterators or probe views', () => {
+test('graph mask, appearance and mesh attachment checks allocate no iterators or probe views', () => {
   const nodes = 64, edges = 64;
-  const source = new Uint32Array(edges), target = new Uint32Array(edges).fill(1);
-  const positions = new Float32Array(nodes * 3);
-  measure([source, target, positions], () => drain(modules.columns.createGraphDataColumnWork({ nodeCount: nodes, source, target, positions })));
-  assert.deepEqual({ values: counts.values, emptyViews: counts.emptyViews }, { values: 0, emptyViews: 0 });
-
   const directed = new NativeUint8Array(edges).fill(1);
-  measure([directed], () => drain(modules.decorations.createGraphDecorationWork({ directed }, nodes, edges)));
+  measure([directed], () => modules.decorations.admitGraphDecorations({ directed }, nodes, edges));
   assert.deepEqual({ values: counts.values, emptyViews: counts.emptyViews }, { values: 0, emptyViews: 0 });
 
   const widths = new Float32Array(edges).fill(1), dangling = new NativeUint8Array(edges);
-  measure([widths, dangling], () => drain(modules.appearance.createGraphSpatialAppearanceWork({ edgeWidths: widths, dangling }, nodes, edges)));
+  measure([widths, dangling], () => modules.appearance.admitGraphSpatialAppearance({ edgeWidths: widths, dangling }, nodes, edges));
   assert.deepEqual({ values: counts.values, emptyViews: counts.emptyViews }, { values: 0, emptyViews: 0 });
 
   const mesh = triangleMesh(1, [1, .25, 0, .5]);

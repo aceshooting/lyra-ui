@@ -32,7 +32,10 @@ test('enable lazily loads once, renders through effect and clearing disposes it'
   const { viewport, calls } = setup(t);
   viewport.resize(640, 480);
   await viewport.setGlow(true); viewport.renderNow();
+  // Re-enabling an already-active glow refreshes resize + prepare without reloading.
+  await viewport.setGlow(true);
   assert.equal(calls.filter(call => call[0] === 'load').length, 1);
+  assert.equal(calls.filter(call => call[0] === 'prepare').length, 2);
   assert.equal(calls.filter(call => call[0] === 'effect').length, 1);
   assert.ok(calls.some(call => call[0] === 'resize' && call[1] === 640 && call[2] === 480));
   await viewport.setGlow(false); viewport.renderNow();

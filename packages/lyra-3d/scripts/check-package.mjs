@@ -116,12 +116,77 @@ if (existsSync(path.join(packageRoot, 'dist'))) {
     };
     inspectXrEntry('index');
   }
-  for (const file of files(path.join(packageRoot, 'dist'))) {
+  const distRoot = path.join(packageRoot, 'dist');
+  const collectSpecifiers = (file, code) => {
+    const specs = new Set(staticModuleSpecifiers(file, code));
+    for (const match of code.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/gu)) specs.add(match[1]);
+    for (const match of code.matchAll(/\bnew\s+URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/gu)) specs.add(match[1]);
+    return [...specs];
+  };
+  const walkDist = (roots, ext) => {
+    const visited = new Set();
+    const visit = (absFile) => {
+      if (visited.has(absFile) || !existsSync(absFile)) return;
+      visited.add(absFile);
+      const code = readFileSync(absFile, 'utf8');
+      for (const specifier of collectSpecifiers(absFile, code)) {
+        if (specifier.startsWith('#')) {
+          const entry = manifest.imports?.[specifier];
+          if (entry && typeof entry === 'object') {
+            for (const target of Object.values(entry)) {
+              if (typeof target === 'string' && target.endsWith(ext)) visit(path.join(packageRoot, target));
+            }
+          }
+          continue;
+        }
+        if (!specifier.startsWith('.')) continue;
+        const resolved = path.resolve(path.dirname(absFile), specifier);
+        visit(ext === '.d.ts' && resolved.endsWith('.js') ? `${resolved.slice(0, -3)}.d.ts` : resolved);
+      }
+    };
+    for (const root of roots) visit(root);
+    return visited;
+  };
+  const exportJsRoots = [];
+  const exportDtsRoots = [];
+  for (const entry of Object.values(manifest.exports)) {
+    if (typeof entry !== 'object' || !entry) continue;
+    if (typeof entry.default === 'string' && entry.default.endsWith('.js')) exportJsRoots.push(path.join(packageRoot, entry.default));
+    if (typeof entry.types === 'string' && entry.types.endsWith('.d.ts')) exportDtsRoots.push(path.join(packageRoot, entry.types));
+  }
+  const reachableJs = walkDist(exportJsRoots, '.js');
+  const reachableDts = walkDist(exportDtsRoots, '.d.ts');
+  for (const jsFile of reachableJs) {
+    const pairedDts = `${jsFile.slice(0, -3)}.d.ts`;
+    if (existsSync(pairedDts)) {
+      for (const extra of walkDist([pairedDts], '.d.ts')) reachableDts.add(extra);
+    }
+  }
+  for (const entryPoint of ['dist/graph-gl2/index.js', 'dist/model/model.worker.js']) {
+    const entryGraph = walkDist([path.join(packageRoot, entryPoint)], '.js');
+    assert(entryGraph.size > 0, `Missing runtime graph for ${entryPoint}`);
+    for (const file of entryGraph) {
+      const code = readFileSync(file, 'utf8');
+      for (const specifier of collectSpecifiers(file, code)) {
+        assert(specifier !== 'three' && !specifier.startsWith('three/'),
+          `Zero-Three entry ${entryPoint} must not transitively import three: ${specifier} in ${file}`);
+      }
+    }
+  }
+  for (const file of files(distRoot)) {
     assert(/\.(?:js|d\.ts)$/u.test(file), `Unexpected build output ${file}`);
     const code = readFileSync(file, 'utf8');
     assert(!code.includes('sourceMappingURL='), `Source map reference in ${file}`);
     assert(!/\/(?:home|mnt|Users)\//u.test(code), `Workspace path in ${file}`);
-    if (!file.endsWith('.js')) continue;
+    if (file.endsWith('.d.ts')) {
+      assert(reachableDts.has(file), `Unreachable declaration in dist: ${path.relative(packageRoot, file)}`);
+      continue;
+    }
+    const trimmed = code.trim();
+    const isEmptyTypeStub = trimmed === '' || trimmed === 'export {};';
+    const pairedDts = `${file.slice(0, -3)}.d.ts`;
+    assert(reachableJs.has(file) || (isEmptyTypeStub && reachableDts.has(pairedDts)),
+      `Unreachable runtime module in dist: ${path.relative(packageRoot, file)}`);
     // Engines import nothing from Lyra UI; the component validates them structurally instead.
     for (const specifier of staticModuleSpecifiers(file, code)) {
       const relativeFile = path.relative(packageRoot, file).split(path.sep).join('/');

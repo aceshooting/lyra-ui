@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
 import { Color, PerspectiveCamera, SRGBColorSpace } from 'three';
 import { createGraphSpatialEdges } from '../dist/graph/spatial-edges.js';
 import { createGraphSpatialNodes } from '../dist/graph/spatial-nodes.js';
@@ -138,4 +139,33 @@ test('spatial node and edge picks use matching quantized depth at shared endpoin
 test('a failure at any construction allocation propagates and releases every acquired node resource', async () => {
   const { sweepConstructionFailures } = await import('./graph-construction-failures.mjs');
   assert.ok(sweepConstructionFailures(() => make({ sizes: new Float32Array([2, 4, 6]) }), nodes => nodes.dispose()) > 1);
+});
+
+test('spatial nodes accept cross-realm typed arrays and reject resizable buffers', () => {
+  const sizes = vm.runInNewContext('new Float32Array([4, 6, 8])');
+  const categories = vm.runInNewContext('new Uint16Array([0, 1, 2])');
+  const nodeShapes = vm.runInNewContext('new Uint8Array([0, 1, 2])');
+  const nodeColors = vm.runInNewContext('new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1])');
+  const expandable = vm.runInNewContext('new Uint8Array([1, 0, 0])');
+  const positions = vm.runInNewContext('new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0])');
+  const batch = createGraphSpatialNodes({
+    nodeCount: 3,
+    sizes,
+    categories,
+    spatialAppearance: { nodeShapes, nodeColors, expandable },
+  });
+  try {
+    batch.update(viewport(), positions, state());
+    assert.deepEqual([...attr(batch, 'nodeSize')], [2, 3, 4]);
+    assert.deepEqual([...attr(batch, 'nodeShape')], [0, 1, 2]);
+  } finally {
+    batch.dispose();
+  }
+  const resizable = new Float32Array(new ArrayBuffer(36, { maxByteLength: 72 }));
+  const checked = make();
+  try {
+    assert.throws(() => checked.update(viewport(), resizable, state()), RangeError);
+  } finally {
+    checked.dispose();
+  }
 });

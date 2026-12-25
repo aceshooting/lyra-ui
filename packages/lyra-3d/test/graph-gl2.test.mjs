@@ -5,7 +5,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { staticModuleSpecifiers } from '../../lyra-ui/scripts/module-specifiers.mjs';
 import { Lyra3dUnsupportedError } from '../dist/core/contract.js';
-import { DEFAULT_LYRA_3D_STYLE } from '../dist/core/style.js';
+import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle } from '../dist/core/style.js';
+import { backingStoreAxisLimit } from '../dist/core/viewport-sizing.js';
 import {
   EDGE_LINE_FRAGMENT_SHADER,
   EDGE_LINE_VERTEX_SHADER,
@@ -13,7 +14,6 @@ import {
   GL2_ITEMS_PER_ROW,
   GL2_STATE_SELECTED,
   GL2_TEX_WIDTH,
-  Gl2LabelGrid,
   Gl2LabelOverlay,
   Gl2Picker,
   Gl2TextWidthCache,
@@ -23,6 +23,7 @@ import {
   buildOrbitViewProj,
   compileGl2Program,
   createEngine,
+  createGraphGl2Engine,
   decodeGl2PickPixel,
   packEdgeFlags,
   packRgb24,
@@ -182,7 +183,7 @@ test('buildOrbitViewProj matches projectOrbitPoint across yaw, pitch, target and
   }
 });
 
-test('Gl2TextWidthCache, Gl2LabelGrid, and Gl2LabelOverlay cover LRU eviction, totalCap, RTL, forcedColors, and clear', (t) => {
+test('Gl2TextWidthCache and Gl2LabelOverlay cover LRU eviction, RTL mirroring, dark-mode halo, forcedColors, and clear', (t) => {
   let measures = 0;
   const ctx = {
     measureText: (text) => {
@@ -201,16 +202,7 @@ test('Gl2TextWidthCache, Gl2LabelGrid, and Gl2LabelOverlay cover LRU eviction, t
   cache.clear();
   assert.equal(cache.size, 0);
 
-  const grid = new Gl2LabelGrid(16);
-  grid.insert({ index: 0, x: 50, y: 50, radiusPx: 8, text: 'Low', priority: 10, dimmed: false });
-  grid.insert({ index: 1, x: 55, y: 55, radiusPx: 8, text: 'Selected', priority: 1_000_000, dimmed: false });
-  grid.insert({ index: 2, x: 200, y: 200, radiusPx: 8, text: 'Medium', priority: 500, dimmed: false });
-  const winners = grid.collect(2, 2);
-  assert.deepEqual(winners.map((w) => w.text), ['Selected', 'Medium']);
-  grid.clear();
-  assert.deepEqual(grid.collect(2, 2), []);
-
-  // Exercise Gl2LabelOverlay with RTL, forcedColors, offscreen nodes, focus ring, resize, and empty clear.
+  // Exercise Gl2LabelOverlay with RTL mirroring, dark-mode halo, forcedColors, offscreen nodes, focus ring, and empty clear.
   const browser = installFakeBrowser({ context2d: true });
   t.after(() => browser.restore());
   const overlay = new Gl2LabelOverlay();
@@ -225,16 +217,37 @@ test('Gl2TextWidthCache, Gl2LabelGrid, and Gl2LabelOverlay cover LRU eviction, t
     camera: { yaw: 0, pitch: 0, distance: 200, target: { x: 0, y: 0, z: 0 } },
     fittedDistance: 200,
     viewport: { width: 400, height: 300 },
-    style: { ...DEFAULT_LYRA_3D_STYLE, direction: 'rtl', background: 'rgba(0, 0, 0, 0)', forcedColors: false },
+    style: resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, direction: 'rtl', background: 'rgba(0,0,0,0)', foreground: '#f8fafc', forcedColors: false }),
     state: { selected: new Set(), dimmed: new Set([0]), hover: -1, focus: 0 },
     dimmedOpacity: 0.35,
     labelLimit: 8,
   };
-  overlay.draw(browser.container, baseInput);
-  // Same size redraw clears existing canvas; then none + no focus clears canvas.
   overlay.draw(browser.container, {
     ...baseInput,
-    style: { ...DEFAULT_LYRA_3D_STYLE, background: '#112233', forcedColors: true },
+    state: { selected: new Set(), dimmed: new Set([0]), hover: -1, focus: -1 },
+  });
+  const labelCanvas = browser.container.children[0];
+  assert.equal(labelCanvas.drawing.textAlign, 'right', 'RTL aligns labels right of the anchor');
+  assert.equal(labelCanvas.drawing.strokeStyle, 'rgba(0, 0, 0, 0.85)', 'light foreground gets dark contrast halo on transparent canvas');
+  const rtlFill = labelCanvas.drawing.calls.find((call) => call[0] === 'fillText' && call[1] === 'Center');
+  assert.ok(rtlFill && rtlFill[2] < 200, `RTL label anchors left of node center (got x=${rtlFill?.[2]})`);
+  overlay.draw(browser.container, baseInput);
+  const focusArc = labelCanvas.drawing.calls.find((call) => call[0] === 'arc');
+  assert.ok(focusArc && Number.isFinite(focusArc[3]) && focusArc[3] >= 6, 'focus ring draws with finite WCAG radius');
+
+  // Light-mode dark foreground on transparent background gets light halo.
+  overlay.draw(browser.container, {
+    ...baseInput,
+    style: resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, direction: 'ltr', background: 'rgba(0, 0, 0, 0)', foreground: '#111827', forcedColors: false }),
+    state: { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 },
+  });
+  assert.equal(labelCanvas.drawing.textAlign, 'left');
+  assert.equal(labelCanvas.drawing.strokeStyle, 'rgba(255, 255, 255, 0.85)');
+
+  // Same size redraw clears existing canvas; opaque background + forcedColors uses background halo; then none + no focus clears canvas.
+  overlay.draw(browser.container, {
+    ...baseInput,
+    style: resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#112233', forcedColors: true }),
     state: { selected: new Set([0]), dimmed: new Set(), hover: 0, focus: -1 },
   });
   overlay.draw(browser.container, {
@@ -347,13 +360,12 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
   assert.equal(events.rendering[0].software, true);
 
   engine.resize(400, 300);
-  // Seeded default positions + default palette + categories + pinned mask + curved edges.
+  // Seeded default positions + default palette + categories.
   engine.setData({
     nodeCount: 3,
     source: new Uint32Array([0, 1]),
     target: new Uint32Array([1, 2]),
     categories: new Uint16Array([0, 1, 2]),
-    pinned: new Uint8Array([0, 1, 0]),
     options: { seed: 42 },
   }, 1);
   browser.flushFrames();
@@ -455,13 +467,17 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
   assert.throws(() => engine.setData({ nodeCount: 1, source: new Uint32Array([5]), target: new Uint32Array([0]) }, 3), /out of range/);
   assert.throws(() => engine.setData({ nodeCount: 1, positions: new Float32Array([0]), source: new Uint32Array(), target: new Uint32Array() }, 3), /positions/);
   assert.throws(() => engine.setData({ nodeCount: 1, positions: new Float32Array([Number.NaN, 0, 0]), source: new Uint32Array(), target: new Uint32Array() }, 3), /world range/);
-  assert.throws(() => engine.setData({ nodeCount: 1, pinned: new Uint8Array(2), source: new Uint32Array(), target: new Uint32Array() }, 3), /pinned/);
   assert.throws(() => engine.setData({ nodeCount: 1, sizes: new Float32Array(2), source: new Uint32Array(), target: new Uint32Array() }, 3), /sizes/);
+  assert.throws(() => engine.setData({ nodeCount: 1, sizes: new Float32Array([Number.NaN]), source: new Uint32Array(), target: new Uint32Array() }, 3), /sizes/);
   assert.throws(() => engine.setData({ nodeCount: 1, categories: new Uint16Array(2), source: new Uint32Array(), target: new Uint32Array() }, 3), /categories/);
   assert.throws(() => engine.setData({ nodeCount: 1, directed: new Uint8Array(2), source: new Uint32Array(), target: new Uint32Array() }, 3), /directed/);
+  assert.throws(() => engine.setData({ nodeCount: 1, labels: ['a', 'b'], source: new Uint32Array(), target: new Uint32Array() }, 3), /label rows/);
+  assert.throws(() => engine.setData({ nodeCount: 1, nodeLabels: 'bad', source: new Uint32Array(), target: new Uint32Array() }, 3), /label mode/);
   assert.throws(() => engine.setAppearance(null), /appearance/);
+  assert.throws(() => engine.setPins(null), /pin transaction/);
   assert.throws(() => engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([0]), pinned: new Uint8Array([1]) }), /pin transaction/);
   assert.throws(() => engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([Number.POSITIVE_INFINITY, 0, 0]), pinned: new Uint8Array([1]) }), /world range/);
+  assert.throws(() => engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array([0, 0, 0]), pinned: new Uint8Array([2]) }), /pin mask/);
   assert.throws(() => engine.setPins({ indices: new Uint32Array([9]), positions: new Float32Array([0, 0, 0]), pinned: new Uint8Array([1]) }), /pin index/);
 
   // Empty graph fit + context loss & restore (success and shader-failure path).
@@ -650,7 +666,7 @@ test('specializeGl2Shader, EDGE_LINE shaders, and Gl2LabelOverlay top-2 cell gri
     camera: { yaw: 0, pitch: 0, distance: 200, target: { x: 0, y: 0, z: 0 } },
     fittedDistance: 200,
     viewport: { width: 400, height: 300 },
-    style: DEFAULT_LYRA_3D_STYLE,
+    style: resolveLyra3dStyle(DEFAULT_LYRA_3D_STYLE),
     state: { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 },
     dimmedOpacity: 0.35,
     labelLimit: 2,
@@ -774,4 +790,420 @@ test('graph-gl2 skips edges in pick pass above 1024 edges, uses batched line/poi
   assert.ok(strokesAfterSettle > strokesDuringPan, 'trailing settle redraws crisp labels');
 
   engine.dispose();
+});
+
+test('graph-gl2 passes resolved style to labels and focus rings even when pointSize and sizes are omitted or hostile', async (t) => {
+  const browser = installFakeBrowser({ context2d: true });
+  t.after(() => browser.restore());
+  const engine = createGraphGl2Engine();
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(400, 300);
+  // Mirror <lr-graph> column mode: omit pointSize and pass transparent background + light foreground.
+  engine.setStyle({
+    background: 'rgba(0,0,0,0)',
+    foreground: '#f8fafc',
+    muted: '#94a3b8',
+    accent: '#38bdf8',
+    focus: '#fbbf24',
+    palette: ['#38bdf8'],
+    fontFamily: 'x'.repeat(2000),
+    fontSize: Number.NaN,
+    devicePixelRatio: Number.NaN,
+    reducedMotion: false,
+    forcedColors: false,
+    direction: 'ltr',
+  });
+  engine.setData({
+    nodeCount: 2,
+    positions: new Float32Array([0, 0, 0, 60, 0, 0]),
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    labels: ['Root', 'Leaf'],
+    nodeLabels: 'always',
+  }, 1);
+  engine.setState({ selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 });
+  engine.fit(24);
+  browser.flushFrames();
+
+  const labelCanvas = browser.container.children.find((c) => c.drawing);
+  assert.ok(labelCanvas && labelCanvas.width > 0 && labelCanvas.height > 0, 'NaN devicePixelRatio falls back cleanly');
+  const fills = labelCanvas.drawing.calls.filter((call) => call[0] === 'fillText');
+  assert.ok(fills.some((call) => call[1] === 'Root' && Number.isFinite(call[2]) && Number.isFinite(call[3])), 'label draws at finite coords without pointSize or sizes');
+  assert.equal(labelCanvas.drawing.strokeStyle, 'rgba(0, 0, 0, 0.85)', 'dark-mode light foreground uses dark contrast halo');
+  assert.ok(labelCanvas.drawing.font.length <= 1050, 'oversized fontFamily falls back to default');
+
+  engine.setState({ selected: new Set(), dimmed: new Set(), hover: -1, focus: 0 });
+  browser.flushFrames();
+  const arcs = labelCanvas.drawing.calls.filter((call) => call[0] === 'arc');
+  assert.ok(arcs.some((call) => Number.isFinite(call[1]) && Number.isFinite(call[2]) && Number.isFinite(call[3]) && call[3] >= 6), 'WCAG focus ring renders with finite radius');
+  assert.equal(labelCanvas.drawing.strokeStyle, 'rgba(251, 191, 36, 1)', 'focus ring uses resolved focus color');
+  engine.dispose();
+});
+
+test('graph-gl2 enforces admission on spatialAppearance, labels, atomic setPins, and extreme resize caps', async (t) => {
+  const browser = installFakeBrowser({
+    context2d: true,
+    parameters: {
+      MAX_VIEWPORT_DIMS: new Int32Array([16384, 16384]),
+      MAX_RENDERBUFFER_SIZE: 16384,
+      MAX_TEXTURE_SIZE: 16384,
+    },
+  });
+  t.after(() => browser.restore());
+  const engine = createGraphGl2Engine();
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  engine.resize(400, 300);
+
+  // Hostile spatialAppearance inputs rejected on setData.
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    spatialAppearance: { nodeColors: new Float32Array([1, 0, 0, 1]) },
+  }, 1), RangeError);
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    spatialAppearance: { dimmedOpacity: Number.NaN },
+  }, 1), RangeError);
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    spatialAppearance: { labelLimit: Number.NaN },
+  }, 1), RangeError);
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    spatialAppearance: { edgeCurvatures: new Float32Array([Number.NaN]) },
+  }, 1), RangeError);
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    labels: ['ok', 42],
+  }, 1), TypeError);
+  assert.throws(() => engine.setData({
+    nodeCount: 2,
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    labels: ['a'.repeat(2_200_000), 'b'.repeat(2_200_000)],
+  }, 1), /label text/u);
+
+  // Admit valid graph and verify caller mutation of spatialAppearance arrays does not affect stored state.
+  const nodeColors = new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]);
+  engine.setData({
+    nodeCount: 2,
+    positions: new Float32Array([-10, 0, 0, 10, 0, 0]),
+    sizes: new Float32Array([12, 12]),
+    source: new Uint32Array([0]),
+    target: new Uint32Array([1]),
+    labels: ['One', 'Two'],
+    nodeLabels: 'always',
+    spatialAppearance: { nodeColors, sizeUnits: 'css' },
+  }, 1);
+  nodeColors.fill(Number.NaN);
+  // setAppearance rejects invalid directed mask, invalid spatialAppearance, and out-of-range sizes vs sizeUnits.
+  assert.throws(() => engine.setAppearance({ directed: new Uint8Array([2]) }), RangeError);
+  assert.throws(() => engine.setAppearance({ spatialAppearance: { edgeWidths: new Float32Array([Number.NaN]) } }), RangeError);
+
+  // Non-atomic setPins attacks leave node 0 unchanged.
+  assert.throws(() => engine.setPins({
+    indices: new Uint32Array([0, 999999]),
+    positions: new Float32Array([99, 99, 99, 0, 0, 0]),
+    pinned: new Uint8Array([1, 1]),
+  }), /pin index/u);
+  assert.deepEqual(engine.positionOf(0), { x: -10, y: 0, z: 0 }, 'failed setPins rolls back atomically');
+  assert.throws(() => engine.setPins({
+    indices: new Uint32Array([0, 0]),
+    positions: new Float32Array([99, 99, 99, 88, 88, 88]),
+    pinned: new Uint8Array([1, 1]),
+  }), /pin index/u);
+  assert.deepEqual(engine.positionOf(0), { x: -10, y: 0, z: 0 }, 'duplicate pin indices roll back atomically');
+
+  // Extreme resize caps WebGL canvas backing store, pick FBO, and label overlay canvas.
+  assert.equal(backingStoreAxisLimit({ getParameter() { throw new Error('gl query fail'); } }), 4096);
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, devicePixelRatio: 3 });
+  engine.resize(100_000, 100_000);
+  engine.fit(24);
+  browser.flushFrames();
+  assert.ok(browser.canvas.width <= 8192 && browser.canvas.height <= 8192);
+  assert.ok(browser.canvas.width * browser.canvas.height <= 33_554_432);
+  const labelCanvas = browser.container.children.find((c) => c.drawing);
+  assert.ok(labelCanvas.width <= 2048 && labelCanvas.height <= 2048, 'label overlay capped at 2048 px');
+  // Elongated extreme viewport triggers iterative cell-grid clamping while keeping <= 4096 cells.
+  engine.resize(1_000_000, 100);
+  browser.flushFrames();
+  assert.ok(labelCanvas.width <= 2048 && labelCanvas.height <= 2048);
+  engine.dispose();
+});
+
+test('Gl2Picker enforces async hover invalidation, submission ordering on wrap-around, and stalled-fence timeout', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 11, 255] });
+  t.after(() => browser.restore());
+  const gl = globalThis.document.createElement('canvas').getContext('webgl2');
+
+  // Reversed slot wrap-around: slot 0 queued (seq 1) & retired, slot 1 queued (seq 2 -> hit 10), slot 0 queued (seq 3 -> hit 20).
+  // When both complete on the same poll, newer seq 3 (hit 20) wins over older seq 2 (hit 10).
+  const pboData = new Map();
+  let currentBoundPbo = null;
+  let readIdx = 0;
+  const payloads = [[0, 0, 2, 255], [0, 0, 11, 255], [0, 0, 21, 255]];
+  const fenceReady = new Map();
+  let fenceId = 0;
+  gl.bindBuffer = (target, buf) => { if (target === gl.PIXEL_PACK_BUFFER) currentBoundPbo = buf; };
+  gl.readPixels = () => { if (currentBoundPbo) pboData.set(currentBoundPbo, payloads[readIdx++]); };
+  gl.fenceSync = () => { const f = { id: ++fenceId }; fenceReady.set(f, false); return f; };
+  gl.clientWaitSync = (f) => (fenceReady.get(f) ? gl.ALREADY_SIGNALED : gl.TIMEOUT_EXPIRED);
+  gl.getBufferSubData = (_target, _offset, dst) => { dst.set(pboData.get(currentBoundPbo) ?? [0, 0, 0, 0]); };
+  let deletedFences = 0;
+  gl.deleteSync = (f) => { deletedFences += 1; fenceReady.delete(f); };
+
+  const picker = new Gl2Picker();
+  // Queue seq 1 into slot 0 and finish it so activeSlot becomes 1.
+  picker.requestAsyncHover(gl, 10, 10, 200, 200, 1, () => {});
+  const f1 = [...fenceReady.keys()][0];
+  fenceReady.set(f1, true);
+  assert.equal(picker.pollAsyncHover(gl), 1);
+
+  // Queue seq 2 into slot 1, then seq 3 into slot 0 (wrap-around!).
+  picker.requestAsyncHover(gl, 20, 20, 200, 200, 1, () => {});
+  picker.requestAsyncHover(gl, 30, 30, 200, 200, 1, () => {});
+  for (const f of fenceReady.keys()) fenceReady.set(f, true);
+  assert.equal(picker.pollAsyncHover(gl), 20, 'newer seq 3 overrides older seq 2 despite slot 0 < slot 1');
+
+  // Stalled fence retires after 30 polls with no infinite spin.
+  picker.requestAsyncHover(gl, 10, 10, 200, 200, 1, () => {});
+  assert.equal(picker.hasPendingHover(), true);
+  const deletedBeforeStall = deletedFences;
+  for (let frame = 0; frame < 30; frame++) {
+    assert.equal(picker.pollAsyncHover(gl), undefined);
+  }
+  assert.equal(picker.hasPendingHover(), false, 'stalled fence retired after 30 polls');
+  assert.equal(deletedFences, deletedBeforeStall + 1);
+  picker.dispose(gl);
+
+  // Engine-level invalidation: pointerleave and setData cancel in-flight async hover fences (no phantom or OOB hover).
+  const engineBrowser = installFakeBrowser({ pixel: [0, 0, 43, 255] });
+  t.after(() => engineBrowser.restore());
+  const hovers = [];
+  const engine = createGraphGl2Engine();
+  await engine.mount(engineBrowser.container, { hover: (h) => hovers.push(h), pick() {}, camera() {}, lost() {} });
+  engine.resize(200, 200);
+  const rawGl = engineBrowser.canvas.contexts.at(-1);
+  let ready = false;
+  rawGl.clientWaitSync = () => (ready ? rawGl.ALREADY_SIGNALED : rawGl.TIMEOUT_EXPIRED);
+  rawGl.getBufferSubData = (_target, _offset, dst) => { dst.set([0, 0, 43, 255]); };
+  engine.setData({ nodeCount: 100, source: new Uint32Array(), target: new Uint32Array() }, 1);
+  engineBrowser.flushFrames();
+
+  engineBrowser.canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 50, clientY: 50 }));
+  engineBrowser.flushFrames(); // queues async hover
+  engineBrowser.canvas.dispatchEvent(pointerEvent('pointerleave')); // cancels pending hover!
+  ready = true;
+  engineBrowser.flushFrames();
+  assert.ok(!hovers.includes(42), 'cancelled hover never fires after pointerleave');
+
+  // Repeat across setData shrinking graph to 2 nodes -> never fires OOB 42.
+  ready = false;
+  hovers.length = 0;
+  engineBrowser.canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 50, clientY: 50 }));
+  engineBrowser.flushFrames();
+  engine.setData({ nodeCount: 2, source: new Uint32Array(), target: new Uint32Array() }, 2);
+  ready = true;
+  engineBrowser.flushFrames();
+  assert.deepEqual(hovers, [], 'stale async hover cancelled by setData cannot report OOB index');
+  engine.dispose();
+});
+
+test('graph-gl2 rolls back failed mount, cleans up partial initGpu, traps lazy shader errors, and releases pointer capture', async (t) => {
+  // 1. host.rendering throwing during mount rolls back context, canvas, and listeners cleanly.
+  const b1 = installFakeBrowser();
+  t.after(() => b1.restore());
+  const e1 = createGraphGl2Engine();
+  await assert.rejects(
+    e1.mount(b1.container, { hover() {}, pick() {}, camera() {}, lost() {}, rendering() { throw new Error('host boom'); } }),
+    /host boom/u,
+  );
+  assert.equal(b1.container.children.length, 0);
+  assert.equal(b1.gl.loseContextCalls, 1);
+  e1.dispose();
+
+  // 2. Partial initGpu failure (null VAO or bufferData throwing) cleans up prior GPU handles.
+  const b2 = installFakeBrowser();
+  t.after(() => b2.restore());
+  const origCreate = globalThis.document.createElement;
+  let vaoCalls = 0;
+  globalThis.document.createElement = (tag) => {
+    const c = origCreate(tag);
+    c.contextFactory = (canvas) => {
+      const gl = createFakeGl(canvas);
+      gl.createVertexArray = () => (++vaoCalls === 3 ? null : {});
+      return gl;
+    };
+    return c;
+  };
+  await assert.rejects(createGraphGl2Engine().mount(b2.container, { hover() {}, pick() {}, camera() {}, lost() {} }), /mesh buffers/u);
+  assert.equal(b2.container.children.length, 0);
+
+  // 3. bufferData throwing inside createMeshVao cleans up VAO/VBO/IBO.
+  const b3 = installFakeBrowser();
+  t.after(() => b3.restore());
+  const origCreate3 = globalThis.document.createElement;
+  let canvasCount3 = 0;
+  globalThis.document.createElement = (tag) => {
+    const c = origCreate3(tag);
+    c.contextFactory = (canvas) => {
+      const gl = createFakeGl(canvas);
+      if (++canvasCount3 === 1) gl.state.fail.set('bufferData', new Error('vbo oom'));
+      return gl;
+    };
+    return c;
+  };
+  await assert.rejects(createGraphGl2Engine().mount(b3.container, { hover() {}, pick() {}, camera() {}, lost() {} }), /vbo oom/u);
+
+  // 4. Mid-drag contextlost & dispose release pointer capture, and lazy shader compile throws trigger host.lost('error') once.
+  const b4 = installFakeBrowser();
+  t.after(() => b4.restore());
+  const lost = [];
+  let restored = 0;
+  const e4 = createGraphGl2Engine();
+  await e4.mount(b4.container, { hover() {}, pick() {}, camera() {}, lost: (r, d) => lost.push([r, d]), restored: () => { restored += 1; } });
+  e4.setData({ nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  b4.flushFrames();
+  b4.canvas.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientX: 10, clientY: 10 }));
+  assert.equal(b4.canvas.hasPointerCapture(7), true);
+  b4.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  assert.equal(b4.canvas.hasPointerCapture(7), false, 'contextlost releases active pointer capture');
+  b4.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(restored, 1);
+
+  // Trigger lazy forced-colors shader compile failure inside tickFrame -> caught & reported once!
+  b4.gl.fail.set('createShader', new Error('lazy compile fail'));
+  e4.setStyle({ ...DEFAULT_LYRA_3D_STYLE, forcedColors: true });
+  b4.flushFrames();
+  assert.equal(lost.filter(([r]) => r === 'error').length, 1);
+  // Context restore after terminal render failure is ignored.
+  b4.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(restored, 1);
+
+  // disposeAll ensures WEBGL_lose_context and canvas.remove() still run even when deleteProgram throws.
+  b4.gl.fail.set('deleteProgram', new Error('deleteProgram boom'));
+  assert.throws(() => e4.dispose(), /deleteProgram boom/u);
+  assert.equal(b4.gl.loseContextCalls, 1);
+  assert.equal(b4.container.children.length, 0);
+});
+
+test('graph-gl2 preserves page scroll by default, supports opt-in wheelZoom, CSS-scaled pan, and secondary-button pan', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 1, 255] });
+  t.after(() => browser.restore());
+
+  // Default engine does NOT hijack wheel events.
+  const passive = createGraphGl2Engine();
+  const passiveCam = [];
+  await passive.mount(browser.container, { hover() {}, pick() {}, camera: (c) => passiveCam.push(c), lost() {} });
+  const w1 = wheelEvent(-120);
+  browser.canvas.dispatchEvent(w1);
+  browser.flushFrames();
+  assert.equal(w1.defaultPrevented, false);
+  assert.equal(passiveCam.length, 0);
+  passive.dispose();
+
+  // Opt-in wheelZoom calls preventDefault only when predicate matches.
+  const opted = createGraphGl2Engine({ wheelZoom: (event) => event.ctrlKey });
+  const optedCam = [];
+  const picks = [];
+  await opted.mount(browser.container, { hover() {}, pick: (h) => picks.push(h), camera: (c) => optedCam.push(c), lost() {} });
+  opted.resize(400, 300);
+  opted.setData({ nodeCount: 2, positions: new Float32Array([-10, 0, 0, 10, 0, 0]), source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  const wIgnored = wheelEvent(-120, { ctrlKey: false });
+  browser.canvas.dispatchEvent(wIgnored);
+  assert.equal(wIgnored.defaultPrevented, false);
+  const wZoom = wheelEvent(-120, { ctrlKey: true });
+  browser.canvas.dispatchEvent(wZoom);
+  browser.flushFrames();
+  assert.equal(wZoom.defaultPrevented, true);
+  assert.equal(optedCam.length, 1);
+
+  // Secondary-button pan + contextmenu suppression + no primary pick on right-click.
+  browser.canvas.dispatchEvent(pointerEvent('pointerdown', { button: 2, pointerId: 3, clientX: 50, clientY: 50 }));
+  browser.canvas.dispatchEvent(pointerEvent('pointerup', { button: 2, pointerId: 3, clientX: 50, clientY: 50 }));
+  const menu = new Event('contextmenu', { cancelable: true });
+  browser.canvas.dispatchEvent(menu);
+  assert.equal(menu.defaultPrevented, true, 'right-button suppresses contextmenu');
+  assert.equal(picks.length, 0, 'right-click does not trigger primary pick');
+  // Unsuppressed contextmenu is not prevented.
+  const menu2 = new Event('contextmenu', { cancelable: true });
+  browser.canvas.dispatchEvent(menu2);
+  assert.equal(menu2.defaultPrevented, false);
+  opted.dispose();
+
+  // CSS-scaled canvas pan matches 1x pan identically.
+  const panDelta = async (scaleX, scaleY) => {
+    const b = installFakeBrowser();
+    try {
+      const e = createGraphGl2Engine();
+      let latest;
+      await e.mount(b.container, { hover() {}, pick() {}, camera: (c) => { latest = c; }, lost() {} });
+      e.resize(400, 300);
+      b.canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400 * scaleX, height: 300 * scaleY });
+      b.canvas.dispatchEvent(pointerEvent('pointerdown', { button: 1, pointerId: 5, clientX: 10 + 100 * scaleX, clientY: 20 + 100 * scaleY }));
+      b.canvas.dispatchEvent(pointerEvent('pointermove', { button: 1, pointerId: 5, clientX: 10 + 140 * scaleX, clientY: 20 + 130 * scaleY }));
+      b.canvas.dispatchEvent(pointerEvent('pointerup', { button: 1, pointerId: 5, clientX: 10 + 140 * scaleX, clientY: 20 + 130 * scaleY }));
+      b.flushFrames();
+      e.dispose();
+      return latest.target;
+    } finally { b.restore(); }
+  };
+  const plain = await panDelta(1, 1);
+  const scaled = await panDelta(0.5, 2);
+  assert.ok(Math.abs(plain.x - scaled.x) < 1e-9 && Math.abs(plain.y - scaled.y) < 1e-9);
+});
+
+test('EDGE_LINE_VERTEX_SHADER clips behind-camera endpoints cleanly and reentrant disposal leaves no state', async (t) => {
+  assert.match(EDGE_LINE_VERTEX_SHADER, /dA\s*<\s*0\.0\s*&&\s*dB\s*<\s*0\.0/u);
+  assert.match(EDGE_LINE_VERTEX_SHADER, /mix\(clipA,\s*clipB,/u);
+  assert.doesNotMatch(EDGE_LINE_VERTEX_SHADER, /clipEnd\.w\s*<=\s*0\.0/u);
+
+  const browser = installFakeBrowser();
+  t.after(() => browser.restore());
+  const e1 = createGraphGl2Engine();
+  await e1.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  e1.setData({
+    nodeCount: 2,
+    get source() { e1.dispose(); return new Uint32Array([0]); },
+    target: new Uint32Array([1]),
+  }, 1);
+  assert.equal(e1.positionOf(0), null);
+
+  const e2 = createGraphGl2Engine();
+  await e2.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  e2.setData({ nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  e2.setAppearance({
+    get nodeLabels() { e2.dispose(); return 'always'; },
+  });
+  assert.equal(e2.positionOf(0), null);
+
+  const e3 = createGraphGl2Engine();
+  await e3.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  e3.setData({ nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  e3.setPins({
+    get indices() { e3.dispose(); return new Uint32Array([0]); },
+    positions: new Float32Array([1, 2, 3]),
+    pinned: new Uint8Array([1]),
+  });
+  assert.equal(e3.positionOf(0), null);
+
+  const e4 = createGraphGl2Engine();
+  await e4.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost() {} });
+  e4.setData({ nodeCount: 2, source: new Uint32Array([0]), target: new Uint32Array([1]) }, 1);
+  e4.setState({
+    get selected() { e4.dispose(); return new Set([0]); },
+    dimmed: new Set(),
+    hover: -1,
+    focus: -1,
+  });
+  assert.equal(e4.positionOf(0), null);
 });

@@ -17,7 +17,7 @@ export type ModelJsonValue = null | boolean | number | string | ModelJsonString 
 export interface ModelJsonRecord { readonly [key: string]: ModelJsonValue }
 export type AdmittedFormatPlan =
   | { readonly format: 'xyz'; readonly rows: number }
-  | { readonly format: 'obj'; readonly vertices: number; readonly normals: number; readonly uvs: number; readonly outputVertices: number; readonly entries: number }
+  | { readonly format: 'obj'; readonly vertices: number; readonly normals: number; readonly uvs: number; readonly hasColors: boolean; readonly outputVertices: number; readonly entries: number }
   | { readonly format: 'stl'; readonly variant: 'ascii' | 'binary'; readonly facets: number; readonly dataOffset: number }
   | { readonly format: 'ply'; readonly variant: 'ascii' | 'binary-le' | 'binary-be'; readonly dataOffset: number; readonly elements: readonly { readonly name: string; readonly count: number; readonly properties: readonly ModelPlyPropertyPlan[] }[] }
   | { readonly format: 'pcd'; readonly variant: 'ascii' | 'binary'; readonly dataOffset: number; readonly fields: readonly { readonly name: string; readonly scalar: ModelScalarPlan }[]; readonly width: number; readonly height: number; readonly points: number; readonly viewpoint: readonly number[] | null }

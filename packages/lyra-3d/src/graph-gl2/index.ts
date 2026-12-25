@@ -1,4 +1,4 @@
-import { createGraphGl2Engine } from './graph-gl2-engine.js';
+import { createGraphGl2Engine, type GraphGl2EngineOptions } from './graph-gl2-engine.js';
 
 export {
   buildOrbitViewProj,
@@ -7,6 +7,7 @@ export {
   type GraphGl2Data,
   type GraphGl2DecorationData,
   type GraphGl2Engine,
+  type GraphGl2EngineOptions,
   type GraphGl2NodeLabelsMode,
 } from './graph-gl2-engine.js';
 export {
@@ -24,7 +25,7 @@ export {
   packEdgeFlags,
   packRgb24,
 } from './gl2-data-texture.js';
-export { Gl2LabelGrid, Gl2LabelOverlay, Gl2TextWidthCache, type Gl2LabelCandidate, type Gl2LabelDrawInput } from './gl2-labels.js';
+export { Gl2LabelOverlay, Gl2TextWidthCache, type Gl2LabelDrawInput } from './gl2-labels.js';
 export { Gl2Picker, decodeGl2PickPixel } from './gl2-picking.js';
 export {
   EDGE_FRAGMENT_SHADER,
@@ -38,6 +39,6 @@ export {
   type CompiledGl2Program,
 } from './gl2-shaders.js';
 
-export function createEngine() {
-  return createGraphGl2Engine();
+export function createEngine(options?: GraphGl2EngineOptions) {
+  return createGraphGl2Engine(options);
 }

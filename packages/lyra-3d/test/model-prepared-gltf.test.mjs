@@ -171,6 +171,29 @@ test('authored glTF matrices retain native decomposition with rotation, scale an
   assert.deepEqual(mesh.matrix.slice(12, 15), [5, -2, 7]);
 });
 
+test('pure-JS glTF matrix decomposition and node-name sanitization match Three.js across all quaternion branches', async () => {
+  const cases = [
+    // trace > 0 (identity / small rotation)
+    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1],
+    // m11 > m22 && m11 > m33 (180-deg rotation around X)
+    [2, 0, 0, 0, 0, -3, 0, 0, 0, 0, -4, 0, -1, 4, 2, 1],
+    // m22 > m33 (180-deg rotation around Y)
+    [-2, 0, 0, 0, 0, 3, 0, 0, 0, 0, -4, 0, 3, -5, 1, 1],
+    // m33 dominant (180-deg rotation around Z)
+    [-2, 0, 0, 0, 0, -3, 0, 0, 0, 0, 4, 0, 0, 0, 9, 1],
+    // negative determinant (reflection)
+    [-2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 5, 0, 2, 3, 4, 1],
+    // singular matrix (det === 0)
+    [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 8, 9, 1],
+  ];
+  for (const matrix of cases) {
+    const document = basicFixture();
+    document.nodes[0].name = 'Node [0].part:sub/name';
+    document.nodes[0].matrix = matrix;
+    await compare(document);
+  }
+});
+
 test('an allocator failure closes glTF work without publishing or touching partial resources again', async () => {
   const document = primitiveFixture(); const fixture = admittedFixture(document);
   const failure = new Error('Attribute allocation refused'); const retained = []; let calls = 0; let resourceReads = 0; let retired = false;

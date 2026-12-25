@@ -1,4 +1,5 @@
-import { BufferGeometry, Texture, type Box3, type LoadingManager, type Material, type Object3D } from 'three';
+import type { Box3, BufferGeometry, LoadingManager, Material, Object3D, Texture } from 'three';
+import { isThreeBufferGeometry, isThreeTexture } from '../core/three-brands.js';
 import { ModelAdmissionError } from './admission.js';
 import type { ModelAdmission, ModelParserInput } from './types.js';
 
@@ -13,9 +14,9 @@ interface GeometryObject extends Object3D { geometry: BufferGeometry; material: 
 function invalid(): never { throw new ModelAdmissionError('invalid'); }
 export function requireValid(value: unknown): asserts value { if (!value) invalid(); }
 export function aborted(signal?: AbortSignal): void { if (signal?.aborted) throw new DOMException('Model parsing was aborted', 'AbortError'); }
-function geometryObject(value: Object3D): value is GeometryObject { return 'geometry' in value && value.geometry instanceof BufferGeometry && 'material' in value; }
+function geometryObject(value: Object3D): value is GeometryObject { return 'geometry' in value && isThreeBufferGeometry(value.geometry) && 'material' in value; }
 function materials(object: GeometryObject): Material[] { return Array.isArray(object.material) ? object.material : [object.material]; }
-function materialTextures(material: Material): Texture[] { return Object.values(material).filter((value): value is Texture => value instanceof Texture); }
+function materialTextures(material: Material): Texture[] { return Object.values(material).filter((value): value is Texture => isThreeTexture(value)); }
 
 function disposeObjects(roots: readonly Object3D[], extraTextures: ReadonlySet<Texture>, images: ReadonlySet<ImageBitmap>): void {
   const geometries = new Set<BufferGeometry>(); const ownedMaterials = new Set<Material>(); const textures = new Set(extraTextures);

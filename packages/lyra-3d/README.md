@@ -20,7 +20,8 @@ resolves one shared copy.
 | Entry point | Contents |
 | --- | --- |
 | `@aceshooting/lyra-3d/core` | The engine contract, renderer setup, orbit camera, GPU picking, style input and worker tasks shared by every engine |
-| `@aceshooting/lyra-3d/graph` | Graph rendering, worker-backed layout, decorations and graph appearance |
+| `@aceshooting/lyra-3d/graph` | Three.js graph rendering, worker-backed force layout, edge labels, particles, custom node meshes and optional glow |
+| `@aceshooting/lyra-3d/graph-gl2` | Zero-Three raw WebGL2 instanced graph renderer for static or host-positioned graphs, with async PBO picking and a 2D label/focus overlay |
 | `@aceshooting/lyra-3d/graph-layout` | Deterministic DAG preprocessing with synchronous and cancellable asynchronous helpers; no renderer import |
 | `@aceshooting/lyra-3d/points` | Point clouds, line segments and axes in two or three dimensions |
 | `@aceshooting/lyra-3d/panorama` | Equirectangular images or existing video elements, with camera controls and hotspots |
@@ -128,6 +129,31 @@ retains it; supplying one replaces that entire object, so omitting `edgeCurvatur
 replacement clears curves. Invalid columns or expanded geometry above the 2,000,000 primitive
 limit reject before replacing the accepted scene. Curves increase geometry and delivery cost;
 their throughput depends on the scene and renderer.
+
+## Raw WebGL2 graph engine (`graph-gl2`)
+
+`@aceshooting/lyra-3d/graph-gl2` implements the shared engine contract directly on WebGL2 without
+importing `three`, making it the default backend when `<lr-graph engine="webgl">` renders
+positioned graphs that do not request custom 3D node meshes or glow:
+
+- **Static / host-positioned scope:** `setData` accepts up to 200,000 nodes and 1,000,000 edges
+  with optional `positions`, `sizes`, `categories`, `directed`, `labels`, `nodeLabels` and
+  `spatialAppearance` (reusing the same column admission and size limits as `/graph`). When
+  `positions` is omitted, deterministic initial coordinates are generated from `options.seed`;
+  no force layout runs in `/graph-gl2`. Use `@aceshooting/lyra-3d/graph` when worker-backed
+  force layout, edge labels, edge particles, custom `nodeMeshes`, or `setGlow()` are required.
+- **Updates and interaction:** `setAppearance` updates visual columns and label visibility
+  without resetting the camera; `setPins` atomically validates and patches node coordinates in
+  place via dirty texture rows. Primary drag orbits, Shift-drag or secondary-button drag pans
+  with CSS-transform scale compensation, and wheel zooming is opt-in via
+  `createGraphGl2Engine({ wheelZoom })` (or `createEngine({ wheelZoom })`) so page scrolling is
+  preserved by default.
+- **Picking, labels and resource caps:** Hover uses a half-resolution pick framebuffer with
+  double-buffered async PBO/fence readbacks that cancel across pointer leave, drags, resizes and
+  data/appearance changes. Node labels and WCAG focus rings draw on a hybrid 2D overlay using
+  resolved styles, RTL alignment mirroring, and foreground-luminance halo contrast. Backing
+  stores obey the same 8192-pixel / 33,554,432-pixel GPU caps as `/core`, and the label canvas
+  is capped at 2048 pixels per side.
 
 ## Optional immersive points presentation
 

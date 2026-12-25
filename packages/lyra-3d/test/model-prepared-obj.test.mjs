@@ -80,3 +80,27 @@ test('OBJ empty line UV segments are refused by admission before decoder creatio
     assert.throws(() => admitModel(encode(prefix + line), 'obj'), { name: 'ModelAdmissionError', code: 'invalid' });
   }
 });
+
+test('plain uncolored UV-less OBJ allocates no color, UV or sourceNormal buffers', () => {
+  const plain = isolatedInput(encode(vertices + 'f 1 2 3\n'), 'obj');
+  assert.equal(plain.prepared.plan.hasColors, false);
+  assert.equal(plain.prepared.plan.normals, 0);
+  assert.equal(plain.prepared.plan.uvs, 0);
+  const plainAlloc = services();
+  const plainResult = drain(createPreparedObj(plain.prepared, plainAlloc), 65536).value;
+  // Only sourcePositions (Float64Array, 12), positions (Float32Array, 9), normals (Float32Array, 9).
+  assert.deepEqual(
+    plainAlloc.allocations.map((array) => [array.constructor.name, array.length]),
+    [['Float64Array', 12], ['Float32Array', 9], ['Float32Array', 9]],
+  );
+  assert.deepEqual(Object.keys(plainResult.geometries[0].attributes).sort(), ['normal', 'position']);
+
+  const rich = isolatedInput(encode('v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nvn 0 0 1\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1/1 2/2/1 3/3/1\n'), 'obj');
+  assert.equal(rich.prepared.plan.hasColors, true);
+  assert.equal(rich.prepared.plan.normals, 1);
+  assert.equal(rich.prepared.plan.uvs, 3);
+  const richAlloc = services();
+  const richResult = drain(createPreparedObj(rich.prepared, richAlloc), 65536).value;
+  assert.equal(richAlloc.allocations.length, 8);
+  assert.deepEqual(Object.keys(richResult.geometries[0].attributes).sort(), ['color', 'normal', 'position', 'uv']);
+});
