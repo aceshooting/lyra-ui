@@ -223,6 +223,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   private observedBase?: Element;
   private pendingWidth?: number;
   private lastEmittedHoverId: string | null = null;
+  private pendingHoverSync = false;
   private restoreBarFocus?: () => boolean;
   private modelMemo?: { steps: unknown; model: WaterfallModel };
 
@@ -260,6 +261,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     this.hoveredId = undefined;
     this.inspectedId = undefined;
     this.lastEmittedHoverId = null;
+    this.pendingHoverSync = false;
     this.restoreBarFocus = undefined;
   }
 
@@ -274,18 +276,26 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
         : undefined;
       this.focusedId = undefined;
     }
+    let hoverAffected = this.lastEmittedHoverId !== null && !idSet.has(this.lastEmittedHoverId);
     if (this.hoveredId && !idSet.has(this.hoveredId)) {
       this.hoveredId = undefined;
+      hoverAffected = true;
     }
     if (this.inspectedId && !idSet.has(this.inspectedId)) {
       this.inspectedId = undefined;
+      hoverAffected = true;
     }
+    if (hoverAffected) this.pendingHoverSync = true;
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.isConnected) return;
     this.observeContainer();
+    if (this.pendingHoverSync) {
+      this.pendingHoverSync = false;
+      this.publishHover(this.resolveModel(), this.hoveredId ?? this.inspectedId);
+    }
     const retainsFocus = this.restoreBarFocus;
     if (retainsFocus) {
       this.restoreBarFocus = undefined;

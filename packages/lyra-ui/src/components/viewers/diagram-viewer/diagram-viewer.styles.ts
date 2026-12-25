@@ -178,6 +178,21 @@ export const styles = css`
     user-select: none;
   }
 
+  .svg-footprint {
+    position: relative;
+    flex: 0 0 auto;
+    inline-size: var(--_lr-diagram-footprint-inline, auto);
+    block-size: var(--_lr-diagram-footprint-block, auto);
+  }
+
+  .svg-footprint[data-sized] > [part='svg'] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: var(--_lr-diagram-intrinsic-inline);
+    block-size: var(--_lr-diagram-intrinsic-block);
+  }
+
   [part='svg'] {
     display: inline-block;
     transform: scale(var(--_lr-diagram-zoom, 1));

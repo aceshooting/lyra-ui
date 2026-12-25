@@ -651,4 +651,61 @@ describe('<lr-diagram-viewer>', () => {
     expect(el.shadowRoot!.querySelector('[part="toolbar"]') !== null).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Diagram viewer');
   });
+
+  it('configures Mermaid peer with htmlLabels disabled so labels survive passive-SVG sanitization', async () => {
+    const initConfigs: Record<string, unknown>[] = [];
+    const renderer = createMermaidDiagramRenderer({
+      initialize(config: Record<string, unknown>) {
+        initConfigs.push(config);
+      },
+      render(_id: string, _text: string) {
+        return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><text>NativeLabel</text></svg>' };
+      },
+    });
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer format="mermaid" .code=${'flowchart TD\n  A[NativeLabel]'}></lr-diagram-viewer>
+    `);
+    registerDiagramRenderer('mermaid', renderer);
+    try {
+      await waitUntil(() => el.getSanitizedSvg()?.includes('NativeLabel') === true);
+      expect(initConfigs.length).to.be.greaterThan(0);
+      const last = initConfigs.at(-1)!;
+      expect(last['htmlLabels']).to.equal(false);
+      expect(last['flowchart']).to.deep.equal({ htmlLabels: false });
+    } finally {
+      unregisterDiagramRenderer('mermaid');
+    }
+  });
+
+  it('re-renders the diagram when host or ancestor dir or locale changes after mount', async () => {
+    const seen: Array<{ readonly direction: string; readonly locale: string }> = [];
+    registerDiagramRenderer('mermaid', (_code, ctx) => {
+      seen.push({ direction: ctx.direction, locale: ctx.locale });
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60"><text>${ctx.direction}:${ctx.locale}</text></svg>`;
+    });
+    try {
+      const hostWrap = await fixture<HTMLDivElement>(html`
+        <div dir="ltr" lang="en">
+          <lr-diagram-viewer without-toolbar format="mermaid" .code=${'x'}></lr-diagram-viewer>
+        </div>
+      `);
+      const el = hostWrap.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+      await waitUntil(() => el.getSanitizedSvg()?.includes('ltr:en') === true);
+
+      // Changing ancestor dir triggers SVG re-render with updated direction.
+      const rtlLoad = oneEvent(el, 'lr-load');
+      hostWrap.dir = 'rtl';
+      await rtlLoad;
+      expect(el.getSanitizedSvg()?.includes('rtl:en')).to.equal(true);
+
+      // Changing host locale triggers SVG re-render with updated locale.
+      const localeLoad = oneEvent(el, 'lr-load');
+      el.locale = 'en-GB';
+      await localeLoad;
+      expect(el.getSanitizedSvg()?.includes('rtl:en-GB')).to.equal(true);
+      expect(seen.map((entry) => `${entry.direction}:${entry.locale}`)).to.include.members(['ltr:en', 'rtl:en', 'rtl:en-GB']);
+    } finally {
+      unregisterDiagramRenderer('mermaid');
+    }
+  });
 });

@@ -372,4 +372,30 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     expect(el.shadowRoot!.querySelector('[part="readout"]')?.textContent?.includes('6 steps')).to.equal(true);
     await expect(el).to.be.accessible();
   });
+
+  it('emits an empty lr-step-hover leave event when steps remove the hovered bar and re-emits when re-added', async () => {
+    const el = await fixture<LyraWaterfallChart>(html`
+      <lr-waterfall-chart .steps=${STEPS}></lr-waterfall-chart>
+    `);
+    const hoverIds: Array<string | null> = [];
+    el.addEventListener('lr-step-hover', (event) => hoverIds.push(event.detail.id));
+
+    const firstBar = el.shadowRoot!.querySelector<SVGGElement>('g[data-step-id="base"]')!;
+    firstBar.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    await el.updateComplete;
+    expect(hoverIds).to.deep.equal(['base']);
+
+    // Removing the hovered step must publish a cleared hover leave event.
+    el.steps = STEPS.filter((step) => step.id !== 'base');
+    await el.updateComplete;
+    expect(hoverIds).to.deep.equal(['base', null]);
+
+    // Re-adding the same step ID and hovering it again must emit cleanly rather than being dropped.
+    el.steps = STEPS;
+    await el.updateComplete;
+    const restoredBar = el.shadowRoot!.querySelector<SVGGElement>('g[data-step-id="base"]')!;
+    restoredBar.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    await el.updateComplete;
+    expect(hoverIds).to.deep.equal(['base', null, 'base']);
+  });
 });

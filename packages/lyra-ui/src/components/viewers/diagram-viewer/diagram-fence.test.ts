@@ -48,4 +48,30 @@ describe('createDiagramFenceRenderer', () => {
     expect(viewer!.shadowRoot!.querySelectorAll('[part="error"]')).to.have.length(0);
     expect(viewer!.shadowRoot!.querySelector('[part="source"]')!.textContent).to.contain('A[Start]');
   });
+
+  it('returns a configured diagram viewer when host belongs to an iframe document', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const host = frameDoc.createElement('div');
+      frameDoc.body.append(host);
+      const rendered = await mermaid({
+        language: 'mermaid',
+        source: 'flowchart TD\n  A[Start] --> B(End)',
+        closed: true,
+        host,
+      });
+      expect(rendered !== null).to.equal(true);
+      const viewer = rendered as LyraDiagramViewer;
+      expect(viewer.ownerDocument === frameDoc).to.equal(true);
+      expect(viewer.localName).to.equal('lr-diagram-viewer');
+      expect(viewer.code).to.equal('flowchart TD\n  A[Start] --> B(End)');
+      expect(viewer.format).to.equal('auto');
+      expect(viewer.label).to.equal('Flow');
+      expect(viewer.withoutToolbar).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
 });

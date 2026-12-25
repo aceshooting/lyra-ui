@@ -55,7 +55,8 @@ const CHART_PALETTE_FALLBACKS = [
   '#4d011a',
 ] as const;
 
-interface ResolvedPalette {
+/** Resolved canvas palette and forced-colors patterns cached between theme changes. */
+export interface ResolvedFlamePalette {
   readonly forced: boolean;
   readonly bg: string;
   readonly bgRgba: CanvasRgba;
@@ -98,6 +99,7 @@ export interface FlamePaintOptions {
   readonly activeIndex: number | null;
   readonly hoverIndex: number | null;
   readonly canvasFocused: boolean;
+  readonly palette?: ResolvedFlamePalette;
 }
 
 /** Measured statistics returned by `paintFlameGraph()`. */
@@ -136,14 +138,15 @@ function parseRgba(doc: Document, css: string, fallback: CanvasRgba): CanvasRgba
   return readCanvasRgba(doc, css) ?? fallback;
 }
 
-function pickLabelColor(fill: CanvasRgba, palette: ResolvedPalette): string {
+function pickLabelColor(fill: CanvasRgba, palette: ResolvedFlamePalette): string {
   const composite = fill[3] < 1 ? blendOver(fill, palette.bgRgba) : toRgb(fill);
   const darkRatio = contrastRatio(composite, palette.textDarkRgb);
   const lightRatio = contrastRatio(composite, palette.textLightRgb);
   return darkRatio >= lightRatio ? palette.textDark : palette.textLight;
 }
 
-function resolvePalette(host: Element): ResolvedPalette {
+/** Resolves all CSS design-token colors and forced-color patterns for `host` once per theme state. */
+export function resolveFlamePalette(host: Element): ResolvedFlamePalette {
   const doc = host.ownerDocument;
   const view = doc.defaultView;
   const forced = forcedColorsActive(view);
@@ -250,7 +253,7 @@ function frameFillStyle(
   isMatched: boolean,
   hasSearch: boolean,
   differential: boolean,
-  palette: ResolvedPalette,
+  palette: ResolvedFlamePalette,
 ): { readonly fill: CanvasPattern | string; readonly textColor: string; readonly needsTextBackplate: boolean } {
   if (palette.forced) {
     if (isMatched) {
@@ -344,11 +347,12 @@ function drawFrameRect(
   x: number,
   y: number,
   w: number,
+  rowHeight: number,
   isAncestor: boolean,
   isMatched: boolean,
   hasSearch: boolean,
   differential: boolean,
-  palette: ResolvedPalette,
+  palette: ResolvedFlamePalette,
   widthCache: Map<string, number>,
 ): void {
   const drawW = w > 1.5 ? w - 1 : w;
@@ -361,16 +365,16 @@ function drawFrameRect(
     palette,
   );
   ctx.fillStyle = fill;
-  ctx.fillRect(x, y, drawW, FLAME_ROW_HEIGHT);
+  ctx.fillRect(x, y, drawW, rowHeight);
 
   if (palette.forced) {
     ctx.strokeStyle = isMatched ? palette.forcedHighlightText : palette.forcedCanvasText;
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, drawW - 1), FLAME_ROW_HEIGHT - 1);
+    ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, drawW - 1), rowHeight - 1);
   } else if (w > 2) {
     ctx.strokeStyle = palette.border;
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, drawW - 1), FLAME_ROW_HEIGHT - 1);
+    ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, drawW - 1), rowHeight - 1);
   }
 
   if (drawW >= MIN_LABEL_WIDTH_PX) {
@@ -380,10 +384,10 @@ function drawFrameRect(
       if (needsTextBackplate) {
         const textWidth = Math.min(available, ctx.measureText(text).width);
         ctx.fillStyle = palette.forcedCanvas;
-        ctx.fillRect(x + LABEL_PADDING_PX - 2, y + 3, textWidth + 4, FLAME_ROW_HEIGHT - 6);
+        ctx.fillRect(x + LABEL_PADDING_PX - 2, y + 3, textWidth + 4, rowHeight - 6);
       }
       ctx.fillStyle = textColor;
-      ctx.fillText(text, x + LABEL_PADDING_PX, y + FLAME_ROW_HEIGHT / 2);
+      ctx.fillText(text, x + LABEL_PADDING_PX, y + rowHeight / 2);
     }
   }
 }
@@ -396,17 +400,27 @@ function drawOutline(
   width: number,
   mode: LyraFlameGraphMode,
   rtl: boolean,
+  rowPitch: number,
+  rowHeight: number,
   color: string,
   lineWidth: number,
 ): void {
   const bounds = frameHorizontalBounds(frame, view, width, rtl);
   if (!bounds || bounds.w < FLAME_MIN_VISIBLE_PX) return;
-  const y = frameRowY(frame.depth, tree.maxDepth, mode);
+  const y = frameRowY(frame.depth, tree.maxDepth, mode, rowPitch);
   const inset = lineWidth / 2;
   const drawW = Math.max(1, (bounds.w > 1.5 ? bounds.w - 1 : bounds.w) - lineWidth);
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
-  ctx.strokeRect(bounds.x + inset, y + inset, drawW, FLAME_ROW_HEIGHT - lineWidth);
+  ctx.strokeRect(bounds.x + inset, y + inset, drawW, rowHeight - lineWidth);
+}
+
+function resolveCanvasMinBlockSize(canvas: HTMLCanvasElement): number {
+  const view = canvas.ownerDocument.defaultView;
+  if (!view || typeof view.getComputedStyle !== 'function') return 0;
+  const computed = view.getComputedStyle(canvas);
+  const parsed = parseFloat(computed.minBlockSize || computed.minHeight);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 /**
@@ -416,7 +430,12 @@ function drawOutline(
 export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats {
   const { host, canvas, tree, view, mode, differential, rtl, activeIndex, hoverIndex, canvasFocused } = options;
   const cssWidth = Math.max(1, Math.floor(finiteNumber(options.cssWidth, 320)));
-  const cssHeight = Math.max(FLAME_ROW_PITCH, (tree.maxDepth + 1) * FLAME_ROW_PITCH);
+  const rowCount = tree.maxDepth + 1;
+  const naturalHeight = Math.max(FLAME_ROW_PITCH, rowCount * FLAME_ROW_PITCH);
+  const minBlockSize = Math.ceil(resolveCanvasMinBlockSize(canvas));
+  const cssHeight = Math.max(naturalHeight, minBlockSize);
+  const rowPitch = cssHeight / rowCount;
+  const rowHeight = Math.max(FLAME_ROW_HEIGHT, rowPitch - (FLAME_ROW_PITCH - FLAME_ROW_HEIGHT));
   const ownerView = host.ownerDocument.defaultView;
   const dpr = Math.max(1, finiteNumber(ownerView?.devicePixelRatio as number, 1));
 
@@ -437,7 +456,7 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
     return Object.freeze({ drawnFrames: 0, culledFrames: 0, cssWidth, cssHeight, dpr: allocation.scale });
   }
 
-  const palette = resolvePalette(host);
+  const palette = options.palette ?? resolveFlamePalette(host);
   const hasSearch = view.query.length > 0;
   const widthCache = new Map<string, number>();
 
@@ -455,13 +474,14 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
   // Draw zoomed ancestor context frames spanning full width.
   for (let i = 0; i < view.ancestors.length - 1; i += 1) {
     const ancestor = tree.frames[view.ancestors[i]!]!;
-    const y = frameRowY(ancestor.depth, tree.maxDepth, mode);
+    const y = frameRowY(ancestor.depth, tree.maxDepth, mode, rowPitch);
     drawFrameRect(
       ctx,
       ancestor,
       0,
       y,
       cssWidth,
+      rowHeight,
       true,
       view.matches.has(ancestor.index),
       hasSearch,
@@ -483,13 +503,14 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
       continue;
     }
 
-    const y = frameRowY(frame.depth, tree.maxDepth, mode);
+    const y = frameRowY(frame.depth, tree.maxDepth, mode, rowPitch);
     drawFrameRect(
       ctx,
       frame,
       bounds.x,
       y,
       bounds.w,
+      rowHeight,
       false,
       view.matches.has(frame.index),
       hasSearch,
@@ -507,7 +528,7 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
   if (hoverIndex !== null && hoverIndex !== activeIndex) {
     const hovered = tree.frames[hoverIndex];
     if (hovered) {
-      drawOutline(ctx, hovered, view, tree, cssWidth, mode, rtl, palette.hoverRing, 2);
+      drawOutline(ctx, hovered, view, tree, cssWidth, mode, rtl, rowPitch, rowHeight, palette.hoverRing, 2);
     }
   }
 
@@ -522,6 +543,8 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
         cssWidth,
         mode,
         rtl,
+        rowPitch,
+        rowHeight,
         palette.focusRing,
         canvasFocused ? 2.5 : 1.5,
       );

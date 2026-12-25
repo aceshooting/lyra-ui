@@ -2,7 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { registerLyraLocale } from '../../../localization.js';
-import { unregisterDiagramRenderer } from './diagram-renderer.js';
+import { registerDiagramRenderer, unregisterDiagramRenderer } from './diagram-renderer.js';
 import type { LyraDiagramViewer } from './diagram-viewer.class.js';
 import '../../lr-diagram-viewer.js';
 
@@ -592,6 +592,50 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
       expect(el.getSanitizedSvg()?.includes('Start')).to.equal(true);
     } finally {
       iframe.remove();
+    }
+  });
+
+  it('aligns zoomed SVG bounds with its footprint box without dead margins or overflow in LTR and RTL', async () => {
+    registerDiagramRenderer('mermaid', () =>
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect width="400" height="200"/></svg>',
+    );
+    for (const dir of ['ltr', 'rtl'] as const) {
+      const wrap = await fixture<HTMLDivElement>(html`
+        <div dir=${dir} style="inline-size: 600px">
+          <lr-diagram-viewer data-lr-motion="reduce" format="mermaid" .zoom=${2} .code=${'box'}></lr-diagram-viewer>
+        </div>
+      `);
+      const el = wrap.querySelector<LyraDiagramViewer>('lr-diagram-viewer')!;
+      await waitLoaded(el);
+
+      const stage = el.shadowRoot!.querySelector<HTMLElement>('.viewport-stage')!;
+      const footprint = el.shadowRoot!.querySelector<HTMLElement>('.svg-footprint')!;
+      const svgBox = el.shadowRoot!.querySelector<HTMLElement>('[part="svg"]')!;
+
+      // At zoom=2 (800x400), scaled [part="svg"] must match .svg-footprint and .viewport-stage without shifting or overflowing.
+      const stageRect2 = stage.getBoundingClientRect();
+      const footRect2 = footprint.getBoundingClientRect();
+      const svgRect2 = svgBox.getBoundingClientRect();
+      expect(svgRect2.width).to.be.closeTo(800, 2);
+      expect(svgRect2.height).to.be.closeTo(400, 2);
+      expect(svgRect2.left).to.be.closeTo(footRect2.left, 2);
+      expect(svgRect2.right).to.be.closeTo(footRect2.right, 2);
+      expect(svgRect2.top).to.be.closeTo(footRect2.top, 2);
+      expect(svgRect2.bottom).to.be.closeTo(footRect2.bottom, 2);
+      expect(svgRect2.left).to.be.at.least(stageRect2.left - 2);
+      expect(svgRect2.right).to.be.at.most(stageRect2.right + 2);
+
+      // At zoom=0.5 (200x100), scaled [part="svg"] must match its footprint and center cleanly in the wider stage.
+      el.zoom = 0.5;
+      await el.updateComplete;
+      const stageRectHalf = stage.getBoundingClientRect();
+      const footRectHalf = footprint.getBoundingClientRect();
+      const svgRectHalf = svgBox.getBoundingClientRect();
+      expect(svgRectHalf.width).to.be.closeTo(200, 2);
+      expect(svgRectHalf.height).to.be.closeTo(100, 2);
+      expect(svgRectHalf.left).to.be.closeTo(footRectHalf.left, 2);
+      expect(svgRectHalf.right).to.be.closeTo(footRectHalf.right, 2);
+      expect(svgRectHalf.left - stageRectHalf.left).to.be.closeTo(stageRectHalf.right - svgRectHalf.right, 3);
     }
   });
 });

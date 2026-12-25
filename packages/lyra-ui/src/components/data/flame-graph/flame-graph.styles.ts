@@ -183,8 +183,8 @@ export const styles = css`
 
   [part='tooltip'] {
     position: absolute;
-    inset-block-start: var(--lr-space-xs);
-    inset-inline-start: var(--lr-space-xs);
+    inset-block-start: var(--_lr-flame-tooltip-y, var(--lr-space-xs));
+    inset-inline-start: var(--_lr-flame-tooltip-x, var(--lr-space-xs));
     z-index: var(--lr-layer-content);
     max-inline-size: calc(100% - var(--lr-space-m));
     box-sizing: border-box;

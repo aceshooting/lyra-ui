@@ -6,7 +6,7 @@ import {
   isPlainDataRecord,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
-import { finiteNumber } from '../../../internal/numbers.js';
+import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 /** Display orientation of `<lr-flame-graph>`: `'flame'` (bottom-up) or `'icicle'` (top-down). */
@@ -179,7 +179,10 @@ function normalizeOptionalString(value: unknown): string | undefined {
 
 function computeDelta(value: number, baselineValue: number | undefined): number | undefined {
   if (baselineValue === undefined) return undefined;
-  return baselineValue > 0 ? (value - baselineValue) / baselineValue : 1;
+  if (!(baselineValue > 0)) return 1;
+  const raw = (value - baselineValue) / baselineValue;
+  if (Number.isFinite(raw)) return raw;
+  return value >= baselineValue ? Number.MAX_VALUE : -1;
 }
 
 /** Deterministic FNV-1a 32-bit hash used for consistent frame coloring across redraws. */
@@ -311,19 +314,19 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
     let childSum = 0;
     let subtreeSize = 1;
     for (const child of children) {
-      childSum += child.value;
+      childSum = finiteAdd(childSum, child.value);
       subtreeSize += child.subtreeSize;
     }
 
     const effectiveValue = Math.max(rawValue, childSum);
-    if (!(effectiveValue > 0)) {
+    if (!Number.isFinite(effectiveValue) || !(effectiveValue > 0)) {
       collected -= subtreeSize;
       return null;
     }
 
     const selfValue = explicitSelf !== undefined
       ? Math.min(effectiveValue, explicitSelf)
-      : Math.max(0, effectiveValue - childSum);
+      : Math.max(0, finiteNumber(effectiveValue - childSum, 0));
 
     return {
       rawId,
@@ -400,9 +403,15 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
     }
     row.push(index);
 
+    let ratioSum = 0;
+    for (const child of draft.children) {
+      ratioSum += child.value / draft.value;
+    }
+    const divisor = ratioSum > 1 ? ratioSum : 1;
+    const parentSpan = Math.max(0, end - start);
     let cursor = start;
     for (const child of draft.children) {
-      const span = child.value / totalValue;
+      const span = finiteNumber((child.value / draft.value / divisor) * parentSpan, 0);
       const childStart = cursor;
       const childEnd = Math.min(end, childStart + span);
       cursor = childEnd;

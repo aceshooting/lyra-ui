@@ -18,6 +18,7 @@ import {
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import {
   isRepeatedActivationKey,
   resolveListMove,
@@ -28,6 +29,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
+import { safeNodeType } from '../../../internal/safe-dom-read.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   DEFAULT_MAX_ENTRIES,
@@ -499,7 +501,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const first = args[0];
     let isNode = false;
     try {
-      isNode = typeof Node !== 'undefined' && first instanceof Node;
+      if (typeof Node !== 'undefined') {
+        isNode = safeNodeType(first) !== undefined;
+      } else {
+        const OwnerNode = this.ownerDocument?.defaultView?.Node;
+        isNode = typeof OwnerNode === 'function' && first instanceof OwnerNode;
+      }
     } catch {
       isNode = false;
     }
@@ -947,7 +954,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly onBaseKeyDown = (event: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(event)) return;
     const path = event.composedPath();
-    const inInput = path.some((node) => node instanceof HTMLElement && node.localName === 'input');
+    const inInput = path.some((node) => isHtmlElement(node) && node.localName === 'input');
     if (event.key === '/' && !inInput) {
       const input = this.renderRoot.querySelector<HTMLInputElement>('[part="search-input"]');
       if (input) {
@@ -1054,7 +1061,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onListClick = (event: MouseEvent): void => {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isElementNode(target)) return;
     const copyButton = target.closest<HTMLButtonElement>('[part="copy-button"]');
     if (copyButton) {
       event.stopPropagation();
@@ -1083,7 +1090,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onListFocusIn = (event: FocusEvent): void => {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isElementNode(target)) return;
     const row = target.closest<HTMLElement>('[part~="row"]');
     if (!row) return;
     const index = Number(row.dataset['rowIndex']);
@@ -1094,7 +1101,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onListKeyDown = (event: KeyboardEvent): void => {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isElementNode(target)) return;
     const control = target.closest<HTMLElement>('[data-row-index]');
     if (!control) return;
     const index = Number(control.dataset['rowIndex']);
@@ -1281,9 +1288,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
             part="viewport"
             tabindex="-1"
             @scroll=${this.scroller.onScroll}
-            @wheel=${this.scroller.onUserInterrupt}
-            @pointerdown=${this.scroller.onUserInterrupt}
-            @touchstart=${this.scroller.onUserInterrupt}
+            @wheel=${this.scroller.passiveUserInterrupt}
+            @pointerdown=${this.scroller.passiveUserInterrupt}
+            @touchstart=${this.scroller.passiveUserInterrupt}
           >
             ${totalFiltered === 0
               ? html`<div part="empty"><slot name="empty">${emptyText}</slot></div>`

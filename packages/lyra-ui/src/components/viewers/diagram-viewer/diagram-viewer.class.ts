@@ -114,7 +114,11 @@ function normalizeString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function themeSignature(theme: LyraDiagramTheme): string {
+function renderContextSignature(
+  theme: LyraDiagramTheme,
+  direction: 'ltr' | 'rtl',
+  locale: string,
+): string {
   return [
     theme.mode,
     theme.surface,
@@ -127,6 +131,8 @@ function themeSignature(theme: LyraDiagramTheme): string {
     theme.onBrand,
     theme.font,
     theme.fontMono,
+    direction,
+    locale,
   ].join('|');
 }
 
@@ -264,7 +270,9 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   private renderGeneration = 0;
   private renderAbort?: AbortController;
-  private lastThemeSig = '';
+  private lastRenderContextSig = '';
+  private lastRenderedDirection?: 'ltr' | 'rtl';
+  private lastRenderedLocale?: string;
   private unsubscribeRenderers?: () => void;
   private panState?: {
     id: number;
@@ -282,7 +290,9 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     this.renderAbort = undefined;
     this.renderGeneration += 1;
     this.renderState = { kind: 'empty' };
-    this.lastThemeSig = '';
+    this.lastRenderContextSig = '';
+    this.lastRenderedDirection = undefined;
+    this.lastRenderedLocale = undefined;
   });
   private readonly copyFeedback = new RecordCopyFeedback(
     this,
@@ -361,8 +371,12 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   private onThemeMutated(): void {
     if (!this.isConnected || !this.effectiveCode.trim()) return;
-    const nextSig = themeSignature(readDiagramTheme(this));
-    if (nextSig !== this.lastThemeSig) {
+    const nextSig = renderContextSignature(
+      readDiagramTheme(this),
+      this.effectiveDirection,
+      this.effectiveLocale,
+    );
+    if (nextSig !== this.lastRenderContextSig) {
       this.scheduleAfterUpdate(() => {
         void this.renderDiagram();
       }, 'diagram-render');
@@ -421,7 +435,12 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     super.updated(changed);
     if (this.showToolbarWritten) reflectTrueDefaultBoolean(this, 'show-toolbar', this.showToolbar);
     this.scrollRegions.sync();
-    if (changed.has('code') || changed.has('slottedCode') || changed.has('format')) {
+    const contextChanged =
+      this.effectiveCode.trim().length > 0 &&
+      this.lastRenderContextSig !== '' &&
+      (this.effectiveDirection !== this.lastRenderedDirection ||
+        this.effectiveLocale !== this.lastRenderedLocale);
+    if (changed.has('code') || changed.has('slottedCode') || changed.has('format') || contextChanged) {
       this.scheduleAfterUpdate(() => {
         void this.renderDiagram();
       }, 'diagram-render');
@@ -494,16 +513,20 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
     const source = this.effectiveCode;
     if (!source.trim()) {
-      this.lastThemeSig = '';
+      this.lastRenderContextSig = '';
+      this.lastRenderedDirection = undefined;
+      this.lastRenderedLocale = undefined;
       this.renderState = { kind: 'empty' };
       return;
     }
 
     const ownerDocument = this.ownerDocument;
     const theme = readDiagramTheme(this);
-    this.lastThemeSig = themeSignature(theme);
     const direction = this.effectiveDirection;
     const locale = this.effectiveLocale;
+    this.lastRenderContextSig = renderContextSignature(theme, direction, locale);
+    this.lastRenderedDirection = direction;
+    this.lastRenderedLocale = locale;
     const requestedFormat = this.format;
 
     this.renderState = { kind: 'loading' };
@@ -786,11 +809,23 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
     const zoom = this.safeZoom;
     const stageStyles: Record<string, string> = {};
+    const footprintStyles: Record<string, string> = {};
+    const hasIntrinsicSize = this.renderState.width !== null && this.renderState.height !== null;
     if (this.renderState.width !== null) {
-      stageStyles['--_lr-diagram-stage-inline'] = `${Math.ceil(this.renderState.width * zoom)}px`;
+      const scaledInline = `${Math.ceil(this.renderState.width * zoom)}px`;
+      stageStyles['--_lr-diagram-stage-inline'] = scaledInline;
+      footprintStyles['--_lr-diagram-footprint-inline'] = scaledInline;
+      if (hasIntrinsicSize) {
+        footprintStyles['--_lr-diagram-intrinsic-inline'] = `${this.renderState.width}px`;
+      }
     }
     if (this.renderState.height !== null) {
-      stageStyles['--_lr-diagram-stage-block'] = `${Math.ceil(this.renderState.height * zoom)}px`;
+      const scaledBlock = `${Math.ceil(this.renderState.height * zoom)}px`;
+      stageStyles['--_lr-diagram-stage-block'] = scaledBlock;
+      footprintStyles['--_lr-diagram-footprint-block'] = scaledBlock;
+      if (hasIntrinsicSize) {
+        footprintStyles['--_lr-diagram-intrinsic-block'] = `${this.renderState.height}px`;
+      }
     }
 
     return html`<div
@@ -809,14 +844,23 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
         @lostpointercapture=${this.onStagePointerEnd}
       >
         <div
-          part="svg"
-          style=${styleMap({ '--_lr-diagram-zoom': String(zoom) })}
-        >${this.renderState.nodes}</div>
+          class="svg-footprint"
+          ?data-sized=${hasIntrinsicSize}
+          style=${styleMap(footprintStyles)}
+        >
+          <div
+            part="svg"
+            style=${styleMap({ '--_lr-diagram-zoom': String(zoom) })}
+          >${this.renderState.nodes}</div>
+        </div>
       </div>
     </div>`;
   }
 
   override render(): TemplateResult {
+    // Observe inherited direction and locale during render so runtime `dir`/`lang`/`locale` changes trigger re-render even without a toolbar.
+    void this.effectiveDirection;
+    void this.effectiveLocale;
     const regionLabel = normalizeLabel(this.label) ?? this.localize('diagramViewerLabel');
     return html`<div
       part="base"

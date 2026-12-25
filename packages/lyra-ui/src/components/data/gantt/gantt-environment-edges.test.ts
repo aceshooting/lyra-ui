@@ -1,4 +1,4 @@
-import { expect, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { RESOURCES, TASKS, bar, mountGantt, root } from '../../../../test/gantt-fixtures.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -121,5 +121,86 @@ describe('<lr-gantt> environment edges', () => {
     await el.updateComplete;
     expect(root(el).querySelector('[data-preview]') === null).to.equal(true);
     expect(bar(el, 'spec')!.dataset['pending']).to.equal(undefined);
+  });
+
+  it('keeps virtualization, scrollToDate, range emission, and pointer drags accurate under CSS transform scale', async () => {
+    const manyTasks = Array.from({ length: 80 }, (_, index) => ({
+      id: `scaled-${index}`,
+      title: `Task ${index}`,
+      start: '2026-03-02',
+      end: '2026-03-05',
+    }));
+    const host = await fixture<HTMLDivElement>(html`
+      <div>
+        <div style="inline-size: 60rem">
+          <lr-gantt id="plain" editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-31" .tasks=${manyTasks}></lr-gantt>
+        </div>
+        <div style="inline-size: 60rem; transform: scale(0.5); transform-origin: 0 0">
+          <lr-gantt id="scaled" editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-31" .tasks=${manyTasks}></lr-gantt>
+        </div>
+      </div>
+    `);
+    const plain = host.querySelector<LyraGantt>('#plain')!;
+    const scaled = host.querySelector<LyraGantt>('#scaled')!;
+    const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await plain.updateComplete;
+    await scaled.updateComplete;
+    await settle();
+    await plain.updateComplete;
+    await scaled.updateComplete;
+
+    // 1. scrollToDate matches unscaled layout scrollLeft (not 2x skewed by scaled unit probe).
+    plain.scrollToDate('2026-03-16');
+    scaled.scrollToDate('2026-03-16');
+    expect(body(scaled).scrollLeft).to.be.closeTo(body(plain).scrollLeft, 4);
+
+    // 2. Virtualized rows stay mounted at scrolled offset instead of blanking out under scale(0.5).
+    const scaledBody = body(scaled);
+    scaledBody.scrollTop = 1000;
+    scaledBody.dispatchEvent(new Event('scroll'));
+    await settle();
+    await scaled.updateComplete;
+    const mountedIndices = [...root(scaled).querySelectorAll<HTMLElement>('[data-row]')].map((r) => Number(r.dataset['row']));
+    expect(mountedIndices.some((i) => i >= 20 && i <= 35)).to.equal(true);
+
+    // 3. Emitted range span matches unscaled span width (not 2x widened).
+    const plainRange = oneEvent(plain, 'lr-range-change');
+    const scaledRange = oneEvent(scaled, 'lr-range-change');
+    body(plain).dispatchEvent(new Event('scroll'));
+    scaledBody.dispatchEvent(new Event('scroll'));
+    const [pr, sr] = await Promise.all([plainRange, scaledRange]);
+    const plainSpanMs = pr.detail.end.getTime() - pr.detail.start.getTime();
+    const scaledSpanMs = sr.detail.end.getTime() - sr.detail.start.getTime();
+    expect(scaledSpanMs).to.be.closeTo(plainSpanMs, 86_400_000);
+
+    // 4. Dragging a bar by 1 visually scaled unit moves by 1 full layout day (not half).
+    scaledBody.scrollTop = 0;
+    scaledBody.scrollLeft = 0;
+    scaledBody.dispatchEvent(new Event('scroll'));
+    await settle();
+    await scaled.updateComplete;
+    const firstBar = bar(scaled, 'scaled-0')!;
+    const barRect = firstBar.getBoundingClientRect();
+    const grid = root(scaled).querySelector<HTMLElement>('[data-grid]')!;
+    grid.setPointerCapture = () => {};
+    grid.hasPointerCapture = () => true;
+    grid.releasePointerCapture = () => {};
+    const moved = oneEvent(scaled, 'lr-task-move');
+    const unitVisualPx = barRect.width / 3;
+    firstBar.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, composed: true, pointerId: 7, button: 0, pointerType: 'mouse',
+      clientX: barRect.left + barRect.width / 2, clientY: barRect.top + barRect.height / 2,
+    }));
+    grid.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, composed: true, pointerId: 7, button: 0, pointerType: 'mouse',
+      clientX: barRect.left + barRect.width / 2 + unitVisualPx * 2, clientY: barRect.top + barRect.height / 2,
+    }));
+    grid.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, composed: true, pointerId: 7, button: 0, pointerType: 'mouse',
+      clientX: barRect.left + barRect.width / 2 + unitVisualPx * 2, clientY: barRect.top + barRect.height / 2,
+    }));
+    const moveEv = await moved;
+    const deltaDays = Math.round((moveEv.detail.start.getTime() - moveEv.detail.previousStart.getTime()) / 86_400_000);
+    expect(deltaDays).to.equal(2);
   });
 });

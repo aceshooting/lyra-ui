@@ -27,7 +27,7 @@ import { rebindSubject, requestProposal } from '../../../internal/time-proposal.
 import { TIME_SCALE_UNITS, unitMs } from '../../../internal/time-scale.js';
 import { wheelZoomDelta, WHEEL_NOTCH_PX } from '../../../internal/wheel-zoom.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
-import { minimumSpan, unitOffset } from './gantt-layout.js';
+import { minimumSpan, readUntransformedInlineSize, unitOffset, visualScaleOf } from './gantt-layout.js';
 import {
   buildGanttChangeProposal,
   computeGanttDragPlacement,
@@ -680,7 +680,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private contentInlineSize(): number {
     const style = (this.ownerDocument.defaultView ?? globalThis).getComputedStyle(this);
     const size = parseFloat(style.inlineSize);
-    if (!Number.isFinite(size)) return this.getBoundingClientRect().width;
+    if (!Number.isFinite(size)) return this.clientWidth || this.offsetWidth;
     if (style.boxSizing !== 'border-box') return size;
     const edges = [style.paddingInlineStart, style.paddingInlineEnd, style.borderInlineStartWidth, style.borderInlineEndWidth];
     return Math.max(0, edges.reduce((rest, edge) => rest - (parseFloat(edge) || 0), size));
@@ -694,7 +694,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const body = this.body;
     if (!body) return;
     const hostInline = this.observedInline ?? this.contentInlineSize();
-    const probe = (name: string) => this.renderRoot.querySelector<HTMLElement>(`[data-probe="${name}"]`)?.getBoundingClientRect().width ?? 0;
+    const probe = (name: string) => readUntransformedInlineSize(this.renderRoot.querySelector<HTMLElement>(`[data-probe="${name}"]`));
     const remPx = this.cachedRootFontSize || (this.cachedRootFontSize = probe('rem') || this.readRootFontSize());
     const next = { block: body.clientHeight, inline: body.clientWidth, hostInline, remPx, unitPx: probe('unit'), rowPx: probe('row'), tablePx: probe('table') };
     const current = this.viewport;
@@ -886,7 +886,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (anchor && changed.has('scale')) {
       this.zoomAnchor = undefined;
       // The new unit width is read now: the measured state catches up after this update.
-      const unit = this.renderRoot.querySelector<HTMLElement>('[data-probe="unit"]')?.getBoundingClientRect().width || this.unitPx();
+      const unit = readUntransformedInlineSize(this.renderRoot.querySelector<HTMLElement>('[data-probe="unit"]')) || this.unitPx();
       this.scrollChartTo(unitOffset(anchor.wall, this.range.origin, this.scale) * unit - anchor.offsetPx);
       this.rangeTimer.schedule(RANGE_IDLE_MS, () => this.emitRange());
     }
@@ -1272,8 +1272,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.wheelAccumulator = 0;
     const body = this.body!;
     const rect = body.getBoundingClientRect();
+    const { x: scaleX } = visualScaleOf(body);
     const rtl = this.effectiveDirection === 'rtl';
-    const px = (rtl ? rect.right - event.clientX : event.clientX - rect.left) - this.tablePx();
+    const px = (rtl ? rect.right - event.clientX : event.clientX - rect.left) / scaleX - this.tablePx();
     const wall = this.range.origin + ((this.readInlineScroll(body) + px) / this.unitPx()) * unitMs(this.scale);
     this.zoom(direction, wall, px);
   }
@@ -1297,11 +1298,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const grid = event.currentTarget as HTMLElement;
     if ((task.children.length || task.milestone) && handle !== 'move') handle = 'move';
     const body = this.body!;
+    const { x: scaleX } = visualScaleOf(body);
     this.gesture = {
       pointerId: event.pointerId, node: task, handle, element: grid,
       x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
       scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(),
-      barPx: element.getBoundingClientRect().width, moved: false,
+      barPx: readUntransformedInlineSize(element) || element.getBoundingClientRect().width / scaleX, moved: false,
     };
     capturePointer(grid, event.pointerId);
   }
@@ -1328,7 +1330,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (!gesture || !body) return;
     const node = gesture.node;
     const rtl = this.effectiveDirection === 'rtl';
-    const dx = (gesture.lastX - gesture.x) * (rtl ? -1 : 1) + this.readInlineScroll(body) - gesture.scrollLeft;
+    const { x: scaleX } = visualScaleOf(body);
+    const dx = ((gesture.lastX - gesture.x) / scaleX) * (rtl ? -1 : 1) + this.readInlineScroll(body) - gesture.scrollLeft;
     const { kind, edge, placement } = computeGanttDragPlacement({
       handle: gesture.handle,
       dx,
@@ -1351,7 +1354,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private resourceAt(clientY: number): string | undefined {
     const rowsElement = this.renderRoot.querySelector<HTMLElement>('[part="rows"]');
     if (!rowsElement) return undefined;
-    return resourceIdAtOffset(this.resourceRowList, clientY - rowsElement.getBoundingClientRect().top, this.rowPx());
+    const { y: scaleY } = visualScaleOf(rowsElement);
+    return resourceIdAtOffset(this.resourceRowList, (clientY - rowsElement.getBoundingClientRect().top) / scaleY, this.rowPx());
   }
 
   /** Scrolls while a drag is within 2rem of the body's edge, proportionally to the depth. */
@@ -1360,11 +1364,14 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const body = this.body;
     if (!gesture?.moved || !body) return;
     const rect = body.getBoundingClientRect();
+    const { x: scaleX, y: scaleY } = visualScaleOf(body);
     const edge = 2 * this.rootFontSize();
-    const start = rect.left + (this.effectiveDirection === 'rtl' ? 0 : this.tablePx());
-    const end = rect.right - (this.effectiveDirection === 'rtl' ? this.tablePx() : 0);
-    const dx = gesture.lastX < start + edge ? -(start + edge - gesture.lastX) : gesture.lastX > end - edge ? gesture.lastX - (end - edge) : 0;
-    const dy = gesture.lastY < rect.top + edge ? -(rect.top + edge - gesture.lastY) : gesture.lastY > rect.bottom - edge ? gesture.lastY - (rect.bottom - edge) : 0;
+    const localX = (gesture.lastX - rect.left) / scaleX;
+    const localY = (gesture.lastY - rect.top) / scaleY;
+    const start = this.effectiveDirection === 'rtl' ? 0 : this.tablePx();
+    const end = body.clientWidth - (this.effectiveDirection === 'rtl' ? this.tablePx() : 0);
+    const dx = localX < start + edge ? -(start + edge - localX) : localX > end - edge ? localX - (end - edge) : 0;
+    const dy = localY < edge ? -(edge - localY) : localY > body.clientHeight - edge ? localY - (body.clientHeight - edge) : 0;
     if (!dx && !dy) return;
     this.autoscrollFrame.schedule(() => {
       if (this.gesture !== gesture) return;
@@ -1432,7 +1439,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private onSplitterMove(event: PointerEvent): void {
     const start = this.splitterStart;
     if (!start) return;
-    const delta = (event.clientX - start.x) * (this.effectiveDirection === 'rtl' ? -1 : 1);
+    const { x: scaleX } = visualScaleOf(this.body ?? this);
+    const delta = ((event.clientX - start.x) / scaleX) * (this.effectiveDirection === 'rtl' ? -1 : 1);
     this.setTableWidth(start.width + delta, false);
   }
 

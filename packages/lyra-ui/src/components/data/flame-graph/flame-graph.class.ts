@@ -5,12 +5,12 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AllocationObserverController, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { styleMap } from '../../../internal/style-map.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import {
   FLAME_ROW_PITCH,
@@ -23,13 +23,19 @@ import {
   toFrameDetail,
   type FlameFrame,
   type FlameParseResult,
+  type FlameSummaryRow,
   type FlameTree,
   type FlameZoomView,
   type LyraFlameGraphEventMap,
   type LyraFlameGraphMode,
   type LyraFlameNode,
 } from './flame-graph-model.js';
-import { paintFlameGraph, type LyraFlamePaintStats } from './flame-graph-painter.js';
+import {
+  paintFlameGraph,
+  resolveFlamePalette,
+  type LyraFlamePaintStats,
+  type ResolvedFlamePalette,
+} from './flame-graph-painter.js';
 import { styles } from './flame-graph.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -194,13 +200,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   @query('[part="canvas"]') private canvasEl?: HTMLCanvasElement;
   @query('[part="stage"]') private stageEl?: HTMLElement;
+  @query('[part="tooltip"]') private tooltipEl?: HTMLElement;
 
   @state() private activeIndex: number | null = null;
   @state() private hoverIndex: number | null = null;
-  @state() private tooltipX = 0;
-  @state() private tooltipY = 0;
 
   private canvasFocused = false;
+  private lastPointerCoords?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  private pendingHoverLeave = false;
 
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly paintFrame = new OwnedFrame(this);
@@ -212,15 +219,47 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   private parsedDataRef: unknown = Symbol('uninitialized');
   private parsedResult: FlameParseResult = Object.freeze({ tree: null, truncated: false, invalid: false });
   private zoomView: FlameZoomView | null = null;
+  private zoomViewMemo?: {
+    readonly tree: FlameTree;
+    readonly focusedId: string | undefined;
+    readonly search: string;
+    readonly view: FlameZoomView;
+  };
+  private summaryRowsMemo?: {
+    readonly tree: FlameTree;
+    readonly view: FlameZoomView;
+    readonly result: { readonly rows: readonly FlameSummaryRow[]; readonly totalVisible: number };
+  };
+  private cachedPalette?: ResolvedFlamePalette;
+  private paletteVersion = 0;
+  private lastPaintSignature?: {
+    readonly canvas: HTMLCanvasElement;
+    readonly tree: FlameTree;
+    readonly view: FlameZoomView;
+    readonly mode: LyraFlameGraphMode;
+    readonly differential: boolean;
+    readonly rtl: boolean;
+    readonly cssWidth: number;
+    readonly activeIndex: number | null;
+    readonly hoverIndex: number | null;
+    readonly canvasFocused: boolean;
+    readonly paletteVersion: number;
+  };
   private lastStats: LyraFlamePaintStats | null = null;
 
   private readonly requestRedraw = (): void => {
     this.scheduleDraw();
   };
 
+  private readonly onThemeChange = (): void => {
+    this.cachedPalette = undefined;
+    this.paletteVersion += 1;
+    this.scheduleDraw();
+  };
+
   constructor() {
     super();
-    new ThemeWatcher(this, this.requestRedraw);
+    new ThemeWatcher(this, this.onThemeChange);
     new AllocationObserverController(this, {
       onInlineSize: (px) => {
         const nextWidth = Math.floor(px);
@@ -231,6 +270,22 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       },
       extra: () => this.stageEl ?? null,
     });
+    repairControlFocusOnUpdate(
+      this,
+      (control) => {
+        const part = control.getAttribute('part') ?? '';
+        const fallbacks = [
+          this.canvasEl,
+          this.renderRoot.querySelector<HTMLElement>('[part~="breadcrumb-item-current"]'),
+          this.renderRoot.querySelector<HTMLElement>('[part="table-toggle"]'),
+        ];
+        if (part === 'table-row-button') {
+          return [this.renderRoot.querySelector<HTMLElement>('[part="table-row-button"]'), ...fallbacks];
+        }
+        return fallbacks;
+      },
+      { siblings: false },
+    );
   }
 
   /** Returns the latest canvas paint statistics (`null` before the first painted frame). */
@@ -240,6 +295,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.cachedPalette = undefined;
+    this.paletteVersion += 1;
     this.stopDprWatch?.();
     this.stopDprWatch = watchDevicePixelRatio(this.ownerDocument.defaultView, this.requestRedraw);
   }
@@ -248,9 +305,20 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.paintFrame.cancel();
     this.stopDprWatch?.();
     this.stopDprWatch = undefined;
+    this.cachedPalette = undefined;
+    this.lastPaintSignature = undefined;
     this.hoverIndex = null;
+    this.lastPointerCoords = undefined;
+    this.pendingHoverLeave = false;
     this.canvasFocused = false;
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.cachedPalette = undefined;
+    this.paletteVersion += 1;
+    this.lastPaintSignature = undefined;
   }
 
   /** Resets zoom back to the root frame and emits `'lr-frame-zoom'` if currently zoomed in. */
@@ -272,20 +340,40 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (changed.has('data') || !Object.is(this.parsedDataRef, this.data)) {
       this.parsedDataRef = this.data;
       this.parsedResult = buildFlameTree(this.data);
-      this.hoverIndex = null;
+      if (this.hoverIndex !== null) {
+        this.hoverIndex = null;
+        this.lastPointerCoords = undefined;
+        this.pendingHoverLeave = true;
+      }
     }
 
     const tree = this.parsedResult.tree;
     if (!tree) {
       this.zoomView = null;
+      this.zoomViewMemo = undefined;
+      this.summaryRowsMemo = undefined;
       this.activeIndex = null;
-      this.hoverIndex = null;
+      if (this.hoverIndex !== null) {
+        this.hoverIndex = null;
+        this.lastPointerCoords = undefined;
+        this.pendingHoverLeave = true;
+      }
       return;
     }
 
     const normalizedFocus = normalizeLabel(this.focusedId);
     const normalizedSearch = typeof this.search === 'string' ? this.search : '';
-    const view = buildFlameZoomView(tree, normalizedFocus, normalizedSearch);
+    const memo = this.zoomViewMemo;
+    const view =
+      memo &&
+      memo.tree === tree &&
+      memo.focusedId === normalizedFocus &&
+      memo.search === normalizedSearch
+        ? memo.view
+        : buildFlameZoomView(tree, normalizedFocus, normalizedSearch);
+    if (view !== memo?.view) {
+      this.zoomViewMemo = { tree, focusedId: normalizedFocus, search: normalizedSearch, view };
+    }
     this.zoomView = view;
 
     if (
@@ -303,11 +391,20 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.drawNow();
+    if (this.pendingHoverLeave) {
+      this.pendingHoverLeave = false;
+      if (this.isConnected && this.hoverIndex === null) {
+        this.emit('lr-frame-hover', { frame: null });
+      }
+    }
+    if (changed.has('hoverIndex') && this.hoverIndex !== null && this.lastPointerCoords) {
+      this.positionTooltip(this.lastPointerCoords);
+    }
+    this.drawNow(false);
   }
 
   private scheduleDraw(): void {
-    this.paintFrame.schedule(() => this.drawNow());
+    this.paintFrame.schedule(() => this.drawNow(true));
   }
 
   private measureCanvasWidth(): number {
@@ -315,15 +412,49 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     return measured > 0 ? measured : 320;
   }
 
-  private drawNow(): void {
+  private drawNow(force = false): void {
     const tree = this.parsedResult.tree;
     const view = this.zoomView;
     const canvas = this.canvasEl;
     if (!tree || !view || !canvas) {
       this.lastStats = null;
+      this.lastPaintSignature = undefined;
       return;
     }
     const cssWidth = this.measureCanvasWidth();
+    const rtl = this.effectiveDirection === 'rtl';
+    const prev = this.lastPaintSignature;
+    if (
+      !force &&
+      prev &&
+      prev.canvas === canvas &&
+      prev.tree === tree &&
+      prev.view === view &&
+      prev.mode === this.mode &&
+      prev.differential === this.differential &&
+      prev.rtl === rtl &&
+      prev.cssWidth === cssWidth &&
+      prev.activeIndex === this.activeIndex &&
+      prev.hoverIndex === this.hoverIndex &&
+      prev.canvasFocused === this.canvasFocused &&
+      prev.paletteVersion === this.paletteVersion
+    ) {
+      return;
+    }
+    const palette = (this.cachedPalette ??= resolveFlamePalette(this));
+    this.lastPaintSignature = {
+      canvas,
+      tree,
+      view,
+      mode: this.mode,
+      differential: this.differential,
+      rtl,
+      cssWidth,
+      activeIndex: this.activeIndex,
+      hoverIndex: this.hoverIndex,
+      canvasFocused: this.canvasFocused,
+      paletteVersion: this.paletteVersion,
+    };
     this.lastStats = paintFlameGraph({
       host: this,
       canvas,
@@ -331,11 +462,12 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       view,
       mode: this.mode,
       differential: this.differential,
-      rtl: this.effectiveDirection === 'rtl',
+      rtl,
       cssWidth,
       activeIndex: this.activeIndex,
       hoverIndex: this.hoverIndex,
       canvasFocused: this.canvasFocused,
+      palette,
     });
   }
 
@@ -430,15 +562,66 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     );
   }
 
-  private pointerCoords(event: MouseEvent): { readonly x: number; readonly y: number; readonly width: number } {
+  private pointerCoords(
+    event: MouseEvent,
+  ): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
     const canvas = event.currentTarget as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    const width = rect.width || this.measureCanvasWidth();
+    const width = canvas.clientWidth || rect.width || this.measureCanvasWidth();
+    const height = canvas.clientHeight || rect.height || this.lastStats?.cssHeight || FLAME_ROW_PITCH;
+    const scaleX = rect.width > 0 && width > 0 ? rect.width / width : 1;
+    const scaleY = rect.height > 0 && height > 0 ? rect.height / height : 1;
     return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
+      x: (event.clientX - rect.left) / scaleX,
+      y: (event.clientY - rect.top) / scaleY,
       width,
+      height,
     };
+  }
+
+  private effectiveRowPitch(tree: FlameTree, canvasHeight: number): number {
+    const rowCount = tree.maxDepth + 1;
+    const height = this.lastStats?.cssHeight || canvasHeight || rowCount * FLAME_ROW_PITCH;
+    return Math.max(FLAME_ROW_PITCH, height / rowCount);
+  }
+
+  private positionTooltip(coords: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): void {
+    const stage = this.stageEl;
+    if (!stage) return;
+    const rtl = this.effectiveDirection === 'rtl';
+    const margin = 4;
+    const stageWidth = stage.clientWidth || coords.width;
+    const stageHeight = stage.clientHeight || coords.height;
+    const tooltipWidth = this.tooltipEl?.offsetWidth || Math.min(220, Math.max(0, stageWidth - margin * 2));
+    const tooltipHeight = this.tooltipEl?.offsetHeight || 32;
+
+    const pointerInline = rtl ? stageWidth - coords.x : coords.x;
+    const maxX = Math.max(0, stageWidth - tooltipWidth - margin);
+    const after = pointerInline + 12;
+    const before = pointerInline - tooltipWidth - 12;
+    let tooltipX: number;
+    if (after + tooltipWidth <= stageWidth - margin) {
+      tooltipX = Math.max(margin, after);
+    } else if (before >= margin) {
+      tooltipX = Math.min(maxX, before);
+    } else {
+      tooltipX = Math.max(0, Math.min(maxX, pointerInline >= stageWidth / 2 ? before : after));
+    }
+
+    const maxY = Math.max(0, stageHeight - tooltipHeight - margin);
+    const below = coords.y + 16;
+    const above = coords.y - tooltipHeight - 8;
+    let tooltipY: number;
+    if (below + tooltipHeight <= stageHeight - margin) {
+      tooltipY = Math.max(margin, below);
+    } else if (above >= margin) {
+      tooltipY = Math.min(maxY, above);
+    } else {
+      tooltipY = Math.max(0, Math.min(maxY, coords.y >= stageHeight / 2 ? above : below));
+    }
+
+    stage.style.setProperty('--_lr-flame-tooltip-x', `${Math.round(tooltipX)}px`);
+    stage.style.setProperty('--_lr-flame-tooltip-y', `${Math.round(tooltipY)}px`);
   }
 
   private readonly onCanvasPointerMove = (event: PointerEvent): void => {
@@ -446,10 +629,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     const view = this.zoomView!;
     const coords = this.pointerCoords(event);
     const rtl = this.effectiveDirection === 'rtl';
-    const hit = hitTestFlameFrame(tree, view, coords.x, coords.y, coords.width, this.mode, rtl, FLAME_ROW_PITCH);
-    this.tooltipX = Math.max(4, Math.min(coords.x + 12, Math.max(4, coords.width - 220)));
-    this.tooltipY = Math.max(4, coords.y + 16);
+    const rowPitch = this.effectiveRowPitch(tree, coords.height);
+    const hit = hitTestFlameFrame(tree, view, coords.x, coords.y, coords.width, this.mode, rtl, rowPitch);
+    this.lastPointerCoords = hit !== null ? coords : undefined;
+    if (hit !== null) {
+      this.positionTooltip(coords);
+    }
     if (hit !== this.hoverIndex) {
+      this.pendingHoverLeave = false;
       this.hoverIndex = hit;
       const frame = hit !== null ? tree.frames[hit]! : undefined;
       this.emit('lr-frame-hover', { frame: frame ? toFrameDetail(frame, tree.totalValue) : null });
@@ -457,7 +644,9 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   };
 
   private readonly onCanvasPointerLeave = (): void => {
+    this.lastPointerCoords = undefined;
     if (this.hoverIndex === null) return;
+    this.pendingHoverLeave = false;
     this.hoverIndex = null;
     this.emit('lr-frame-hover', { frame: null });
   };
@@ -467,7 +656,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     const view = this.zoomView!;
     const coords = this.pointerCoords(event);
     const rtl = this.effectiveDirection === 'rtl';
-    const hit = hitTestFlameFrame(tree, view, coords.x, coords.y, coords.width, this.mode, rtl, FLAME_ROW_PITCH);
+    const rowPitch = this.effectiveRowPitch(tree, coords.height);
+    const hit = hitTestFlameFrame(tree, view, coords.x, coords.y, coords.width, this.mode, rtl, rowPitch);
     if (hit === null) return;
     this.selectAndZoomFrame(tree, tree.frames[hit]!);
   };
@@ -591,7 +781,15 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (!this.withDataTable) {
       return html`<div part="table-wrap" id=${this.tableId} hidden></div>`;
     }
-    const { rows, totalVisible } = buildSummaryTableRows(tree, view);
+    const memo = this.summaryRowsMemo;
+    const result =
+      memo && memo.tree === tree && memo.view === view
+        ? memo.result
+        : buildSummaryTableRows(tree, view);
+    if (result !== memo?.result) {
+      this.summaryRowsMemo = { tree, view, result };
+    }
+    const { rows, totalVisible } = result;
     return html`
       <div part="table-wrap" id=${this.tableId}>
         <table part="table" aria-label=${this.localize('chartData')}>
@@ -684,14 +882,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
           ></canvas>
           ${hoveredFrame
             ? html`
-                <div
-                  part="tooltip"
-                  aria-hidden="true"
-                  style=${styleMap({
-                    insetInlineStart: `${this.tooltipX}px`,
-                    insetBlockStart: `${this.tooltipY}px`,
-                  })}
-                >
+                <div part="tooltip" aria-hidden="true">
                   <strong>${hoveredFrame.name}</strong>
                   <span> — ${this.renderMetricsText(hoveredFrame, tree.totalValue)}</span>
                 </div>

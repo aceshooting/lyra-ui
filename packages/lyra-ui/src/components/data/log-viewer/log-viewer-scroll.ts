@@ -177,6 +177,12 @@ export class LogScrollController implements ReactiveController {
     this.expectedTop = undefined;
   };
 
+  /** Passive listener binding so wheel and touch interruption never blocks compositor scrolling. */
+  readonly passiveUserInterrupt = {
+    handleEvent: (): void => this.onUserInterrupt(),
+    passive: true,
+  } as const;
+
   readonly onScroll = (event: Event): void => {
     const viewport = event.currentTarget as HTMLElement;
     const top = viewport.scrollTop;

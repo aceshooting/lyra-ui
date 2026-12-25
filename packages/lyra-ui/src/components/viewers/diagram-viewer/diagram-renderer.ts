@@ -184,6 +184,8 @@ export function createMermaidDiagramRenderer(mermaidModule: unknown): LyraDiagra
     peer.initialize?.({
       startOnLoad: false,
       securityLevel: 'strict',
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
       theme: context.theme.mode === 'dark' ? 'dark' : 'default',
       themeVariables: {
         background: context.theme.surface,

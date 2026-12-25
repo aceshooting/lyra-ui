@@ -733,4 +733,232 @@ describe('<lr-flame-graph>', () => {
     });
     expect(sliverStats.drawnFrames).to.be.greaterThan(0);
   });
+
+  it('updates tooltip via CSSOM without repainting canvas or re-rendering on same-frame pointermove', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 600px">
+        <lr-flame-graph with-data-table .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const stage = graph.shadowRoot!.querySelector<HTMLElement>('[part="stage"]')!;
+    const rect = canvas.getBoundingClientRect();
+
+    // Enter the root frame on the bottom row once.
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + 40,
+        clientY: rect.top + 2 * FLAME_ROW_PITCH + 10,
+      }),
+    );
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('[part="tooltip"]') !== null).to.equal(true);
+    const initialX = stage.style.getPropertyValue('--_lr-flame-tooltip-x');
+
+    const ctx = canvas.getContext('2d')!;
+    let fillRectCalls = 0;
+    const originalFillRect = ctx.fillRect.bind(ctx);
+    ctx.fillRect = (...args: Parameters<typeof ctx.fillRect>) => {
+      fillRectCalls += 1;
+      return originalFillRect(...args);
+    };
+    let updateCalls = 0;
+    const originalRequestUpdate = graph.requestUpdate.bind(graph);
+    graph.requestUpdate = ((...args: Parameters<typeof graph.requestUpdate>) => {
+      updateCalls += 1;
+      return originalRequestUpdate(...args);
+    }) as typeof graph.requestUpdate;
+
+    try {
+      for (let dx = 1; dx <= 10; dx += 1) {
+        canvas.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            clientX: rect.left + 40 + dx * 4,
+            clientY: rect.top + 2 * FLAME_ROW_PITCH + 10,
+          }),
+        );
+      }
+      await graph.updateComplete;
+      expect(fillRectCalls).to.equal(0);
+      expect(updateCalls).to.equal(0);
+      expect(stage.style.getPropertyValue('--_lr-flame-tooltip-x')).to.not.equal(initialX);
+
+      // Toggling the summary table must not trigger an unnecessary canvas repaint either.
+      graph.withDataTable = false;
+      await graph.updateComplete;
+      expect(fillRectCalls).to.equal(0);
+    } finally {
+      ctx.fillRect = originalFillRect;
+      graph.requestUpdate = originalRequestUpdate;
+    }
+  });
+
+  it('flips bottom-row tooltips inside stage bounds and tracks RTL pointer coordinates without inverting', async () => {
+    const ltrWrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 600px">
+        <lr-flame-graph .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const ltrGraph = ltrWrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await ltrGraph.updateComplete;
+    const ltrCanvas = ltrGraph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const ltrStage = ltrGraph.shadowRoot!.querySelector<HTMLElement>('[part="stage"]')!;
+    const ltrRect = ltrCanvas.getBoundingClientRect();
+
+    // Hover bottom root row: tooltip must flip/clamp inside the stage instead of clipping below it.
+    ltrCanvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: ltrRect.left + 80,
+        clientY: ltrRect.bottom - 6,
+      }),
+    );
+    await ltrGraph.updateComplete;
+    const ltrTooltip = ltrGraph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    const ltrStageRect = ltrStage.getBoundingClientRect();
+    const ltrTooltipRect = ltrTooltip.getBoundingClientRect();
+    expect(ltrTooltipRect.height).to.be.greaterThan(0);
+    expect(ltrTooltipRect.top).to.be.at.least(ltrStageRect.top - 1);
+    expect(ltrTooltipRect.bottom).to.be.at.most(ltrStageRect.bottom + 1);
+
+    // RTL: hovering near physical right places tooltip in right half; hovering near physical left places it in left half.
+    const rtlWrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 600px" dir="rtl">
+        <lr-flame-graph .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const rtlGraph = rtlWrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await rtlGraph.updateComplete;
+    const rtlCanvas = rtlGraph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rtlStage = rtlGraph.shadowRoot!.querySelector<HTMLElement>('[part="stage"]')!;
+    const rtlRect = rtlCanvas.getBoundingClientRect();
+    const rtlStageRect = rtlStage.getBoundingClientRect();
+    const rtlMidX = (rtlStageRect.left + rtlStageRect.right) / 2;
+
+    rtlCanvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rtlRect.right - 20,
+        clientY: rtlRect.bottom - 8,
+      }),
+    );
+    await rtlGraph.updateComplete;
+    const rtlTooltip = rtlGraph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!;
+    const rightHoverRect = rtlTooltip.getBoundingClientRect();
+    expect(rightHoverRect.left).to.be.at.least(rtlStageRect.left - 1);
+    expect(rightHoverRect.right).to.be.at.most(rtlStageRect.right + 1);
+    expect(rightHoverRect.top).to.be.at.least(rtlStageRect.top - 1);
+    expect(rightHoverRect.bottom).to.be.at.most(rtlStageRect.bottom + 1);
+    expect((rightHoverRect.left + rightHoverRect.right) / 2).to.be.greaterThan(rtlMidX - 40);
+
+    rtlCanvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rtlRect.left + 20,
+        clientY: rtlRect.bottom - 8,
+      }),
+    );
+    await rtlGraph.updateComplete;
+    const leftHoverRect = rtlGraph.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!.getBoundingClientRect();
+    expect(leftHoverRect.left).to.be.at.least(rtlStageRect.left - 1);
+    expect(leftHoverRect.right).to.be.at.most(rtlStageRect.right + 1);
+    expect(leftHoverRect.top).to.be.at.least(rtlStageRect.top - 1);
+    expect(leftHoverRect.bottom).to.be.at.most(rtlStageRect.bottom + 1);
+    expect((leftHoverRect.left + leftHoverRect.right) / 2).to.be.lessThan(rtlMidX + 40);
+  });
+
+  it('repairs keyboard focus on zoom reset and table-row zoom instead of dropping focus to document.body', async () => {
+    const graph = await fixture<LyraFlameGraph>(html`
+      <lr-flame-graph with-data-table focused-id="auth" .data=${PROFILE}></lr-flame-graph>
+    `);
+    await graph.updateComplete;
+
+    // 1. Activate [part="reset-button"] which unmounts when returning to root.
+    const resetBtn = graph.shadowRoot!.querySelector<HTMLButtonElement>('[part="reset-button"]')!;
+    resetBtn.focus();
+    expect(graph.shadowRoot!.activeElement === resetBtn).to.equal(true);
+    resetBtn.click();
+    await graph.updateComplete;
+    expect(graph.shadowRoot!.querySelector('[part="reset-button"]') === null).to.equal(true);
+    expect(document.activeElement === graph).to.equal(true);
+    expect(graph.shadowRoot!.activeElement !== null).to.equal(true);
+    expect(graph.shadowRoot!.activeElement?.isConnected).to.equal(true);
+
+    // 2. Focus the last table-row button (a leaf) and activate it so the table shrinks to 1 row.
+    const rowButtons = [...graph.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="table-row-button"]')];
+    expect(rowButtons.length).to.be.greaterThan(2);
+    const lastButton = rowButtons.at(-1)!;
+    lastButton.focus();
+    expect(graph.shadowRoot!.activeElement === lastButton).to.equal(true);
+    lastButton.click();
+    await graph.updateComplete;
+    expect(lastButton.isConnected).to.equal(false);
+    expect(document.activeElement === graph).to.equal(true);
+    expect(graph.shadowRoot!.activeElement !== null).to.equal(true);
+    expect(graph.shadowRoot!.activeElement?.isConnected).to.equal(true);
+  });
+
+  it('aligns 1-row canvas backing height and lower-half pointer hit testing with CSS min-block-size', async () => {
+    const singleNode: LyraFlameNode = { id: 'solo', name: 'soloRoot', value: 42 };
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 480px">
+        <lr-flame-graph .data=${singleNode}></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    expect(rect.height).to.be.at.least(36);
+    expect(graph.paintStats!.cssHeight).to.be.closeTo(rect.height, 1);
+
+    const hovers: Array<LyraFlameHoverDetail> = [];
+    const selects: Array<LyraFlameFrameDetail> = [];
+    graph.addEventListener('lr-frame-hover', (e) => hovers.push(e.detail));
+    graph.addEventListener('lr-frame-select', (e) => selects.push(e.detail));
+
+    // Pointer in the lower half (past the default 24px row pitch) must still hit the 1-row frame.
+    const lowerY = rect.top + rect.height - 4;
+    canvas.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + 80, clientY: lowerY }));
+    await graph.updateComplete;
+    expect(hovers.at(-1)?.frame?.id).to.equal('solo');
+
+    canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: rect.left + 80, clientY: lowerY }));
+    await graph.updateComplete;
+    expect(selects.at(-1)?.id).to.equal('solo');
+  });
+
+  it('emits an empty lr-frame-hover leave event when a data update clears active hover', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="width: 480px">
+        <lr-flame-graph .data=${PROFILE}></lr-flame-graph>
+      </div>
+    `);
+    const graph = wrap.querySelector<LyraFlameGraph>('lr-flame-graph')!;
+    await graph.updateComplete;
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+
+    const hovers: Array<LyraFlameHoverDetail> = [];
+    graph.addEventListener('lr-frame-hover', (e) => hovers.push(e.detail));
+
+    canvas.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        clientX: rect.left + 80,
+        clientY: rect.top + 2 * FLAME_ROW_PITCH + 8,
+      }),
+    );
+    await graph.updateComplete;
+    expect(hovers.at(-1)?.frame?.id).to.equal('root');
+
+    graph.data = { id: 'next-root', name: 'nextRoot', value: 50 };
+    await graph.updateComplete;
+    expect(hovers.at(-1)?.frame).to.equal(null);
+  });
 });

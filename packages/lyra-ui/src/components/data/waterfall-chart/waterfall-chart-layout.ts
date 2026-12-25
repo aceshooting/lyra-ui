@@ -82,6 +82,13 @@ function truncateLabel(text: string, maxChars: number): string {
   return `${points.slice(0, Math.max(1, limit - 1)).join('').trimEnd()}…`;
 }
 
+function hasNegativeLabel(model: WaterfallModel): boolean {
+  return (
+    model.axisMin < 0 ||
+    model.steps.some((step) => (step.kind === 'delta' ? step.delta < 0 : step.end < 0))
+  );
+}
+
 function layoutVertical(
   model: WaterfallModel,
   width: number,
@@ -90,7 +97,7 @@ function layoutVertical(
   showValues: boolean,
 ): WaterfallLayout {
   const compact = width < COMPACT_WIDTH;
-  const hasNegative = model.axisMin < 0;
+  const hasNegative = hasNegativeLabel(model);
   const topPad = showValues ? 28 : 16;
   const bottomPad = hasNegative && showValues ? 54 : 38;
   const axisGutter = compact ? 52 : 68;
@@ -194,7 +201,7 @@ function layoutHorizontal(
   showValues: boolean,
 ): WaterfallLayout {
   const compact = width < COMPACT_WIDTH;
-  const hasNegative = model.axisMin < 0;
+  const hasNegative = hasNegativeLabel(model);
   const labelGutter = compact
     ? Math.round(width * 0.3)
     : Math.min(148, Math.round(width * 0.28));

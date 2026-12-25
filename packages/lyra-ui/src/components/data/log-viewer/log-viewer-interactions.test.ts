@@ -572,4 +572,58 @@ describe('<lr-log-viewer> buffer, dismissal and event edges', () => {
     await elementUpdated(el);
     expect(el.shadowRoot!.querySelector('[part~="row"][tabindex="0"]') !== null).to.equal(true);
   });
+
+  it('handles cross-realm Node append, row click/focus/keydown, and "/" search shortcut inside an iframe', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const frameWin = iframe.contentWindow!;
+      const el = document.createElement('lr-log-viewer') as LyraLogViewer;
+      el.entries = [
+        { id: 'r1', level: 'info', message: 'First iframe log', fields: { trace: 'abc' } },
+        { id: 'r2', level: 'warn', message: 'Second iframe log', fields: { trace: 'def' } },
+      ];
+      frameDoc.body.append(el);
+      await elementUpdated(el);
+
+      // Cross-realm DOM Node goes to Element.prototype.append, not log entry ingestion.
+      const marker = frameDoc.createElement('span');
+      marker.setAttribute('data-marker', 'iframe-child');
+      el.append(marker);
+      expect(el.querySelector('[data-marker="iframe-child"]') === marker).to.equal(true);
+      expect(el.entries.length).to.equal(2);
+
+      // Log entry object still appends as a log record inside the iframe.
+      el.append({ id: 'r3', level: 'error', message: 'Third iframe log' });
+      await elementUpdated(el);
+      expect(el.entries.length).to.equal(3);
+
+      // Click on a row owned by the iframe realm expands its fields.
+      const row0 = el.shadowRoot!.querySelector<HTMLElement>('[part~="row"][data-row-index="0"]')!;
+      row0.dispatchEvent(new frameWin.MouseEvent('click', { bubbles: true, composed: true }));
+      await elementUpdated(el);
+      expect(el.shadowRoot!.querySelector('[part="detail"]') !== null).to.equal(true);
+
+      // Focusin and ArrowDown keydown from iframe realm move focus to row 1.
+      row0.dispatchEvent(new frameWin.FocusEvent('focusin', { bubbles: true, composed: true }));
+      row0.dispatchEvent(new frameWin.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+      await elementUpdated(el);
+      const row1 = el.shadowRoot!.querySelector<HTMLElement>('[part~="row"][data-row-index="1"]')!;
+      expect(row1.getAttribute('tabindex')).to.equal('0');
+
+      // "/" inside the search input in the iframe is not hijacked by onBaseKeyDown.
+      const searchInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+      const inInputSlash = new frameWin.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true });
+      searchInput.dispatchEvent(inInputSlash);
+      expect(inInputSlash.defaultPrevented).to.equal(false);
+
+      // "/" outside the input focuses the search input cleanly.
+      const outsideSlash = new frameWin.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true });
+      row1.dispatchEvent(outsideSlash);
+      expect(outsideSlash.defaultPrevented).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
 });

@@ -536,6 +536,45 @@ describe('<lr-waterfall-chart> model, rendering, formatting, localization, and b
     const shownLabels = denseVertical.bars.filter((bar) => bar.showCategoryLabel).length;
     expect(shownLabels < denseVertical.bars.length).to.equal(true);
     expect(denseVertical.bars[denseVertical.bars.length - 1]?.showCategoryLabel).to.equal(true);
+
+    // Positive-total waterfall with a negative delta still reserves negative-label padding so labels never overlap.
+    const nonNegativeRunning = buildWaterfallModel([
+      { label: 'Opening', value: 100 },
+      { label: 'Refund', value: -100 },
+      { label: 'Ending', value: 0, kind: 'total' },
+    ]);
+    expect(nonNegativeRunning.axisMin).to.equal(0);
+
+    const verticalPositiveTotal = layoutWaterfall(nonNegativeRunning, {
+      orientation: 'vertical',
+      width: 560,
+      height: 300,
+      rtl: false,
+      showValues: true,
+    });
+    expect(verticalPositiveTotal.height - verticalPositiveTotal.plotBottom).to.equal(54);
+    const refundVertical = verticalPositiveTotal.bars[1]!;
+    expect(refundVertical.categoryY - refundVertical.valueY).to.be.at.least(20);
+
+    const horizontalPositiveTotal = layoutWaterfall(nonNegativeRunning, {
+      orientation: 'horizontal',
+      width: 560,
+      height: 300,
+      rtl: false,
+      showValues: true,
+    });
+    const refundHorizontal = horizontalPositiveTotal.bars[1]!;
+    expect(refundHorizontal.valueX - refundHorizontal.categoryX).to.be.at.least(50);
+
+    const horizontalPositiveRtl = layoutWaterfall(nonNegativeRunning, {
+      orientation: 'horizontal',
+      width: 560,
+      height: 300,
+      rtl: true,
+      showValues: true,
+    });
+    const refundHorizontalRtl = horizontalPositiveRtl.bars[1]!;
+    expect(refundHorizontalRtl.categoryX - refundHorizontalRtl.valueX).to.be.at.least(50);
   });
 
   it('stays accessible in dark theme and RTL direction', async () => {

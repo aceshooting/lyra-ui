@@ -1,8 +1,10 @@
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { resolveLyraDirection, resolveLyraLocale } from '../../../internal/localization-runtime.js';
 import { tag } from '../../../internal/prefix.js';
 import type { MarkdownFenceRenderer } from '../../../internal/markdown-render-types.js';
 import type { LyraDiagramFormat } from './diagram-renderer.js';
+import type { LyraDiagramViewer } from './diagram-viewer.class.js';
 
 export type {
   MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer,
@@ -30,7 +32,7 @@ export interface DiagramFenceOptions {
 export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): MarkdownFenceRenderer {
   return async ({ source, closed, host }) => {
     if (!closed || !source.trim()) return null;
-    const [diagram, { readDiagramTheme }, { LyraDiagramViewer }, sanitizer] = await Promise.all([
+    const [diagram, { readDiagramTheme }, , sanitizer] = await Promise.all([
       import('./diagram-renderer.js'),
       import('./diagram-theme.js'),
       import('../../lr-diagram-viewer.js'),
@@ -49,8 +51,9 @@ export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): M
     } catch {
       return null;
     }
-    const viewer = ownerDocument.createElement(tag('diagram-viewer'));
-    if (!(viewer instanceof LyraDiagramViewer)) return null;
+    const rawViewer = ownerDocument.createElement(tag('diagram-viewer'));
+    if (!isHtmlElement(rawViewer)) return null;
+    const viewer = rawViewer as LyraDiagramViewer;
     viewer.code = source;
     viewer.format = format;
     if (options.label !== undefined) viewer.label = options.label;

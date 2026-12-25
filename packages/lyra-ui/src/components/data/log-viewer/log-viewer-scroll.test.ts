@@ -207,4 +207,36 @@ describe('<lr-log-viewer> measured rows', () => {
     await aTimeout(100);
     expect(el.isUpdatePending).to.equal(false);
   });
+
+  it('binds wheel and touchstart viewport listeners with { passive: true }', async () => {
+    const recorded: Array<{ readonly type: string; readonly passive: boolean }> = [];
+    const originalAdd = HTMLElement.prototype.addEventListener;
+    HTMLElement.prototype.addEventListener = function (
+      this: HTMLElement,
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ): void {
+      if (this.getAttribute('part') === 'viewport' && (type === 'wheel' || type === 'touchstart')) {
+        recorded.push({
+          type,
+          passive: typeof options === 'object' && options !== null && options.passive === true,
+        });
+      }
+      originalAdd.call(this, type, listener, options);
+    };
+    try {
+      const el = await mount(entries(20), false);
+      const wheelEntry = recorded.find((item) => item.type === 'wheel');
+      const touchEntry = recorded.find((item) => item.type === 'touchstart');
+      expect(wheelEntry?.passive).to.equal(true);
+      expect(touchEntry?.passive).to.equal(true);
+
+      // Dispatching wheel still interrupts without error.
+      viewportOf(el).dispatchEvent(new WheelEvent('wheel', { deltaY: -40 }));
+      await elementUpdated(el);
+    } finally {
+      HTMLElement.prototype.addEventListener = originalAdd;
+    }
+  });
 });

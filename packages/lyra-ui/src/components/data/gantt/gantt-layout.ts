@@ -2,6 +2,31 @@ import { DAY_MS, MINUTE_MS } from '../../../internal/calendar-event-time.js';
 import { addWall, floorWall, unitMs, type TimeScaleUnit } from '../../../internal/time-scale.js';
 import type { GanttDependencyType } from './gantt-model.js';
 
+/** Reads an element's untransformed CSS inline size in layout pixels (`0` when not rendered). */
+export function readUntransformedInlineSize(element: HTMLElement | null): number {
+  if (!element) return 0;
+  const offsetWidth = element.offsetWidth;
+  if (offsetWidth === 0 && element.getBoundingClientRect().width === 0) return 0;
+  const view = element.ownerDocument.defaultView;
+  if (view) {
+    const computed = parseFloat(view.getComputedStyle(element).inlineSize);
+    if (Number.isFinite(computed) && computed > 0) return computed;
+  }
+  return offsetWidth;
+}
+
+/** Visual-to-layout scale ratio along each axis, undoing CSS transforms on ancestors. */
+export function visualScaleOf(element: HTMLElement | null): { readonly x: number; readonly y: number } {
+  if (!element) return { x: 1, y: 1 };
+  const rect = element.getBoundingClientRect();
+  const x = element.offsetWidth > 0 && rect.width > 0 ? rect.width / element.offsetWidth : 1;
+  const y = element.offsetHeight > 0 && rect.height > 0 ? rect.height / element.offsetHeight : 1;
+  return {
+    x: Number.isFinite(x) && x > 0 ? x : 1,
+    y: Number.isFinite(y) && y > 0 ? y : 1,
+  };
+}
+
 /** A point in chart coordinates: `x` in scale units from the range start, `y` in rows. */
 export interface GanttPoint {
   readonly x: number;

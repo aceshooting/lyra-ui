@@ -386,4 +386,39 @@ describe('flame-graph-model', () => {
     expect(hashFrameSeed('alpha')).to.equal(hashFrameSeed('alpha'));
     expect(hashFrameSeed('alpha')).to.not.equal(hashFrameSeed('beta'));
   });
+
+  it('keeps child sums, self values, geometry spans, and differential deltas finite on extreme values', () => {
+    const parsed = buildFlameTree({
+      id: 'huge-root',
+      name: 'hugeRoot',
+      value: 1e308,
+      baselineValue: 1e-300,
+      children: [
+        { id: 'c1', name: 'c1', value: 1e308, baselineValue: 1e-300 },
+        { id: 'c2', name: 'c2', value: 1e308, baselineValue: 1e308 },
+        { id: 'c3', name: 'c3', value: 1e308, baselineValue: 0 },
+      ],
+    });
+    expect(parsed.tree !== null).to.equal(true);
+    const tree = parsed.tree!;
+    expect(Number.isFinite(tree.totalValue)).to.equal(true);
+    expect(tree.frames.length).to.equal(4);
+    for (const frame of tree.frames) {
+      expect(Number.isFinite(frame.value)).to.equal(true);
+      expect(Number.isFinite(frame.selfValue)).to.equal(true);
+      expect(frame.selfValue).to.be.at.least(0);
+      expect(Number.isFinite(frame.start)).to.equal(true);
+      expect(Number.isFinite(frame.end)).to.equal(true);
+      expect(frame.end).to.be.greaterThan(frame.start);
+      if (frame.delta !== undefined) {
+        expect(Number.isFinite(frame.delta)).to.equal(true);
+      }
+    }
+    // All three equal-value overflowing children divide the parent span evenly instead of collapsing.
+    const [c1, c2, c3] = [tree.frames[1]!, tree.frames[2]!, tree.frames[3]!];
+    expect(c1.end - c1.start).to.be.closeTo(1 / 3, 1e-6);
+    expect(c2.end - c2.start).to.be.closeTo(1 / 3, 1e-6);
+    expect(c3.end - c3.start).to.be.closeTo(1 / 3, 1e-6);
+    expect(c3.end).to.be.closeTo(1, 1e-6);
+  });
 });
