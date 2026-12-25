@@ -65,6 +65,14 @@ function lexicalNodes(node, predicate, matches = []) {
   return matches;
 }
 
+/** Whether any node matches, nested functions and classes included. */
+function someNode(node, predicate) {
+  if (!node || typeof node !== "object") return false;
+  if (typeof node.type === "string" && predicate(node)) return true;
+  return Object.entries(node).some(([key, value]) => key !== "parent" &&
+    (Array.isArray(value) ? value.some(child => someNode(child, predicate)) : someNode(value, predicate)));
+}
+
 function patternNames(pattern, names) {
   if (!pattern) return names;
   if (pattern.type === "Identifier") names.add(pattern.name);
@@ -243,6 +251,16 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports) {
       const target = resolveSibling(modulePath, specifier, sources);
       if (target && !/(?:^|\.)styles\.ts$/.test(target)) {
         targets.set(target, targets.get(target) || false);
+      }
+    }
+    // A helper reached through a shared loader has no import() here: the controller names it, and the
+    // name must be a template export of that module and a method this controller really calls.
+    for (const comment of parsed.comments) {
+      for (const [, name, specifier] of comment.value.matchAll(/^\s*\*?\s*@renderHelper\s+([A-Za-z_$][\w$]*)\s+from\s+(\S+)\s*$/gm)) {
+        const target = resolveSibling(modulePath, specifier, sources);
+        const called = someNode(parsed.program, node => node.type === "CallExpression" &&
+          node.callee?.type === "MemberExpression" && !node.callee.computed && node.callee.property?.name === name);
+        if (target && called && hasTemplateExport(target, sources.get(target), name)) targets.set(target, targets.get(target) || false);
       }
     }
   }

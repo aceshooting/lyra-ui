@@ -4,7 +4,7 @@ import { dataLayerColor, resolvedMapPaintColor } from './map-paint-color.js';
 
 describe('map paint colors', () => {
   it('reads tokens from the owner window and falls back where a document has none', async () => {
-    const host = await fixture<HTMLElement>(html`<div style="--lr-color-danger: #123456; --area: #abcdef"></div>`);
+    const host = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-color-danger: #123456; --area: #abcdef"></div>`);
     expect(dataLayerColor(host, 'danger')).to.equal('#123456');
     expect(resolvedMapPaintColor(host, 'var(--area)', true)).to.equal('#abcdef');
     const windowless = document.implementation.createHTMLDocument('').createElement('div');

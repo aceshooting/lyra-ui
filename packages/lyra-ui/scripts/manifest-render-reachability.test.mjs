@@ -400,3 +400,26 @@ test("static part values come from rendered attributes only", () => {
   `));
   assert.deepEqual(values, ["double two", "single", "bare", "after-url"]);
 });
+
+for (const [name, controller, expected] of [
+  ["follows a named helper the controller calls through a shared loader", `paint() { return shared.loaded.drawOverlay(this.host); }`, true],
+  ["excludes a named helper nothing calls", `paint() { return null; }`, false],
+  ["excludes a called helper with no annotation", `paint() { return shared.loaded.otherOverlay(this.host); }`, false],
+]) {
+  test(`render reachability ${name}`, () => {
+    const sources = new Map([
+      ["src/example.ts", `import { Paint } from './paint.js';
+        export class Example {
+          // @renderController Paint
+          private paint = new Paint(this);
+        }`],
+      ["src/paint.ts", `import { shared } from './loader.js';
+        // @renderHelper drawOverlay from ./overlay.js
+        export class Paint { ${controller} }`],
+      ["src/loader.ts", `export const shared = lazy(() => import('./overlay.js'));`],
+      ["src/overlay.ts", `export function drawOverlay() { return html\`<div part="overlay-owned"></div>\`; }
+        export function otherOverlay() { return html\`<div part="overlay-owned"></div>\`; }`],
+    ]);
+    assert.equal(/overlay-owned/.test(renderSurfaceFor("src/example.ts", sources)), expected);
+  });
+}

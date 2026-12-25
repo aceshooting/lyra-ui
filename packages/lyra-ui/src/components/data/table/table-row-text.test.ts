@@ -19,8 +19,8 @@ it('serializes big integers of class rows and escapes unusual keys and values', 
 });
 
 it('finds a needle in a column name of a flat row', () => {
-  expect(matches('nam', 'en', { name: 7, other: 8 })).to.equal(true);
-  expect(matches('nam', 'en', { nested: { name: 1 } })).to.equal(true);
+  expect(matches('ame', 'en', { name: 7, other: 8 })).to.equal(true);
+  expect(matches('ame', 'en', { nested: { name: 1 } })).to.equal(true);
   expect(matches('zzz', 'en', { name: 7 })).to.equal(false);
 });
 

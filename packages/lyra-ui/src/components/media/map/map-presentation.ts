@@ -63,6 +63,7 @@ declare module './map-session-context.js' {
 type Session = Pick<MapServices, 'map' | 'anchors' | 'controls' | 'drawing' | 'engine' | 'legend'
   | 'playback' | 'pointer' | 'scene' | 'trackUiLoad' | 'view'>;
 
+// @renderHelper renderDrawingOverlays from ./map-drawing-ui.js
 export class MapPresentation {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
 

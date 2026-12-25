@@ -3,7 +3,7 @@ import { readDiagramTheme } from './diagram-theme.js';
 
 describe('diagram theme', () => {
   it('takes fonts, colors and the mode from the tokens of a connected element', async () => {
-    const element = await fixture<HTMLElement>(html`<div style="--lr-font: Example Sans; --lr-font-mono: Example Mono;
+    const element = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-font: Example Sans; --lr-font-mono: Example Mono;
       --lr-color-surface: rgb(10, 10, 10)"></div>`);
     const theme = readDiagramTheme(element);
     expect([theme.font, theme.fontMono, theme.mode]).to.deep.equal(['Example Sans', 'Example Mono', 'dark']);

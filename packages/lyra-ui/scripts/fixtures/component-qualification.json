@@ -892,7 +892,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 666,
+              "line": 665,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -5908,6 +5908,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -5936,6 +5937,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -5961,6 +5963,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -6892,6 +6895,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -6920,6 +6924,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -6945,6 +6950,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -8051,6 +8057,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -8079,6 +8086,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -8104,6 +8112,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -10903,6 +10912,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -10931,6 +10941,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -10956,6 +10967,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -11233,6 +11245,7 @@
           "src/components/charts/chart-3d/chart-3d-engine.test.ts",
           "src/components/charts/chart-3d/chart-3d-native.test.ts",
           "src/components/charts/chart-3d/chart-3d-stale-controls.test.ts",
+          "src/components/charts/chart-3d/chart-3d-unreadable-input.test.ts",
           "src/components/charts/chart-3d/chart-3d.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -11797,7 +11810,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1152,
+              "line": 1151,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13310,6 +13323,7 @@
         "tests": [
           "src/components/data/choropleth/choropleth-geometry-admission.test.ts",
           "src/components/data/choropleth/choropleth-geometry.property.test.ts",
+          "src/components/data/choropleth/choropleth-label-room.test.ts",
           "src/components/data/choropleth/choropleth-layout.property.test.ts",
           "src/components/data/choropleth/choropleth.test.ts"
         ],
@@ -16504,6 +16518,7 @@
         "tests": [
           "src/components/agent-tools/confirm-bar/confirm-bar-argument-reconnect.test.ts",
           "src/components/agent-tools/confirm-bar/confirm-bar-argument-registration.test.ts",
+          "src/components/agent-tools/confirm-bar/confirm-bar-removed-focus.test.ts",
           "src/components/agent-tools/confirm-bar/confirm-bar-size-frame.test.ts",
           "src/components/agent-tools/confirm-bar/confirm-bar-wait-until.test.ts",
           "src/components/agent-tools/confirm-bar/confirm-bar.test.ts"
@@ -19360,6 +19375,7 @@
           "src/components/data/data-grid/data-grid-hardening.test.ts",
           "src/components/data/data-grid/data-grid-input-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-interaction.test.ts",
+          "src/components/data/data-grid/data-grid-irregular-rows.test.ts",
           "src/components/data/data-grid/data-grid-keyboard.test.ts",
           "src/components/data/data-grid/data-grid-measured-shrink.test.ts",
           "src/components/data/data-grid/data-grid-modifier-keys.test.ts",
@@ -21166,6 +21182,7 @@
         "tests": [
           "src/components/viewers/diagram-viewer/diagram-fence.test.ts",
           "src/components/viewers/diagram-viewer/diagram-renderer-fallbacks.test.ts",
+          "src/components/viewers/diagram-viewer/diagram-theme.test.ts",
           "src/components/viewers/diagram-viewer/diagram-viewer-interactions.test.ts",
           "src/components/viewers/diagram-viewer/diagram-viewer.test.ts"
         ],
@@ -22404,6 +22421,7 @@
           "src/components/data/document-library/document-library-cursor-lifecycle.test.ts",
           "src/components/data/document-library/document-library-cursor-source.test.ts",
           "src/components/data/document-library/document-library-cursor.property.test.ts",
+          "src/components/data/document-library/document-library-detached-table.test.ts",
           "src/components/data/document-library/document-library-error-retry.test.ts",
           "src/components/data/document-library/document-library-event-containment.test.ts",
           "src/components/data/document-library/document-library-provider-ownership.test.ts",
@@ -23340,6 +23358,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -23368,6 +23387,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -23393,6 +23413,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -27249,6 +27270,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/eval-result/eval-result-circular-review.test.ts",
           "src/components/agent-tools/eval-result/eval-result-containment.test.ts",
           "src/components/agent-tools/eval-result/eval-result-coverage-non-array-config.test.ts",
           "src/components/agent-tools/eval-result/eval-result-register.test.ts",
@@ -28193,7 +28215,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 849,
+              "line": 848,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28636,6 +28658,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/media/flag/flag-core-startup.test.ts",
+          "src/components/media/flag/flag-offscreen-busy.test.ts",
           "src/components/media/flag/flag-rejected-resolver-catch.test.ts",
           "src/components/media/flag/flag-scale.test.ts",
           "src/components/media/flag/flag-settled-sources-forced.test.ts",
@@ -30926,6 +30949,7 @@
           "src/components/data/gantt/gantt-public-methods.test.ts",
           "src/components/data/gantt/gantt-responsive.test.ts",
           "src/components/data/gantt/gantt-scale.test.ts",
+          "src/components/data/gantt/gantt-timeline.test.ts",
           "src/components/data/gantt/gantt-unmeasured-allocation.test.ts",
           "src/components/data/gantt/gantt-zoom.test.ts",
           "src/components/data/gantt/gantt.test.ts"
@@ -31856,6 +31880,7 @@
           "src/components/retrieval/graph/graph-canvas-coverage.test.ts",
           "src/components/retrieval/graph/graph-canvas-drag-scale.test.ts",
           "src/components/retrieval/graph/graph-canvas-draw-boundaries.test.ts",
+          "src/components/retrieval/graph/graph-canvas-label-limits.test.ts",
           "src/components/retrieval/graph/graph-canvas-pick-fallbacks.test.ts",
           "src/components/retrieval/graph/graph-canvas-picking.test.ts",
           "src/components/retrieval/graph/graph-canvas-scale.test.ts",
@@ -31910,6 +31935,7 @@
           "src/components/retrieval/graph/graph-spatial-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-wheel-ownership.test.ts",
           "src/components/retrieval/graph/graph-spatial.test.ts",
+          "src/components/retrieval/graph/graph-unset-inputs.test.ts",
           "src/components/retrieval/graph/graph-virtual-cursor.test.ts",
           "src/components/retrieval/graph/graph-webgl-component.test.ts",
           "src/components/retrieval/graph/graph-webgl-engine.test.ts",
@@ -32998,6 +33024,7 @@
           "src/components/data/heatmap/heatmap-matrix-controller-races.test.ts",
           "src/components/data/heatmap/heatmap-matrix-frozen-label.test.ts",
           "src/components/data/heatmap/heatmap-matrix-presentation.test.ts",
+          "src/components/data/heatmap/heatmap-matrix-selected-record.test.ts",
           "src/components/data/heatmap/heatmap-matrix-source-authority.test.ts",
           "src/components/data/heatmap/heatmap-matrix-source-navigation-scale.test.ts",
           "src/components/data/heatmap/heatmap-matrix-source-pending.test.ts",
@@ -33019,6 +33046,7 @@
           "src/components/data/heatmap/heatmap-selection.test.ts",
           "src/components/data/heatmap/heatmap-signed-data-domain.test.ts",
           "src/components/data/heatmap/heatmap-source-view-boundaries.test.ts",
+          "src/components/data/heatmap/heatmap-tooltip-anchor.test.ts",
           "src/components/data/heatmap/heatmap-value-formatter.test.ts",
           "src/components/data/heatmap/heatmap-visibility-gated-canvas.test.ts",
           "src/components/data/heatmap/heatmap-windowless-document.test.ts",
@@ -33727,6 +33755,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -33755,6 +33784,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -33780,6 +33810,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -34099,6 +34130,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -34127,6 +34159,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -34152,6 +34185,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -36452,10 +36486,12 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/schema-viewer/schema-viewer-hidden-children.test.ts",
           "src/components/agent-tools/schema-viewer/schema-viewer-membership-cost.test.ts",
           "src/components/agent-tools/schema-viewer/schema-viewer-omissions.test.ts",
           "src/components/agent-tools/schema-viewer/schema-viewer-remediation.test.ts",
           "src/components/agent-tools/schema-viewer/schema-viewer-selection.test.ts",
+          "src/components/agent-tools/schema-viewer/schema-viewer-snapshot.test.ts",
           "src/components/agent-tools/schema-viewer/schema-viewer.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -38777,6 +38813,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -38805,6 +38842,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -38830,6 +38868,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -39291,6 +39330,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -39319,6 +39359,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -39344,6 +39385,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -40467,6 +40509,7 @@
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
           "src/components/media/map/map-hover-readout.test.ts",
+          "src/components/media/map/map-idle-runtimes.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
           "src/components/media/map/map-image-export-ownership.test.ts",
           "src/components/media/map/map-image-export.test.ts",
@@ -40524,6 +40567,7 @@
           "src/components/media/map/map-owned-features.test.ts",
           "src/components/media/map/map-owned-resources.test.ts",
           "src/components/media/map/map-paint-batch.test.ts",
+          "src/components/media/map/map-paint-color.test.ts",
           "src/components/media/map/map-peer-recovery.test.ts",
           "src/components/media/map/map-pending-load.test.ts",
           "src/components/media/map/map-playback-controls.test.ts",
@@ -40887,6 +40931,7 @@
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
           "src/components/media/map/map-hover-readout.test.ts",
+          "src/components/media/map/map-idle-runtimes.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
           "src/components/media/map/map-image-export-ownership.test.ts",
           "src/components/media/map/map-image-export.test.ts",
@@ -40944,6 +40989,7 @@
           "src/components/media/map/map-owned-features.test.ts",
           "src/components/media/map/map-owned-resources.test.ts",
           "src/components/media/map/map-paint-batch.test.ts",
+          "src/components/media/map/map-paint-color.test.ts",
           "src/components/media/map/map-peer-recovery.test.ts",
           "src/components/media/map/map-pending-load.test.ts",
           "src/components/media/map/map-playback-controls.test.ts",
@@ -45722,6 +45768,7 @@
           "src/components/layout/multi-split/multi-split-orientation-breakpoint-basis.test.ts",
           "src/components/layout/multi-split/multi-split-pane-intent-noop.test.ts",
           "src/components/layout/multi-split/multi-split-panel-collapse.test.ts",
+          "src/components/layout/multi-split/multi-split-panel-layout.test.ts",
           "src/components/layout/multi-split/multi-split-panel-ownership.test.ts",
           "src/components/layout/multi-split/multi-split-pending-sizes.test.ts",
           "src/components/layout/multi-split/multi-split-persisted-edges.test.ts",
@@ -47007,6 +47054,7 @@
           "src/components/retrieval/node-palette/node-palette-hardening.test.ts",
           "src/components/retrieval/node-palette/node-palette-remediation.test.ts",
           "src/components/retrieval/node-palette/node-palette-search-sizing.test.ts",
+          "src/components/retrieval/node-palette/node-palette-stale-row.test.ts",
           "src/components/retrieval/node-palette/node-palette.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -48055,7 +48103,10 @@
           "src/components/viewers/openapi-viewer/openapi-reference-behavior.test.ts",
           "src/components/viewers/openapi-viewer/openapi-reference.property.test.ts",
           "src/components/viewers/openapi-viewer/openapi-request-body.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-request-values.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-response-reading.test.ts",
           "src/components/viewers/openapi-viewer/openapi-schema-pages.property.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-schema-part-values.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-document.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-limits.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-links.test.ts",
@@ -48465,7 +48516,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 480,
+              "line": 479,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49157,6 +49208,7 @@
           "src/components/data/pagination/pagination-indeterminate-mode.test.ts",
           "src/components/data/pagination/pagination-integrity.test.ts",
           "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
+          "src/components/data/pagination/pagination-listener-total.test.ts",
           "src/components/data/pagination/pagination-model.property.test.ts",
           "src/components/data/pagination/pagination-numbered-page-list.test.ts",
           "src/components/data/pagination/pagination-offset.test.ts",
@@ -50885,6 +50937,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -50913,6 +50966,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -50938,6 +50992,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -51505,6 +51560,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -51533,6 +51589,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -51558,6 +51615,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -53609,6 +53667,7 @@
         "tests": [
           "src/components/agent-tools/prompt-studio/prompt-studio-change-requests.test.ts",
           "src/components/agent-tools/prompt-studio/prompt-studio-coverage.test.ts",
+          "src/components/agent-tools/prompt-studio/prompt-studio-message-focus.test.ts",
           "src/components/agent-tools/prompt-studio/prompt-studio-paint.test.ts",
           "src/components/agent-tools/prompt-studio/prompt-studio-remediation.test.ts",
           "src/components/agent-tools/prompt-studio/prompt-studio-render-cost.test.ts",
@@ -54493,6 +54552,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -54521,6 +54581,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -54546,6 +54607,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -59840,6 +59902,7 @@
           "src/components/charts/chart/histogram-buckets.property.test.ts",
           "src/components/charts/chart/histogram-buckets.test.ts",
           "src/components/charts/chart/histogram-category-colors.test.ts",
+          "src/components/charts/chart/histogram-category-preference.test.ts",
           "src/components/charts/chart/histogram-category-visibility.test.ts",
           "src/components/charts/chart/histogram-core-isolation.test.ts",
           "src/components/charts/chart/histogram-core.test.ts",
@@ -59868,6 +59931,7 @@
           "src/components/charts/chart/lite-chart-coverage-gaps.test.ts",
           "src/components/charts/chart/lite-chart-domain-window-transitions.test.ts",
           "src/components/charts/chart/lite-chart-domain.property.test.ts",
+          "src/components/charts/chart/lite-chart-extreme-domains.test.ts",
           "src/components/charts/chart/lite-chart-forced-colors.test.ts",
           "src/components/charts/chart/lite-chart-input-edges.test.ts",
           "src/components/charts/chart/lite-chart-inputs-model-edges.test.ts",
@@ -59893,6 +59957,7 @@
           "src/components/charts/chart/lite-chart-resize-observer.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
+          "src/components/charts/chart/lite-chart-sampled-list-gaps.test.ts",
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
@@ -62059,6 +62124,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/sheet/sheet-model.property.test.ts",
+          "src/components/overlays/sheet/sheet-second-pointer.test.ts",
           "src/components/overlays/sheet/sheet.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -63205,7 +63271,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 692,
+              "line": 687,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63244,6 +63310,7 @@
           "src/components/retrieval/source-picker/source-picker-filter-cost.test.ts",
           "src/components/retrieval/source-picker/source-picker-hardening.test.ts",
           "src/components/retrieval/source-picker/source-picker-keyboard.test.ts",
+          "src/components/retrieval/source-picker/source-picker-late-readonly.test.ts",
           "src/components/retrieval/source-picker/source-picker-readonly.test.ts",
           "src/components/retrieval/source-picker/source-picker-registration.test.ts",
           "src/components/retrieval/source-picker/source-picker-remediation.test.ts",
@@ -63652,6 +63719,7 @@
         "tests": [
           "src/components/data/sparkline/sparkline-edge-cases.test.ts",
           "src/components/data/sparkline/sparkline-extrema-scale.test.ts",
+          "src/components/data/sparkline/sparkline-invalid-vocabulary.test.ts",
           "src/components/data/sparkline/sparkline-prepared-scale.test.ts",
           "src/components/data/sparkline/sparkline-public-vocabulary-recovery.test.ts",
           "src/components/data/sparkline/sparkline-remediation-b09.test.ts",
@@ -68237,6 +68305,7 @@
           "src/components/data/table/table-layout.test.ts",
           "src/components/data/table/table-lazy-pagination.test.ts",
           "src/components/data/table/table-million-provider-scale.test.ts",
+          "src/components/data/table/table-mixed-value-sort.test.ts",
           "src/components/data/table/table-modifier-keys.test.ts",
           "src/components/data/table/table-ordering-boundaries.test.ts",
           "src/components/data/table/table-ownership.test.ts",
@@ -68249,6 +68318,7 @@
           "src/components/data/table/table-remediation.test.ts",
           "src/components/data/table/table-request.test.ts",
           "src/components/data/table/table-resize.test.ts",
+          "src/components/data/table/table-row-text.test.ts",
           "src/components/data/table/table-scale.test.ts",
           "src/components/data/table/table-selection.test.ts",
           "src/components/data/table/table-stack.test.ts",
@@ -71469,7 +71539,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 615,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71505,6 +71575,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/toast/toast-detached-document.test.ts",
+          "src/components/overlays/toast/toast-foreign-owner.test.ts",
           "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
@@ -71663,7 +71734,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 615,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71699,6 +71770,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/toast/toast-detached-document.test.ts",
+          "src/components/overlays/toast/toast-foreign-owner.test.ts",
           "src/components/overlays/toast/toast-item-close-button.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
@@ -73276,7 +73348,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 693,
+              "line": 692,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73685,6 +73757,7 @@
           "src/components/agent-tools/tool-result-view/registry-coverage-invalid-definitions.test.ts",
           "src/components/agent-tools/tool-result-view/registry.test.ts",
           "src/components/agent-tools/tool-result-view/tool-result-view-loading.test.ts",
+          "src/components/agent-tools/tool-result-view/tool-result-view-render-removal.test.ts",
           "src/components/agent-tools/tool-result-view/tool-result-view.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",

@@ -1,5 +1,5 @@
 {
-  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes. Recognizing a value that a host writes back grows the color-picker and time-input marginal routes by under 64 bytes. The overlay-stack recursion fix, scroll-region batching, typed-array/canvas hooks in lr-lite-chart, and four new registry entries advance the exceeded initial routes to the next 64-byte boundary. The registry entries of the sheet, barcode, masonry and transfer list components grow the autoloader and scoped-registry routes. The bottom navigation bar with stacked rail items, whole-row notification links with avatars, created combobox options, and the focus, language and required-message fixes add about 1 KB to the aggregates and loaders and 0.3 KB to the rail item.",
+  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes. Recognizing a value that a host writes back grows the color-picker and time-input marginal routes by under 64 bytes. The overlay-stack recursion fix, scroll-region batching, typed-array/canvas hooks in lr-lite-chart, and four new registry entries advance the exceeded initial routes to the next 64-byte boundary. The registry entries of the sheet, barcode, masonry and transfer list components grow the autoloader and scoped-registry routes. The bottom navigation bar with stacked rail items, whole-row notification links with avatars, created combobox options, and the focus, language and required-message fixes add about 1 KB to the aggregates and loaders and 0.3 KB to the rail item. Reviewed small growth of the measured components from unreachable-code removal in shared modules: the next 64-byte step each.",
   "$baseline": [
     "dist/components/lr-stat.js",
     "dist/components/lr-callout.js",
@@ -14,25 +14,25 @@
     "dist/utilities/scoped-registry-loader.js": 13.0625
   },
   "$marginalGzipKb": {
-    "dist/components/lr-tool-call-chip.js": 9.75,
+    "dist/components/lr-tool-call-chip.js": 9.8125,
     "dist/components/lr-histogram-core.js": 88.375,
     "dist/components/lr-model-select.js": 30.875,
     "dist/components/lr-usage-badge.js": 5.4375,
-    "dist/components/lr-voice-picker.js": 32.4375,
-    "dist/components/lr-color-picker.js": 33.3125,
+    "dist/components/lr-voice-picker.js": 32.5,
+    "dist/components/lr-color-picker.js": 33.375,
     "dist/components/lr-combobox.js": 50.8125,
     "dist/components/lr-date-input.js": 43.9375,
     "dist/components/lr-time-input.js": 32.875,
     "dist/components/lr-locale-picker.js": 35.3125,
     "dist/components/lr-select.js": 40.9375,
-    "dist/components/lr-app-rail-item.js": 12.375,
+    "dist/components/lr-app-rail-item.js": 12.4375,
     "dist/components/lr-menu.js": 21.3125,
-    "dist/components/lr-popover.js": 24.125,
+    "dist/components/lr-popover.js": 24.1875,
     "dist/components/lr-tooltip.js": 21.125,
     "dist/components/lr-popup.js": 5.75,
     "dist/components/lr-citation-badge.js": 8.875,
     "dist/components/lr-entity-chip.js": 8.5,
-    "dist/components/lr-export-button.js": 18.6875,
+    "dist/components/lr-export-button.js": 18.75,
     "dist/components/lr-mention-popover.js": 11.8125,
     "dist/components/lr-tour.js": 22.125
   }
