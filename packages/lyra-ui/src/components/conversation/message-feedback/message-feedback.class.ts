@@ -29,7 +29,7 @@ import {
   trueDefaultSpellcheckConverter,
 } from '../../../internal/converters.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
-import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
@@ -392,7 +392,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   maxCommentLength?: number;
 
   /** Inline error message shown beneath the feedback control (overridden by slotted `error`
-   *  content). Unset: no error chrome renders. */
+   *  content). An error set after mount is announced. Unset: no error chrome renders. */
   @property({ attribute: 'error-text' }) errorText: string | null = '';
 
   /** Native wrapping mode for the optional comment textarea. Removing `wrap` restores `'soft'`. */
@@ -418,7 +418,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   @query('[part="up-button"]') private upButtonEl?: HTMLButtonElement;
   @query('[part="down-button"]') private downButtonEl?: HTMLButtonElement;
   @query('[part="submit-button"]') private submitButtonEl?: HTMLButtonElement;
-  private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly sink = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  /** The error text last seen; unset until the first render, whose error is not announced. */
+  private announcedError?: string;
   private readonly slots = new SlotPresenceController(this, { observeLightDom: true });
   private readonly countAnnounceTimer = new OwnedTimeout(this);
 
@@ -649,9 +651,21 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (this.detailReasons.length > 0) {
       ensureLazyChildren(this, MESSAGE_FEEDBACK_CHILDREN);
     }
+    this.announceError();
     if (changed.has('disabled') || changed.has('pending')) {
       this.emit('lr-toolbar-actions-change');
     }
+  }
+
+  /** Announces an error that appears or changes after mount; the thumbs, the comment and the submit
+   *  button only refer to it, which is heard when one of them takes focus. */
+  private announceError(): void {
+    const slot = this.slots.has('error') ? this.renderRoot.querySelector<HTMLSlotElement>('slot[name="error"]') : null;
+    const text = (slot ? composedAccessibilityText(slot.assignedNodes({ flatten: true })) : normalizeLabel(this.errorText) ?? '').trim();
+    const previous = this.announcedError;
+    this.announcedError = text;
+    if (previous === undefined || !text || text === previous || !isAccessibilityVisible(this)) return;
+    this.sink.announceAssertive(text);
   }
 
   /** A synchronous `lr-feedback-change` listener may rewrite the rating, disable or detach this
@@ -746,6 +760,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   private focusActiveThumb(): void {
     (this.rating === 'down' ? this.downButtonEl : this.upButtonEl)?.focus();
+  }
+
+  /** @internal Whether the detail panel is open, for a toolbar that must stay visible meanwhile. */
+  get detailOpen(): boolean {
+    return this.panelOpen;
   }
 
   private closePanel(): void {
@@ -1200,7 +1219,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
                           wrap=${this.wrap}
                           maxlength=${this.effectiveCommentMaxLength ?? nothing}
-                          aria-invalid=${this.commentLengthError || hasError ? 'true' : 'false'}
+                          aria-invalid=${this.commentLengthError ? 'true' : 'false'}
                           aria-describedby=${commentDescribedBy || nothing}
                           dir=${this.commentDraft ? 'auto' : nothing}
                           .value=${live(this.commentDraft)}
@@ -1244,6 +1263,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                     <button
                       part="submit-button"
                       type="button"
+                      aria-describedby=${hasError ? this.errorId : nothing}
                       ?disabled=${this.disabled || this.pending}
                       @click=${this.onSubmit}
                     >

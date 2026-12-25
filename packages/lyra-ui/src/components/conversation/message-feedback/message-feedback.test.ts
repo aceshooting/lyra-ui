@@ -1141,8 +1141,10 @@ describe('comment hint, live character count, max comment length, and inline err
     const panelError = withSlot.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
     const comment = withSlot.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
     expect(panelError.hidden).to.equal(false);
-    expect(comment.getAttribute('aria-invalid')).to.equal('true');
+    // The error is about the submission; only a too long comment makes the comment invalid.
+    expect(comment.getAttribute('aria-invalid')).to.equal('false');
     expect(comment.getAttribute('aria-describedby')).to.include(panelError.id);
+    expect(withSlot.shadowRoot!.querySelector('[part="submit-button"]')!.getAttribute('aria-describedby')).to.equal(panelError.id);
     await expect(withSlot).to.be.accessible();
   });
 });

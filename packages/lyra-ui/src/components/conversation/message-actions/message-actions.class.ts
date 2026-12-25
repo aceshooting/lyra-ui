@@ -11,6 +11,7 @@ import {
   nothing,
   type PropertyValues,
   type TemplateResult,
+  type ReactiveController,
 } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -447,7 +448,8 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Visually hides the bar until the enclosing message is hovered or any control inside has focus.
    *  The bar also stays revealed while an `lr-dropdown`, `lr-popover` or `lr-context-menu` opened
    *  from a slotted control is open: that menu sits in the browser top layer, where Chromium and
-   *  WebKit stop matching `:focus-within` here while focus is inside it. */
+   *  WebKit stop matching `:focus-within` here while focus is inside it. So it does while the
+   *  detail form of a feedback control in the bar is open. */
   @property({
     type: Boolean,
     reflect: true,
@@ -482,6 +484,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.renderRoot?.querySelector<HTMLSlotElement>('[part="base"] > slot:not([name])')
   );
   private slottedOverlayWasOpen = false;
+  private watchedFeedback?: LyraMessageFeedback;
+  private feedbackWasOpen = false;
+  private readonly feedbackWatcher: ReactiveController = { hostUpdated: () => this.onFeedbackUpdated() };
   private stopSyncGeneration = 0;
   private stopObserver?: MutationObserver;
   private managedStops: ManagedToolbarAction[] = [];
@@ -551,10 +556,28 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
       // Opening reveals; closing hands the reveal back to hover and focus, which neither
       // pointerleave nor focusout re-checks once the menu that held the bar open has gone.
       if (overlayOpen) this.setRevealed(true);
-      else if (!this.hoverTarget?.matches(':hover') && !this.matches(':focus-within')) {
-        this.setRevealed(false);
-      }
+      else this.releaseReveal();
     }
+  }
+
+  /** Whether a surface opened from the bar is open, which must not vanish with it. */
+  private get surfaceOpen(): boolean {
+    if (this.slottedOverlay.open || this.currentBuiltInFeedback()?.detailOpen) return true;
+    return Array.from(this.querySelectorAll<LyraMessageFeedback>(tag('message-feedback'))).some(feedback => feedback.detailOpen);
+  }
+
+  /** Hides the bar unless the pointer, focus or an open surface still keeps it. */
+  private releaseReveal(): void {
+    if (this.hoverTarget?.matches(':hover') || this.matches(':focus-within') || this.surfaceOpen) return;
+    this.setRevealed(false);
+  }
+
+  private onFeedbackUpdated(): void {
+    const open = this.currentBuiltInFeedback()?.detailOpen === true;
+    if (open === this.feedbackWasOpen) return;
+    this.feedbackWasOpen = open;
+    if (open) this.setRevealed(true);
+    else this.releaseReveal();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -565,6 +588,13 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const feedback = this.currentBuiltInFeedback();
+    if (feedback !== this.watchedFeedback) {
+      this.watchedFeedback?.removeController(this.feedbackWatcher);
+      this.watchedFeedback = feedback;
+      feedback?.addController(this.feedbackWatcher);
+      this.onFeedbackUpdated();
+    }
     if (changed.has('controls') || changed.has('disabled')) {
       const stops = this.logicalActions();
       this.setActiveStop(
@@ -597,7 +627,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     this.hoverTarget = target;
     target.addEventListener('pointerenter', this.onHoverTargetEnter);
     target.addEventListener('pointerleave', this.onHoverTargetLeave);
-    if (target.matches(':hover') || this.matches(':focus-within') || this.slottedOverlay.open) {
+    if (target.matches(':hover') || this.matches(':focus-within') || this.surfaceOpen) {
       this.setRevealed(true);
     }
   }
@@ -620,7 +650,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   };
 
   private onHoverTargetLeave = (): void => {
-    if (!this.matches(':focus-within') && !this.slottedOverlay.open) this.setRevealed(false);
+    if (!this.matches(':focus-within') && !this.surfaceOpen) this.setRevealed(false);
   };
 
   private onFocusIn = (event: Event): void => {
@@ -651,7 +681,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   };
 
   private onFocusOut = (event: Event): void => {
-    if (!this.hoverTarget?.matches(':hover') && !this.slottedOverlay.open) this.setRevealed(false);
+    if (!this.hoverTarget?.matches(':hover') && !this.surfaceOpen) this.setRevealed(false);
     const destination = (event as FocusEvent).relatedTarget;
     if (
       destination &&

@@ -2,6 +2,7 @@ import { aTimeout, fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-message-actions.js";
 import "../../lr-branch-picker.js";
 import type { LyraMessageActions } from "../../lr-message-actions.js";
+import type { LyraMessageFeedback } from '../../lr-message-feedback.js';
 
 it("reveal-on-interaction binds to the closest lr-chat-message ancestor", async () => {
   const host = document.createElement("div");
@@ -174,4 +175,49 @@ it('unbinds hover-target listeners on document adoption and guards missing close
   } finally {
     host.remove();
   }
+});
+
+describe('reveal-on-interaction with an open feedback form', () => {
+  const detail = { commentable: true };
+  const openForm = async (feedback: LyraMessageFeedback): Promise<void> => {
+    feedback.shadowRoot!.querySelector<HTMLElement>('[part="down-button"]')!.click();
+    await feedback.updateComplete;
+  };
+
+  for (const slotted of [false, true]) {
+    it(`stays revealed until the ${slotted ? 'slotted' : 'built-in'} form closes`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-message-actions reveal-on-interaction .controls=${slotted ? [] : ['feedback']} .feedbackDetail=${detail}>${
+          slotted ? html`<lr-message-feedback .detail=${detail}></lr-message-feedback>` : ''
+        }</lr-message-actions></div>`);
+      const el = wrapper.querySelector<LyraMessageActions>('lr-message-actions')!;
+      const feedback = (slotted ? el : el.shadowRoot!).querySelector<LyraMessageFeedback>('lr-message-feedback')!;
+      await feedback.updateComplete;
+      wrapper.dispatchEvent(new PointerEvent('pointerenter'));
+      await openForm(feedback);
+      (document.activeElement as HTMLElement | null)?.blur();
+      wrapper.dispatchEvent(new PointerEvent('pointerleave'));
+      expect(el.hasAttribute('data-revealed')).to.equal(true);
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+      expect(el.hasAttribute('data-revealed')).to.equal(true);
+
+      feedback.detail = {};
+      await feedback.updateComplete;
+      if (slotted) wrapper.dispatchEvent(new PointerEvent('pointerleave'));
+      expect(el.hasAttribute('data-revealed')).to.equal(false);
+    });
+  }
+
+  it('reveals when the option turns on over an open form, and lets go when the control is removed', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-message-actions .controls=${['feedback', 'copy']} .feedbackDetail=${detail}></lr-message-actions></div>`);
+    const el = wrapper.querySelector<LyraMessageActions>('lr-message-actions')!;
+    await openForm(el.shadowRoot!.querySelector<LyraMessageFeedback>('lr-message-feedback')!);
+    el.revealOnInteraction = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-revealed')).to.equal(true);
+    el.controls = ['copy'];
+    await el.updateComplete;
+    expect(el.hasAttribute('data-revealed')).to.equal(false);
+  });
 });

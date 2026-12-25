@@ -57,7 +57,8 @@ feedback control awaits settlement; it has no `feedback-pending` attribute or ch
 the bar until the closest `lr-chat-message` ancestor is hovered, or the toolbar contains focus. It
 also stays revealed while an `lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`) opened
 from a slotted control is open, since that menu sits in the browser top layer, where focus inside it does not
-count as focus within the toolbar in Chromium and WebKit.
+count as focus within the toolbar in Chromium and WebKit. The open detail form of a feedback control
+in the bar keeps it visible too.
 `disabled: boolean = false` (reflected) — disables all built-in controls and marks slotted actions
 inert. `label?: string` — accessible name override for the toolbar. Omitting it localizes the default
 `messageActionsLabel` message; an explicit empty string suppresses that default and renders no

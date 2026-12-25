@@ -114,8 +114,10 @@ when a max length is active or the current character count otherwise, with debou
 announcements. `maxCommentLength?: number` (attribute `max-comment-length`) caps the raw comment
 draft length (taking precedence over `detail.commentMaxLength` when set to a valid nonnegative
 integer). `errorText: string | null = ''` (attribute `error-text`) displays an inline error
-message (`[part="error"]`, overridden by the `error` slot) linked to the thumb buttons and comment
-textarea via `aria-describedby` (and setting `aria-invalid="true"` on the textarea).
+message (`[part="error"]`, overridden by the `error` slot) linked to the thumb buttons, the comment
+textarea and the submit button via `aria-describedby`. An error that appears or changes after mount is
+also announced, so set it when a held submission fails. It does not mark the comment as invalid; only
+a comment over its length limit is.
 `disabled: boolean = false` (reflected) makes a recorded rating read-only, and
 `pending: boolean = false` (reflected) — set automatically when a submit listener prevents the
 submission while host persistence is unresolved; all feedback controls are disabled and the panel

@@ -56,20 +56,28 @@ export const styles = css`
   )}
   /* A 0fr/1fr grid row animates the disclosure's block size without measuring content;
      min-block-size: 0 on the inner wrapper plus overflow: hidden here stops collapsed content
-     leaking through during the transition. */
+     leaking through during the transition. A closed panel fills the control but adds nothing to its
+     width: a percentage minimum counts as zero while the control is sized to its content. Its width
+     goes at the end of the closing transition, so the text is not wrapped anew meanwhile. */
   [part="panel"] {
     display: grid;
     grid-template-rows: 0fr;
+    inline-size: 0;
+    min-inline-size: 100%;
+    box-sizing: border-box;
     overflow: hidden;
     border: 0 solid var(--lr-color-border-subtle);
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface);
     transition: grid-template-rows var(--lr-transition-base),
-      border-width var(--lr-transition-base);
+      border-width var(--lr-transition-base), inline-size var(--lr-duration-base) step-end;
+    transition-behavior: allow-discrete;
   }
   [part="panel"]:where([data-open]) {
     margin-block-start: var(--lr-space-xs);
     grid-template-rows: 1fr;
+    inline-size: auto;
+    transition-property: grid-template-rows, border-width;
     border-width: var(--lr-border-width-thin);
   }
   [part="panel"] .panel-inner {
