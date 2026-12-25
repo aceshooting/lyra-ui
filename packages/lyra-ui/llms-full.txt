@@ -43,7 +43,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
 - **Form controls & inputs** — 47 tags in `components/forms/`
 - **Data display, dashboards & flow canvas** — 45 tags in `components/data/`
-- **Layout, navigation & structure** — 43 tags in `components/layout/`
+- **Layout, navigation & structure** — 44 tags in `components/layout/`
 - **Overlays, status & feedback** — 26 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
 - **Media, files & maps** — 27 tags in `components/media/`
@@ -195,7 +195,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 347
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 348
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -8375,7 +8375,9 @@ zoom on focus; see [Touch font floor](./llms/shared/forms-and-accessibility.md#t
 - `allowCreate: boolean = false` (attribute `allow-create`) — a nonmatching query renders a
   localized create row. Activating it emits cancelable `lr-create`. After listeners return, the
   combobox appends and selects the option if creation is still enabled, the field is editable,
-  and the request was accepted. This also applies in `multiple` mode.
+  and the request was accepted. This also applies in `multiple` mode. When the application later
+  slots its own option with the same value, for example after saving, the appended one is removed and
+  the selection keeps the value.
 - `allowCustomValue: boolean = false` (attribute `allow-custom-value`) — single-select only;
   commits arbitrary text on Enter without creating an option. A pick still commits the option's
   `value`; for a free-text field use `commit="text"`
@@ -12518,7 +12520,7 @@ has one description path instead of being duplicated by a second live-region ann
 The group and every spinbutton expose explicit stateful `aria-invalid`: visible property/slotted
 error chrome makes it `"true"` immediately, as does intrinsic/custom invalidity after interaction;
 otherwise each owner explicitly exposes `"false"`.
-Every spinbutton renders explicit `aria-required="true"` or `"false"`. While required, the
+Every spinbutton renders explicit `aria-required="true"` or `"false"`. While required with no error shown, the
 segmented `role="group"` also acquires a localized visually-hidden requiredness description without
 overwriting its existing hint/error relationship; removing `required` releases only that text.
 
@@ -15187,8 +15189,8 @@ option children, and falls back to an empty selection for malformed state. Resto
 `focus()` targets the first enabled checkbox, `blur()` releases whichever owned checkbox contains
 focus, and `click()` activates (toggles) the first enabled checkbox. Native validity UI anchors to
 that checkbox's focusable semantic owner. A required group also leases a localized visually-hidden
-aggregate requiredness description onto its fieldset without replacing hint/error IDs; it does not
-incorrectly mark every child checkbox required.
+aggregate requiredness description onto its fieldset without replacing hint/error IDs, unless
+`error-text` is that same sentence; it does not incorrectly mark every child checkbox required.
 The fieldset exposes explicit stateful `aria-invalid`: visible property/slotted error chrome makes
 it `"true"` immediately; otherwise only interacted intrinsic/custom invalidity does so, and the
 valid/pristine state is explicitly `"false"`.
@@ -20697,8 +20699,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `base` is narrower than `--lr-table-stack-breakpoint` (default `var(--lr-size-36rem)`, resolved
   live in `em`, `rem` or `px`). Grid roles, sorting, selection, activation, editing, expansion and
   cell links still work. Sticky columns stop pinning. `--lr-table-stack-label-inline-size`
-  (default `40%`) sets caption width. The table caption spans the cards. Invalid values use `'never'`
-  and preserve the grid markup.
+  (default `40%`; in `wrap`, the caption's own width except for `stackSpan: 'full'`) sets caption
+  width. The table caption spans the cards. Invalid values use `'never'` and preserve the grid markup.
 - `stackHeader: 'visible'|'sortable'|'hidden' = 'visible'` (`stack-header`, reflected) controls the
   header strip above stacked cards. `'visible'` shows every header. `'sortable'` shows only sortable
   headers and omits the strip when there are none. `'hidden'` hides all headers. Hidden headers name
@@ -24285,10 +24287,9 @@ For a canvas inside a page, combine them:
 
 **Methods:** `setViewport({ x, y, zoom })`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
 `fit(options?: { padding?: number })` (frames legacy admitted nodes or source global world bounds),
-`focusNode(id, options?: FlowFocusNodeOptions)` (pans/zooms to one currently known node and moves
+`focusNode(id, options?: { zoom?: number; reveal?: boolean })` (pans/zooms to one currently known node and moves
 focus onto it; `{ zoom }` sets the zoom, and `{ reveal: true }` keeps the zoom, pans only when the node
-is outside the viewport and also works while `readonly`; the type is
-`FlowFocusNodeOptions { readonly zoom?: number | undefined; readonly reveal?: boolean | undefined }`), `toContentPoint(clientX, clientY)` (maps a
+is outside the viewport and also works while `readonly`), `toContentPoint(clientX, clientY)` (maps a
 pointer position to content coordinates, RTL-aware), `registerCompanion(cb: (snapshot:
 FlowStructureSnapshot) => void): () => void` — the subscription `lr-flow-minimap` uses to read
 live node/edge/viewport geometry without this canvas ever importing the minimap.
@@ -33060,6 +33061,14 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   `meta` at the tile's top inline-end corner in icon-only mode, without using extra rail
   width or intercepting pointer activation. Expanded meta stays inline. The same content
   describes the native link or button in both modes. End-slot placement is unchanged.
+- `stacked: boolean = false` (reflected) — presents the icon above a one-line label that truncates,
+  with `meta` as a badge at the icon's corner that also describes the native link or button. The
+  current indicator runs along the top edge. `end`, `children` and the disclosure are not shown.
+  `<lr-bottom-nav>` sets it on its items. No effect while `icon-only`. In this presentation
+  `--lr-app-rail-item-min-block-size` defaults to `var(--lr-size-3rem)`, `--lr-app-rail-item-padding`
+  and `--lr-app-rail-item-gap` to `var(--lr-space-2xs)`, `--lr-app-rail-item-font-size` and
+  `--lr-app-rail-item-meta-font-size` to `var(--lr-font-size-xs)`, and
+  `--lr-app-rail-item-icon-size` to `var(--lr-size-1-5rem)`, applied as the icon's font size.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
   The disclosure of an item with `children` is disabled too; set `expanded` to show or hide them.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;
@@ -33361,6 +33370,53 @@ instead of stretching across the header row (mirroring `<lr-app-rail-item>`'s ow
 **Optional peer deps:** none.
 
 ---
+
+## `lr-bottom-nav`
+
+The navigation bar at the bottom edge of a phone screen, as installable web applications use it: three to five links that share the width equally, each with its icon above a short label. Import `@aceshooting/lyra-ui/components/lr-bottom-nav.js`; it registers `<lr-app-rail-item>` too.
+
+```html
+<lr-bottom-nav>
+  <lr-app-rail-item href="/" current><lr-icon slot="start" name="home"></lr-icon>Home</lr-app-rail-item>
+  <lr-app-rail-item href="/search"><lr-icon slot="start" name="search"></lr-icon>Search</lr-app-rail-item>
+  <lr-app-rail-item href="/inbox">
+    <lr-icon slot="start" name="mail"></lr-icon>Inbox
+    <lr-badge slot="meta" size="s" variant="danger">
+      <span aria-hidden="true">3</span><span class="lr-visually-hidden">3 unread messages</span>
+    </lr-badge>
+  </lr-app-rail-item>
+</lr-bottom-nav>
+```
+
+Items are the same `<lr-app-rail-item>` elements an `<lr-app-rail>` takes, so one list can feed a rail on wide screens and this bar on phones. The bar sets `stacked` on each item slotted into it and removes it when the item leaves; write `stacked` in server-rendered markup to have the final layout before scripts run. Set `current` on the item for the open page: its link gets `aria-current="page"`. An item without `href` is a button, for example to open a “More” sheet; handle its `lr-activate` event. Content in `meta` sits at the icon's corner and describes the link, so keep it non-interactive and give a bare count some explaining text. Items keep the normal Tab order.
+
+**Room for the bar.** The bar is fixed to the bottom of the viewport and adds the device's safe-area inset below the items (the page needs `viewport-fit=cover` in its viewport meta tag for a non-zero inset). While it is fixed, the height it covers, inset included, is published on the document's root element as `--lr-bottom-nav-block-footprint`. The value is `0px` while CSS hides the bar, and unset without a bar. Bottom `<lr-toast>` regions already add it to their distance from the edge. Reserve it for everything else:
+
+```css
+body { padding-block-end: var(--lr-bottom-nav-block-footprint, 0px); }
+html { scroll-padding-block-end: var(--lr-bottom-nav-block-footprint, 0px); }
+.sticky-actions { position: sticky; inset-block-end: var(--lr-bottom-nav-block-footprint, 0px); }
+lr-action-bar { --lr-action-bar-offset: calc(var(--lr-space-l) + var(--lr-bottom-nav-block-footprint, 0px)); }
+
+@media (min-width: 48rem) { lr-bottom-nav { display: none; } }
+```
+
+The scroll padding keeps a control focused with the keyboard from ending up behind the bar. Place the bar outside any ancestor with a `transform`, `filter` or containment, which would otherwise take the place of the viewport; a direct child of the body is safest. The bar does not print.
+
+**Properties:**
+
+- `inline: boolean = false` (reflected) — lays the bar out in the normal flow instead of fixing it to the viewport, for example as the last row of an application shell. No height is published then.
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name of the navigation landmark. Unset, the localized `navigation` message (`Navigation`) names it. Give each landmark its own name when a page has several.
+
+Labels stay on one line and truncate, so keep them to one short word. Items are at least 3rem tall. Restyle them through the `--lr-app-rail-item-*` custom properties set on the bar.
+
+**Slots:** default — three to five `<lr-app-rail-item>` elements.
+
+**CSS parts:** `base` — the navigation landmark that lays out the items.
+
+**Themeable custom properties:** `--lr-bottom-nav-bg` (default `var(--lr-color-surface)`), `--lr-bottom-nav-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-bottom-nav-z-index` (default `var(--lr-layer-sticky)`, below dropdowns, drawers and dialogs).
+
+**Optional peer deps:** none.
 
 ## `lr-responsive-panel`
 
@@ -37554,6 +37610,9 @@ region's distance from the viewport's block (top/bottom) and inline (start/end) 
 `--lr-safe-area-*` insets still win wherever they are larger. Each placement is its own region
 element, so scope either token to one region with a placement selector, for example
 `lr-toast[placement^='bottom'] { --lr-toast-inset-block: var(--lr-space-m); }`.
+`--lr-bottom-nav-block-footprint` (default `0px`) is added to the distance from the bottom edge. A
+fixed `<lr-bottom-nav>` publishes it on the document's root element, so bottom regions sit above the
+bar without any setup.
 The mapped `--gap` and `--width` names are compatibility aliases for those two Lyra-prefixed
 properties; an explicitly set Lyra-prefixed property continues to take precedence.
 Custom properties inherit into the items slotted inside the region, so every `<lr-toast-item>`
@@ -38181,8 +38240,10 @@ menuItem.addEventListener('click', () => {
   while the dialog is open and re-shows it in response to `lr-hide`, `lr-close` or
   `lr-after-hide`), again once the exit animation has finished and one animation frame has passed.
   That second pass only acts while focus is still inside the dialog or has fallen to `<body>` —
-  focus moved elsewhere in the meantime is never taken back — and when the opener still cannot take
-  focus, focus is left where it is. `lr-drawer` inherits the same behavior.
+  focus moved elsewhere in the meantime is never taken back. It also covers an opener that loses
+  focus while the host reacts to the close. When the opener sat in a popup that has closed since,
+  such as a dropdown's menu row, focus goes to that popup's own return target (the dropdown
+  trigger). When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
   `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
   `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
@@ -41295,16 +41356,31 @@ hit box without clobbering an ancestor `--lr-icon-button-size-scope`); the trigg
 
 Displays a persistent inbox with readable unread markers, actor and excerpt text, localized
 relative timestamps, and individual and bulk read actions. Rows follow caller order. The first
-occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`, and
-`lr-relative-time` lazily once items render (import those entries alongside `lr-notification-list`
+occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`,
+`lr-relative-time`, `lr-avatar` and `lr-icon` lazily once rendered items need them (import those entries alongside `lr-notification-list`
 when server-rendering populated lists).
 
 - `items: readonly NotificationListItem[] = []` (property only) holds a snapshot of
   `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;
   readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
-  readonly href?: string; readonly variant?: LyraVariant }` records. A timestamp can be a
+  readonly href?: string; readonly variant?: LyraVariant;
+  readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
+  readonly iconLibrary?: string }` records. A timestamp can be a
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
-  variant applies to the unread badge and Open action.
+  variant applies to the unread badge, the Open action and an initials or icon avatar.
+- `avatarSrc`, `iconName` (with an optional `iconLibrary`) and `avatarInitials` add an `lr-avatar` at
+  the start of the row. A usable image wins, then the icon, then the initials, so supply initials or an
+  icon as the fallback for an image that fails to load. An unsafe image URL is ignored. The avatar is
+  decorative: the title and actor carry the meaning. Without any avatar no space is reserved; once
+  one row has one, every row reserves its width so titles stay aligned, and rows without one leave it
+  empty. Set `--lr-avatar-size` (default `var(--lr-size-2rem)`) to resize the avatars and that space.
+- `row-activation` / `rowActivation: boolean = false` makes each whole row the target in place of the
+  separate Open action: one link for an accepted `href`, otherwise one button. The title is its
+  accessible name; unread state, actor and time are its description. Row text cannot be selected in
+  this mode. The individual read action, when shown, stays a separate control and tab stop.
+- `without-read-actions` / `withoutReadActions: boolean = false` leaves out the individual and bulk read
+  actions. Unread markers and `unreadCount` are unchanged. With `row-activation`, each row is then
+  exactly one tab stop.
 - `label?: string` supplies the visible panel label and accessible name. The default is localized.
   A host `aria-label` names the panel instead, and a blank `label` keeps the localized name.
   Action names quote at most 80 characters of a title, after the visible action text.
@@ -41316,10 +41392,13 @@ when server-rendering populated lists).
   displayed unread notifications. Apply the change to your data and assign a new `items` array.
 - Cancelable `lr-notification-open` carries `NotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
   native link navigation. Call `preventDefault()` when using application routing. Rows without
-  an accepted URL expose Open as a button for application-defined handling.
+  an accepted URL expose Open as a button for application-defined handling. With `row-activation`,
+  modified and middle clicks on a link keep their browser behavior and do not emit the event, so a
+  listener that always calls `preventDefault()` does not block opening a new tab.
 
-**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `title`,
-`metadata`, `excerpt`, `unread-marker`, and `empty`.
+**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
+button covering a row with `row-activation`), `avatar`, `title`, `metadata`, `excerpt`,
+`unread-marker`, and `empty`.
 
 ```ts
 import '@aceshooting/lyra-ui/components/lr-notification-list.js';
@@ -41339,6 +41418,15 @@ inbox.addEventListener('lr-notification-read-request', ({ detail: { ids } }) => 
   const readIds = new Set(ids);
   inbox.items = inbox.items.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
 });
+```
+
+A compact inbox under a bell button:
+
+```html
+<lr-popover placement="bottom-end" aria-label="Notifications">
+  <lr-button slot="trigger" aria-label="Notifications"><!-- bell icon --></lr-button>
+  <lr-notification-list row-activation without-read-actions></lr-notification-list>
+</lr-popover>
 ```
 
 ## `lr-action-bar`
@@ -63023,7 +63111,8 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   _control fills itself_, and one property name cannot mean both. The focus affordance is swapped,
   not dropped — see **Known gotchas**
 - `actionsLayout: ChatComposerActionsLayout = 'inline'` (reflected, attribute `actions-layout`) —
-  `'inline' | 'stacked' | 'below'`. `'inline'` (the default) keeps a single flex row.
+  `'inline' | 'stacked' | 'below'`. `'inline'` (the default) keeps a single flex row: one line of
+  text is centred on the buttons, which stay at the block end once the text grows to several lines.
   `'stacked'` arranges the `start` and `end` action slots as a compact one-column rail (`start`
   above `end`) beside a `textarea` that spans both rows — for a multi-row composer (a taller
   `min-rows`) where stretching the action buttons across the row's full height would otherwise look
@@ -63116,6 +63205,9 @@ composer docked into a themed panel can match it. `--lr-chat-composer-padding` d
 `var(--lr-space-s)` and `frame="plain"` sets the padding to zero.
 `--lr-chat-composer-gap` (default `var(--lr-space-xs)`) spaces visible sections stacked inside
 `base`, including the toolbar when it sits above the draft.
+`--lr-chat-composer-textarea-padding-block` (default `var(--lr-space-xs)`) sets the space above and
+below the draft text. Raise it when a one-line field should be as tall as other touch targets, for
+example under `@media (pointer: coarse)`.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use
@@ -65570,7 +65662,11 @@ release happens only on a user-intent gesture (wheel, touchmove, scrollbar-drag,
 PageUp/ArrowUp/Home/Shift+Space while the log region has focus) that leaves the
 view more than `bottomThreshold` from the end — a scroll caused by this component's own programmatic
 scrolling, or by a layout shift, never releases it. Reaching the bottom again by any means re-engages
-`follow`. The shadow `role="log"` always remains `aria-live="off"`, which avoids announcing every
+`follow`. In slotted mode the first layout with `follow` engaged opens at the last message, or at the
+unread divider when `unreadStartIndex` is set, also when the messages were there before the viewport
+was connected. The view stays at the divider while those messages get their final height, until the
+reader scrolls, a message is added or removed, or the host changes `unreadStartIndex` or `follow` or
+calls a scroll method; after that, growth follows the end again. The shadow `role="log"` always remains `aria-live="off"`, which avoids announcing every
 streaming token. Consumers that append complete messages at an announcement-safe cadence can opt
 into `polite` or `assertive`; each newly appended direct child's accessibility-exposed text is then
 copied to the matching shared light-DOM announcement sink in the component's `ownerDocument`.
@@ -65588,13 +65684,18 @@ slotted and virtual mode.
 **Properties:** `follow: boolean = true` (reflected) — component-managed stick-to-bottom state,
 host-writable: setting `true` scrolls to the end and re-engages following, setting `false` releases
 it. `bottomThreshold: number = 24` (attribute `bottom-threshold`) — px distance from the end still
-counted as "at bottom," in both modes. While `follow` is released, the browser's native scroll
-anchoring keeps the reading position when content above it changes. `jumpIconOnly: boolean = false`
+counted as "at bottom," in both modes. While `follow` is released in slotted mode, the first visible
+message keeps its place when messages above it are added or change height, also at the very start of
+the transcript, so history prepended from `lr-reach-start` needs no scroll correction in the
+application. Native scroll anchoring does this where it acts; the component does it at scroll offset
+0, and at any offset in browsers without working native anchoring. `jumpIconOnly: boolean = false`
 (attribute `jump-icon-only`) renders a down chevron with a localized accessible name and, when
 there are unread messages, a localized unread count as its accessible description.
 `unreadStartIndex: number | null = null` (attribute `unread-start-index`) —
 index of the first unread item (element-child index in slotted mode, `items` index in virtual mode);
-`null` disables both the divider and the pill's unread count. `live: 'off' | 'polite' | 'assertive' =
+`null` disables both the divider and the pill's unread count. In slotted mode the pill counts only
+the rows that are or contain an `<lr-chat-message>`, so date lines between messages do not count; a
+transcript without any such row counts every element. `live: 'off' | 'polite' | 'assertive' =
 'off'` (reflected) — policy for the shared light-DOM announcement sink; the internal log itself
 remains non-live. Keep `off` for token-by-token streaming and opt in only when complete messages are
 appended as direct children at an announcement-safe cadence, or use `liveSettle` for streamed
@@ -65629,8 +65730,8 @@ change after mount: scrolling releases or resumes it, or the user activates the 
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
 the initial mount state. `lr-reach-start` and `lr-reach-end` (`detail: null`, not cancelable) fire
 when the view arrives within `bottomThreshold` of the start or end, in slotted and virtual mode; load
-older history on `lr-reach-start`. Each fires on arrival only: content prepended while the view stays
-at the start does not repeat it until the view leaves and returns.
+older history on `lr-reach-start`. Each fires on arrival only: prepending history does not repeat it,
+and keeping the reading position is not an arrival; it fires again when the reader returns.
 
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,

@@ -71,8 +71,8 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 362,
-    "automatedAccessibility": 361,
+    "componentCount": 363,
+    "automatedAccessibility": 362,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 102,
@@ -6389,6 +6389,171 @@
       }
     },
     {
+      "tag": "lr-bottom-nav",
+      "family": "layout",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "keyboard",
+          "rtl",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/layout/bottom-nav/bottom-nav.test.ts",
+              "test": "is accessible with a current item and a badge",
+              "target": "nav",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local rendered RTL assertion is recorded."
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/bottom-nav/bottom-nav.test.ts",
+              "test": "lays out equal, tall enough icon-over-label links at 320px without overflow",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "Interactive implementation detected without a recorded component keyboard-test signal.",
+        "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/layout/bottom-nav/bottom-nav.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-box-plot",
       "family": "charts",
       "maturity": "stable",
@@ -11256,6 +11421,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/conversation/chat-composer/chat-composer-inline-alignment.test.ts",
           "src/components/conversation/chat-composer/chat-composer-interaction.test.ts",
           "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
           "src/components/conversation/chat-composer/chat-composer-resize-boundary.test.ts",
@@ -11629,7 +11795,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 945,
+              "line": 1152,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -11669,10 +11835,12 @@
           "src/components/conversation/chat-viewport/chat-viewport-input-boundaries.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-layout-tokens.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-million-scale.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-opening-position.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-reach.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-scale.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-settled-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-unread-count.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-virtual-mode.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport.test.ts"
         ],
@@ -14907,6 +15075,7 @@
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-consumer-gaps.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
+          "src/components/forms/combobox/combobox-created-option.test.ts",
           "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
@@ -21228,7 +21397,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 788,
+              "line": 787,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24053,6 +24222,7 @@
         "tests": [
           "src/components/overlays/overlay/blank-label-names.test.ts",
           "src/components/overlays/overlay/dropdown-dialog-position.test.ts",
+          "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
@@ -24482,7 +24652,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35802,7 +35972,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45854,7 +46024,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47056,6 +47226,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/overlays/notification-list/notification-list-rows.test.ts",
+              "test": "fits 320px and is accessible in ${direction}${rowActivation ? ' with row activation' : ''}",
+              "target": "host",
+              "state": "populated"
+            },
+            {
               "file": "src/components/overlays/notification-list/notification-list.test.ts",
               "test": "names the region from a host aria-label, else the localized name for a blank label",
               "target": "host",
@@ -47081,8 +47257,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/notification-list/notification-list.test.ts",
-              "test": "wraps long content in narrow RTL layouts and displays localized labels",
+              "file": "src/components/overlays/notification-list/notification-list-rows.test.ts",
+              "line": 219,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -47098,8 +47274,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/notification-list/notification-list.test.ts",
-              "test": "wraps long content in narrow RTL layouts and displays localized labels",
+              "file": "src/components/overlays/notification-list/notification-list-rows.test.ts",
+              "test": "fits 320px and is accessible in ${direction}${rowActivation ? ' with row activation' : ''}",
               "kind": "320px allocation test signal"
             }
           ]
@@ -47194,6 +47370,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/overlays/notification-list/notification-list-locale.test.ts",
+          "src/components/overlays/notification-list/notification-list-rows.test.ts",
           "src/components/overlays/notification-list/notification-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -47364,7 +47541,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48061,6 +48238,7 @@
           "src/components/forms/combobox/combobox-commit-text.test.ts",
           "src/components/forms/combobox/combobox-consumer-gaps.test.ts",
           "src/components/forms/combobox/combobox-coverage.test.ts",
+          "src/components/forms/combobox/combobox-created-option.test.ts",
           "src/components/forms/combobox/combobox-disabled-focus.test.ts",
           "src/components/forms/combobox/combobox-empty-selection.test.ts",
           "src/components/forms/combobox/combobox-form-lifecycle.test.ts",
@@ -52023,6 +52201,7 @@
         "tests": [
           "src/components/overlays/overlay/blank-label-names.test.ts",
           "src/components/overlays/overlay/dropdown-dialog-position.test.ts",
+          "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
@@ -56227,7 +56406,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69917,7 +70096,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1281,
+              "line": 1282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74097,6 +74276,7 @@
         "tests": [
           "src/components/overlays/overlay/blank-label-names.test.ts",
           "src/components/overlays/overlay/dropdown-dialog-position.test.ts",
+          "src/components/overlays/overlay/dropdown-overlay-focus-return.test.ts",
           "src/components/overlays/overlay/dropdown-sync-reposition.test.ts",
           "src/components/overlays/overlay/dropdown.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",

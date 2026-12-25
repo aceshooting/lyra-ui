@@ -120,8 +120,10 @@ menuItem.addEventListener('click', () => {
   while the dialog is open and re-shows it in response to `lr-hide`, `lr-close` or
   `lr-after-hide`), again once the exit animation has finished and one animation frame has passed.
   That second pass only acts while focus is still inside the dialog or has fallen to `<body>` —
-  focus moved elsewhere in the meantime is never taken back — and when the opener still cannot take
-  focus, focus is left where it is. `lr-drawer` inherits the same behavior.
+  focus moved elsewhere in the meantime is never taken back. It also covers an opener that loses
+  focus while the host reacts to the close. When the opener sat in a popup that has closed since,
+  such as a dropdown's menu row, focus goes to that popup's own return target (the dropdown
+  trigger). When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
   `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
   `'close-button'` by the built-in header close button (rendered unless `without-close-button` is

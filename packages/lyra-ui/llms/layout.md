@@ -22,6 +22,7 @@
 - [lr-app-rail-recipes.md](./layout/lr-app-rail-recipes.md) — continued: Building an app sidebar
 - [lr-app-rail-item.md](./layout/lr-app-rail-item.md) — continued: `lr-app-rail-item`
 - [lr-app-rail-group.md](./layout/lr-app-rail-group.md) — continued: `lr-app-rail-group`
+- [lr-bottom-nav.md](./layout/lr-bottom-nav.md) — `lr-bottom-nav`
 - [lr-responsive-panel.md](./layout/lr-responsive-panel.md) — `lr-responsive-panel`
 - [lr-menu-label.md](./layout/lr-menu-label.md) — `lr-menu-label`
 - [lr-menu.md](./layout/lr-menu.md) — `lr-menu` / `lr-menu-item`

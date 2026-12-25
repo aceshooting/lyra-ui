@@ -36,7 +36,7 @@ actually proves for each:
 Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
 interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-The core package, `@aceshooting/lyra-ui`, provides 362 MIT-licensed custom elements that you import
+The core package, `@aceshooting/lyra-ui`, provides 363 MIT-licensed custom elements that you import
 one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
 AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
 range, and the chart and table refresh from your application's data. Your application keeps control
@@ -66,7 +66,7 @@ Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI table with Name and Score columns" /></a>
   <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart of sessions and errors from January to May" /></a>
 </p>
-<p align="center"><sub>Three of 362 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
+<p align="center"><sub>Three of 363 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
 
 ## Table of Contents
 
@@ -343,7 +343,7 @@ list every library and run, including the tests Lyra loses.
 
 ## Components
 
-362 custom elements across eleven component families. Every tag has a live, interactive example on the
+363 custom elements across eleven component families. Every tag has a live, interactive example on the
 [docs site](https://aceshooting.github.io/lyra-ui/); for the full per-tag reference (Web Awesome
 mirror, props, events, slots, parts) see
 [`packages/lyra-ui/README.md#components`](./packages/lyra-ui/README.md#components).
@@ -355,7 +355,7 @@ the entry stays valid if the component's internal family changes. Import
 | Family | Highlights |
 |---|---|
 | `forms` | button, input, textarea, select, combobox, date and period pickers, phone/token input, color and swatch pickers, emoji picker, locale/currency pickers, code editor, checkbox/radio/switch/slider, toggle and toggle group, time range, rubric form |
-| `layout` | page, tabs, menu, menubar, navigation menu, command palette, breadcrumb, details, card, widget, split, stepper, carousel, scroller, app rail, dock panel, dashboard grid, drilldown panel, filter bar, segmented, virtual list, responsive panel |
+| `layout` | page, tabs, menu, menubar, navigation menu, command palette, breadcrumb, details, card, widget, split, stepper, carousel, scroller, app rail, bottom navigation bar, dock panel, dashboard grid, drilldown panel, filter bar, segmented, virtual list, responsive panel |
 | `overlays` | dialog, drawer, overlay, context menu, help disclosure, toast, callout, badge, chip, kbd, rating, progress, spinner, skeleton, empty |
 | `data` | table, data grid, tree, timeline, calendar, gauge, heatmap, sparkline, word cloud, treemap, Sankey and chord diagrams, choropleth map, stat, pagination, query builder, flow canvas and nodes, sequence and time strips, file tree, env list, context meter |
 | `charts` | Chart.js-backed `lr-chart` (optional peer) |
@@ -368,7 +368,7 @@ the entry stays valid if the component's internal family changes. Import
 
 ## Theming, internationalization & RTL
 
-All 362 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
+All 363 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
 re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md#theme-scopes); a light/dark base in `theme.css`, optional looks, and an independent style API for look, surface, density, mode and accent;
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`
@@ -484,7 +484,7 @@ To explore the repository without a local install, [open it in StackBlitz](https
 
 ## Status
 
-`@aceshooting/lyra-ui` source is versioned at `38.3.0`; `@aceshooting/lyra-flags` source at `3.0.1`
+`@aceshooting/lyra-ui` source is versioned at `38.4.0`; `@aceshooting/lyra-flags` source at `3.0.1`
 — see each package's own `CHANGELOG.md` for release history. Published npm versions can lag these
 source versions while a release is being qualified. `lyra-ide`, `lyra-translations` and `lyra-cdn` version in
 lockstep with `lyra-ui`; `lyra-flags`, `lyra-docs`, `lyra-gen`, `lyra-live`, `lyra-map` and `lyra-3d` version independently

@@ -1,5 +1,84 @@
 # Changelog
 
+## 38.4.0
+
+### Minor Changes
+
+- 224bb36: Add `lr-bottom-nav`, a navigation bar fixed to the bottom of a phone screen. It takes three to five `lr-app-rail-item` links, shows each icon above a short label, stays above the device's safe-area inset, and publishes the height it covers as `--lr-bottom-nav-block-footprint` on the document's root element. Bottom `lr-toast` regions keep clear of it. `lr-app-rail-item` gains the `stacked` property for this layout.
+- 40f78b0: - `lr-budget-meter` has an opt-in `reached-at-limit` state for usage at exactly the limit, with its own text, `reached` part, `--lr-budget-meter-reached-color` token and announcement. Decimal rounding does not push it over the limit.
+  - `lr-budget-meter` can leave out the visible percentage (`without-percent`) and the used-of-limit line (`without-value`); its `role="meter"` element keeps both readings.
+- 224bb36: - `--lr-chat-composer-textarea-padding-block` sets the space above and below the draft text of `lr-chat-composer`, for a taller one-line field on touch screens.
+  - `lr-combobox` with `allow-create` no longer lists a created option twice. The option it appended is removed once the application slots its own with the same value, and the value stays selected.
+  - The jump pill of `lr-chat-viewport` counts only `lr-chat-message` rows as new messages, so date lines and other elements between them no longer raise the number. A transcript without any `lr-chat-message` still counts every element.
+- 75af1cf: - `lr-details` can size its summary to its content with `--lr-details-summary-flex` and align it to the inline end with `--lr-details-summary-margin-inline-start`.
+- d6931a2: - `lr-docx-viewer` loads and resizes long documents faster when `max-height` is set to a length: blocks outside the visible part skip layout until they are needed.
+- a92ebf6: - `lr-flow-canvas` can share scrolling with the page: with `cooperative-gestures` the wheel zooms only while Ctrl or Cmd is held, and a vertical swipe scrolls the page. The wheel over an `lr-flow-minimap` follows the same rule.
+  - `focusNode(id, { reveal: true })` moves focus to a node of a `readonly` canvas, keeping the zoom and panning only when the node is out of view.
+  - `describe-predecessors` adds the nodes that lead to a node to its accessible name, such as "Node Merge, after Extract and Check".
+  - `presentation="auto"` shows a small graph as a layered list when the canvas is narrower than `--lr-flow-canvas-list-breakpoint`, and `presentation="list"` always does, with the same cards, selection and node events.
+  - A finger on a `readonly` canvas now scrolls the page.
+- 425b9b2: - `lr-log-viewer` can leave out its export control (`without-export`), the copy buttons (`without-copy`) or the whole toolbar (`without-toolbar`).
+  - Fixed: `lr-log-viewer` no longer presents an entry without a recognized level as "info". Such an entry has no level in its row, its events, its copied text and the export; it is not counted by a level filter and is hidden while any level is selected.
+  - `lr-log-viewer` measures its rows, so wrapped messages and opened details no longer shift the scroll position, jumps, search stepping or following. The first visible entry stays in place while entries are appended or evicted, and focus, selection and the active match stay on their entries.
+  - An entry can carry a short `note`, such as "2 fields withheld", shown in its row and part of the row's accessible name.
+  - `max-field-length` sets how many characters of a string value the details show (2,000 by default). A cut value now says how much of it is shown.
+- 4541c5c: - `lr-markdown` and `lr-markdown-core` take `fenceRenderers`, a map from fence language to a function that renders that fence instead of the code block, inside lists and quotes too. It receives the language, the complete source and whether the fence was closed, and can answer later through a promise.
+  - The code block stays while a fence is arriving, while a promise is pending, and when the renderer returns nothing or fails. A shown output keeps its state and focus while the rest of the document streams, and quotes and the code header's copy button still use the source.
+  - `createDiagramFenceRenderer()`, from `components/viewers/diagram-viewer/diagram-fence.js`, shows Mermaid fences in `lr-diagram-viewer` and keeps the code block, without an error banner, when the source is not a supported diagram. The viewer loads on first use.
+  - `lr-streaming-text`, `lr-streaming-text-core` and `lr-message-parts` forward `fenceRenderers`.
+- e8ef944: - `attachMentionTrigger` accepts `requireMatches` to keep the list closed while no candidate matches; it opens once one does, also when the items arrive later.
+  - `attachMentionTrigger` accepts `escape`, text that turns the trigger after it into plain text, such as `\{{`. A doubled escape leaves the trigger working.
+  - `LyraMentionItem` has `insertText`, inserted instead of the label, and `replaceTrigger`, which replaces the trigger as well as the query, also in `lr-prompt-input`.
+  - Completing a mention reuses closing text that already follows the caret, so `{{inp|}}` becomes `{{input}}` instead of `{{input}}}}`.
+  - `lr-rich-text-editor` has `textAfterCaret(max)`, and `replaceBeforeCaret()` takes an optional `lengthAfter`, so mentions reuse closing text there too. `LyraMentionTextSurface` lists both as optional.
+- a92ebf6: - `lr-message-actions` passes every option of its built-in feedback through: `feedback-comment-hint`, `feedback-with-count`, `feedback-max-comment-length`, `feedback-error-text`, `feedback-immediate-rating`, `feedback-keep-comment`, `feedback-with-close` and `feedbackDetailByRating`.
+- a92ebf6: - `lr-message-feedback` can save a rating as soon as a thumb is pressed and send the details later: set `immediate-rating` and read `stage` (`'rating'` or `'details'`) in `lr-feedback-submit-request`.
+  - `keep-comment` keeps the comment, and the reasons that still apply, when the user switches to the other rating.
+  - `detailByRating` gives each rating its own reasons and comment settings.
+  - `with-close` adds a Close button that closes the detail panel without submitting and returns focus to the thumb.
+- 224bb36: - `lr-notification-list` can make each whole row one link or button with `row-activation`, in place of the separate Open action. Modified and middle clicks keep their browser behavior.
+  - Notification items accept `avatarSrc`, `avatarInitials`, `iconName` and `iconLibrary` to show a decorative avatar at the start of the row.
+  - `without-read-actions` leaves out the individual and bulk read actions of `lr-notification-list` while keeping the unread markers.
+- 9960c3a: - `lr-openapi-viewer` shows what an operation needs for authorization (scheme, type, scopes, alternatives, or none), the headers of each response, and the description of each tag. Operation, parameter, header, response and tag descriptions render as sanitized Markdown.
+  - `lr-openapi-viewer` shows large schemas part by part behind "Show more".
+  - `lr-openapi-viewer` keeps the slashes of `hash-prefix`, so `hash-prefix="/reference"` works beside a hash router; links in the earlier encoded form still open. Closing an operation now restores the prefix as the fragment instead of clearing it, opening a link scrolls to its operation, and tag headings are links.
+  - With `with-navigation`, `lr-openapi-viewer` lists the operations of each tag, keeps the list in view with its own scrolling, marks the entry the page is scrolled to, and becomes a disclosure in a narrow container. New custom properties: `--lr-openapi-viewer-scroll-offset` and `--lr-openapi-viewer-navigation-max-block-size`.
+  - **Try it** in `lr-openapi-viewer` offers choices for enum and boolean parameters, schema defaults, a body prefilled from an example, a media type choice, and form and file fields. The request passed to `operationFetcher` gains the optional `contentType` and `data` (`FormData` or `Blob`); `body` stays a string. When the document describes the fields of a `multipart/form-data` body, they arrive in `data` and `body` is empty: an `operationFetcher` that parsed typed multipart text from `body` should send `data` instead.
+  - **Try it** results show response headers, event streams as they arrive, and a download for binary, attached or long answers. Text over the limit is now cut with a note instead of failing; set the limit with `max-response-bytes`, and the length of the text body with `max-body-length`.
+- 40f78b0: - `lr-json-schema-viewer` no longer leaves parts of a schema out silently. `true` and `false` sub-schemas are nodes ("Any value allowed", "No value allowed"); standard keywords with an unusable value, single unusable entries and overridden keywords of a `$ref` target are named in `omitted-keywords`; `title`, `$id`, `$schema`, `$comment` and required names without a matching property are listed with the constraints.
+  - `lr-json-schema-viewer` marks nodes whose nested schemas are beyond `max-depth` and names those schemas (`depth-limit` part), says when parts of a very large or unreadable schema were left out (`incomplete` part), and ends a value cut at 1,000 characters with an ellipsis.
+  - `lr-json-schema-viewer` shows validation issues whose path matches no rendered node after the tree, with their path (`issue-path` part), and names the node at which a circular schema stops.
+- 2068f94: - `lr-transfer-manager` shows your own content under a row, through a `content-<id>` slot that takes part in the surrounding form or through `renderContent`.
+  - A transfer can carry its own `statusText`, also used in the announcement, and a `statusVariant` tone; leave out its bar or bytes with `showProgress: false` and `showMetrics: false`; and show an `indeterminate` check that keeps "x of y".
+  - Custom row actions take a vector icon with `iconName` and `iconLibrary`, and `iconOnly` hides the label while keeping it in the accessible name. `disabledActions` disables built-in actions while a request is pending without removing them.
+  - When the row holding focus is removed, focus moves to the next row, or to the element named by `focusAfterRemoval`.
+  - `embedded` shows the rows only, without header, summary, bulk actions and frame.
+  - Transfers beyond the first 10,000 are no longer left out silently: a notice counts them and `omittedCount` reports the number.
+
+### Patch Changes
+
+- 7b4863a: - The accessible name of `lr-tab` and other components that read their slotted text no longer gets extra spaces where a template splits one run of text, so `${1}. ${'Core'}` is announced as "1. Core".
+  - Correction to the 38.3.0 notes: since 38.3.0 the visual required marker is no longer part of a form control's accessible name. Tests that look a field up as "Label *" must use "Label".
+- 224bb36: - `lr-chat-composer` centres a single line of text on the send button in the default inline layout, whatever the button size. The buttons stay at the end once the text grows to several lines.
+- 224bb36: - `lr-chat-viewport` with `follow` engaged opens at the last message when its messages were there before it was added to the page, or at the unread divider when `unread-start-index` is set. It used to stay at the top.
+  - While `follow` is released, messages added above the reader at the very start of the transcript no longer push the first visible message down, also when they get their final height later. This now works in browsers without native scroll anchoring too.
+- 224bb36: - `lr-graph` names the affected property in the error shown for column data it cannot draw, instead of the literal text `{column}`.
+- 224bb36: - `lr-markdown-editor` has the same default padding, text size and corner radius as `lr-textarea`, in the text area and the preview.
+  - The decision select of `lr-permission-rules` gets its default padding, corner radius and minimum height, and the compact trigger of `lr-time-zone-picker` its default corner radius.
+- 224bb36: - `lr-dialog` and `lr-drawer` again return focus to their opener when the page briefly disables or blurs it while reacting to the close. Since 38.3.0 focus could end on the page body. `lr-sheet` does the same now.
+  - A dialog, drawer or sheet opened from a dropdown menu row returns focus to the dropdown trigger when the row can no longer take focus.
+- 224bb36: - Components follow a page language change when `<html lang>` is set before `setLyraLocale()` in the same task. Since 38.3.0 a component written in the page markup could keep its previous language, including a form control's `validationMessage`, when its locale was read in that task. A component mounted in the same task as the change now follows it too.
+  - Components also follow an ancestor `dir` change when their direction was read in the same task as the change.
+- d39d18c: - `lr-pdf-viewer` lands on the requested page when `goToPage()`, `page`, `nextPage()`, a search or an anchor moves it while the pages are still loading, and it no longer moves back or forward by itself while you scroll. A page that does not fit the view is now shown from its top.
+- 224bb36: - An empty required field is no longer described with the same sentence twice when its error repeats the hidden "This field is required." description. `lr-input`, the fields built on it and `lr-time-input` leave that description out while any error is shown, since they also expose `aria-required`. `lr-checkbox-group`, `lr-color-picker` and a single-option `lr-select` leave it out only when `error-text` is the same sentence.
+- 224bb36: - The Romanian (`ro`) catalog now addresses the user with the polite plural everywhere ("Introduceți", "Selectați", "Trimiteți"), including button labels. It mixed the polite and the informal form before.
+- 224bb36: - `lr-table` with `stack-layout="wrap"` no longer breaks short captions inside words; a cell moves to the next line instead.
+- 224bb36: - Every translation catalog was read again beside the English texts and corrected. Sentences address the user in one form per language, node graphs are no longer called charts, permission states read as states, "most recent" no longer says "first", and toggles say what they do.
+  - `es-419` has Latin American wording for 77 messages that came from Spanish as written in Spain, `pt-PT` no longer shows Brazilian wording, and `zh-TW` uses the terms common in Taiwan. `de-CH`, `fr-CA`, `en-GB` and `zh-HK` have further regional texts.
+  - This was an AI-assisted review; no native speaker has checked the result. Applications that compare or test exact translated texts may need to update them.
+- d39d18c: - `lr-tree-select` no longer takes keyboard focus or emits `lr-after-hide` when it is first rendered closed.
+- d39d18c: - A collapsed `lr-widget` with `fill-body` hides its body again.
+
 ## 38.3.0
 
 ### Minor Changes

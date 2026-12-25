@@ -1,5 +1,14 @@
 # @aceshooting/lyra-translations
 
+## 38.4.0
+
+### Patch Changes
+
+- 224bb36: - The Romanian (`ro`) catalog now addresses the user with the polite plural everywhere ("Introduceți", "Selectați", "Trimiteți"), including button labels. It mixed the polite and the informal form before.
+- 224bb36: - Every translation catalog was read again beside the English texts and corrected. Sentences address the user in one form per language, node graphs are no longer called charts, permission states read as states, "most recent" no longer says "first", and toggles say what they do.
+  - `es-419` has Latin American wording for 77 messages that came from Spanish as written in Spain, `pt-PT` no longer shows Brazilian wording, and `zh-TW` uses the terms common in Taiwan. `de-CH`, `fr-CA`, `en-GB` and `zh-HK` have further regional texts.
+  - This was an AI-assisted review; no native speaker has checked the result. Applications that compare or test exact translated texts may need to update them.
+
 ## 38.3.0
 
 No changes in this release.

@@ -9,8 +9,8 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **362**
-- Exact same-test/same-instance populated or open axe evidence: **361**
+- Public tags: **363**
+- Exact same-test/same-instance populated or open axe evidence: **362**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
 - Visual-regression enrollment: **102** tags
@@ -96,6 +96,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-bar-chart`](component-integration.md#lr-bar-chart) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | not enrolled | not verified | measured |
 | [`lr-bar-list`](component-integration.md#lr-bar-list) | experimental | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | unmeasured |
 | [`lr-barcode`](component-integration.md#lr-barcode) | experimental | automated | N/A | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
+| [`lr-bottom-nav`](component-integration.md#lr-bottom-nav) | experimental | automated | not recorded | not recorded | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-box-plot`](component-integration.md#lr-box-plot) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | not enrolled | not verified | measured |
 | [`lr-branch-picker`](component-integration.md#lr-branch-picker) | stable | automated | source signal | not recorded | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-breadcrumb`](component-integration.md#lr-breadcrumb) | stable | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |

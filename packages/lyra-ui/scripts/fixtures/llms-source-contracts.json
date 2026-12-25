@@ -1030,7 +1030,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "b3c14381ffc5a305a066",
+      "fingerprint": "8fa257c83731b417b08a",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1046,7 +1046,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "5ed6f143fac69d1885cd",
+      "fingerprint": "506ac336f2388b843d19",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1094,7 +1094,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "4940661ac7ffec0e1c49",
+      "fingerprint": "2882651a1137d1cf9630",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1110,7 +1110,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "6c684e2449bd27769815",
+      "fingerprint": "79f42329318e034d22a2",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -7243,27 +7243,6 @@
         "kind": "component",
         "tag": "lr-flame-graph",
         "declaration": "LyraFlamePaintStats"
-      }
-    },
-    {
-      "module": "src/components/data/flow-canvas/flow-layout-coordinator.ts",
-      "exportName": "FlowFocusNodeOptions",
-      "kind": "interface",
-      "fingerprint": "d6225fc1d3a5e920d57c",
-      "routes": [
-        "src/all.ts",
-        "src/components/data/flow-canvas/flow-canvas.class.ts",
-        "src/components/data/index.ts",
-        "src/components/lr-flow-canvas.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/data.md",
-      "family": "data",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-flow-canvas",
-        "declaration": "FlowFocusNodeOptions"
       }
     },
     {
@@ -16370,7 +16349,7 @@
       "module": "src/components/overlays/notification-list/notification-list.class.ts",
       "exportName": "NotificationListItem",
       "kind": "interface",
-      "fingerprint": "a2873882ef5726924999",
+      "fingerprint": "8e1ff68d01726a578efc",
       "routes": [
         "src/all.ts",
         "src/components/lr-notification-list.ts",
@@ -20092,7 +20071,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "3eb097b7f93c381d0bc6",
+      "fingerprint": "bf757ab2508763d7919f",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20812,7 +20791,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "aa2d56be041115a6de32",
+      "fingerprint": "ba800da514d1db14a002",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -25246,7 +25225,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "29f9b5886dde08a2304c",
+      "fingerprint": "6094f909ca8c4498f44f",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25263,7 +25242,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d21ed21a35f2faa8511c",
+      "fingerprint": "9586d7365d823b354e39",
       "routes": [
         "src/svelte.ts"
       ],
@@ -28130,7 +28109,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "3677550265a97927d9b6",
+      "fingerprint": "52d0bf06264d4e239921",
       "routes": [
         "src/vue.ts"
       ],

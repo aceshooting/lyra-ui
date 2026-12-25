@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-ui",
-  "version": "38.3.0",
+  "version": "38.4.0",
   "description": "Free, independent Lit web components: an open-source alternative to Shoelace and Web Awesome with accessible forms, dashboards, charts, and agent UI.",
   "keywords": [
     "web-components",
@@ -349,6 +349,7 @@
     "./components/layout/app-rail-group/app-rail-group.class.js": "./dist/components/layout/app-rail-group/app-rail-group.class.js",
     "./components/layout/app-rail/app-rail-item.class.js": "./dist/components/layout/app-rail/app-rail-item.class.js",
     "./components/layout/app-rail/app-rail.class.js": "./dist/components/layout/app-rail/app-rail.class.js",
+    "./components/layout/bottom-nav/bottom-nav.class.js": "./dist/components/layout/bottom-nav/bottom-nav.class.js",
     "./components/layout/breadcrumb/breadcrumb-item.class.js": "./dist/components/layout/breadcrumb/breadcrumb-item.class.js",
     "./components/layout/breadcrumb/breadcrumb.class.js": "./dist/components/layout/breadcrumb/breadcrumb.class.js",
     "./components/layout/button-group/button-group.class.js": "./dist/components/layout/button-group/button-group.class.js",
@@ -511,6 +512,10 @@
     "./components/lr-barcode.js": {
       "types": "./dist/components/lr-barcode.d.ts",
       "default": "./dist/components/lr-barcode.js"
+    },
+    "./components/lr-bottom-nav.js": {
+      "types": "./dist/components/lr-bottom-nav.d.ts",
+      "default": "./dist/components/lr-bottom-nav.js"
     },
     "./components/lr-box-plot.js": {
       "types": "./dist/components/lr-box-plot.d.ts",

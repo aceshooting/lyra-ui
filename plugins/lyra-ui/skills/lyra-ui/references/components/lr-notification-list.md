@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 11 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -18,16 +18,31 @@
 
 Displays a persistent inbox with readable unread markers, actor and excerpt text, localized
 relative timestamps, and individual and bulk read actions. Rows follow caller order. The first
-occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`, and
-`lr-relative-time` lazily once items render (import those entries alongside `lr-notification-list`
+occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`,
+`lr-relative-time`, `lr-avatar` and `lr-icon` lazily once rendered items need them (import those entries alongside `lr-notification-list`
 when server-rendering populated lists).
 
 - `items: readonly NotificationListItem[] = []` (property only) holds a snapshot of
   `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;
   readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
-  readonly href?: string; readonly variant?: LyraVariant }` records. A timestamp can be a
+  readonly href?: string; readonly variant?: LyraVariant;
+  readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
+  readonly iconLibrary?: string }` records. A timestamp can be a
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
-  variant applies to the unread badge and Open action.
+  variant applies to the unread badge, the Open action and an initials or icon avatar.
+- `avatarSrc`, `iconName` (with an optional `iconLibrary`) and `avatarInitials` add an `lr-avatar` at
+  the start of the row. A usable image wins, then the icon, then the initials, so supply initials or an
+  icon as the fallback for an image that fails to load. An unsafe image URL is ignored. The avatar is
+  decorative: the title and actor carry the meaning. Without any avatar no space is reserved; once
+  one row has one, every row reserves its width so titles stay aligned, and rows without one leave it
+  empty. Set `--lr-avatar-size` (default `var(--lr-size-2rem)`) to resize the avatars and that space.
+- `row-activation` / `rowActivation: boolean = false` makes each whole row the target in place of the
+  separate Open action: one link for an accepted `href`, otherwise one button. The title is its
+  accessible name; unread state, actor and time are its description. Row text cannot be selected in
+  this mode. The individual read action, when shown, stays a separate control and tab stop.
+- `without-read-actions` / `withoutReadActions: boolean = false` leaves out the individual and bulk read
+  actions. Unread markers and `unreadCount` are unchanged. With `row-activation`, each row is then
+  exactly one tab stop.
 - `label?: string` supplies the visible panel label and accessible name. The default is localized.
   A host `aria-label` names the panel instead, and a blank `label` keeps the localized name.
   Action names quote at most 80 characters of a title, after the visible action text.
@@ -39,10 +54,13 @@ when server-rendering populated lists).
   displayed unread notifications. Apply the change to your data and assign a new `items` array.
 - Cancelable `lr-notification-open` carries `NotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
   native link navigation. Call `preventDefault()` when using application routing. Rows without
-  an accepted URL expose Open as a button for application-defined handling.
+  an accepted URL expose Open as a button for application-defined handling. With `row-activation`,
+  modified and middle clicks on a link keep their browser behavior and do not emit the event, so a
+  listener that always calls `preventDefault()` does not block opening a new tab.
 
-**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `title`,
-`metadata`, `excerpt`, `unread-marker`, and `empty`.
+**CSS parts:** `base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
+button covering a row with `row-activation`), `avatar`, `title`, `metadata`, `excerpt`,
+`unread-marker`, and `empty`.
 
 ```ts
 import '@aceshooting/lyra-ui/components/lr-notification-list.js';
@@ -62,4 +80,13 @@ inbox.addEventListener('lr-notification-read-request', ({ detail: { ids } }) => 
   const readIds = new Set(ids);
   inbox.items = inbox.items.map(item => readIds.has(item.id) ? { ...item, read: true } : item);
 });
+```
+
+A compact inbox under a bell button:
+
+```html
+<lr-popover placement="bottom-end" aria-label="Notifications">
+  <lr-button slot="trigger" aria-label="Notifications"><!-- bell icon --></lr-button>
+  <lr-notification-list row-activation without-read-actions></lr-notification-list>
+</lr-popover>
 ```

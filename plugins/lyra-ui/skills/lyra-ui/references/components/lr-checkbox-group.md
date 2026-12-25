@@ -92,8 +92,8 @@ option children, and falls back to an empty selection for malformed state. Resto
 `focus()` targets the first enabled checkbox, `blur()` releases whichever owned checkbox contains
 focus, and `click()` activates (toggles) the first enabled checkbox. Native validity UI anchors to
 that checkbox's focusable semantic owner. A required group also leases a localized visually-hidden
-aggregate requiredness description onto its fieldset without replacing hint/error IDs; it does not
-incorrectly mark every child checkbox required.
+aggregate requiredness description onto its fieldset without replacing hint/error IDs, unless
+`error-text` is that same sentence; it does not incorrectly mark every child checkbox required.
 The fieldset exposes explicit stateful `aria-invalid`: visible property/slotted error chrome makes
 it `"true"` immediately; otherwise only interacted intrinsic/custom invalidity does so, and the
 valid/pristine state is explicitly `"false"`.

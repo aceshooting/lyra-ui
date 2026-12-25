@@ -33,7 +33,11 @@ release happens only on a user-intent gesture (wheel, touchmove, scrollbar-drag,
 PageUp/ArrowUp/Home/Shift+Space while the log region has focus) that leaves the
 view more than `bottomThreshold` from the end — a scroll caused by this component's own programmatic
 scrolling, or by a layout shift, never releases it. Reaching the bottom again by any means re-engages
-`follow`. The shadow `role="log"` always remains `aria-live="off"`, which avoids announcing every
+`follow`. In slotted mode the first layout with `follow` engaged opens at the last message, or at the
+unread divider when `unreadStartIndex` is set, also when the messages were there before the viewport
+was connected. The view stays at the divider while those messages get their final height, until the
+reader scrolls, a message is added or removed, or the host changes `unreadStartIndex` or `follow` or
+calls a scroll method; after that, growth follows the end again. The shadow `role="log"` always remains `aria-live="off"`, which avoids announcing every
 streaming token. Consumers that append complete messages at an announcement-safe cadence can opt
 into `polite` or `assertive`; each newly appended direct child's accessibility-exposed text is then
 copied to the matching shared light-DOM announcement sink in the component's `ownerDocument`.
@@ -51,13 +55,18 @@ slotted and virtual mode.
 **Properties:** `follow: boolean = true` (reflected) — component-managed stick-to-bottom state,
 host-writable: setting `true` scrolls to the end and re-engages following, setting `false` releases
 it. `bottomThreshold: number = 24` (attribute `bottom-threshold`) — px distance from the end still
-counted as "at bottom," in both modes. While `follow` is released, the browser's native scroll
-anchoring keeps the reading position when content above it changes. `jumpIconOnly: boolean = false`
+counted as "at bottom," in both modes. While `follow` is released in slotted mode, the first visible
+message keeps its place when messages above it are added or change height, also at the very start of
+the transcript, so history prepended from `lr-reach-start` needs no scroll correction in the
+application. Native scroll anchoring does this where it acts; the component does it at scroll offset
+0, and at any offset in browsers without working native anchoring. `jumpIconOnly: boolean = false`
 (attribute `jump-icon-only`) renders a down chevron with a localized accessible name and, when
 there are unread messages, a localized unread count as its accessible description.
 `unreadStartIndex: number | null = null` (attribute `unread-start-index`) —
 index of the first unread item (element-child index in slotted mode, `items` index in virtual mode);
-`null` disables both the divider and the pill's unread count. `live: 'off' | 'polite' | 'assertive' =
+`null` disables both the divider and the pill's unread count. In slotted mode the pill counts only
+the rows that are or contain an `<lr-chat-message>`, so date lines between messages do not count; a
+transcript without any such row counts every element. `live: 'off' | 'polite' | 'assertive' =
 'off'` (reflected) — policy for the shared light-DOM announcement sink; the internal log itself
 remains non-live. Keep `off` for token-by-token streaming and opt in only when complete messages are
 appended as direct children at an announcement-safe cadence, or use `liveSettle` for streamed
@@ -92,8 +101,8 @@ change after mount: scrolling releases or resumes it, or the user activates the 
 `lr-transcript-feed`, `lr-terminal`, `lr-activity-feed` and `lr-thinking-panel`. It never fires for
 the initial mount state. `lr-reach-start` and `lr-reach-end` (`detail: null`, not cancelable) fire
 when the view arrives within `bottomThreshold` of the start or end, in slotted and virtual mode; load
-older history on `lr-reach-start`. Each fires on arrival only: content prepended while the view stays
-at the start does not repeat it until the view leaves and returns.
+older history on `lr-reach-start`. Each fires on arrival only: prepending history does not repeat it,
+and keeping the reading position is not an arrival; it fires again when the reader returns.
 
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,
