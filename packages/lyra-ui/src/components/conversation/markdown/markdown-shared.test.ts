@@ -1147,7 +1147,7 @@ describe('Markdown content helpers on absent input', () => {
         content: '',
         sanitized: true,
         renderedHtml: null,
-        progressive: { blocks: [{ html: '<p part="paragraph">Settled</p>' }], tail: { kind: 'text', text: ' live' } },
+        progressive: { blocks: [{ html: '<p part="paragraph">Settled</p>' }], tail: ' live' },
         hostAriaLabel: null,
         isDarkTheme: false,
         onClick: () => undefined,

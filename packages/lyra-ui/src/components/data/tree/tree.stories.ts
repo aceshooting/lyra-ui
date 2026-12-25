@@ -615,6 +615,17 @@ export const RaisedNodeLimit: Story = {
     .data=${Array.from({length:1100},(_,index)=>({id:String(index),label:`Node ${index + 1}`}))}></lr-tree>`,
 };
 
+/** More than 500 nodes: only the rows near the viewport are mounted. `without-windowing` mounts all. */
+export const WindowedData: Story = {
+  render: () => html`<div style="block-size: 20rem; overflow: auto">
+    <lr-tree label="Large collection" selection="multiple" max-nodes="10000"
+      .data=${Array.from({ length: 100 }, (_, folder) => ({
+        id: `folder-${folder}`, label: `Folder ${folder + 1}`, expanded: true,
+        children: Array.from({ length: 49 }, (_unused, item) => ({ id: `item-${folder}-${item}`, label: `Item ${folder + 1}.${item + 1}` })),
+      }))}></lr-tree>
+  </div>`,
+};
+
 /** The application owns full storage and lookup; the component retains only its displayed window. */
 export const IndexedSource: Story = {
   render: () => {

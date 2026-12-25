@@ -1,4 +1,8 @@
-import { sharedBrowserRegistry } from '../internal/browser-registry.js';
+import {
+  animationRegistry,
+  INVALID_ANIMATION,
+  type AnimationRegistryEntry as RegistryEntry,
+} from '../internal/animation-registry-state.js';
 import { prefersReducedMotion } from '../internal/motion.js';
 
 /** A component animation expressed in the native Web Animations API vocabulary. Each logical
@@ -30,32 +34,13 @@ export interface LyraGetAnimationOptions {
 /** Idempotently removes the exact registration made by one setter call. */
 export type LyraAnimationCleanup = () => void;
 
-const INVALID_ANIMATION = Symbol('invalid-animation');
-type StoredAnimation = LyraElementAnimation | null | typeof INVALID_ANIMATION;
+type StoredAnimation = RegistryEntry['animation'];
 
 const MAX_ANIMATION_KEYFRAMES = 512;
 const MAX_KEYFRAME_PROPERTIES = 256;
 const MAX_ANIMATION_OPTION_PROPERTIES = 64;
 
-interface RegistryEntry {
-  animation: StoredAnimation;
-  previous?: RegistryEntry;
-  next?: RegistryEntry;
-  active: boolean;
-}
-
-const animationRegistryKey = Symbol.for('@aceshooting/lyra-ui.animation-registry.v1');
-interface AnimationRegistryState {
-  readonly defaultAnimations: Map<string, RegistryEntry>;
-  readonly elementAnimations: WeakMap<Element, Map<string, RegistryEntry>>;
-}
-const { defaultAnimations, elementAnimations } = sharedBrowserRegistry<AnimationRegistryState>(
-  animationRegistryKey,
-  () => ({
-    defaultAnimations: new Map<string, RegistryEntry>(),
-    elementAnimations: new WeakMap<Element, Map<string, RegistryEntry>>(),
-  }),
-);
+const { defaultAnimations, elementAnimations } = animationRegistry;
 
 function isElement(value: unknown): value is Element {
   // Do not use `instanceof Element`: elements from another browsing context have a different
@@ -77,6 +62,7 @@ function register(
   onEmpty?: () => void,
 ): LyraAnimationCleanup {
   assertAnimationName(animationName);
+  animationRegistry.resolve ??= getAnimation;
   const previous = registry.get(animationName);
   const entry: RegistryEntry = {
     animation: snapshotAnimation(animation),

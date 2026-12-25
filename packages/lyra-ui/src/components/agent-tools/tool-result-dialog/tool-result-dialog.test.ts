@@ -1,4 +1,5 @@
 import { sendMouse, resetMouse } from '../../../../test/wtr-mouse.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-result-dialog.js';
@@ -472,11 +473,11 @@ it('locks document scroll while open and releases it on close', async () => {
   )) as LyraToolResultDialog;
   el.open = true;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   el.close('api');
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('releases the scroll lock on disconnect while open', async () => {
@@ -484,11 +485,11 @@ it('releases the scroll lock on disconnect while open', async () => {
     html`<lr-tool-result-dialog tool-name="run_python" open></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   el.remove();
 
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('restores the scroll lock and keydown trap when reparented while still open', async () => {
@@ -496,19 +497,19 @@ it('restores the scroll lock and keydown trap when reparented while still open',
     html`<lr-tool-result-dialog tool-name="run_python" open></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   const otherContainer = document.createElement('div');
   document.body.appendChild(otherContainer);
   otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   await el.updateComplete;
 
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   otherContainer.remove();
 });
@@ -524,11 +525,11 @@ it('activates the overlay when opened while detached and then reconnected', asyn
   container.append(el);
   await el.updateComplete;
 
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   await el.updateComplete;
   expect(el.open).to.equal(false);
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   container.remove();
 });

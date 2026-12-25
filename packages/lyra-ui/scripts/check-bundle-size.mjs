@@ -132,6 +132,8 @@ const requiredInitialRouteEntries = [
 const initialBaselineEntries = initialBudgets.$baseline;
 const initialMarginalBudgets = initialBudgets.$marginalGzipKb;
 const initialRouteBudgets = initialBudgets.$routeGzipKb ?? {};
+// Named groups of components an application loads together; each has its ceiling in $routeGzipKb.
+const initialKits = initialBudgets.$kits ?? {};
 if (
   !Array.isArray(initialBaselineEntries) ||
   initialBaselineEntries.length === 0 ||
@@ -149,6 +151,11 @@ if (
 }
 for (const [entry, budget] of Object.entries(initialMarginalBudgets)) {
   budgetKilobytesToBytes(budget, `${entry}: initial marginal budget`);
+}
+for (const [kit, kitEntries] of Object.entries(initialKits)) {
+  if (!Array.isArray(kitEntries) || kitEntries.length === 0 || !(kit in initialRouteBudgets)) {
+    throw new TypeError(`${kit}: a $kits group needs component entries and a $routeGzipKb ceiling`);
+  }
 }
 for (const [entry, budget] of Object.entries(initialRouteBudgets)) {
   budgetKilobytesToBytes(budget, `${entry}: initial route budget`);
@@ -396,7 +403,7 @@ if (exclusionClaimsOnly) {
     ...initialBaselineEntries,
     ...Object.keys(initialMarginalBudgets),
     ...requiredInitialRouteEntries,
-    ...Object.keys(initialRouteBudgets),
+    ...Object.keys(initialRouteBudgets).flatMap((entry) => initialKits[entry] ?? entry),
     ...[...cssMeasurements.values()].flatMap((measurement) => measurement.imports),
   ])].filter(
     (entry) => !existsSync(join(packageDir, entry))
@@ -443,8 +450,9 @@ if (exclusionClaimsOnly) {
     for (const entry of [...new Set([...requiredInitialRouteEntries, ...Object.keys(initialRouteBudgets)])].sort()) {
       const route = await bundleInitialRoute(
         `route-${entry.replaceAll(/[^a-z0-9]+/giu, "-")}`,
-        [entry],
-        true
+        initialKits[entry] ?? [entry],
+        // Kits are registrations, bundled for their side effects as an application imports them.
+        !(entry in initialKits)
       );
       initialRouteMeasurements.push({ entry, gzipBytes: route.gzipBytes, outputCount: route.outputCount });
     }

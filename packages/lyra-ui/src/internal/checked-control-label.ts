@@ -1,8 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { hasRealContent } from './a11y.js';
-import { AccessibleTextController } from './accessible-text-controller.js';
 import { defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
 import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+import { OwnedMutationObserver } from './owned-observer.js';
+
+const CONTENT_CHANGES: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
 type CheckedControlLabelHost = ReactiveControllerHost & HTMLElement & {
   readonly renderRoot?: ParentNode;
@@ -16,11 +18,9 @@ export interface CheckedControlLabelOptions {
   changed(present: boolean): void;
   /** The rendered default label slot (default: the first unnamed slot in the render root). */
   slot?(): HTMLSlotElement | null;
-  /**
-   * Light-DOM slot names whose content mutations also resample (default: the label slot `''`).
-   * An empty list observes every slot, for controls that derive more state from the same pass.
-   */
-  observedSlots?: readonly string[];
+  /** Also resample when content of a named slot changes, for controls that derive more state from
+   *  the same pass (default: only the unnamed label content). */
+  everySlot?: boolean;
 }
 
 /**
@@ -31,23 +31,16 @@ export interface CheckedControlLabelOptions {
  */
 export class CheckedControlLabelController implements ReactiveController {
   private presentValue = false;
-  private readonly text: AccessibleTextController;
+  private readonly observer: OwnedMutationObserver;
 
   constructor(
     private readonly host: CheckedControlLabelHost,
     private readonly options: CheckedControlLabelOptions,
   ) {
-    // Presence only inspects light-DOM/slotted content (hasRealContent), independent of
-    // ancestor CSS visibility or aria-labelledby targets.
-    this.text = new AccessibleTextController(
-      host,
-      options.observedSlots ?? [''],
-      () => this.recompute(),
-      ['slot'],
-      true,
-      false,
-      false,
-    );
+    // Presence needs only the content itself, so nothing here reads styles or watches ancestors.
+    this.observer = new OwnedMutationObserver(host, (records) => {
+      if (records.some((record) => this.concerns(record))) this.refresh();
+    });
     host.addController(this);
   }
 
@@ -59,22 +52,44 @@ export class CheckedControlLabelController implements ReactiveController {
   hostConnected(): void {
     this.host.addEventListener('slotchange', this.onSlotChange);
     // A reconnect is no longer a hydration boundary, so it samples the new tree at once.
-    this.recompute();
+    this.refresh();
   }
 
   hostDisconnected(): void {
     this.host.removeEventListener('slotchange', this.onSlotChange);
+    this.observer.clear();
   }
 
   /** Call from the host's `adoptedCallback()` to observe in the new realm. */
   adopted(): void {
-    this.text.adopted();
+    this.observe();
   }
 
-  /** Rebinds text observation and resamples, after a render path or assignment change. */
+  /** Observes the current content and resamples, after a render path or assignment change. */
   refresh(): void {
-    this.text.bind();
+    this.observe();
     this.recompute();
+  }
+
+  private observe(): void {
+    this.observer.clear();
+    if (!this.host.isConnected) return;
+    this.observer.observe(this.host, { ...CONTENT_CHANGES, attributes: true, attributeFilter: ['slot'] });
+    if (!this.host.firstElementChild) return;
+    // What a forwarding slot projects lives outside the host's own subtree.
+    for (const slot of this.host.querySelectorAll('slot')) {
+      for (const node of slot.assignedNodes({ flatten: true })) this.observer.observe(node, CONTENT_CHANGES);
+    }
+  }
+
+  /** Whether a mutation can change the sample: named-slot content does not, unless asked for. */
+  private concerns({ type, target, addedNodes, removedNodes }: MutationRecord): boolean {
+    const { host } = this;
+    if (this.options.everySlot || type === 'attributes') return true;
+    if (target === host) return [...addedNodes, ...removedNodes].some(isDefaultLabelNode);
+    let top: Node = target;
+    while (top.parentNode && top.parentNode !== host) top = top.parentNode;
+    return !top.parentNode || isDefaultLabelNode(top);
   }
 
   /** Bind on the rendered default slot (`@slotchange=${label.onSlotChange}`); also heard on the host. */

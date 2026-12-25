@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -522,14 +523,14 @@ describe('lr-tour: target, tab', () => {
     });
     tour.addEventListener('lr-tour-end-request', () => endRequests++);
     await focusByKeyboard(opener);
-    const originalOverflow = document.documentElement.style.overflow;
+    const originalOverflow = pageOverflow();
     __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.reject(new Error('positioning unavailable')));
     try {
       tour.start();
       await waitUntil(() => !tour.open, 'unavailable placement did not close the tour');
       await tour.updateComplete;
       expect(tour.hasAttribute('open')).to.equal(false);
-      expect(document.documentElement.style.overflow).to.equal(originalOverflow);
+      expect(pageOverflow()).to.equal(originalOverflow);
       expect(focusedDescriptor()).to.include('#tour-opener');
       expect(starts).to.deep.equal([0]);
       expect(endRequests).to.equal(0);

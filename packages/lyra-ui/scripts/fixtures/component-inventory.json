@@ -5426,7 +5426,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "unread-start-index",
@@ -5908,7 +5908,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tools",
@@ -61023,9 +61023,7 @@
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
-        "direct": [
-          "lr-icon-button"
-        ],
+        "direct": [],
         "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
@@ -61684,6 +61682,62 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
+          },
+          {
+            "name": "--lr-icon-button-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-icon-button-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-icon-button-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-color, var(--lr-color-text-quiet))"
+          },
+          {
+            "name": "--lr-icon-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))"
+          },
+          {
+            "name": "--lr-icon-button-hover-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-hover-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-hover-color, var(--lr-color-brand))"
+          },
+          {
+            "name": "--lr-icon-button-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
           },
           {
             "name": "--lr-overlay-border",
@@ -64568,7 +64622,6 @@
           "lr-document-preview"
         ],
         "transitive": [
-          "lr-icon-button",
           "lr-pan-zoom"
         ],
         "ledger": "scripts/fixtures/component-integration.json"
@@ -66900,9 +66953,7 @@
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
-        "direct": [
-          "lr-icon-button"
-        ],
+        "direct": [],
         "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
@@ -67672,6 +67723,62 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-icon-button-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-icon-button-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-icon-button-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-color, var(--lr-color-text-quiet))"
+          },
+          {
+            "name": "--lr-icon-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))"
+          },
+          {
+            "name": "--lr-icon-button-hover-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-hover-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-dialog-close-hover-color, var(--lr-color-brand))"
+          },
+          {
+            "name": "--lr-icon-button-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
+          },
+          {
             "name": "--lr-overlay-border",
             "deprecated": null,
             "hasDefault": true,
@@ -67820,7 +67927,6 @@
           "lr-badge",
           "lr-chip",
           "lr-drawer",
-          "lr-icon-button",
           "lr-pan-zoom",
           "lr-result-field"
         ],
@@ -76007,7 +76113,6 @@
           "lr-community-card",
           "lr-drawer",
           "lr-entity-chip",
-          "lr-icon-button",
           "lr-number-input",
           "lr-pagination",
           "lr-path-strip",
@@ -80258,6 +80363,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "without-windowing",
+            "property": "withoutWindowing",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -80337,6 +80452,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "undefined"
+          },
+          {
+            "name": "withoutWindowing",
+            "attribute": "without-windowing",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],
@@ -117089,7 +117214,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tab-size",
@@ -117327,7 +117452,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tabSize",
@@ -118176,7 +118301,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tab-size",
@@ -118406,7 +118531,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tabSize",
@@ -125454,7 +125579,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tool-display",
@@ -125622,7 +125747,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "toolDisplay",
@@ -140764,9 +140889,7 @@
           "lr-signature-pad",
           "lr-virtual-list"
         ],
-        "transitive": [
-          "lr-icon-button"
-        ],
+        "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [],
@@ -182447,8 +182570,7 @@
           "lr-virtual-list"
         ],
         "transitive": [
-          "lr-drawer",
-          "lr-icon-button"
+          "lr-drawer"
         ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
@@ -185994,7 +186116,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tab-size",
@@ -186194,7 +186316,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tabSize",
@@ -186595,7 +186717,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tab-size",
@@ -186795,7 +186917,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": "plain"
+            "default": "progressive"
           },
           {
             "name": "tabSize",
@@ -190063,9 +190185,7 @@
         "direct": [
           "lr-drawer"
         ],
-        "transitive": [
-          "lr-icon-button"
-        ],
+        "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [
@@ -191632,6 +191752,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "without-row-reuse",
+            "property": "withoutRowReuse",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -192451,6 +192581,16 @@
             "type": "boolean",
             "readonly": false,
             "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutRowReuse",
+            "attribute": "without-row-reuse",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
             "deprecated": null,
             "hasDefault": true,
             "default": false
@@ -214923,6 +215063,16 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "without-windowing",
+            "property": "withoutWindowing",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -215051,6 +215201,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "undefined"
+          },
+          {
+            "name": "withoutWindowing",
+            "attribute": "without-windowing",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [
@@ -215268,6 +215428,22 @@
               {
                 "parameters": [],
                 "returnType": "Promise<void>"
+              }
+            ]
+          },
+          {
+            "name": "revealNode",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "id",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "Promise<boolean>"
               }
             ]
           },

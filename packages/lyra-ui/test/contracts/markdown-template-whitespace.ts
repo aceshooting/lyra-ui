@@ -19,6 +19,7 @@ describe('template whitespace', () => {
     const el = document.createElement(tag) as MarkdownElement;
     el.content = content;
     el.streaming = options.streaming ?? false;
+    el.streamingRender = 'plain';
     if (options.dir) el.setAttribute('dir', options.dir);
     wrapper.appendChild(el);
     await el.updateComplete;

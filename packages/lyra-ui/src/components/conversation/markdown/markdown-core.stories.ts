@@ -222,7 +222,7 @@ export const ProgressiveStreaming: Story = {
       const element = (event.currentTarget as HTMLElement).parentElement!.querySelector('lr-markdown-core') as LyraMarkdownCore;
       element.streaming = !element.streaming;
     }}>Toggle completion</button>
-    <lr-markdown-core streaming streaming-render="progressive" code-block-header
+    <lr-markdown-core streaming code-block-header
       .content=${'# Settled heading\n\nA **rendered paragraph**.\n\n```js\nconst answer = 42;\n```\n\nCurrent tail'}></lr-markdown-core>
   </div>`,
 };

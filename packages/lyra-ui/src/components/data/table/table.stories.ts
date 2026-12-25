@@ -541,15 +541,16 @@ export const Paginated: Story = {
     ></lr-table>`,
 };
 
-/** `recycle-rows` hands the DOM of rows leaving the page to rows entering it. Use it for large tables
- *  whose custom cell templates bind all of their state. */
+/** Rows entering the page take over the DOM of rows leaving it. `recycle-rows` extends that to rows with
+ *  custom elements such as this badge, for templates that bind all of their state; `without-row-reuse`
+ *  turns reuse off. */
 export const RecycledRows: Story = {
   render: () =>
     html`<lr-table
       recycle-rows
       filterable
       page-size="25"
-      .columns=${columns}
+      .columns=${[columns[0]!, { ...columns[1]!, sortValue: (r: DemoRow) => r.score, cell: (r: DemoRow) => html`<lr-badge>${r.score}</lr-badge>` }]}
       .rows=${Array.from({ length: 1000 }, (_, index) => ({ id: `r${index}`, name: `Row ${index + 1}`, score: (index * 37) % 100 }))}
       .rowKey=${(r: DemoRow) => r.id}
     ></lr-table>`,

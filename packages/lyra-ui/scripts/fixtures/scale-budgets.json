@@ -1575,6 +1575,10 @@
       },
       "500 declarative items ArrowDown": {
         "itemUpdates": 0
+      },
+      "5000 data rows expandAll": {
+        "mountedRows": 22,
+        "nodes": 321
       }
     },
     "lr-unit-picker": {

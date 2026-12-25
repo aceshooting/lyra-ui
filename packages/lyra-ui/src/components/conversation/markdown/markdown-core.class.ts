@@ -116,7 +116,7 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * authored `pre` without `part="code-block"` or `dir` takes each line's direction from its first
  * strong character, and an explicit `dir` on authored code always wins. An outer
  * `::part(code-block)`/`::part(inline-code)` rule can restore right-to-left code; it cannot reach
- * the streaming plain-text view, whose code runs carry no part. The streaming recognition is a
+ * the plain-text view, whose code runs carry no part. Recognition in that view is a
  * heuristic: indented (four-space) code blocks, fences inside blockquotes or on a list-marker line,
  * and code spans crossing a line break are not isolated until the final parse. Bidi formatting
  * characters inside code are rendered as authored, not neutralized.
@@ -126,7 +126,8 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * block's language is a key in `languages`, since there is no default highlighter here to gate on
  * "is shiki installed at all"). The very first render of any content is always plain (identical to
  * `<lr-markdown>`'s own output); highlighting arrives as an asynchronous upgrade one render
- * later, once the fine-grained highlighter resolves. Plain streaming defers highlighting until completion; progressive streaming highlights settled blocks.
+ * later, once the fine-grained highlighter resolves.
+ * Plain streaming defers highlighting until completion; progressive streaming, the default, highlights settled blocks.
  *
  * Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
  * `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -309,7 +310,7 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @cssprop --lr-icon-button-radius - Code-block action button corner radius.
  * @event lr-copy - Fired after a code-header clipboard write succeeds, with its immutable outcome.
  * @event lr-copy-error - Fired after a code-header clipboard write fails, with its immutable outcome.
- * @csspart streaming-tail - The current uncommitted text during progressive streaming.
+ * @csspart streaming-tail - The unfinished end of a stream while it can only show as text.
  * @status stable
  * @since 4.0.0
  */

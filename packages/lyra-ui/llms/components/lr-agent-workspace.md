@@ -238,5 +238,5 @@ inside the workspace, and `overflow` makes the capped region scrollable instead 
 component-owned custom property duplicates this, because a `::part()` rule from your tree already
 wins over the shadow stylesheet regardless of specificity.
 
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
 reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.

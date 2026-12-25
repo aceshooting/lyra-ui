@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil, oneEvent, nextFrame } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-command-palette.js';
@@ -130,7 +131,7 @@ describe('command palette native modal and result scrolling', () => {
     list.dispatchEvent(new Event('scroll'));
     await nextFrame(); await nextFrame();
     expect(document.activeElement === outside).to.equal(true);
-    expect(document.documentElement.style.overflow).not.to.equal('hidden');
+    expect(pageOverflow()).not.to.equal('hidden');
     wrapper.append(palette);
     await palette.updateComplete;
     await waitUntil(() => palette.shadowRoot!.activeElement === input);

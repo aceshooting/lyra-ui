@@ -1,4 +1,5 @@
 import { expect, fixture, html as fixtureHtml, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { LitElement, html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { ModalSurfaceController } from './modal-surface-controller.js';
@@ -66,12 +67,12 @@ describe('ModalSurfaceController.reconnect', () => {
     try {
       target.append(host);
       expect(focusedId(host), 'focus before the update').to.equal('first');
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
       await host.updateComplete;
       expect([focusedId(host), presented(host), host.activations]).to.deep.equal(['first', true, 1]);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await host.updateComplete;
-      expect([host.open, document.documentElement.style.overflow]).to.deep.equal([false, '']);
+      expect([host.open, pageOverflow()]).to.deep.equal([false, '']);
     } finally {
       target.remove();
     }
@@ -89,7 +90,7 @@ describe('ModalSurfaceController.reconnect', () => {
       target.append(host);
       expect(host.activations).to.equal(2);
       await host.updateComplete;
-      expect([focusedId(host), presented(host), document.documentElement.style.overflow]).to.deep.equal(['first', true, 'hidden']);
+      expect([focusedId(host), presented(host), pageOverflow()]).to.deep.equal(['first', true, 'hidden']);
     } finally {
       host.overlay?.deactivate();
       target.remove();

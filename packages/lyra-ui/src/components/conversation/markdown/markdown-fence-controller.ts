@@ -125,9 +125,10 @@ export class MarkdownFenceController implements ReactiveController {
     if (!root) return;
     const version = this.options.contentVersion();
     if (root !== this.contentRoot || version !== this.contentVersion) {
+      const roots = root === this.contentRoot ? this.options.getChangedRoots() : [root];
       this.contentRoot = root;
       this.contentVersion = version;
-      this.sync(root);
+      this.sync(root, roots);
     }
     for (const mount of [...this.mounts]) {
       const renderer = ownRenderer(this.renderers, mount.fence.language);
@@ -142,7 +143,7 @@ export class MarkdownFenceController implements ReactiveController {
     if (!active || active === body || active === documentElement) (focused as HTMLElement).focus({ preventScroll: true });
   }
 
-  private sync(root: HTMLElement): void {
+  private sync(root: HTMLElement, changed: readonly ParentNode[]): void {
     const detached: FenceMount[] = [];
     const mounted = new Set<Element>();
     for (const mount of this.mounts) {
@@ -152,7 +153,7 @@ export class MarkdownFenceController implements ReactiveController {
     if (this.renderers) {
       const prefix = `${this.options.nonce()}:`;
       const selector = `pre[${MARKDOWN_FENCE_ATTRIBUTE}^="${prefix}"]`;
-      for (const candidate of this.options.getChangedRoots()) {
+      for (const candidate of changed) {
         const blocks = [
           ...(candidate.nodeType === 1 && (candidate as Element).matches(selector) ? [candidate as HTMLElement] : []),
           ...candidate.querySelectorAll<HTMLElement>(selector),

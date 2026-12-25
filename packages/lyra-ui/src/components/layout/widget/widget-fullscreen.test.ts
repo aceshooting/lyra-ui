@@ -1,4 +1,5 @@
 import '../../lr-button.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -40,7 +41,7 @@ it("toggles fullscreen on fullscreen-button click, locking scroll and adding a b
 
   expect(el.fullscreen).to.be.true;
   expect(el.hasAttribute("fullscreen")).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
   expect(el.shadowRoot!.querySelector('[part="backdrop"]')).to.exist;
 
   (
@@ -51,7 +52,7 @@ it("toggles fullscreen on fullscreen-button click, locking scroll and adding a b
   await el.updateComplete;
 
   expect(el.fullscreen).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
   expect(el.shadowRoot!.querySelectorAll('[part="backdrop"]').length).to.equal(
     0
   );
@@ -184,11 +185,11 @@ it("releases the scroll lock on disconnect while fullscreen", async () => {
     ) as HTMLButtonElement
   ).click();
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   el.remove();
 
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("restores the scroll lock and keydown trap when reparented while still fullscreen", async () => {
@@ -201,19 +202,19 @@ it("restores the scroll lock and keydown trap when reparented while still fullsc
     ) as HTMLButtonElement
   ).click();
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   const otherContainer = document.createElement("div");
   document.body.appendChild(otherContainer);
   otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
   expect(el.fullscreen).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   await el.updateComplete;
 
   expect(el.fullscreen).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 
   otherContainer.remove();
 });

@@ -36,7 +36,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('h1') === heading).to.equal(true);
     expect(element.shadowRoot!.querySelector('strong')?.textContent).to.equal('configured');
-    expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('live tail appended');
+    expect([...element.shadowRoot!.querySelectorAll('p')].at(-1)?.textContent).to.equal('live tail appended');
     element.streaming = false;
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('strong')?.textContent).to.equal('configured');

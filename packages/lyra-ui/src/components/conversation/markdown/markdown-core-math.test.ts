@@ -29,7 +29,7 @@ function connectWithFirstUpdateHeld<T extends HTMLElement>(tag: string): T {
 describe("streaming raf scheduling / renderMarkdown guards", () => {
   it("keeps rapid streaming content in plain-text mode without parsing accumulated Markdown", async () => {
     const el = (await fixture(
-      html`<lr-markdown-core content="Initial"></lr-markdown-core>`
+      html`<lr-markdown-core streaming-render="plain" content="Initial"></lr-markdown-core>`
     )) as LyraMarkdownCore;
     await waitUntil(() => !el.hasAttribute("aria-busy"));
     type Internals = { renderMarkdown(): void; renderedHtml: string | null };

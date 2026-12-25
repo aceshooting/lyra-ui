@@ -2129,11 +2129,20 @@ events with the same name, and check nested event targets and existing canonical
 
 | Component | Property | Semantic change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
+| `<lr-agent-workspace>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-file-tree>` | `nodes` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
+| `<lr-markdown>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-markdown-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-message-parts>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-native-time-input>` | `type` | type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. |
 | `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. |
 | `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. |
+| `<lr-streaming-text>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-streaming-text-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-table>` | `expandedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-table>` | `recycleRows` | Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows. |
 | `<lr-table>` | `selectedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-tree>` | `data` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
 
 | Component | Kind | Deprecated name | Replacement (manual) |
 |---|---|---|---|

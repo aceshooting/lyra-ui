@@ -173,12 +173,10 @@ export interface LyraMessagePartsEventMap
  * Part ids are unique, nonempty occurrence identities. Empty ids are omitted; when malformed
  * input repeats an id, the first occurrence wins and later duplicates are ignored. Rendering,
  * citation ranks, retry payloads, and error announcements all consume that same projection.
- * Streaming text and reasoning parts forward that state into their nested Markdown renderer, so
- * parsing/highlighting coalesces until the same-id part becomes complete.
- * With the default `streaming-render="plain"`, streaming text and reasoning show accumulated
- * plain text and Markdown parsing and syntax highlighting wait until that part completes;
- * `streaming-render="progressive"` renders each settled top-level block as Markdown while the
- * part is still streaming.
+ * Streaming text and reasoning parts forward that state into their nested Markdown renderer.
+ * With the default `streaming-render="progressive"` they render as Markdown while they arrive;
+ * `streaming-render="plain"` shows accumulated plain text, and Markdown parsing and syntax
+ * highlighting wait until the same-id part completes.
  *
  * Interrupted parts retain their content and show interruption status. When their optional
  * `interruption.resumable` is true, a resume button emits `lr-part-resume` without changing the
@@ -358,7 +356,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   @property({ attribute: false }) widgetBindingState?: unknown;
 
   /** Rendering mode forwarded to built-in text and reasoning Markdown parts. */
-  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'plain';
+  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
   /** Adds source-copy headers to built-in text and reasoning Markdown parts. Custom renderers replace this surface. */
   @property({ type: Boolean, attribute: 'code-block-header' }) codeBlockHeader = false;
   /** Raw-HTML handling forwarded to built-in text and reasoning Markdown parts (`sanitize`, the

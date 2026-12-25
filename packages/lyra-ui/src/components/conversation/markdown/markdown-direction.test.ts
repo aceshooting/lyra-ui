@@ -15,6 +15,7 @@ describe('Markdown code direction', () => {
       const source = 'العربية `--flag` prose\n```js\nconst x = 1;\n```\n';
       el.content = source;
       el.streaming = true;
+      el.streamingRender = 'plain';
       host.append(el);
       await el.updateComplete;
       const root = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
@@ -79,6 +80,8 @@ async function mountRtl(name: string, content: string, props: Partial<LyraMarkdo
   const host = await fixture<HTMLElement>(html`<div dir="rtl" style="inline-size: 400px"></div>`);
   const el = document.createElement(name) as LyraMarkdown;
   el.withoutSyntaxHighlighting = true;
+  // The source fallback is what these cases look at while a stream is open.
+  el.streamingRender = 'plain';
   Object.assign(el, props);
   el.content = content;
   host.append(el);

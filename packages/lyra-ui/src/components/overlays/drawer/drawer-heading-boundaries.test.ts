@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
@@ -25,14 +26,14 @@ it('refreshes a contained drawer referenced heading on opening, mutation and rec
   const el = wrapper.querySelector<LyraDrawer>('lr-drawer')!;
   const outside = wrapper.querySelector<HTMLButtonElement>('[data-outside]')!;
   const headingText = el.querySelector('span')!;
-  const previousOverflow = document.documentElement.style.overflow;
+  const previousOverflow = pageOverflow();
   await focusByKeyboard(outside);
   try {
     await el.show();
     await waitUntil(() => panelName(el) === 'Initial heading', 'the first open resolves the referenced heading');
     expect(document.activeElement === outside).to.equal(true);
     expect(outside.inert).to.equal(false);
-    expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+    expect(pageOverflow()).to.equal(previousOverflow);
     expect(el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('aria-modal')).not.to.equal('true');
     headingText.textContent = '  ';
     await waitUntil(() => panelName(el) === 'Fallback title', 'an empty referenced heading uses the visible fallback');
@@ -45,7 +46,7 @@ it('refreshes a contained drawer referenced heading on opening, mutation and rec
     expect(el.open).to.equal(true);
     expect(document.activeElement === outside).to.equal(true);
     expect(outside.inert).to.equal(false);
-    expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+    expect(pageOverflow()).to.equal(previousOverflow);
     await sendKeys({ press: 'Escape' });
     await el.updateComplete;
     expect(el.open).to.equal(true);
@@ -80,7 +81,6 @@ it('wraps a long drawer heading beside the close button and scopes --lr-drawer-c
   await el.updateComplete;
   const heading = el.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
   const close = el.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
-  const closeNative = close.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
   const bodyBtn = el.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('#drawer-body-btn')!;
   await bodyBtn.updateComplete;
   const bodyNative = bodyBtn.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
@@ -92,20 +92,20 @@ it('wraps a long drawer heading beside the close button and scopes --lr-drawer-c
   expect(closeRect.left, 'close button stays beside the heading').to.be.at.least(headingRect.right - 1);
   expect(closeRect.top, 'close button stays beside the heading on row 1, not below it').to.be.lessThan(headingRect.bottom);
 
-  expect(getComputedStyle(closeNative).color, '--lr-drawer-close-color beats --lr-dialog-close-color').to.equal('rgb(12, 34, 56)');
+  expect(getComputedStyle(close).color, '--lr-drawer-close-color beats --lr-dialog-close-color').to.equal('rgb(12, 34, 56)');
   expect(getComputedStyle(bodyNative).color, 'body icon button is unaffected').to.not.equal('rgb(12, 34, 56)');
 
   try {
-    await hoverUntilMatched(closeNative, 'drawer close button receives hover');
+    await hoverUntilMatched(close, 'drawer close button receives hover');
     await waitUntil(
-      () => getComputedStyle(closeNative).color === 'rgb(65, 43, 21)' &&
-        getComputedStyle(closeNative).backgroundColor === 'rgb(90, 80, 70)',
+      () => getComputedStyle(close).color === 'rgb(65, 43, 21)' &&
+        getComputedStyle(close).backgroundColor === 'rgb(90, 80, 70)',
       'drawer close button applies hover tokens',
     );
     await resetMouse();
-    await waitUntil(() => !closeNative.matches(':hover'), 'drawer close button leaves hover');
+    await waitUntil(() => !close.matches(':hover'), 'drawer close button leaves hover');
     el.style.removeProperty('--lr-drawer-close-color');
-    expect(getComputedStyle(closeNative).color, 'falls back to --lr-dialog-close-color when unset').to.equal('rgb(1, 2, 3)');
+    expect(getComputedStyle(close).color, 'falls back to --lr-dialog-close-color when unset').to.equal('rgb(1, 2, 3)');
   } finally {
     await resetMouse();
     await el.hide();

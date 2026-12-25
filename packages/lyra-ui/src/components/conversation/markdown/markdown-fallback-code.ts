@@ -1,4 +1,5 @@
 import { isMarkdownFenceCloser, matchMarkdownFenceLine, type MarkdownFenceLine } from './markdown-fence.js';
+import { extendsText } from '../../../internal/text-prefix.js';
 
 const MARKDOWN_FALLBACK_BLOCK_RUN_MAX = 128;
 const MARKDOWN_FALLBACK_INLINE_RUN_MAX = 128;
@@ -53,7 +54,7 @@ export class MarkdownFallbackCodeScanner {
 
   segments(content: string): readonly MarkdownFallbackSegment[] | null {
     if (content === this.source) return this.lastResult;
-    if (!content.startsWith(this.source)) this.reset();
+    if (!extendsText(content, this.source)) this.reset();
     this.source = content;
     while (this.scannedTo < content.length) {
       const at = this.scannedTo++;

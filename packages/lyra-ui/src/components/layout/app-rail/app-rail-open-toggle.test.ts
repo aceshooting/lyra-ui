@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
 import '../../lr-app-rail.js';
@@ -691,11 +692,11 @@ it("locks document scroll while the overlay is open and releases it on close", a
   await el.updateComplete;
   el.open = true;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   el.open = false;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("releases the scroll lock on disconnect while the overlay is open", async () => {
@@ -705,11 +706,11 @@ it("releases the scroll lock on disconnect while the overlay is open", async () 
   fireMobileChange(el, true);
   await el.updateComplete;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   el.remove();
 
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("restores the scroll lock and keydown trap when reparented while the overlay is still open", async () => {
@@ -729,18 +730,18 @@ it("restores the scroll lock and keydown trap when reparented while the overlay 
     html`<lr-app-rail open><button>a</button></lr-app-rail>`
   )) as LyraAppRail;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   const otherContainer = document.createElement("div");
   document.body.appendChild(otherContainer);
   otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   await el.updateComplete;
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 
   otherContainer.remove();
 });

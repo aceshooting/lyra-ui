@@ -260,7 +260,7 @@ describe('tree bulk expansion cost', () => {
       label: `Branch ${branch}`,
       children: Array.from({ length: 5 }, (_, leaf) => ({ id: `b${branch}-${leaf}`, label: `Leaf ${leaf}` })),
     }));
-    const el = await fixture<LyraTree>(html`<lr-tree label="Wide" .data=${wide}></lr-tree>`);
+    const el = await fixture<LyraTree>(html`<lr-tree label="Wide" without-windowing .data=${wide}></lr-tree>`);
     const proto = customElements.get('lr-tree-item')!.prototype as { childItems(): unknown[] };
     const original = proto.childItems;
     let walks = 0;

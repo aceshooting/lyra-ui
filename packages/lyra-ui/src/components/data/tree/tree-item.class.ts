@@ -2,7 +2,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, render as renderTemplate, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -33,6 +33,7 @@ import {
   childTreeItemOwnerContext,
   fromInteractiveDescendant,
   TREE_ITEM_OWN_UPDATE_COMPLETE,
+  TREE_ITEM_RELEASE,
   treeItemBulkMotion,
   treeItemDataExpansion,
   treeItemOwnerContext,
@@ -367,7 +368,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   }
 
   private rememberExpansion(value: boolean): void {
-    if (this.isConnected && this.item) treeItemDataExpansion(this)?.write(this.item, value);
+    const { childRows, syncOwner } = this.ownerContext;
+    if (!this.item || !(this.isConnected || childRows)) return;
+    treeItemDataExpansion(this)?.write(this.item, value);
+    // A row of a windowed tree may be detached, and mounting one is no change to report.
+    if (childRows) syncOwner?.();
   }
 
   private setExpanded(value: boolean): boolean {
@@ -495,6 +500,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   childItems(): LyraTreeItem[] {
     const itemTag = tag('tree-item');
     if (this.item) {
+      const { childRows } = this.ownerContext;
+      if (childRows) return childRows(this) as LyraTreeItem[];
       if ((!this.expanded && !this._collapsing) || !this.item.children?.length) return [];
       const base = this.shadowRoot?.firstElementChild;
       let container = base && base.childElementCount > 1 ? base.children[1]?.firstElementChild ?? null : null;
@@ -730,6 +737,17 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     this.cancelLifecycleTimer();
   }
 
+  /** A row of a windowed tree renders only while it is attached. */
+  protected override shouldUpdate(changed: PropertyValues): boolean {
+    const update = super.shouldUpdate(changed);
+    return update && (this.isConnected || !this.ownerContext.childRows);
+  }
+
+  /** @internal */
+  [TREE_ITEM_RELEASE](): void {
+    if (this.hasUpdated && !this.isConnected) renderTemplate(nothing, this.renderRoot, this.renderOptions);
+  }
+
   private actualChildItems(): LyraTreeItem[] {
     return this.childItems();
   }
@@ -840,7 +858,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (!this.isConnected) return;
     // Expanding (by any route, including a direct `expanded` write) or a refreshed `item` renders
     // new child rows that start without hierarchy context. The owning tree supplies it.
-    if (changed.has('expanded') || changed.has('item')) this.ownerContext.syncOwner?.();
+    const { childRows, syncOwner } = this.ownerContext;
+    if (!childRows && (changed.has('expanded') || changed.has('item'))) syncOwner?.();
   }
 
   private syncDataExpansion(changed: PropertyValues): void {
@@ -875,7 +894,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     const commit = ++this.commitGeneration;
     const generation = ++this.lifecycleGeneration;
     this.cancelLifecycleTimer();
-    this._collapsing = !expanded && !bulkMotion?.reduced;
+    this._collapsing = !expanded && !bulkMotion?.reduced && !this.ownerContext.childRows;
     // Not through the public setter, which would end the lifecycle this toggle is starting.
     this.setExpanded(expanded);
     this.rememberExpansion(expanded);
@@ -960,6 +979,11 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.lifecycleTimer.schedule(style.duration, finish);
     };
 
+    // Child rows of a windowed tree are not inside this item, so there is no motion to wait for.
+    if (this.ownerContext.childRows) {
+      finish();
+      return;
+    }
     if (bulkMotion?.batch) {
       if (bulkMotion.reduced) {
         bulkMotion.batch.pending.push({ read: () => null, apply: finish });
@@ -1069,6 +1093,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     const context = this.ownerContext;
     if (
       context.ownsSelection &&
+      !context.childRows &&
       context.depth < TREE_MAX_RENDER_DEPTH &&
       (!this.item || ((this.expanded || this._collapsing) && Boolean(this.item.children?.length)))
     ) {
@@ -1286,6 +1311,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       </div>`;
     }
     const renderChildren =
+      !context.childRows &&
       !this.isDisabled &&
       context.depth < TREE_MAX_RENDER_DEPTH &&
       Boolean(item.children?.length) &&

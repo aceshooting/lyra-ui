@@ -1,4 +1,3 @@
-// policy-allow(component-dependency: lr-icon): The composed tab group reaches the lean icon button only through its drawer, which slots the close SVG.
 export * from './layout/drilldown-panel/drilldown-panel.class.js';
 import { LyraDrilldownPanel } from './layout/drilldown-panel/drilldown-panel.class.js';
 import { defineElement } from '../internal/prefix.js';

@@ -5350,8 +5350,10 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `folderIcon(): SVGTemplateResult`, `pauseIcon(): SVGTemplateResult`,
   `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
-  `doc.documentElement` scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release
-  concurrently, restores the original `overflow` only when the last lock releases.
+  page scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release concurrently,
+  restores the original `overflow` only when the last lock releases. It sets `overflow: hidden` on
+  `doc.body` when the root element leaves its own overflow `visible` and no scrollbar width has to be
+  compensated for, and on `doc.documentElement` otherwise.
 - **`form-summary` → `collectFormErrors(form)`, `focusFormError(entry)`, and
   `FormErrorSummaryController`** — collects invalid native and form-associated `lr-*` controls from
   an `HTMLFormElement` in document order (cross-realm and DOM-clobbering safe), pairs each with its
@@ -20825,11 +20827,19 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   and an assignment made while it is being read (from its own iterator) wins. Assign an array, a `Set` or any
   other iterable; reads return a frozen detached array without duplicates, the same type as
   `lr-selection-change` carries. Reassign to update
-- `recycleRows: boolean = false` (`recycle-rows`, reflected) — lets rows entering the page reuse the DOM
-  of rows leaving it, so sorting, filtering and paging large tables create far fewer elements. Rows that
-  stay, a focused row and rows in another selected state keep their own DOM. Turn it on only when every
-  custom `cell` template binds all of its state: a value set on an element from outside, or state a
-  nested component keeps itself (an open menu, an expanded group), would otherwise show on another row.
+- `withoutRowReuse: boolean = false` (`without-row-reuse`) — creates new DOM for every row that enters the
+  page. By default an entering row takes over the DOM of a row that leaves, so sorting, filtering and
+  paging create far fewer elements and a `<tr>` can show another record later. Rows that stay keep their
+  own DOM, and these are never handed over: a row the user clicked, focused, typed in or opened something
+  in; a row returned by `rowElement()`, `cellElement()` or `expandedContentElement()`; a row in another
+  selected state. Nothing is reused while the body contains a custom element, `<img>`, `<canvas>`,
+  `<video>`, `<audio>`, `<iframe>`, `<object>` or `<embed>`, whose own state or picture could show on
+  another row. Set it when code changes elements inside native cells directly, or keeps rows found
+  with its own query.
+- `recycleRows: boolean = false` (`recycle-rows`, reflected) — also reuses rows that contain such custom
+  elements or media. Turn it on only when every `cell` template binds all of the state they show: a
+  progress bar would animate from the previous row's value, and a component that announces changes would
+  announce them. No effect with `withoutRowReuse`.
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the
@@ -23581,6 +23591,28 @@ leaves, `multiple` toggles an item or a branch's `subtree`, and `leaf-multiple` 
 These adapters expose exploration and selection, with no component source search/copy controls.
 `maxNodes` governs the legacy data model, not the source total or its fixed window bounds.
 
+**Large data trees are windowed.** When `data` holds more than 500 nodes, `lr-tree` mounts only the
+rows near the viewport (at most 301), in the virtual list `treeSource` uses. The tree still grows with
+its rows, and the nearest scrolling ancestor, or the page, scrolls them. Mounted rows are ordinary
+`<lr-tree-item>` children with the same parts, slots, ARIA values and events; keyboard navigation,
+selection with its cascade, reordering and bulk operations cover unmounted rows too. What differs
+from a smaller tree:
+
+- `querySelectorAll('lr-tree-item')`, a `MutationObserver` and printing see only the mounted rows.
+  Read `selectedItems`, event details or your own data instead.
+- Every row is a direct child of the tree; a branch does not contain its child rows. A style or
+  attribute set on a branch item does not reach them, except `inert`, `hidden` and `aria-hidden`,
+  which still exclude the whole subtree. `childItems()` works as before.
+- An item for an unmounted row, for example in `selectedItems`, is not in the document. Its identity
+  and your own classes and listeners on it last as long as its id stays in `data`.
+- A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
+- Expanding and collapsing is not animated.
+- Browser find-in-page finds unmounted rows (label, description and badges) in browsers that support
+  `hidden="until-found"`; in others it finds mounted rows only.
+
+Set `without-windowing` (`withoutWindowing: boolean = false`, reflected) to mount every row. Declarative
+items and trees of up to 500 nodes always mount every row.
+
 **With `treeSource` undefined, two legacy child models are accepted and never interleave.**
 
 - **Declarative** (mirrors the upstream markup, so a tag rename is the whole migration): write
@@ -23737,6 +23769,10 @@ stranding it, and the state is observed live (`attributeFilter: ['selected', 'di
 **Methods:** `revealSourceKey(key: string): Promise<boolean>` asks the source to reveal a global
 key and focuses its current visible row; it resolves `false` for absent, invalid, obsolete or
 unset-source requests. Source `reveal` responses need a valid `focusIndex` to resolve successfully.
+`revealNode(id: string): Promise<boolean>` does the same for `data`, windowed or not: it opens the
+node's ancestors, scrolls to its row and focuses it. It resolves `false` when the id is absent,
+disabled or below a disabled node, or when focus moved elsewhere meanwhile. With `treeSource` it is
+`revealSourceKey()`.
 `expandAll(): Promise<void>`, `collapseAll(): Promise<void>` (both iterative, bounded
 by hierarchy depth, and resolved only after the affected rendered item cascade settles). Items at
 each depth expand together, preserving their individual lifecycle events, motion durations and lazy
@@ -25657,6 +25693,9 @@ The source budget remains 10,000 inspected positions. The composed `<lr-tree>` h
 `maxNodes` rows: when the
 whole listing is larger, each collapsed directory is projected as a single lazy row whose children
 load from the snapshot when it expands, so every top-level entry stays reachable;
+`withoutWindowing: boolean = false` (attribute `without-windowing`, reflected) mounts every row of a
+listing; without it, a listing of more than 500 nodes mounts only the rows near the viewport, as
+`<lr-tree>` describes;
 `selectedPath: string | null = null` (attribute `selected-path`), and `label?: string` — an
 accessible-name override for the internal `<lr-tree>`, where omission reads back `undefined` and falls
 back to the localized default while an explicitly empty string renders as an empty label.
@@ -38109,9 +38148,9 @@ lifecycle.
 controls, rendered before the built-in close button), `footer` — all inherited from `lr-dialog`.
 
 **CSS parts:** `base`; `backdrop overlay`; `panel dialog`; `header`; `heading title label`;
-`header-actions`; `close-button close-button__base`; `close-button-control` (also `close-button__button`, the same native control); `body`; `footer`.
-Names grouped together are aliases on the same functional node; `close-button-control` is the
-composed `<lr-icon-button>`'s own native `<button>`, inherited from `lr-dialog` as of 16.0.0.
+`header-actions`; `close-button close-button__base close-button-control close-button__button`; `body`; `footer`.
+Names grouped together are aliases on the same functional node. The close button is a native
+`<button>` inherited from `lr-dialog`.
 
 **Themeable custom properties:** mapped `--size` controls the active axis. For start/end drawers,
 the inherited `--width` and `--lr-dialog-width` remain compatibility fallbacks when neither
@@ -38174,6 +38213,7 @@ Further custom properties:
 - `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`): Text colour of the drawer panel.
 - `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`): Inherited dialog close-button tokens.
 - `--lr-drawer-close-color` (default `var(--lr-dialog-close-color, var(--lr-color-text-quiet))`), `--lr-drawer-close-hover-color` (default `var(--lr-dialog-close-hover-color, var(--lr-color-brand))`) and `--lr-drawer-close-hover-bg` (default `var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))`): Drawer-scoped close-button foreground and hover/press background tokens; win over `--lr-dialog-close-*` without cascading `--lr-icon-button-*` into slotted body controls.
+- `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and `--lr-icon-button-active-border`: The shared icon-button tokens also paint the close button. Set on the drawer or an ancestor, they reach slotted icon buttons too.
 - `--lr-dialog-header-bg` (default `transparent`): Background of the header row.
 - `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`): Border shorthand of the header's bottom rule; `none` removes it. The footer rule keeps `--lr-dialog-divider-color`.
 - `--lr-dialog-header-wrap` (default `wrap`): Flex wrapping (`flex-wrap`) of the header row.
@@ -38387,13 +38427,12 @@ what it actually renders (its assigned content or its own fallback), so an empty
 empty row.
 
 **CSS parts:** `base`; `backdrop overlay`; `panel dialog`; `header`; `heading title label`;
-`header-actions`; `close-button close-button__base`; `close-button-control`; `body`; `footer`.
+`header-actions`; `close-button close-button__base close-button-control close-button__button`; `body`; `footer`.
 Names grouped together are additive aliases on the same functional node, so a mapped
 `::part(title)` rule styles the same visible title as Lyra's `::part(heading)`.
-`close-button-control` is the composed `<lr-icon-button>`'s own native `<button>`: as of 16.0.0 the
-close button IS an `<lr-icon-button>`, so `close-button`/`close-button__base` name that host and the
-painted surface sits one boundary deeper. `<lr-drawer>` inherits this control and now registers
-`<lr-icon-button>` itself.
+The close button is one native `<button>` painted from the shared `--lr-icon-button-*` tokens, so all
+four of its part names style the same painted surface. Importing `<lr-dialog>` or `<lr-drawer>` does
+not register `<lr-icon-button>`; import that component where an application uses it.
 
 **The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls,
 so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
@@ -38410,7 +38449,7 @@ It never steals initial focus from real content: an `[autofocus]` element wins, 
 focusable control _inside_ the body, and the body itself is used only when there is nothing else to
 focus. So a dialog full of form controls focuses its first control, and a dialog full of text is scrollable with the arrow keys, Page Up/Down and Home/End once Tab reaches it.
 
-**Border reaches the composed close control the same way background/color/radius do.** This
+**Border reaches the close button the same way background/color/radius do.** This
 component paints no resting border of its own, so it relays no `--_lr-icon-button-border-default`
 into the close control's private fallback tier — but that absence is not a gap. The public
 `--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm of the token
@@ -38422,8 +38461,10 @@ remains the one exception that does not cross this way: set `--lr-icon-button-si
 application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
 `--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
-Further CSS parts: `close-button__button`: Web Awesome-named alias of `close-button-control`: the
-close button's own native control.
+The close button reads `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
+`--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
+`--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and
+`--lr-icon-button-active-border`. Unset, they fall back to the `--lr-dialog-close-*` tokens.
 
 **Themeable custom properties:** mapped aliases are `--backdrop-filter`, `--backdrop-color` (alias of `--lr-dialog-overlay-color`, which wins when both are set), `--width`, `--spacing`,
 `--header-spacing`, `--body-spacing`, `--footer-spacing`, `--show-duration`, and
@@ -61990,11 +62031,9 @@ uses, on unless `without-syntax-highlighting` is set. This is a pure upgrade, no
 already transparently gated by whether `shiki` is installed at all, so an app that never installs the
 peer sees plain output. The very first render of any content
 is always plain text/code; highlighting arrives as an asynchronous
-upgrade one render later once shiki resolves and the block's language is tokenized. In plain
-streaming mode (`streaming-render="plain"`), no highlighting is attempted while `streaming` is
-`true` — it applies once the stream settles, adding no per-chunk cost while content arrives; in
-`streaming-render="progressive"`, settled blocks can be highlighted while the mutable tail stays
-unhighlighted.
+upgrade one render later once shiki resolves and the block's language is tokenized. While
+`streaming`, a code block is highlighted once, when its closing fence has arrived. With
+`streaming-render="plain"`, no highlighting is attempted until streaming ends.
 
 Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
 `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -62078,26 +62117,27 @@ uses for its own `[part="body"]`.
   is still arriving and lets consumers target `lr-markdown[streaming]`. `streamingRender` selects
   the streaming presentation. Setting `streaming=false` parses and renders the latest complete
   content; busy state also remains true while parser dependencies are loading
-- `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`,
-  not reflected), where `MarkdownStreamingRender = 'plain' | 'progressive'`. The default `plain`
-  preserves the existing behavior of showing accumulated source text while streaming. In
-  `progressive` mode, completed top-level blocks render as Markdown as they settle and only the
-  trailing in-progress block remains plain text. Settled block nodes keep their identity as new
-  chunks arrive, and syntax highlighting is deferred until a block settles. An unterminated fenced
-  block is shown as an open, unhighlighted code block. The final full-document parse still runs
+- `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`,
+  not reflected), where `MarkdownStreamingRender = 'plain' | 'progressive'`. The default
+  `progressive` renders Markdown while it arrives; `plain` shows the accumulated source as text
+  until streaming ends. In `progressive` mode a finished block keeps its nodes as new chunks
+  arrive, so a selection or focus in it survives. The unfinished end shows as the Markdown it is
+  becoming: open emphasis and code spans are closed, a half-written link shows its words, and
+  markup that shows nothing yet (a lone bullet, half a tag, an image, a formula, a table without its
+  delimiter row) waits for the next chunk. An open fenced block is an unhighlighted code block, with
+  its header when `code-block-header` is set. Every intermediate state passes the same sanitizer as
+  the final one. The final full-document parse still runs
   when streaming ends, including reference links that need content from later blocks. Custom block
   tokenizers, block extensions, parser hooks, pedantic mode, and asynchronous parser configuration
-  use plain streaming; inline extensions and renderer overrides remain supported. A text tail
-  follows the surrounding direction, while its open-fence preview uses code direction. Work is
-  bounded per animation frame; after 2,000 settled groups the remaining source stays plain until
-  completion. Large code blocks defer highlighting until completion. The offscreen plain-text tail
-  uses native rendering containment: its complete text stays in the DOM, but its height is estimated
-  until it is revealed, then remembered by the browser. The scroll extent can adjust as pending text
-  comes into view or becomes settled Markdown. This applies to both Markdown variants.
-  Known limits of progressive mode: an in-progress list or table stays plain text until another
-  block follows it (and a code fence inside it reads in page direction until then); raw HTML or a
-  consumer renderer override that leaves an element open, and a reference definition whose title is
-  still open, hold rendering until they close; the `<mark>` highlight fallback (browsers without the
+  use plain streaming; inline extensions and renderer overrides remain supported. Work is
+  bounded per animation frame, and one long unfinished list or table is rendered again less often
+  the longer it gets: every frame up to 2 KiB, then one frame later for each further 2 KiB, at most
+  60. After 2,000 settled groups the remaining source shows as text until
+  completion. Large code blocks defer highlighting until completion. Text of that kind, and a large
+  source still being caught up with, is the `streaming-tail` part; offscreen, its height is estimated
+  until it is revealed. This applies to both Markdown variants.
+  Known limits of progressive mode: `fenceRenderers` are asked for a fenced block once it has
+  settled; until then it shows as code. The `<mark>` highlight fallback (browsers without the
   CSS Custom Highlight API) repaints at settle; producers should stream raw Markdown rather than
   pre-closing open constructs, because a later edit that is not an append rebuilds from the first
   changed block. With `<lr-streaming-text>`, use `content-mode="markdown"` so auto-detection does
@@ -62235,7 +62275,7 @@ ordinal (`codeRegionIndexed` "Code {index}", `codeRegionWithLanguageIndexed` "{l
 {index}", `copyCodeIndexed` "Copy code {index}"); a single block keeps `codeRegion`,
 `codeRegionWithLanguage` and `copyCode`. Each header
 adds at most eight elements toward the normal 20,000-node traversal bound.
-The `streaming-tail` part marks the stable text node used by progressive streaming updates.
+The `streaming-tail` part marks the end of a progressive stream while it can only show as text.
 
 Prefer tokens over part rules for routine prose and code styling: `--lr-markdown-block-gap`
 (default `var(--lr-space-s)` — space after every paragraph, list, heading, blockquote, code block
@@ -62368,12 +62408,11 @@ after that lazy load resolves; each instance owns its configuration. Call `rende
 </script>
 ```
 
-Progressive rendering and code-copy chrome are opt-in; the following keeps completed Markdown
-blocks visible while text streams and adds a source language label plus localized copy button to
-settled code blocks:
+Markdown renders while it streams. The code header is opt-in; the following adds a source language
+label plus localized copy button to code blocks:
 
 ````html
-<lr-markdown id="reply" streaming streaming-render="progressive" code-block-header></lr-markdown>
+<lr-markdown id="reply" streaming code-block-header></lr-markdown>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-markdown.js";
 
@@ -62545,7 +62584,7 @@ instance's isolated peer-neutral configurable parser; `htmlMode: 'sanitize' | 'e
 `link-target`), `linkSchemes?: string` (attribute `link-schemes`, the same narrowed link allowlist),
 `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`),
 `headingOffset: number = 0` (attribute `heading-offset`), `streaming: boolean = false` (reflected),
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected),
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected),
 `codeBlockHeader: boolean = false` (attribute `code-block-header`),
 `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`),
 `languages: Readonly<Record<string, ShikiLanguageSource>> = {}` (attribute: false) —
@@ -64053,12 +64092,12 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
   `<lr-markdown>`'s own `internalLinkPrefix`.
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
   `<lr-markdown>`'s own `headingOffset`.
-- `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
-  — forwarded as `streamingRender` to control progressive rendering.
+- `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected)
+  — forwarded as `streamingRender`; `plain` shows the Markdown source as text until streaming ends.
 - `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded as
   `codeBlockHeader` to enable the code label and source-copy action. See the
   `<lr-markdown>` **Properties** section for both options.
-  Use `streaming-render="progressive"` with `content-mode="markdown"`: in `auto` mode the element
+  Use progressive rendering with `content-mode="markdown"`: in `auto` mode the element
   switches from plain text to Markdown when detection first succeeds, which replaces the displayed
   reply once, mid-stream.
 - `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`) —
@@ -64129,7 +64168,7 @@ sets `math` here.
   id="out"
   coalesce-ms="80"
   streaming
-  streaming-render="progressive"
+  content-mode="markdown"
   code-block-header
 ></lr-streaming-text>
 <script type="module">
@@ -64225,7 +64264,7 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `link-schemes`); `fenceRenderers?: MarkdownFenceRenderers` (attribute: false);
 `internalLinkPrefix: string = ''`
 (attribute `internal-link-prefix`); `headingOffset: number = 0` (attribute `heading-offset`);
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute
 `without-syntax-highlighting`); `headingAnchors: boolean = false` (attribute `heading-anchors`);
 `math: boolean = false`; `mathFilter?: MarkdownMathFilter` (attribute: false); `maxHeight: string = ''` (attribute `max-height`). All are forwarded to
@@ -67163,7 +67202,7 @@ inside the workspace, and `overflow` makes the capped region scrollable instead 
 component-owned custom property duplicates this, because a `::part()` rule from your tree already
 wins over the shadow stylesheet regardless of specificity.
 
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
 reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
 
 ## `lr-message-parts`
@@ -67172,9 +67211,9 @@ Set `label` to name the message-part group. A non-empty host `aria-label` takes 
 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.
-Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and displays
-accumulated plain text without parsing or highlighting by default. The `streaming-render` property
-can opt those parts into progressive Markdown. Replacing that same-id part with `state: 'complete'`
+Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and renders
+as Markdown while it arrives. `streaming-render="plain"` displays accumulated plain text without
+parsing or highlighting instead. Replacing that same-id part with `state: 'complete'`
 parses and renders the final content.
 Built-in reasoning, tool, citation, attachment, JSON, widget and retry-button renderers register
 on first use. A localized loading placeholder is visible while the import is pending; a failed
@@ -67192,10 +67231,10 @@ and reasoning part uses its own first-strong text direction.
 **Properties:** `parts: MessagePart[] = []` (attribute: false); `contentMode: MessagePartsContentMode =
 'markdown'` (attribute `content-mode`, reflected) and `withoutReasoning: boolean = false` (attribute
 `without-reasoning`, reflected) — omits reasoning parts;
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected)
 and `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded to built-in text
-and reasoning Markdown parts while `contentMode="markdown"`. Progressive mode renders settled
-blocks during a streaming part and preserves the `plain` fallback by default; the header adds the
+and reasoning Markdown parts while `contentMode="markdown"`. The default renders
+Markdown during a streaming part, `plain` shows its source as text; the header adds the
 source language label and localized copy action to built-in code blocks.
 These settings do not replace the `MessagePart.state` lifecycle or affect `contentMode="plain"`.
 The untrusted-content switches reach the same built-in Markdown parts, with `<lr-markdown>`'s own
@@ -67349,7 +67388,6 @@ import "@aceshooting/lyra-ui/components/lr-message-parts.js";
 ```html
 <lr-message-parts
   tool-display="block"
-  streaming-render="progressive"
   code-block-header
 ></lr-message-parts>
 ```

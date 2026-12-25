@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { acquireAnnouncementSink } from './announcer.js';
 import { activateOverlay, collectAutofocusElements, collectFocusableElements, deepActiveElement } from './overlay-manager.js';
@@ -279,12 +280,12 @@ it('suspends inerting, focus trapping, stack ownership, and scroll lock while it
   handle.focusInitial();
 
   expect(background.inert).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   expect(handle.isTopmost()).to.be.true;
 
   overlay.host.style.display = 'none';
   await waitForCondition(
-    () => !background.inert && document.documentElement.style.overflow !== 'hidden',
+    () => !background.inert && pageOverflow() !== 'hidden',
     'the hidden overlay to release modal resources',
   );
   expect(handle.isActive()).to.be.true;
@@ -294,7 +295,7 @@ it('suspends inerting, focus trapping, stack ownership, and scroll lock while it
 
   overlay.host.style.display = '';
   await waitForCondition(
-    () => background.inert && document.documentElement.style.overflow === 'hidden' && handle.isTopmost(),
+    () => background.inert && pageOverflow() === 'hidden' && handle.isTopmost(),
     'the visible overlay to reclaim modal resources',
   );
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -325,11 +326,11 @@ it('does not claim modal resources when activated under a hidden ancestor, then 
   expect(handle.isActive()).to.be.true;
   expect(handle.isTopmost()).to.be.false;
   expect(background.inert).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   ancestor.style.display = '';
   await waitForCondition(
-    () => handle.isTopmost() && background.inert && document.documentElement.style.overflow === 'hidden',
+    () => handle.isTopmost() && background.inert && pageOverflow() === 'hidden',
     'the ancestor-hidden overlay to become active',
   );
 
@@ -370,7 +371,7 @@ it('restores original stack order when a hidden top overlay becomes rendered aga
 
   top.host.hidden = true;
   await waitForCondition(() => bottomHandle.isTopmost() && !topHandle.isTopmost(), 'the lower overlay to take ownership');
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   expect(dismissals).to.deep.equal(['bottom']);
 
@@ -408,11 +409,11 @@ it('keeps rendered suspension across a synchronous disconnect/reconnect until th
 
   expect(handle.isActive()).to.be.true;
   expect(handle.isTopmost()).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   overlay.host.style.display = '';
   await waitForCondition(() => handle.isTopmost(), 'the reconnected overlay to resume once visible');
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   handle.deactivate({ restoreFocus: false });
   destination.remove();

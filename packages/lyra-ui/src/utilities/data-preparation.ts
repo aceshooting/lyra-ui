@@ -400,36 +400,48 @@ export async function prepareLyraSeriesData(
   for (const entry of entries) {
     const source = sources.get(entry.id)!;
     let valid = 0, gaps = 0, xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
-    let first: Candidate | undefined, last: Candidate | undefined, low: Candidate | undefined, high: Candidate | undefined;
+    let lastX = 0, lastY = 0, lastIndex = -1, lastGaps = 0;
+    let first: Candidate | undefined, low: Candidate | undefined, high: Candidate | undefined;
     const candidates: Candidate[] = [];
     const exact = source.count <= capacity;
     const partitions = Math.floor((capacity - 2) / 2);
-    let partition = 0;
+    let partition = 0, nextBoundary = exact ? Infinity : boundary(source.count, partitions, 1);
     const flush = () => {
       if (low) candidates.push(low);
       if (high && high !== low) candidates.push(high);
       low = high = undefined;
     };
     await scan(source, state, (value, sourceIndex) => {
-      if (!exact && sourceIndex >= boundary(source.count, partitions, partition + 1)) { flush(); partition++; }
-      const point = observation(value);
-      if (!point) { gaps++; return; }
-      valid++;
-      xMin = Math.min(xMin, point.x); xMax = Math.max(xMax, point.x);
-      yMin = Math.min(yMin, point.y); yMax = Math.max(yMax, point.y);
-      const candidate = { ...point, sourceIndex, gaps };
-      first ??= candidate;
-      last = candidate;
-      if (exact) candidates.push(candidate);
-      else {
-        if (!low || point.y < low.y) low = candidate;
-        if (!high || point.y > high.y) high = candidate;
+      if (sourceIndex >= nextBoundary) {
+        flush();
+        partition++;
+        nextBoundary = boundary(source.count, partitions, partition + 1);
       }
+      if (!value || typeof value !== 'object') { gaps++; return; }
+      const x = value.x, y = value.y;
+      if (!finite(x) || !finite(y)) { gaps++; return; }
+      valid++;
+      if (x < xMin) xMin = x;
+      if (x > xMax) xMax = x;
+      if (y < yMin) yMin = y;
+      if (y > yMax) yMax = y;
+      // Most of a long source never becomes a sample, so only a new extreme is worth an object.
+      const isLow = !low || y < low.y, isHigh = !high || y > high.y;
+      if (exact || !first || isLow || isHigh) {
+        const candidate = { x, y, sourceIndex, gaps };
+        first ??= candidate;
+        if (exact) candidates.push(candidate);
+        else {
+          if (isLow) low = candidate;
+          if (isHigh) high = candidate;
+        }
+      }
+      lastX = x; lastY = y; lastIndex = sourceIndex; lastGaps = gaps;
     });
     if (!exact) {
       flush();
       if (first) candidates.push(first);
-      if (last && last !== first) candidates.push(last);
+      if (lastIndex > (first?.sourceIndex ?? -1)) candidates.push({ x: lastX, y: lastY, sourceIndex: lastIndex, gaps: lastGaps });
     }
     candidates.sort((a, b) => a.sourceIndex - b.sourceIndex);
     const samples: LyraSeriesSample[] = [];

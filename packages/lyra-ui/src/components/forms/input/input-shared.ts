@@ -54,7 +54,7 @@ import {
 } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
@@ -612,7 +612,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return this.hasUpdated ? (this._inputEl = el) : el;
   }
   private readonly nativeText = new NativeTextSync();
-  private hostDescription?: HostDescriptionController;
+  private readonly hostDescription = new HostDescription(this, () => this.inputEl ?? null);
   private lastDataInvalid = false;
   private lastUserInvalid = false;
   private cleanTextValid = false;
@@ -636,15 +636,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     }
   }
 
-  private hasExternalDescription(): boolean {
-    const els = (this as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }).ariaDescribedByElements;
-    return this.hasAttribute('aria-describedby') || Boolean(els?.length);
-  }
-
-  private syncHostDescription(): void {
-    if (this.hostDescription || !this.hasExternalDescription()) return;
-    this.hostDescription = new HostDescriptionController(this, () => this.inputEl ?? null);
-    if (this.isConnected) this.hostDescription.refresh();
+  /** A host description is part of the control, so an update waits for the code that forwards it. */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
   }
 
   /** Id of the internal native `<input>` (and the `for` of its paired `<label>`), so a
@@ -681,7 +677,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.cleanTextValid = false;
     super.connectedCallback();
     if (this.match) this.ensureMatchController();
-    if (this.hasUpdated) this.syncHostDescription();
+    if (this.hasUpdated) this.hostDescription.sync();
   }
 
   override disconnectedCallback(): void {
@@ -693,8 +689,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.hostDescription?.adopted();
-    if (this.isConnected && this.hasUpdated) this.syncHostDescription();
+    this.hostDescription.adopted();
   }
 
   override formResetCallback(): void {
@@ -1185,7 +1180,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     const bits = (text ? 1 : 0) | (this.canClear ? 2 : 0) | (this.internals.validity.valid ? 4 : 0) | (this.effectiveDisabled ? 8 : 0);
     return (
       bits !== this.lastRenderBits || !input || input.value !== text || input.id !== this.inputId
-      || (!this.hostDescription && this.hasExternalDescription())
+      || this.hostDescription.missing
     );
   }
 
@@ -1201,7 +1196,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       this.cleanTextValid = false;
       this.updateValidity();
     }
-    this.syncHostDescription();
+    this.hostDescription.sync();
     this.syncInvalidPresentation();
   }
 

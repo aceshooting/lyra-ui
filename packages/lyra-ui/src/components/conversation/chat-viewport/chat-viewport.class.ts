@@ -336,7 +336,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.contentSizeMeasured = true;
     if (!this.follow) this.keepReadingPosition();
     if (!first) {
-      this.scheduleGrowthTick();
+      // The layout is clean here. A frame callback would read it after a streaming child has written
+      // in the same frame, which costs one more layout for every chunk.
+      this.updateUnreadDividerPosition();
+      if (!this.follow) return;
+      // A reader's scroll may have happened whose event is still to come; it decides about following.
+      if (this.pendingUserIntent || this.keyboardScrollIntent || this.scrollbarDragActive) this.scheduleGrowthTick();
+      else this.followLayout();
       return;
     }
     // Messages already present at mount render after this component's own first update, so the

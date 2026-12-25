@@ -894,7 +894,7 @@ it("reflects streaming and keeps the host busy through incremental renders until
   await el.updateComplete;
   expect(
     el.shadowRoot!.querySelectorAll('[part="paragraph"]')
-  ).to.have.lengthOf(0);
+  ).to.have.lengthOf(2);
   expect(
     el.shadowRoot!.querySelector('[part="content"]')!.textContent
   ).to.contain("Second chunk");
@@ -908,7 +908,7 @@ it("reflects streaming and keeps the host busy through incremental renders until
 
 it("keeps rapid streaming content in plain-text mode without parsing accumulated Markdown", async () => {
   const el = (await fixture(
-    html`<lr-markdown content="Initial"></lr-markdown>`
+    html`<lr-markdown streaming-render="plain" content="Initial"></lr-markdown>`
   )) as LyraMarkdown;
   await waitUntil(() => !el.hasAttribute("aria-busy"));
   type Internals = { renderMarkdown(): void; renderedHtml: string | null };
@@ -1096,13 +1096,13 @@ it("falls back to an immediate streaming render when the owner animation-frame A
   const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
   await el.updateComplete;
   const originalRaf = window.requestAnimationFrame;
-  const internals = el as unknown as { renderMarkdown(): void };
-  const originalRender = internals.renderMarkdown.bind(el);
+  const internals = el as unknown as { runStreamingFrame(): void };
+  const originalRender = internals.runStreamingFrame.bind(el);
   let renders = 0;
   window.requestAnimationFrame = (() => {
     throw new Error("raf unavailable");
   }) as typeof window.requestAnimationFrame;
-  internals.renderMarkdown = () => {
+  internals.runStreamingFrame = () => {
     renders += 1;
     originalRender();
   };

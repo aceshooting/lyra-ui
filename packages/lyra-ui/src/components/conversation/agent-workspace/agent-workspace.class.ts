@@ -227,7 +227,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   static override styles = [LyraElement.styles, styles];
 
   /** Forwarded to each message's `<lr-message-parts>`; see `lr-markdown`'s `streamingRender`. */
-  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'plain';
+  @property({ attribute: 'streaming-render' }) streamingRender: MarkdownStreamingRender = 'progressive';
 
   /** Accessible name and visible heading for the workspace. */
   @property() label?: string;

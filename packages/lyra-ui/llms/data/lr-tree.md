@@ -74,6 +74,28 @@ leaves, `multiple` toggles an item or a branch's `subtree`, and `leaf-multiple` 
 These adapters expose exploration and selection, with no component source search/copy controls.
 `maxNodes` governs the legacy data model, not the source total or its fixed window bounds.
 
+**Large data trees are windowed.** When `data` holds more than 500 nodes, `lr-tree` mounts only the
+rows near the viewport (at most 301), in the virtual list `treeSource` uses. The tree still grows with
+its rows, and the nearest scrolling ancestor, or the page, scrolls them. Mounted rows are ordinary
+`<lr-tree-item>` children with the same parts, slots, ARIA values and events; keyboard navigation,
+selection with its cascade, reordering and bulk operations cover unmounted rows too. What differs
+from a smaller tree:
+
+- `querySelectorAll('lr-tree-item')`, a `MutationObserver` and printing see only the mounted rows.
+  Read `selectedItems`, event details or your own data instead.
+- Every row is a direct child of the tree; a branch does not contain its child rows. A style or
+  attribute set on a branch item does not reach them, except `inert`, `hidden` and `aria-hidden`,
+  which still exclude the whole subtree. `childItems()` works as before.
+- An item for an unmounted row, for example in `selectedItems`, is not in the document. Its identity
+  and your own classes and listeners on it last as long as its id stays in `data`.
+- A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
+- Expanding and collapsing is not animated.
+- Browser find-in-page finds unmounted rows (label, description and badges) in browsers that support
+  `hidden="until-found"`; in others it finds mounted rows only.
+
+Set `without-windowing` (`withoutWindowing: boolean = false`, reflected) to mount every row. Declarative
+items and trees of up to 500 nodes always mount every row.
+
 **With `treeSource` undefined, two legacy child models are accepted and never interleave.**
 
 - **Declarative** (mirrors the upstream markup, so a tag rename is the whole migration): write
@@ -230,6 +252,10 @@ stranding it, and the state is observed live (`attributeFilter: ['selected', 'di
 **Methods:** `revealSourceKey(key: string): Promise<boolean>` asks the source to reveal a global
 key and focuses its current visible row; it resolves `false` for absent, invalid, obsolete or
 unset-source requests. Source `reveal` responses need a valid `focusIndex` to resolve successfully.
+`revealNode(id: string): Promise<boolean>` does the same for `data`, windowed or not: it opens the
+node's ancestors, scrolls to its row and focuses it. It resolves `false` when the id is absent,
+disabled or below a disabled node, or when focus moved elsewhere meanwhile. With `treeSource` it is
+`revealSourceKey()`.
 `expandAll(): Promise<void>`, `collapseAll(): Promise<void>` (both iterative, bounded
 by hierarchy depth, and resolved only after the affected rendered item cascade settles). Items at
 each depth expand together, preserving their individual lifecycle events, motion durations and lazy

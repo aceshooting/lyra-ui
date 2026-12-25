@@ -295,7 +295,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   @state() private startAdornment: SlotContentKind = 0;
   @state() private endAdornment: SlotContentKind = 0;
   private readonly labelController = new CheckedControlLabelController(this, {
-    observedSlots: [],
+    everySlot: true,
     changed: present => {
       this.hasLabel = present;
       this.recomputeButtonAdornments();

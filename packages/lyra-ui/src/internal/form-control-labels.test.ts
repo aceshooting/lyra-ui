@@ -1309,7 +1309,7 @@ describe('external FACE label contract', () => {
     const host = document.createElement('div');
     host.textContent = 'Yes';
     label.append('Remember me ', host, ' please');
-    expect(resolveExternalLabelText([label], host)).to.equal('Remember me  please');
+    expect(resolveExternalLabelText([label], host)).to.equal('Remember me please');
     expect(resolveExternalLabelText([label])).to.equal('Remember me Yes please');
   });
 

@@ -17,11 +17,35 @@ import {
   type TreeSelection,
 } from './tree-types.js';
 
-export interface PendingTreeReorder {
-  node: LyraTreeItem;
-  parent: LyraTreeItem | null;
-  originalSiblings: LyraTreeItem[];
-  targetSibling: LyraTreeItem;
+/** What the selection, navigation and reorder walks read from a row: a rendered `<lr-tree-item>`,
+ *  or the record of a windowed data row that may have no element at the moment. */
+export interface TreeNodeLike<N> {
+  readonly nodeId: string;
+  readonly nodeLabel: string;
+  readonly isDisabled: boolean;
+  readonly hasChildren: boolean;
+  readonly selected: boolean;
+  readonly expanded: boolean;
+  /** Zero-based depth of a record; an element's depth comes from its owner context. */
+  readonly treeDepth?: number;
+  childItems(): N[];
+}
+
+export function treeNodeDepth(node: TreeNodeLike<unknown>): number {
+  return node.treeDepth ?? treeItemOwnerContext(node as unknown as LyraTreeItem).depth;
+}
+
+export interface TreeSiblings<N> {
+  readonly parent: N | null;
+  readonly siblings: N[];
+  readonly index: number;
+}
+
+export interface PendingTreeReorder<N = LyraTreeItem> {
+  node: N;
+  parent: N | null;
+  originalSiblings: N[];
+  targetSibling: N;
   fromIndex: number;
   toIndex: number;
 }
@@ -111,9 +135,9 @@ export function withHoistedTreeMotion(
 }
 
 /** Every item in document order, including descendants of collapsed branches. */
-export function collectAllTreeNodes(roots: readonly LyraTreeItem[], limit: number): LyraTreeItem[] {
-  const result: LyraTreeItem[] = [];
-  const seen = new Set<LyraTreeItem>();
+export function collectAllTreeNodes<N extends TreeNodeLike<N>>(roots: readonly N[], limit: number): N[] {
+  const result: N[] = [];
+  const seen = new Set<N>();
   const stack = roots.map((node) => ({ node, depth: 0 })).reverse();
   while (stack.length > 0 && result.length < limit) {
     const { node, depth } = stack.pop()!;
@@ -234,19 +258,19 @@ export function findRenderedTreeSiblings(
   return { parent: parentItem, siblings, index };
 }
 
-export function selectableInSingleTreeMode(node: LyraTreeItem, selection: TreeSelection): boolean {
+export function selectableInSingleTreeMode(node: TreeNodeLike<unknown>, selection: TreeSelection): boolean {
   return !node.isDisabled && (selection !== 'leaf' || !node.hasChildren);
 }
 
-export function setTreeBranchSelection(
-  node: LyraTreeItem,
+export function setTreeBranchSelection<N extends TreeNodeLike<N>>(
+  node: N,
   selected: boolean,
   leavesOnly: boolean,
   limit: number,
-  setSelection: (target: LyraTreeItem, nextSelected: boolean, indeterminate: boolean) => void,
-  seen = new Set<LyraTreeItem>(),
+  setSelection: (target: N, nextSelected: boolean, indeterminate: boolean) => void,
+  seen = new Set<N>(),
 ): void {
-  const stack = [{ node, depth: treeItemOwnerContext(node).depth }];
+  const stack = [{ node, depth: treeNodeDepth(node) }];
   while (stack.length > 0 && seen.size < limit) {
     const { node: current, depth } = stack.pop()!;
     if (seen.has(current) || current.isDisabled) continue;
@@ -265,16 +289,16 @@ export function setTreeBranchSelection(
   }
 }
 
-export function deriveMultipleTreeSelection(
-  node: LyraTreeItem,
+export function deriveMultipleTreeSelection<N extends TreeNodeLike<N>>(
+  node: N,
   leavesOnly: boolean,
   limit: number,
-  setSelection: (target: LyraTreeItem, nextSelected: boolean, indeterminate: boolean) => void,
+  setSelection: (target: N, nextSelected: boolean, indeterminate: boolean) => void,
 ): 'all' | 'some' | 'none' | 'ignored' {
   type SelectionState = 'all' | 'some' | 'none' | 'ignored';
-  const states = new Map<LyraTreeItem, SelectionState>();
-  const stack: Array<{ item: LyraTreeItem; visited: boolean; depth: number }> = [{ item: node, visited: false, depth: 0 }];
-  const queued = new Set<LyraTreeItem>();
+  const states = new Map<N, SelectionState>();
+  const stack: Array<{ item: N; visited: boolean; depth: number }> = [{ item: node, visited: false, depth: 0 }];
+  const queued = new Set<N>();
   while (stack.length > 0) {
     const entry = stack.pop()!;
     if (entry.visited) {
@@ -325,10 +349,10 @@ export function deriveMultipleTreeSelection(
 }
 
 /** Keeps at most one selected node, which `'leaf'` mode also requires to be a leaf. */
-export function normalizeSingleTreeSelection(
+export function normalizeSingleTreeSelection<N extends TreeNodeLike<N>>(
   selection: 'single' | 'leaf',
-  nodes: readonly LyraTreeItem[],
-  setSelection: (target: LyraTreeItem, nextSelected: boolean, indeterminate: boolean) => void,
+  nodes: readonly N[],
+  setSelection: (target: N, nextSelected: boolean, indeterminate: boolean) => void,
 ): void {
   let kept = false;
   for (const node of nodes) {
@@ -341,9 +365,9 @@ export function normalizeSingleTreeSelection(
 /** Checks whether a pending keyboard reorder was confirmed in the rendered DOM.
  *  Returns `'pending'` to keep waiting, `'reject'` to clear without announcement, or the confirmed
  *  announcement details `{ label, index, total }`. */
-export function evaluateKeyboardTreeReorder(
-  pending: PendingTreeReorder,
-  findSiblings: (node: LyraTreeItem) => { parent: LyraTreeItem | null; siblings: LyraTreeItem[]; index: number } | undefined,
+export function evaluateKeyboardTreeReorder<N extends TreeNodeLike<N>>(
+  pending: PendingTreeReorder<N>,
+  findSiblings: (node: N) => TreeSiblings<N> | undefined,
 ): 'pending' | 'reject' | { readonly label: string; readonly index: number; readonly total: number } {
   const found = findSiblings(pending.node);
   if (!found) return 'reject';
@@ -362,11 +386,11 @@ export function evaluateKeyboardTreeReorder(
 }
 
 /** Checks whether a pending pointer reorder was confirmed in the rendered DOM. */
-export function evaluatePointerTreeReorder(
+export function evaluatePointerTreeReorder<N extends TreeNodeLike<N>>(
   request: PendingPointerTreeReorder,
-  nodes: readonly LyraTreeItem[],
-  findSiblings: (node: LyraTreeItem) => { parent: LyraTreeItem | null; siblings: LyraTreeItem[]; index: number } | undefined,
-  siblingIds: (parentId: string | null, visible: readonly LyraTreeItem[]) => string[],
+  nodes: readonly N[],
+  findSiblings: (node: N) => TreeSiblings<N> | undefined,
+  siblingIds: (parentId: string | null, visible: readonly N[]) => string[],
 ): 'pending' | 'reject' | { readonly label: string; readonly index: number; readonly total: number } {
   const pending = request.detail;
   const node = nodes.find((item) => item.nodeId === pending.nodeId);

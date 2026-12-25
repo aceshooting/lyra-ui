@@ -572,6 +572,78 @@
     ]
   },
   {
+    "entry": "propertyChanges lr-table recycleRows",
+    "syntax": "lit",
+    "input": "html`<lr-table .recycleRows=${this.value}></lr-table>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:recycleRows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tree data",
+    "syntax": "lit",
+    "input": "html`<lr-tree .data=${this.value}></lr-tree>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:data"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-tree nodes",
+    "syntax": "lit",
+    "input": "html`<lr-file-tree .nodes=${this.value}></lr-file-tree>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:nodes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-agent-workspace streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-agent-workspace .streamingRender=${this.mode}></lr-agent-workspace>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-markdown streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-markdown .streamingRender=${this.mode}></lr-markdown>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-markdown-core streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-markdown-core .streamingRender=${this.mode}></lr-markdown-core>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-message-parts streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-message-parts .streamingRender=${this.mode}></lr-message-parts>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-streaming-text streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-streaming-text .streamingRender=${this.mode}></lr-streaming-text>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-streaming-text-core streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-streaming-text-core .streamingRender=${this.mode}></lr-streaming-text-core>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
     "entry": "renames lr-bar-list attribute selected",
     "syntax": "html",
     "input": "<lr-bar-list selected=\"a\"></lr-bar-list>",

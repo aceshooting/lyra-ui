@@ -1,3 +1,5 @@
+import { extendsText } from '../../../internal/text-prefix.js';
+
 /**
  * Lightweight, deliberately-imperfect signals that the currently-displayed
  * text contains Markdown syntax worth routing through the composed Markdown
@@ -135,7 +137,7 @@ export class IncrementalMarkdownDetector {
   private previous?: string;
   scannedCodeUnits = 0;
   update(source: string): boolean {
-    if (!source.startsWith(this.source)) {
+    if (!extendsText(source, this.source)) {
       this.source = '';
       for (const signal of this.signals) signal.reset();
       this.permanent = false;

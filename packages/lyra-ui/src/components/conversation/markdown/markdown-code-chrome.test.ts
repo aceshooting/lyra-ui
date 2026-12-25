@@ -114,7 +114,7 @@ for (const tagName of tags) {
       expect(authoredPre?.parentElement?.part.contains('code-block-frame')).to.equal(false);
     });
 
-    it('waits for a closing fence while streaming and adds chrome once the block settles', async () => {
+    it('shows the header of a block whose fence is still open and keeps it once the block settles', async () => {
       const el = await mount(tagName, {
         content: '```json\n{"open":true}',
         codeBlockHeader: true,
@@ -122,8 +122,8 @@ for (const tagName of tags) {
         streaming: true,
         streamingRender: 'progressive',
       });
-      await waitForMarkdown(el, 'pre[part="code-block"]');
-      expect(headers(el)).to.have.length(0);
+      await waitForMarkdown(el, '[part="code-block-frame"] pre[part="code-block"]');
+      expect(headers(el)).to.have.length(1);
 
       el.content = '```json\n{"closed":true}\n```\n\nSettled tail';
       await waitForMarkdown(el, '[part="code-block-frame"] [part="code-block"]');

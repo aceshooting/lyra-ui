@@ -5,6 +5,7 @@ import type { LyraTreeItem } from './tree-item.class.js';
 import { composedContains, flattenedParentElement } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
 import { fromInteractiveDescendant } from './tree-owner-controller.js';
+import type { TreeWindow } from './tree-window.js';
 
 interface PointerTree extends HTMLElement {
   readonly data: readonly LyraTreeNodeData[];
@@ -116,6 +117,7 @@ export class TreePointerReorder {
     private readonly locate: (node: LyraTreeItem) => Location | undefined,
     private readonly uniqueIds: (ids: ReadonlySet<string>) => boolean,
     private readonly request: (detail: LyraTreePointerReorderDetail) => void,
+    private readonly windowed: () => TreeWindow | undefined,
   ) {
     // Consumes only a suppression a finished drag armed; otherwise every click passes untouched.
     tree.addEventListener('click', this.onClick, true);
@@ -159,6 +161,19 @@ export class TreePointerReorder {
     view.addEventListener('blur', this.cancel);
   };
 
+  /** The dragged row can leave the window while the tree scrolls; its record still answers for it. */
+  private sourceEligible(node: LyraTreeItem): boolean {
+    const window = this.windowed();
+    const row = window?.rowOf(node);
+    return row && !window!.isMounted(row) ? row.navigable : eligible(this.tree, node);
+  }
+
+  private below(ancestor: LyraTreeItem, node: LyraTreeItem): boolean {
+    const window = this.windowed();
+    const row = window?.rowOf(ancestor);
+    return composedContains(ancestor, node) || Boolean(row && window!.contains(row, node.nodeId));
+  }
+
   private preventNativeDrag = (event: Event): void => {
     const gesture = this.gesture;
     if (!gesture || !this.tree.pointerReorderable || this.tree.treeSource !== undefined ||
@@ -185,11 +200,11 @@ export class TreePointerReorder {
   private candidate(gesture: Gesture): Candidate | undefined {
     const tree = this.tree;
     if (!tree.pointerReorderable || tree.treeSource !== undefined || tree.data !== gesture.data ||
-        gesture.node.item !== gesture.sourceItem || gesture.node.nodeId !== gesture.nodeId || !eligible(tree, gesture.node)) return undefined;
+        gesture.node.item !== gesture.sourceItem || gesture.node.nodeId !== gesture.nodeId || !this.sourceEligible(gesture.node)) return undefined;
     const row = hitRow(tree, gesture.x, gesture.y);
     if (!row) return undefined;
     const target = (row.getRootNode() as ShadowRoot).host as LyraTreeItem;
-    if (!eligible(tree, target) || composedContains(gesture.node, target)) return undefined;
+    if (!eligible(tree, target) || this.below(gesture.node, target)) return undefined;
     const source = this.locate(gesture.node);
     const dest = this.locate(target);
     if (!source || source.parent !== gesture.parent || source.index !== gesture.index || !dest) return undefined;
@@ -260,7 +275,10 @@ export class TreePointerReorder {
   }
 
   private autoScroll(gesture: Gesture): void {
-    const scroller = scrollContainer(this.tree, gesture.node);
+    const window = this.windowed();
+    const scroller = window
+      ? window.scrollElement ?? this.tree.ownerDocument.scrollingElement
+      : scrollContainer(this.tree, gesture.node);
     if (!scroller) return;
     const doc = this.tree.ownerDocument;
     const treeBounds = this.tree.getBoundingClientRect();

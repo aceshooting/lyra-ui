@@ -1,7 +1,5 @@
-import {
-  getAnimation,
-  type LyraElementAnimation,
-} from '../utilities/animation-registry.js';
+import type { LyraElementAnimation, LyraResolvedElementAnimation } from '../utilities/animation-registry.js';
+import { animationRegistry } from './animation-registry-state.js';
 import { parseCssTimeToken } from './css-motion-time.js';
 import { prefersReducedMotion } from './motion.js';
 
@@ -88,6 +86,23 @@ export interface RegisteredAnimationRequest {
   spec: RegisteredAnimationSpec;
 }
 
+/** The registered override for `animationName`, or the component's own `fallback` when there is none. */
+function resolveAnimation(
+  host: Element,
+  animationName: string,
+  dir: 'ltr' | 'rtl',
+  fallback: LyraElementAnimation,
+): LyraResolvedElementAnimation {
+  const { defaultAnimations, elementAnimations, resolve } = animationRegistry;
+  if (resolve && (elementAnimations.get(host)?.has(animationName) || defaultAnimations.has(animationName))) {
+    return resolve(host, animationName, { dir, fallback });
+  }
+  return {
+    keyframes: (dir === 'rtl' && fallback.rtlKeyframes) || fallback.keyframes,
+    options: fallback.options ?? {},
+  };
+}
+
 /** Reads everything one animation needs and returns the step that starts it. */
 function prepareRegistered(
   registryHost: Element,
@@ -95,10 +110,7 @@ function prepareRegistered(
   direction: 'ltr' | 'rtl',
 ): () => Animation | undefined {
   const fallback = fallbackAnimation(target, spec);
-  const resolved = getAnimation(registryHost, animationName, {
-    dir: direction,
-    fallback,
-  });
+  const resolved = resolveAnimation(registryHost, animationName, direction, fallback);
   if (resolved.keyframes.length === 0) return () => undefined;
   const resolvedKeyframes = resolved.keyframes.map((keyframe) => ({ ...keyframe }));
   const options = clampReducedMotion(target, {

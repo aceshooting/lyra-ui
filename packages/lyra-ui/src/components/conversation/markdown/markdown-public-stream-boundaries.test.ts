@@ -28,8 +28,8 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     element.codeBlockHeader = true;
     element.content += '<section>\n\n## Nested\n\nlive tail';
     await element.updateComplete;
-    expect(element.shadowRoot!.querySelectorAll('h2').length).to.equal(0);
-    expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('<section>\n\n## Nested\n\nlive tail');
+    expect(element.shadowRoot!.querySelector('section h2')?.textContent).to.equal('Nested');
+    expect(element.shadowRoot!.querySelector('section p')?.textContent).to.equal('live tail');
     element.streaming = false;
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('section h2')?.textContent).to.equal('Nested');
@@ -44,7 +44,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     await waitUntil(() => element.shadowRoot!.querySelector('h1')?.textContent === 'Replacement');
     expect(element.shadowRoot!.querySelectorAll('section').length).to.equal(0);
     expect(element.shadowRoot!.querySelector('[part="content"]')?.textContent).not.to.contain('Nested');
-    expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('new tail');
+    expect([...element.shadowRoot!.querySelectorAll('p')].at(-1)?.textContent).to.equal('new tail');
   });
 
   for (const htmlMode of ['trusted', 'escape'] as const) {
@@ -78,7 +78,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     await waitUntil(() => element.shadowRoot!.querySelector('h1')?.textContent === 'Latest');
     expect(element.shadowRoot!.querySelectorAll('h1').length).to.equal(1);
     expect(element.shadowRoot!.querySelector('strong')?.textContent).to.equal('Current content');
-    expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('latest tail');
+    expect([...element.shadowRoot!.querySelectorAll('p')].at(-1)?.textContent).to.equal('latest tail');
     element.streaming = false;
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('[part="content"]')?.textContent).not.to.contain('Earlier');
@@ -98,7 +98,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
       element.content += 'live tail';
       await element.updateComplete;
       expect(await element.scrollToAnchor({ kind: 'text-quote', quote: 'quoted passage' })).to.equal(true);
-      expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('live tail');
+      expect([...element.shadowRoot!.querySelectorAll('p')].at(-1)?.textContent).to.equal('live tail');
       expect(element.shadowRoot!.querySelectorAll('mark[data-lr-highlight-tone]').length).to.equal(0);
       element.streaming = false;
       await element.updateComplete;
@@ -126,7 +126,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
       await waitUntil(() => element.shadowRoot!.querySelector('h1')?.textContent === 'Adopted');
       expect(element.ownerDocument === target).to.equal(true);
       expect(element.shadowRoot!.querySelector('strong')?.textContent).to.equal('New content');
-      expect(element.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('foreign tail');
+      expect([...element.shadowRoot!.querySelectorAll('p')].at(-1)?.textContent).to.equal('foreign tail');
       element.streaming = false;
       await element.updateComplete;
       expect(element.shadowRoot!.querySelectorAll('[part="streaming-tail"]').length).to.equal(0);

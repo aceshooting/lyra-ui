@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { composedContains, deepActiveElement } from './overlay-manager.js';
 import '../components/lr-dialog.js';
 import '../components/lr-drawer.js';
@@ -161,21 +162,21 @@ for (const adapter of adapters) {
     adapter.activate(element);
     await element.updateComplete;
     await waitForCondition(
-      () => document.documentElement.style.overflow === 'hidden',
+      () => pageOverflow() === 'hidden',
       `${adapter.tag} to acquire its scroll lock`,
     );
     expect(element.open ?? element.fullscreen).to.be.true;
 
     element.style.display = 'none';
     await waitForCondition(
-      () => document.documentElement.style.overflow !== 'hidden',
+      () => pageOverflow() !== 'hidden',
       `${adapter.tag} to release its scroll lock while hidden`,
     );
     expect(element.open ?? element.fullscreen).to.be.true;
 
     element.style.display = '';
     await waitForCondition(
-      () => document.documentElement.style.overflow === 'hidden',
+      () => pageOverflow() === 'hidden',
       `${adapter.tag} to restore its scroll lock when rendered`,
     );
     expect(element.open ?? element.fullscreen).to.be.true;
@@ -183,7 +184,7 @@ for (const adapter of adapters) {
     adapter.deactivate(element);
     await element.updateComplete;
     await waitForCondition(
-      () => document.documentElement.style.overflow !== 'hidden',
+      () => pageOverflow() !== 'hidden',
       `${adapter.tag} to release its final scroll lock`,
     );
   });

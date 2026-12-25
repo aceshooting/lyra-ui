@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-tour.js';
@@ -420,7 +421,7 @@ describe('lr-tour: arrow, right', () => {
       )) as HTMLDivElement;
       const tour = el.querySelector('lr-tour') as LyraTour;
       await tour.updateComplete;
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
       let count = 0;
       tour.addEventListener('lr-tour-end', () => count++);
 
@@ -433,7 +434,7 @@ describe('lr-tour: arrow, right', () => {
 
       expect(count, 'a reparent must not be mistaken for a real removal').to.equal(0);
       expect(tour.open).to.be.true;
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
 
       tour.end('api');
       await tour.updateComplete;
@@ -890,7 +891,7 @@ it('does not lock scroll or hijack Escape when opened while detached', async () 
   el.steps = [{ stepId: 'detached', target: 'body', heading: 'One', content: 'First' }];
   await el.updateComplete;
 
-  const overflowBefore = document.documentElement.style.overflow;
+  const overflowBefore = pageOverflow();
   el.remove();
   await el.updateComplete;
 
@@ -898,7 +899,7 @@ it('does not lock scroll or hijack Escape when opened while detached', async () 
   await el.updateComplete;
   // Lit keeps updating a detached element; without an isConnected guard this locks the real
   // document and installs a global Escape handler with nothing visible on screen.
-  expect(document.documentElement.style.overflow, 'the page must stay scrollable').to.equal(overflowBefore);
+  expect(pageOverflow(), 'the page must stay scrollable').to.equal(overflowBefore);
 
   const escape = new KeyboardEvent('keydown', {
     key: 'Escape',

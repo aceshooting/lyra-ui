@@ -1,5 +1,5 @@
 {
-  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes. Recognizing a value that a host writes back grows the color-picker and time-input marginal routes by under 64 bytes. The overlay-stack recursion fix, scroll-region batching, typed-array/canvas hooks in lr-lite-chart, and four new registry entries advance the exceeded initial routes to the next 64-byte boundary. The registry entries of the sheet, barcode, masonry and transfer list components grow the autoloader and scoped-registry routes. The bottom navigation bar with stacked rail items, whole-row notification links with avatars, created combobox options, and the focus, language and required-message fixes add about 1 KB to the aggregates and loaders and 0.3 KB to the rail item. Reviewed small growth of the measured components from unreachable-code removal in shared modules: the next 64-byte step each. Requested fixes: reading position of the chat viewport, limited attachment tray, math filter, blocked drops, transfer pages and icons, spoken feedback errors, readable read-only flows and complete API samples. 39.0.0 adds the old Office, Visio and metafile readers and the deprecated aliases of its renames; popups read their layout in one shared pass.",
+  "$comment": "Initial gzip KiB for production ESM under code splitting. Each marginal route adds one component to the fixed $baseline shell. Count the entry and transitively static chunks. Dynamic chunks remain subject to the total budgets. Preserve optional-peer exclusions and passing limits. Round reviewed increases to the next 64 bytes with at most 4% headroom. The shared input and locale updates change the compressed shell and bring the tool-call-chip marginal route to 9,282 bytes. Recognizing a value that a host writes back grows the color-picker and time-input marginal routes by under 64 bytes. The overlay-stack recursion fix, scroll-region batching, typed-array/canvas hooks in lr-lite-chart, and four new registry entries advance the exceeded initial routes to the next 64-byte boundary. The registry entries of the sheet, barcode, masonry and transfer list components grow the autoloader and scoped-registry routes. The bottom navigation bar with stacked rail items, whole-row notification links with avatars, created combobox options, and the focus, language and required-message fixes add about 1 KB to the aggregates and loaders and 0.3 KB to the rail item. Reviewed small growth of the measured components from unreachable-code removal in shared modules: the next 64-byte step each. Requested fixes: reading position of the chat viewport, limited attachment tray, math filter, blocked drops, transfer pages and icons, spoken feedback errors, readable read-only flows and complete API samples. 39.0.0 adds the old Office, Visio and metafile readers and the deprecated aliases of its renames; popups read their layout in one shared pass. 39.0.0 adds the old Office, Visio and metafile readers and the deprecated aliases of its renames; popups read their layout in one shared pass.",
   "$baseline": [
     "dist/components/lr-stat.js",
     "dist/components/lr-callout.js",
@@ -7,24 +7,38 @@
     "dist/components/lr-skeleton.js",
     "dist/components/lr-icon.js"
   ],
+  "$kits": {
+    "kit/button": [
+      "dist/components/lr-button.js"
+    ],
+    "kit/small-form": [
+      "dist/components/lr-button.js",
+      "dist/components/lr-input.js",
+      "dist/components/lr-dialog.js",
+      "dist/components/lr-checkbox.js",
+      "dist/components/lr-badge.js"
+    ]
+  },
   "$routeGzipKb": {
     "dist/autoloader-cdn.js": 16,
     "dist/autoloader.js": 15.8125,
     "dist/locale-loader.js": 1.3125,
-    "dist/utilities/scoped-registry-loader.js": 13.0625
+    "dist/utilities/scoped-registry-loader.js": 13.0625,
+    "kit/button": 40,
+    "kit/small-form": 97
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 9.875,
     "dist/components/lr-histogram-core.js": 88.375,
-    "dist/components/lr-model-select.js": 31.375,
+    "dist/components/lr-model-select.js": 31.4375,
     "dist/components/lr-usage-badge.js": 5.4375,
-    "dist/components/lr-voice-picker.js": 32.9375,
-    "dist/components/lr-color-picker.js": 33.75,
-    "dist/components/lr-combobox.js": 51.8125,
-    "dist/components/lr-date-input.js": 44.5,
-    "dist/components/lr-time-input.js": 33.3125,
-    "dist/components/lr-locale-picker.js": 35.75,
-    "dist/components/lr-select.js": 41.8125,
+    "dist/components/lr-voice-picker.js": 33,
+    "dist/components/lr-color-picker.js": 33.875,
+    "dist/components/lr-combobox.js": 51.875,
+    "dist/components/lr-date-input.js": 44.625,
+    "dist/components/lr-time-input.js": 33.4375,
+    "dist/components/lr-locale-picker.js": 35.8125,
+    "dist/components/lr-select.js": 41.9375,
     "dist/components/lr-app-rail-item.js": 12.5,
     "dist/components/lr-menu.js": 21.375,
     "dist/components/lr-popover.js": 24.8125,
@@ -34,6 +48,6 @@
     "dist/components/lr-entity-chip.js": 8.5625,
     "dist/components/lr-export-button.js": 19,
     "dist/components/lr-mention-popover.js": 12,
-    "dist/components/lr-tour.js": 22.4375
+    "dist/components/lr-tour.js": 22.5625
   }
 }

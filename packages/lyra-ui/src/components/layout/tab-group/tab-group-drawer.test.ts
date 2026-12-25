@@ -34,10 +34,8 @@ it('opens one named drawer from the allocated horizontal strip and commits throu
   expect(group.focusTab('one')).to.equal(true);
   trigger()!.click();
   await waitUntil(() => trigger()!.getAttribute('aria-expanded') === 'true');
-  const close = drawer()!.shadowRoot!.querySelector('lr-icon-button')!;
-  await close.updateComplete;
+  const close = drawer()!.shadowRoot!.querySelector('[part~="close-button"]')!;
   expect(close.querySelectorAll('svg').length).to.equal(1);
-  expect(close.shadowRoot!.querySelectorAll('lr-icon').length).to.equal(0);
   expect(drawer()!.label).to.equal('Sections');
   expect(drawer()!.querySelectorAll('[role="tab"]').length).to.equal(3);
   expect(tab('two').getAttribute('aria-label')).to.equal('Two');

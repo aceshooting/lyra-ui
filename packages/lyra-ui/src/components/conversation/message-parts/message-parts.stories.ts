@@ -99,7 +99,7 @@ export const StreamingTextAndReasoning: Story = {
     docs: {
       description: {
         story:
-          'With the default `streaming-render="plain"`, both built-in Markdown paths show accumulated plain text while streaming, and Markdown parsing and syntax highlighting are deferred until the host replaces the same-id part with `state: "complete"`. Set `streaming-render="progressive"` (see the Progressive Markdown story) to render settled blocks while a part is still streaming.',
+          'By default both built-in Markdown paths render Markdown while a part is still streaming (see the Progressive Markdown story). Set `streaming-render="plain"` to show accumulated plain text instead, with Markdown parsing and syntax highlighting deferred until the host replaces the same-id part with `state: "complete"`.',
       },
     },
   },
@@ -327,7 +327,7 @@ export const MarkdownCodeHeaders: Story = {
 };
 
 export const ProgressiveMarkdown: Story = {
-  render: () => html`<lr-message-parts content-mode="markdown" streaming-render="progressive" code-block-header
+  render: () => html`<lr-message-parts content-mode="markdown" code-block-header
     .parts=${[
       { id: 'reasoning-progressive', type: 'reasoning', state: 'streaming', text: '# Approach\n\nA settled explanation.\n\nConsidering the next step' },
       { id: 'text-progressive', type: 'text', state: 'streaming', text: '# Answer\n\nA **formatted result**.\n\nThe answer continues' },

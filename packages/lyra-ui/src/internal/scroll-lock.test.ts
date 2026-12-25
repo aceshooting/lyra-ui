@@ -1,32 +1,74 @@
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { lockScroll } from './scroll-lock.js';
 
+/** Resolves whether pressing PageDown scrolled the top-level page. */
+async function pageDownScrolls(): Promise<boolean> {
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  (document.activeElement as HTMLElement | null)?.blur();
+  await sendKeys({ press: 'PageDown' });
+  await waitUntil(() => window.scrollY > 0, undefined, { timeout: 400 }).catch(() => undefined);
+  const scrolled = window.scrollY > 0;
+  // Let an animated key scroll finish, or it would carry on into the next check.
+  let previous = -1;
+  while (window.scrollY !== previous) {
+    previous = window.scrollY;
+    // wait-reason: sample the scroll position until two reads agree, so an animated scroll has ended
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return scrolled;
+}
+
 afterEach(() => {
+  document.body.removeAttribute('style');
   document.documentElement.style.overflow = '';
   document.documentElement.style.paddingInlineEnd = '';
 });
 
-it('sets overflow: hidden on the document element while locked', () => {
-  const release = lockScroll();
-  expect(document.documentElement.style.overflow).to.equal('hidden');
-  release();
+it('locks the page through the body, or through a root that owns the viewport overflow', async () => {
+  const root = document.documentElement;
+  const tall = document.createElement('div');
+  tall.style.height = '5000px';
+  document.body.append(tall);
+  try {
+    for (const [rootOverflow, bodyContain, expected] of [
+      ['', '', ['', 'hidden']],
+      ['auto', '', ['hidden', '']],
+      ['', 'paint', ['hidden', '']],
+    ] as const) {
+      root.style.overflow = rootOverflow;
+      document.body.style.contain = bodyContain;
+      const release = lockScroll();
+      try {
+        expect([root.style.overflow, document.body.style.overflow]).to.deep.equal(expected);
+        expect(await pageDownScrolls(), `locked ${rootOverflow}${bodyContain}`).to.equal(false);
+      } finally {
+        release();
+      }
+      expect([root.style.overflow, document.body.style.overflow]).to.deep.equal([rootOverflow, '']);
+      expect(await pageDownScrolls(), `released ${rootOverflow}${bodyContain}`).to.equal(true);
+    }
+  } finally {
+    tall.remove();
+  }
 });
 
 it('restores the previous overflow value once released', () => {
   document.documentElement.style.overflow = 'auto';
   const release = lockScroll();
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   release();
-  expect(document.documentElement.style.overflow).to.equal('auto');
+  expect(pageOverflow()).to.equal('auto');
 });
 
 it('only unlocks once every concurrent lock has released', () => {
   const releaseA = lockScroll();
   const releaseB = lockScroll();
   releaseA();
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   releaseB();
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('is a no-op if the same release function is called twice', () => {
@@ -34,7 +76,7 @@ it('is a no-op if the same release function is called twice', () => {
   const releaseB = lockScroll();
   releaseA();
   releaseA();
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   // Clean up the still-outstanding second lock — otherwise this test would
   // permanently leak an un-released lock into the shared module-level ref
   // count, silently breaking every test that runs after it in this file.
@@ -42,7 +84,7 @@ it('is a no-op if the same release function is called twice', () => {
 });
 
 it('preserves the latest external overflow write while nested locks retain ownership', async () => {
-  const root = document.documentElement;
+  const root = document.body;
   const releaseA = lockScroll();
   const releaseB = lockScroll();
 
@@ -58,7 +100,7 @@ it('preserves the latest external overflow write while nested locks retain owner
 });
 
 it('flushes an external overflow write when the final release happens in the same task', () => {
-  const root = document.documentElement;
+  const root = document.body;
   const release = lockScroll();
   root.style.setProperty('overflow', 'clip', 'important');
 
@@ -183,7 +225,7 @@ describe('scrollbar-width gutter compensation', () => {
       try {
         expect(getComputedStyle(root).paddingInlineEnd, `${gutter}: the kept gutter already compensates`)
           .to.equal(beforePadding);
-        expect(root.style.overflow).to.equal('hidden');
+        expect(pageOverflow()).to.equal('hidden');
       } finally {
         release();
         root.style.removeProperty('scrollbar-gutter');
@@ -197,9 +239,9 @@ it('locks scroll on a given target document instead of only the top-level docume
   document.body.appendChild(iframe);
   const iframeDoc = iframe.contentDocument!;
   const release = lockScroll(iframeDoc);
-  expect(iframeDoc.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow(iframeDoc)).to.equal('hidden');
   release();
-  expect(iframeDoc.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow(iframeDoc)).to.equal('');
   iframe.remove();
 });
 
@@ -257,15 +299,15 @@ it('ref-counts each document independently, so locking one does not affect anoth
   const releaseTop = lockScroll();
   const releaseIframe = lockScroll(iframeDoc);
 
-  expect(document.documentElement.style.overflow).to.equal('hidden');
-  expect(iframeDoc.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
+  expect(pageOverflow(iframeDoc)).to.equal('hidden');
 
   releaseIframe();
-  expect(iframeDoc.documentElement.style.overflow).to.equal('');
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow(iframeDoc)).to.equal('');
+  expect(pageOverflow()).to.equal('hidden');
 
   releaseTop();
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   iframe.remove();
 });
@@ -273,10 +315,10 @@ it('ref-counts each document independently, so locking one does not affect anoth
 it('locks a document without a browsing context without measuring a scrollbar', () => {
   const ownerless = document.implementation.createHTMLDocument('ownerless');
   const release = lockScroll(ownerless);
-  expect(ownerless.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow(ownerless)).to.equal('hidden');
   expect(ownerless.documentElement.style.paddingInlineEnd).to.equal('');
   release();
-  expect(ownerless.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow(ownerless)).to.equal('');
 });
 
 it('locks nothing in a document without a root element', () => {

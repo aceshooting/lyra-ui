@@ -1,4 +1,5 @@
 import { elementUpdated, nextFrame, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import '../../lr-page.js';
 import type { LyraPage } from '../../lr-page.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
@@ -1049,7 +1050,7 @@ it('uses the shared mobile overlay lifecycle for Escape, scroll lock, and focus 
   expect(page.navOpen).to.be.true;
   expect(byPart(page, 'drawer').getAttribute('role')).to.equal('dialog');
   expect(byPart(page, 'drawer').getAttribute('aria-modal')).to.equal('true');
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   expect(document.activeElement?.textContent).to.contain('Inside navigation');
 
   document.dispatchEvent(
@@ -1057,7 +1058,7 @@ it('uses the shared mobile overlay lifecycle for Escape, scroll lock, and focus 
   );
   await page.updateComplete;
   expect(page.navOpen).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
   expect(page.shadowRoot!.activeElement?.getAttribute('part')).to.contain(
     'navigation-toggle'
   );
@@ -1103,7 +1104,7 @@ it('activates the mobile overlay via a fresh syncOverlay() on reconnect when nav
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
   expect(page.view).to.equal('mobile');
-  const overflowBefore = document.documentElement.style.overflow;
+  const overflowBefore = pageOverflow();
 
   const wrapper = page.parentElement!;
   page.remove();
@@ -1112,17 +1113,17 @@ it('activates the mobile overlay via a fresh syncOverlay() on reconnect when nav
   // Still detached: the drawer template reflects navOpen, but the shared overlay lifecycle
   // (scroll lock, focus trap) never actually engaged since isConnected was false throughout --
   // no overlay handle exists yet by the time this component reconnects.
-  expect(document.documentElement.style.overflow).to.equal(overflowBefore);
+  expect(pageOverflow()).to.equal(overflowBefore);
 
   wrapper.append(page);
   await page.updateComplete;
 
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   expect(byPart(page, 'drawer').getAttribute('aria-modal')).to.equal('true');
 
   page.hideNavigation();
   await page.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal(overflowBefore);
+  expect(pageOverflow()).to.equal(overflowBefore);
 });
 
 it('falls back to the built-in toggle for restore focus when the opening custom trigger is gone by close time', async () => {
@@ -1238,7 +1239,7 @@ it('suspends and restores an open mobile overlay across a synchronous reparent',
   document.body.append(target);
   try {
     target.append(page);
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
     );
@@ -1258,17 +1259,17 @@ it('keeps navOpen through a desktop crossing while releasing and restoring modal
   access(page).applyMeasuredInlineSize(320);
   page.showNavigation();
   await page.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   access(page).applyMeasuredInlineSize(900);
   await page.updateComplete;
   expect(page.navOpen).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
   expect(byPart(page, 'navigation').localName).to.equal('nav');
 
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   page.hideNavigation();
   await page.updateComplete;
 });

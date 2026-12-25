@@ -1,0 +1,72 @@
+import type { LyraTreeItem } from './tree-item.class.js';
+import type { TreeDataExpansion } from './tree-data-expansion.js';
+import type { LyraTreeNodeData } from './tree-types.js';
+import type { TreeWindow, TreeWindowRow } from './tree-window.js';
+
+type RowEvent = 'expand' | 'after-expand' | 'collapse' | 'after-collapse';
+type EmitRow = (name: RowEvent, item: LyraTreeItem) => void;
+
+/**
+ * Opens every branch, level by level. A mounted row opens itself; an unmounted one only changes its
+ * record, and the tree sends its events. A lazy row without children is attached, because its
+ * request is state of its element.
+ */
+export function expandTreeWindow(
+  window: TreeWindow,
+  changed: Set<string>,
+  current: () => boolean,
+  emit: EmitRow,
+): void {
+  let level: readonly TreeWindowRow[] = window.roots;
+  while (level.length > 0 && current()) {
+    const next: TreeWindowRow[] = [];
+    for (const row of level) {
+      if (!current()) return;
+      if (row.isDisabled || !row.hasChildren) continue;
+      if (!row.expanded) {
+        if (row.children.length === 0 || window.isMounted(row)) window.attach(row).expand();
+        else {
+          // The element of an unmounted row writes through to the shared disclosure state.
+          const item = window.elementFor(row);
+          item.expanded = true;
+          emit('expand', item);
+          if (row.expanded) emit('after-expand', item);
+        }
+        if (row.expanded) changed.add(row.nodeId);
+      }
+      if (row.expanded) next.push(...row.children);
+    }
+    level = next;
+  }
+}
+
+/** Closes every branch, last row first, including branches below closed ones. */
+export function collapseTreeWindow(
+  window: TreeWindow,
+  expansion: TreeDataExpansion,
+  changed: Set<string>,
+  current: () => boolean,
+  emit: EmitRow,
+): void {
+  const { rows } = window;
+  const displayed = new Set<LyraTreeNodeData>();
+  // Created while the disclosure state is still open, so that each reports its own change.
+  const open = rows.filter((row) => row.expanded || row.element?.loading);
+  for (const row of open) window.elementFor(row);
+  for (const row of rows) if (row.expanded) displayed.add(row.item);
+  expansion.closeAll(changed, displayed);
+  for (const row of window.allRows) if (row.index < 0 && row.element) row.element.expanded = false;
+  for (let index = open.length - 1; index >= 0; index--) {
+    if (!current()) return;
+    const row = open[index]!;
+    const item = window.elementFor(row);
+    const counted = item.expanded && row.hasChildren && !row.isDisabled;
+    if (item.isConnected) item.collapse();
+    else item.expanded = false;
+    if (!counted || item.expanded) continue;
+    changed.add(row.nodeId);
+    if (item.isConnected) continue;
+    emit('collapse', item);
+    if (!item.expanded) emit('after-collapse', item);
+  }
+}

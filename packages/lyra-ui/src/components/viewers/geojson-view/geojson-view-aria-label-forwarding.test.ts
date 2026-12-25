@@ -959,6 +959,8 @@ describe('accessibility', () => {
       { timeout: 2000 }
     );
     await useDeterministicMapStyle(el);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]')?.getAttribute('tabindex') === '0',
+      'the overflowing metadata takes a tab stop once it is measured');
     await expect(el).to.be.accessible();
   });
 
@@ -976,6 +978,8 @@ describe('accessibility', () => {
       { timeout: 2000 }
     );
     await useDeterministicMapStyle(el);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="metadata"]')?.getAttribute('tabindex') === '0',
+      'the overflowing metadata takes a tab stop once it is measured');
     await expect(el).to.be.accessible();
   });
 });

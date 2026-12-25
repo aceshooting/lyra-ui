@@ -208,7 +208,7 @@ describe('mapped dialog compatibility', () => {
     await el.updateComplete;
     expect(el.open).to.equal(false);
     expect(sources).to.deep.equal(['overlay', 'close-button']);
-    expect(hideSourceParts).to.deep.equal([['close-button', 'close-button__base']]);
+    expect(hideSourceParts).to.deep.equal([['close-button', 'close-button__base', 'close-button-control', 'close-button__button']]);
   });
 
   it('exposes modal activateExternal/deactivateExternal compatibility', async () => {
@@ -393,9 +393,7 @@ describe('lr-dialog renamed members', () => {
     const [canonical, alias] = Array.from(wrapper.querySelectorAll('lr-dialog')) as LyraDialog[];
     await Promise.all([canonical!.updateComplete, alias!.updateComplete]);
     const control = (el: LyraDialog): HTMLElement =>
-      el.shadowRoot!.querySelector('[part~="close-button"]')!.shadowRoot!.querySelector<HTMLElement>(
-        '[part~="button"]',
-      )!;
+      el.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
     expect(getComputedStyle(control(canonical!)).backgroundColor).to.equal('rgb(1, 2, 3)');
     await canonical!.close('api');
     alias!.open = true;
@@ -444,7 +442,7 @@ describe('close-button__button part alias', () => {
       );
       const el = wrapper.querySelector(tag) as LyraDialog;
       await el.updateComplete;
-      const control = el.shadowRoot!.querySelector('[part~="close-button"]')!.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+      const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
       expect(getComputedStyle(control).backgroundColor).to.equal('rgb(7, 8, 9)');
     });
   }

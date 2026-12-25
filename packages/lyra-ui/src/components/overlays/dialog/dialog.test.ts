@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -285,37 +286,37 @@ it('locks document scroll while open and releases it on close', async () => {
   const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
   el.open = true;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   await el.close('api');
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('keeps the scroll lock engaged until the close exit animation finishes', async () => {
   const el = (await fixture(html`<lr-dialog label="Untitled" open>body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   const afterHide = oneEvent(el, 'lr-after-hide');
   el.close('api');
   await el.updateComplete;
   expect(
-    document.documentElement.style.overflow,
+    pageOverflow(),
     'the scroll lock must not release while the panel is still visibly animating out',
   ).to.equal('hidden');
 
   await afterHide;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('releases the scroll lock on disconnect while open', async () => {
   const el = (await fixture(html`<lr-dialog label="Untitled" open>body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   el.remove();
 
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('does not acquire scroll lock or Escape ownership when opened while detached', async () => {
@@ -325,38 +326,38 @@ it('does not acquire scroll lock or Escape ownership when opened while detached'
   el.open = true;
   await el.updateComplete;
 
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await el.updateComplete;
   expect(el.open, 'a detached dialog must not own global Escape').to.be.true;
 
   parent.append(el);
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   const afterHide = oneEvent(el, 'lr-after-hide');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await afterHide;
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('restores the scroll lock and keydown trap when reparented while still open', async () => {
   const el = (await fixture(html`<lr-dialog label="Untitled" open>body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   const otherContainer = document.createElement('div');
   document.body.appendChild(otherContainer);
   otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   const afterHide = oneEvent(el, 'lr-after-hide');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   await afterHide;
 
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 
   otherContainer.remove();
 });
@@ -371,7 +372,7 @@ it('re-activates an open dialog when reconnecting without an existing overlay ha
   otherContainer.appendChild(el);
   await el.updateComplete;
 
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
   el.close('api');
   await el.updateComplete;
   otherContainer.remove();
@@ -1514,7 +1515,7 @@ it('closes without data-closing under reduced motion, releasing scroll lock and 
     await el.show();
     await el.updateComplete;
     expect(el.open).to.equal(true);
-    expect(root.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     await el.hide();
     await el.updateComplete;

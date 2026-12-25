@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { sendKeys } from "@web/test-runner-commands";
 import "../../lr-drawer.js";
@@ -139,7 +140,7 @@ it("does not activate inherited modal infrastructure when opened while detached"
   el.open = true;
   await el.updateComplete;
 
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
   document.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
   );
@@ -148,9 +149,9 @@ it("does not activate inherited modal infrastructure when opened while detached"
 
   parent.append(el);
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
   await el.close();
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("is accessible while open", async () => {
@@ -745,7 +746,7 @@ describe("contained drawer compatibility", () => {
     expect(getComputedStyle(el).position).to.equal("absolute");
     expect(panel.hasAttribute("aria-modal")).to.equal(false);
     expect(getComputedStyle(backdrop).display).to.equal("none");
-    expect(document.documentElement.style.overflow).to.equal("");
+    expect(pageOverflow()).to.equal("");
     expect(el.matches(":popover-open")).to.equal(false);
 
     document.dispatchEvent(
@@ -768,7 +769,7 @@ describe("contained drawer compatibility", () => {
         el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement
       ).getAttribute("aria-modal")
     ).to.equal("true");
-    expect(document.documentElement.style.overflow).to.equal("hidden");
+    expect(pageOverflow()).to.equal("hidden");
     await el.hide();
   });
 
@@ -983,9 +984,7 @@ describe('lr-drawer renamed members', () => {
     const [canonical, alias] = Array.from(wrapper.querySelectorAll('lr-drawer')) as LyraDrawer[];
     await Promise.all([canonical!.updateComplete, alias!.updateComplete]);
     const control = (el: LyraDrawer): HTMLElement =>
-      el.shadowRoot!.querySelector('[part~="close-button"]')!.shadowRoot!.querySelector<HTMLElement>(
-        '[part~="button"]',
-      )!;
+      el.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
     expect(getComputedStyle(control(canonical!)).backgroundColor).to.equal('rgb(1, 2, 3)');
     await canonical!.close('api');
     alias!.open = true;

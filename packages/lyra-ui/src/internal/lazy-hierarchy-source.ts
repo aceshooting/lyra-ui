@@ -68,13 +68,15 @@ export class HierarchySourceRuntimeGate {
     return this.loaded;
   }
 
-  /** Starts one load for a host whose source mode needs the runtime; a settled load clears itself. */
-  request(bound: () => boolean): void {
+  /** Starts one load for a host whose source mode needs the runtime; a settled load clears itself.
+   *  `failed` runs when the runtime could not be loaded while `bound()` still holds. */
+  request(bound: () => boolean, failed?: () => void): void {
     if (this.loaded || this.loading) return;
     const load = this.ensure(bound);
     this.loading = load;
     void load.finally(() => {
       if (this.loading === load) this.loading = undefined;
+      if (!this.loaded && this.host.isConnected && bound()) failed?.();
     });
   }
 

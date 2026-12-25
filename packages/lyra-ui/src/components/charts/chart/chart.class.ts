@@ -986,7 +986,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL. */
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
-    if (format === 'png') return this.chart?.toBase64Image?.() ?? '';
+    if (format === 'png') {
+      this.canvasRenderer.flushPreparedUpdate();
+      return this.chart?.toBase64Image?.() ?? '';
+    }
     return exportChartCsv(this, this.model, this.text, options);
   }
 

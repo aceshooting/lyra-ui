@@ -39,7 +39,7 @@ class AllSlotsHost extends LitElement {
   readonly label = new CheckedControlLabelController(this, {
     changed: () => { this.samples += 1; },
     slot: () => this.renderRoot.querySelector<HTMLSlotElement>('slot[data-label]'),
-    observedSlots: [],
+    everySlot: true,
   });
 
   protected override render() {

@@ -30,6 +30,7 @@ export class TableEditing<T> {
       edit(cell: Cell | null): void;
       input(detail: TableCellInputDetail<T>): void;
       commit(detail: LyraTableEventMap<T>['lr-cell-edit']['detail']): void;
+      keepRow(rowKey: string): void;
     },
   ) {}
 
@@ -141,6 +142,8 @@ export class TableEditing<T> {
     if (!entry || !column) return;
     const editor = this.#editorElementFor(rowKey, columnKey);
     if (!editor) return;
+    // A value written here stops the field from following its bound attribute, so no other row may take it.
+    this.actions.keepRow(rowKey);
     const expected = this.#editorValue(entry.row, column);
     if (editor.localName === 'select') {
       const select = editor as HTMLSelectElement;

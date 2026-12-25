@@ -76,6 +76,9 @@ The source budget remains 10,000 inspected positions. The composed `<lr-tree>` h
 `maxNodes` rows: when the
 whole listing is larger, each collapsed directory is projected as a single lazy row whose children
 load from the snapshot when it expands, so every top-level entry stays reachable;
+`withoutWindowing: boolean = false` (attribute `without-windowing`, reflected) mounts every row of a
+listing; without it, a listing of more than 500 nodes mounts only the rows near the viewport, as
+`<lr-tree>` describes;
 `selectedPath: string | null = null` (attribute `selected-path`), and `label?: string` — an
 accessible-name override for the internal `<lr-tree>`, where omission reads back `undefined` and falls
 back to the localized default while an explicitly empty string renders as an empty label.

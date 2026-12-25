@@ -5,7 +5,7 @@ import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js'
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { ExternalLabelPresenceController } from '../../../internal/external-label-presence.js';
-import { html, svg, nothing, type TemplateResult, type SVGTemplateResult } from 'lit';
+import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
@@ -13,7 +13,7 @@ import { CheckedControlLabelController } from '../../../internal/checked-control
 import { tag } from '../../../internal/prefix.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './checkbox.styles.js';
@@ -245,7 +245,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   private readonly labelController = new CheckedControlLabelController(this, {
     changed: present => { this.hasLabelSlot = present; },
   });
-  private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
+  private readonly hostDescription = new HostDescription(this, () => this[VALIDITY_ANCHOR]());
   private readonly externalLabel = new ExternalLabelPresenceController(this, {
     changed: present => { this.hasExternalLabel = present; },
     seed: read => this.seedFirstRenderState(read),
@@ -359,10 +359,27 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     return this.renderRoot?.querySelector('.checkbox-owner') ?? null;
   }
 
+  /** A host description is part of the control, so an update waits for the code that forwards it. */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.hostDescription.sync();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.hostDescription.sync();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.labelController.adopted();
-    this.description.adopted();
+    this.hostDescription.adopted();
     this.externalLabel.adopted();
   }
 

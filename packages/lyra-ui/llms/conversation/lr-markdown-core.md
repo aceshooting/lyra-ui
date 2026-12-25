@@ -48,7 +48,7 @@ instance's isolated peer-neutral configurable parser; `htmlMode: 'sanitize' | 'e
 `link-target`), `linkSchemes?: string` (attribute `link-schemes`, the same narrowed link allowlist),
 `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`),
 `headingOffset: number = 0` (attribute `heading-offset`), `streaming: boolean = false` (reflected),
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected),
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected),
 `codeBlockHeader: boolean = false` (attribute `code-block-header`),
 `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`),
 `languages: Readonly<Record<string, ShikiLanguageSource>> = {}` (attribute: false) —

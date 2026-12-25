@@ -112,7 +112,7 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * authored `pre` without `part="code-block"` or `dir` takes each line's direction from its first
  * strong character, and an explicit `dir` on authored code always wins. An outer
  * `::part(code-block)`/`::part(inline-code)` rule can restore right-to-left code; it cannot reach
- * the streaming plain-text view, whose code runs carry no part. The streaming recognition is a
+ * the plain-text view, whose code runs carry no part. Recognition in that view is a
  * heuristic: indented (four-space) code blocks, fences inside blockquotes or on a list-marker line,
  * and code spans crossing a line break are not isolated until the final parse. Bidi formatting
  * characters inside code are rendered as authored, not neutralized.
@@ -121,11 +121,12 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * uses (on unless `without-syntax-highlighting` — a pure upgrade gated by whether `shiki` is installed at
  * all, not a separate opt-in). `languages` supplies explicit grammars while the full loader
  * remains the fallback. The very first render of any content is always plain; highlighting arrives as an asynchronous upgrade one render later,
- * once shiki resolves. Plain streaming defers highlighting until completion; progressive streaming highlights settled blocks. The
- * opt-in `streaming-render="progressive"` mode parses and sanitizes settled Markdown blocks as
- * they arrive while keeping the mutable tail as text; its settled block nodes stay stable across
- * ordinary appended chunks. The default `streaming-render="plain"` preserves the existing
- * bounded-cost plain-text fallback.
+ * once shiki resolves. Plain streaming defers highlighting until completion; progressive streaming highlights settled blocks.
+ * The default `streaming-render="progressive"` parses and sanitizes Markdown as it arrives. Blocks
+ * that are finished keep their nodes across appended chunks, and the unfinished end shows as the
+ * Markdown it is becoming: open emphasis is closed, a half-written link shows its words. Only the
+ * end that cannot be parsed yet shows as text. `streaming-render="plain"` shows the source as text
+ * until streaming ends.
  *
  * Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
  * `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -316,7 +317,7 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * @cssprop --lr-icon-button-radius - Code-block action button corner radius.
  * @event lr-copy - Fired after a code-header clipboard write succeeds, with its immutable outcome.
  * @event lr-copy-error - Fired after a code-header clipboard write fails, with its immutable outcome.
- * @csspart streaming-tail - The current uncommitted text during progressive streaming.
+ * @csspart streaming-tail - The unfinished end of a stream while it can only show as text.
  * @status stable
  * @since 4.0.0
  */

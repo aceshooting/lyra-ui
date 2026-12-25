@@ -9,7 +9,7 @@ import { build, createLogger, createServer, preview } from 'vite';
 import * as playwright from 'playwright';
 import {
   assertBundleRoots, assertCompositionOwnership, assertConsoleContract, assertDevelopmentGraph, assertInstalledTopology, assertRuntimeIdentity,
-  captureFailureDevelopmentGraph, runtimeDiagnosticCarriers,
+  captureFailureDevelopmentGraph, isBundlerRuntimeChunk, runtimeDiagnosticCarriers,
   optimizerFacadeImports, optimizerSourceFiles, PUBLIC_PROBES, UI_PACKAGE, withRuntimePhase,
 } from './contract.mjs';
 
@@ -148,9 +148,13 @@ async function inspectDevelopmentGraph(server, servedScripts) {
         generatedCode = await readFile(file, 'utf8');
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
-        const imports = optimizerFacadeImports(await readFile(file, 'utf8'));
-        facadeChildren = await Promise.all(imports.map(specifier => realpath(resolve(dirname(file), specifier))));
-        sources = []; // Actual served children, not a guessed map or metadata alone, prove this facade's graph.
+        const source = await readFile(file, 'utf8');
+        // The bundler's helper chunk is its own source and belongs to no package.
+        if (!isBundlerRuntimeChunk(file, source)) {
+          const imports = optimizerFacadeImports(source);
+          facadeChildren = await Promise.all(imports.map(specifier => realpath(resolve(dirname(file), specifier))));
+          sources = []; // Actual served children, not a guessed map or metadata alone, prove this facade's graph.
+        }
       }
     }
     const uiRoots = [...new Set((await Promise.all(sources.map(uiRootForSource))).filter(Boolean))];

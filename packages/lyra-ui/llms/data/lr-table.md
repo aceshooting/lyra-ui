@@ -365,11 +365,19 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   and an assignment made while it is being read (from its own iterator) wins. Assign an array, a `Set` or any
   other iterable; reads return a frozen detached array without duplicates, the same type as
   `lr-selection-change` carries. Reassign to update
-- `recycleRows: boolean = false` (`recycle-rows`, reflected) — lets rows entering the page reuse the DOM
-  of rows leaving it, so sorting, filtering and paging large tables create far fewer elements. Rows that
-  stay, a focused row and rows in another selected state keep their own DOM. Turn it on only when every
-  custom `cell` template binds all of its state: a value set on an element from outside, or state a
-  nested component keeps itself (an open menu, an expanded group), would otherwise show on another row.
+- `withoutRowReuse: boolean = false` (`without-row-reuse`) — creates new DOM for every row that enters the
+  page. By default an entering row takes over the DOM of a row that leaves, so sorting, filtering and
+  paging create far fewer elements and a `<tr>` can show another record later. Rows that stay keep their
+  own DOM, and these are never handed over: a row the user clicked, focused, typed in or opened something
+  in; a row returned by `rowElement()`, `cellElement()` or `expandedContentElement()`; a row in another
+  selected state. Nothing is reused while the body contains a custom element, `<img>`, `<canvas>`,
+  `<video>`, `<audio>`, `<iframe>`, `<object>` or `<embed>`, whose own state or picture could show on
+  another row. Set it when code changes elements inside native cells directly, or keeps rows found
+  with its own query.
+- `recycleRows: boolean = false` (`recycle-rows`, reflected) — also reuses rows that contain such custom
+  elements or media. Turn it on only when every `cell` template binds all of the state they show: a
+  progress bar would animate from the previous row's value, and a component that announces changes would
+  announce them. No effect with `withoutRowReuse`.
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the

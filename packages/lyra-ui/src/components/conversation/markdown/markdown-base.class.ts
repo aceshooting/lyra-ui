@@ -25,7 +25,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import type { Slugger } from '../../../internal/slugger.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
-import { MarkdownCodeHeaderController, renderMarkdownCodeHeader, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
+import { MARKDOWN_CODE_HEADER_MAX, MarkdownCodeHeaderController, renderMarkdownCodeHeader, sanitizeCodeLanguageLabel, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { MarkdownFallbackCodeScanner } from './markdown-fallback-code.js';
 import { matchMarkdownFenceLine } from './markdown-fence.js';
@@ -41,7 +41,9 @@ import type {
   MarkdownDeps,
   MarkedModule,
 } from './markdown-loader.js';
-import { MarkdownProgressiveSession, markdownProgressiveEligible, type MarkdownProgressiveStats } from './markdown-progressive.js';
+import { MarkdownProgressiveSession, markdownProgressiveEligible, type MarkdownProgressiveStats, type MarkdownTail } from './markdown-progressive.js';
+import { completeStreamingMarkdown } from './markdown-tail-completion.js';
+import type { MarkdownLiveView } from '../../../internal/markdown-live-blocks.js';
 import {
   addFailedHighlightKey,
   applyMarkdownAriaBusy,
@@ -56,6 +58,7 @@ import {
   markdownAnchorFromTarget,
   markdownTableRegionLabel,
   markdownHasTableWrappers,
+  markdownHasUnlabeledTable,
   labelMarkdownTableWrappers,
   markdownHighlightConfigChanged,
   markdownMathPeerError,
@@ -127,6 +130,9 @@ export function createMarkdownVariantContext(
   };
 }
 
+/** One more frame between two previews of the unsettled end for this many characters of it. */
+const PREVIEW_UNITS_PER_FRAME = 2048;
+const PREVIEW_WAIT_MAX = 60;
 const HIGHLIGHT_FAILURE_WARNING_KEY = 'lyra-markdown-highlight-failed';
 const HIGHLIGHT_FAILURE_WARNING =
   '<lr-markdown>/<lr-markdown-core>: Syntax highlighting could not complete. Code is rendered as plain text.';
@@ -294,21 +300,21 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   @property({ converter: blankNumberConverter(0), attribute: 'heading-offset' })
   headingOffset = 0;
 
-  /** Signals that `content` is still arriving incrementally. The default plain mode keeps
-   *  accumulated source as text; progressive mode renders settled Markdown groups;
+  /** Signals that `content` is still arriving incrementally. The default progressive mode
+   *  renders Markdown as it arrives; plain mode keeps the accumulated source as text;
    *  the host remains `aria-busy="true"` so assistive technology knows the rendered document is
    *  not final.
    *  Reflects for styling either tag through its `[streaming]` attribute. */
   @property({ type: Boolean, reflect: true }) streaming = false;
 
-  /** How content is displayed while `streaming` is true. `plain` (the default) keeps the current
-   * accumulated source as plain text. `progressive` parses complete top-level Markdown blocks as
-   * they settle, keeps only the mutable trailing block as text, and renders an open fenced block
-   * as unhighlighted code. The offscreen plain-text tail reserves an estimated height until
-   * revealed, while its complete text remains in the DOM. Once `streaming` becomes false the
-   * component performs its regular full document parse, including cross-block reference links. */
+  /** How content is displayed while `streaming` is true. `progressive` (the default)
+   * renders Markdown as it arrives: finished top-level blocks keep their nodes, the unfinished end
+   * shows as the Markdown it is becoming, and an open fenced block as unhighlighted code. A long
+   * unfinished block is rendered again less often the longer it gets. `plain` keeps the accumulated
+   * source as plain text. Once `streaming` becomes false the complete document is parsed, including
+   * cross-block reference links. */
   @property({ attribute: 'streaming-render' })
-  streamingRender: MarkdownStreamingRenderMode = 'plain';
+  streamingRender: MarkdownStreamingRenderMode = 'progressive';
 
   /** Adds a language label and source-copy button to the first 200 non-empty built-in code blocks.
    * Custom code renderers and pre-escaped code bypass the header. Sanitize mode always strips
@@ -398,7 +404,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
 
   @state() private renderedHtml: string | null = null;
   @state() private renderedBlocks: Array<{ id: string; html: string }> = [];
-  @state() private streamingTail: { kind: 'text' | 'open-fence'; text: string } | null = null;
+  /** The unsettled end while it can only show as text; otherwise `liveView` holds it, rendered. */
+  @state() private streamingTail: string | null = null;
+  private readonly liveView: MarkdownLiveView = { provisional: null, touched: [], reset: false, provisionalStart: null };
+  private provisionalCode: readonly MarkdownCodeBlockRecord[] = [];
+  /** What the shown preview was rendered from, and the frames an updated one still waits. */
+  private preview?: { source: string; end: number; frames: number };
+  private provisionalCodeRevision = 0;
+  private previewWaiting = false;
+  private previewing = false;
+  private progressiveRendering = false;
   @state() private progressiveRevision = 0;
   private progressiveChangedFrom = 0;
   @state() private isDarkTheme = false;
@@ -445,6 +460,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (!this.isConnected) return;
     if (this.progressiveSession && this.streaming) {
       this.progressiveSession.invalidateMath();
+      this.preview = undefined;
       this.scheduleStreamingRender();
     } else this.renderMarkdown();
   };
@@ -455,7 +471,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.codeHeader = new MarkdownCodeHeaderController(this, {
       isEnabled: () => this.codeBlockHeader,
       getChangedRoots: () => this.changedMarkdownRoots(),
-      contentVersion: () => this.progressiveSession ? this.progressiveRevision : this.renderedHtml,
+      contentVersion: () => this.progressiveSession ? this.progressiveRevision + this.provisionalCodeRevision : this.renderedHtml,
       getContentRoot: () => this.contentRoot(),
       localize: this.boundLocalize,
       formatIndex: (index) => getNumberFormat(this.effectiveLocale).format(index),
@@ -543,7 +559,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.textQuoteIndexCache = undefined;
     this.quoteScope?.builder.disconnect(); this.quoteScope = undefined;
     this.cancelHighlightRepaint();
-    this.domSnapshot?.observer.disconnect(); this.domSnapshot = undefined;
     this.fallbackCode.reset();
     if (!this.isConnected) {
       this.progressiveSession = undefined;
@@ -594,7 +609,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const progressive = normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive';
     const configurationChanged = [...changed.keys()].some((key) =>
       key !== 'content' && key !== 'streaming' && markdownNeedsReparse(new Map([[key, undefined]])));
-    if (markdownHighlightConfigChanged(changed) || (!progressive && (changed.has('content') || changed.has('streaming')))) this.highlightToken++;
+    if (markdownHighlightConfigChanged(changed) || (!progressive ? changed.has('content') || changed.has('streaming') : changed.has('content') && !changed.has('streaming') && !this.streaming)) this.highlightToken++;
     if (markdownHighlightConfigChanged(changed)) {
       this.failedHighlightKeys.clear();
       this.completedHighlights = new Map();
@@ -659,7 +674,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     await this.textQuoteIndexPending;
     const generation = this.progressiveInputGeneration;
     const remaining = (this.content?.length ?? 0) - (this.progressiveSession?.end ?? 0);
-    const cap = Math.ceil(Math.max(0, remaining) / 65_536) + 2;
+    const cap = Math.ceil(Math.max(0, remaining) / 65_536) + 2 + Math.min(PREVIEW_WAIT_MAX, Math.floor(remaining / PREVIEW_UNITS_PER_FRAME));
     for (let frames = 0; frames < cap && this.streamingRenderRaf !== undefined; frames++) {
       await this.streamingRenderFrames.settled;
       await super.getUpdateComplete();
@@ -668,35 +683,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     return super.getUpdateComplete();
   }
 
-  private domSnapshot?: { root: Element; revision: number; html: string | null;
-    observer: MutationObserver; records: MutationRecord[]; tail: Element | null; changed: readonly ParentNode[] };
+  /** What the latest render changed, as the roots its followers have to look at. */
   private changedMarkdownRoots(): readonly ParentNode[] {
     const root = this.contentRoot();
     if (!root) return [];
-    if (!this.isConnected) return [root];
-    let snapshot = this.domSnapshot;
-    if (snapshot?.root !== root) {
-      snapshot?.observer.disconnect();
-      const records: MutationRecord[] = [];
-      const Observer = this.ownerDocument.defaultView?.MutationObserver ?? MutationObserver;
-      const observer = new Observer(changes => records.push(...changes));
-      observer.observe(root, { childList: true });
-      this.domSnapshot = { root, revision: this.progressiveRevision, html: this.renderedHtml,
-        observer, records, tail: this.streamingTail ? root.lastElementChild : null, changed: [root] };
-      return [root];
-    }
-    if (snapshot.revision === this.progressiveRevision && snapshot.html === this.renderedHtml) return snapshot.changed;
-    const records = snapshot.records.splice(0); records.push(...snapshot.observer.takeRecords());
-    const roots: ParentNode[] = [];
-    let reset = !this.progressiveSession;
-    for (const record of records) {
-      for (const node of record.removedNodes) if (node.nodeType === 1 && node !== snapshot.tail) reset = true;
-      for (const node of record.addedNodes) if (node.nodeType === 1 && node.parentNode === root) roots.push(node as Element);
-    }
-    snapshot.revision = this.progressiveRevision; snapshot.html = this.renderedHtml;
-    snapshot.tail = this.streamingTail ? root.lastElementChild : null;
-    snapshot.changed = reset ? [root] : roots;
-    return snapshot.changed;
+    return this.progressiveRendering && this.isConnected && !this.liveView.reset ? this.liveView.touched : [root];
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -706,7 +697,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     // table-free document under a `lang` with no registered catalog would otherwise raise the
     // dev-mode locale-fallback warning on every update. Wrappers arrive only through the rendered
     // HTML/blocks, so the (cheap) existence probe reruns only when those change.
-    const renderedChanged = changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('progressiveRevision');
+    const renderedChanged = changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('progressiveRevision') || changed.has('livePreview');
     const changedRoots = renderedChanged ? this.changedMarkdownRoots() : [];
     if (renderedChanged) this.hasTableWrappers = changedRoots.includes(this.contentRoot()!)
       ? markdownHasTableWrappers(this.contentRoot())
@@ -718,7 +709,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       // Ordinals depend on every table in the document, so the whole content root is relabeled,
       // but only when the label text changed or a changed root actually holds a table.
       const labelKey = `${tableLabel}\n${this.effectiveLocale}`;
-      const tablesChanged = renderedChanged && changedRoots.some(root => markdownHasTableWrappers(root));
+      const tablesChanged = renderedChanged && (this.liveView.reset || changedRoots.some(root => markdownHasUnlabeledTable(root)));
       if (tablesChanged || labelKey !== this.tableRegionLabel || this.strings !== this.tableRegionStrings) {
         this.tableRegionLabel = labelKey;
         this.tableRegionStrings = this.strings;
@@ -744,7 +735,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const localeChanged = this.textQuoteLocale !== undefined && this.textQuoteLocale !== locale;
     this.textQuoteLocale = locale;
     const renderedContentChanged =
-      changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('streamingTail') || changed.has('progressiveRevision');
+      changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('streamingTail') || changed.has('progressiveRevision') || changed.has('livePreview');
     if (localeChanged || renderedContentChanged || changed.has('content')) {
       if (this.progressiveSession && !localeChanged && this.textQuoteIndexCache) this.textQuoteIndexCache.mappingDirty = true;
       else this.textQuoteIndexCache = undefined;
@@ -765,7 +756,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     // while `streaming` or before the optional parser peer resolves, and a later async highlight
     // upgrade) actually reached the rendered DOM.
     const sourceRenderedImmediately = changed.has('content') &&
-      !(this.streaming && this.streamingRender === 'progressive' && this.renderedHtml !== null);
+      !(this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive' && this.renderedHtml !== null);
     if ((sourceRenderedImmediately || renderedContentChanged) && this.isConnected) {
       this.emit('lr-content-settled', null);
     }
@@ -865,6 +856,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.requestHighlights(outcome.pendingKeys);
   }
 
+  private warmFenceLanguage(language: string): void {
+    const normalized = normalizeShikiLanguage(language);
+    if (this.withoutSyntaxHighlighting || !this.isConnected || !normalized) return;
+    if (this.warmedStreamingLanguages.size >= 16 || this.warmedStreamingLanguages.has(normalized)) return;
+    this.warmedStreamingLanguages.add(normalized);
+    this.warmStreamingLanguage(language);
+  }
+
   private warmStreamingFenceLanguages(): void {
     if (this.warmedStreamingLanguages.size >= 16) return;
     const segments = this.fallbackCode.segments(this.content ?? '');
@@ -876,10 +875,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       const opener = matchMarkdownFenceLine(segment.text.slice(0, newline));
       const lang = opener?.info.trim().split(/\s+/)[0];
       if (!lang) continue;
-      const normalized = normalizeShikiLanguage(lang);
-      if (!normalized || this.warmedStreamingLanguages.has(normalized)) continue;
-      this.warmedStreamingLanguages.add(normalized);
-      this.warmStreamingLanguage(lang);
+      this.warmFenceLanguage(lang);
       if (this.warmedStreamingLanguages.size >= 16) return;
     }
   }
@@ -890,7 +886,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.progressiveRebuild = false;
     this.progressiveChangedFrom = 0;
     if (this.renderedBlocks.length) this.renderedBlocks = [];
-    this.streamingTail = null;
+    this.clearTail();
   }
 
   private createProgressiveSession(previous?: MarkdownProgressiveSession): MarkdownProgressiveSession | undefined {
@@ -901,6 +897,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const baseOptions = this.markdownParseOptions(deps.marked, '', [], [], undefined, []);
     baseOptions.activeHighlightKeys = activeHighlightKeys;
     baseOptions.highlightCodeOption = !this.withoutSyntaxHighlighting;
+    // A fence still arriving shows as code: its renderer is only asked once the fence has settled.
+    const claimFence = baseOptions.claimFence;
+    if (claimFence) baseOptions.claimFence = (...fence) => this.previewing ? undefined : claimFence(...fence);
     const context = createMarkdownRenderContext(baseOptions);
     if (!markdownProgressiveEligible(context.instance, !this.withoutGfm)) {
       devWarnOnce('lyra-markdown-progressive-unavailable', '<lr-markdown>: this parser configuration uses plain streaming.');
@@ -909,9 +908,12 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const withoutImages = this.withoutImages;
     const linkSchemes = parseLinkSchemes(this.linkSchemes);
     const policy = markdownSanitizerPolicy({ htmlMode: mode, math: this.math });
+    // The block a preview settles into often renders to the very markup sanitized for that preview.
+    let clean: { html: string; hasRawHtml: boolean; result: string } | undefined;
     const session = new MarkdownProgressiveSession({
       parser: context.instance, gfm: !this.withoutGfm, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
-      render: (source, rawSource, links, state, slugger, prefix) => {
+      render: (source, rawSource, links, state, slugger, prefix, preview = false) => {
+        this.previewing = preview;
         const pendingKeys: PendingHighlight[] = [], headings: MarkdownHeadingItem[] = [];
         const records: MarkdownCodeBlockRecord[] = [];
         const result = context.render(source, {
@@ -926,7 +928,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
           cachedKatex: this.math ? this.markdownVariant.katexState.getIfLoaded() : null,
         });
         this.maybeLoadKatex();
-        return { ...result, rawHtml: result.html, html: finishMarkdownHtml(deps, policy, result.html, result.hasRawHtml, withoutImages, linkSchemes), headings, codeBlocks: records, pendingKeys };
+        if (clean?.html !== result.html || clean.hasRawHtml !== result.hasRawHtml) {
+          clean = { html: result.html, hasRawHtml: result.hasRawHtml, result: finishMarkdownHtml(deps, policy, result.html, result.hasRawHtml, withoutImages, linkSchemes) };
+        }
+        return { ...result, rawHtml: result.html, html: clean.result, headings, codeBlocks: records, pendingKeys };
       },
     }, previous?.blocks);
     session.update(this.content ?? '');
@@ -940,12 +945,13 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (!previous || this.progressiveRebuild) {
       this.progressiveSession = this.createProgressiveSession(previous);
       this.progressiveRebuild = false;
+      this.preview = undefined;
     }
     const session = this.progressiveSession;
     if (!session) {
       this.renderedHtml = null;
       this.renderedBlocks = [];
-      this.streamingTail = null;
+      this.clearTail();
       this.headingTree = [];
       this.codeHeader.setBlocks([]);
       return;
@@ -953,14 +959,15 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     session.update(this.content ?? '');
     session.step();
     this.renderedHtml = '';
-    this.syncProgressiveMarkdown();
+    this.syncProgressiveMarkdown(true);
     if (!session.pending) this.completedHighlights = new Map();
     const pending = session.nextHighlight();
     this.requestHighlights(pending ? [pending] : []);
-    if (session.pending) this.scheduleStreamingRender();
+    if (session.pending || this.previewWaiting) this.scheduleStreamingRender();
   }
 
-  private syncProgressiveMarkdown(): void {
+  /** Between frames only what needs no parsing follows the source. */
+  private syncProgressiveMarkdown(inFrame = false): void {
     const session = this.progressiveSession;
     if (!session) return;
     const start = session.takeChangedFrom();
@@ -973,9 +980,75 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       this.progressiveRevision++;
       this.headingTree = session.headings;
       this.codeHeader.setBlocks(session.records, session.recordOffset(start));
+      if (this.provisionalCode.length) this.codeHeader.setProvisional(session.records.length, this.provisionalCode);
     }
-    const tail = session.tail;
-    if (tail?.kind !== this.streamingTail?.kind || tail?.text !== this.streamingTail?.text) this.streamingTail = tail;
+    this.syncTail(session, session.tail, inFrame);
+  }
+
+  private clearTail(): void {
+    this.streamingTail = null;
+    this.preview = undefined;
+    this.previewWaiting = false;
+    this.setProvisional(null, []);
+  }
+
+  private setProvisional(next: MarkdownLiveView['provisional'], code: readonly MarkdownCodeBlockRecord[], follow = false): void {
+    const settled = this.progressiveSession?.records.length ?? 0;
+    if (code.length || this.provisionalCode.length) this.codeHeader.setProvisional(settled, code);
+    if (!follow && (code.length || this.provisionalCode.length)) this.provisionalCodeRevision++;
+    this.provisionalCode = code;
+    if (next === this.liveView.provisional) return;
+    this.liveView.provisional = next;
+    this.requestUpdate('livePreview', null);
+  }
+
+  private syncTail(session: MarkdownProgressiveSession, tail: MarkdownTail | null, inFrame: boolean): void {
+    if (!tail) { this.clearTail(); return; }
+    const shown = this.liveView.provisional;
+    if (tail.kind === 'open-fence') {
+      this.streamingTail = null;
+      this.preview = undefined;
+      this.previewWaiting = false;
+      const { text, language } = tail;
+      const index = session.records.length;
+      const framed = this.codeBlockHeader && index < MARKDOWN_CODE_HEADER_MAX;
+      const frame = framed ? `${this.codeHeader.nonce}:${index}` : undefined;
+      const previous = shown && 'fence' in shown ? shown.fence : undefined;
+      const follow = previous !== undefined && previous.frame === frame && previous.language === language;
+      if (follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0)) return;
+      if (!follow && language) this.warmFenceLanguage(language);
+      this.setProvisional({ fence: { text, language, frame } },
+        framed ? [{ language: sanitizeCodeLanguageLabel(language), source: text.replace(/\n$/, ''), ordinal: 0 }] : [], follow);
+      return;
+    }
+    if (session.failed) {
+      this.clearTail();
+      this.streamingTail = tail.text;
+      return;
+    }
+    if (!inFrame) {
+      if (this.streamingTail !== null) this.streamingTail = tail.text;
+      return;
+    }
+    const { preview } = this;
+    if (preview && preview.end === session.end) {
+      if (preview.source === tail.text) { this.previewWaiting = false; return; }
+      // One long list or table is parsed again as a whole: the longer it is, the fewer frames do so.
+      if (preview.frames++ < Math.min(PREVIEW_WAIT_MAX, Math.floor(tail.text.length / PREVIEW_UNITS_PER_FRAME))) {
+        this.previewWaiting = true;
+        return;
+      }
+    }
+    this.previewWaiting = false;
+    const result = session.preview((source) => completeStreamingMarkdown(source, { gfm: !this.withoutGfm, math: this.math }));
+    if (!result) {
+      this.clearTail();
+      this.streamingTail = tail.text;
+      return;
+    }
+    this.streamingTail = null;
+    this.preview = { source: tail.text, end: session.end, frames: 0 };
+    this.setProvisional(!result.html ? null : shown && 'html' in shown && shown.html === result.html ? shown : { html: result.html }, result.codeBlocks);
   }
 
   /** @internal Deterministic counters for bounded progressive work. */
@@ -1093,6 +1166,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     this.retainDocumentHighlights(work, completed);
     if (this.progressiveSession) {
       this.progressiveSession.invalidateHighlights(work.map(({ key }) => key));
+      this.preview = undefined;
       if (this.streaming) this.scheduleStreamingRender();
       else this.renderMarkdown();
     } else this.renderMarkdown();
@@ -1210,10 +1284,11 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     if (this.progressiveSession) {
       if (this.quoteScope?.root !== root) {
         this.quoteScope?.builder.disconnect();
-        // At most 2,000 committed groups, with two Lit markers per group and fixed tail markers.
-        this.quoteScope = { root, builder: new IncrementalTextQuoteScope(root, { maxTraversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes + 4008 }) };
+        // At most 2,000 settled groups and the unsettled end, with two Lit markers each, and fixed markers.
+        this.quoteScope = { root, builder: new IncrementalTextQuoteScope(root, { maxTraversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes + 4010 }) };
       }
-      scope = this.quoteScope.builder.update(this.streamingTail ? root.lastElementChild : null);
+      scope = this.quoteScope.builder.update(
+        this.streamingTail !== null ? root.lastElementChild : this.liveView.provisional ? this.liveView.provisionalStart : null);
     } else {
       this.quoteScope?.builder.disconnect(); this.quoteScope = undefined;
       scope = scopeFromElement(root);
@@ -1314,6 +1389,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   override render(): TemplateResult {
     const progressiveRendering =
       Boolean(this.progressiveSession && (this.streaming || this.progressiveAdopted));
+    this.progressiveRendering = progressiveRendering;
     const changedFrom = this.progressiveChangedFrom; this.progressiveChangedFrom = Infinity;
     return renderMarkdownContent({
       content: this.content ?? '',
@@ -1321,7 +1397,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       renderedHtml: this.renderedHtml,
       fallbackSegments: !progressiveRendering && this.renderedHtml === null
         ? this.fallbackCode.segments(this.content ?? '') : null,
-      progressive: progressiveRendering ? { blocks: this.renderedBlocks, tail: this.streamingTail, revision: this.progressiveRevision, changedFrom } : null,
+      progressive: progressiveRendering ? { blocks: this.renderedBlocks, tail: this.streamingTail, view: this.liveView, revision: this.progressiveRevision, changedFrom } : null,
       hostAriaLabel: this.getAttribute('aria-label'),
       isDarkTheme: this.isDarkTheme,
       onClick: this.onContentClick,

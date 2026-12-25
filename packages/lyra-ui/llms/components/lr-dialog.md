@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 50 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -223,13 +223,12 @@ what it actually renders (its assigned content or its own fallback), so an empty
 empty row.
 
 **CSS parts:** `base`; `backdrop overlay`; `panel dialog`; `header`; `heading title label`;
-`header-actions`; `close-button close-button__base`; `close-button-control`; `body`; `footer`.
+`header-actions`; `close-button close-button__base close-button-control close-button__button`; `body`; `footer`.
 Names grouped together are additive aliases on the same functional node, so a mapped
 `::part(title)` rule styles the same visible title as Lyra's `::part(heading)`.
-`close-button-control` is the composed `<lr-icon-button>`'s own native `<button>`: as of 16.0.0 the
-close button IS an `<lr-icon-button>`, so `close-button`/`close-button__base` name that host and the
-painted surface sits one boundary deeper. `<lr-drawer>` inherits this control and now registers
-`<lr-icon-button>` itself.
+The close button is one native `<button>` painted from the shared `--lr-icon-button-*` tokens, so all
+four of its part names style the same painted surface. Importing `<lr-dialog>` or `<lr-drawer>` does
+not register `<lr-icon-button>`; import that component where an application uses it.
 
 **The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls,
 so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
@@ -246,7 +245,7 @@ It never steals initial focus from real content: an `[autofocus]` element wins, 
 focusable control _inside_ the body, and the body itself is used only when there is nothing else to
 focus. So a dialog full of form controls focuses its first control, and a dialog full of text is scrollable with the arrow keys, Page Up/Down and Home/End once Tab reaches it.
 
-**Border reaches the composed close control the same way background/color/radius do.** This
+**Border reaches the close button the same way background/color/radius do.** This
 component paints no resting border of its own, so it relays no `--_lr-icon-button-border-default`
 into the close control's private fallback tier — but that absence is not a gap. The public
 `--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm of the token
@@ -258,8 +257,10 @@ remains the one exception that does not cross this way: set `--lr-icon-button-si
 application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
 `--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
-Further CSS parts: `close-button__button`: Web Awesome-named alias of `close-button-control`: the
-close button's own native control.
+The close button reads `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
+`--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`,
+`--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and
+`--lr-icon-button-active-border`. Unset, they fall back to the `--lr-dialog-close-*` tokens.
 
 **Themeable custom properties:** mapped aliases are `--backdrop-filter`, `--backdrop-color` (alias of `--lr-dialog-overlay-color`, which wins when both are set), `--width`, `--spacing`,
 `--header-spacing`, `--body-spacing`, `--footer-spacing`, `--show-duration`, and

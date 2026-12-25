@@ -11,12 +11,18 @@ interface Row {
 
 const data: Row[] = Array.from({ length: 30 }, (_, index) => ({ id: `r${index}`, name: `Row ${index}` }));
 
-async function table(recycle: boolean): Promise<LyraTable<Row>> {
-  return fixture<LyraTable<Row>>(html`<lr-table
-    ?recycle-rows=${recycle} selection-mode="multiple" expansion-mode="multiple" page-size="10"
-    .columns=${[{ key: 'name', label: 'Name', cell: (row: Row) => html`<b title=${row.id}>${row.name}</b>` }]}
+type Cell = (row: Row) => unknown;
+const boldName: Cell = (row) => html`<b title=${row.id}>${row.name}</b>`;
+
+async function table(options: Partial<LyraTable<Row>> = {}, cell: Cell = boldName): Promise<LyraTable<Row>> {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table
+    aria-label="Rows" selection-mode="multiple" expansion-mode="multiple" page-size="10"
+    .columns=${[{ key: 'name', label: 'Name', cell }]}
     .rowKey=${(row: Row) => row.id} .expandedContent=${(row: Row) => html`<p>Detail ${row.id}</p>`} .rows=${data}
   ></lr-table>`);
+  Object.assign(el, options);
+  await el.updateComplete;
+  return el;
 }
 
 const rows = (el: LyraTable<Row>): HTMLElement[] =>
@@ -24,34 +30,83 @@ const rows = (el: LyraTable<Row>): HTMLElement[] =>
 const shown = (el: LyraTable<Row>): string[] => rows(el).map((row) => row.querySelector('b')!.textContent!);
 const names = (from: number): string[] => data.slice(from, from + 10).map(({ name }) => name);
 
-async function secondPage(el: LyraTable<Row>): Promise<void> {
+/** Shows the second page and returns the indexes of the first page's rows whose elements it reuses. */
+async function secondPage(el: LyraTable<Row>): Promise<number[]> {
+  const before = rows(el);
   el.page = 2;
   await el.updateComplete;
+  expect(rows(el).map((row) => row.dataset['rowKey']!.includes('r1'))).to.deep.equal(Array(10).fill(true));
+  const after = new Set(rows(el));
+  return before.flatMap((row, index) => (after.has(row) ? [index] : []));
 }
+const all = Array.from({ length: 10 }, (_, index) => index);
 
-it('creates new row elements for a new page unless recycle-rows is set', async () => {
-  const el = await table(false);
-  expect(el.recycleRows).to.equal(false);
-  const before = new Set(rows(el));
-  await secondPage(el);
-  expect(shown(el)).to.deep.equal(names(10));
-  expect(rows(el).some((row) => before.has(row))).to.equal(false);
-});
-
-it('shows the new page in the row elements of the page it replaces with recycle-rows', async () => {
-  const el = await table(true);
+it('shows the new page in the row elements of the page it replaces', async () => {
+  const el = await table();
+  expect(el.withoutRowReuse).to.equal(false);
   const before = rows(el);
-  await secondPage(el);
+  expect(await secondPage(el)).to.deep.equal(all);
   expect(shown(el)).to.deep.equal(names(10));
   expect(rows(el).every((row, index) => row === before[index])).to.equal(true);
   expect(rows(el)[0]!.querySelector('b')!.title).to.equal('r10');
   await expect(el).to.be.accessible();
 });
 
+it('creates new row elements for a new page with without-row-reuse', async () => {
+  const el = await table();
+  el.setAttribute('without-row-reuse', '');
+  el.recycleRows = true;
+  await el.updateComplete;
+  expect(await secondPage(el)).to.deep.equal([]);
+  expect(shown(el)).to.deep.equal(names(10));
+});
+
+for (const [content, cell] of [
+  ['custom elements', (row: Row) => html`<x-row-state .value=${row.id}></x-row-state>`],
+  ['images', () => html`<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />`],
+] as const) {
+  it(`reuses rows with ${content} only with recycle-rows`, async () => {
+    expect(await secondPage(await table({}, cell))).to.deep.equal([]);
+    expect(await secondPage(await table({ recycleRows: true }, cell))).to.deep.equal(all);
+  });
+}
+
+it('never hands over a row that was edited, opened, or whose detail panel or group header was used', async () => {
+  const el = await table({
+    expandedRowKeys: ['r4'],
+    expandedContent: () => html`<details><summary>More</summary>Text</details>`,
+    groupBy: (row) => (Number(row.id.slice(1)) < 6 ? 'a' : 'b'),
+    groupLabel: (key) => html`<button type="button">${key}</button>`,
+  }, (row) => html`<input aria-label=${row.name} value=${row.name} />`);
+  const input = rows(el)[2]!.querySelector('input')!;
+  input.value = 'draft';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  el.shadowRoot!.querySelector<HTMLElement>('summary')!.click();
+  el.shadowRoot!.querySelectorAll<HTMLElement>('[part="group-cell"] button')[1]!.click();
+  expect(await secondPage(el)).to.deep.equal([0, 1, 3, 5, 7, 8, 9]);
+  expect(rows(el).map((row) => row.querySelector('input')!.value)).to.deep.equal(names(10));
+});
+
+it('keeps a row element the application asked for on its own record', async () => {
+  const el = await table();
+  const held = el.rowElement('r3')!;
+  el.cellElement('r5', 'name');
+  expect(await secondPage(el)).to.deep.equal([0, 1, 2, 4, 6, 7, 8, 9]);
+  expect(held.dataset['rowKey']).to.equal('string:r3');
+  expect(held.textContent).to.contain('Row 3');
+});
+
+it('shows each row its own value in always-on editors after resetEditors()', async () => {
+  const el = await table({ columns: [{ key: 'name', label: 'Name', cell: (row) => row.name, editTrigger: 'always' }] });
+  el.resetEditors();
+  await secondPage(el);
+  expect(rows(el).map((row) => row.querySelector('input')!.value)).to.deep.equal(names(10));
+});
+
 it('does not carry expansion or selection over to the row that takes the elements', async () => {
-  const el = await table(true);
-  el.expandedRowKeys = new Set(['r0']);
-  el.selectedRowKeys = new Set(['r1']);
+  const el = await table();
+  el.expandedRowKeys = ['r0'];
+  el.selectedRowKeys = ['r1'];
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).to.include('Detail r0');
   await secondPage(el);

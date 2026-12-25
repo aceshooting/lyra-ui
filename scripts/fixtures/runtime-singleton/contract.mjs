@@ -191,6 +191,14 @@ export function assertDevelopmentGraph(modules, { mode, expectedRoots }) {
   assertBundleRoots(modules.flatMap(module => module.uiRoots), mode, expectedRoots);
 }
 
+/** The bundler's own interop helpers: one generated chunk without a source map, imports or package code. */
+export function isBundlerRuntimeChunk(file, source) {
+  return /(?:^|[\\/])rolldown-runtime-[\w-]+\.js$/u.test(file) &&
+    source.startsWith('// \\0rolldown/runtime.js\n') &&
+    [...source.matchAll(/^\/\/ (?!#).*$/gmu)].length === 1 &&
+    !/\bimport\b|\bfrom\s*['"]|lr-|lyra/iu.test(source);
+}
+
 /** Only generated import/re-export facades may delegate provenance to served child chunks. */
 export function optimizerFacadeImports(source) {
   const dependencies = [];

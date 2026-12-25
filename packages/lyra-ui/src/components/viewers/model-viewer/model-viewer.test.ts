@@ -722,9 +722,11 @@ it('reloads when a name change alters the detected format', async () => {
 it('reloads a retired model when the batched name returns to its original format', async () => {
   const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} name="shape.obj"></lr-model-viewer>`);
   await ready(viewer);
+  // An engine the previous test left loading may be disposed only now.
+  const before = disposed;
   viewer.name = 'shape.stl';
   viewer.name = 'shape.obj';
-  expect(disposed).to.equal(1);
+  expect(disposed - before).to.equal(1);
   await waitUntil(() => data.length === 2);
   await ready(viewer);
   expect(data.map(value => (value as { format: string }).format)).to.deep.equal(['obj', 'obj']);

@@ -1,4 +1,5 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from "@open-wc/testing";
 import { registerLyraLocale } from "../../../internal/localization.js";
 import "../../lr-responsive-panel.js";
@@ -393,7 +394,7 @@ it("a live breakpoint crossing while already open in overlay mode engages scroll
   )) as LyraResponsivePanel;
   await el.updateComplete;
   expect(el.open, "stays open through the transition").to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 
   applyAllocation(el, 320);
   await el.updateComplete;
@@ -401,12 +402,12 @@ it("a live breakpoint crossing while already open in overlay mode engages scroll
   expect(el.open).to.be.true;
   const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(panel.getAttribute("role")).to.equal("dialog");
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   // Crossing back releases it again.
   applyAllocation(el, 1200);
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("moves outside focus into the panel when a breakpoint crossing makes it modal", async () => {
@@ -546,7 +547,7 @@ it("makes lr-close-request a cancelable pre-mutation veto for close(), Escape, a
       cancelable: closeEvent.cancelable,
       openDuringEvent: el.open,
       openAttributeDuringEvent: el.hasAttribute("open"),
-      scrollLockDuringEvent: document.documentElement.style.overflow,
+      scrollLockDuringEvent: pageOverflow(),
     });
     closeEvent.preventDefault();
   });
@@ -580,7 +581,7 @@ it("makes lr-close-request a cancelable pre-mutation veto for close(), Escape, a
     )
   ).to.be.true;
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
   expect((document.activeElement) === (inside)).to.equal(true);
 
   // Keep this vetoed overlay from leaking into the following test's document-level stack.
@@ -615,7 +616,7 @@ it("runs overlay cleanup and focus return after an allowed pre-mutation lr-close
   expect((event as Event).cancelable).to.be.true;
   expect(openDuringEvent).to.be.true;
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
   expect((document.activeElement) === (opener)).to.equal(true);
 
   opener.remove();
@@ -654,11 +655,11 @@ it("locks document scroll while open in the overlay presentation and releases it
   )) as LyraResponsivePanel;
   el.open = true;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   el.close();
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("does not lock document scroll for the inline presentation", async () => {
@@ -667,7 +668,7 @@ it("does not lock document scroll for the inline presentation", async () => {
   )) as LyraResponsivePanel;
   el.open = true;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("releases the scroll lock on disconnect while open in the overlay presentation", async () => {
@@ -675,11 +676,11 @@ it("releases the scroll lock on disconnect while open in the overlay presentatio
     html`<lr-responsive-panel mode="overlay" open>body</lr-responsive-panel>`
   )) as LyraResponsivePanel;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   el.remove();
 
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 });
 
 it("restores the scroll lock and keydown trap when reparented while still open in the overlay presentation", async () => {
@@ -687,19 +688,19 @@ it("restores the scroll lock and keydown trap when reparented while still open i
     html`<lr-responsive-panel mode="overlay" open>body</lr-responsive-panel>`
   )) as LyraResponsivePanel;
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   const otherContainer = document.createElement("div");
   document.body.appendChild(otherContainer);
   otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
 
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   await el.updateComplete;
 
   expect(el.open).to.be.false;
-  expect(document.documentElement.style.overflow).to.equal("");
+  expect(pageOverflow()).to.equal("");
 
   otherContainer.remove();
 });

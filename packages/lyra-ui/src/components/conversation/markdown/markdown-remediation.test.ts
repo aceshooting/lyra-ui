@@ -23,8 +23,7 @@ for (const tagName of ['lr-markdown', 'lr-markdown-core']) {
       el.setAttribute('content', '**After**');
       await waitUntil(() => !!content().textContent?.includes('After'), 'restored Markdown content');
       expect(content().getAttribute('tabindex')).to.equal('0');
-      if (streaming) expect(content().textContent).to.include('**After**');
-      else await waitUntil(() => content().querySelector('strong')?.textContent === 'After');
+      await waitUntil(() => content().querySelector('strong')?.textContent === 'After');
     });
   }
 }

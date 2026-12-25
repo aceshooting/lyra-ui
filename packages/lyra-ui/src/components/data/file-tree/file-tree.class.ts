@@ -19,6 +19,7 @@ export { GIT_STATUSES } from '../../../internal/git-status.js';
 export type { GitStatus } from '../../../internal/git-status.js';
 import type { LyraTree, LyraTreeNodeData, TreeBadge } from '../tree/tree.class.js';
 import type { LyraTreeItem } from '../tree/tree-item.class.js';
+import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -239,6 +240,9 @@ export interface LyraFileTreeEventMap {
  * host would have to discard. A consumer that genuinely needs orderable rows composes `<lr-tree>`
  * directly, where the capability already lives.
  *
+ * A listing of more than 500 nodes is windowed by the composed `<lr-tree>`: only rows near the
+ * viewport are mounted. Set `without-windowing` to mount every row.
+ *
  * Provider mode uses treeSource's immutable preorder and ignores nested value.children.
  * Legacy DOM selection/lazy events and bulk expand/collapse remain legacy-only; source reordering is unavailable.
  * Source-mode file event records contain displayed metadata without children.
@@ -458,6 +462,10 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     return Math.max(1, Math.min(10000, finiteCount(this.maxNodes, 1000)));
   }
   private _size?: LyraSize;
+
+  /** Mounts every row of a large eager listing instead of only those near the viewport; forwarded to
+   *  the composed `<lr-tree>`. */
+  @property({ type: Boolean, attribute: 'without-windowing', reflect: true }) withoutWindowing = false;
 
   /** Optional row density, forwarded to the composed `<lr-tree>` (`2xs`, `xs`, `s`, `m`, `l`, `xl`
    *  and the `small`, `medium`, `large` aliases). Omitting it keeps the original row geometry. */
@@ -800,29 +808,16 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
         if (!await settled(this.updateComplete)) return false;
         if (!await settled(treeEl.updateComplete)) return false;
       }
-      const itemTag = tag('tree-item');
-      const findMatchingItem = (parent: LyraTreeItem | null, id: string): LyraTreeItem | null => {
-        if (parent) return parent.childItems().find((candidate) => candidate.item?.id === id) ?? null;
-        for (let child = treeEl.firstElementChild; child; child = child.nextElementSibling) {
-          if (child.localName === itemTag && (child as LyraTreeItem).item?.id === id) {
-            return child as LyraTreeItem;
-          }
-        }
-        return null;
-      };
-      let node: LyraTreeItem | null = null;
-      for (const id of chain) {
-        node = findMatchingItem(node, id);
-        if (!node) return false;
-        if (id !== chain[chain.length - 1]) {
-          if (!node.expanded) node.expand();
-          if (!await settled(node.updateComplete)) return false;
-        }
+      for (const id of chain.slice(0, -1)) {
+        const branch = treeEl[TREE_ATTACHED_ITEM](id);
+        if (!branch) return false;
+        if (!branch.expanded) branch.expand();
+        // The owner must bind newly expanded rows before their focus can update its roving tab stop.
+        if (!await settled(treeEl.updateComplete)) return false;
       }
-      // The owner must bind newly expanded rows before their focus can update its roving tab stop.
-      if (!await settled(treeEl.updateComplete)) return false;
-      node?.focus();
-      return true;
+      let focused = false;
+      const reveal = treeEl.revealNode(chain[chain.length - 1]!).then((result) => { focused = result; });
+      return await settled(reveal) && focused;
     } finally {
       this.pendingLegacyReveals.delete(revoke);
     }
@@ -893,6 +888,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     return html`<div part="base"><lr-tree
       .maxNodes=${this.effectiveMaxNodes}
       .size=${this.size}
+      .withoutWindowing=${this.withoutWindowing}
       .data=${this.treeItems}
       .strings=${this.strings}
       label=${this.treeLabel()}

@@ -147,7 +147,7 @@ export {
  * @event lr-render-error - Markdown rendering failed. Detail contains the original error.
  * @event lr-copy - Passthrough successful Markdown source-copy outcome.
  * @event lr-copy-error - Passthrough failed Markdown source-copy outcome.
- * @csspart streaming-tail - The current uncommitted text during progressive streaming.
+ * @csspart streaming-tail - The unfinished end of a stream while it can only show as text.
  * @status stable
  * @since 4.0.0
  */

@@ -1,4 +1,3 @@
-// policy-allow(component-dependency: lr-icon): The dossier tab group uses the drawer’s slotted close SVG. Neighbor expansion uses a native button and inline glyph.
 export type {} from './lr-stat.js';
 export type { StatRow } from './data/stat/stat.class.js';
 export type { LyraTabGroupEventMap } from './layout/tab-group/tab-group.class.js';

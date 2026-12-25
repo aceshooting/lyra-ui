@@ -134,8 +134,10 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `folderIcon(): SVGTemplateResult`, `pauseIcon(): SVGTemplateResult`,
   `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
-  `doc.documentElement` scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release
-  concurrently, restores the original `overflow` only when the last lock releases.
+  page scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release concurrently,
+  restores the original `overflow` only when the last lock releases. It sets `overflow: hidden` on
+  `doc.body` when the root element leaves its own overflow `visible` and no scrollbar width has to be
+  compensated for, and on `doc.documentElement` otherwise.
 - **`form-summary` → `collectFormErrors(form)`, `focusFormError(entry)`, and
   `FormErrorSummaryController`** — collects invalid native and form-associated `lr-*` controls from
   an `HTMLFormElement` in document order (cross-realm and DOM-clobbering safe), pairs each with its

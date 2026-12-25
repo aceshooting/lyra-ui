@@ -1,4 +1,5 @@
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import '../../lr-tool-approval-dialog.js';
 import '../../lr-dialog.js';
 import { expectFocusReturnsToReshownOpener } from '../../../../test/hidden-opener.js';
@@ -296,11 +297,11 @@ describe('scroll lock', () => {
     )) as LyraToolApprovalDialog;
     el.open = true;
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     el.close('api');
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
   });
 
   it('releases the scroll lock on disconnect while open', async () => {
@@ -308,11 +309,11 @@ describe('scroll lock', () => {
       html`<lr-tool-approval-dialog open></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     el.remove();
 
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
   });
 
   it('restores the scroll lock and keydown trap when reparented while still open', async () => {
@@ -320,19 +321,19 @@ describe('scroll lock', () => {
       html`<lr-tool-approval-dialog open></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     const otherContainer = document.createElement('div');
     document.body.appendChild(otherContainer);
     otherContainer.appendChild(el); // reparenting an already-connected node fires disconnectedCallback then connectedCallback synchronously
     expect(el.open).to.be.true;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await el.updateComplete;
 
     expect(el.open).to.be.false;
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
 
     otherContainer.remove();
   });

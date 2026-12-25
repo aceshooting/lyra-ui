@@ -39,7 +39,7 @@ import {
   type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes,
   type TableGroupFooter, type TableColumn, type TableMoreFocusTarget, type LyraTableEventMap
 } from './table-support.js';
-import { TableRowSlots, TableView } from './table-view.js';
+import { hasStatefulContent, ROW_INTERACTIONS, TableRowSlots, TableView } from './table-view.js';
 import { TableGeometry } from './table-geometry.js';
 import { TableNavigation } from './table-navigation.js';
 import { TableEditing } from './table-editing.js';
@@ -334,6 +334,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     edit: (cell) => { this.editingCell = cell; },
     input: (detail) => { this.emit('lr-cell-input', detail); },
     commit: (detail) => { this.emit('lr-cell-edit', detail); },
+    keepRow: (rowKey) => this.#rowSlots.keep(rowKey),
   });
 
   // @renderController TableResize
@@ -693,8 +694,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.requestUpdate('selectedRowKeys', previous);
   }
 
-  /** Lets rows entering the page reuse the DOM of rows leaving it, which makes sorting, filtering and
-   *  paging large tables faster. Custom cell templates must then bind all of their state. */
+  /** Creates new DOM for every row entering the page. By default such a row takes over the DOM of a row
+   *  leaving it, which makes sorting, filtering and paging faster, unless the body contains custom
+   *  elements or media, or the user interacted with the leaving row. */
+  @property({ type: Boolean, attribute: 'without-row-reuse' }) withoutRowReuse = false;
+
+  /** Also reuses row DOM that contains custom elements or media. Cell templates must then bind all of
+   *  the state those elements show. No effect with `withoutRowReuse`. */
   @property({ type: Boolean, attribute: 'recycle-rows', reflect: true }) recycleRows = false;
 
   /** Shows the built-in row filter field. */
@@ -989,8 +995,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.layoutFrame = frame;
   };
 
+  private readonly rowDomReusable = (): boolean =>
+    !this.withoutRowReuse && (this.recycleRows || !hasStatefulContent(this.renderRoot));
+
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
+    for (const type of ROW_INTERACTIONS) this.renderRoot.addEventListener(type, this.#rowSlots, { capture: true });
     if (!this.hasAttribute('aria-label') && !this.caption) {
       devWarnOnce(
         MISSING_ACCESSIBLE_NAME_WARNING,
@@ -1355,14 +1365,18 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     });
   }
 
-  /** Returns the rendered `<tr>` for `rowKey`, or `null` when that row is not currently rendered. */
+  /** Returns the rendered `<tr>` for `rowKey`, or `null` when that row is not currently rendered.
+   *  The element never shows another row: once asked for, its DOM is not reused. */
   rowElement(rowKey: K): HTMLElement | null {
-    return this.#navigation.rowElementForToken(encodeKey(rowKey));
+    const token = encodeKey(rowKey);
+    const row = this.#navigation.rowElementForToken(token);
+    if (row) this.#rowSlots.keep(token);
+    return row;
   }
 
   /** Returns the rendered body cell at `(rowKey, columnKey)`, or `null` when not rendered. */
   cellElement(rowKey: K, columnKey: string): HTMLElement | null {
-    return this.#navigation.cellElementForToken(encodeKey(rowKey), columnKey);
+    return this.rowElement(rowKey) && this.#navigation.cellElementForToken(encodeKey(rowKey), columnKey);
   }
 
   /** Opens a `'double-click'` cell editor or focuses an `'always'` cell editor at `(rowKey, columnKey)`. */
@@ -1380,6 +1394,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Returns the rendered `[part='expanded-cell']` for `rowKey`, or `null` when not expanded/rendered. */
   expandedContentElement(rowKey: K): HTMLElement | null {
     const token = encodeKey(rowKey);
+    this.rowElement(rowKey);
     const panel = [
       ...this.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-expanded-row-key]'),
     ].find((el) => el.dataset['expandedRowKey'] === token);
@@ -1504,10 +1519,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             focusedRow,
             editingCell: this.editingCell,
             renderedEntries,
-            rowSlots: this.recycleRows
-              ? this.#rowSlots.assign(renderedEntries, this._selectedKeys,
-                  this.shadowRoot?.activeElement?.closest<HTMLElement>('tr[data-row-key]')?.dataset['rowKey'])
-              : undefined,
+            rowSlots: this.#rowSlots.assign(renderedEntries, this._selectedKeys, this.rowDomReusable),
             blockRefreshingRowEvent: this.blockRefreshingRowEvent,
             onTableClick: this.#navigation.onClick,
             onTableKeyDown: this.#navigation.onKeyDown,

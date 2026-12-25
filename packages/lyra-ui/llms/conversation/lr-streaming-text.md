@@ -59,12 +59,12 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
   `<lr-markdown>`'s own `internalLinkPrefix`.
 - `headingOffset: number = 0` (attribute `heading-offset`) — forwarded to the composed
   `<lr-markdown>`'s own `headingOffset`.
-- `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
-  — forwarded as `streamingRender` to control progressive rendering.
+- `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected)
+  — forwarded as `streamingRender`; `plain` shows the Markdown source as text until streaming ends.
 - `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded as
   `codeBlockHeader` to enable the code label and source-copy action. See the
   `<lr-markdown>` **Properties** section for both options.
-  Use `streaming-render="progressive"` with `content-mode="markdown"`: in `auto` mode the element
+  Use progressive rendering with `content-mode="markdown"`: in `auto` mode the element
   switches from plain text to Markdown when detection first succeeds, which replaces the displayed
   reply once, mid-stream.
 - `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`) —
@@ -135,7 +135,7 @@ sets `math` here.
   id="out"
   coalesce-ms="80"
   streaming
-  streaming-render="progressive"
+  content-mode="markdown"
   code-block-header
 ></lr-streaming-text>
 <script type="module">

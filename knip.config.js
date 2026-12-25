@@ -97,9 +97,9 @@ export default {
       ],
       // bin/templates/ are files `lyra-live init` copies into a new app, not modules of this package.
       project: ['src/**/*.ts!', '!src/**/*.test.ts!', 'scripts/**/*.mjs', 'bin/*.mjs', 'test/**/*.{ts,mjs}', '*.config.{js,mjs}'],
-      // TypeScript emits tslib helpers into the published modules. The browser suites run on web-test-runner
+      // The browser suites run on web-test-runner
       // with esbuild (no tsc pass), so their mocha globals and the Playwright launcher are never imported by name.
-      ignoreDependencies: ['tslib', '@types/mocha', 'playwright'],
+      ignoreDependencies: ['@types/mocha', 'playwright'],
     },
     'packages/lyra-map': {
       // Build inputs produce the public worker/plugin entries and declarations in dist/.
@@ -142,7 +142,6 @@ export default {
     },
     'packages/lyra-translations': {
       project: ['scripts/**/*.mjs'],
-      ignoreDependencies: ['@aceshooting/lyra-ui'],
     },
   },
   // These modules export block expanders, diagnostic-code tables and a schema-cache counter only for

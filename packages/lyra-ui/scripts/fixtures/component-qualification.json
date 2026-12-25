@@ -11821,7 +11821,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1167,
+              "line": 1173,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21240,7 +21240,7 @@
             },
             {
               "file": "src/components/overlays/dialog/dialog-close-composition.test.ts",
-              "test": "is accessible while open with the composed close control",
+              "test": "is accessible while open with the close control",
               "target": "el",
               "state": "open"
             },
@@ -21433,7 +21433,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 794,
+              "line": 799,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24706,7 +24706,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28240,7 +28240,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 848,
+              "line": 843,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36073,7 +36073,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41403,9 +41403,12 @@
           "src/components/conversation/markdown/markdown-shiki-highlighting.test.ts",
           "src/components/conversation/markdown/markdown-streaming-fallbacks.test.ts",
           "src/components/conversation/markdown/markdown-streaming-math.test.ts",
+          "src/components/conversation/markdown/markdown-streaming-preview.test.ts",
           "src/components/conversation/markdown/markdown-streaming-render.test.ts",
           "src/components/conversation/markdown/markdown-streaming.test.ts",
           "src/components/conversation/markdown/markdown-tables.test.ts",
+          "src/components/conversation/markdown/markdown-tail-completion.property.test.ts",
+          "src/components/conversation/markdown/markdown-tail-completion.test.ts",
           "src/components/conversation/markdown/markdown-task-items.test.ts",
           "src/components/conversation/markdown/markdown-without-images.test.ts",
           "src/components/conversation/markdown/markdown.test.ts"
@@ -41651,9 +41654,12 @@
           "src/components/conversation/markdown/markdown-shiki-highlighting.test.ts",
           "src/components/conversation/markdown/markdown-streaming-fallbacks.test.ts",
           "src/components/conversation/markdown/markdown-streaming-math.test.ts",
+          "src/components/conversation/markdown/markdown-streaming-preview.test.ts",
           "src/components/conversation/markdown/markdown-streaming-render.test.ts",
           "src/components/conversation/markdown/markdown-streaming.test.ts",
           "src/components/conversation/markdown/markdown-tables.test.ts",
+          "src/components/conversation/markdown/markdown-tail-completion.property.test.ts",
+          "src/components/conversation/markdown/markdown-tail-completion.test.ts",
           "src/components/conversation/markdown/markdown-task-items.test.ts",
           "src/components/conversation/markdown/markdown-without-images.test.ts",
           "src/components/conversation/markdown/markdown.test.ts"
@@ -46178,7 +46184,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47698,7 +47704,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56599,7 +56605,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68134,7 +68140,7 @@
             },
             {
               "file": "src/components/data/table/table-recycle-rows.test.ts",
-              "test": "shows the new page in the row elements of the page it replaces with recycle-rows",
+              "test": "shows the new page in the row elements of the page it replaces",
               "target": "el",
               "state": "populated"
             },
@@ -70312,7 +70318,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1262,
+              "line": 1257,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75621,7 +75627,8 @@
             "1000000 ranged rows unaligned window and reveal",
             "500 branches expandAll",
             "500 collapsed branches focus patch",
-            "500 declarative items ArrowDown"
+            "500 declarative items ArrowDown",
+            "5000 data rows expandAll"
           ],
           "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
@@ -75694,6 +75701,12 @@
               "file": "src/components/data/tree/tree-source-values.test.ts",
               "test": "uses the ${name} for the source row name",
               "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/tree/tree-window.test.ts",
+              "test": "exposes every row as a flat treeitem with its logical position",
+              "target": "tree",
               "state": "populated"
             },
             {
@@ -75807,7 +75820,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 887,
+              "line": 906,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75889,6 +75902,7 @@
           "src/components/data/tree/tree-source-scale.test.ts",
           "src/components/data/tree/tree-source-values.test.ts",
           "src/components/data/tree/tree-source.test.ts",
+          "src/components/data/tree/tree-window.test.ts",
           "src/components/data/tree/tree-windowless-document.test.ts",
           "src/components/data/tree/tree.test.ts"
         ],
@@ -76070,7 +76084,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-item.class.ts",
-              "line": 887,
+              "line": 906,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -76152,6 +76166,7 @@
           "src/components/data/tree/tree-source-scale.test.ts",
           "src/components/data/tree/tree-source-values.test.ts",
           "src/components/data/tree/tree-source.test.ts",
+          "src/components/data/tree/tree-window.test.ts",
           "src/components/data/tree/tree-windowless-document.test.ts",
           "src/components/data/tree/tree.test.ts"
         ],

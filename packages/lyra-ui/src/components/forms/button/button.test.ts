@@ -985,3 +985,21 @@ describe("lr-button", () => {
     expect(endWrap.hidden).to.equal(true);
   });
 });
+
+it('writes only the attributes a plain button needs while it mounts', async () => {
+  const el = document.createElement('lr-button') as LyraButton;
+  el.textContent = 'Save';
+  const removed: string[] = [];
+  const original = el.removeAttribute;
+  el.removeAttribute = function counted(name: string) { removed.push(name); original.call(this, name); };
+  document.body.append(el);
+  await el.updateComplete;
+  expect(removed.filter((name) => ['pill', 'circle', 'outline', 'wrap', 'loading', 'with-caret'].includes(name)))
+    .to.deep.equal([]);
+  el.loading = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('loading')).to.equal(true);
+  el.removeAttribute('loading');
+  expect(el.loading).to.equal(false);
+  el.remove();
+});

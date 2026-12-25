@@ -12,19 +12,21 @@ function closeButton(el: LyraDialog): HTMLElement {
   return el.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
 }
 
-function nativeControl(el: LyraDialog): HTMLButtonElement {
-  return closeButton(el).shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
-}
-
-describe('lr-dialog: composed close lr-icon-button', () => {
-  it('composes a real lr-icon-button as the close control', async () => {
+describe('lr-dialog: built-in close button', () => {
+  it('is one native button that carries every documented close part and works before any other module loads', async () => {
     const el = (await fixture(
       html`<lr-dialog label="Edit user" open>body</lr-dialog>`
     )) as LyraDialog;
     await el.updateComplete;
-    expect(closeButton(el).localName).to.equal('lr-icon-button');
-    expect(closeButton(el).getAttribute('exportparts')).to.contain('button:close-button-control');
-    expect(closeButton(el).getAttribute('exportparts')).to.not.contain('button:close-button__control');
+    const close = closeButton(el);
+    expect(close.localName).to.equal('button');
+    expect(close.getAttribute('type')).to.equal('button');
+    expect(close.getAttribute('aria-label')).to.equal('Close');
+    expect(close.getAttribute('part')!.split(' ')).to.have.members([
+      'close-button', 'close-button__base', 'close-button-control', 'close-button__button',
+    ]);
+    const box = close.getBoundingClientRect();
+    expect(box.width, 'square hit area').to.equal(box.height);
   });
 
   it('takes its paint from the shared --lr-icon-button-* contract on an ancestor', async () => {
@@ -35,7 +37,7 @@ describe('lr-dialog: composed close lr-icon-button', () => {
     `);
     const el = host.querySelector<LyraDialog>('lr-dialog')!;
     await el.updateComplete;
-    const style = getComputedStyle(nativeControl(el));
+    const style = getComputedStyle(closeButton(el));
     expect(style.backgroundColor, 'the ancestor background token reaches the control').to.equal(
       'rgb(1, 2, 3)'
     );
@@ -45,12 +47,12 @@ describe('lr-dialog: composed close lr-icon-button', () => {
     expect(style.borderTopWidth, 'the ancestor border token reaches the control').to.equal('2px');
   });
 
-  it('inherits the composed control\'s non-zero paint transition, since dialog.styles.ts declares none of its own', async () => {
+  it('has the shared non-zero paint transition', async () => {
     const el = (await fixture(
       html`<lr-dialog label="Edit user" open>body</lr-dialog>`
     )) as LyraDialog;
     await el.updateComplete;
-    const computed = getComputedStyle(nativeControl(el));
+    const computed = getComputedStyle(closeButton(el));
     expect(computed.transitionDuration).to.not.equal('0s');
     expect(computed.transitionProperty).to.include('background-color');
   });
@@ -62,10 +64,7 @@ describe('lr-dialog: composed close lr-icon-button', () => {
     await el.updateComplete;
     closeButton(el).focus();
     await el.updateComplete;
-    expect(
-      closeButton(el).shadowRoot!.activeElement === nativeControl(el),
-      'focus landed on the composed native control'
-    ).to.equal(true);
+    expect(el.shadowRoot!.activeElement === closeButton(el), 'focus landed on the control').to.equal(true);
     const reasons: string[] = [];
     el.addEventListener('lr-request-close', (event) => {
       reasons.push((event as CustomEvent<{ source: string }>).detail.source);
@@ -75,12 +74,12 @@ describe('lr-dialog: composed close lr-icon-button', () => {
     const event = await hidden;
     // The detail carries the requesting ELEMENT; compare its part tokens, never the node itself.
     const source = (event as CustomEvent<{ source: Element }>).detail.source;
-    expect(source.getAttribute('part')).to.equal('close-button close-button__base');
+    expect(source === closeButton(el)).to.equal(true);
     expect(reasons).to.deep.equal(['close-button']);
     expect(el.open, 'the dialog closed').to.equal(false);
   });
 
-  it('is accessible while open with the composed close control', async () => {
+  it('is accessible while open with the close control', async () => {
     const el = (await fixture(
       html`<lr-dialog label="Edit user" open>body</lr-dialog>`
     )) as LyraDialog;
@@ -130,7 +129,7 @@ describe('lr-dialog: composed close lr-icon-button', () => {
       </lr-dialog>
     `);
     await el.updateComplete;
-    const closeNative = nativeControl(el);
+    const closeNative = closeButton(el);
     const bodyBtn = el.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('#body-action')!;
     await bodyBtn.updateComplete;
     const bodyNative = bodyBtn.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;

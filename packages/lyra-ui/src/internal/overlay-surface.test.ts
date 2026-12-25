@@ -400,11 +400,7 @@ it('defaults the overlay radius to the container radius on every surface that re
   }
 
   const dialog = await mountDialog(theme);
-  const closeControl = shadowPart(
-    shadowPart(dialog.host, '[part~="close-button"]', 'lr-dialog'),
-    '[part~="button"]',
-    'lr-dialog close button',
-  );
+  const closeControl = shadowPart(dialog.host, '[part~="close-button"]', 'lr-dialog');
   check('lr-dialog close button', paint(closeControl).corner);
 
   const drawer = await hostIn(

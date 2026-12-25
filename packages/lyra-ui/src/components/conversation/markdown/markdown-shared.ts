@@ -3,7 +3,8 @@ import { isMarkdownFenceClosed } from './markdown-fence.js';
 import { MARKDOWN_FENCE_ATTRIBUTE, markdownFenceOutputFor } from './markdown-fence-controller.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { progressiveMarkdownBlocks, streamingTailText } from '../../../internal/markdown-streaming-tail.js';
+import { progressiveMarkdownBlocks, type MarkdownLiveView } from '../../../internal/markdown-live-blocks.js';
+import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
 import { MARKDOWN_CODE_HEADER_MAX, sanitizeCodeLanguageLabel, type MarkdownCodeBlockRecord } from './markdown-code-header.js';
 /**
  * Pure parsing, rendering, cache, anchor, and highlight helpers shared by `<lr-markdown>` and
@@ -1220,7 +1221,7 @@ export type {
   MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers, MarkdownMathFilter,
 } from '../../../internal/markdown-render-types.js';
 export function normalizeMarkdownStreamingRender(value: unknown): MarkdownStreamingRender {
-  return value === 'progressive' ? 'progressive' : 'plain';
+  return value === 'plain' ? 'plain' : 'progressive';
 }
 
 export function normalizeMarkdownHtmlMode(value: unknown): MarkdownHtmlMode {
@@ -1557,6 +1558,12 @@ export function markdownHasTableWrappers(root: ParentNode | null): boolean {
   return root?.nodeType === 1 && (root as Element).matches(MARKDOWN_TABLE_WRAPPER_SELECTOR) || root?.querySelector(MARKDOWN_TABLE_WRAPPER_SELECTOR) != null;
 }
 
+/** Whether `root` holds a table no pass has named yet. */
+export function markdownHasUnlabeledTable(root: ParentNode): boolean {
+  const selector = `${MARKDOWN_TABLE_WRAPPER_SELECTOR}:not([aria-label])`;
+  return root.nodeType === 1 && (root as Element).matches(selector) || root.querySelector(selector) !== null;
+}
+
 /** Names only the exact styled wrapper whose group role allows an accessible name. A function
  *  label receives each wrapper's 1-based position and the wrapper count under `root`, so several
  *  tables can carry their own identity. */
@@ -1583,12 +1590,14 @@ interface MarkdownContentOptions {
    *  still loading, or a render attempt just fell back after a failure. The two states look
    *  identical on purpose -- a consumer distinguishes them via `lr-render-error`. */
   renderedHtml: string | null;
-  /** Independently sanitized settled groups and one append-only text tail. */
+  /** Independently sanitized settled groups and the unsettled end: rendered through `view`, or as
+   *  plain text in `tail` when it cannot be. */
   progressive?: {
     blocks: readonly { html: string }[];
     revision?: number;
     changedFrom?: number;
-    tail: { kind: 'text' | 'open-fence'; text: string } | null;
+    view?: MarkdownLiveView;
+    tail: string | null;
   } | null;
   /** The host's own `aria-label`, forwarded to the element that actually owns `role="document"` --
    *  a host `aria-label` doesn't reach shadow internals on its own. */
@@ -1631,9 +1640,8 @@ export function renderMarkdownContent(options: MarkdownContentOptions): Template
         style=${styleMap(sanitizedMaxHeight ? { '--lr-markdown-max-height': sanitizedMaxHeight } : {})}
         @click=${options.onClick}
       >${options.progressive
-        ? html`${progressiveMarkdownBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0)}${!tail ? nothing
-            : tail.kind === 'open-fence' ? html`<pre part="code-block" tabindex="0"><code>${streamingTailText(tail.text)}</code></pre>`
-            : html`<div part="streaming-tail">${streamingTailText(tail.text)}</div>`}`
+        ? html`${progressiveMarkdownBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0, options.progressive.view)}${!tail ? nothing
+            : html`<div part="streaming-tail">${streamingTailText(tail)}</div>`}`
         : isFallback ? options.fallbackSegments?.map((segment) => segment.kind === 'prose' ? streamingTailText(segment.text)
           : segment.kind === 'block' ? html`<span class="fallback-code">${streamingTailText(segment.text)}</span>`
           : html`<span class="fallback-inline-code">${streamingTailText(segment.text)}</span>`) ?? streamingTailText(options.content) : unsafeHTML(options.renderedHtml)}</div>${options.liveRegion}`;

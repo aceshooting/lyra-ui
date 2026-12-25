@@ -1,5 +1,6 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, elementUpdated, oneEvent, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-multi-split.js';
 import type { LyraMultiSplit } from '../../lr-multi-split.js';
@@ -938,8 +939,7 @@ describe("effective collapse availability", () => {
       "#multi-split-opener"
     ) as HTMLButtonElement;
     const el = wrapper.querySelector("lr-multi-split") as LyraMultiSplit;
-    const root = el.ownerDocument.documentElement;
-    const overflowBefore = root.style.getPropertyValue("overflow");
+    const overflowBefore = pageOverflow();
     const events: string[] = [];
     el.addEventListener("lr-multi-split-collapse-change", (event) => {
       events.push((event as CustomEvent<{ state: string }>).detail.state);
@@ -958,7 +958,7 @@ describe("effective collapse availability", () => {
     expect(el.shadowRoot!.querySelector('[part="backdrop"]') === null).to.equal(
       true
     );
-    expect(root.style.getPropertyValue("overflow")).to.equal(overflowBefore);
+    expect(pageOverflow()).to.equal(overflowBefore);
     expect((el.ownerDocument.activeElement as HTMLElement | null)?.id).to.equal(
       "multi-split-opener"
     );
@@ -970,7 +970,7 @@ describe("effective collapse availability", () => {
     expect(el.shadowRoot!.querySelector('[part="backdrop"]') === null).to.equal(
       false
     );
-    expect(root.style.getPropertyValue("overflow")).to.equal("hidden");
+    expect(pageOverflow()).to.equal("hidden");
     expect((el.ownerDocument.activeElement as HTMLElement | null)?.id).to.equal(
       "multi-split-inside"
     );
@@ -984,7 +984,7 @@ describe("effective collapse availability", () => {
     expect(el.shadowRoot!.querySelector('[part="backdrop"]') === null).to.equal(
       true
     );
-    expect(root.style.getPropertyValue("overflow")).to.equal(overflowBefore);
+    expect(pageOverflow()).to.equal(overflowBefore);
     expect((el.ownerDocument.activeElement as HTMLElement | null)?.id).to.equal(
       "multi-split-opener"
     );
@@ -1013,8 +1013,7 @@ describe("effective collapse availability", () => {
       "#multi-split-remove-opener"
     ) as HTMLButtonElement;
     const el = wrapper.querySelector("lr-multi-split") as LyraMultiSplit;
-    const root = el.ownerDocument.documentElement;
-    const overflowBefore = root.style.getPropertyValue("overflow");
+    const overflowBefore = pageOverflow();
     const states: string[] = [];
     el.addEventListener("lr-multi-split-collapse-change", (event) =>
       states.push((event as CustomEvent<{ state: string }>).detail.state)
@@ -1040,7 +1039,7 @@ describe("effective collapse availability", () => {
     expect(el.shadowRoot!.querySelector('[part="backdrop"]') === null).to.equal(
       true
     );
-    expect(root.style.getPropertyValue("overflow")).to.equal(overflowBefore);
+    expect(pageOverflow()).to.equal(overflowBefore);
     expect((el.ownerDocument.activeElement as HTMLElement | null)?.id).to.equal(
       "multi-split-remove-opener"
     );

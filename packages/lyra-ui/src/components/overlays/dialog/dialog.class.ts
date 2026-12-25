@@ -27,17 +27,11 @@ import {
   scheduleDeferredFocusReturn,
   type FocusReturnTarget,
 } from '../../../internal/deferred-focus-return.js';
-import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { HostDescription } from '../../../internal/host-description.js';
 import { hasRealContent, hostAriaLabel as authoredHostLabel, nextId } from '../../../internal/a11y.js';
 import { isSlotElement } from '../../../internal/slot-content.js';
-import {
-  composedAccessibilityText,
-  composedAccessibilityTextResult,
-  observeAccessibleTextReferences,
-  releaseAccessibleTextReferences,
-  type AccessibleTextReferences,
-  isAccessibilitySubtreeExcluded,
-} from '../../../internal/accessibility-visibility.js';
+import { headingText, isTextExcluded, labelledByReferences } from '../../../internal/visible-text.js';
+import { idReferenceRecordsMatter } from '../../../internal/id-reference-records.js';
 import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -54,6 +48,7 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+const HEADING_ATTRIBUTES = ['aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'class', 'style', 'slot'];
 const DIALOG_HEADING_LEVEL = headingLevelConverter('3');
 
 /**
@@ -260,17 +255,13 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @csspart header-actions - The wrapper around the `header-actions` slot.
  * @csspart close-button - The built-in close button, rendered inside `header`
  *   unless `without-close-button` is set.
- * @csspart close-button__base - Exported mapped alias on the close button, on the same node.
- * @csspart close-button__button - Web Awesome-named alias of `close-button-control`: the close button's
- *   own native control.
- * @csspart close-button-control - The composed `<lr-icon-button>`'s own native control, forwarded
- *   because the painted surface now sits one shadow boundary deeper than `close-button`. As of
- *   16.0.0 the close button IS an `<lr-icon-button>`, so its background, radius, hover/press mixes,
- *   focus ring and hit-area floor come from `--lr-icon-button-*`; a rule that painted through
- *   `::part(close-button)` moves here or onto the token. To resize it, set
- *   `--lr-icon-button-size-scope` (or the application-wide `--lr-theme-icon-button-size`) on this
- *   element or an ancestor -- NOT `--lr-icon-button-size` itself, which every `LyraElement`
- *   re-declares on its own `:host` and so never reaches this composed child.
+ * @csspart close-button__base - Mapped alias on the close button, on the same node.
+ * @csspart close-button__button - Web Awesome-named alias on the close button, on the same node.
+ * @csspart close-button-control - Alias on the close button, on the same node. Its background,
+ *   radius, hover/press mixes, focus ring and hit-area floor follow the shared `--lr-icon-button-*`
+ *   tokens. To resize it, set `--lr-icon-button-size-scope` (or the application-wide
+ *   `--lr-theme-icon-button-size`) on this element or an ancestor, not `--lr-icon-button-size`,
+ *   which every Lyra element declares again on its own host.
  * @csspart label - Mapped alias on the visible title.
  * @csspart body - The wrapper around the default slot.
  * @csspart footer - The wrapper around the `footer` slot.
@@ -353,6 +344,20 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  *   panel and on the close button.
  * @cssprop [--lr-overlay-shadow-modal=var(--lr-shadow-xl)] - Elevation of a modal panel. A separate
  *   tier from `--lr-overlay-shadow-anchored`, so raising popups never raises dialogs.
+ * @cssprop [--lr-icon-button-radius=var(--lr-overlay-radius, var(--lr-radius-container))] - Corner radius of the close button.
+ * @cssprop [--lr-icon-button-bg=transparent] - Background fill of the close button.
+ * @cssprop [--lr-icon-button-hover-bg=var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))] - Background
+ *   fill of the close button on hover.
+ * @cssprop [--lr-icon-button-active-bg] - Background fill of the close button while pressed. Unset, it
+ *   is a stronger mix of the hover fill.
+ * @cssprop [--lr-icon-button-color=var(--lr-dialog-close-color, var(--lr-color-text-quiet))] - Icon color of the close button.
+ * @cssprop [--lr-icon-button-hover-color=var(--lr-dialog-close-hover-color, var(--lr-color-brand))] - Icon
+ *   color of the close button on hover.
+ * @cssprop [--lr-icon-button-active-color] - Icon color of the close button while pressed. Unset, it is
+ *   the hover color.
+ * @cssprop [--lr-icon-button-border=0] - Complete border shorthand of the close button.
+ * @cssprop [--lr-icon-button-hover-border] - Border shorthand of the close button on hover. Unset, the resting border stays.
+ * @cssprop [--lr-icon-button-active-border] - Border shorthand of the close button while pressed. Unset, the hover border stays.
  * @status stable
  * @since 4.0.0
  */
@@ -537,8 +542,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
    *  exit animation actually finishes (`settleTransition()`'s `'lr-after-hide'` branch), or right
    *  away on disconnect/reopen, since nothing is left to visually protect in either case. */
   private pendingScrollLockRelease?: () => void;
-  private hostDescription?: HostDescriptionController;
-  private headingReferences?: AccessibleTextReferences;
+  private readonly hostDescription = new HostDescription(
+    this,
+    () => this.renderRoot.querySelector<HTMLElement>('[role="dialog"]'),
+  );
+  /** Follows what a direct heading's `aria-labelledby` names; created only for such a heading. */
+  private headingReferences?: OwnedMutationObserver;
   private _panelEl?: HTMLElement;
   private _bodyEl?: HTMLElement;
   private bodyFocusable = false;
@@ -703,15 +712,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     release?.();
   }
 
-  private syncHostDescription(): void {
-    if (this.hostDescription) return;
-    const els = (this as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }).ariaDescribedByElements;
-    if (!this.hasAttribute('aria-describedby') && !els?.length) return;
-    this.hostDescription = new HostDescriptionController(
-      this,
-      () => this.renderRoot.querySelector<HTMLElement>('[role="dialog"]'),
-    );
-    if (this.isConnected) this.hostDescription.refresh();
+  /** A host description is part of the dialog, so an update waits for the code that forwards it. */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    const pending = this.hostDescription.pending();
+    if (pending) return pending.then(() => super.scheduleUpdate());
+    return super.scheduleUpdate();
   }
 
   // Runs after render so the manager can resolve the panel and its composed
@@ -722,7 +727,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
     }
     if (changed.has('open')) this.armHeadingObserver();
-    this.syncHostDescription();
+    this.hostDescription.sync();
     const opening = changed.has('open') && this.open && this.isConnected;
     const native = opening && this.modalSurface && this.nativeModal.requested;
     // Initial focus depends on the body's tab stop, so an opening measures it at once. A later update
@@ -766,7 +771,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.bindDeclarativeActions();
     this.syncFullscreenQuery();
     this.armHeadingObserver();
-    if (this.hasUpdated) this.syncHostDescription();
+    if (this.hasUpdated) this.hostDescription.sync();
     if (this.open || this.bodyFocusable) this.syncBodyTabIndex();
     if (this.open) this.armBodyOverflowObserver();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element
@@ -877,7 +882,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.hostDescription?.adopted();
+    this.hostDescription.adopted();
     this.releaseDeclarativeActions?.();
     this.releaseDeclarativeActions = undefined;
     this.syncFullscreenQuery();
@@ -886,7 +891,6 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (this.isConnected) {
       this.bindDeclarativeActions();
       this.armHeadingObserver();
-      if (this.hasUpdated) this.syncHostDescription();
       this.armBodyOverflowObserver();
       this.syncBodyTabIndex();
     }
@@ -940,25 +944,31 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       if (!heading) return;
       observer.observe(heading, {
         attributes: true,
-        attributeFilter: ['aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'class', 'style', 'slot'],
+        attributeFilter: HEADING_ATTRIBUTES,
         characterData: true,
         childList: true,
         subtree: true,
       });
       if (heading.hasAttribute('aria-labelledby')) {
-        this.headingReferences = { releases: [], changed: () => this.headingChanged() };
-        observeAccessibleTextReferences(
-          observer,
-          heading,
-          composedAccessibilityTextResult(heading, { ancestorBoundary: this, requireRendered: false }),
-          this.headingReferences,
-        );
+        const { ids, elements } = labelledByReferences(heading);
+        const root = heading.getRootNode();
+        this.headingReferences = new OwnedMutationObserver(this, (records) => {
+          if (idReferenceRecordsMatter(records, ids, new Set(elements), root)) this.headingChanged();
+        });
+        if (ids.size) {
+          this.headingReferences.observe(root, { attributes: true, attributeFilter: ['id'], childList: true, subtree: true });
+        }
+        for (const element of elements) {
+          observer.observe(element, {
+            attributes: true, attributeFilter: HEADING_ATTRIBUTES, characterData: true, childList: true, subtree: true,
+          });
+        }
       }
     }
   }
 
   private resetHeadingObserver(): void {
-    if (this.headingReferences) releaseAccessibleTextReferences(this.headingReferences);
+    this.headingReferences?.clear();
     this.headingReferences = undefined;
     this.headingObserver.clear();
     this.headingObserverOpen = undefined;
@@ -1089,17 +1099,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     }
     this.hasDirectHeading = heading !== undefined;
     const headingLabel = heading?.getAttribute('aria-label') ?? '';
-    if (!heading || isAccessibilitySubtreeExcluded(heading)) {
-      this.headingText = undefined;
-    } else if (headingLabel.trim()) {
-      this.headingText = headingLabel;
-    } else if (heading.hasAttribute('aria-labelledby')) {
-      this.headingText = composedAccessibilityText(heading, { ancestorBoundary: this }).trim() || undefined;
-    } else {
-      this.headingText = composedAccessibilityText(Array.from(heading.childNodes), {
-        ancestorBoundary: heading,
-      }).trim() || undefined;
-    }
+    if (!heading || isTextExcluded(heading)) this.headingText = undefined;
+    else this.headingText = headingLabel.trim() ? headingLabel : headingText(heading) || undefined;
     this.hasLabelSlot = hasLabelSlot;
     this.hasHeaderActionsSlot = hasHeaderActionsSlot;
     this.hasFooterSlot = hasFooterSlot;
@@ -1456,12 +1457,12 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                     : nothing}${this.hasHeaderActionsSlot
                     ? html`<span part="header-actions"><slot name="header-actions"></slot></span>`
                     : nothing}${!this.withoutCloseButton
-                    ? html`<lr-icon-button
-                          part="close-button close-button__base"
-                          exportparts="button:close-button-control, button:close-button__button"
+                    ? html`<button
+                          part="close-button close-button__base close-button-control close-button__button"
+                          type="button"
                           aria-label=${this.localize('close')}
                           @click=${this.onCloseButtonClick}
-                          >${closeIcon()}</lr-icon-button>`
+                          >${closeIcon()}</button>`
                     : nothing}</div>`
             : nothing}<div part="body" tabindex="-1"><slot @slotchange=${this.onDefaultSlotChange}></slot></div><div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div>${this.nativeModal.renderHelperSlot()}</div>`, {
       part: 'base',

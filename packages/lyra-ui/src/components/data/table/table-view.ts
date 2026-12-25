@@ -53,21 +53,55 @@ export function sameGroupKey(left: unknown, right: unknown): boolean {
   return left === right || (Number.isNaN(left) && Number.isNaN(right));
 }
 
+/** Elements whose own state or picture outlives a property change: every custom element, and the
+ *  native ones that keep showing their previous content while the next loads or is drawn. */
+const STATEFUL_ELEMENT = /-|^(?:audio|canvas|embed|iframe|img|object|video)$/;
+
+/** Whether any body cell, group row or detail panel mounts an element that can carry state of its own. */
+export function hasStatefulContent(root: ParentNode): boolean {
+  for (const element of root.querySelectorAll('[part="table"] > tbody *')) if (STATEFUL_ELEMENT.test(element.localName)) return true;
+  return false;
+}
+
+/** Interactions after which a row can hold state its templates did not write. */
+export const ROW_INTERACTIONS = ['click', 'focusin', 'input', 'toggle'] as const;
+
 /** Hands the DOM of rows that leave the page to rows that enter it. Rows that stay keep their own
- *  DOM; a row holding focus is never handed over, and neither is one whose selected state differs
- *  from the entering row's, whose controls would animate between the two. */
+ *  DOM. Never handed over: a row the user interacted with or the application holds, and a row whose
+ *  selected state differs from the entering row's, whose controls would animate between the two. */
 export class TableRowSlots {
   #slots = new Map<string | number, number>();
   #selected: ReadonlySet<string | number> = new Set();
   #next = 0;
+  readonly #kept = new Set<string>();
 
+  /** Stops the DOM of the row with this `data-row-key` token from being handed over. */
+  keep(token: string): void {
+    this.#kept.add(token);
+  }
+
+  /** Capture listener for `ROW_INTERACTIONS` on the table's root. */
+  handleEvent(event: Event): void {
+    let row = event.target as HTMLElement | null;
+    // Stop at this table's own rows: a cell can hold a table too.
+    while (row && !(row.parentNode as Element | null)?.matches?.('[part="table"] > tbody')) row = row.parentNode as HTMLElement | null;
+    const part = row?.getAttribute('part');
+    // A group header belongs to the row below it, a subtotal to the row or detail panel above it.
+    const owner = (part === 'group-row' ? row!.nextElementSibling : part === 'group-footer' ? row!.previousElementSibling : row) as HTMLElement | null;
+    const token = owner?.dataset['rowKey'] ?? owner?.dataset['expandedRowKey'];
+    if (token !== undefined) this.keep(token);
+  }
+
+  /** The DOM identity of each row. `reusable` is asked once, and only when rows leave the page. */
   assign(
-    entries: readonly TableRowEntry<unknown>[], selected: ReadonlySet<string | number>, focusedToken: string | undefined
+    entries: readonly TableRowEntry<unknown>[], selected: ReadonlySet<string | number>, reusable: () => boolean
   ): ReadonlyMap<string | number, number> {
     const staying = new Set(entries.map((entry) => entry.key));
     const free: Record<'true' | 'false', number[]> = { true: [], false: [] };
+    let reuse: boolean | undefined;
     for (const [key, slot] of this.#slots) {
-      if (!staying.has(key) && encodeKey(key) !== focusedToken) free[`${this.#selected.has(key)}`].push(slot);
+      if (staying.has(key) || this.#kept.delete(encodeKey(key)) || !(reuse ??= reusable())) continue;
+      free[`${this.#selected.has(key)}`].push(slot);
     }
     // Slots are taken from the end, so reversing keeps a fully replaced page in its DOM order.
     free.true.reverse();

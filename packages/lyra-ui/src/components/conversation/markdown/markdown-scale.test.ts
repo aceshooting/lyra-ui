@@ -39,7 +39,7 @@ async function settleProgressiveHighlightRepaint(el: LyraMarkdown): Promise<void
 
 for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
   it(`${tag} appends plain streaming text without replacing the retained prefix`, async () => {
-    const el = document.createElement(tag); el.streaming = true; el.content = 'x'.repeat(10000);
+    const el = document.createElement(tag); el.streaming = true; el.streamingRender = 'plain'; el.content = 'x'.repeat(10000);
     document.body.append(el);
     try {
       await el.updateComplete; await nextFrame();

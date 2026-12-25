@@ -33,11 +33,9 @@ uses, on unless `without-syntax-highlighting` is set. This is a pure upgrade, no
 already transparently gated by whether `shiki` is installed at all, so an app that never installs the
 peer sees plain output. The very first render of any content
 is always plain text/code; highlighting arrives as an asynchronous
-upgrade one render later once shiki resolves and the block's language is tokenized. In plain
-streaming mode (`streaming-render="plain"`), no highlighting is attempted while `streaming` is
-`true` — it applies once the stream settles, adding no per-chunk cost while content arrives; in
-`streaming-render="progressive"`, settled blocks can be highlighted while the mutable tail stays
-unhighlighted.
+upgrade one render later once shiki resolves and the block's language is tokenized. While
+`streaming`, a code block is highlighted once, when its closing fence has arrived. With
+`streaming-render="plain"`, no highlighting is attempted until streaming ends.
 
 Highlighted blocks follow the page's resolved theme. Shiki emits both palettes at once, so
 `[part="content"]` carries `data-dark-theme="true"` whenever the component's own resolved
@@ -121,26 +119,27 @@ uses for its own `[part="body"]`.
   is still arriving and lets consumers target `lr-markdown[streaming]`. `streamingRender` selects
   the streaming presentation. Setting `streaming=false` parses and renders the latest complete
   content; busy state also remains true while parser dependencies are loading
-- `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`,
-  not reflected), where `MarkdownStreamingRender = 'plain' | 'progressive'`. The default `plain`
-  preserves the existing behavior of showing accumulated source text while streaming. In
-  `progressive` mode, completed top-level blocks render as Markdown as they settle and only the
-  trailing in-progress block remains plain text. Settled block nodes keep their identity as new
-  chunks arrive, and syntax highlighting is deferred until a block settles. An unterminated fenced
-  block is shown as an open, unhighlighted code block. The final full-document parse still runs
+- `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`,
+  not reflected), where `MarkdownStreamingRender = 'plain' | 'progressive'`. The default
+  `progressive` renders Markdown while it arrives; `plain` shows the accumulated source as text
+  until streaming ends. In `progressive` mode a finished block keeps its nodes as new chunks
+  arrive, so a selection or focus in it survives. The unfinished end shows as the Markdown it is
+  becoming: open emphasis and code spans are closed, a half-written link shows its words, and
+  markup that shows nothing yet (a lone bullet, half a tag, an image, a formula, a table without its
+  delimiter row) waits for the next chunk. An open fenced block is an unhighlighted code block, with
+  its header when `code-block-header` is set. Every intermediate state passes the same sanitizer as
+  the final one. The final full-document parse still runs
   when streaming ends, including reference links that need content from later blocks. Custom block
   tokenizers, block extensions, parser hooks, pedantic mode, and asynchronous parser configuration
-  use plain streaming; inline extensions and renderer overrides remain supported. A text tail
-  follows the surrounding direction, while its open-fence preview uses code direction. Work is
-  bounded per animation frame; after 2,000 settled groups the remaining source stays plain until
-  completion. Large code blocks defer highlighting until completion. The offscreen plain-text tail
-  uses native rendering containment: its complete text stays in the DOM, but its height is estimated
-  until it is revealed, then remembered by the browser. The scroll extent can adjust as pending text
-  comes into view or becomes settled Markdown. This applies to both Markdown variants.
-  Known limits of progressive mode: an in-progress list or table stays plain text until another
-  block follows it (and a code fence inside it reads in page direction until then); raw HTML or a
-  consumer renderer override that leaves an element open, and a reference definition whose title is
-  still open, hold rendering until they close; the `<mark>` highlight fallback (browsers without the
+  use plain streaming; inline extensions and renderer overrides remain supported. Work is
+  bounded per animation frame, and one long unfinished list or table is rendered again less often
+  the longer it gets: every frame up to 2 KiB, then one frame later for each further 2 KiB, at most
+  60. After 2,000 settled groups the remaining source shows as text until
+  completion. Large code blocks defer highlighting until completion. Text of that kind, and a large
+  source still being caught up with, is the `streaming-tail` part; offscreen, its height is estimated
+  until it is revealed. This applies to both Markdown variants.
+  Known limits of progressive mode: `fenceRenderers` are asked for a fenced block once it has
+  settled; until then it shows as code. The `<mark>` highlight fallback (browsers without the
   CSS Custom Highlight API) repaints at settle; producers should stream raw Markdown rather than
   pre-closing open constructs, because a later edit that is not an append rebuilds from the first
   changed block. With `<lr-streaming-text>`, use `content-mode="markdown"` so auto-detection does
@@ -278,7 +277,7 @@ ordinal (`codeRegionIndexed` "Code {index}", `codeRegionWithLanguageIndexed` "{l
 {index}", `copyCodeIndexed` "Copy code {index}"); a single block keeps `codeRegion`,
 `codeRegionWithLanguage` and `copyCode`. Each header
 adds at most eight elements toward the normal 20,000-node traversal bound.
-The `streaming-tail` part marks the stable text node used by progressive streaming updates.
+The `streaming-tail` part marks the end of a progressive stream while it can only show as text.
 
 Prefer tokens over part rules for routine prose and code styling: `--lr-markdown-block-gap`
 (default `var(--lr-space-s)` — space after every paragraph, list, heading, blockquote, code block
@@ -411,12 +410,11 @@ after that lazy load resolves; each instance owns its configuration. Call `rende
 </script>
 ```
 
-Progressive rendering and code-copy chrome are opt-in; the following keeps completed Markdown
-blocks visible while text streams and adds a source language label plus localized copy button to
-settled code blocks:
+Markdown renders while it streams. The code header is opt-in; the following adds a source language
+label plus localized copy button to code blocks:
 
 ````html
-<lr-markdown id="reply" streaming streaming-render="progressive" code-block-header></lr-markdown>
+<lr-markdown id="reply" streaming code-block-header></lr-markdown>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-markdown.js";
 

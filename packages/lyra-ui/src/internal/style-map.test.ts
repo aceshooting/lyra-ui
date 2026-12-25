@@ -95,3 +95,22 @@ describe('styleMap() server serialization', () => {
     }
   });
 });
+
+it('never opens the inline style of an element while its map stays empty', () => {
+  const element = document.createElement('td');
+  let opened = 0;
+  Object.defineProperty(element, 'style', {
+    get(this: HTMLElement) {
+      opened += 1;
+      return Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!.get!.call(this);
+    },
+  });
+  const update = attach(element);
+  update({});
+  update({});
+  expect(opened).to.equal(0);
+  update({ color: 'red' });
+  expect(element.getAttribute('style')).to.equal('color: red;');
+  update({});
+  expect(element.getAttribute('style')).to.equal('');
+});

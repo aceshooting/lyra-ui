@@ -11,10 +11,28 @@ interface ScrollLockState {
 
 const states = new WeakMap<Document, ScrollLockState>();
 
+/** Whether `style`'s element hands its own overflow over to the viewport, as containment prevents. */
+const propagatesOverflow = (style: CSSStyleDeclaration): boolean =>
+  (style.contain || 'none') === 'none' && (style.containerType || 'normal') === 'normal' &&
+  (style.contentVisibility || 'visible') === 'visible' && style.display !== 'none' && style.display !== 'contents';
+
+/**
+ * The element whose `overflow` the viewport uses. A root left `visible` takes the body's, and a write
+ * there spares the browser from recomputing the root with every design token declared on it.
+ */
+function viewportOverflowElement(doc: Document, root: HTMLElement, computed: CSSStyleDeclaration | undefined): HTMLElement {
+  const body = doc.body as HTMLElement | null;
+  const view = doc.defaultView;
+  return view && body?.localName === 'body' && computed?.overflowX === 'visible' && computed.overflowY === 'visible' &&
+    propagatesOverflow(computed) && propagatesOverflow(view.getComputedStyle(body)) ? body : root;
+}
+
 /**
  * Ref-counted scroll lock, scoped to a given `Document` (defaults to the
  * caller's own top-level `document`) so it also works for content rendered
  * inside an iframe or any other document the caller explicitly passes.
+ * Sets `overflow: hidden` on the body when the root leaves its own overflow `visible` and no scrollbar
+ * has to be compensated for, and on the root element otherwise; both lock the viewport.
  * Compensates for the removed scrollbar's width with inline-end padding on
  * the root element, so locking scroll doesn't shift page content
  * horizontally the instant the scrollbar disappears — restored to its prior
@@ -37,9 +55,12 @@ export function lockScroll(doc: Document = document): () => void {
     // there is no removed scrollbar to compensate for; padding would narrow the page instead.
     const stableGutter = computed?.getPropertyValue('scrollbar-gutter').trim().startsWith('stable') === true;
     const currentPadding = parseFloat(computed?.paddingInlineEnd ?? '') || 0;
-    const overflow = leaseInlineStyleProperty(root, 'overflow', 'hidden');
+    const compensates = scrollbarWidth > 0 && view && !stableGutter;
+    // Compensation writes to the root anyway, so the lock joins it there.
+    const locked = compensates ? root : viewportOverflowElement(doc, root, computed);
+    const overflow = leaseInlineStyleProperty(locked, 'overflow', 'hidden');
     let padding: InlineStylePropertyLease | undefined;
-    if (scrollbarWidth > 0 && view && !stableGutter) {
+    if (compensates) {
       padding = leaseInlineStyleProperty(
         root,
         'padding-inline-end',

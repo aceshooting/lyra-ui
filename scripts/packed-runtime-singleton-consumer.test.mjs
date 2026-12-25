@@ -11,7 +11,7 @@ import {
 import {
   assertBundleRoots, assertCompositionOwnership, assertConsoleContract, assertDevelopmentGraph, assertInstalledTopology, assertRuntimeIdentity,
   captureFailureDevelopmentGraph, runtimeDiagnosticCarriers,
-  classifyConsole, optimizerFacadeImports, optimizerSourceFiles, runtimePeerVersions, UI_PACKAGE, withRuntimePhase,
+  classifyConsole, isBundlerRuntimeChunk, optimizerFacadeImports, optimizerSourceFiles, runtimePeerVersions, UI_PACKAGE, withRuntimePhase,
 } from './fixtures/runtime-singleton/contract.mjs';
 
 const profile = {
@@ -216,6 +216,16 @@ test('mapless optimizer facades require served mapped dependencies and cannot co
   assert.throws(() => assertDevelopmentGraph([facade], options), /must have been served/u);
   assert.throws(() => assertDevelopmentGraph([facade, { ...executable, sources: [] }], options), /actual source map/u);
   assert.throws(() => assertDevelopmentGraph([facade, { ...executable, facadeChildren: ['/fixture/entry.js'] }], options), /facade cycle/u);
+});
+
+test('only the generated bundler helper chunk is accepted without a source map', () => {
+  const helper = '// \\0rolldown/runtime.js\nvar __defProp = Object.defineProperty;\nexport { __defProp as t };\n';
+  assert.equal(isBundlerRuntimeChunk('/cache/deps/rolldown-runtime-D3KUYPsf.js', helper), true);
+  assert.equal(isBundlerRuntimeChunk('/cache/deps/overlay-manager-D3KUYPsf.js', helper), false);
+  for (const source of [helper.replace('// \\0', '// '), `import "./x.js";\n${helper}`, `${helper}import "./x.js";\n`,
+    `${helper}// node_modules/pkg/index.js\n`, `${helper}const key = "lyra";\n`]) {
+    assert.equal(isBundlerRuntimeChunk('/cache/deps/rolldown-runtime-D3KUYPsf.js', source), false);
+  }
 });
 
 test('production conditions are explicit and restored after successful and failed development phases', async () => {

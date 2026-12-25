@@ -1,4 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-command-palette.js';
 import '../../lr-dialog.js';
@@ -93,10 +94,10 @@ it("locks document scroll while open and releases it on close", async () => {
   )) as LyraCommandPalette;
   el.openPalette();
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
   el.close();
   await el.updateComplete;
-  expect(document.documentElement.style.overflow).to.not.equal("hidden");
+  expect(pageOverflow()).to.not.equal("hidden");
 });
 
 it("restores overlay ownership when an open palette reconnects", async () => {
@@ -111,13 +112,13 @@ it("restores overlay ownership when an open palette reconnects", async () => {
   list.dispatchEvent(new Event("scroll"));
   const parent = el.parentElement!;
   el.remove();
-  expect(document.documentElement.style.overflow).to.not.equal("hidden");
+  expect(pageOverflow()).to.not.equal("hidden");
 
   parent.appendChild(el);
   await el.updateComplete;
   await Promise.resolve();
   expect(el.open).to.be.true;
-  expect(document.documentElement.style.overflow).to.equal("hidden");
+  expect(pageOverflow()).to.equal("hidden");
   el.close();
   await el.updateComplete;
 });

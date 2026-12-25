@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-responsive-panel.js';
 import type { LyraResponsivePanel } from '../../lr-responsive-panel.js';
@@ -129,11 +130,11 @@ describe('lr-responsive-panel overlay lifecycle', () => {
         expect(el.effectiveMode).to.equal('inline');
         narrow.append(el);
       }
-      await waitUntil(() => el.effectiveMode === 'overlay' && document.documentElement.style.overflow === 'hidden');
+      await waitUntil(() => el.effectiveMode === 'overlay' && pageOverflow() === 'hidden');
       el.close();
       await el.updateComplete;
       await frames();
-      expect([el.open, document.documentElement.style.overflow, wide.inert || narrow.inert]).to.deep.equal([false, '', false]);
+      expect([el.open, pageOverflow(), wide.inert || narrow.inert]).to.deep.equal([false, '', false]);
     });
   }
 

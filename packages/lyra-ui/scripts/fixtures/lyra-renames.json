@@ -9384,6 +9384,31 @@
       "moduleReviews": [],
       "propertyChanges": [
         {
+          "tag": "lr-agent-workspace",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-file-tree",
+          "property": "nodes",
+          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
+        },
+        {
+          "tag": "lr-markdown",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-markdown-core",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-message-parts",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
           "tag": "lr-native-time-input",
           "property": "type",
           "summary": "type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only."
@@ -9399,14 +9424,34 @@
           "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone."
         },
         {
+          "tag": "lr-streaming-text",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-streaming-text-core",
+          "property": "streamingRender",
+          "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
           "tag": "lr-table",
           "property": "expandedRowKeys",
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
         },
         {
           "tag": "lr-table",
+          "property": "recycleRows",
+          "summary": "Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows."
+        },
+        {
+          "tag": "lr-table",
           "property": "selectedRowKeys",
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
+        },
+        {
+          "tag": "lr-tree",
+          "property": "data",
+          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
         }
       ],
       "retiredEvents": [

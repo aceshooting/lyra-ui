@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-tool-select-dialog.js';
 import type { LyraToolSelectDialog, ToolSelectDialogTool } from '../../lr-tool-select-dialog.js';
@@ -60,14 +61,14 @@ it('activates the overlay when opened just before reconnecting', async () => {
   parent.appendChild(el);
   await el.updateComplete;
   await waitUntil(() => el.matches(':popover-open'));
-  expect(document.documentElement.style.overflow).to.equal('hidden');
+  expect(pageOverflow()).to.equal('hidden');
 
   const closed = oneEvent(el, 'lr-close');
   await sendKeys({ press: 'Escape' });
   expect((await closed).detail.reason).to.equal('escape');
   await el.updateComplete;
   expect(el.open).to.equal(false);
-  expect(document.documentElement.style.overflow).to.equal('');
+  expect(pageOverflow()).to.equal('');
 });
 
 it('does not reopen through show() when already open and ignores close() when already closed', async () => {

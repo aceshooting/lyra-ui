@@ -327,12 +327,13 @@ it('strips the opening fence indent from open-fence tails for both backtick and 
     const value = session();
     value.update(`  ${opener}js\n  line\n`);
     drain(value);
-    expect(value.tail, opener).to.deep.equal({ kind: 'open-fence', text: 'line\n' });
+    expect(value.tail, opener).to.deep.equal({ kind: 'open-fence', language: 'js', text: 'line\n' });
 
     value.update(`  ${opener}js\n  line\n    nested\n a\n`);
     drain(value);
     expect(value.tail, `${opener} multiline`).to.deep.equal({
       kind: 'open-fence',
+      language: 'js',
       text: 'line\n  nested\na\n',
     });
   }

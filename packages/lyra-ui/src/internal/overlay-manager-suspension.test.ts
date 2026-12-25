@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { activateOverlay } from './overlay-manager.js';
@@ -19,7 +20,7 @@ async function surface(hidden: boolean) {
 describe('explicit and rendered overlay suspension', () => {
   it('preserves explicit suspension across hidden and visible transitions until resume', async () => {
     const { background, host, panel, action } = await surface(true);
-    const previousOverflow = document.documentElement.style.overflow;
+    const previousOverflow = pageOverflow();
     let escapes = 0;
     let backdrops = 0;
     const handle = activateOverlay({ host, panel: () => panel, suspendWhenUnrendered: true,
@@ -34,7 +35,7 @@ describe('explicit and rendered overlay suspension', () => {
         expect(document.activeElement === background).to.equal(true);
         expect(handle.dismissBackdrop()).to.equal(false);
         expect(background.inert).to.equal(false);
-        expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+        expect(pageOverflow()).to.equal(previousOverflow);
         await sendKeys({ press: 'Escape' });
         expect(escapes).to.equal(0);
         expect(backdrops).to.equal(0);
@@ -46,7 +47,7 @@ describe('explicit and rendered overlay suspension', () => {
       handle.resume();
       expect(handle.isTopmost()).to.equal(true);
       expect(background.inert).to.equal(true);
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
       handle.focusInitial();
       expect(document.activeElement === action).to.equal(true);
       await sendKeys({ press: 'Escape' });
@@ -57,12 +58,12 @@ describe('explicit and rendered overlay suspension', () => {
       handle.deactivate({ restoreFocus: false });
     }
     expect(background.inert).to.equal(false);
-    expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+    expect(pageOverflow()).to.equal(previousOverflow);
   });
 
   it('releases explicit suspension while hidden but waits for rendering before restoring ownership', async () => {
     const { background, host, panel } = await surface(false);
-    const previousOverflow = document.documentElement.style.overflow;
+    const previousOverflow = pageOverflow();
     let escapes = 0;
     const handle = activateOverlay({ host, panel: () => panel, suspendWhenUnrendered: true,
       lockScroll: true, onEscape: () => escapes++ });
@@ -74,20 +75,20 @@ describe('explicit and rendered overlay suspension', () => {
       handle.resume();
       expect(handle.isTopmost()).to.equal(false);
       expect(background.inert).to.equal(false);
-      expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+      expect(pageOverflow()).to.equal(previousOverflow);
       await sendKeys({ press: 'Escape' });
       expect(escapes).to.equal(0);
       host.hidden = false;
       await waitUntil(() => handle.isTopmost(), 'the resumed overlay registers when rendered');
       expect(background.inert).to.equal(true);
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
       await sendKeys({ press: 'Escape' });
       expect(escapes).to.equal(1);
     } finally {
       handle.deactivate({ restoreFocus: false });
     }
     expect(background.inert).to.equal(false);
-    expect(document.documentElement.style.overflow).to.equal(previousOverflow);
+    expect(pageOverflow()).to.equal(previousOverflow);
   });
 });
 

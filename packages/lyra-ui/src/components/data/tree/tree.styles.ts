@@ -59,6 +59,22 @@ export const styles = css`
   [part~='base'][data-large] {
     --_lr-tree-item-cv: auto;
   }
+  /* A windowed row wraps as it does in a small tree, not as the virtual list lets its rows wrap. */
+  .window-row {
+    overflow-wrap: normal;
+  }
+  /* Text of unmounted rows for find-in-page. It paints nothing itself. */
+  .find-text {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+    color: transparent;
+  }
+  .find-text > * {
+    position: absolute;
+    white-space: nowrap;
+  }
   [part='limit'] {
     padding: var(--lr-space-s);
     color: var(--lr-color-text-quiet);

@@ -111,6 +111,12 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     this.records.length = next.length;
   }
 
+  /** Records of the code blocks that are still arriving, behind the settled ones. A copy takes what is there. */
+  setProvisional(settled: number, records: readonly MarkdownCodeBlockRecord[]): void {
+    this.records.length = settled;
+    this.records.push(...records);
+  }
+
   private resetIndex(index: number): void {
     const feedback = this.feedback.get(index);
     if (!feedback) return;
@@ -146,9 +152,9 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     if (!root) return;
     const version = this.options.contentVersion();
     if (root !== this.contentRoot || version !== this.contentVersion) {
+      const roots = root === this.contentRoot ? this.options.getChangedRoots() : [root];
       this.contentRoot = root;
       this.contentVersion = version;
-      const roots = this.options.getChangedRoots();
       if (roots.includes(root)) { this.liveButtons.clear(); this.liveFrames.clear(); }
       else for (const [index, frame] of this.liveFrames) if (!frame.isConnected) {
         this.liveFrames.delete(index); this.liveButtons.delete(index);

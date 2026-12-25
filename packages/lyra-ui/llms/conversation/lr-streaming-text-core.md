@@ -38,7 +38,7 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `link-schemes`); `fenceRenderers?: MarkdownFenceRenderers` (attribute: false);
 `internalLinkPrefix: string = ''`
 (attribute `internal-link-prefix`); `headingOffset: number = 0` (attribute `heading-offset`);
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute
 `without-syntax-highlighting`); `headingAnchors: boolean = false` (attribute `heading-anchors`);
 `math: boolean = false`; `mathFilter?: MarkdownMathFilter` (attribute: false); `maxHeight: string = ''` (attribute `max-height`). All are forwarded to

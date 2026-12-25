@@ -529,9 +529,9 @@ describe("syntax-highlighting cache plumbing (no async loading yet)", () => {
     expect(pre.querySelectorAll("span").length).to.equal(0);
   });
 
-  it("never consults the cache while streaming is true, even if pre-populated", async () => {
+  it("never consults the cache while streaming as plain text, even if pre-populated", async () => {
     const el = (await fixture(
-      html`<lr-markdown streaming></lr-markdown>`
+      html`<lr-markdown streaming streaming-render="plain"></lr-markdown>`
     )) as LyraMarkdown;
     internalsOf(el).setCachedHighlight(
       markdownHighlightKey("ts", "const x = 1;\n"),

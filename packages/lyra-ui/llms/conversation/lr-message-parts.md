@@ -4,9 +4,9 @@ Set `label` to name the message-part group. A non-empty host `aria-label` takes 
 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.
-Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and displays
-accumulated plain text without parsing or highlighting by default. The `streaming-render` property
-can opt those parts into progressive Markdown. Replacing that same-id part with `state: 'complete'`
+Built-in text and reasoning Markdown receives each part's `state === 'streaming'` hint and renders
+as Markdown while it arrives. `streaming-render="plain"` displays accumulated plain text without
+parsing or highlighting instead. Replacing that same-id part with `state: 'complete'`
 parses and renders the final content.
 Built-in reasoning, tool, citation, attachment, JSON, widget and retry-button renderers register
 on first use. A localized loading placeholder is visible while the import is pending; a failed
@@ -24,10 +24,10 @@ and reasoning part uses its own first-strong text direction.
 **Properties:** `parts: MessagePart[] = []` (attribute: false); `contentMode: MessagePartsContentMode =
 'markdown'` (attribute `content-mode`, reflected) and `withoutReasoning: boolean = false` (attribute
 `without-reasoning`, reflected) — omits reasoning parts;
-`streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected)
+`streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not reflected)
 and `codeBlockHeader: boolean = false` (attribute `code-block-header`) — forwarded to built-in text
-and reasoning Markdown parts while `contentMode="markdown"`. Progressive mode renders settled
-blocks during a streaming part and preserves the `plain` fallback by default; the header adds the
+and reasoning Markdown parts while `contentMode="markdown"`. The default renders
+Markdown during a streaming part, `plain` shows its source as text; the header adds the
 source language label and localized copy action to built-in code blocks.
 These settings do not replace the `MessagePart.state` lifecycle or affect `contentMode="plain"`.
 The untrusted-content switches reach the same built-in Markdown parts, with `<lr-markdown>`'s own
@@ -182,7 +182,6 @@ import "@aceshooting/lyra-ui/components/lr-message-parts.js";
 ```html
 <lr-message-parts
   tool-display="block"
-  streaming-render="progressive"
   code-block-header
 ></lr-message-parts>
 ```

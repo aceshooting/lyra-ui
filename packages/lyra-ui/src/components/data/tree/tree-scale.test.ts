@@ -6,7 +6,7 @@ import type { LyraTree } from '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
+import { recordScaleMeasurement, renderedNodeCount } from '../../../../test/scale-budgets.js';
 
 it('updates only the roving rows when navigating 500 declarative items', async () => {
   const tree = await fixture<LyraTree>(html`<lr-tree label="Nodes">
@@ -121,4 +121,17 @@ it('does not traverse collapsed descendants to patch focus among 500 branches', 
   expect({walks,childReads}).to.deep.equal({walks:0,childReads:0});
   expect(roots[0]!.tabIndex).to.equal(-1);expect(roots[1]!.tabIndex).to.equal(0);
   recordScaleMeasurement('lr-tree','500 collapsed branches focus patch',{allNodeWalks:walks,childReads});
+});
+
+it('mounts only the rows near the viewport when 5000 data rows are open', async () => {
+  const data=Array.from({length:100},(_,folder)=>({id:`f${folder}`,label:`Folder ${folder}`,
+    children:Array.from({length:49},(_unused,leaf)=>({id:`f${folder}-${leaf}`,label:`Leaf ${leaf}`}))}));
+  const port=await fixture<HTMLElement>(html`<div style="height: 600px; overflow: auto">
+    <lr-tree label="Folders" max-nodes="10000" .data=${data}></lr-tree></div>`);
+  const tree=port.querySelector<LyraTree>('lr-tree')!;
+  await tree.expandAll();await twoFrames();await tree.updateComplete;
+  const rows=tree.querySelectorAll('lr-tree-item').length;
+  expect(rows).to.be.within(10,60);
+  expect(tree.scrollHeight).to.be.greaterThan(5000*20);
+  recordScaleMeasurement('lr-tree','5000 data rows expandAll',{mountedRows:rows,nodes:renderedNodeCount(tree)});
 });

@@ -617,18 +617,18 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `--lr-radius-pill` rather than declaring a radius on `[part~="base"]`, so an inherited or
    *  direct `--lr-button-radius` stays authoritative. `appearance="link"` still renders with zero
    *  chrome, pill or not. */
-  @property({ type: Boolean, reflect: true }) pill = false;
+  @property({ type: Boolean, reflect: true, useDefault: true }) pill = false;
   /** Shoelace-compatible circular icon-button treatment. It does not replace `pill`: `circle`
    *  additionally makes the control square and removes label-oriented inline padding. */
-  @property({ type: Boolean, reflect: true }) circle = false;
+  @property({ type: Boolean, reflect: true, useDefault: true }) circle = false;
   /** Shoelace-compatible outlined treatment. The canonical `appearance` property remains
    *  untouched so removing `outline` restores the exact Lyra appearance the author selected. */
-  @property({ type: Boolean, reflect: true }) outline = false;
+  @property({ type: Boolean, reflect: true, useDefault: true }) outline = false;
   /** Renders a decorative trailing chevron (`[part="caret"]`, `aria-hidden`) marking the button as
    *  a dropdown/menu trigger. It carries no accessible name of its own — the button's label already
    *  names the action, and the popup relationship is expressed by a host `aria-haspopup`/
    *  `aria-expanded`, which are forwarded to the internal control. */
-  @property({ attribute: 'with-caret', type: Boolean, reflect: true })
+  @property({ attribute: 'with-caret', type: Boolean, reflect: true, useDefault: true })
   withCaret = false;
   /** Reflected Shoelace alias for `withCaret`; both attributes reach the same rendered chevron.
    * @default false */
@@ -647,7 +647,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   /** Wraps a long label onto multiple lines instead of ellipsis-truncating it to one, matching
    *  `<lr-chip>`'s identical opt-in. `false` (the default) reproduces the exact single-line,
    *  ellipsis-truncated `[part="label"]`. */
-  @property({ type: Boolean, reflect: true }) wrap = false;
+  @property({ type: Boolean, reflect: true, useDefault: true }) wrap = false;
   /** Forwarded to this component's own submit/reset handling — see the class doc comment above
    *  for why this component (not the shadow-internal `<button>`) owns that behavior. Matched
    *  ASCII case-insensitively like the native attribute; an unknown value is `'button'`.
@@ -706,7 +706,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  clearing `disabled` — a consumer's own `disabled` state and a transient `loading` state are
    *  independent (mirrors `<lr-export-button>`'s own `loading`/`disabled` pair). Keyboard focus
    *  held by the button moves to the host while loading and returns when it clears. */
-  @property({ type: Boolean, reflect: true }) loading = false;
+  @property({ type: Boolean, reflect: true, useDefault: true }) loading = false;
 
   /** When set to a safe link URL, the button's root renders as a real `<a href=…>` instead of a
    *  `<button>` — for a link styled as a button (e.g. a CTA). Unset (the default) renders a plain

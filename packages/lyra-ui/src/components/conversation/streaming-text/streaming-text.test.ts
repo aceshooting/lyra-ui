@@ -1170,6 +1170,7 @@ describe('lr-streaming-text forwarded Markdown parts and code direction', () => 
   it('segments the streamed fallback and keeps settled code left-to-right under RTL', async () => {
     const el = await mount('', 'rtl', 'auto');
     el.coalesceMs = 30;
+    el.streamingRender = 'plain';
     el.streaming = true;
     const chunks = ['# عنوان\n', 'استخدم `--verbose` هنا\n', '```js\n', 'const a = 1;\n'];
     let content = '';

@@ -124,7 +124,8 @@ const suites = {
       const shown = Object.fromEntries(await Promise.all(['B2', 'C2', 'D2', 'E2', 'B3', 'D3', 'E3', 'B5', 'C5', 'D5'].map(async name => [name, await text(page, name)])));
       assert.deepEqual(shown, { B2: '1,234,567.89', C2: '1/1/2024', D2: '12.35%', E2: '1234569.00', B3: '1.01', D3: '3', E3: '-1', B5: '1,234.50 EUR', C5: '1.23E-05', D5: '0.1' });
       assert.match(await text(page, 'C3'), /^1\/1\/2024,? 6:00 PM$/u);
-      assert.equal(await text(page, 'A5'), 'two\nlines'.replace('\n', (await text(page, 'A5')).includes('\n') ? '\n' : ' '));
+      // Engines report the line break in a cell as a break or as a space.
+      assert.match(await text(page, 'A5'), /^two[\n ]lines$/u);
       await editor(page).evaluate(element => { element.setAttribute('locale', 'de'); return element.updateComplete; });
       await until(page, () => text(page, 'B2'), 'German number', '1.234.567,89');
       assert.equal(await text(page, 'C2'), '1.1.2024');

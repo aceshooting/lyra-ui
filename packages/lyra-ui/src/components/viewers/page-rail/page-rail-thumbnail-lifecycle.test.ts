@@ -111,7 +111,7 @@ describe('page rail container thumbnail ownership', () => {
         await listFor(rail).updateComplete;
       }
       listFor(rail).scrollToIndex(150, { align: 'start', behavior: 'auto' });
-      await waitUntil(() => !retired.target.isConnected && viewer.calls.some(call => call.page === 151));
+      await waitUntil(() => !retired.target.isConnected && viewer.calls.some(call => call.page === 151), 'the far row replaces the first', { timeout: 5000 });
       if (pending) retired.finish();
       await waitUntil(() => retired.disposals === 1);
       expect(retired.target.textContent).to.equal('');

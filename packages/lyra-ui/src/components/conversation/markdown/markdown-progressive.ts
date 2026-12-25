@@ -1,5 +1,6 @@
 import { markdownFenceClosePattern, parseMarkdownFenceOpener } from './markdown-fence.js';
 import { Slugger } from '../../../internal/slugger.js';
+import { extendsText } from '../../../internal/text-prefix.js';
 import type { MarkdownCodeBlockRecord } from './markdown-code-header.js';
 import type { MarkdownParserCapabilities, MarkdownLexicalState, MarkdownDefinition, MarkdownLexToken, MarkdownHeadingItem, PendingHighlight } from './markdown-shared.js';
 
@@ -37,12 +38,14 @@ export interface MarkdownProgressiveOptions {
   parser: MarkdownParserCapabilities;
   gfm: boolean;
   tabSize: number;
-  render(source: string, rawSource: string, links: Definitions, state: MarkdownLexicalState, slugger: Slugger, prefixCount: number): MarkdownProgressiveRender;
+  render(source: string, rawSource: string, links: Definitions, state: MarkdownLexicalState, slugger: Slugger, prefixCount: number, preview?: boolean): MarkdownProgressiveRender;
 }
 export interface MarkdownProgressiveStats {
   frames: number; lexedUnits: number; committedUnits: number; groupRenders: number;
   recomputes: number; stalls: number; highlightDispatches: number;
 }
+export type MarkdownPreview = Pick<MarkdownProgressiveRender, 'html' | 'codeBlocks'>;
+export type MarkdownTail = { kind: 'text'; text: string } | { kind: 'open-fence'; text: string; language: string };
 interface Candidate { start: number; end: number; evidenceEnd: number; eofOnly: boolean }
 
 /** Tests effective per-render configuration, never mutating the parser's defaults. */
@@ -305,6 +308,7 @@ export class MarkdownProgressiveSession {
   private readonly highlightQueue = new Map<string, PendingHighlight>();
   private readonly memo = new Map<string, { result: MarkdownProgressiveRender; slugger: Slugger }>();
   private readonly replayEnds: readonly number[];
+  private lastPreview?: { source: string; start: number; links: Definitions; result: MarkdownPreview };
 
   constructor(private readonly options: MarkdownProgressiveOptions, replay?: readonly MarkdownProgressiveBlock[]) {
     this.normalized = new NormalizedSource(options.tabSize);
@@ -345,12 +349,12 @@ export class MarkdownProgressiveSession {
   update(source: string): void {
     this.restoreSource();
     if (source === this.source) return;
-    if (!source.startsWith(this.source)) {
+    if (!extendsText(source, this.source)) {
       const previousDefinitions = JSON.stringify(this.definitions);
       let low = 0, high = Math.min(source.length, this.source.length) + 1;
       while (low + 1 < high) {
         const middle = (low + high) >>> 1;
-        if (source.startsWith(this.source.slice(0, middle))) low = middle; else high = middle;
+        if (source.slice(0, middle) === this.source.slice(0, middle)) low = middle; else high = middle;
       }
       const keep = this.blocks.findIndex((block) => block.evidenceEnd > low);
       if (keep >= 0) { this.blocks.length = keep; this.changed(keep); }
@@ -405,6 +409,7 @@ export class MarkdownProgressiveSession {
   }
 
   invalidateHighlights(keys: readonly string[]): void {
+    this.lastPreview = undefined;
     const wanted = new Set(keys);
     this.blocks.forEach((block, index) => {
       if (block.pendingKeys.some(({ key }) => wanted.has(key))) this.invalidate(index);
@@ -412,6 +417,7 @@ export class MarkdownProgressiveSession {
     this.memo.clear();
   }
   invalidateMath(): void {
+    this.lastPreview = undefined;
     this.blocks.forEach((block, index) => { if (block.hadMathFallback) this.invalidate(index); });
     this.memo.clear();
   }
@@ -670,7 +676,24 @@ export class MarkdownProgressiveSession {
     return this.source.slice(this.normalized.rawOffset(start), this.normalized.rawOffset(end));
   }
 
-  get tail(): { kind: 'text' | 'open-fence'; text: string } | null {
+  /** Renders the unsettled end from the source `complete` makes of it. `undefined` when it can only
+   *  show as text: the parser failed, or settled groups are still waiting for a later frame. */
+  preview(complete: (source: string) => string): MarkdownPreview | undefined {
+    if (this.frozen || this.eof || !this.waitForInput && this.planIndex < this.plan.length) return undefined;
+    const source = complete(this.normalized.text.slice(this.committedEnd));
+    const last = this.lastPreview;
+    // Chunks that only add held-back markup leave the completed source, and so its render, as it was.
+    if (last?.source === source && last.start === this.committedEnd && last.links === this.definitions) return last.result;
+    if (!source.trim()) return { html: '', codeBlocks: [] };
+    const state = this.blocks.at(-1)?.state ?? { inLink: false, inRawBlock: false };
+    try {
+      const result = this.options.render(source, source, this.definitions, state, this.slugger.clone(), this.records.length, true);
+      this.lastPreview = { source, start: this.committedEnd, links: this.definitions, result };
+      return result;
+    } catch { return undefined; }
+  }
+
+  get tail(): MarkdownTail | null {
     const tail = this.normalized.text.slice(this.committedEnd);
     if (!tail || this.eof) return null;
     const opening = !this.frozen && parseMarkdownFenceOpener(tail);
@@ -678,7 +701,10 @@ export class MarkdownProgressiveSession {
     if (opening && !closed) {
       let text = tail.slice(opening.end);
       if (opening.indent) text = text.replace(new RegExp(`^ {0,${opening.indent}}`, 'gm'), '');
-      return { kind: 'open-fence', text };
+      // A last line of nothing but fence characters is most likely the closing fence, still arriving.
+      const last = text.lastIndexOf('\n') + 1;
+      if ((opening.char === '`' ? /^ {0,3}`+$/ : /^ {0,3}~+$/).test(text.slice(last))) text = text.slice(0, last);
+      return { kind: 'open-fence', text, language: opening.info.trim().split(/\s+/)[0]! };
     }
     const text = this.normalized.text.slice(this.committedEnd, Math.max(this.committedEnd, this.normalized.displayEnd));
     return text ? { kind: 'text', text } : null;

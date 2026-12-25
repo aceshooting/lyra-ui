@@ -1225,7 +1225,7 @@ describe("a slotted [hidden] message", () => {
   });
 });
 
-it('forwards streaming-render to every message-parts renderer, defaulting to plain', async () => {
+it('forwards streaming-render to every message-parts renderer, defaulting to progressive', async () => {
   const el = await fixture<LyraAgentWorkspace>(html`
     <lr-agent-workspace
       .messages=${[
@@ -1239,7 +1239,11 @@ it('forwards streaming-render to every message-parts renderer, defaulting to pla
     ></lr-agent-workspace>
   `);
   const parts = el.shadowRoot!.querySelector('lr-message-parts') as HTMLElement & { streamingRender: string; updateComplete: Promise<boolean> };
-  expect(el.streamingRender).to.equal('plain');
+  expect(el.streamingRender).to.equal('progressive');
+  expect(parts.streamingRender).to.equal('progressive');
+  el.setAttribute('streaming-render', 'plain');
+  await el.updateComplete;
+  await parts.updateComplete;
   expect(parts.streamingRender).to.equal('plain');
   el.setAttribute('streaming-render', 'progressive');
   await el.updateComplete;

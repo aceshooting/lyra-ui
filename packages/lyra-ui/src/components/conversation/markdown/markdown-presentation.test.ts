@@ -297,6 +297,7 @@ describe('markdown presentation', () => {
       it('renders streaming fallback content without template whitespace', async () => {
         const content = 'First streamed line\nsecond line';
         const { el } = await createMarkdown(tagName, content);
+        el.streamingRender = 'plain';
         el.streaming = true;
         await waitUntil(() => el.shadowRoot?.querySelector('[part="content"][data-fallback]') != null);
         const fallback = el.shadowRoot!.querySelector('[part="content"]')!;

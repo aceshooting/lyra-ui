@@ -50,6 +50,8 @@ async function contentRoot(el: MarkdownHost): Promise<HTMLElement> {
   return el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
 }
 
+const lastParagraph = (root: ParentNode): HTMLElement | undefined => [...root.querySelectorAll<HTMLElement>('p')].at(-1);
+
 it('recovers progressive output for both tags when the first optional-peer load settles', async () => {
   const source = '# Ready\n\nSettled **paragraph**\n\nlive first\n  live second  \n';
   const full = mountMarkdown('lr-markdown', source);
@@ -64,9 +66,7 @@ it('recovers progressive output for both tags when the first optional-peer load 
   for (const root of roots) {
     expect(root.querySelector('h1')?.textContent).to.equal('Ready');
     expect(root.querySelector('p strong')?.textContent).to.equal('paragraph');
-    const tail = root.querySelector<HTMLElement>('[part="streaming-tail"]');
-    expect(tail?.textContent).to.equal('live first\n  live second  \n');
-    expect(tail ? getComputedStyle(tail).whiteSpace : '').to.equal('pre-wrap');
+    expect(lastParagraph(root)?.textContent.trimEnd()).to.equal('live first\nlive second');
   }
 });
 
@@ -101,7 +101,7 @@ it('keeps settled heading nodes and selection stable where supported as the exac
     expect(updatedRoot.querySelector('h1') === heading).to.equal(true);
     if (nativeShadowSelection) expect(selection?.anchorNode === selectedText).to.equal(true);
     else expect(selectedText.isConnected).to.equal(true);
-    expect(updatedRoot.textContent?.endsWith('live first\n  live second  \n appended')).to.equal(true);
+    expect(/^live first\nlive second\s*appended$/.test(lastParagraph(updatedRoot)!.textContent)).to.equal(true);
   }
 });
 
@@ -110,7 +110,7 @@ it('appends to the same tail Text node without collapsing live range offsets', a
   for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     const el = mountMarkdown(tag, '# Stable\n\nselected tail');
     const root = await contentRoot(el);
-    const tail = root.querySelector('[part="streaming-tail"]')!;
+    const tail = lastParagraph(root)!;
     const text = [...tail.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
     const range = document.createRange();
     range.setStart(text, 2); range.setEnd(text, 8);
@@ -183,11 +183,11 @@ it('adopts identical settled output at completion and keeps normalized blank lin
     expect(root.querySelector('h1') === heading).to.equal(true);
     el.streaming = true; el.content += 'next tail'; await el.updateComplete;
     expect(root.querySelector('h1') === heading).to.equal(true);
-    expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('next tail');
+    expect(lastParagraph(root)?.textContent).to.equal('next tail');
   }
 });
 
-it('keeps an open fence literal and LTR without highlight or chrome until its closing fence arrives', async () => {
+it('keeps an open fence literal, LTR and without highlight until its closing fence arrives', async () => {
   await preloadMarkdown();
   for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     const el = mountMarkdown(tag, '# Code\n\n```javascript\nconst answer = 42;\n');
@@ -200,7 +200,7 @@ it('keeps an open fence literal and LTR without highlight or chrome until its cl
     expect(open ? getComputedStyle(open).direction : '').to.equal('ltr');
     expect(open?.textContent).to.equal('const answer = 42;\n');
     expect(open?.querySelector('span') === null).to.equal(true);
-    expect(root.querySelector('[part="code-block-header"]') === null).to.equal(true);
+    expect(root.querySelectorAll('[part="code-block-header"]').length).to.equal(1);
 
     el.content += '```\n\nAfter the code block\n';
     await el.updateComplete;
@@ -251,7 +251,7 @@ it('keeps aria-busy during streaming and emits composed settle events after tail
     const appendEvent = await appended as CustomEvent<null>;
     expect(appendEvent.detail).to.equal(null);
     expect(appendEvent.bubbles && appendEvent.composed).to.equal(true);
-    expect(el.shadowRoot!.querySelector('[part="streaming-tail"]')?.textContent).to.equal('current tail extended');
+    expect(lastParagraph(el.shadowRoot!)?.textContent).to.equal('current tail extended');
     expect(el.getAttribute('aria-busy')).to.equal('true');
 
     const completed = oneEvent(el, 'lr-content-settled');
@@ -506,7 +506,7 @@ it('paints a lazy grammar that resolves after a committed fence while keeping th
   await waitUntil(() => root.querySelector('pre code span') !== null, 'the committed fence receives token markup');
   expect(root.querySelector('pre code')?.textContent?.trim()).to.equal('{"ready": true}');
   expect(root.querySelector('h1') === heading).to.equal(true);
-  expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('Live tail keeps growing');
+  expect(lastParagraph(root)?.textContent).to.equal('Live tail keeps growing');
 });
 
 it('keeps committing progressive blocks after adoption into a document without a window', async () => {
@@ -522,7 +522,7 @@ it('keeps committing progressive blocks after adoption into a document without a
   const root = el.shadowRoot!.querySelector('[part="content"]')!;
   expect(root.querySelector('h1')?.textContent).to.equal('Before');
   expect(root.querySelector('p strong')?.textContent).to.equal('settled paragraph');
-  expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('Live tail');
+  expect(lastParagraph(root)?.textContent).to.equal('Live tail');
 });
 
 it('bounds grammar requests while plain Markdown is streaming and keeps later fences visible', async () => {

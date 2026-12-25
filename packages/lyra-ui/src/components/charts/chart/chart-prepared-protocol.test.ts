@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { nextFrame } from '../../../../test/frames.js';
 import type { LyraPreparedCategoryData, LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
@@ -176,6 +177,30 @@ describe('lr-chart prepared updates', () => {
     await waitUntil(() => text(el) !== before, 'the description follows the settled data');
     const table = el.shadowRoot!.querySelector('table')!.textContent!;
     expect(table.includes('6')).to.equal(true);
+  });
+
+  it('draws the first replacement at once and the rest of the frame together, latest only', async () => {
+    const el = await mounted();
+    const peer = el.chart!;
+    await nextFrame();
+    const update = peer.update.bind(peer);
+    let draws = 0;
+    peer.update = (...args) => { draws++; update(...args); };
+    for (let last = 2; last <= 9; last++) {
+      el.preparedData = stream(last);
+      await el.updateComplete;
+    }
+    expect(draws).to.equal(1);
+    expect(points(el).at(-1)!.y).to.equal(5);
+    await nextFrame();
+    expect(draws).to.equal(2);
+    expect(points(el).at(-1)!.y).to.equal(12);
+    el.preparedData = stream(3);
+    await el.updateComplete;
+    expect(draws, 'still waits: this frame has drawn').to.equal(2);
+    el.exportData('png');
+    expect(draws, 'an exported image shows the latest data').to.equal(3);
+    expect(points(el).at(-1)!.y).to.equal(6);
   });
 
   it('keeps synchronized charts current when prepared data is replaced', async () => {

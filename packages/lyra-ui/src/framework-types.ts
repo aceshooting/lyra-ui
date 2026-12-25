@@ -5719,6 +5719,16 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-spacing-block'
       | '--lr-dialog-viewport-inset'
       | '--lr-dialog-width'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius'
       | '--lr-overlay-border'
       | '--lr-overlay-radius'
       | '--lr-overlay-shadow-modal'
@@ -6326,6 +6336,16 @@ export interface LyraComponentTypeMap {
       | '--lr-drawer-panel-bg'
       | '--lr-drawer-radius'
       | '--lr-drawer-width'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius'
       | '--lr-overlay-border'
       | '--lr-overlay-radius'
       | '--lr-overlay-shadow-modal'
@@ -7466,7 +7486,8 @@ export interface LyraComponentTypeMap {
       | 'selectedPath'
       | 'size'
       | 'strings'
-      | 'treeSource',
+      | 'treeSource'
+      | 'withoutWindowing',
       {}
     >;
     events: LyraFileTreeEventMap;
@@ -7477,6 +7498,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'max-nodes'?: LyraFileTree['maxNodes'];
       'selected-path'?: LyraFileTree['selectedPath'];
+      'without-windowing'?: LyraFileTree['withoutWindowing'];
     };
   };
   'lr-filter-bar': {
@@ -17514,7 +17536,8 @@ export interface LyraComponentTypeMap {
       | 'totalItems'
       | 'unknownTotal'
       | 'withoutGroupHeaders'
-      | 'withoutHeaderRow',
+      | 'withoutHeaderRow'
+      | 'withoutRowReuse',
       {}
     >;
     events: LyraTableEventMap;
@@ -17681,6 +17704,7 @@ export interface LyraComponentTypeMap {
       'unknown-total'?: LyraTable['unknownTotal'];
       'without-group-headers'?: LyraTable['withoutGroupHeaders'];
       'without-header-row'?: LyraTable['withoutHeaderRow'];
+      'without-row-reuse'?: LyraTable['withoutRowReuse'];
     };
   };
   'lr-tag': {
@@ -19565,7 +19589,8 @@ export interface LyraComponentTypeMap {
       | 'selection'
       | 'size'
       | 'strings'
-      | 'treeSource',
+      | 'treeSource'
+      | 'withoutWindowing',
       {}
     >;
     events: LyraTreeEventMap;
@@ -19594,6 +19619,7 @@ export interface LyraComponentTypeMap {
       'allow-cross-parent-reorder'?: LyraTree['allowCrossParentReorder'];
       'max-nodes'?: LyraTree['maxNodes'];
       'pointer-reorderable'?: LyraTree['pointerReorderable'];
+      'without-windowing'?: LyraTree['withoutWindowing'];
     };
   };
   'lr-tree-item': {

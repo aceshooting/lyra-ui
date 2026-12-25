@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import { excludedFromAxisFit, fitChartScaleToIncludedDatasets } from './chart-axis-fit.js';
 import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
@@ -85,6 +86,9 @@ export class ChartCanvasRenderer {
   builtPlugins: LyraChartPlugin[] = [];
   #lastPreparedStyleKey?: string;
   #cancelPreparedSettle?: () => void;
+  /** Runs until the frame after the last direct update; replacements arriving meanwhile wait for it. */
+  readonly #directFrame: OwnedFrame;
+  #directWaiting = false;
   #snapshots?: ChartSnapshotController;
   #snapshotDisconnectGeneration = 0;
   readonly snapshots = {
@@ -105,7 +109,7 @@ export class ChartCanvasRenderer {
   };
 
   constructor(
-    _owner: HTMLElement,
+    owner: HTMLElement,
     private readonly host: ChartCanvasRenderHost,
     private readonly model: ChartModel,
     private readonly text: ChartText,
@@ -118,6 +122,7 @@ export class ChartCanvasRenderer {
     private readonly features: ChartFeatureController,
     private readonly prepared: ChartPreparedController,
   ) {
+    this.#directFrame = new OwnedFrame(owner);
     this.withCanvasRenderer = guardCanvasRenderer(() => {
       this.discardChart(false);
       this.setCanvasUnavailable(true);
@@ -177,13 +182,28 @@ export class ChartCanvasRenderer {
     this.withCanvasRenderer(() => this.#drawCanvas());
   }
 
+  /** Drops what the direct route still had to do: a complete update or the teardown covers it. */
   clearPreparedSettle(): void {
+    this.#directFrame.cancel();
+    this.#directWaiting = false;
+    this.#clearSettleTimer();
+  }
+
+  /** Draws a replacement that still waits for its frame. */
+  flushPreparedUpdate(): void {
+    if (!this.#directWaiting) return;
+    this.#directWaiting = false;
+    this.#directFrame.cancel();
+    if (!this.tryDirectPreparedUpdate(true)) this.host.requestUpdate('streamSurface', null);
+  }
+
+  #clearSettleTimer(): void {
     this.#cancelPreparedSettle?.();
     this.#cancelPreparedSettle = undefined;
   }
 
   #schedulePreparedSettle(): void {
-    this.clearPreparedSettle();
+    this.#clearSettleTimer();
     const view = this.paint.ownerWindow;
     if (!this.host.isConnected || !view) return;
     const handle = view.setTimeout(() => {
@@ -196,7 +216,8 @@ export class ChartCanvasRenderer {
     this.#cancelPreparedSettle = () => view.clearTimeout(handle);
   }
 
-  /** Updates a live prepared line chart in place without scheduling a Lit shadow-DOM render. */
+  /** Updates a live prepared line chart in place without scheduling a Lit shadow-DOM render. The first
+   *  replacement draws at once; more of them before the next frame are drawn there, latest only. */
   tryDirectPreparedUpdate(eligible: boolean): boolean {
     const { host, model } = this;
     if (
@@ -232,6 +253,10 @@ export class ChartCanvasRenderer {
     } catch {
       return false;
     }
+    if (this.#directFrame.pending) {
+      this.#directWaiting = true;
+      return true;
+    }
     this.prepared.refreshPreparedModel();
     if (this.prepared.preparedInvalid) return false;
     const styleKey = model.preparedFastStyleKey(
@@ -243,6 +268,7 @@ export class ChartCanvasRenderer {
       updated = this.#tryInPlacePreparedUpdate(host.chart as RuntimeChart, styleKey);
     });
     if (!updated || host.canvasUnavailable) return false;
+    this.#directFrame.schedule(() => this.flushPreparedUpdate());
     this.#schedulePreparedSettle();
     return true;
   }

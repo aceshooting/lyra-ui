@@ -16,7 +16,6 @@ afterEach(() => {
 
 const root = (el: Core) => el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
 const marks = (el: Core) => [...root(el).querySelectorAll('mark')].map(mark => mark.textContent);
-const tail = (el: Core) => root(el).querySelector('[part="streaming-tail"]')?.textContent;
 
 async function mount(content: string, overrides: Partial<Core> = {}): Promise<Core> {
   await preloadMarkdown();
@@ -82,7 +81,7 @@ describe('markdown highlights without the Custom Highlight API', () => {
     await waitUntil(() => marks(el).join() === 'brown fox');
     Object.assign(el, progressive);
     el.content += 'Still growing';
-    await waitUntil(() => tail(el) === 'Still growing');
+    await waitUntil(() => [...root(el).querySelectorAll('p')].at(-1)?.textContent === 'Still growing');
     await waitUntil(() => marks(el).length === 0);
     expect(root(el).querySelector('p')!.textContent).to.equal('The quick brown fox.');
     el.streaming = false;

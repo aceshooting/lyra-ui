@@ -5,6 +5,8 @@ import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -179,21 +181,21 @@ export const styles = css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-  /* The close control IS an lr-icon-button now, so the hit-area floor, the hover/press mixes, the
-     focus ring and the transition all come from that one component. What stays here is this
-     dialog's own placement plus the two paint opinions it always had, expressed through
-     lr-icon-button's private --_lr-icon-button-<token>-default tier rather than the public token
-     itself -- see icon-button.styles.ts's own comment for why a composed child never re-declares
-     the public name a composing parent read to derive its default. */
+  /* The shared icon action owns the hit-area floor, hover/press mixes, focus ring and transition.
+     What stays here is this dialog's placement and its paint defaults, which rank behind the public
+     --lr-icon-button-* tokens. */
+  ${iconActionStyles('[part~="close-button"]', {
+    background: 'var(--_lr-dialog-close-background, transparent)',
+    hoverBackground: 'var(--_lr-dialog-close-background-hover, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)))',
+    activeBackground: `var(--_lr-dialog-close-background-active, ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )').cssText})`,
+    color: 'var(--_lr-dialog-close-color, var(--lr-dialog-close-color, var(--lr-color-text-quiet)))',
+    hoverColor: 'var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-color-brand)))',
+    activeColor: 'var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand))))',
+  })}
+  ${forcedColorsPart('[part~="close-button"]:hover:not(:focus-visible)')}
   [part~="close-button"] {
     flex: 0 0 auto;
     margin-inline-start: auto;
-    --_lr-icon-button-background-default: var(--_lr-dialog-close-background, transparent);
-    --_lr-icon-button-background-hover-default: var(--_lr-dialog-close-background-hover, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)));
-    --_lr-icon-button-background-active-default: var(--_lr-dialog-close-background-active, ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )')});
-    --_lr-icon-button-color-default: var(--_lr-dialog-close-color, var(--lr-dialog-close-color, var(--lr-color-text-quiet)));
-    --_lr-icon-button-color-hover-default: var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-color-brand)));
-    --_lr-icon-button-color-active-default: var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand))));
     --_lr-icon-button-radius-default: var(--_lr-dialog-close-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
   }
   /* Once header-actions has claimed the auto margin, a second one on the close button would push
@@ -239,9 +241,7 @@ export const styles = css`
      no-hover-state: the body is a scroll container, not an affordance -- it is reachable only to
      give a keyboard user somewhere to scroll from, and a pointer user scrolls it directly. Painting
      a hover on the whole content area of every dialog would invent an interaction that is not
-     there. (Until 16.0.0 this sheet also carried the close button's own hover, which is why the
-     rule below never looked like the only keyboard-path styling in the file; the close button is a
-     composed lr-icon-button now and brings its own hover with it.) */
+     there. */
   [part="body"]:focus-visible {
     ${focusRingInwardOffset}
   }

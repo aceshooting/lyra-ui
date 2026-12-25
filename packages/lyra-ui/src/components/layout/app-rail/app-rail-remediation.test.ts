@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
@@ -12,7 +13,7 @@ for (const continuation of ['mobile', 'full', 'disconnected'] as const) {
       <button id="destination">Destination</button>
     </lr-app-rail></div>`);
     const rail = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
-    const overflow = document.documentElement.style.overflow;
+    const overflow = pageOverflow();
     rail.remove(); rail.forceMode = 'auto'; rail.mobileBreakpoint = '99999px'; rail.open = true;
     wrapper.append(rail);
     if (continuation === 'full') {
@@ -24,22 +25,22 @@ for (const continuation of ['mobile', 'full', 'disconnected'] as const) {
     await rail.updateComplete; await Promise.resolve();
     if (continuation === 'mobile') {
       expect(rail.mode).to.equal('mobile'); expect(rail.open).to.equal(true);
-      expect(document.documentElement.style.overflow).to.equal('hidden');
+      expect(pageOverflow()).to.equal('hidden');
       const panel = rail.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
       expect(getComputedStyle(panel).visibility).to.equal('visible');
       await focusByKeyboard(rail.querySelector<HTMLButtonElement>('#destination')!, rail);
       await sendKeys({ press: 'Escape' });
       await waitUntil(() => !rail.open, 'reconnected overlay closes on Escape');
-      expect(document.documentElement.style.overflow).to.equal(overflow);
+      expect(pageOverflow()).to.equal(overflow);
     } else {
-      expect(document.documentElement.style.overflow).to.equal(overflow);
+      expect(pageOverflow()).to.equal(overflow);
       if (continuation === 'full') {
         expect(rail.mode).to.equal('full');
         expect(rail.shadowRoot!.querySelectorAll('[part="panel"]').length).to.equal(0);
       } else {
         expect(rail.isConnected).to.equal(false);
         rail.open = false; wrapper.append(rail); await rail.updateComplete;
-        expect(rail.open).to.equal(false); expect(document.documentElement.style.overflow).to.equal(overflow);
+        expect(rail.open).to.equal(false); expect(pageOverflow()).to.equal(overflow);
       }
     }
   });
@@ -458,12 +459,12 @@ describe('hotkey, resizer and slot presence', () => {
     rail.open = true;
     await rail.updateComplete;
     expect(ext.getAttribute('aria-expanded')).to.equal('true');
-    const overflow = document.documentElement.style.overflow;
+    const overflow = pageOverflow();
     expect(overflow).to.equal('hidden');
     try {
       frame.contentDocument!.body.append(rail);
       expect(ext.hasAttribute('aria-expanded'), 'external trigger ARIA lease released').to.equal(false);
-      expect(document.documentElement.style.overflow, 'scroll lock released on adoption').to.equal('');
+      expect(pageOverflow(), 'scroll lock released on adoption').to.equal('');
       expect(wrapper.style.getPropertyValue('--lr-app-rail-inline-footprint')).to.equal('');
     } finally {
       rail.remove();

@@ -16,6 +16,7 @@ describe('template whitespace', () => {
     const el = document.createElement(tag) as StreamingElement;
     el.contentMode = mode;
     el.streaming = options.streaming ?? false;
+    el.streamingRender = 'plain';
     el.content = options.content ?? 'Hello streamed reply';
     wrapper.appendChild(el);
     await el.updateComplete;

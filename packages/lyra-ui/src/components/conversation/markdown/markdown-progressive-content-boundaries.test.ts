@@ -33,13 +33,11 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     const prefix = '# Stable\n\n';
     let body = 'before\u2028 \tsecond\u2029\tthird\n';
     const element = await mount(tag, prefix + body);
-    expect(content(element).querySelector('[part="streaming-tail"]')?.textContent)
-      .to.equal('before\u2028    second\u2029    third\n');
+    expect(content(element).querySelector('p')?.textContent).to.match(/before\u2028 *second\u2029 *third$/u);
     body += 'last **phrase**\n';
     element.content = prefix + body;
     await element.updateComplete;
-    expect(content(element).querySelector('[part="streaming-tail"]')?.textContent)
-      .to.equal('before\u2028    second\u2029    third\nlast **phrase**\n');
+    expect(content(element).querySelector('p')?.textContent).to.match(/before\u2028 *second\u2029 *third\nlast phrase$/u);
     await complete(element);
     const reference = await mount(tag, prefix + body, false);
     expect(documentText(element)).to.deep.equal(documentText(reference));
@@ -60,7 +58,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
       element.content = prefix + body;
       await element.updateComplete;
       expect(content(element).querySelector('h1') === heading).to.equal(true);
-      expect(content(element).querySelector('[part="streaming-tail"]')?.textContent).to.equal(body);
+      expect(content(element).querySelector('p')?.textContent).to.equal(body.trimEnd());
     }
     await complete(element);
     expect(content(element).querySelector('h1') === heading).to.equal(true);
@@ -76,7 +74,7 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
       const opening = `# Code\n\n${pad}\`\`\`text\n${pad}const\tanswer = 42;\n${pad}  nested();\n`;
       const element = await mount(tag, opening, true, true);
       expect(content(element).querySelector('pre[part="code-block"]')?.textContent).to.equal(`${code}\n`);
-      expect(content(element).querySelectorAll('[part="code-block-header"]').length).to.equal(0);
+      expect(content(element).querySelectorAll('[part="code-block-header"]').length).to.equal(1);
       const closed = `${opening}${pad}\`\`\`\n\nAfter the code\n`;
       element.content = closed;
       await element.updateComplete;

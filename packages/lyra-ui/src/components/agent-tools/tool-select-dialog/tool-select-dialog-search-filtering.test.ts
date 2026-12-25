@@ -1,4 +1,5 @@
 import { sendKeys } from '@web/test-runner-commands';
+import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-select-dialog.js';
@@ -601,21 +602,21 @@ describe('scroll lock', () => {
     const el = (await fixture(html`<lr-tool-select-dialog></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
     el.open = true;
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     el.close('api');
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
   });
 
   it('releases the scroll lock on disconnect while open', async () => {
     const el = (await fixture(html`<lr-tool-select-dialog open></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
     await el.updateComplete;
-    expect(document.documentElement.style.overflow).to.equal('hidden');
+    expect(pageOverflow()).to.equal('hidden');
 
     el.remove();
 
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
   });
 });
 

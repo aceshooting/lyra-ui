@@ -67,8 +67,9 @@ const cssName = (name: string): string =>
  * allows CSSOM writes. Server rendering still serializes the declarations as the attribute.
  */
 class CspStyleMapDirective extends Directive {
-  /** Declarations this directive wrote, by name, so an unchanged value is not written again. */
-  private readonly applied = new Map<string, string>();
+  /** Declarations this directive wrote, by name, so an unchanged value is not written again. Created on
+   *  the first write: large tables bind an empty map on every cell. */
+  private applied: Map<string, string> | undefined;
   /** Whether the first client commit, which owns the whole `style` attribute, has run. */
   private committed = false;
 
@@ -102,12 +103,12 @@ class CspStyleMapDirective extends Directive {
   }
 
   override update(part: AttributePart, [styleInfo]: [Readonly<StyleInfo>]): typeof noChange {
-    const { style } = part.element as HTMLElement;
-    const { applied } = this;
+    const element = part.element as HTMLElement;
     let removed = false;
     if (!this.committed) {
       this.committed = true;
-      if (style.length > 0) {
+      if (element.hasAttribute('style')) {
+        const { style } = element;
         // Hydration adopts the server-rendered `style` attribute. Only this map may populate it, so a
         // server-written declaration this first client map leaves out is removed, not stranded.
         const wanted = new Set<string>();
@@ -120,13 +121,17 @@ class CspStyleMapDirective extends Directive {
         }
       }
     }
+    const names = Object.keys(styleInfo);
+    if (names.length === 0 && !this.applied?.size) return noChange;
+    const { style } = element;
+    const applied = (this.applied ??= new Map());
     for (const name of applied.keys()) {
       if (Object.hasOwn(styleInfo, name) && styleInfo[name] != null) continue;
       applied.delete(name);
       style.removeProperty(cssName(name));
       removed = true;
     }
-    for (const name of Object.keys(styleInfo)) {
+    for (const name of names) {
       const value = styleInfo[name];
       if (value == null) continue;
       const text = String(value);

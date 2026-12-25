@@ -1,4 +1,5 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-dialog.js';
@@ -345,7 +346,7 @@ describe('unified show/hide lifecycle', () => {
     expect(cancelable).to.be.true;
     expect(el.open).to.be.false;
     expect(el.hasAttribute('open')).to.be.false;
-    expect(document.documentElement.style.overflow).to.equal('');
+    expect(pageOverflow()).to.equal('');
   });
 
   it('lr-hide is cancelable and a veto keeps the dialog open for every close path', async () => {

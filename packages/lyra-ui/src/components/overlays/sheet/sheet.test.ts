@@ -846,8 +846,7 @@ describe('<lr-sheet>', () => {
     await resilient.updateComplete;
     const dialog = resilient.shadowRoot!.querySelector<HTMLDialogElement>('dialog[part="base"]')!;
     dialog.close();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(dialog.open).to.equal(true);
+    await waitUntil(() => dialog.open, 'the sheet presents its dialog again');
 
     // Document adoption into an iframe works without throwing
     const iframe = document.createElement('iframe');

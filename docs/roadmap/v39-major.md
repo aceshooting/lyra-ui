@@ -184,25 +184,29 @@ in the public stress suite.
 1. **Windowed rows for data-driven trees.** Above a row threshold, `lr-tree.data` and
    `lr-file-tree.nodes` mount only the rows near the viewport, on the same path `treeSource` uses.
    Breaking because every row is an `lr-tree-item` element today, and applications query, style and
-   observe those elements. Author-written tree items keep their current behaviour.
-2. **Progressive Markdown while streaming.** Make `streaming-render="progressive"` the default of
-   `lr-markdown`. The current `plain` default lays out the complete pending text again for every chunk.
-   Breaking because parts, headings and code blocks then appear during streaming, not at its end.
-3. **Lean first load.** The five-component kit (button, input, dialog, checkbox, badge) loads about
-   109 KiB of gzipped JavaScript, and about 42% of that code does not run in ordinary use. The token
-   fallback stays ([section 1](#1-base-layer-token-sheet-and-runtime-restructuring)). The candidates are the accessible-text engine, the ARIA
-   relationship bridge and cross-document stylesheet adoption, each loaded only by the components
-   and documents that need it. Accessible names and relationships must stay available in the first
-   render, so none of them may become a deferred correction.
-4. **Row reuse in every `lr-table`.** Make `recycle-rows` the default. Rows entering the page or window
-   then take over the DOM of rows leaving it, as `lr-document-library` already does. A trial on 25,000
-   rows cut the interaction workload from about 750 to 496 ms and DOM nodes from about 107,000 to 8,000.
-   Breaking because a row element then outlives its record: a custom cell template that does not bind
-   all of its state would show the previous row's, and code holding a row element would see it change.
-   Focused rows and rows in another selected state keep their own DOM.
-5. **One layout read per frame while resizing `lr-table` columns by keyboard.** Pointer resizing
-   already works this way. Breaking because `aria-valuenow` and the resize events would follow a frame
-   later than the key press. The gain is not measured yet; drop the item if it is small.
+   observe those elements. Author-written tree items keep their current behaviour. Implemented with a
+   threshold of 500 nodes and `without-windowing` to opt out: 5,000 open rows peak at about 2,500 nodes
+   when expanded, and at about 38,000, including nodes awaiting garbage collection, while scrolling.
+2. **Progressive Markdown while streaming.** Implemented: `streaming-render="progressive"` is the default
+   of every component that has the option, and the unfinished end renders without raw markup. In a chat
+   viewport a 100 kB answer needs about half the layouts of the previous progressive mode. Breaking
+   because parts, headings and code blocks appear during streaming, not at its end; `plain` keeps the
+   text form.
+3. **Lean first load.** Partly done: the five-component kit (button, input, dialog, checkbox, badge)
+   dropped from about 111 to 96 KiB of gzipped JavaScript, and `bundle-initial-budgets.json` keeps a
+   ceiling for the kit and for one button. The accessible-text engine left the kit, and the ARIA
+   relationship bridge loads with the first described host, which waits for it before it renders.
+   The token fallback stays ([section 1](#1-base-layer-token-sheet-and-runtime-restructuring)).
+   Loading the overlay stack on first open could save another 10 to 12 KiB. It needs a second, complete
+   focus trap for the case that the chunk does not arrive, so it is not planned.
+4. **Row reuse in every `lr-table`.** Implemented: rows entering the page or window take over the DOM of
+   rows leaving it when the body holds only native content. In the 10,000-row workload that inserts 115
+   rows instead of 947 and creates about 14,000 DOM nodes instead of 69,000. Breaking because a row element
+   can then outlive its record. Rows the user interacted with or the application asked for keep their own
+   DOM, tables with custom elements or media still opt in with `recycle-rows`, and `without-row-reuse`
+   opts out.
+5. **One layout read per frame while resizing `lr-table` columns by keyboard.** Dropped: each key press
+   already causes only one layout.
 6. **Leaner grid and chart entries.** In the public bundle comparison `lr-data-grid` measures about
    221 KiB gzipped and `lr-lite-chart` about 136 KiB, two to six times the smallest full-featured
    alternatives. Editing, grouping, export and column menus in the grid, and zoom, streaming and the

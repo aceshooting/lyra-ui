@@ -20,7 +20,7 @@ type Step = 'read' | 'style' | 'scroll' | 'render';
  * scrolls, and the moment the jump button enters or leaves the shadow tree. A read after a write of
  * another kind forces a layout, so the number of write-to-read changes is the number of forced layouts.
  */
-function traceLayout(el: LyraChatViewport): { steps: Step[]; stop: () => void } {
+function traceLayout(el: LyraChatViewport, onRead = (): void => {}): { steps: Step[]; stop: () => void } {
   const scroll = scrollOf(el);
   const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
   const steps: Step[] = [];
@@ -30,6 +30,7 @@ function traceLayout(el: LyraChatViewport): { steps: Step[]; stop: () => void } 
     if (now !== pill) steps.push('render');
     pill = now;
     steps.push(step);
+    if (step === 'read') onRead();
   };
   const spied: [HTMLElement | CSSStyleDeclaration, string][] = [];
   const own = (target: HTMLElement | CSSStyleDeclaration, key: string, descriptor: PropertyDescriptor): void => {
@@ -130,5 +131,39 @@ describe('forced layouts of a follow switch', () => {
     el.prepend(history);
     for (let i = 0; i < 4; i++) await twoFrames();
     expect(offset()).to.be.closeTo(before, 1);
+  });
+});
+
+describe('following a stream', () => {
+  it('reads the layout only where it is clean and scrolls once for each frame of growth', async () => {
+    const growing = document.createElement('div');
+    growing.style.blockSize = '40px';
+    // Created first, so it reports a finished layout before the component's own observers do.
+    let dirty = false;
+    const layout = new ResizeObserver(() => { dirty = false; });
+    layout.observe(growing);
+    const el = await mount();
+    el.append(growing);
+    for (let i = 0; i < 4; i++) await twoFrames();
+    let forced = 0;
+    const trace = traceLayout(el, () => { if (dirty) forced++; });
+    try {
+      for (let frame = 1; frame <= 8; frame++) {
+        await new Promise<void>((resolve) => { requestAnimationFrame(() => {
+          dirty = true;
+          growing.style.blockSize = `${40 + frame * 20}px`;
+          resolve();
+        }); });
+        // wait-reason: a task after the frame, when its layout and its observers are done
+        await new Promise((resolve) => { setTimeout(resolve); });
+      }
+      expect(forced, 'reads outside a finished layout').to.equal(0);
+      expect(trace.steps.filter((step) => step === 'scroll').length).to.equal(8);
+      const scroll = scrollOf(el);
+      expect(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop).to.be.at.most(1);
+    } finally {
+      trace.stop();
+      layout.disconnect();
+    }
   });
 });

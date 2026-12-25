@@ -20,7 +20,7 @@ test('lr-dialog close-button doc warns that --lr-icon-button-size is a no-op her
   );
   assert.match(
     csspartDoc[0],
-    /NOT `--lr-icon-button-size`/,
-    'the doc must explicitly warn that the bare token is a no-op on a composing host',
+    /not `--lr-icon-button-size`/i,
+    'the doc must explicitly warn that the bare token is a wrong one to set',
   );
 });

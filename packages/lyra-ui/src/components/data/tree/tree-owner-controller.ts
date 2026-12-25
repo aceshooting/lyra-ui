@@ -38,6 +38,8 @@ export interface TreeItemOwnerContext {
   /** Shared mutable eager-icon counter for large trees so initial viewport rows render icons
    *  synchronously while thousands of off-screen rows wait for content-visibility reveal. */
   readonly eagerIconBudget?: { remaining: number };
+  /** Present on a row of a windowed tree: its child rows are siblings of it, not rendered inside. */
+  readonly childRows?: (item: HTMLElement) => HTMLElement[];
   /** Asks the owning tree to push context to child rows this item just rendered or revealed. */
   readonly syncOwner?: (closedBy?: HTMLElement) => void;
   /** Reports local item focus when shadow retargeting prevents the tree from receiving focusin. */
@@ -130,6 +132,7 @@ export function configureTreeItemOwner(
     previous.indeterminate === indeterminate &&
     previous.largeTree === next.largeTree &&
     previous.eagerIconBudget === next.eagerIconBudget &&
+    previous.childRows === next.childRows &&
     previous.syncOwner === next.syncOwner &&
     previous.focusOwner === next.focusOwner &&
     sameAncestry(previous.ancestry, next.ancestry)
@@ -235,6 +238,9 @@ export function fromInteractiveDescendant(
 
 /** Awaits only this item's own Lit render without cascading through newly mounted children. @internal */
 export const TREE_ITEM_OWN_UPDATE_COMPLETE = Symbol('lr-tree-item-own-update-complete');
+
+/** Drops the rendered content of a row the window left; its next connection renders it again. @internal */
+export const TREE_ITEM_RELEASE = Symbol('lr-tree-item-release');
 
 /** Computed animation properties sampled during a batched bulk motion read phase. @internal */
 export interface TreeBulkMotionStyle {

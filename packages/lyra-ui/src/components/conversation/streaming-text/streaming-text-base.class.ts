@@ -52,12 +52,12 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
    *  can also target `[streaming]` in CSS. */
   @property({ type: Boolean, reflect: true }) streaming = false;
 
-  /** Forwarded to the composed Markdown element. `plain` preserves the existing streaming
-   * fallback; `progressive` renders completed Markdown blocks while the final block is arriving.
-   * Use with `content-mode="markdown"`: in `auto` mode the element switches from plain text to
+  /** Forwarded to the composed Markdown element. `progressive` (the default) renders
+   * Markdown as it arrives; `plain` shows its source as text until streaming ends.
+   * Use `progressive` with `content-mode="markdown"`: in `auto` mode the element switches from plain text to
    * Markdown when detection first succeeds, which replaces the displayed reply once, mid-stream. */
   @property({ attribute: 'streaming-render' })
-  streamingRender: MarkdownStreamingRender = 'plain';
+  streamingRender: MarkdownStreamingRender = 'progressive';
 
   // Declared by each concrete tag, as the Markdown elements do, so each tag's own manifest entry
   // carries the header option.
