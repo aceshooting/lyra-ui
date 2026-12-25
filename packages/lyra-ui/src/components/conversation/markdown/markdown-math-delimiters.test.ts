@@ -1,8 +1,11 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-streaming-text.js';
+import type { LyraMarkdown } from '../../lr-markdown.js';
+import type { LyraStreamingText } from '../../lr-streaming-text.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
-import { parseMarkdownDocument } from './markdown-shared.js';
+import { parseMarkdownDocument, type MarkdownMathFilter } from './markdown-shared.js';
 
-async function renderInline(content: string): Promise<{ math: string[]; text: string }> {
+async function renderInline(content: string, mathFilterOption?: MarkdownMathFilter): Promise<{ math: string[]; text: string }> {
   const marked = (await loadMarkdownDeps()).marked!;
   const { html } = parseMarkdownDocument({
     marked,
@@ -17,6 +20,7 @@ async function renderInline(content: string): Promise<{ math: string[]; text: st
     failedHighlightKeys: new Set(),
     headingAnchorsOption: false,
     mathOption: true,
+    mathFilterOption,
     cachedKatex: {
       renderToString: (tex: string) => `<math><mi>${tex}</mi></math>`,
     },
@@ -68,4 +72,43 @@ describe('inline math delimiters', () => {
     const result = await renderInline('$$E = mc^2$$');
     expect(result.math).to.deep.equal(['E = mc^2']);
   });
+
+  for (const prose of ['10$/an et 20$.', 'US$5/US$ rate', 'Entre 5$ et 6$', 'à 10$ é$x$', '٥$ و ٦$']) {
+    it(`leaves "${prose}" as prose: the sign follows a digit or a letter`, async () => {
+      const result = await renderInline(prose);
+      expect(result.math).to.deep.equal([]);
+      expect(result.text.trim()).to.equal(prose);
+    });
+  }
+
+  it('opens after punctuation, markup and text of a script without spaces between words', async () => {
+    const result = await renderInline('($a$), **b**$c$, 公式$d$是, ค่า$e$, و$f$, 10$ then $g$');
+    expect(result.math).to.deep.equal(['a', 'c', 'd', 'e', 'f', 'g']);
+  });
+
+  it('keeps the source of a span the filter refuses and goes on after its opening sign', async () => {
+    const asked: [string, boolean][] = [];
+    const result = await renderInline('Run $HOME/$USER/bin for $x$ and $$y$$', (tex, { display }) => {
+      asked.push([tex, display]);
+      return !/^[A-Z]{2,}/.test(tex);
+    });
+    expect(result.math).to.deep.equal(['x', 'y']);
+    expect(result.text).to.contain('Run $HOME/$USER/bin for x');
+    expect(asked).to.deep.equal([['HOME/', false], ['x', false], ['y', true]]);
+  });
+
+  it('accepts the span when the filter throws or returns nothing', async () => {
+    expect((await renderInline('$x$', () => { throw new Error('no'); })).math).to.deep.equal(['x']);
+    expect((await renderInline('$x$', (() => undefined) as unknown as MarkdownMathFilter)).math).to.deep.equal(['x']);
+  });
+});
+
+it('assigning mathFilter parses the document again and is forwarded by lr-streaming-text', async () => {
+  const text = await fixture<LyraStreamingText>(html`<lr-streaming-text content-mode="markdown" math content="$HOME/$ and $x$"></lr-streaming-text>`);
+  const inner = (): LyraMarkdown | null => text.shadowRoot!.querySelector('lr-markdown');
+  const formulas = (): number => inner()?.shadowRoot?.querySelectorAll('[part="math"]').length ?? 0;
+  await waitUntil(() => formulas() === 2, 'both spans render as formulas', { timeout: 10_000 });
+  text.mathFilter = (tex) => !tex.startsWith('HOME');
+  await waitUntil(() => formulas() === 1, 'the refused span is text', { timeout: 5_000 });
+  expect(inner()!.shadowRoot!.textContent).to.contain('$HOME/$');
 });

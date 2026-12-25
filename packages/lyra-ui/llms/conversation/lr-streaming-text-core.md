@@ -7,7 +7,7 @@ covers every language it will ever stream, or who never renders fenced code at a
 capability — token coalescing, `contentMode` auto-detection, the blinking cursor, the
 `lr-content-settled` event, the `languages` property, and the full forwarded Markdown configuration
 surface (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`, `internalLinkPrefix`, `headingOffset`,
-`withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight`) — is identical to `<lr-streaming-text>`;
+`withoutSyntaxHighlighting`, `headingAnchors`, `math`, `mathFilter`, `maxHeight`) — is identical to `<lr-streaming-text>`;
 only which Markdown element Markdown mode composes differs: this variant renders
 `<lr-markdown-core>` (`components/lr-markdown-core.js`) instead of `<lr-markdown>`, so importing this
 entry point instead of `components/lr-streaming-text.js` never references `<lr-markdown>`'s ~200-language
@@ -41,7 +41,7 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute
 `without-syntax-highlighting`); `headingAnchors: boolean = false` (attribute `heading-anchors`);
-`math: boolean = false`; `maxHeight: string = ''` (attribute `max-height`). All are forwarded to
+`math: boolean = false`; `mathFilter?: MarkdownMathFilter` (attribute: false); `maxHeight: string = ''` (attribute `max-height`). All are forwarded to
 the composed `<lr-markdown-core>`, with matching behavior and defaults. `streamingRender` controls
 progressive output, and `codeBlockHeader` enables the localized
 code label and source-copy action.

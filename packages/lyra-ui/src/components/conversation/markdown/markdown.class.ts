@@ -47,7 +47,7 @@ export type Marked = LyraMarkedParser;
 export type { MarkdownStreamingRenderMode };
 export type { MarkdownStreamingRender } from './markdown-shared.js';
 export type {
-  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
+  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers, MarkdownMathFilter,
 } from '../../../internal/markdown-render-types.js';
 
 /** This variant's own `katex` resolution state -- see `createMarkdownKatexState()` for why

@@ -8,7 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
-import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownMathFilter, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import { streamingTailText } from '../../../internal/markdown-streaming-tail.js';
 import { styles } from './streaming-text.styles.js';
 import { IncrementalMarkdownDetector } from './markdown-detection.js';
@@ -165,6 +165,10 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
    *  matches the composed element's own default. */
   @property({ type: Boolean }) math = false;
 
+  /** Forwarded verbatim to the composed Markdown element's own `mathFilter` -- decides which `$...$`
+   *  spans are formulas. Unset accepts every span the delimiter rules accept. */
+  @property({ attribute: false }) mathFilter?: MarkdownMathFilter;
+
   /** Forwarded verbatim to the composed Markdown element's own `maxHeight`. Empty (the default)
    *  matches the composed element's own default -- the rendered document never scrolls
    *  internally. */
@@ -318,6 +322,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
       .withoutSyntaxHighlighting=${this.withoutSyntaxHighlighting}
       .headingAnchors=${this.headingAnchors}
       .math=${this.math}
+      .mathFilter=${this.mathFilter}
       .maxHeight=${this.maxHeight}
       .strings=${this.strings}
       @lr-highlight-activate=${this.stopOwnedEvent}

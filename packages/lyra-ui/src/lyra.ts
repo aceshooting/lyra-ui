@@ -204,7 +204,7 @@ export type { LyraFormValidator, LyraFormValidatorResult } from './components/fo
 export { loadMarkdownDeps as preloadMarkdown } from './components/conversation/markdown/markdown-loader.js';
 export type {
   MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
-  MarkdownHtmlMode, MarkdownKatexState, MarkdownStreamingRender, PendingHighlight,
+  MarkdownHtmlMode, MarkdownKatexState, MarkdownMathFilter, MarkdownStreamingRender, PendingHighlight,
 } from './components/conversation/markdown/markdown-shared.js';
 export type { ToolStatus } from './components/agent-tools/tool-status.js';
 export {

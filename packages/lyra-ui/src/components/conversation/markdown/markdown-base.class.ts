@@ -30,7 +30,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { MarkdownFallbackCodeScanner } from './markdown-fallback-code.js';
 import { matchMarkdownFenceLine } from './markdown-fence.js';
 import { MarkdownFenceController } from './markdown-fence-controller.js';
-import type { MarkdownFenceRenderers } from '../../../internal/markdown-render-types.js';
+import type { MarkdownFenceRenderers, MarkdownMathFilter } from '../../../internal/markdown-render-types.js';
 import type {
   LyraAnchor,
   LyraAnchorKind,
@@ -343,10 +343,17 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   headingAnchors = false;
 
   /** Renders `$...$`/`$$...$$` TeX via the optional `katex` peer, as MathML. An inline `$` opens
-   *  only before a non-space and closes only after a non-space when no digit follows, so prose
-   *  such as `$500 and $200` stays text; `\$` escapes a literal dollar. `false` (the default)
+   *  only before a non-space and not after a digit or a cased letter, and closes only after a
+   *  non-space when no digit follows, so prose such as `$500 and $200` or `10$ et 20$` stays text;
+   *  `\$` escapes a literal dollar. `false` (the default)
    *  renders `$...$` literally, unparsed. */
   @property({ type: Boolean }) math = false;
+
+  /** With `math`, decides for each `$...$` and `$$...$$` span whether it is a formula. Return `false`
+   *  to keep the source text, for example for shell variables (`$HOME/$USER`), which no delimiter rule
+   *  can tell from TeX. Must be synchronous and side-effect-free; a filter that throws accepts the
+   *  span. Keep the function stable: assigning another one parses the document again. */
+  @property({ attribute: false }) mathFilter?: MarkdownMathFilter;
 
   /** A CSS length (e.g. `"20rem"`); once set, the rendered document scrolls internally past this
    * height instead of growing the page. Invalid values are ignored. */
@@ -1128,7 +1135,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       codeFrameNonce: this.codeBlockHeader ? this.codeHeader.nonce : undefined, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
       highlightCodeOption: !this.withoutSyntaxHighlighting && !this.streaming,
       getCachedHighlight: (key) => this.getCachedHighlight(key), failedHighlightKeys: this.failedHighlightKeys,
-      headingAnchorsOption: this.headingAnchors, mathOption: this.math,
+      headingAnchorsOption: this.headingAnchors, mathOption: this.math, mathFilterOption: typeof this.mathFilter === 'function' ? this.mathFilter : undefined,
       claimFence: this.fenceLanguages ? (language, source, closed) => this.fences.claim(language, source, closed) : undefined,
       cachedKatex: this.math ? variant.katexState.getIfLoaded() : null,
     };

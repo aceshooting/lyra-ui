@@ -1,4 +1,4 @@
-import type { MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
+import type { MarkdownHtmlMode, MarkdownMathFilter, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import { isMarkdownFenceClosed } from './markdown-fence.js';
 import { MARKDOWN_FENCE_ATTRIBUTE, markdownFenceOutputFor } from './markdown-fence-controller.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
@@ -306,8 +306,12 @@ export function setCachedHighlight(
 
 // Pandoc-style inline delimiters: the opening `$` is followed by a non-space, the closing `$` is
 // preceded by a non-space and not followed by a digit (or another `$`). This keeps prose such as
-// "$500 and $200" out of TeX while `\$` still escapes a literal dollar inside a span.
+// "$500 and $200" out of TeX while `\$` still escapes a literal dollar inside a span. The opening `$`
+// also must not follow a digit or a cased letter ("10$/an et 20$", "US$5"). Uncased scripts stay out of
+// that rule: Chinese, Japanese, Thai or Arabic prose joins a formula to the word before it.
 const MATH_INLINE_RE = /^\$(?![\s$])((?:\\\$|[^$])*?(?:\\\$|[^$\s\\]))\$(?![$\d])/;
+
+const MATH_NOT_OPENED_AFTER_RE = /[\p{Lu}\p{Ll}\p{Lt}\p{N}]$/u;
 
 interface MathToken {
   type: 'math';
@@ -322,7 +326,14 @@ interface MathToken {
  *  bundled directly into this same extension object (not marked's separate top-level `.use({
  *  renderer })` override hook -- that hook only recognizes the *built-in* renderer method names;
  *  a custom token type introduced via `.use({ extensions })` supplies its own renderer the same way). */
-function mathExtension(renderMath: (token: MathToken) => string) {
+function mathExtension(renderMath: (token: MathToken) => string, filter?: MarkdownMathFilter) {
+  const accepted = (token: MathToken): MathToken | undefined => {
+    try {
+      return filter?.(token.tex, { display: token.display }) === false ? undefined : token;
+    } catch {
+      return token;
+    }
+  };
   return {
     name: 'math',
     level: 'inline' as const,
@@ -330,31 +341,23 @@ function mathExtension(renderMath: (token: MathToken) => string) {
       const index = src.indexOf('$');
       return index === -1 ? undefined : index;
     },
-    tokenizer(src: string): MathToken | undefined {
+    tokenizer(src: string, before: readonly { raw?: unknown }[] = []): MathToken | undefined {
       if (src.startsWith('$$')) {
         const close = src.indexOf('$$', 2);
         if (close > 2) {
           const raw = src.slice(0, close + 2);
           const tex = src.slice(2, close).trim();
           if (tex) {
-            return {
-              type: 'math',
-              raw,
-              tex,
-              display: true,
-            };
+            return accepted({ type: 'math', raw, tex, display: true });
           }
         }
       }
+      const previous = before.at(-1)?.raw;
+      if (typeof previous === 'string' && MATH_NOT_OPENED_AFTER_RE.test(previous.slice(-2))) return undefined;
       const inline = MATH_INLINE_RE.exec(src);
-      if (inline)
-        return {
-          type: 'math',
-          raw: inline[0],
-          tex: inline[1]!.replace(/\\\$/g, '$').trim(),
-          display: false,
-        };
-      return undefined;
+      return inline
+        ? accepted({ type: 'math', raw: inline[0], tex: inline[1]!.replace(/\\\$/g, '$').trim(), display: false })
+        : undefined;
     },
     renderer(token: unknown): string {
       return renderMath(token as MathToken);
@@ -410,6 +413,7 @@ export interface ParseMarkdownOptions {
   activeHighlightKeys?: Set<string>;
   headingAnchorsOption: boolean;
   mathOption: boolean;
+  mathFilterOption?: MarkdownMathFilter;
   /** Already-resolved katex module (or `null`) -- each component keeps its own katex-loading
    *  singleton (unrelated to this shared parsing logic), so the caller resolves it before calling
    *  in. */
@@ -602,7 +606,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
             // e.g. a broken/incompatible peer version -- same literal fallback, no event fired.
             return escapeHtml(token.display ? `$$${token.tex}$$` : `$${token.tex}$`);
           }
-        }),
+        }, options.mathFilterOption),
       ],
     });
   }
@@ -1172,7 +1176,7 @@ export function markdownNeedsReparse(changed: Map<PropertyKey, unknown>): boolea
     changed.has('headingOffset') ||
     changed.has('streaming') ||
     changed.has('headingAnchors') ||
-    changed.has('math') ||
+    changed.has('math') || changed.has('mathFilter') ||
     changed.has('withoutSyntaxHighlighting') ||
     changed.has('languages') || changed.has('languageLoaders') ||
     changed.has('codeBlockHeader') || changed.has('streamingRender') || changed.has('fenceLanguages')
@@ -1213,7 +1217,7 @@ type MarkdownRenderOutcome =
 
 export type { MarkdownHtmlMode, MarkdownStreamingRender };
 export type {
-  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers,
+  MarkdownFence, MarkdownFenceContent, MarkdownFenceRenderer, MarkdownFenceRenderers, MarkdownMathFilter,
 } from '../../../internal/markdown-render-types.js';
 export function normalizeMarkdownStreamingRender(value: unknown): MarkdownStreamingRender {
   return value === 'progressive' ? 'progressive' : 'plain';
