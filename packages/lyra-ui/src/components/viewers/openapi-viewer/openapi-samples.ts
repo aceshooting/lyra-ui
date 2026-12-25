@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit';
-import type { OpenapiViewContext } from './openapi-context.js';
+import { renderLimitNotice, type OpenapiViewContext } from './openapi-context.js';
 import { fields, firstEntries, stringField, type Operation } from './openapi-reference.js';
 import { HTTP_TOKEN, type ResolvedOperationDetail } from './openapi-operation.js';
 import {
@@ -239,6 +239,8 @@ function buildSample({ item, detail, base, view }: SampleSource): Sample {
   };
 }
 
+const MAX_DEFAULT_SAMPLES = 8;
+
 /** Authored samples, or generated ones for the languages in `clients`. */
 export function renderSamples(context: OpenapiViewContext, source: SampleSource) {
   const { item, clients, view } = source;
@@ -249,8 +251,10 @@ export function renderSamples(context: OpenapiViewContext, source: SampleSource)
   const block = (language: string, code: string) =>
     html`<lr-code-block-core .language=${language} .code=${code} .strings=${context.strings}></lr-code-block-core>`;
   if (!clients) {
-    return (authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: http }])
-      .map(sample => block(sample.lang, sample.source));
+    const shown = authored.length ? authored.slice(0, MAX_DEFAULT_SAMPLES) : [{ lang: 'http', source: http }];
+    return html`${shown.map(sample => block(sample.lang, sample.source))}${authored.length > MAX_DEFAULT_SAMPLES
+      ? renderLimitNotice(context, MAX_DEFAULT_SAMPLES)
+      : nothing}`;
   }
   let sample: Sample | undefined;
   return clients.map(lang => {

@@ -21,6 +21,8 @@ export interface SchemaPart {
   readonly schema: unknown;
   /** Whether nodes follow this part. */
   readonly more: boolean;
+  /** Cap hit when nested schema resolution stopped early without further parts to expand. */
+  readonly truncatedLimit?: number;
 }
 
 /**
@@ -31,7 +33,10 @@ export interface SchemaPart {
 export function schemaPart(doc: Fields, value: unknown, part = 0): SchemaPart {
   const start = part * SCHEMA_PART_NODES;
   const end = start + SCHEMA_PART_NODES;
-  const resolved = resolveNestedSchema(doc, value, end + RESOLUTION_MARGIN);
+  let nestedLimit: number | undefined;
+  const resolved = resolveNestedSchema(doc, value, end + RESOLUTION_MARGIN, (limit) => {
+    nestedLimit ??= limit;
+  });
   if (!isNode(resolved)) return { schema: resolved, more: false };
   let count = 0;
   let more = false;
@@ -83,5 +88,10 @@ export function schemaPart(doc: Fields, value: unknown, part = 0): SchemaPart {
   };
 
   const pruned = visit(fields(resolved), 0);
-  return { schema: part === 0 && !more ? resolved : pruned, more };
+  const truncatedLimit = !more && nestedLimit !== undefined ? nestedLimit : undefined;
+  return {
+    schema: part === 0 && !more ? resolved : pruned,
+    more,
+    ...(truncatedLimit !== undefined ? { truncatedLimit } : {}),
+  };
 }

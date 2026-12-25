@@ -1859,7 +1859,7 @@ it('forwards and dynamically synchronizes strings and links onto registered rend
   }
 });
 
-it('intercepts raw external anchor activations in custom renderers through cancelable lr-link-activate while sparing download and fragment links', async () => {
+it('intercepts raw external and download anchor activations in custom renderers through cancelable lr-link-activate while sparing plain fragment links', async () => {
   const registry = new Map([
     ['text/x-links', {
       render: () => html`
@@ -1891,16 +1891,25 @@ it('intercepts raw external anchor activations in custom renderers through cance
   ext.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 
   const frag = el.shadowRoot!.querySelector<HTMLAnchorElement>('#frag')!;
+  let fragPreventedBeforeTarget = false;
   const fragClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-  frag.addEventListener('click', (e) => e.preventDefault());
+  frag.addEventListener('click', (e) => {
+    fragPreventedBeforeTarget = e.defaultPrevented;
+    e.preventDefault();
+  });
   frag.dispatchEvent(fragClick);
+  expect(fragPreventedBeforeTarget).to.equal(false);
 
   const dl = el.shadowRoot!.querySelector<HTMLAnchorElement>('#dl')!;
   const dlClick = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-  dl.addEventListener('click', (e) => e.preventDefault());
   dl.dispatchEvent(dlClick);
+  expect(dlClick.defaultPrevented).to.equal(true);
 
-  expect(activated).to.deep.equal(['https://example.org/out', 'https://example.org/out']);
+  expect(activated).to.deep.equal([
+    'https://example.org/out',
+    'https://example.org/out',
+    'https://example.org/file.txt',
+  ]);
 });
 
 it('keeps the shell as the sole download action when hosting lr-model-viewer and honors suppress-download', async () => {

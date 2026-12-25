@@ -582,7 +582,7 @@ it('contains chapter bases, forms, SVG/area links, and routes external chapter l
     ...fake.book,
     load: async () => undefined,
     spine: {
-      spineItems: [],
+      spineItems: [{ href: 'chapter2.xhtml', load: () => Promise.resolve(), find: () => [], unload: () => {} }],
       hooks: {
         content: {
           register(hook: (chapter: Document) => void) { contentHook = hook; },
@@ -629,9 +629,8 @@ it('contains chapter bases, forms, SVG/area links, and routes external chapter l
     await el.updateComplete;
 
     expect(chapterDoc!.querySelector('base') === null).to.equal(true);
-    expect(chapterDoc!.querySelector('form')?.hasAttribute('action')).to.equal(false);
-    expect(chapterDoc!.querySelector('button')?.hasAttribute('formaction')).to.equal(false);
-    expect(chapterDoc!.querySelector('button')?.hasAttribute('formtarget')).to.equal(false);
+    expect(chapterDoc!.querySelector('form') === null).to.equal(true);
+    expect(chapterDoc!.querySelector('button') === null).to.equal(true);
     expect(chapterDoc!.querySelector('#internal')?.getAttribute('href')).to.equal('chapter2.xhtml#sec1');
     expect(chapterDoc!.querySelector('#internal')?.hasAttribute('target')).to.equal(false);
     expect(chapterDoc!.querySelector('#internal')?.hasAttribute('ping')).to.equal(false);

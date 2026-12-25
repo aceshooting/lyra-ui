@@ -145,7 +145,8 @@ export const MAX_FIELD_ROWS = 5_000;
 export const DEFAULT_MAX_FIELD_LENGTH = 2_000;
 export const MAX_FIELD_LENGTH = 100_000;
 const MAX_QUANTIFIER_BOUND = 100;
-const MAX_UNBOUNDED_QUANTIFIERS = 3;
+const MAX_UNBOUNDED_QUANTIFIERS = 1;
+const MAX_BOUNDED_QUANTIFIER_CHOICES = 10_000;
 const MAX_JSON_DEPTH = 12;
 
 const LOG_LEVEL_SET: ReadonlySet<string> = new Set(LOG_LEVELS);
@@ -300,6 +301,7 @@ interface QuantifierToken {
   readonly repeats: boolean;
   readonly unbounded: boolean;
   readonly huge: boolean;
+  readonly choices: number;
 }
 
 function readQuantifier(pattern: string, index: number): QuantifierToken | null {
@@ -311,6 +313,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
       repeats: true,
       unbounded: true,
       huge: false,
+      choices: 1,
     };
   }
   if (ch === '?') {
@@ -320,6 +323,7 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
       repeats: false,
       unbounded: false,
       huge: false,
+      choices: 2,
     };
   }
   if (ch === '{') {
@@ -332,11 +336,13 @@ function readQuantifier(pattern: string, index: number): QuantifierToken | null 
         const hasComma = match[2] !== undefined;
         const max = hasComma ? (match[2] === '' ? Number.POSITIVE_INFINITY : Number(match[2])) : min;
         const lazy = pattern[close + 1] === '?';
+        const unbounded = !Number.isFinite(max);
         return {
           endIndex: close + (lazy ? 1 : 0),
           repeats: max > 1,
-          unbounded: !Number.isFinite(max),
+          unbounded,
           huge: min > MAX_QUANTIFIER_BOUND || (Number.isFinite(max) && max > MAX_QUANTIFIER_BOUND),
+          choices: unbounded ? 1 : Math.max(1, max - min + 1),
         };
       }
     }
@@ -354,8 +360,8 @@ export function isSafeRegexPattern(pattern: string): boolean {
   let inCharClass = false;
   let lastAtomWasGroup = false;
   let lastClosedGroup: GroupFrame | null = null;
-  let lastAtomWasUnbounded = false;
   let unboundedCount = 0;
+  let boundedChoices = 1;
 
   for (let index = 0; index < pattern.length; index += 1) {
     const ch = pattern[index]!;
@@ -366,7 +372,6 @@ export function isSafeRegexPattern(pattern: string): boolean {
       index += 1;
       lastAtomWasGroup = false;
       lastClosedGroup = null;
-      lastAtomWasUnbounded = false;
       continue;
     }
     if (inCharClass) {
@@ -381,7 +386,6 @@ export function isSafeRegexPattern(pattern: string): boolean {
       inCharClass = true;
       lastAtomWasGroup = false;
       lastClosedGroup = null;
-      lastAtomWasUnbounded = false;
       continue;
     }
     if (ch === '(') {
@@ -396,7 +400,6 @@ export function isSafeRegexPattern(pattern: string): boolean {
       stack.push({ hasQuantifier: false, hasAlternation: false, hasNestedGroup: false });
       lastAtomWasGroup = false;
       lastClosedGroup = null;
-      lastAtomWasUnbounded = false;
       continue;
     }
     if (ch === ')') {
@@ -409,14 +412,12 @@ export function isSafeRegexPattern(pattern: string): boolean {
       }
       lastAtomWasGroup = true;
       lastClosedGroup = closed;
-      lastAtomWasUnbounded = false;
       continue;
     }
     if (ch === '|') {
       if (stack.length > 0) stack[stack.length - 1]!.hasAlternation = true;
       lastAtomWasGroup = false;
       lastClosedGroup = null;
-      lastAtomWasUnbounded = false;
       continue;
     }
 
@@ -426,7 +427,9 @@ export function isSafeRegexPattern(pattern: string): boolean {
       if (quant.unbounded) {
         unboundedCount += 1;
         if (unboundedCount > MAX_UNBOUNDED_QUANTIFIERS) return false;
-        if (lastAtomWasUnbounded) return false;
+      } else if (quant.choices > 1) {
+        boundedChoices *= quant.choices;
+        if (boundedChoices > MAX_BOUNDED_QUANTIFIER_CHOICES) return false;
       }
       if (
         lastAtomWasGroup &&
@@ -436,21 +439,17 @@ export function isSafeRegexPattern(pattern: string): boolean {
       ) {
         return false;
       }
-      if (stack.length > 0 && (quant.repeats || quant.unbounded)) {
+      if (stack.length > 0 && (quant.repeats || quant.unbounded || quant.choices > 1)) {
         stack[stack.length - 1]!.hasQuantifier = true;
       }
       index = quant.endIndex;
       lastAtomWasGroup = false;
       lastClosedGroup = null;
-      lastAtomWasUnbounded = quant.unbounded;
       continue;
     }
 
     lastAtomWasGroup = false;
     lastClosedGroup = null;
-    if (ch !== '.' && ch !== '^' && ch !== '$') {
-      lastAtomWasUnbounded = false;
-    }
   }
 
   return !inCharClass && stack.length === 0;

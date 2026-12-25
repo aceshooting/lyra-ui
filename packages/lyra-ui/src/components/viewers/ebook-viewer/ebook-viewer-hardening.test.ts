@@ -189,4 +189,57 @@ describe('lr-ebook-viewer hardening', () => {
     await waitUntil(() => fake.displayed.length === 2, 'late location displayed');
     expect(fake.displayed).to.deep.equal([undefined, 'epubcfi(/6/4!/4/2)']);
   });
+
+  it('rejects backslash, root-relative, and unlisted internal chapter links and strips interactive/prefetch chapter markup', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+
+    const markup = '<html xmlns="http://www.w3.org/1999/xhtml"><head>'
+      + '<link rel="stylesheet" href="styles/book.css"/>'
+      + '<link rel="prefetch" href="https://evil.example/p"/>'
+      + '<link rel="preload" as="script" href="https://evil.example/s.js"/>'
+      + '<link rel="prerender" href="https://evil.example/r"/>'
+      + '<link rel="stylesheet" href="https://evil.example/remote.css"/>'
+      + '<link rel="stylesheet" href="/root.css"/>'
+      + '</head><body onload="alert(1)">'
+      + '<a id="ok-chapter" href="chapter1.xhtml#s1">Chapter 1</a>'
+      + '<a id="ok-frag" href="#note1">Note</a>'
+      + '<a id="bs1" href="/\\evil.example">BS1</a>'
+      + '<a id="bs2" href="\\/evil.example">BS2</a>'
+      + '<a id="bs3" href="dir\\chapter1.xhtml">BS3</a>'
+      + '<a id="root-rel" href="/logout">Logout</a>'
+      + '<a id="unlisted" href="secret.xhtml">Unlisted</a>'
+      + '<a id="escape" href="../../logout">Escape</a>'
+      + '<a id="empty-href" href="">Empty</a>'
+      + '<form action="/x"><input type="text" autofocus="autofocus"/><button type="submit">Go</button>'
+      + '<select><option>A</option></select><textarea>T</textarea></form>'
+      + '<dialog open="open"><p>Modal</p></dialog>'
+      + '<div id="pop" popover="auto" popovertarget="pop" popovertargetaction="show" command="show-modal" commandfor="pop" contenteditable="true" onclick="alert(2)">Text</div>'
+      + '</body></html>';
+    const chapter = new DOMParser().parseFromString(markup, 'application/xhtml+xml');
+    for (const hook of fake.hooks.content) hook(chapter, {} as { output: string });
+
+    // Valid internal chapter link & same-document fragment remain; hostile/unlisted relative hrefs are stripped.
+    expect(chapter.querySelector('#ok-chapter')?.getAttribute('href')).to.equal('chapter1.xhtml#s1');
+    expect(chapter.querySelector('#ok-frag')?.getAttribute('href')).to.equal('#note1');
+    for (const id of ['#bs1', '#bs2', '#bs3', '#root-rel', '#unlisted', '#escape', '#empty-href']) {
+      const link = chapter.querySelector(id)!;
+      expect(link.hasAttribute('href'), `${id} href stripped`).to.equal(false);
+      expect(link.hasAttribute('data-viewer-href'), `${id} no external dest`).to.equal(false);
+    }
+
+    // Only local stylesheet <link> survives; prefetch/preload/prerender and remote/root-relative stylesheets are removed.
+    const links = [...chapter.querySelectorAll('link')];
+    expect(links.map((node) => node.getAttribute('href'))).to.deep.equal(['styles/book.css']);
+
+    // Interactive form/dialog controls and dangerous attributes are stripped.
+    expect(chapter.querySelectorAll('form, input, button, select, option, textarea, dialog').length).to.equal(0);
+    expect(chapter.body.hasAttribute('onload')).to.equal(false);
+    const pop = chapter.querySelector('#pop')!;
+    for (const attr of ['popover', 'popovertarget', 'popovertargetaction', 'command', 'commandfor', 'contenteditable', 'onclick']) {
+      expect(pop.hasAttribute(attr), attr).to.equal(false);
+    }
+  });
 });

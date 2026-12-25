@@ -20,7 +20,8 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { createViewContext, renderProse, type OpenapiMessageKey, type OpenapiViewContext } from './openapi-context.js';
+import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
+import { createViewContext, renderLimitNotice, renderProse, type OpenapiMessageKey, type OpenapiViewContext } from './openapi-context.js';
 import { renderOperationDetail, type SchemaParts } from './openapi-detail.js';
 import { OperationExecution } from './openapi-execution.js';
 import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } from './openapi-fragment.js';
@@ -35,7 +36,7 @@ import { MAX_SCHEMA_PARTS, schemaPart } from './openapi-schema-pages.js';
 import { checkJsonFields, chosenMedia, formatHttpStatus, renderTryIt } from './openapi-try-it.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentViewerLabel, LYRA_DEFAULT_openapiViewerBinaryResponse, LYRA_DEFAULT_openapiViewerNoSecurity, LYRA_DEFAULT_openapiViewerResponseTruncated, LYRA_DEFAULT_openapiViewerScopes, LYRA_DEFAULT_openapiViewerSecurityAny, LYRA_DEFAULT_openapiViewerTagOperations, LYRA_DEFAULT_openapiViewerTryIt } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -44,6 +45,7 @@ const OPENAPI_VIEWER_CHILDREN = {
 };
 
 export type { OpenapiOperationFetcher, OpenapiOperationParameter, OpenapiOperationRequest } from './openapi-request.js';
+export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
 /** What opening, closing or jumping to an entry does to the browser history. */
 export type OpenapiHashHistory = 'replace' | 'push';
@@ -51,7 +53,7 @@ const HASH_HISTORY = literalSetConverter<OpenapiHashHistory>(['replace', 'push']
 
 // `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
-  'lr-toggle', 'lr-line-activate', 'lr-text-select', 'lr-render-error', 'lr-content-settled', 'input'] as const;
+  'lr-toggle', 'lr-line-activate', 'lr-link-activate', 'lr-text-select', 'lr-render-error', 'lr-content-settled', 'input'] as const;
 /** Tag descriptions shown as Markdown; the rest stay plain text, to bound the parsing on load. */
 const MAX_MARKDOWN_TAGS = 200;
 /** Sample languages retained from `clients`, and the longest language name accepted. */
@@ -60,6 +62,7 @@ const MAX_CLIENT_NAME_LENGTH = 64;
 
 export interface LyraOpenapiViewerEventMap {
   'lr-error': CustomEvent<{ readonly reason: 'size-limit' | 'load-error' }>;
+  'lr-link-activate': CustomEvent<{ href: string }>;
 }
 
 /**
@@ -86,6 +89,7 @@ export interface LyraOpenapiViewerEventMap {
  * @csspart security - Authorization an operation needs.
  * @csspart headers - Documented headers of a response.
  * @csspart schema-more - Button that shows the next part of a large schema.
+ * @csspart limit - Localized notice shown when a display cap omits additional specification items.
  * @csspart response - Result of an executed request.
  * @csspart response-note - Notice that the result was cut at the size limit.
  * @csspart response-save - Button that saves a binary, cut or attached result as a file.
@@ -96,6 +100,8 @@ export interface LyraOpenapiViewerEventMap {
  *   before it scrolls, scroll offset included.
  * @event lr-error - Fired once after a source failure renders. detail.reason is size-limit for
  * a resource limit or load-error for other source failures. Bubbles, composed, not cancelable.
+ * @event lr-link-activate - Cancelable. Fired when an external HTTP(S) hyperlink inside a Markdown
+ *   description is activated while `links` is `'event'` or `'native'`. `detail: { href: string }`.
  * @status experimental
  * @since 35.0.0
  */
@@ -130,6 +136,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     showMore: LYRA_DEFAULT_showMore,
     statusError: LYRA_DEFAULT_statusError,
     toolParamBooleanUnset: LYRA_DEFAULT_toolParamBooleanUnset,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -165,6 +172,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** Shows a complete JSON answer with line breaks and indentation. Its values stay as sent, and so
    *  does a saved file. */
   @property({ type: Boolean, attribute: 'indent-json' }) indentJson = false;
+  /** External HTTP(S) hyperlink policy inside Markdown descriptions: `'event'` (default) emits
+   *  cancelable `lr-link-activate`, `'off'` keeps links passive, and `'native'` opens uncanceled
+   *  links in a new browsing context with `noopener,noreferrer`. */
+  @property({ useDefault: true }) links: LyraViewerLinks = 'event';
   private _clients?: readonly string[];
   /** Sample languages. Authored x-codeSamples take precedence over the generated HTTP, JavaScript,
    *  Python and curl samples.
@@ -207,7 +218,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     onError: error => this.fail(isResourceLimitError(error)),
   });
 
-  private readonly execution = new OperationExecution(() => { this.requestUpdate(); });
+  private readonly execution = new OperationExecution(this, () => { this.requestUpdate(); });
+  private readonly documentLinks = new ViewerLinks(
+    this,
+    () => this.reference,
+    (href) => !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented,
+  );
   private sourceEpoch = 0;
   private reportedEpoch = -1;
   private tooLarge = false;
@@ -506,6 +522,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       localize: (key: OpenapiMessageKey, fallback, values) => this.localize(key, fallback, values),
       strings: this.strings,
       locale: this.effectiveLocale,
+      markdownLinks: () => this.documentLinks.surface('markdown'),
     });
   }
 
@@ -571,9 +588,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
       if (!known) this.resolvedParts.set(schema, known = []);
       while (known.length < wanted) known.push(schemaPart(this.reference!.doc, schema.source, known.length + 1));
       const shown = known.slice(0, wanted);
+      const hasMoreAfterShown = shown.at(-1)?.more ?? schema.more;
+      const more = wanted < MAX_SCHEMA_PARTS - 1 && hasMoreAfterShown;
       return {
         schemas: shown.map(part => part.schema),
-        more: wanted < MAX_SCHEMA_PARTS - 1 && (shown.at(-1)?.more ?? schema.more),
+        more,
+        capped: wanted >= MAX_SCHEMA_PARTS - 1 && hasMoreAfterShown,
       };
     },
     showMore: (slot, event) => {
@@ -614,7 +634,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const cached = this.searchText.get(item);
     if (cached?.locale === locale) return cached.text;
     const { summary, operationId, description } = item.operation;
-    const text = [item.method, item.path, item.group, ...[summary, operationId, description].map(stringField), ...schemaNames(this.reference!.doc, item)]
+    const text = [item.method, item.path, item.group, ...[summary, operationId, description].map(value => stringField(value)), ...schemaNames(this.reference!.doc, item)]
       .join('\n').toLocaleLowerCase(locale);
     this.searchText.set(item, { locale, text });
     return text;
@@ -700,9 +720,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
                 part="description"
                 .content=${infoDescription}
                 .strings=${this.strings}
+                .withoutImages=${true}
+                ${this.documentLinks.surface('markdown')}
               ></lr-markdown-core>
             </div>`
           : nothing}
+        ${this.reference.truncations.map(({ limit }) => renderLimitNotice(this.context, limit))}
         <label>${this.localize('search')} <input part="search-input" type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${live(this.filter)}
           @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
         ${this.groups.length ? this.groups.map((group, index) => this.renderGroup(group, index)) : this.localize('viewerSearchNoMatches')}

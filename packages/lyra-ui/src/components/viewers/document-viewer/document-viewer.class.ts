@@ -850,6 +850,11 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.emit('lr-download', { src: file.src, filename: file.name });
   };
 
+  private readonly bodyLinkCaptureListener: EventListenerObject & AddEventListenerOptions = {
+    handleEvent: (event: Event): void => { this.onBodyLinkEvent(event); },
+    capture: true,
+  };
+
   private resolveExternalBodyHref(raw: string): string | undefined {
     const trimmed = raw.trim();
     if (!trimmed || trimmed.startsWith('#')) return undefined;
@@ -865,16 +870,21 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const path = event.composedPath();
     const limit = path.indexOf(body as EventTarget);
     const scope = limit >= 0 ? path.slice(0, limit) : path;
+    const xlinkNs = 'http://www.w3.org/1999/xlink';
     const anchor = scope.find((node): node is Element =>
       isElementNode(node)
       && (node.localName === 'a' || node.localName === 'area')
-      && !node.hasAttribute('download')
-      && (node.hasAttribute('href') || node.hasAttribute('xlink:href')));
+      && (node.hasAttribute('href') || node.hasAttribute('xlink:href') || node.hasAttributeNS(xlinkNs, 'href')));
     if (!anchor) return;
-    const raw = anchor.getAttribute('href') ?? anchor.getAttribute('xlink:href') ?? '';
-    const href = this.resolveExternalBodyHref(raw);
-    if (!href) return;
+    const raw = anchor.getAttribute('href')
+      ?? anchor.getAttributeNS(xlinkNs, 'href')
+      ?? anchor.getAttribute('xlink:href')
+      ?? '';
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('#') && !anchor.hasAttribute('download')) return;
     event.preventDefault();
+    const href = this.resolveExternalBodyHref(trimmed);
+    if (!href) return;
     const mode = this.links ?? 'event';
     if (this.activatingLink || (mode !== 'event' && mode !== 'native')) return;
     const generation = this.generation;
@@ -931,9 +941,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       <div
         part="body"
         aria-busy=${this.renderState.kind === 'loading' ? 'true' : 'false'}
-        @click=${this.onBodyLinkEvent}
-        @auxclick=${this.onBodyLinkEvent}
-        @keydown=${this.onBodyLinkEvent}
+        @click=${this.bodyLinkCaptureListener}
+        @auxclick=${this.bodyLinkCaptureListener}
+        @keydown=${this.bodyLinkCaptureListener}
         >${this.showingDocument ? this.renderBody(file) : nothing}</div
       >
       ${downloadHref

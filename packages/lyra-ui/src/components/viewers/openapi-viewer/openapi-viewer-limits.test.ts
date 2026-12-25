@@ -134,4 +134,116 @@ describe('OpenAPI source limits', () => {
     await waitUntil(() => events.length === 2);
     expect(events[1]!.detail).to.deep.equal({ reason: 'load-error' });
   });
+
+  it('disables markdown images and routes links through links policy and cancelable lr-link-activate on both markdown sites', async () => {
+    const mdSpec = {
+      openapi: '3.1.0',
+      info: {
+        title: 'API',
+        description: '![Overview Beacon](https://tracker.example/info.png) [Overview Docs](https://example.test/info)',
+      },
+      paths: {
+        '/items': {
+          get: {
+            description: '![Op Beacon](https://tracker.example/op.png) [Op Docs](https://example.test/op)',
+          },
+        },
+      },
+    };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${mdSpec}></lr-openapi-viewer>`);
+    await waitUntil(() => customElements.get('lr-markdown-core') !== undefined);
+    const root = host.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('[data-operation="GET /items"] button')!.click();
+    await host.updateComplete;
+    const views = [...root.querySelectorAll<HTMLElement & { withoutImages: boolean; updateComplete: Promise<boolean> }>('lr-markdown-core')];
+    expect(views.length).to.equal(2);
+    for (const view of views) {
+      await view.updateComplete;
+      await waitUntil(() => view.shadowRoot?.querySelector('a') !== null);
+      expect(view.withoutImages).to.equal(true);
+      expect(view.shadowRoot!.querySelector('img') === null).to.equal(true);
+      const link = view.shadowRoot!.querySelector('a')!;
+      await waitUntil(() => !link.hasAttribute('href') && link.getAttribute('role') === 'link');
+    }
+
+    const activated: string[] = [];
+    host.addEventListener('lr-link-activate', (event) => {
+      activated.push((event as CustomEvent<{ href: string }>).detail.href);
+    });
+    for (const view of views) {
+      view.shadowRoot!.querySelector<HTMLElement>('a')!.click();
+    }
+    expect(activated).to.deep.equal(['https://example.test/info', 'https://example.test/op']);
+
+    host.links = 'off';
+    await host.updateComplete;
+    for (const view of views) {
+      const link = view.shadowRoot!.querySelector<HTMLElement>('a')!;
+      await waitUntil(() => !link.hasAttribute('role'));
+      link.click();
+    }
+    expect(activated.length).to.equal(2);
+  });
+
+  it('surfaces localized truncation notices when document or operation caps are hit and uses owner-window timers for streaming execution', async () => {
+    const manyParams = Array.from({ length: 70 }, (_, i) => ({ name: `p${i}`, in: 'query', schema: { type: 'string' } }));
+    const manyResponses = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [String(200 + i), { description: `R${i}` }]));
+    const manySamples = Array.from({ length: 10 }, (_, i) => ({ lang: `lang${i}`, source: `code ${i}` }));
+    const cappedSpec = {
+      openapi: '3.1.0',
+      info: { title: 'Capped', description: 'x'.repeat(8_200) },
+      paths: {
+        '/capped': {
+          get: {
+            parameters: manyParams,
+            responses: manyResponses,
+            'x-codeSamples': manySamples,
+          },
+        },
+      },
+    };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${cappedSpec}></lr-openapi-viewer>`);
+    const root = host.shadowRoot!;
+    expect(root.querySelector('[part="limit"]') !== null, 'document string truncation notice').to.equal(true);
+    root.querySelector<HTMLButtonElement>('[data-operation="GET /capped"] button')!.click();
+    await host.updateComplete;
+    const notices = [...root.querySelectorAll('[part="limit"]')].map((node) => node.textContent?.trim() ?? '');
+    expect(notices.some((text) => text.includes('64')), 'parameters cap notice').to.equal(true);
+    expect(notices.some((text) => text.includes('32')), 'responses cap notice').to.equal(true);
+    expect(notices.some((text) => text.includes('8')), 'samples cap notice').to.equal(true);
+
+    // Streaming execution timer binds to ownerDocument.defaultView, never ambient window.setTimeout.
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><html><body></body></html>"></iframe>`);
+    await waitUntil(() => iframe.contentDocument?.body !== null);
+    const ownerDoc = iframe.contentDocument!;
+    const ownerWin = iframe.contentWindow!;
+    const adopted = document.createElement('lr-openapi-viewer') as LyraOpenapiViewer;
+    ownerDoc.adoptNode(adopted);
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    adopted.spec = books;
+    adopted.operationFetcher = () => new Response(new ReadableStream({ start(controller) { stream = controller; } }), {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+    ownerDoc.body.append(adopted);
+    await adopted.updateComplete;
+    adopted.shadowRoot!.querySelector<HTMLButtonElement>('[data-operation="GET /books"] button')!.click();
+    await adopted.updateComplete;
+
+    let ownerTimerCalls = 0;
+    const origOwnerSetTimeout = ownerWin.setTimeout.bind(ownerWin);
+    ownerWin.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      ownerTimerCalls += 1;
+      return origOwnerSetTimeout(handler, timeout, ...args);
+    }) as typeof ownerWin.setTimeout;
+    try {
+      adopted.shadowRoot!.querySelector('form')!.requestSubmit();
+      await waitUntil(() => stream !== undefined);
+      stream.enqueue(new TextEncoder().encode('data: ping\n\n'));
+      await waitUntil(() => ownerTimerCalls > 0, 'OperationExecution must schedule on ownerWindow.setTimeout');
+      stream.close();
+    } finally {
+      ownerWin.setTimeout = origOwnerSetTimeout;
+      adopted.remove();
+    }
+  });
 });

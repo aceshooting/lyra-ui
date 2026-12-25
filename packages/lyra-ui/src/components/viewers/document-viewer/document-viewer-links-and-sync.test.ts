@@ -257,7 +257,7 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
 
       // 8. Relative href inside an iframe with an about:blank base throws in new URL(safe, baseURI) and stays passive.
       const iframe = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);
-      await waitUntil(() => iframe.contentDocument?.body !== null, 'iframe ready');
+      await waitUntil(() => iframe.contentDocument?.baseURI === 'about:blank' && iframe.contentDocument?.body !== null, 'iframe ready');
       const iframeDoc = iframe.contentDocument!;
       const framedViewer = document.createElement('lr-document-viewer') as LyraDocumentViewer;
       iframeDoc.adoptNode(framedViewer);

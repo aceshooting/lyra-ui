@@ -868,9 +868,10 @@ describe('code-block header parse contract', () => {
         ADD_ATTR: ['target'],
         FORBID_ATTR: [
           'style', 'data-lr-code-chrome', 'form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget',
+          'data-lr-fence-output', 'popover', 'popovertarget', 'popovertargetaction', 'command', 'commandfor',
         ],
         FORBID_TAGS: [
-          'form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea', 'style',
+          'form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea', 'dialog', 'slot', 'style',
         ],
         ...(math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
       });

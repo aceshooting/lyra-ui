@@ -1,3 +1,4 @@
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { discardBody } from '../../../internal/viewer-source-controller.js';
 import type { OpenapiOperationFetcher, OpenapiOperationRequest } from './openapi-request.js';
 import { readAnswer, type OperationAnswer } from './openapi-response.js';
@@ -18,17 +19,18 @@ export class OperationExecution {
   /** Counts executions, so that a repeated result is still announced. */
   attempt = 0;
   private controller: AbortController | undefined;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer: OwnedTimeout;
 
-  constructor(private readonly changed: () => void) {}
+  constructor(host: Element, private readonly changed: () => void) {
+    this.timer = new OwnedTimeout(host);
+  }
 
   get running(): boolean {
     return this.controller !== undefined;
   }
 
   private set(outcome: ExecutionOutcome | undefined): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    this.timer.cancel();
     if (this.outcome === outcome) return;
     this.outcome = outcome;
     this.changed();
@@ -86,9 +88,10 @@ export class OperationExecution {
 
   private progress(answer: OperationAnswer): void {
     this.outcome = { pending: true, answer };
-    this.timer ??= setTimeout(() => {
-      this.timer = undefined;
-      this.changed();
-    }, STREAM_RENDER_MS);
+    if (!this.timer.pending) {
+      this.timer.schedule(STREAM_RENDER_MS, () => {
+        this.changed();
+      });
+    }
   }
 }

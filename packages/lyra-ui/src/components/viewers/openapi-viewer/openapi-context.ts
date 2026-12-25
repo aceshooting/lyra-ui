@@ -1,22 +1,31 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 
 /** Every text the render helpers of the viewer show. */
 export type OpenapiMessageKey =
   | 'cancel' | 'download' | 'loading' | 'navigation' | 'openapiViewerBinaryResponse' | 'openapiViewerNoSecurity'
   | 'openapiViewerResponseTruncated' | 'openapiViewerScopes' | 'openapiViewerSecurityAny' | 'openapiViewerTagOperations'
-  | 'openapiViewerTryIt' | 'otherCategory' | 'schemaViewerRequired' | 'showMore' | 'statusError' | 'toolParamBooleanUnset';
+  | 'openapiViewerTryIt' | 'otherCategory' | 'schemaViewerRequired' | 'showMore' | 'statusError' | 'toolParamBooleanUnset'
+  | 'treeLimit';
 
 /** What the render helpers of the viewer need from the element. */
 export interface OpenapiViewContext {
   readonly localize: (key: OpenapiMessageKey, fallback?: string, values?: Record<string, string | number>) => string;
   readonly strings: LyraLocaleStrings;
   readonly locale: string | undefined;
+  readonly markdownLinks: () => unknown;
 }
 
 /** Built through a call so that the string slice of the viewer follows each key to its helper. */
 export function createViewContext(context: OpenapiViewContext): OpenapiViewContext {
   return context;
+}
+
+/** Renders a localized truncation notice when a display limit omits additional content. */
+export function renderLimitNotice(context: OpenapiViewContext, limit: number): TemplateResult {
+  const count = getNumberFormat(context.locale).format(limit);
+  return html`<p part="limit" role="note">${context.localize('treeLimit', undefined, { count })}</p>`;
 }
 
 /** Any character that can open a Markdown construct, or a line that opens a list. */
@@ -31,5 +40,11 @@ export function renderProse(context: OpenapiViewContext, text: string, headingOf
   const content = text.trim();
   if (!content) return nothing;
   if (!MARKDOWN.test(content)) return html`<p>${content}</p>`;
-  return html`<lr-markdown-core heading-offset=${headingOffset} .content=${content} .strings=${context.strings}></lr-markdown-core>`;
+  return html`<lr-markdown-core
+    heading-offset=${headingOffset}
+    .content=${content}
+    .strings=${context.strings}
+    .withoutImages=${true}
+    ${context.markdownLinks()}
+  ></lr-markdown-core>`;
 }

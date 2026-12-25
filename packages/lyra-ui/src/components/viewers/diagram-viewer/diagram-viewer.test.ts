@@ -215,7 +215,10 @@ describe('<lr-diagram-viewer>', () => {
           href="javascript:alert(4)" xlink:href="javascript:alert(5)"
           style="background:url(https://evil.example/bg)"
           fill="url(https://evil.example/paint)"
+          color-profile="url(https://evil.example/icc.xml)"
           stroke="#222222"/>
+        <use href="#ok-arrow"/>
+        <image href="https://evil.example/img.png" width="10" height="10"/>
         <path d="M 10 60 L 180 60" stroke="#222222" marker-end="url(#ok-arrow)"/>
         <lr-custom-bad></lr-custom-bad>
         <text x="20" y="35">Safe Label</text>
@@ -241,6 +244,8 @@ describe('<lr-diagram-viewer>', () => {
     expect(svgRoot.querySelector('style') === null).to.equal(true);
     expect(svgRoot.querySelector('a') === null).to.equal(true);
     expect(svgRoot.querySelector('animate') === null).to.equal(true);
+    expect(svgRoot.querySelector('use') === null).to.equal(true);
+    expect(svgRoot.querySelector('image') === null).to.equal(true);
     expect(svgRoot.querySelector('lr-custom-bad') === null).to.equal(true);
 
     expect(serialized).to.not.include('onload');
@@ -249,6 +254,7 @@ describe('<lr-diagram-viewer>', () => {
     expect(serialized).to.not.include('onmouseover');
     expect(serialized).to.not.include('javascript:');
     expect(serialized).to.not.include('evil.example');
+    expect(serialized).to.not.include('color-profile');
     expect(serialized).to.not.include('style=');
     expect(serialized).to.include('Safe Label');
     expect(serialized).to.include('url(#ok-arrow)');
@@ -264,8 +270,11 @@ describe('<lr-diagram-viewer>', () => {
     const postSerialized = el.getSanitizedSvg() ?? '';
     expect(postSerialized).to.not.include('<script');
     expect(postSerialized).to.not.include('foreignObject');
+    expect(postSerialized).to.not.include('<use');
+    expect(postSerialized).to.not.include('<image');
     expect(postSerialized).to.not.include('onload');
     expect(postSerialized).to.not.include('style=');
+    expect(postSerialized).to.not.include('color-profile');
     expect(postSerialized).to.not.include('evil.example');
     expect(postSerialized).to.not.include('lr-custom-bad');
     expect(postSerialized).to.include('Safe Label');

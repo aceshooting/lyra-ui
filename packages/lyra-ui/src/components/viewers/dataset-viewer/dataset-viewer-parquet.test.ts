@@ -1129,6 +1129,99 @@ describe('parquet-reader unit tests', () => {
       await expectReject(singleCol([makeDataPageV1(tc.payload, tc.payload, 1, 0)], { type: tc.type, typeLength: tc.typeLength }), false);
     }
   });
+
+  it('bounds decimal scale, schema depth, dictionary text budget, untrusted uncompressed sizes, and yields across pages/columns', async () => {
+    const limits = { maxRows: 100, maxColumns: 100, maxBytes: 100_000, maxCells: 10_000 };
+    const expectReject = async (buf: ArrayBuffer, resourceLimit: boolean, customLimits = limits): Promise<void> => {
+      let caught: unknown;
+      try {
+        await parseParquetBuffer(buf, customLimits);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).to.be.instanceOf(Error);
+      expect(caught instanceof LyraResourceLimitError).to.equal(resourceLimit);
+    };
+
+    // 1. Decimal scale > 76 rejected with LyraResourceLimitError (prevents padStart OOM), negative scale rejected as malformed
+    const oneI32 = i32le(1);
+    const makeDecimalBuf = (scale: number): ArrayBuffer => buildParquet(
+      [schemaRoot(1), schemaLeaf({ name: 'd', type: 1, convertedType: 5, scale })],
+      [{ numRows: 1, columns: [{ name: 'd', type: 1, pages: [makeDataPageV1(oneI32, oneI32, 1, 0)], numValues: 1 }] }],
+    );
+    await expectReject(makeDecimalBuf(77), true);
+    await expectReject(makeDecimalBuf(500_000_000), true);
+    await expectReject(makeDecimalBuf(-1), false);
+    const maxValidDecimal = await parseParquetBuffer(makeDecimalBuf(76), limits);
+    expect(maxValidDecimal.rows[0]!['d']!.length).to.equal(78); // "0." + 76 digits
+
+    // 2. Recursive schema nesting > 64 rejected iteratively without stack overflow
+    const deepSchema: Uint8Array[] = [schemaRoot(1)];
+    for (let depth = 0; depth < 70; depth += 1) {
+      deepSchema.push(encodeThriftStruct([
+        { id: 3, type: 'i32', value: 0 },
+        { id: 4, type: 'binary', value: `g${depth}` },
+        { id: 5, type: 'i32', value: 1 },
+      ]));
+    }
+    deepSchema.push(schemaLeaf({ name: 'leaf', type: 1 }));
+    await expectReject(buildParquet(deepSchema, [], 0), true);
+
+    // 3. Oversized unused dictionary enforces textByteBudget before materializing rows
+    const hugeDictRaw = plainByteArray(['x'.repeat(200)]);
+    const unusedDictPage = makeDictPage(hugeDictRaw, hugeDictRaw, 1);
+    const plainSmall = plainByteArray(['ok']);
+    const dictBudgetBuf = buildParquet(
+      [schemaRoot(1), schemaLeaf({ name: 's', type: 6 })],
+      [{ numRows: 1, columns: [{ name: 's', type: 6, dictPage: unusedDictPage, pages: [makeDataPageV1(plainSmall, plainSmall, 1, 0)], numValues: 1 }] }],
+    );
+    await expectReject(dictBudgetBuf, true, { maxRows: 10, maxColumns: 10, maxBytes: 50, maxCells: 100 });
+
+    // 4. Truncated Snappy/GZIP claiming huge uncompressedSize fails cleanly without preallocating declared size
+    const hugeDeclared = 50 * 1024 * 1024;
+    const fakeSnappy = concatBytes([encodeVarint(hugeDeclared), new Uint8Array([0x00, 0x41])]);
+    const fakeSnappyHeader = encodeThriftStruct([
+      { id: 1, type: 'i32', value: 0 },
+      { id: 2, type: 'i32', value: hugeDeclared },
+      { id: 3, type: 'i32', value: fakeSnappy.length },
+      { id: 5, type: 'struct', value: encodeThriftStruct([{ id: 1, type: 'i32', value: 1 }, { id: 2, type: 'i32', value: 0 }]) },
+    ]);
+    await expectReject(
+      buildParquet(
+        [schemaRoot(1), schemaLeaf({ name: 'a', type: 1 })],
+        [{ numRows: 1, columns: [{ name: 'a', type: 1, codec: 1, pages: [concatBytes([fakeSnappyHeader, fakeSnappy])], numValues: 1 }] }],
+      ),
+      false,
+    );
+    const shortGzip = await encodeGzip(new Uint8Array([1, 2, 3, 4]));
+    const fakeGzipHeader = encodeThriftStruct([
+      { id: 1, type: 'i32', value: 0 },
+      { id: 2, type: 'i32', value: hugeDeclared },
+      { id: 3, type: 'i32', value: shortGzip.length },
+      { id: 5, type: 'struct', value: encodeThriftStruct([{ id: 1, type: 'i32', value: 1 }, { id: 2, type: 'i32', value: 0 }]) },
+    ]);
+    await expectReject(
+      buildParquet(
+        [schemaRoot(1), schemaLeaf({ name: 'a', type: 1 })],
+        [{ numRows: 1, columns: [{ name: 'a', type: 1, codec: 2, pages: [concatBytes([fakeGzipHeader, shortGzip])], numValues: 1 }] }],
+      ),
+      false,
+    );
+
+    // 5. Async checkpoint runs across pages/columns even within a single row group
+    const colCount = 40;
+    const wideSchema: Uint8Array[] = [schemaRoot(colCount)];
+    const wideCols: SyntheticColumn[] = [];
+    for (let i = 0; i < colCount; i += 1) {
+      wideSchema.push(schemaLeaf({ name: `c${i}`, type: 1 }));
+      wideCols.push({ name: `c${i}`, type: 1, codec: 0, pages: [makeDataPageV1(oneI32, oneI32, 1, 0)], numValues: 1 });
+    }
+    const wideBuf = buildParquet(wideSchema, [{ numRows: 1, columns: wideCols }]);
+    let singleGroupCheckpoints = 0;
+    const wideRes = await parseParquetBuffer(wideBuf, limits, async () => { singleGroupCheckpoints += 1; });
+    expect(wideRes.rows.length).to.equal(1);
+    expect(singleGroupCheckpoints).to.be.greaterThan(0);
+  });
 });
 
 describe('lr-dataset-viewer parquet integration', () => {

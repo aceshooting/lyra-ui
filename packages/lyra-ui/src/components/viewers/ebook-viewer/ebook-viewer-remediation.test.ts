@@ -272,9 +272,10 @@ it('strips resource hints whose rel tokens are separated by any ASCII whitespace
   const chapter = new DOMParser().parseFromString('<html xmlns="http://www.w3.org/1999/xhtml"><head>'
     + '<link rel="&#9;dns-prefetch" href="//a.invalid"/><link rel="icon&#10;preconnect" href="//b.invalid"/>'
     + '<link rel="stylesheet&#13;PreConnect" href="//c.invalid"/><link rel="icon" href="d.png"/>'
+    + '<link rel="stylesheet" href="d.css"/>'
     + '</head><body/></html>', 'application/xhtml+xml');
   contentHooks[0]!(chapter, {});
-  expect([...chapter.querySelectorAll('link')].map((link) => link.getAttribute('href'))).to.deep.equal(['d.png']);
+  expect([...chapter.querySelectorAll('link')].map((link) => link.getAttribute('href'))).to.deep.equal(['d.css']);
 });
 
 it('reports a failed anchor jump requested while the book was still loading', async () => {

@@ -521,6 +521,14 @@ describe('<lr-log-viewer>', () => {
     expect(isSafeRegexPattern('a{1,200}')).to.equal(false);
     expect(isSafeRegexPattern('a+b+c+d+')).to.equal(false);
     expect(isSafeRegexPattern('.*.*')).to.equal(false);
+    expect(isSafeRegexPattern('a+a+!')).to.equal(false);
+    expect(isSafeRegexPattern('a+a+a+!')).to.equal(false);
+    expect(isSafeRegexPattern('\\w+\\w+\\w+!')).to.equal(false);
+    expect(isSafeRegexPattern('[\\s\\S]*[\\s\\S]*[\\s\\S]*!')).to.equal(false);
+    expect(isSafeRegexPattern('(a?)+')).to.equal(false);
+    expect(isSafeRegexPattern('a?'.repeat(25))).to.equal(false);
+    expect(isSafeRegexPattern('a{0,100}a{0,100}a{0,100}!')).to.equal(false);
+    expect(isSafeRegexPattern('\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}')).to.equal(true);
     expect(isSafeRegexPattern('unmatched)')).to.equal(false);
     expect(isSafeRegexPattern('[unclosed')).to.equal(false);
     expect(isSafeRegexPattern('(unclosed')).to.equal(false);

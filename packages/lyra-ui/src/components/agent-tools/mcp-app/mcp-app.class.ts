@@ -113,9 +113,36 @@ interface ResolvedMcpAppResource {
   uri: string;
   html?: string;
   src?: string;
+  srcOrigin?: string;
 }
 
-function resolveResource(resource: McpAppResource | null | undefined): ResolvedMcpAppResource | null {
+function resolveRemoteSrc(
+  rawSrc: unknown,
+  baseURI: string | undefined,
+  URLCtor: typeof URL,
+): { href: string; origin: string } | null {
+  const safe = safeFrameSrc(rawSrc, URLCtor);
+  if (!safe) return null;
+  try {
+    const resolved = new URLCtor(safe, baseURI);
+    if (
+      (resolved.protocol !== 'http:' && resolved.protocol !== 'https:')
+      || resolved.username !== ''
+      || resolved.password !== ''
+    ) {
+      return null;
+    }
+    return { href: resolved.href, origin: resolved.origin };
+  } catch {
+    return null;
+  }
+}
+
+function resolveResource(
+  resource: McpAppResource | null | undefined,
+  baseURI: string | undefined,
+  URLCtor: typeof URL,
+): ResolvedMcpAppResource | null {
   const value = mcpRecord(resource);
   if (!value || typeof value['uri'] !== 'string') return null;
   const uri = value['uri'].trim();
@@ -130,8 +157,8 @@ function resolveResource(resource: McpAppResource | null | undefined): ResolvedM
     return { resource: resource!, uri, html: value['html'] };
   }
 
-  const src = safeFrameSrc(value['src']);
-  return src ? { resource: resource!, uri, src } : null;
+  const resolved = resolveRemoteSrc(value['src'], baseURI, URLCtor);
+  return resolved ? { resource: resource!, uri, src: resolved.href, srcOrigin: resolved.origin } : null;
 }
 
 /** Equal app documents (`title` aside) keep the mounted frame, its port and pending replies. */
@@ -437,8 +464,16 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   private bootstrapPort?: { frame: HTMLIFrameElement; port: MessagePort };
   private bootstrapFailed = false;
 
+  private resolveAppResource(resource: McpAppResource | null | undefined): ResolvedMcpAppResource | null {
+    return resolveResource(
+      resource,
+      this.ownerDocument?.baseURI,
+      this.ownerDocument?.defaultView?.URL ?? URL,
+    );
+  }
+
   private resourceAvailable(resource: McpAppResource | null | undefined): boolean {
-    return resolveResource(resource) !== null;
+    return this.resolveAppResource(resource) !== null;
   }
 
   private invalidateFrame(): void {
@@ -485,8 +520,8 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const keptFrame = changed.has('resource') && this.hasUpdated && sameAppDocument(
-      resolveResource(changed.get('resource') as McpAppResource | null | undefined),
-      resolveResource(this.resource),
+      this.resolveAppResource(changed.get('resource') as McpAppResource | null | undefined),
+      this.resolveAppResource(this.resource),
     );
     if ((changed.has('resource') && !keptFrame) || changed.has('protocol') || changed.has('hostCapabilities')) {
       if (this.hasUpdated && !this.suppressNextResourceAnnouncement) {
@@ -545,7 +580,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
       frameGeneration !== this.frameGeneration ||
       event.currentTarget !== this.frame
     ) return;
-    const currentResource = resolveResource(this.resource);
+    const currentResource = this.resolveAppResource(this.resource);
     if (!currentResource || (currentResource.resource !== resource.resource && !sameAppDocument(currentResource, resource))) return;
     // A second load on the same iframe is a navigation inside the sandbox. The WindowProxy is
     // stable across that navigation, so source/origin checks alone would continue trusting the
@@ -784,18 +819,14 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   /** The ancestor policy governs navigation of the app frame before any network request.
    * Inline srcdoc frames also inherit it, so approved nested frames keep the same allowlist. */
   private proxyDocument(resource: ResolvedMcpAppResource): string {
-    let policy = resource.resource.csp;
-    if (resource.src) {
-      let origin: string | undefined;
-      try { origin = new URL(resource.src, this.ownerDocument.baseURI).origin; }
-      catch { /* An unresolvable remote URL gets no frame navigation grant. */ }
-      policy = { frameDomains: origin ? [origin] : [] };
-    }
+    const policy = resource.src
+      ? { frameDomains: resource.srcOrigin ? [resource.srcOrigin] : [] }
+      : resource.resource.csp;
     return withCsp(MCP_APP_PROXY_DOCUMENT, policy, true);
   }
 
   override render(): TemplateResult {
-    const resource = resolveResource(this.resource);
+    const resource = this.resolveAppResource(this.resource);
     if (!resource || !this.frameNonce) {
       return html`<div part="base"><p part="error">${this.localize('mcpAppUnavailable')}</p></div>`;
     }

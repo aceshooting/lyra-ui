@@ -8,7 +8,7 @@ it('yields before workbook parsing and between sheet projections', async () => {
   const fetch = window.fetch;
   const descriptor = Object.getOwnPropertyDescriptor(window, 'scheduler');
   const stages: string[] = [];
-  window.fetch = async () => new Response(new Uint8Array([1, 2, 3]));
+  window.fetch = async () => new Response(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
   Object.defineProperty(window, 'scheduler', { configurable: true, value: { yield: async () => { stages.push('yield'); } } });
   seam.loadLibrary = async () => ({
     read: () => { stages.push('read'); return { SheetNames: ['One', 'Two'], Sheets: { One: { '!ref': 'A1' }, Two: { '!ref': 'A1' } } }; },
@@ -28,7 +28,7 @@ it('yields before workbook parsing and between sheet projections', async () => {
 it('discards a workbook if the spreadsheet parser detaches its host', async () => {
   const viewer = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
   const originalFetch = window.fetch;
-  window.fetch = async () => new Response(new Uint8Array([1, 2, 3]));
+  window.fetch = async () => new Response(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
   let loaded = 0;
   let projected = false;
   viewer.addEventListener('lr-load', () => ++loaded);
@@ -49,7 +49,7 @@ it('drops the source when a queued task detaches the viewer before parsing resum
   const scheduler = Object.getOwnPropertyDescriptor(window, 'scheduler');
   let loads = 0;
   viewer.addEventListener('lr-load', () => ++loads);
-  window.fetch = async () => new Response('workbook bytes');
+  window.fetch = async () => new Response(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
   Object.defineProperty(window, 'scheduler', { configurable: true, value: {
     yield() {
       const pending = Promise.resolve();

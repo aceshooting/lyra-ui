@@ -130,3 +130,54 @@ for (const redirect of [false, true]) {
     }
   });
 }
+
+it('resolves relative resource.src against ownerDocument.baseURI in mcp-apps mode and rejects credentialed or non-http(s) URLs', async () => {
+  const token = crypto.randomUUID();
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="mcp-apps"></lr-mcp-app>`);
+  const counts = async (): Promise<{ target: number; redirect: number }> => {
+    const response = await fetch(`/__lyra-mcp-navigation-count?token=${token}`);
+    return response.json() as Promise<{ target: number; redirect: number }>;
+  };
+  try {
+    // Capture the mcp-resource message sent into the about:srcdoc proxy to prove src is resolved
+    // to an absolute HTTP(S) href against ownerDocument.baseURI before crossing into about:srcdoc.
+    const postedSrcs: string[] = [];
+    const originalPostMessage = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message: unknown, ...rest: unknown[]) {
+      const record = message as { type?: string; src?: string } | null;
+      if (record?.type === 'mcp-resource' && typeof record.src === 'string') postedSrcs.push(record.src);
+      return originalPostMessage.apply(this, [message, ...(rest as [])]);
+    };
+    try {
+      el.resource = { uri: 'ui://csp/relative', src: `/__lyra-mcp-navigation-target?token=${token}` };
+      await waitUntil(async () => (await counts()).target > 0,
+        'the about:srcdoc proxy must receive a resolved absolute URL for relative resource.src', { timeout: 5_000 });
+    } finally {
+      MessagePort.prototype.postMessage = originalPostMessage;
+    }
+    expect(postedSrcs).to.deep.equal([`${window.location.origin}/__lyra-mcp-navigation-target?token=${token}`]);
+
+    // Credentialed remote URL fails closed.
+    const credentialedUrl = ['https://', 'user', ':', 'pass', '@example.test/app'].join('');
+    el.resource = { uri: 'ui://csp/creds', src: credentialedUrl };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('iframe')).to.have.lengthOf(0);
+    expect(el.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+
+    // Relative resource.src inside a document with a non-http(s) base fails closed.
+    const blankFrame = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><head><base href='about:blank'></head><body></body>"></iframe>`);
+    await waitUntil(() => blankFrame.contentDocument?.baseURI === 'about:blank' && blankFrame.contentDocument?.body !== null);
+    const adopted = document.createElement('lr-mcp-app') as LyraMcpApp;
+    blankFrame.contentDocument!.adoptNode(adopted);
+    adopted.protocol = 'mcp-apps';
+    adopted.resource = { uri: 'ui://csp/blank-base', src: 'relative/app.html' };
+    blankFrame.contentDocument!.body.append(adopted);
+    await adopted.updateComplete;
+    expect(adopted.shadowRoot!.querySelectorAll('iframe')).to.have.lengthOf(0);
+    expect(adopted.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
+    adopted.remove();
+  } finally {
+    el.resource = null;
+    await el.updateComplete;
+  }
+});

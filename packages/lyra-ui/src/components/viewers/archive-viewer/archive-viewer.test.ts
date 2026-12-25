@@ -555,9 +555,15 @@ describe('lr-archive-viewer source, scope and locale hardening', () => {
 
       el.maxBytes = 100_000;
       const loaded = oneEvent(el, 'lr-load');
-      el.src = 'https://example.test/fits.zip';
       await loaded;
       expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+
+      // Lowering maxBytes below the archive size reloads and fails with the size-limit error without changing src.
+      const shrunkFail = oneEvent(el, 'lr-render-error');
+      el.maxBytes = 16;
+      await shrunkFail;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
+      expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).to.equal('This document is too large to preview.');
     } finally {
       window.fetch = original;
     }

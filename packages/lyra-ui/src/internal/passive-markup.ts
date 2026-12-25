@@ -1,6 +1,7 @@
 import type { HtmlSanitizer } from './optional-peer-capabilities.js';
 import { isSvgElement } from './dom-guards.js';
 import { CSS_IMAGE_FUNCTION } from './safe-css.js';
+import { SVG_URL_PRESENTATION_ATTRIBUTES } from './safe-svg.js';
 import { LyraResourceLimitError } from './resource-loader.js';
 
 /** Embedded-markup contexts with different namespace and transclusion constraints. */
@@ -89,20 +90,6 @@ const INTERACTION_ATTRIBUTES = new Set([
   'popovertargetaction',
   'tabindex',
   'target',
-]);
-
-const SVG_FRAGMENT_ATTRIBUTES = new Set([
-  'clip-path',
-  'color-profile',
-  'cursor',
-  'fill',
-  'filter',
-  'marker',
-  'marker-end',
-  'marker-mid',
-  'marker-start',
-  'mask',
-  'stroke',
 ]);
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -282,7 +269,7 @@ function svgReferences(node: Element, context: InheritedContext | undefined): Sv
     if (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href)) references.push({ id: href.slice(1), clone: use, times: 1 });
   }
   // Clips, masks and filters apply once to the element that names them; they do not inherit.
-  for (const name of SVG_FRAGMENT_ATTRIBUTES) {
+  for (const name of SVG_URL_PRESENTATION_ATTRIBUTES) {
     if ((INHERITED_REFERENCES as readonly string[]).includes(name)) continue;
     const id = localUrl(node.getAttribute(name));
     if (id) references.push({ id, clone: false, times: 1 });
@@ -665,7 +652,7 @@ export function sanitizePassiveMarkupFragment(
         continue;
       }
 
-      if (SVG_FRAGMENT_ATTRIBUTES.has(name) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value))) {
+      if (SVG_URL_PRESENTATION_ATTRIBUTES.has(name) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value))) {
         // Escaped/multiple/external CSS URL grammars, comments, and image functions such as
         // image-set() are deliberately outside the passive SVG profile. A single unescaped
         // local-fragment URL is the only retained form and can later be deterministically rebased

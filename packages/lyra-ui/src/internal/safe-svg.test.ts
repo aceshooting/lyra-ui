@@ -51,6 +51,9 @@ describe('isUnsafeSvgCloneAttribute', () => {
     expect(isUnsafeSvgCloneAttribute('fill', 'url(https://tracker.test/paint.svg#x)')).to.be.true;
     expect(isUnsafeSvgCloneAttribute('filter', 'url(#local-filter)')).to.be.false;
     expect(isUnsafeSvgCloneAttribute('fill', 'u\\72l(https://tracker.test/paint.svg#x)')).to.be.true;
+    expect(isUnsafeSvgCloneAttribute('color-profile', 'url(https://tracker.test/icc.xml#p)')).to.be.true;
+    expect(isUnsafeSvgCloneAttribute('color-profile', 'url(#local-profile)')).to.be.false;
+    expect(isUnsafeSvgPresentationValue('color-profile', 'url(https://tracker.test/icc.xml#p)')).to.be.true;
   });
 
   it('allows ordinary SVG presentation and structural attributes', () => {
@@ -106,10 +109,10 @@ describe('cloneSafeSvg', () => {
 
   it('clones geometry into the SVG namespace in order, dropping unsafe and interactive parts', () => {
     const copy = cloneSafeSvg(parse('<g =bad="1" id="a" onload="x" tabindex="0"><!-- note --><text>One<tspan>Two</tspan>Three</text>'
-      + '<x-node></x-node><script>x</script><form><input name="nextSibling"></form><use xlink:href="#a"></use></g>'), document)!;
+      + '<x-node></x-node><script>x</script><form><input name="nextSibling"></form><use xlink:href="#other"></use></g>'), document)!;
     expect(copy.ownerDocument === document).to.equal(true);
     expect([copy, ...copy.querySelectorAll('*')].every(node => node.namespaceURI === 'http://www.w3.org/2000/svg')).to.equal(true);
-    expect(copy.outerHTML).to.equal('<g id="a"><text>One<tspan>Two</tspan>Three</text><use href="#a"></use></g>');
+    expect(copy.outerHTML).to.equal('<g id="a"><text>One<tspan>Two</tspan>Three</text><use href="#other"></use></g>');
   });
 
   it('refuses a custom element, an unsafe element and an uncreatable name as the root', () => {
@@ -158,5 +161,41 @@ describe('cloneSafeSvg', () => {
     const title = host.querySelector('title')!;
     expect(title.children.length).to.equal(0);
     expect(title.textContent).to.equal('1 < 2 & "3"');
+  });
+
+  it('strips cyclic and exponential <use> expansions and external color-profile attributes in cloneSafeSvg', () => {
+    // External color-profile URL stripped; local fragment kept.
+    const profileCopy = cloneSafeSvg(
+      parse('<svg><rect color-profile="url(https://tracker.test/p.icc)"/><circle color-profile="url(#ok)"/></svg>'),
+      document,
+    )!;
+    expect(profileCopy.querySelector('rect')!.hasAttribute('color-profile')).to.equal(false);
+    expect(profileCopy.querySelector('circle')!.getAttribute('color-profile')).to.equal('url(#ok)');
+
+    // Self-cycle and mutual cycle <use> elements are stripped.
+    const selfCycle = cloneSafeSvg(parse('<g id="a"><use href="#a"></use><path d="M0 0"></path></g>'), document)!;
+    expect(selfCycle.querySelectorAll('use').length).to.equal(0);
+    expect(selfCycle.querySelectorAll('path').length).to.equal(1);
+
+    const mutualCycle = cloneSafeSvg(
+      parse('<svg><defs><g id="a"><use href="#b"></use></g><g id="b"><use href="#a"></use></g></defs><use href="#a"></use></svg>'),
+      document,
+    )!;
+    expect(mutualCycle.querySelectorAll('use').length).to.equal(0);
+
+    // Exponential <use> fan-out (2^20) is bounded/stripped while a valid bounded <use> survives.
+    let bomb = '<svg><defs><g id="g0"><path d="M0 0"></path></g>';
+    for (let i = 1; i <= 20; i += 1) {
+      bomb += `<g id="g${i}"><use href="#g${i - 1}"></use><use href="#g${i - 1}"></use></g>`;
+    }
+    bomb += '</defs><use href="#g20"></use></svg>';
+    const bombCopy = cloneSafeSvg(parse(bomb), document)!;
+    expect(bombCopy.querySelector(':scope > use') === null).to.equal(true);
+
+    const valid = cloneSafeSvg(
+      parse('<svg><defs><path id="p" d="M0 0"></path></defs><use href="#p"></use></svg>'),
+      document,
+    )!;
+    expect(valid.querySelectorAll('use').length).to.equal(1);
   });
 });

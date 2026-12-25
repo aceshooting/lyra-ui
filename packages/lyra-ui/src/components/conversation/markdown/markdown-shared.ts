@@ -1261,6 +1261,15 @@ const MARKDOWN_FORBIDDEN_FORM_TAGS = ['form', 'button', 'select', 'option', 'opt
 const MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES = [
   'form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget',
 ];
+const MARKDOWN_FORBIDDEN_INTERACTIVE_TAGS = ['dialog', 'slot'];
+const MARKDOWN_FORBIDDEN_INTERACTIVE_ATTRIBUTES = [
+  'data-lr-fence-output',
+  'popover',
+  'popovertarget',
+  'popovertargetaction',
+  'command',
+  'commandfor',
+];
 
 /** Keeps only inert checkboxes (the GFM task-item shape) among sanitized `<input>` elements. */
 function neutralizeMarkdownInputsInRoot(root: DocumentFragment): boolean {
@@ -1289,10 +1298,20 @@ export function markdownSanitizerPolicy(options: {
   if (options.htmlMode !== 'sanitize') return null;
   return {
     ADD_ATTR: ['target'],
-    FORBID_ATTR: ['style', 'data-lr-code-chrome', ...MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES],
+    FORBID_ATTR: [
+      'style',
+      'data-lr-code-chrome',
+      ...MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES,
+      ...MARKDOWN_FORBIDDEN_INTERACTIVE_ATTRIBUTES,
+    ],
     // An authored style element would apply to the whole shadow root: it could restyle or hide the
-    // component's own chrome, overlay the page and fetch resources through CSS.
-    FORBID_TAGS: [...MARKDOWN_FORBIDDEN_FORM_TAGS, 'style'],
+    // component's own chrome, overlay the page and fetch resources through CSS. Dialogs and slots
+    // would escape the markdown container or project the host's own light DOM.
+    FORBID_TAGS: [
+      ...MARKDOWN_FORBIDDEN_FORM_TAGS,
+      ...MARKDOWN_FORBIDDEN_INTERACTIVE_TAGS,
+      'style',
+    ],
     ...(options.math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
   };
 }

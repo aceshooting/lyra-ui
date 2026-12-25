@@ -261,6 +261,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       this.archiveSearchActiveIndex = -1;
       this.fragmentIndex = null;
       this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
+    } else if (changed.has('maxBytes') && this.src) {
+      this.fragmentIndex = null;
+      this.fetchState = { kind: 'loading' };
     }
   }
 
@@ -273,7 +276,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     );
     this.syncArchiveNestedRoot();
     this.boundArchiveTextRoot = this.isConnected ? this.textContentRoot() : null;
-    if (changed.has('src')) {
+    if (changed.has('src') || (changed.has('maxBytes') && this.src)) {
       // Retire the previous source now, so its late result cannot commit or emit before the
       // successor starts once the update settles.
       this.transport.cancel();

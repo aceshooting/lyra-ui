@@ -157,4 +157,84 @@ describe('xlsx resource guard', () => {
     expect(requiresSheetJsZipReader(xlsx)).to.equal(false);
     expect(requiresSheetJsZipReader(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer)).to.equal(false);
   });
+
+  it('multiplies ODS table-row and table-cell complexity by repeat attributes and gates non-ZIP formats', async () => {
+    const buildOds = (contentXml: string) => {
+      const archive = new JSZip();
+      archive.file('mimetype', 'application/vnd.oasis.opendocument.spreadsheet', { compression: 'STORE' });
+      archive.file('META-INF/manifest.xml', '<manifest:manifest/>');
+      archive.file('content.xml', contentXml);
+      return archive.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    };
+
+    // Row repeat bomb: 1 XML element expanding to 50,000 rows
+    const rowRepeatBomb = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated="50000"><table:table-cell><text:p>A</text:p></table:table-cell></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(rowRepeatBomb, 10, 10_000, { maxRows: 100, maxCells: 1_000 }));
+
+    // Column repeat bomb: 1 cell expanding to 5,000 cells
+    const colRepeatBomb = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row><table:table-cell table:number-columns-repeated="5000"><text:p>A</text:p></table:table-cell></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(colRepeatBomb, 10, 10_000, { maxRows: 100, maxCells: 1_000 }));
+
+    // Row x Column repeat multiplication bomb: 10 rows x 200 cols = 2,000 cells > 1,000
+    const matrixRepeatBomb = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated=\'10\'><table:table-cell table:number-columns-repeated=\'200\'><text:p>A</text:p></table:table-cell></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(matrixRepeatBomb, 10, 10_000, { maxRows: 100, maxCells: 1_000 }));
+
+    // Entity-encoded repeat count fails closed
+    const entityRepeat = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated="&#49;000000"><table:table-cell/></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(entityRepeat, 10, 10_000, { maxRows: 100, maxCells: 1_000 }));
+
+    // Bounded repeat counts within limits remain admitted and row repeat resets after </table:table-row>
+    const boundedRepeat = await buildOds(
+      '<office:document-content><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated="4"><table:table-cell table:number-columns-repeated="2"/></table:table-row>'
+      + '<table:table-row><table:table-cell/></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document-content>',
+    );
+    await assertXlsxArchiveWithinLimits(boundedRepeat, 10, 10_000, { maxRows: 5, maxCells: 9 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(boundedRepeat, 10, 10_000, { maxRows: 4, maxCells: 9 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(boundedRepeat, 10, 10_000, { maxRows: 5, maxCells: 8 }));
+
+    // Non-ZIP FODS / SpreadsheetML / HTML must pass XML + row/cell admission instead of bypassing preflight
+    const enc = new TextEncoder();
+    const fodsBomb = enc.encode(
+      '<?xml version="1.0"?><office:document><office:body><office:spreadsheet><table:table>'
+      + '<table:table-row table:number-rows-repeated="100000"><table:table-cell table:number-columns-repeated="100000"><text:p>x</text:p></table:table-cell></table:table-row>'
+      + '</table:table></office:spreadsheet></office:body></office:document>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(fodsBomb.buffer, 10, 100_000, { maxRows: 100, maxCells: 1_000 }));
+
+    const htmlBomb = enc.encode(`  <table>${'<tr><td>1</td><td>2</td></tr>'.repeat(10)}</table>`);
+    await assertXlsxArchiveWithinLimits(htmlBomb.buffer, 10, 100_000, { maxRows: 10, maxCells: 20 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(htmlBomb.buffer, 10, 100_000, { maxRows: 5, maxCells: 20 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(htmlBomb.buffer, 10, 100_000, { maxRows: 10, maxCells: 15 }));
+
+    const xmlSpreadsheet = enc.encode('<Workbook><Worksheet><Table><Row><Cell/><Cell/></Row><Row><Cell/></Row></Table></Worksheet></Workbook>');
+    await assertXlsxArchiveWithinLimits(xmlSpreadsheet.buffer, 10, 100_000, { maxRows: 2, maxCells: 3 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(xmlSpreadsheet.buffer, 10, 100_000, { maxRows: 1, maxCells: 3 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(xmlSpreadsheet.buffer, 10, 100_000, { maxRows: 2, maxCells: 2 }));
+
+    // UTF-16LE non-ZIP FODS and unsupported non-ZIP formats (e.g. SYLK) are rejected
+    const utf16Fods = new Uint8Array([0xff, 0xfe, 0x3c, 0x00, 0x61, 0x00, 0x2f, 0x00, 0x3e, 0x00]);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(utf16Fods.buffer));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(enc.encode('ID;P\nC;Y1;X1;K1\nE').buffer));
+
+    // Legacy BIFF2-5 .xls header remains admitted when bounded
+    await assertXlsxArchiveWithinLimits(new Uint8Array([0x09, 0x08, 0x10, 0x00, 0x00, 0x06]).buffer);
+  });
 });

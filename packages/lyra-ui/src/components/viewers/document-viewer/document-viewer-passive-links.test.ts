@@ -6,8 +6,11 @@ import { createDocumentRendererRegistry } from './registry.js';
 
 const registry = createDocumentRendererRegistry([['text/x-links', { render: () => html`<div class="links">
   <a class="empty" href="  ">Empty</a><a class="hash" href="#part">Section</a><a class="script" href="javascript:void 0">Script</a>
+  <a class="data" href="data:text/html,hi">Data</a><a class="blob" href="blob:https://example.test/1">Blob</a>
   <a class="mail" href="mailto:reader@example.test">Mail</a><a class="login" href="https://user:password@example.com/">Login</a>
   <a class="broken" href="https://[broken/">Broken</a><a class="web" href="https://example.test/guide">Guide</a>
+  <a class="dl" href="https://example.test/file.bin" download="file.bin">Download</a>
+  <a class="dl-hash" href="#part" download="part.html">DownloadHash</a>
   <svg width="10" height="10"><a class="svg" xlink:href="https://example.test/drawing"><rect width="10" height="10"></rect></a></svg>
 </div>` }]]);
 
@@ -17,8 +20,6 @@ async function mount(): Promise<{ el: LyraDocumentViewer; link: (name: string) =
   await waitUntil(() => el.shadowRoot!.querySelector('.links'), 'document shown');
   const hrefs: string[] = [];
   el.addEventListener('lr-link-activate', event => { hrefs.push((event as CustomEvent<{ href: string }>).detail.href); });
-  // The page under test must never navigate, whichever links the viewer leaves alone.
-  el.addEventListener('click', event => { event.preventDefault(); });
   return { el, link: name => el.shadowRoot!.querySelector(`.${name}`)!, hrefs };
 }
 const click = (target: Element, type = 'click', init: MouseEventInit = {}): MouseEvent => {
@@ -28,14 +29,38 @@ const click = (target: Element, type = 'click', init: MouseEventInit = {}): Mous
 };
 
 describe('lr-document-viewer links in rendered documents', () => {
-  it('reports web links and leaves empty, in-page, unsafe, credentialed and malformed ones alone', async () => {
+  it('blocks unsafe, credentialed, blank, and download anchors in capture phase before failing open, while sparing plain fragments', async () => {
     const { link, hrefs } = await mount();
-    for (const name of ['empty', 'hash', 'script', 'mail', 'login', 'broken']) {
-      click(link(name));
+    for (const name of ['empty', 'script', 'data', 'blob', 'mail', 'login', 'broken', 'dl-hash']) {
+      let preventedAtTarget = false;
+      const target = link(name);
+      target.addEventListener('click', (event) => {
+        preventedAtTarget = event.defaultPrevented;
+        event.preventDefault();
+      }, { once: true });
+      const ev = click(target);
+      expect(preventedAtTarget, `${name} must be prevented in capture phase before target`).to.equal(true);
+      expect(ev.defaultPrevented, name).to.equal(true);
       expect(hrefs, name).to.deep.equal([]);
     }
-    click(link('web'));
-    expect(hrefs).to.deep.equal(['https://example.test/guide']);
+
+    // Plain #fragment link without download is left intact for in-page navigation.
+    let hashPreventedAtTarget = false;
+    const hashTarget = link('hash');
+    hashTarget.addEventListener('click', (event) => {
+      hashPreventedAtTarget = event.defaultPrevented;
+      event.preventDefault();
+    }, { once: true });
+    click(hashTarget);
+    expect(hashPreventedAtTarget).to.equal(false);
+    expect(hrefs).to.deep.equal([]);
+
+    // Valid web link and [download] web link are both intercepted in capture phase and routed via lr-link-activate.
+    const webClick = click(link('web'));
+    expect(webClick.defaultPrevented).to.equal(true);
+    const dlClick = click(link('dl'));
+    expect(dlClick.defaultPrevented).to.equal(true);
+    expect(hrefs).to.deep.equal(['https://example.test/guide', 'https://example.test/file.bin']);
   });
 
   it('follows the middle button and Enter, and ignores other buttons and keys', async () => {

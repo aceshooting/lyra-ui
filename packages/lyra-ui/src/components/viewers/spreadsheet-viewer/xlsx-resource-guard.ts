@@ -23,9 +23,27 @@ const FOREIGN_PACKAGE_PART = /^(?:objectdata\.xml|index\/document\.iwa|(?:.*\/)?
 const BINARY_PACKAGE_PART = /^\/?xl[\\/](?:model|printersettings)[\\/][^\\/]+$/i;
 
 const XML_TAG_OPEN = 0x3c;
+const XML_TAG_CLOSE = 0x3e;
+const XML_SLASH = 0x2f;
+const XML_EQUALS = 0x3d;
+const XML_QUOTE_DOUBLE = 0x22;
+const XML_QUOTE_SINGLE = 0x27;
+const XML_AMPERSAND = 0x26;
+const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
+const ZIP_END_SIGNATURE = 0x06054b50;
+const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
+const COMPOUND_FILE_SIGNATURE_END = 0xe11ab1a1;
+const NON_ZIP_SLICE_BYTES = 64 * 1024;
+const MAX_REPEAT_VALUE_CHARS = 64;
 const ODS_TABLE_ROW = 'table-row';
 const ODS_TABLE_CELL = 'table-cell';
 const ODS_COVERED_TABLE_CELL = 'covered-table-cell';
+const ODS_NUMBER_ROWS_REPEATED = 'number-rows-repeated';
+const ODS_NUMBER_COLUMNS_REPEATED = 'number-columns-repeated';
+
+function isXmlWhitespace(byte: number): boolean {
+  return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
+}
 
 function isNameStartByte(byte: number): boolean {
   return (byte >= 0x61 && byte <= 0x7a)
@@ -39,35 +57,203 @@ function isNameByte(byte: number): boolean {
   return isNameStartByte(byte) || (byte >= 0x30 && byte <= 0x39) || byte === 0x2d || byte === 0x2e;
 }
 
-/** Streaming byte-level counter for OpenDocument `table-row` and `table-cell` elements. */
-function createOdsComplexityInspector(maxRows: number, maxCells: number): ZipEntryInspector {
-  let state: 'text' | 'open' | 'name' = 'text';
+function parsePositiveRepeat(raw: string, overflow: boolean): number {
+  if (overflow) return Number.POSITIVE_INFINITY;
+  const trimmed = raw.trim();
+  if (!trimmed) return 1;
+  const asNumber = Number(trimmed);
+  if (asNumber === Number.POSITIVE_INFINITY) return Number.POSITIVE_INFINITY;
+  const asInt = Number.parseInt(trimmed, 10);
+  let repeat = 1;
+  if (Number.isFinite(asNumber) && asNumber > repeat) repeat = Math.ceil(asNumber);
+  if (Number.isFinite(asInt) && asInt > repeat) repeat = asInt;
+  return repeat;
+}
+
+function isZipHeader(source: ArrayBuffer): boolean {
+  if (source.byteLength < 4) return false;
+  const sig = new DataView(source).getUint32(0, true);
+  return sig === ZIP_LOCAL_FILE_SIGNATURE || sig === ZIP_END_SIGNATURE;
+}
+
+function isBoundedLegacyBinaryXls(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 4) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const first = view.getUint32(0, true);
+  if (first === COMPOUND_FILE_SIGNATURE) {
+    if (bytes.byteLength === 4) return true;
+    return bytes.byteLength >= 8 && view.getUint32(4, true) === COMPOUND_FILE_SIGNATURE_END;
+  }
+  // Legacy BIFF2-BIFF5 BOF record header (0x0009..0x0809).
+  return bytes[0] === 0x09 && bytes[1]! <= 0x08;
+}
+
+function isUtf8MarkupSpreadsheet(bytes: Uint8Array): boolean {
+  let index = 0;
+  if (bytes.byteLength >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    index = 3;
+  }
+  while (index < bytes.byteLength && isXmlWhitespace(bytes[index]!)) index += 1;
+  return index < bytes.byteLength && bytes[index] === XML_TAG_OPEN;
+}
+
+/**
+ * Streaming byte-level counter for OpenDocument `table-row` / `table-cell` elements (multiplying
+ * by `number-rows-repeated` and `number-columns-repeated`) and, for non-ZIP markup workbooks,
+ * SpreadsheetML `cell` and HTML `tr`/`td`/`th` table elements.
+ */
+function createOdsComplexityInspector(
+  maxRows: number,
+  maxCells: number,
+  countMarkupTables = false,
+): ZipEntryInspector {
+  type State = 'text' | 'open' | 'name' | 'close-name' | 'attr-ws' | 'attr-name' | 'attr-eq' | 'attr-val-start' | 'attr-val';
+  type ActiveTag = 'none' | 'ods-row' | 'ods-cell' | 'html-row' | 'html-cell' | 'xml-cell';
+  let state: State = 'text';
   let localName = '';
+  let activeTag: ActiveTag = 'none';
+  let selfClosing = false;
+  let attrLocalName = '';
+  let captureKind: 'none' | 'row-repeat' | 'col-repeat' | 'html-colspan' | 'html-rowspan' = 'none';
+  let quoteByte = 0;
+  let attrValue = '';
+  let attrOverflow = false;
+  let tagRowRepeat = 1;
+  let tagColRepeat = 1;
+  let currentRowRepeat = 1;
   let rows = 0;
   let cells = 0;
 
-  const finishName = (): void => {
-    state = 'text';
-    if (localName === ODS_TABLE_ROW) {
-      rows += 1;
-      if (rows > maxRows) {
-        throw new LyraResourceLimitError('The spreadsheet archive contains too many rows.');
-      }
-    } else if (localName === ODS_TABLE_CELL || localName === ODS_COVERED_TABLE_CELL) {
-      cells += 1;
-      if (cells > maxCells) {
-        throw new LyraResourceLimitError('The spreadsheet archive contains too many cells.');
-      }
+  const checkBudgets = (addRows: number, addCells: number): void => {
+    if (rows + addRows > maxRows) {
+      throw new LyraResourceLimitError('The spreadsheet archive contains too many rows.');
     }
+    if (cells + addCells > maxCells) {
+      throw new LyraResourceLimitError('The spreadsheet archive contains too many cells.');
+    }
+  };
+
+  const commitActiveTag = (): void => {
+    if (activeTag === 'ods-row') {
+      checkBudgets(tagRowRepeat, 0);
+      rows += tagRowRepeat;
+      currentRowRepeat = selfClosing ? 1 : tagRowRepeat;
+    } else if (activeTag === 'ods-cell') {
+      const expanded = currentRowRepeat * tagColRepeat;
+      checkBudgets(0, expanded);
+      cells += expanded;
+    } else if (activeTag === 'html-row') {
+      checkBudgets(1, 0);
+      rows += 1;
+      currentRowRepeat = 1;
+    } else if (activeTag === 'html-cell') {
+      const expanded = tagRowRepeat * tagColRepeat;
+      checkBudgets(0, expanded);
+      cells += expanded;
+    } else if (activeTag === 'xml-cell') {
+      checkBudgets(0, 1);
+      cells += 1;
+    }
+    activeTag = 'none';
+    selfClosing = false;
+    tagRowRepeat = 1;
+    tagColRepeat = 1;
+  };
+
+  const finishName = (): void => {
+    const matched = localName;
     localName = '';
+    tagRowRepeat = 1;
+    tagColRepeat = 1;
+    selfClosing = false;
+    if (matched === ODS_TABLE_ROW) {
+      activeTag = 'ods-row';
+      state = 'attr-ws';
+    } else if (matched === ODS_TABLE_CELL || matched === ODS_COVERED_TABLE_CELL) {
+      activeTag = 'ods-cell';
+      state = 'attr-ws';
+    } else if (countMarkupTables && matched === 'tr') {
+      activeTag = 'html-row';
+      state = 'attr-ws';
+    } else if (countMarkupTables && (matched === 'td' || matched === 'th')) {
+      activeTag = 'html-cell';
+      state = 'attr-ws';
+    } else if (countMarkupTables && matched === 'cell') {
+      activeTag = 'xml-cell';
+      state = 'attr-ws';
+    } else {
+      activeTag = 'none';
+      state = 'text';
+    }
+  };
+
+  const finishCloseName = (): void => {
+    if (localName === ODS_TABLE_ROW) currentRowRepeat = 1;
+    localName = '';
+    state = 'text';
+  };
+
+  const applyCapturedAttr = (): void => {
+    if (captureKind === 'none') return;
+    const repeat = parsePositiveRepeat(attrValue, attrOverflow);
+    if (captureKind === 'row-repeat') {
+      tagRowRepeat = Math.max(tagRowRepeat, repeat);
+      checkBudgets(tagRowRepeat, 0);
+    } else if (captureKind === 'col-repeat') {
+      tagColRepeat = Math.max(tagColRepeat, repeat);
+      checkBudgets(0, currentRowRepeat * tagColRepeat);
+    } else if (captureKind === 'html-colspan') {
+      tagColRepeat = Math.max(tagColRepeat, repeat);
+      checkBudgets(0, tagRowRepeat * tagColRepeat);
+    } else if (captureKind === 'html-rowspan') {
+      tagRowRepeat = Math.max(tagRowRepeat, repeat);
+      checkBudgets(0, tagRowRepeat * tagColRepeat);
+    }
+    captureKind = 'none';
+    attrValue = '';
+    attrOverflow = false;
   };
 
   return {
     write(chunk) {
       let index = 0;
       while (index < chunk.length) {
+        const byte = chunk[index]!;
+        if (state === 'text') {
+          const openAt = chunk.indexOf(XML_TAG_OPEN, index);
+          if (openAt < 0) return;
+          state = 'open';
+          index = openAt + 1;
+          continue;
+        }
+        if (state === 'open') {
+          if (byte === XML_SLASH) {
+            state = 'close-name';
+            localName = '';
+            index += 1;
+          } else if (isNameStartByte(byte)) {
+            state = 'name';
+            localName = byte === 0x3a ? '' : String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+            index += 1;
+          } else {
+            state = 'text';
+          }
+          continue;
+        }
+        if (state === 'close-name') {
+          if (!isNameByte(byte)) {
+            finishCloseName();
+            continue;
+          }
+          if (byte === 0x3a) {
+            localName = '';
+          } else if (localName.length <= ODS_COVERED_TABLE_CELL.length) {
+            localName += String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+          }
+          index += 1;
+          continue;
+        }
         if (state === 'name') {
-          const byte = chunk[index]!;
           if (!isNameByte(byte)) {
             finishName();
             continue;
@@ -80,25 +266,115 @@ function createOdsComplexityInspector(maxRows: number, maxCells: number): ZipEnt
           index += 1;
           continue;
         }
-        if (state === 'open') {
-          const byte = chunk[index]!;
-          if (isNameStartByte(byte)) {
-            state = 'name';
-            localName = byte === 0x3a ? '' : String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+        if (state === 'attr-ws') {
+          if (byte === XML_TAG_CLOSE) {
+            commitActiveTag();
+            state = 'text';
+            index += 1;
+          } else if (byte === XML_SLASH) {
+            selfClosing = true;
+            index += 1;
+          } else if (byte === XML_TAG_OPEN) {
+            commitActiveTag();
+            state = 'open';
+            index += 1;
+          } else if (isNameStartByte(byte)) {
+            selfClosing = false;
+            state = 'attr-name';
+            attrLocalName = byte === 0x3a ? '' : String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
             index += 1;
           } else {
-            state = 'text';
+            if (!isXmlWhitespace(byte)) selfClosing = false;
+            index += 1;
           }
           continue;
         }
-        const openAt = chunk.indexOf(XML_TAG_OPEN, index);
-        if (openAt < 0) return;
-        state = 'open';
-        index = openAt + 1;
+        if (state === 'attr-name') {
+          if (!isNameByte(byte)) {
+            if (activeTag === 'ods-row' && attrLocalName === ODS_NUMBER_ROWS_REPEATED) {
+              captureKind = 'row-repeat';
+            } else if (activeTag === 'ods-cell' && attrLocalName === ODS_NUMBER_COLUMNS_REPEATED) {
+              captureKind = 'col-repeat';
+            } else if (activeTag === 'html-cell' && attrLocalName === 'colspan') {
+              captureKind = 'html-colspan';
+            } else if (activeTag === 'html-cell' && attrLocalName === 'rowspan') {
+              captureKind = 'html-rowspan';
+            } else {
+              captureKind = 'none';
+            }
+            attrLocalName = '';
+            state = 'attr-eq';
+            continue;
+          }
+          if (byte === 0x3a) {
+            attrLocalName = '';
+          } else if (attrLocalName.length <= ODS_NUMBER_COLUMNS_REPEATED.length) {
+            attrLocalName += String.fromCharCode(byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte);
+          }
+          index += 1;
+          continue;
+        }
+        if (state === 'attr-eq') {
+          if (byte === XML_EQUALS) {
+            state = 'attr-val-start';
+            index += 1;
+          } else if (isXmlWhitespace(byte)) {
+            index += 1;
+          } else {
+            captureKind = 'none';
+            state = 'attr-ws';
+          }
+          continue;
+        }
+        if (state === 'attr-val-start') {
+          if (byte === XML_QUOTE_DOUBLE || byte === XML_QUOTE_SINGLE) {
+            quoteByte = byte;
+            attrValue = '';
+            attrOverflow = false;
+            state = 'attr-val';
+            index += 1;
+          } else if (isXmlWhitespace(byte)) {
+            index += 1;
+          } else {
+            quoteByte = 0;
+            attrValue = '';
+            attrOverflow = false;
+            state = 'attr-val';
+          }
+          continue;
+        }
+        // state === 'attr-val'
+        if (quoteByte !== 0) {
+          if (byte === quoteByte) {
+            applyCapturedAttr();
+            state = 'attr-ws';
+            index += 1;
+            continue;
+          }
+        } else if (isXmlWhitespace(byte) || byte === XML_TAG_CLOSE || byte === XML_SLASH || byte === XML_TAG_OPEN) {
+          applyCapturedAttr();
+          state = 'attr-ws';
+          continue;
+        }
+        if (captureKind !== 'none' && !attrOverflow) {
+          if (byte === XML_AMPERSAND) {
+            // Character/entity references inside numeric repeat counts fail closed.
+            attrOverflow = true;
+          } else if (!(attrValue.length === 0 && (isXmlWhitespace(byte) || byte === 0x30))) {
+            if (attrValue.length < MAX_REPEAT_VALUE_CHARS) {
+              attrValue += String.fromCharCode(byte);
+            } else if (!isXmlWhitespace(byte)) {
+              attrOverflow = true;
+            }
+          }
+        }
+        index += 1;
       }
     },
     close() {
       if (state === 'name') finishName();
+      else if (state === 'attr-val') applyCapturedAttr();
+      if (activeTag !== 'none') commitActiveTag();
       state = 'text';
     },
   };
@@ -141,9 +417,10 @@ export function requiresSheetJsZipReader(source: ArrayBuffer): boolean {
  * Checks ZIP expansion plus worksheet row/cell and XML-node complexity before SheetJS expands an
  * XLSX, XLSM, XLSB, or ODS archive. Every part is measured, because SheetJS parses parts by
  * reference whatever their name; `.bin` parts are bounded by size, valid OpenDocument Spreadsheet
- * packages (`mimetype` + `content.xml`) are bounded on `table-row`/`table-cell` counts, while
- * other OpenDocument/Numbers packages and UTF-16 parts are refused. Legacy binary XLS input is
- * not ZIP-based and passes through to the parser.
+ * packages (`mimetype` + `content.xml`) are bounded on `table-row`/`table-cell` repeat-expanded
+ * counts, while other OpenDocument/Numbers packages and UTF-16 parts are refused. Non-ZIP input
+ * is admitted only for bounded CFBF/BIFF `.xls` binaries or UTF-8 XML/FODS/SpreadsheetML/HTML
+ * workbooks that pass the same XML/row/cell admission ceilings.
  */
 export async function assertXlsxArchiveWithinLimits(
   source: ArrayBuffer,
@@ -160,6 +437,7 @@ export async function assertXlsxArchiveWithinLimits(
     maxRows,
     maxCells,
   });
+  const isZip = isZipHeader(source);
   let binaryBytes = 0;
   let hasManifest = false;
   let hasOdsMimetype = false;
@@ -233,4 +511,34 @@ export async function assertXlsxArchiveWithinLimits(
   if (hasManifest && !(hasOdsMimetype && hasOdsContent && !hasOoxmlWorkbook)) {
     throw new LyraResourceLimitError('The spreadsheet archive is not a supported workbook.');
   }
+  if (isZip) return;
+
+  if (options.signal?.aborted) {
+    throw new DOMException('The operation was aborted.', 'AbortError');
+  }
+  if (source.byteLength > maxUncompressedBytes) {
+    throw new LyraResourceLimitError('The expanded spreadsheet archive is too large.');
+  }
+  const bytes = new Uint8Array(source);
+  if (isBoundedLegacyBinaryXls(bytes)) return;
+  if (isUtf8MarkupSpreadsheet(bytes)) {
+    const xmlInspector = inspectXml({
+      name: 'workbook.xml',
+      compressedBytes: bytes.byteLength,
+      uncompressedBytes: bytes.byteLength,
+    })!;
+    const markupInspector = createOdsComplexityInspector(maxRows, maxCells, true);
+    for (let offset = 0; offset < bytes.byteLength; offset += NON_ZIP_SLICE_BYTES) {
+      if (options.signal?.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError');
+      }
+      const slice = bytes.subarray(offset, Math.min(offset + NON_ZIP_SLICE_BYTES, bytes.byteLength));
+      xmlInspector.write(slice);
+      markupInspector.write(slice);
+    }
+    xmlInspector.close();
+    markupInspector.close();
+    return;
+  }
+  throw new LyraResourceLimitError('The spreadsheet format is not supported.');
 }

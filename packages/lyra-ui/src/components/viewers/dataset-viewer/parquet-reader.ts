@@ -11,6 +11,14 @@ const MAX_PARQUET_ROW_GROUPS = 10_000;
 const MAX_PARQUET_PAGES_PER_COLUMN = 10_000;
 const MAX_THRIFT_DEPTH = 32;
 const MAX_THRIFT_COLLECTION = 100_000;
+const MAX_SCHEMA_DEPTH = 64;
+const MAX_DECIMAL_SCALE = 76;
+const MAX_DECIMAL_BINARY_BYTES = 32;
+const GZIP_INPUT_SLICE_BYTES = 16 * 1024;
+const INITIAL_SNAPPY_CAPACITY = 4_096;
+const MAX_INITIAL_SNAPPY_CAPACITY = 65_536;
+const CHECKPOINT_PAGE_INTERVAL = 16;
+const CHECKPOINT_BYTES_INTERVAL = 256 * 1024;
 const MAX_CELLS_DEFAULT = 1_000_000;
 const DAY_MS = 86_400_000;
 const JULIAN_EPOCH_UNIX_DAYS = 2_440_588;
@@ -184,8 +192,21 @@ function decompressSnappy(input: Uint8Array, expectedSize: number): Uint8Array {
   const state: ThriftReaderState = { offset: 0, end: input.length };
   const declared = readVarintNumber(input, state);
   if (declared !== expectedSize) throw malformed('Snappy uncompressed size mismatch.');
-  const output = new Uint8Array(expectedSize);
+  const initialCapacity = expectedSize === 0
+    ? 0
+    : Math.min(expectedSize, Math.max(INITIAL_SNAPPY_CAPACITY, Math.min(input.length * 4, MAX_INITIAL_SNAPPY_CAPACITY)));
+  let output = new Uint8Array(initialCapacity);
   let outPos = 0;
+
+  const ensureCapacity = (needed: number): void => {
+    if (needed <= output.length) return;
+    let next = Math.max(INITIAL_SNAPPY_CAPACITY, output.length);
+    while (next < needed) next = Math.min(expectedSize, next * 2);
+    const grown = new Uint8Array(next);
+    grown.set(output.subarray(0, outPos));
+    output = grown;
+  };
+
   while (state.offset < state.end) {
     const tag = input[state.offset++]!;
     const tagType = tag & 0x03;
@@ -201,6 +222,7 @@ function decompressSnappy(input: Uint8Array, expectedSize: number): Uint8Array {
         length = (length >>> 0) + 1;
       }
       if (state.offset + length > state.end || outPos + length > expectedSize) throw malformed();
+      ensureCapacity(outPos + length);
       output.set(input.subarray(state.offset, state.offset + length), outPos);
       state.offset += length;
       outPos += length;
@@ -226,6 +248,7 @@ function decompressSnappy(input: Uint8Array, expectedSize: number): Uint8Array {
         state.offset += 4;
       }
       if (copyOffset === 0 || copyOffset > outPos || outPos + length > expectedSize) throw malformed();
+      ensureCapacity(outPos + length);
       let src = outPos - copyOffset;
       for (let i = 0; i < length; i += 1) {
         output[outPos++] = output[src++]!;
@@ -233,35 +256,58 @@ function decompressSnappy(input: Uint8Array, expectedSize: number): Uint8Array {
     }
   }
   if (outPos !== expectedSize) throw malformed('Truncated Snappy stream.');
-  return output;
+  return output.length === outPos ? output : output.subarray(0, outPos);
 }
 
 async function decompressGzip(input: Uint8Array, expectedSize: number): Promise<Uint8Array> {
   const stream = new DecompressionStream('gzip');
   const writer = stream.writable.getWriter();
   const reader = stream.readable.getReader();
-  const writePromise = writer.write(input as Uint8Array<ArrayBuffer>).then(() => writer.close());
-  const output = new Uint8Array(expectedSize);
+  let stopped = false;
+  const writePromise = (async () => {
+    try {
+      for (let offset = 0; offset < input.byteLength && !stopped; offset += GZIP_INPUT_SLICE_BYTES) {
+        const end = Math.min(offset + GZIP_INPUT_SLICE_BYTES, input.byteLength);
+        await writer.write(input.subarray(offset, end) as Uint8Array<ArrayBuffer>);
+      }
+      if (!stopped) await writer.close();
+    } finally {
+      writer.releaseLock();
+    }
+  })();
+  const chunks: Uint8Array[] = [];
   let outPos = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       if (outPos + value.byteLength > expectedSize) {
-        await reader.cancel().catch(() => undefined);
+        stopped = true;
+        await Promise.allSettled([reader.cancel(), writer.abort()]);
         throw new LyraResourceLimitError('Parquet page exceeded declared uncompressed size.');
       }
-      output.set(value, outPos);
+      chunks.push(value);
       outPos += value.byteLength;
     }
     await writePromise;
   } catch (error) {
+    stopped = true;
+    void reader.cancel().catch(() => undefined);
+    void writer.abort().catch(() => undefined);
     void writePromise.catch(() => undefined);
     throw error;
   } finally {
     reader.releaseLock();
   }
   if (outPos !== expectedSize) throw malformed('Truncated gzip Parquet page.');
+  if (chunks.length === 0) return new Uint8Array(0);
+  if (chunks.length === 1) return chunks[0]!;
+  const output = new Uint8Array(outPos);
+  let cursor = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
   return output;
 }
 
@@ -347,8 +393,21 @@ interface LeafColumn {
   timestampUnit?: 'millis' | 'micros' | 'nanos';
 }
 
+interface TextByteBudget {
+  used: number;
+  readonly max: number;
+}
+
+function chargeTextBudget(budget: TextByteBudget, text: string): string {
+  budget.used += utf8ByteLength(text);
+  if (budget.used > budget.max) throw new LyraResourceLimitError();
+  return text;
+}
+
 function formatScaledDecimal(unscaled: bigint, scale: number): string {
-  if (scale <= 0) return unscaled.toString();
+  if (!Number.isSafeInteger(scale) || scale < 0) throw malformed('Invalid Parquet decimal scale.');
+  if (scale > MAX_DECIMAL_SCALE) throw new LyraResourceLimitError('The Parquet decimal scale exceeds limits.');
+  if (scale === 0) return unscaled.toString();
   const negative = unscaled < 0n;
   const digits = (negative ? -unscaled : unscaled).toString().padStart(scale + 1, '0');
   const split = digits.length - scale;
@@ -383,6 +442,9 @@ function formatTimestampMs(ms: number): string {
 function formatBinaryCell(slice: Uint8Array, col: LeafColumn): string {
   if (col.logicalKind === 'uuid' && slice.length === 16) return formatUuid(slice);
   if (col.logicalKind === 'decimal' || col.convertedType === CONVERTED_DECIMAL) {
+    if (slice.length > MAX_DECIMAL_BINARY_BYTES) {
+      throw new LyraResourceLimitError('The Parquet decimal value exceeds precision limits.');
+    }
     return formatScaledDecimal(bytesToBigIntSigned(slice), col.scale ?? 0);
   }
   if (col.logicalKind === 'string' || col.convertedType === CONVERTED_UTF8) {
@@ -429,6 +491,7 @@ function decodePlainValues(
   end: number,
   count: number,
   col: LeafColumn,
+  budget: TextByteBudget,
 ): string[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const result = new Array<string>(count);
@@ -439,14 +502,14 @@ function decodePlainValues(
       if (offset + neededBytes > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
         const bit = (bytes[offset + (i >>> 3)]! >>> (i & 7)) & 1;
-        result[i] = bit ? 'true' : 'false';
+        result[i] = chargeTextBudget(budget, bit ? 'true' : 'false');
       }
       return result;
     }
     case TYPE_INT32: {
       if (offset + count * 4 > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
-        result[i] = formatInt32Cell(view.getInt32(offset, true), col);
+        result[i] = chargeTextBudget(budget, formatInt32Cell(view.getInt32(offset, true), col));
         offset += 4;
       }
       return result;
@@ -454,7 +517,7 @@ function decodePlainValues(
     case TYPE_INT64: {
       if (offset + count * 8 > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
-        result[i] = formatInt64Cell(view.getBigInt64(offset, true), col);
+        result[i] = chargeTextBudget(budget, formatInt64Cell(view.getBigInt64(offset, true), col));
         offset += 8;
       }
       return result;
@@ -466,7 +529,7 @@ function decodePlainValues(
         const julianDay = view.getUint32(offset + 8, true);
         const unixDays = julianDay - JULIAN_EPOCH_UNIX_DAYS;
         const ms = unixDays * DAY_MS + Number(nanos / 1_000_000n);
-        result[i] = formatTimestampMs(ms);
+        result[i] = chargeTextBudget(budget, formatTimestampMs(ms));
         offset += 12;
       }
       return result;
@@ -475,7 +538,7 @@ function decodePlainValues(
       if (offset + count * 4 > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
         const value = view.getFloat32(offset, true);
-        result[i] = Number.isFinite(value) ? String(value) : '';
+        result[i] = chargeTextBudget(budget, Number.isFinite(value) ? String(value) : '');
         offset += 4;
       }
       return result;
@@ -484,7 +547,7 @@ function decodePlainValues(
       if (offset + count * 8 > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
         const value = view.getFloat64(offset, true);
-        result[i] = Number.isFinite(value) ? String(value) : '';
+        result[i] = chargeTextBudget(budget, Number.isFinite(value) ? String(value) : '');
         offset += 8;
       }
       return result;
@@ -495,7 +558,7 @@ function decodePlainValues(
         const len = view.getUint32(offset, true);
         offset += 4;
         if (offset + len > end) throw malformed();
-        result[i] = formatBinaryCell(bytes.subarray(offset, offset + len), col);
+        result[i] = chargeTextBudget(budget, formatBinaryCell(bytes.subarray(offset, offset + len), col));
         offset += len;
       }
       return result;
@@ -504,7 +567,7 @@ function decodePlainValues(
       const len = col.typeLength;
       if (len <= 0 || offset + count * len > end) throw malformed();
       for (let i = 0; i < count; i += 1) {
-        result[i] = formatBinaryCell(bytes.subarray(offset, offset + len), col);
+        result[i] = chargeTextBudget(budget, formatBinaryCell(bytes.subarray(offset, offset + len), col));
         offset += len;
       }
       return result;
@@ -532,57 +595,82 @@ function parseLogicalType(logical: ThriftObject | undefined): Pick<LeafColumn, '
   return {};
 }
 
-function extractLeafColumns(schemaElements: unknown[]): LeafColumn[] {
+function extractLeafColumns(schemaElements: unknown[], maxColumns: number): LeafColumn[] {
   if (schemaElements.length === 0) throw malformed();
   const root = schemaElements[0] as ThriftObject;
   const rootChildren = typeof root[5] === 'number' ? root[5] : 0;
+  if (rootChildren < 0) throw malformed();
   const columns: LeafColumn[] = [];
   const usedNames = new Set<string>();
   let index = 1;
 
-  const walk = (childCount: number, prefix: string, parentDefLevel: number): void => {
-    for (let i = 0; i < childCount; i += 1) {
-      if (index >= schemaElements.length) throw malformed();
-      const element = schemaElements[index++] as ThriftObject;
-      const rawName = element[4];
-      if (!(rawName instanceof Uint8Array)) throw malformed();
-      const segment = utf8Decoder.decode(rawName);
-      const rep = typeof element[3] === 'number' ? element[3] : 0;
-      if (rep === 2) {
-        throw new Error('Repeated/nested Parquet list columns are not supported.');
-      }
-      const defLevel = parentDefLevel + (rep === 1 ? 1 : 0);
-      const numChildren = typeof element[5] === 'number' ? element[5] : 0;
-      const fullName = prefix ? `${prefix}.${segment}` : segment;
-      if (numChildren > 0) {
-        walk(numChildren, fullName, defLevel);
-      } else {
-        const type = element[1];
-        if (typeof type !== 'number') throw malformed();
-        let name = fullName;
-        if (usedNames.has(name)) {
-          let suffix = 2;
-          while (usedNames.has(`${fullName}_${suffix}`)) suffix += 1;
-          name = `${fullName}_${suffix}`;
-        }
-        usedNames.add(name);
-        const logical = parseLogicalType(element[10] as ThriftObject | undefined);
-        const scale = logical.scale ?? (typeof element[7] === 'number' ? element[7] : undefined);
-        columns.push({
-          name,
-          type,
-          typeLength: typeof element[2] === 'number' ? element[2] : 0,
-          maxDefLevel: defLevel,
-          convertedType: typeof element[6] === 'number' ? element[6] : undefined,
-          scale,
-          logicalKind: logical.logicalKind,
-          timestampUnit: logical.timestampUnit,
-        });
-      }
-    }
-  };
+  interface SchemaFrame {
+    remaining: number;
+    readonly prefix: string;
+    readonly parentDefLevel: number;
+    readonly depth: number;
+  }
 
-  walk(rootChildren, '', 0);
+  const stack: SchemaFrame[] = [{ remaining: rootChildren, prefix: '', parentDefLevel: 0, depth: 0 }];
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1]!;
+    if (frame.remaining <= 0) {
+      stack.pop();
+      continue;
+    }
+    frame.remaining -= 1;
+    if (index >= schemaElements.length) throw malformed();
+    const element = schemaElements[index++] as ThriftObject;
+    const rawName = element[4];
+    if (!(rawName instanceof Uint8Array)) throw malformed();
+    const segment = utf8Decoder.decode(rawName);
+    const rep = typeof element[3] === 'number' ? element[3] : 0;
+    if (rep === 2) {
+      throw new Error('Repeated/nested Parquet list columns are not supported.');
+    }
+    const defLevel = frame.parentDefLevel + (rep === 1 ? 1 : 0);
+    const numChildren = typeof element[5] === 'number' ? element[5] : 0;
+    if (numChildren < 0) throw malformed();
+    const fullName = frame.prefix ? `${frame.prefix}.${segment}` : segment;
+    if (numChildren > 0) {
+      const nextDepth = frame.depth + 1;
+      if (nextDepth > MAX_SCHEMA_DEPTH) {
+        throw new LyraResourceLimitError('The Parquet schema is nested too deeply.');
+      }
+      stack.push({ remaining: numChildren, prefix: fullName, parentDefLevel: defLevel, depth: nextDepth });
+    } else {
+      if (columns.length >= maxColumns) {
+        throw new LyraResourceLimitError('The table contains too many columns.');
+      }
+      const type = element[1];
+      if (typeof type !== 'number') throw malformed();
+      let name = fullName;
+      if (usedNames.has(name)) {
+        let suffix = 2;
+        while (usedNames.has(`${fullName}_${suffix}`)) suffix += 1;
+        name = `${fullName}_${suffix}`;
+      }
+      usedNames.add(name);
+      const logical = parseLogicalType(element[10] as ThriftObject | undefined);
+      const convertedType = typeof element[6] === 'number' ? element[6] : undefined;
+      const scale = logical.scale ?? (typeof element[7] === 'number' ? element[7] : undefined);
+      if (scale !== undefined && (logical.logicalKind === 'decimal' || convertedType === CONVERTED_DECIMAL)) {
+        if (!Number.isSafeInteger(scale) || scale < 0) throw malformed('Invalid Parquet decimal scale.');
+        if (scale > MAX_DECIMAL_SCALE) throw new LyraResourceLimitError('The Parquet decimal scale exceeds limits.');
+      }
+      columns.push({
+        name,
+        type,
+        typeLength: typeof element[2] === 'number' ? element[2] : 0,
+        maxDefLevel: defLevel,
+        convertedType,
+        scale,
+        logicalKind: logical.logicalKind,
+        timestampUnit: logical.timestampUnit,
+      });
+    }
+  }
+
   return columns;
 }
 
@@ -618,7 +706,7 @@ export async function parseParquetBuffer(
   if (rowGroups.length > MAX_PARQUET_ROW_GROUPS) {
     throw new LyraResourceLimitError('The Parquet file contains too many row groups.');
   }
-  const columns = extractLeafColumns(schemaElements);
+  const columns = extractLeafColumns(schemaElements, limits.maxColumns);
   const maxCells = limits.maxCells ?? MAX_CELLS_DEFAULT;
   if (columns.length > limits.maxColumns) throw new LyraResourceLimitError('The table contains too many columns.');
   if (declaredRows > limits.maxRows) throw new LyraResourceLimitError('The table contains too many rows.');
@@ -626,12 +714,8 @@ export async function parseParquetBuffer(
     throw new LyraResourceLimitError('The table contains too many cells.');
   }
 
-  let textByteBudget = 0;
-  const fields = columns.map((col) => {
-    textByteBudget += utf8ByteLength(col.name);
-    if (textByteBudget > limits.maxBytes) throw new LyraResourceLimitError();
-    return col.name;
-  });
+  const textBudget: TextByteBudget = { used: 0, max: limits.maxBytes };
+  const fields = columns.map((col) => chargeTextBudget(textBudget, col.name));
 
   if (declaredRows === 0 || columns.length === 0) {
     return { fields, rows: [] };
@@ -639,6 +723,8 @@ export async function parseParquetBuffer(
 
   const maxUncompressedTotal = Math.max(100 * 1024 * 1024, limits.maxBytes * 4);
   let totalUncompressedSeen = 0;
+  let pagesSinceCheckpoint = 0;
+  let bytesSinceCheckpoint = 0;
   const rows: Record<string, string>[] = new Array<Record<string, string>>(declaredRows);
   for (let i = 0; i < declaredRows; i += 1) {
     rows[i] = Object.create(null) as Record<string, string>;
@@ -646,7 +732,11 @@ export async function parseParquetBuffer(
 
   let rowBase = 0;
   for (let groupIndex = 0; groupIndex < rowGroups.length; groupIndex += 1) {
-    if (groupIndex > 0 && checkpoint) await checkpoint();
+    if (groupIndex > 0 && checkpoint) {
+      pagesSinceCheckpoint = 0;
+      bytesSinceCheckpoint = 0;
+      await checkpoint();
+    }
     const group = rowGroups[groupIndex] as ThriftObject;
     const chunkList = group[1];
     const groupRows = group[3];
@@ -679,6 +769,11 @@ export async function parseParquetBuffer(
         if (pageCount > MAX_PARQUET_PAGES_PER_COLUMN) {
           throw new LyraResourceLimitError('The Parquet column contains too many pages.');
         }
+        if (checkpoint && (pagesSinceCheckpoint >= CHECKPOINT_PAGE_INTERVAL || bytesSinceCheckpoint >= CHECKPOINT_BYTES_INTERVAL)) {
+          pagesSinceCheckpoint = 0;
+          bytesSinceCheckpoint = 0;
+          await checkpoint();
+        }
         const pageHeader = readThriftStruct(bytes, view, state);
         const pageType = pageHeader[1];
         const uncompressedSize = pageHeader[2];
@@ -699,13 +794,16 @@ export async function parseParquetBuffer(
         if (totalUncompressedSeen > maxUncompressedTotal) {
           throw new LyraResourceLimitError('The expanded Parquet dataset exceeds size limits.');
         }
+        pagesSinceCheckpoint += 1;
+        bytesSinceCheckpoint += uncompressedSize;
 
         if (pageType === PAGE_DICTIONARY) {
           const header = pageHeader[7] as ThriftObject | undefined;
           const dictCount = typeof header?.[1] === 'number' ? header[1] : -1;
           if (dictCount < 0 || dictCount > maxCells) throw malformed();
           const payload = await decompressPage(pageSlice, uncompressedSize, codec);
-          dictionary = decodePlainValues(payload, 0, payload.length, dictCount, col);
+          const dictBudget: TextByteBudget = { used: 0, max: limits.maxBytes };
+          dictionary = decodePlainValues(payload, 0, payload.length, dictCount, col, dictBudget);
           continue;
         }
 
@@ -763,10 +861,12 @@ export async function parseParquetBuffer(
         }
 
         let decodedValues: string[];
+        let chargedDuringDecode = false;
         if (presentCount === 0) {
           decodedValues = [];
         } else if (encoding === ENCODING_PLAIN) {
-          decodedValues = decodePlainValues(valueBytes, valueOffset, valueBytes.length, presentCount, col);
+          decodedValues = decodePlainValues(valueBytes, valueOffset, valueBytes.length, presentCount, col, textBudget);
+          chargedDuringDecode = true;
         } else if (encoding === ENCODING_PLAIN_DICTIONARY || encoding === ENCODING_RLE_DICTIONARY) {
           if (!dictionary || valueOffset >= valueBytes.length) throw malformed();
           const bitWidth = valueBytes[valueOffset++]!;
@@ -775,13 +875,18 @@ export async function parseParquetBuffer(
           for (let i = 0; i < presentCount; i += 1) {
             const entry = dictionary[indices[i]!];
             if (entry === undefined) throw malformed();
-            decodedValues[i] = entry;
+            decodedValues[i] = chargeTextBudget(textBudget, entry);
           }
+          chargedDuringDecode = true;
         } else if (encoding === ENCODING_RLE && col.type === TYPE_BOOLEAN) {
           const rleStart = pageType === PAGE_DATA_V1 ? valueOffset + 4 : valueOffset;
           if (rleStart > valueBytes.length) throw malformed();
           const bits = decodeRleHybrid(valueBytes, rleStart, valueBytes.length, 1, presentCount).values;
-          decodedValues = bits.map((bit) => (bit ? 'true' : 'false'));
+          decodedValues = new Array<string>(presentCount);
+          for (let i = 0; i < presentCount; i += 1) {
+            decodedValues[i] = chargeTextBudget(textBudget, bits[i] ? 'true' : 'false');
+          }
+          chargedDuringDecode = true;
         } else {
           throw new Error(`Unsupported Parquet encoding (${encoding}).`);
         }
@@ -791,8 +896,7 @@ export async function parseParquetBuffer(
         for (let i = 0; i < numValues; i += 1) {
           const isPresent = !defLevels || defLevels[i] === col.maxDefLevel;
           const text = isPresent ? decodedValues[presentIndex++]! : '';
-          textByteBudget += utf8ByteLength(text);
-          if (textByteBudget > limits.maxBytes) throw new LyraResourceLimitError();
+          if (!chargedDuringDecode) chargeTextBudget(textBudget, text);
           rows[rowBase + i]![fieldName] = text;
         }
         valuesRead += numValues;

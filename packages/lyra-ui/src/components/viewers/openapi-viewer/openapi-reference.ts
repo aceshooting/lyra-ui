@@ -6,19 +6,37 @@ export function fields(value: unknown): Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {};
 }
 
-/** Shared references can have thousands of entries. Materialize only the visible prefix. */
-export function firstEntries(value: unknown, limit: number): [string, unknown][] {
+export const MAX_STRING_FIELD_LENGTH = 8_192;
+export const MAX_TAG_DESCRIPTIONS = 1_000;
+
+/** Shared references can have thousands of entries. Materialize only the visible prefix and report truncation. */
+export function firstEntriesBounded(value: unknown, limit: number): { readonly entries: [string, unknown][]; readonly truncated: boolean } {
   const record = fields(value);
   const items: [string, unknown][] = [];
+  let truncated = false;
   for (const key in record) {
-    if (items.length >= limit) break;
-    if (Object.hasOwn(record, key)) items.push([key, record[key]]);
+    if (!Object.hasOwn(record, key)) continue;
+    if (items.length >= limit) {
+      truncated = true;
+      break;
+    }
+    items.push([key, record[key]]);
   }
-  return items;
+  return { entries: items, truncated };
 }
 
-export function stringField(value: unknown): string {
-  return typeof value === 'string' ? value.slice(0, 8192) : '';
+/** Shared references can have thousands of entries. Materialize only the visible prefix. */
+export function firstEntries(value: unknown, limit: number): [string, unknown][] {
+  return firstEntriesBounded(value, limit).entries;
+}
+
+export function stringField(value: unknown, onTruncate?: (limit: number) => void): string {
+  if (typeof value !== 'string') return '';
+  if (value.length > MAX_STRING_FIELD_LENGTH) {
+    onTruncate?.(MAX_STRING_FIELD_LENGTH);
+    return value.slice(0, MAX_STRING_FIELD_LENGTH);
+  }
+  return value;
 }
 
 function resolvePointerTarget(doc: Fields, ref: string): Fields | undefined {
@@ -68,12 +86,23 @@ const SCHEMA_SINGLE_KEYS = new Set(['additionalProperties', 'not', 'if', 'then',
  * operation is expanded). Protects against reference cycles via ancestor tracking and bounds total
  * materialized objects (`maxNodes`) so pathological graphs fail closed with literal `$ref`s.
  */
-export function resolveNestedSchema(doc: Fields, value: unknown, maxNodes = MAX_NESTED_SCHEMA_NODES): unknown {
+export function resolveNestedSchema(
+  doc: Fields,
+  value: unknown,
+  maxNodes = MAX_NESTED_SCHEMA_NODES,
+  onTruncate?: (limit: number) => void,
+): unknown {
   if (value === undefined || typeof value === 'boolean') return value;
   const budget = { remaining: maxNodes };
 
   const visit = (candidate: unknown, depth: number, activeRefs: ReadonlySet<string>): unknown => {
-    if (candidate === null || typeof candidate !== 'object' || depth > MAX_NESTED_SCHEMA_DEPTH || budget.remaining <= 0) {
+    if (candidate === null || typeof candidate !== 'object') return candidate;
+    if (depth > MAX_NESTED_SCHEMA_DEPTH) {
+      onTruncate?.(MAX_NESTED_SCHEMA_DEPTH);
+      return candidate;
+    }
+    if (budget.remaining <= 0) {
+      onTruncate?.(maxNodes);
       return candidate;
     }
     if (Array.isArray(candidate)) {
@@ -125,7 +154,10 @@ export function resolveNestedSchema(doc: Fields, value: unknown, maxNodes = MAX_
       }
     }
 
-    if (budget.remaining <= 0) return resolvedRef ? Object.freeze(base) : raw;
+    if (budget.remaining <= 0) {
+      onTruncate?.(maxNodes);
+      return resolvedRef ? Object.freeze(base) : raw;
+    }
     let changed = resolvedRef;
     const out: Record<string, unknown> = {};
     for (const key in base) {
@@ -178,14 +210,28 @@ export function operationKey(item: Pick<Operation, 'method' | 'path'>): string {
   return item.method + ' ' + item.path;
 }
 
+export interface OpenapiDocumentTruncation {
+  readonly kind: 'tags' | 'strings';
+  readonly limit: number;
+}
+
 /** Descriptions of the root `tags` entries; the first entry of a repeated name wins. */
-function tagDescriptions(value: unknown): ReadonlyMap<string, string> {
+function tagDescriptions(
+  value: unknown,
+  recordTruncation: (truncation: OpenapiDocumentTruncation) => void,
+): ReadonlyMap<string, string> {
   const result = new Map<string, string>();
-  for (const entry of Array.isArray(value) ? value.slice(0, 1000) : []) {
+  const list = Array.isArray(value) ? value : [];
+  if (list.length > MAX_TAG_DESCRIPTIONS) {
+    recordTruncation({ kind: 'tags', limit: MAX_TAG_DESCRIPTIONS });
+  }
+  const onStringTruncate = (limit: number): void => { recordTruncation({ kind: 'strings', limit }); };
+  for (const entry of list.slice(0, MAX_TAG_DESCRIPTIONS)) {
     const tag = fields(entry);
-    const description = stringField(tag['description']).trim();
-    if (typeof tag['name'] === 'string' && description && !result.has(stringField(tag['name']))) {
-      result.set(stringField(tag['name']), description);
+    const description = stringField(tag['description'], onStringTruncate).trim();
+    if (typeof tag['name'] === 'string' && description) {
+      const name = stringField(tag['name'], onStringTruncate);
+      if (!result.has(name)) result.set(name, description);
     }
   }
   return result;
@@ -199,6 +245,19 @@ export function readReference(input: unknown) {
   const doc = fields(snapshot.value);
   if (snapshot.invalid || !/^3\.(0|1|2)\.\d+$/.test(stringField(doc['openapi'])) ||
       !doc['paths'] || typeof doc['paths'] !== 'object' || Array.isArray(doc['paths'])) throw new TypeError();
+  const truncations: OpenapiDocumentTruncation[] = [];
+  const seenTruncations = new Set<string>();
+  const recordTruncation = (truncation: OpenapiDocumentTruncation): void => {
+    const key = `${truncation.kind}:${truncation.limit}`;
+    if (!seenTruncations.has(key)) {
+      seenTruncations.add(key);
+      truncations.push(truncation);
+    }
+  };
+  const info = fields(doc['info']);
+  const onStringTruncate = (limit: number): void => { recordTruncation({ kind: 'strings', limit }); };
+  stringField(info['title'], onStringTruncate);
+  stringField(info['description'], onStringTruncate);
   const operations: Operation[] = [];
   for (const [path, entry] of Object.entries(fields(doc['paths']))) {
     if (!path.startsWith('/')) continue;
@@ -207,14 +266,15 @@ export function readReference(input: unknown) {
       const operation = fields(item[method]);
       if (!item[method] || typeof item[method] !== 'object' || Array.isArray(item[method])) continue;
       if (operations.length >= 1000 || path.length > 4096) throw new RangeError();
-      const group = Array.isArray(operation['tags']) ? stringField(operation['tags'][0]) : '';
+      const group = Array.isArray(operation['tags']) ? stringField(operation['tags'][0], onStringTruncate) : '';
+      stringField(operation['summary'], onStringTruncate);
       const parameters = Array.isArray(item['parameters']) ? item['parameters'] : [];
       const servers = [operation['servers'], item['servers'], doc['servers']]
         .find((list): list is unknown[] => Array.isArray(list) && list.length > 0);
       operations.push({ path, method: method.toUpperCase(), group, operation, parameters, server: servers?.[0] });
     }
   }
-  return { doc, operations, tags: tagDescriptions(doc['tags']) };
+  return { doc, operations, tags: tagDescriptions(doc['tags'], recordTruncation), truncations: Object.freeze(truncations) };
 }
 
 const MAX_NAMED_SCHEMA_NODES = 2000;
@@ -247,15 +307,25 @@ function decodedToken(token: string): string {
   try { return decodeURIComponent(token).replace(/~1/g, '/').replace(/~0/g, '~'); } catch { return token; }
 }
 
-/** Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */
-export function exampleCode(example: unknown): string | undefined {
+/** Serialize a bounded JSON example and distinguish cap hits from cyclic/non-serializable input. */
+export function exampleCodeResult(example: unknown): { readonly code: string | undefined; readonly truncated: boolean } {
   let remaining = 8192;
   let nodes = 256;
   try {
-    return JSON.stringify(example, (key, value: unknown) => {
-      remaining -= key.length + (typeof value === 'string' ? value.length : 1);
-      if (--nodes < 0 || remaining < 0) throw new RangeError();
-      return value;
-    }, 2);
-  } catch { return undefined; }
+    return {
+      code: JSON.stringify(example, (key, value: unknown) => {
+        remaining -= key.length + (typeof value === 'string' ? value.length : 1);
+        if (--nodes < 0 || remaining < 0) throw new RangeError();
+        return value;
+      }, 2),
+      truncated: false,
+    };
+  } catch (error) {
+    return { code: undefined, truncated: error instanceof RangeError };
+  }
+}
+
+/** Serialize a bounded JSON example. Returning no preview also handles cyclic inline data. */
+export function exampleCode(example: unknown): string | undefined {
+  return exampleCodeResult(example).code;
 }

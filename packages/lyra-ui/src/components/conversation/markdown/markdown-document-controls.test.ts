@@ -234,4 +234,21 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
     expect(inputs.every((input) => input.disabled)).to.equal(true);
     expect(root.textContent).to.include('pic');
   });
+
+  it(`${name} sanitize mode forbids dialog, slot, popover/command attributes, and authored data-lr-fence-output`, async () => {
+    const el = await fixture<LyraMarkdown>(`<${name}><span>Light child</span></${name}>`);
+    el.content = [
+      '<dialog open>Modal escape</dialog>',
+      '<slot></slot>',
+      '<div id="pop" popover="auto">Pop</div>',
+      '<span popovertarget="pop" popovertargetaction="show" command="show-modal" commandfor="pop">Trigger</span>',
+      '<div data-lr-fence-output="spoof">Spoofed output</div>',
+    ].join('\n');
+    await waitUntil(() => el.shadowRoot!.textContent!.includes('Spoofed output'));
+    const content = el.shadowRoot!.querySelector('[part="content"]')!;
+    expect(content.querySelectorAll('dialog, slot').length).to.equal(0);
+    expect(
+      content.querySelectorAll('[popover], [popovertarget], [popovertargetaction], [command], [commandfor], [data-lr-fence-output]').length,
+    ).to.equal(0);
+  });
 }

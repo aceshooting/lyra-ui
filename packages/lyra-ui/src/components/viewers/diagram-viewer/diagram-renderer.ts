@@ -1,15 +1,14 @@
 import { literalSetConverter } from '../../../internal/converters.js';
-import { isSvgElement } from '../../../internal/dom-guards.js';
 import {
   hasPeerMethods,
   resolveOptionalPeerCapability,
   type HtmlSanitizer,
 } from '../../../internal/optional-peer-capabilities.js';
 import {
-  assertPassiveSvgLimits,
   elementsIncludingTemplateContents,
+  sanitizePassiveMarkupFragment,
 } from '../../../internal/passive-markup.js';
-import { CSS_IMAGE_FUNCTION, sanitizeCssColor } from '../../../internal/safe-css.js';
+import { sanitizeCssColor } from '../../../internal/safe-css.js';
 
 /** Accepted values for `<lr-diagram-viewer>`'s `format` attribute/property. */
 export type LyraDiagramFormat = 'auto' | 'mermaid' | 'flowchart' | 'sequence';
@@ -103,58 +102,15 @@ const PARTICIPANT_RE = /^(?:participant|actor)\s+([A-Za-z0-9_.-]+)(?:\s+as\s+(.+
 const SEQUENCE_MSG_RE = /^([A-Za-z0-9_.-]+?)\s*(-->>|->>|-->|->)\s*([A-Za-z0-9_.-]+)\s*:\s*(.*)$/;
 const NODE_ID_RE = /^[A-Za-z0-9_.-]+$/;
 
-const FORBIDDEN_SVG_TAGS: ReadonlySet<string> = new Set([
-  'a',
-  'animate',
-  'animatecolor',
-  'animatemotion',
-  'animatetransform',
-  'audio',
-  'canvas',
-  'discard',
-  'embed',
-  'feimage',
+const DIAGRAM_DISALLOWED_SVG_TAGS: ReadonlySet<string> = new Set([
   'foreignobject',
-  'iframe',
-  'link',
-  'meta',
-  'mpath',
-  'object',
-  'script',
-  'set',
-  'slot',
-  'style',
-  'video',
+  'image',
+  'use',
 ]);
 
-const FORBIDDEN_SVG_ATTRS: ReadonlySet<string> = new Set([
-  'autofocus',
-  'contenteditable',
-  'exportparts',
-  'href',
-  'inert',
-  'part',
-  'slot',
-  'src',
-  'srcdoc',
-  'style',
-  'tabindex',
-  'xlink:href',
-]);
-
-const SVG_PAINT_ATTRS: ReadonlySet<string> = new Set([
-  'clip-path',
-  'fill',
-  'filter',
-  'marker',
-  'marker-end',
-  'marker-mid',
-  'marker-start',
-  'mask',
-  'stroke',
-]);
-
-const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url\([ \t\n\r\f]*(['"]?)#([A-Za-z_][\w:.-]*)\1[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
+function asciiLower(value: string): string {
+  return value.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
 
 const customRenderers = new Map<LyraDiagramResolvedFormat, LyraDiagramRenderer>();
 const registryListeners = new Set<() => void>();
@@ -1137,78 +1093,38 @@ function extractSvgDimensions(svgElement: Element): { width: number | null; heig
 }
 
 /**
- * Unconditionally sanitizes SVG markup through DOMPurify with strict SVG-only allowlisting,
- * followed by a defense-in-depth post-pass and structural complexity checks.
+ * Unconditionally sanitizes SVG markup through the shared passive-SVG sanitizer (DOMPurify +
+ * early structural/reference limits + passive SVG post-pass), then strips `<use>`, `<image>`,
+ * `<foreignObject>`, and any remaining `href`/`xlink:href` attributes.
  */
 export function sanitizeDiagramSvg(
   sanitizer: HtmlSanitizer,
   rawSvg: string,
   ownerDocument: Document,
 ): SanitizedDiagramSvg {
-  const purified = String(
-    sanitizer.sanitize(rawSvg, {
-      USE_PROFILES: { svg: true, svgFilters: true },
-      FORBID_TAGS: [
-        'script',
-        'foreignObject',
-        'iframe',
-        'object',
-        'embed',
-        'style',
-        'a',
-        'animate',
-        'animateTransform',
-        'animateMotion',
-        'set',
-        'use',
-        'feImage',
-        'slot',
-      ],
-      FORBID_ATTR: [
-        'onload',
-        'onerror',
-        'onclick',
-        'onmouseover',
-        'onfocus',
-        'onblur',
-        'href',
-        'xlink:href',
-        'style',
-      ],
-    }),
-  );
+  const fragment = sanitizePassiveMarkupFragment(sanitizer, rawSvg, ownerDocument, 'passive-svg');
 
-  const template = ownerDocument.createElement('template');
-  template.innerHTML = purified;
-
-  for (const element of elementsIncludingTemplateContents(template.content)) {
-    const localName = element.localName.toLowerCase();
-    if (FORBIDDEN_SVG_TAGS.has(localName) || localName.includes('-') || !isSvgElement(element)) {
+  for (const element of elementsIncludingTemplateContents(fragment)) {
+    if (DIAGRAM_DISALLOWED_SVG_TAGS.has(asciiLower(element.localName))) {
       element.remove();
       continue;
     }
     for (const attributeName of element.getAttributeNames()) {
-      const lower = attributeName.toLowerCase();
-      const value = element.getAttribute(attributeName) ?? '';
-      if (lower.startsWith('on') || FORBIDDEN_SVG_ATTRS.has(lower)) {
+      const lower = asciiLower(attributeName);
+      if (lower === 'href' || lower === 'xlink:href') {
         element.removeAttribute(attributeName);
-        continue;
-      }
-      if (SVG_PAINT_ATTRS.has(lower) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value))) {
-        if (!LOCAL_FRAGMENT_URL.test(value)) {
-          element.removeAttribute(attributeName);
-        }
       }
     }
   }
 
-  assertPassiveSvgLimits(template.content);
-  const svgElement = template.content.querySelector('svg');
+  const svgElement = fragment.querySelector('svg');
   if (!svgElement) {
     throw new DiagramSyntaxError('Sanitized diagram output did not contain an SVG document.');
   }
 
   const { width, height } = extractSvgDimensions(svgElement);
+  const template = ownerDocument.createElement('template');
+  template.content.append(fragment);
   const serialized = template.innerHTML;
   return {
     svg: serialized,

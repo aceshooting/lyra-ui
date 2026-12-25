@@ -478,6 +478,29 @@ describe('msg-parser unit tests', () => {
     tfView.setUint32((tfFatSec + 1) * 512, END_OF_CHAIN, true);
     expect(() => parseMsgBuffer(truncFat.buffer)).to.throw(/Truncated FAT/i);
   });
+
+  it('parses long whitespace-padded headers and display recipient streams in linear time with bounded address length', () => {
+    const padding = ' '.repeat(200_000);
+    const longName = 'A'.repeat(6_000);
+    const buf = buildCfbf([
+      {
+        name: '__substg1.0_007D001E',
+        type: 2,
+        data: new TextEncoder().encode(`From: ${longName}${padding}<not-closed\r\n`),
+      },
+      {
+        name: '__substg1.0_0E04001E',
+        type: 2,
+        data: new TextEncoder().encode(`${padding}<bad-addr>; "Ada" <ada@example.test>`),
+      },
+    ]);
+    const started = performance.now();
+    const parsed = parseMsgBuffer(buf);
+    const elapsed = performance.now() - started;
+    expect(elapsed).to.be.below(500);
+    expect((parsed.from?.name ?? '').length).to.be.at.most(4_096);
+    expect(parsed.to).to.deep.include({ name: 'Ada', address: 'ada@example.test' });
+  });
 });
 
 describe('lr-email-viewer .msg integration', () => {

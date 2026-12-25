@@ -3,6 +3,7 @@ import type { PostalAddressApi, PostalAttachmentApi, PostalMessageApi } from './
 
 const MAX_MSG_ATTACHMENTS = 500;
 const MAX_MSG_RECIPIENTS = 10_000;
+const MAX_MSG_ADDRESS_CHARS = 4_096;
 
 const ROOT_HEADER_SIZE = 32;
 const SUB_HEADER_SIZE = 8;
@@ -141,13 +142,26 @@ function parseTransportHeader(headers: string | undefined, name: string): string
 function parseDisplayAddress(raw: string): PostalAddressApi | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  const angleMatch = /^(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(trimmed);
-  if (angleMatch) {
-    const name = angleMatch[1]!.replace(/^["']|["']$/g, '').trim();
-    const address = angleMatch[2]!.trim();
-    return name ? { name, address } : { address };
+  const bounded = trimmed.length > MAX_MSG_ADDRESS_CHARS
+    ? trimmed.slice(0, MAX_MSG_ADDRESS_CHARS).trimEnd()
+    : trimmed;
+  if (!bounded) return undefined;
+  const close = bounded.lastIndexOf('>');
+  if (close === bounded.length - 1) {
+    const open = bounded.lastIndexOf('<', close - 1);
+    if (open >= 0) {
+      const candidate = bounded.slice(open + 1, close);
+      const at = candidate.indexOf('@');
+      if (at > 0 && at < candidate.length - 1 && !/[<>\s]/.test(candidate)) {
+        let name = bounded.slice(0, open).trim();
+        if (name.startsWith('"') || name.startsWith('\'')) name = name.slice(1);
+        if (name.endsWith('"') || name.endsWith('\'')) name = name.slice(0, -1);
+        name = name.trim();
+        return name ? { name, address: candidate } : { address: candidate };
+      }
+    }
   }
-  return trimmed.includes('@') ? { address: trimmed } : { name: trimmed };
+  return bounded.includes('@') ? { address: bounded } : { name: bounded };
 }
 
 function parseDisplayList(raw: string | undefined): PostalAddressApi[] {

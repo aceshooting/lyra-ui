@@ -1,13 +1,18 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ltrIsolate } from '../../../internal/bidi.js';
 import type { Fields } from './openapi-reference.js';
-import { renderProse, type OpenapiViewContext } from './openapi-context.js';
+import { renderLimitNotice, renderProse, type OpenapiViewContext } from './openapi-context.js';
 import type { ResolvedContent, ResolvedHeader, ResolvedOperationDetail, ResolvedSchema } from './openapi-operation.js';
+import { MAX_SCHEMA_PARTS, SCHEMA_PART_NODES } from './openapi-schema-pages.js';
 
 /** Access to the parts of a schema behind "Show more"; `slot` names its place in the operation. */
 export interface SchemaParts {
   /** The parts after the first that the user asked for, and whether another one follows. */
-  readonly extra: (slot: string, schema: ResolvedSchema) => { readonly schemas: readonly unknown[]; readonly more: boolean };
+  readonly extra: (slot: string, schema: ResolvedSchema) => {
+    readonly schemas: readonly unknown[];
+    readonly more: boolean;
+    readonly capped: boolean;
+  };
   readonly showMore: (slot: string, event: Event) => void;
 }
 
@@ -21,10 +26,11 @@ function renderSchema(context: OpenapiViewContext, parts: SchemaParts, slot: str
   if (value === undefined) return nothing;
   if (typeof value === 'boolean') return html`<code>${String(value)}</code>`;
   if (!schema.more) return renderSchemaView(context, slot, value);
-  const { schemas, more } = parts.extra(slot, schema);
+  const { schemas, more, capped } = parts.extra(slot, schema);
   return html`${renderSchemaView(context, slot, value)}
     ${schemas.map((part, index) => html`<div class="schema-part" tabindex="-1">${renderSchemaView(context, `${slot} (${index + 2})`, part)}</div>`)}
-    ${more ? html`<button type="button" part="schema-more" @click=${(event: Event) => parts.showMore(slot, event)}>${context.localize('showMore')}</button>` : nothing}`;
+    ${more ? html`<button type="button" part="schema-more" @click=${(event: Event) => parts.showMore(slot, event)}>${context.localize('showMore')}</button>` : nothing}
+    ${capped ? renderLimitNotice(context, MAX_SCHEMA_PARTS * SCHEMA_PART_NODES) : nothing}`;
 }
 
 /** One line for alternatives that need a single thing, otherwise a list to choose from. */
@@ -70,5 +76,6 @@ export function renderOperationDetail(context: OpenapiViewContext, parts: Schema
       ${renderSchema(context, parts, `parameters / ${p.location} ${p.name}`, p.schema)}`)}` : nothing}
     ${detail.requestBody ? html`<h3><code>requestBody</code></h3>${renderContent(context, parts, 'requestBody', detail.requestBody)}` : nothing}
     ${detail.responses.map(({ code, content }) => html`
-      <h3><code>responses / ${code}</code></h3>${renderContent(context, parts, `responses / ${code}`, content)}`)}`;
+      <h3><code>responses / ${code}</code></h3>${renderContent(context, parts, `responses / ${code}`, content)}`)}
+    ${detail.truncations.map(({ limit }) => renderLimitNotice(context, limit))}`;
 }

@@ -75,6 +75,11 @@ export interface EpubResourceGuardOptions {
   ownerDocument?: Document;
 }
 
+export interface EpubArchiveManifestInfo {
+  readonly manifestTargets: ReadonlySet<string>;
+  readonly packageDirs: readonly string[];
+}
+
 /** Checks ZIP expansion and document-node complexity before epub.js expands an EPUB archive,
  *  including package and content documents the container and manifest name under any extension. */
 export async function assertEpubArchiveWithinLimits(
@@ -82,7 +87,7 @@ export async function assertEpubArchiveWithinLimits(
   maxEntries = DEFAULT_MAX_EPUB_ENTRIES,
   maxUncompressedBytes = DEFAULT_MAX_EPUB_UNCOMPRESSED_BYTES,
   options: EpubResourceGuardOptions = {},
-): Promise<void> {
+): Promise<EpubArchiveManifestInfo> {
   let countEveryEntry = false;
   const countNodes = createXmlComplexityInspectorFactory({
     includeEntry: (name) => countEveryEntry || EPUB_XML_PART_NAME.test(name),
@@ -146,7 +151,7 @@ export async function assertEpubArchiveWithinLimits(
   }
   const named = (entryName: string, wanted: Set<string>): boolean => zipEntryLookupNames(entryName)
     .some((name) => wanted.has(joinEntryPath('', name)));
-  if (packages.size === 0) return;
+  if (packages.size === 0) return { manifestTargets: new Set<string>(), packageDirs: [] };
 
   // Package documents under any name: count the uncounted and read every one for its manifest.
   countEveryEntry = true;
@@ -163,21 +168,31 @@ export async function assertEpubArchiveWithinLimits(
   });
 
   const targets = new Set<string>();
+  const allManifestTargets = new Set<string>();
+  const packageDirs = new Set<string>();
   for (const name of captured.keys()) {
     const base = [...zipEntryLookupNames(name)].find((lookup) => packages.has(joinEntryPath('', lookup))) ?? name;
     const directory = base.includes('/') ? `${base.slice(0, base.lastIndexOf('/'))}/` : '';
+    packageDirs.add(directory);
     for (const item of parse(name)?.getElementsByTagNameNS('*', 'item') ?? []) {
+      const itemPaths = decodeTarget(item.getAttribute('href') ?? '');
+      for (const path of itemPaths) {
+        const joined = joinEntryPath(directory, path);
+        if (joined) allManifestTargets.add(joined);
+      }
       // Test the MIME essence, so a parameter such as `; charset=utf-8` cannot hide XML content.
       const essence = (item.getAttribute('media-type') ?? '').split(';', 1)[0]!.trim();
       if (!EPUB_XML_MEDIA_TYPE.test(essence)) continue;
-      for (const path of decodeTarget(item.getAttribute('href') ?? '')) targets.add(joinEntryPath(directory, path));
+      for (const path of itemPaths) targets.add(joinEntryPath(directory, path));
     }
   }
   const uncounted = new Set([...skipped].filter((name) => named(name, targets) && !uncountedPackages.has(name)));
-  if (uncounted.size === 0) return;
-  await assertZipArchiveWithinLimits(source, {
-    ...guardOptions,
-    inspectOnlySelected: true,
-    createInspector: (entry) => (uncounted.has(entry.name) ? countNodes(entry) : undefined),
-  });
+  if (uncounted.size > 0) {
+    await assertZipArchiveWithinLimits(source, {
+      ...guardOptions,
+      inspectOnlySelected: true,
+      createInspector: (entry) => (uncounted.has(entry.name) ? countNodes(entry) : undefined),
+    });
+  }
+  return { manifestTargets: allManifestTargets, packageDirs: [...packageDirs] };
 }
