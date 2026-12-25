@@ -132,6 +132,8 @@ describe('OpenAPI navigation', () => {
     expect(button(entry(root, '/t1/3')).getAttribute('aria-expanded')).to.equal('true');
     expect(current(root, 'nav-operation')).to.equal('GET Operation 1.3');
     expect(current(root, 'nav-item')).to.equal('Tag 1');
+    // An unfinished smooth scroll would carry on into the next test.
+    await waitUntil(() => Math.abs(top(entry(root, '/t1/3'))) <= 1, 'the jump did not land', { timeout: 5_000 });
     await expect(host).to.be.accessible();
     window.scrollTo(0, 0);
   });

@@ -31,6 +31,7 @@ describe('lr-span-waterfall virtual rows', () => {
     await focusByKeyboard(bar(el, 's0')!);
     await sendKeys({ press: 'End' });
     await waitUntil(() => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id'] === 's1499', 'End did not reach the last row');
+    await waitUntil(() => bar(el, 's1499')!.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 1, 'the last row is out of view');
     await sendKeys({ press: 'Home' });
     await waitUntil(() => (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id'] === 's0', 'Home did not reach the first row');
 
@@ -38,6 +39,22 @@ describe('lr-span-waterfall virtual rows', () => {
     await waitUntil(() => bar(el, 's900')?.getAttribute('aria-current') === 'true', 'the active row was not mounted');
     const row = bar(el, 's900')!.closest('[part="row"]')!;
     expect([row.getAttribute('aria-posinset'), row.getAttribute('aria-setsize')]).to.deep.equal(['901', '1500']);
+  });
+
+  it('stays where the reader scrolled while a row that left the window keeps focus', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-span-waterfall .maxNodes=${5_000} .spans=${spans(1_500)}></lr-span-waterfall></div>`);
+    const el = scroller.querySelector('lr-span-waterfall')!;
+    await nextFrame();
+    await el.updateComplete;
+    bar(el, 's0')!.focus({ preventScroll: true });
+    await nextFrame();
+    scroller.scrollTop = scroller.scrollHeight / 2;
+    const target = scroller.scrollTop;
+    await waitUntil(() => bar(el, 's5') === null, 'the window did not move');
+    for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+    expect(scroller.scrollTop).to.be.closeTo(target, 100);
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id']).to.equal('s0');
   });
 
   it('follows its own scroll box and drops the window with a short list', async () => {

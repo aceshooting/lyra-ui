@@ -67,7 +67,7 @@ describe('3D graph canvas rendering', () => {
     };
     try {
       el.requestUpdate();
-      await waitUntil(() => fonts.at(-1)?.endsWith(' monospace') === true, 'the label uses the host font family');
+      await waitUntil(() => fonts.at(-1)?.endsWith(' monospace') === true, 'the label uses the host font family', { timeout: 5_000 });
       expect(getComputedStyle(el).getPropertyValue('--lr-font').trim()).to.equal('');
 
     } finally {

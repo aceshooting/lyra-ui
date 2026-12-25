@@ -746,10 +746,14 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   };
 
   private focusWasInside = false;
+  /** Id of the row that held focus before the current update, if any. */
+  private focusedBefore: string | undefined;
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.focusWasInside = captureComposedFocusRepair(this, this) !== null;
+    const held = captureComposedFocusRepair(this, this);
+    this.focusWasInside = held !== null;
+    this.focusedBefore = held?.activeElement.closest<HTMLElement>('[data-id]')?.dataset['id'];
     if (this.treeSource !== undefined) {
       this.syncSource();
       this.detachWaterfallScroll();
@@ -798,7 +802,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.focusWasInside && this.treeSource === undefined) {
-      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="bar"][tabindex="0"]'));
+      // Scrolling remounts the focused row outside the window; focusing it must not undo the scroll.
+      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="bar"][tabindex="0"]'), {
+        preventScroll: this.focusedBefore === this.focusedId,
+      });
     }
     if (this.treeSource !== undefined) {
       const version = this.sourceVersion;

@@ -106,6 +106,23 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
     expect(tree.shadowRoot!.querySelectorAll('.virtual-spacer').length).to.equal(0);
   });
 
+  it('stays where the reader scrolled while a row that left the window keeps focus', async () => {
+    const scroller = await fixture<HTMLDivElement>(html`<div style="block-size: 240px; overflow: auto">
+      <lr-trace-tree max-nodes="1200" .spans=${flatSpans(1100)}></lr-trace-tree></div>`);
+    const tree = scroller.querySelector('lr-trace-tree')!;
+    await twoFrames();
+    const row = (id: string) => tree.shadowRoot!.querySelector<HTMLElement>(`[part="row"][data-id="${id}"]`);
+    row('s0')!.focus({ preventScroll: true });
+    await twoFrames();
+    scroller.scrollTop = scroller.scrollHeight / 2;
+    const target = scroller.scrollTop;
+    await waitUntil(() => row('s0')?.nextElementSibling?.classList.contains('virtual-spacer'), 'the window did not move');
+    await twoFrames();
+    await twoFrames();
+    expect(scroller.scrollTop).to.be.closeTo(target, 100);
+    expect((tree.shadowRoot!.activeElement as HTMLElement | null)?.dataset['id']).to.equal('s0');
+  });
+
   it('falls back to window scrolling for large trees and cancels pending scroll frames on disconnect', async () => {
     const tree = await fixture<LyraTraceTree>(html`<lr-trace-tree max-nodes="1200"></lr-trace-tree>`);
     tree.spans = flatSpans(1050);

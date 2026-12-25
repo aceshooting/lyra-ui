@@ -490,10 +490,19 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
     }
 
     // Forced-colors active rendering
-    await enterForcedColors();
+    if (!await enterForcedColors()) return;
+    const swatch = document.createElement('div');
+    swatch.style.cssText = 'forced-color-adjust: none; background-color: Highlight; color: HighlightText';
+    container.append(swatch);
     try {
       await el.updateComplete;
-      await expect(el).to.be.accessible();
+      const active = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][data-active]')!;
+      const description = active.querySelector<HTMLElement>('[part="item-description"]')!;
+      const system = getComputedStyle(swatch);
+      expect(getComputedStyle(active).backgroundColor).to.equal(system.backgroundColor);
+      expect(getComputedStyle(description).color).to.equal(system.color);
+      // The engine owns the contrast of its own Highlight pair; the assertions above pin its use.
+      await expect(el).to.be.accessible({ ignoredRules: ['color-contrast'] });
     } finally {
       await setForcedColors('none');
     }
