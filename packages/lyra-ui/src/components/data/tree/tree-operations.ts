@@ -568,3 +568,15 @@ export function applyTreeHierarchyContext(params: {
     }
   }
 }
+
+/** The item of `tree` that emitted `event`: its composed path starts there, so no walk over the
+ *  hierarchy is needed. `undefined` for an item of a tree nested in one of this tree's rows, `null`
+ *  when no item emitted it. */
+export function emittingTreeItem(event: Event, tree: Element): LyraTreeItem | undefined | null {
+  const path = event.composedPath();
+  const origin = path[0] as Partial<Element> | undefined;
+  if (origin?.nodeType !== 1 || origin.localName !== tag('tree-item')) return null;
+  const treeTag = tag('tree');
+  const owner = path.find((target) => target === tree || (target as Partial<Element>).localName === treeTag);
+  return owner === tree ? origin as LyraTreeItem : undefined;
+}

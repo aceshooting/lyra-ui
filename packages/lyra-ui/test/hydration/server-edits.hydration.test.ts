@@ -221,6 +221,35 @@ describe('data assigned before the hydrating update', () => {
     });
   }
 
+  it('recovers when an application renderer throws during the first client render', async () => {
+    let failing = true;
+    let list!: Host & { renderItem: (item: unknown) => unknown };
+    // Lit reports the failed update again once the next one is requested, and the test runner logs it.
+    const error = console.error;
+    const suppress = (event: PromiseRejectionEvent): void => event.preventDefault();
+    console.error = () => {};
+    window.addEventListener('unhandledrejection', suppress);
+    try {
+      let failure = '';
+      await upgradeServed(html`<form><lr-virtual-list style="--lr-virtual-list-height:200px" row-height="40"></lr-virtual-list></form>`, () => {}, (page) => {
+        list = page.querySelector('lr-virtual-list')!;
+        list.renderItem = (item) => {
+          if (failing) throw new Error('application renderer');
+          return html`<b>${(item as { label: string }).label}</b>`;
+        };
+        list.items = items;
+      }).catch((reason: Error) => { failure = reason.message; });
+      expect(failure).to.equal('application renderer');
+      failing = false;
+      (list as unknown as { requestUpdate(): void }).requestUpdate();
+      await settled(list);
+      expect([...list.shadowRoot!.querySelectorAll('b')].map((node) => node.textContent)).to.deep.equal(['Alpha', 'Beta']);
+    } finally {
+      console.error = error;
+      window.removeEventListener('unhandledrejection', suppress);
+    }
+  });
+
   it('falls back to a client render, with one development warning, when an attribute changes the structure', async () => {
     const warnings: string[] = [];
     const warn = console.warn;

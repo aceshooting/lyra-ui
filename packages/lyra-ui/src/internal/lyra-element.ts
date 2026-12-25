@@ -586,7 +586,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    *  first update of an element whose shadow DOM a server already rendered. See
    *  {@link seedFirstRenderState}. */
   private hydratingServerShadow?: boolean;
-  /** Count of leading server shadow nodes an unpatched Lit would duplicate; removed on first update. */
+  /** Count of leading server shadow nodes an unpatched Lit would duplicate; removed on first update.
+   *  Once set, even to 0, the root holds Lit's own nodes and is never cleared as server markup. */
   private staleServerNodes?: number;
   /** Whether the server bound this host's properties itself (a Lit template did), so an object
    *  assigned before the first update is the server's own data rather than newer data. */
@@ -1102,9 +1103,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         }
       }
     }
-    const hydrating = this.hydratingRender;
+    const hydrating = this.hydratingRender && this.staleServerNodes === undefined;
     const active = hydrating ? activeElementIn(this.renderRoot as ShadowRoot) : null;
-    if (hydrating && this.assignedServerlessData && Object.hasOwn(LitElement, 'observedAttributes')) {
+    if (hydrating && this.assignedServerlessData) {
       // Data the server never had: an unmatched closing marker makes Lit's hydration give up before
       // it adopts anything. Adopting could silently keep stale text and attributes.
       discardServerMarkup(this.renderRoot);
@@ -1132,6 +1133,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (DEV_DIAGNOSTICS && !this.assignedServerlessData) {
       devWarnOnce(`lyra-hydration:mismatch:${this.localName}`, `<${this.localName}>: the first browser render does not match the server markup, so it was re-rendered, not hydrated. Give the server and the browser the same initial data. (${String(error)})`);
     }
+    this.staleServerNodes = 0;
     discardServerMarkup(this.renderRoot);
     this.refocusAfterRender(active);
   }

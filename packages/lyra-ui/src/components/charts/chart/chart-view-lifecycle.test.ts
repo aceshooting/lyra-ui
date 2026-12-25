@@ -88,6 +88,10 @@ it('relays the category under either side of one Lite Chart context strip to the
     await waitUntil(() => crosshair() !== null);
   };
   await waitUntil(() => (peer.chartArea?.width ?? 0) > 0 && strip()?.getBoundingClientRect().width > 0);
+  // Synchronization loads on demand: a pointer that arrives before it is not replayed, and this test moves only once.
+  const synced = (chart: LyraChart | LyraLiteChart) => (chart as unknown as { chartSync: { enabled: boolean } }).chartSync.enabled;
+  await waitUntil(() => synced(owner) && synced(peer));
+  await owner.updateComplete;
   try {
     await move(0.25, 'Before');
     const before = crosshair()!.getBoundingClientRect().left;

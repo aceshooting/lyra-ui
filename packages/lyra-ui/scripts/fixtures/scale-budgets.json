@@ -524,7 +524,7 @@
       },
       "n=1000 cursor move": {
         "geometry": 0,
-        "templates": 3
+        "templates": 1
       },
       "n=1000 fallback geometry snapshot": {
         "reads": 9
@@ -906,7 +906,7 @@
         "projections": 3
       },
       "1000 retained points append": {
-        "descriptorReads": 1
+        "descriptorReads": 0
       },
       "100000 points focus move": {
         "renders": 0

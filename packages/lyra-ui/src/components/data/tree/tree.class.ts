@@ -61,6 +61,7 @@ import {
   collectAllTreeNodes,
   collectVisibleTreeNodes,
   deriveMultipleTreeSelection,
+  emittingTreeItem,
   evaluateKeyboardTreeReorder,
   evaluatePointerTreeReorder,
   findRenderedTreeSiblings,
@@ -1398,18 +1399,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return false;
   }
 
-  /** The item that emitted a node event. Its composed path starts at that item, so no walk over
-   *  the whole hierarchy is needed; an item of a tree nested inside one of this tree's rows is
-   *  never mistaken for this tree's own. A synthetic event dispatched elsewhere falls back to the
-   *  detail's `nodeId`. */
+  /** The item that emitted a node event, or for a synthetic one the item its `nodeId` names. */
   private eventNode(e: Event): LyraTreeItem | undefined {
-    const path = e.composedPath();
-    const origin = path[0] as Partial<Element> | undefined;
-    if (origin?.nodeType === 1 && origin.localName === tag('tree-item')) {
-      const treeTag = tag('tree');
-      const owner = path.find((target) => target === this || (target as Partial<Element>).localName === treeTag);
-      return owner === this ? origin as LyraTreeItem : undefined;
-    }
+    const item = emittingTreeItem(e, this);
+    if (item !== null) return item;
     const id = (e as CustomEvent<{ nodeId?: string }>).detail?.nodeId;
     const node = this.allNodes().find((candidate) => candidate.nodeId === id);
     return node && this.itemOf(node);
