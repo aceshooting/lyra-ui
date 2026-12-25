@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Kull valur huwa permess',
   schemaViewerNoValue: 'L-ebda valur mhu permess',
   schemaViewerDepthLimit: 'L-iskemi mdaħħla lil hinn mill-fond {depth} mhumiex murija: {names}',
+  schemaViewerOmittedKeywords: 'Kliem ewlieni li mhux muri: {names}',
   schemaViewerIncomplete: 'Xi partijiet ta’ din l-iskema kienu kbar wisq jew ma setgħux jinqraw, u mhumiex murija.',
   toolParamMissingProperty: 'Iċ-ċavetta meħtieġa “{key}” m’għandha l-ebda proprjetà korrispondenti fl-iskema.',
   toolParamBooleanTrue: 'Veru',

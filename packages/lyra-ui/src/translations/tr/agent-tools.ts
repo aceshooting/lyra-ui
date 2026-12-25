@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Her değere izin verilir',
   schemaViewerNoValue: 'Hiçbir değere izin verilmez',
   schemaViewerDepthLimit: '{depth} derinliğinin ötesindeki iç içe şemalar gösterilmiyor: {names}',
+  schemaViewerOmittedKeywords: 'Gösterilmeyen anahtar sözcükler: {names}',
   schemaViewerIncomplete: 'Bu şemanın bazı bölümleri çok büyük olduğu veya okunamadığı için gösterilmiyor.',
   toolParamMissingProperty: '“{key}” adlı zorunlu anahtar için eşleşen bir şema özelliği yok.',
   toolParamBooleanTrue: 'Doğru',

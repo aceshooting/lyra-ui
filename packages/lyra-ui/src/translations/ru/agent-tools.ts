@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Допускается любое значение',
   schemaViewerNoValue: 'Никакое значение не допускается',
   schemaViewerDepthLimit: 'Вложенные схемы глубже уровня {depth} не показаны: {names}',
+  schemaViewerOmittedKeywords: 'Непоказанные ключевые слова: {names}',
   schemaViewerIncomplete: 'Некоторые части этой схемы слишком велики или их не удалось прочитать, поэтому они не показаны.',
   toolParamMissingProperty: 'Для обязательного ключа «{key}» нет соответствующего свойства схемы.',
   toolParamBooleanTrue: 'Истина',

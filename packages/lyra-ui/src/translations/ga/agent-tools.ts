@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Ceadaítear luach ar bith',
   schemaViewerNoValue: 'Ní cheadaítear aon luach',
   schemaViewerDepthLimit: 'Ní thaispeántar scéimrí neadaithe thar dhoimhneacht {depth}: {names}',
+  schemaViewerOmittedKeywords: 'Eochairfhocail nach dtaispeántar: {names}',
   schemaViewerIncomplete: 'Bhí codanna den scéimre seo rómhór nó níorbh fhéidir iad a léamh, agus ní thaispeántar iad.',
   toolParamMissingProperty: 'Níl airí scéimre ag teacht leis an eochair riachtanach “{key}”.',
   toolParamBooleanTrue: 'Fíor',

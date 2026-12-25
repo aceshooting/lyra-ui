@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'ಯಾವುದೇ ಮೌಲ್ಯವನ್ನು ಅನುಮತಿಸಲಾಗಿದೆ',
   schemaViewerNoValue: 'ಯಾವ ಮೌಲ್ಯವನ್ನೂ ಅನುಮತಿಸಲಾಗಿಲ್ಲ',
   schemaViewerDepthLimit: '{depth} ಆಳದ ನಂತರದ ಒಳಗಿನ ಸ್ಕೀಮಾಗಳನ್ನು ತೋರಿಸಿಲ್ಲ: {names}',
+  schemaViewerOmittedKeywords: 'ತೋರಿಸದ ಕೀವರ್ಡ್‌ಗಳು: {names}',
   schemaViewerIncomplete: 'ಈ ಸ್ಕೀಮಾದ ಕೆಲವು ಭಾಗಗಳು ತುಂಬಾ ದೊಡ್ಡದಾಗಿದ್ದವು ಅಥವಾ ಓದಲಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ತೋರಿಸಿಲ್ಲ.',
   toolParamMissingProperty: 'ಅಗತ್ಯ ಕೀ “{key}”ಗೆ ಹೊಂದಾಣಿಕೆಯ ಸ್ಕೀಮಾ ಗುಣಲಕ್ಷಣವಿಲ್ಲ.',
   toolParamBooleanTrue: 'ಸರಿ',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'S’admet qualsevol valor',
   schemaViewerNoValue: 'No s’admet cap valor',
   schemaViewerDepthLimit: 'Els esquemes imbricats més enllà de la profunditat {depth} no es mostren: {names}',
+  schemaViewerOmittedKeywords: 'Paraules clau que no es mostren: {names}',
   schemaViewerIncomplete: 'Algunes parts d’aquest esquema eren massa grans o no s’han pogut llegir, i no es mostren.',
   toolParamMissingProperty: 'La clau obligatòria «{key}» no té cap propietat corresponent a l’esquema.',
   toolParamBooleanTrue: 'Cert',

@@ -18,6 +18,7 @@ import { styles } from './schema-viewer.styles.js';
 import {
   ANY_SCHEMA,
   MAX_SCHEMA_DEPTH,
+  NO_SCHEMA,
   isBooleanSchema,
   snapshotSchema,
 } from './schema-viewer-snapshot.js';
@@ -26,6 +27,7 @@ import type { JsonSchemaNode } from './schema-viewer-types.js';
 import {
   collectOmittedKeywords,
   constraintRows,
+  isUnconstrained,
   readKeyword,
   resolveSchemaReference,
   schemaChildren,
@@ -37,7 +39,7 @@ import { overallSemanticLabel } from '../semantic-owner.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_schemaViewerAnyValue, LYRA_DEFAULT_schemaViewerCircular, LYRA_DEFAULT_schemaViewerDepthLimit, LYRA_DEFAULT_schemaViewerEmpty, LYRA_DEFAULT_schemaViewerIncomplete, LYRA_DEFAULT_schemaViewerIssueError, LYRA_DEFAULT_schemaViewerIssueInfo, LYRA_DEFAULT_schemaViewerIssueLimit, LYRA_DEFAULT_schemaViewerIssueWarning, LYRA_DEFAULT_schemaViewerLabel, LYRA_DEFAULT_schemaViewerLimit, LYRA_DEFAULT_schemaViewerNoValue, LYRA_DEFAULT_schemaViewerOmittedKeywords, LYRA_DEFAULT_schemaViewerType } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_showMoreCollapsed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -96,8 +98,8 @@ const NOTICE_PARTS = ['limit', 'issue-limit', 'incomplete'] as const;
  * @csspart node - One schema node.
  * @csspart node-selected - The selected schema node.
  * @csspart node-trigger - A schema-node activation button.
- * @csspart name - Property/branch name.
- * @csspart type - Schema type badge, or what a `true` or `false` sub-schema accepts.
+ * @csspart name - Property/branch name. A property whose name reads like a branch shows as `properties/name`.
+ * @csspart type - Badge with the stated schema type, or with what a `true` or `false` schema, or a reference to one, accepts. A node can have both.
  * @csspart required - Required badge.
  * @csspart description - Caller-supplied schema description.
  * @csspart constraints - Recognized schema constraints, identity keywords (`title`, `$id`, `$schema`, `$comment`) and required names without a matching property.
@@ -139,6 +141,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     schemaViewerLabel: LYRA_DEFAULT_schemaViewerLabel,
     schemaViewerLimit: LYRA_DEFAULT_schemaViewerLimit,
     schemaViewerNoValue: LYRA_DEFAULT_schemaViewerNoValue,
+    schemaViewerOmittedKeywords: LYRA_DEFAULT_schemaViewerOmittedKeywords,
     schemaViewerRequired: LYRA_DEFAULT_schemaViewerRequired,
     schemaViewerType: LYRA_DEFAULT_schemaViewerType,
     showMoreCollapsed: LYRA_DEFAULT_showMoreCollapsed,
@@ -330,12 +333,11 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     }
     const target = isBooleanSchema(refTarget) ? undefined : refTarget;
     const typeText = schemaTypeText(own, target);
-    const booleanSchema = isBooleanSchema(schema) ? schema : typeText ? undefined : isBooleanSchema(refTarget) ? refTarget : undefined;
-    const type = booleanSchema
-      ? this.localize(booleanSchema === ANY_SCHEMA ? 'schemaViewerAnyValue' : 'schemaViewerNoValue')
-      : typeText
-        ? this.localize('schemaViewerType', undefined, { type: ltrIsolate(typeText) })
-        : '';
+    const types = typeText ? [this.localize('schemaViewerType', undefined, { type: ltrIsolate(typeText) })] : [];
+    const accepts = isBooleanSchema(schema) ? schema : refTarget;
+    // A `false` target rules every value out, whatever else the node states beside its reference.
+    if (accepts === NO_SCHEMA) types.push(this.localize('schemaViewerNoValue'));
+    else if (accepts === ANY_SCHEMA && isUnconstrained(own)) types.push(this.localize('schemaViewerAnyValue'));
     const maxDepth = this.effectiveMaxDepth;
     const childrenShown = depth < maxDepth;
     const constraints = constraintRows(own, target, {
@@ -392,11 +394,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
             this.emit('lr-schema-select', { schemaPath: path, schema })}
         >
           <strong part="name">${isolateText(name, 'ltr')}</strong>
-          ${type
-            ? html`<lr-badge part="type" variant="neutral"
-                >${type}</lr-badge
-              >`
-            : nothing}
+          ${types.map((type) => html`<lr-badge part="type" variant="neutral">${type}</lr-badge> `)}
           ${requiredBadge}
         </button>
         ${description
@@ -411,7 +409,9 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
             </ul>`
           : nothing}
         ${omitted.keywords.length > 0
-          ? html`<p part="omitted-keywords" role="note"><span>${this.localize('schemaViewerIssueInfo')}</span> ${isolateText(omitted.keywords.join(', '), 'ltr')}${omitted.overflow > 0
+          ? html`<p part="omitted-keywords" role="note">${this.localize('schemaViewerOmittedKeywords', undefined, {
+              names: ltrIsolate(omitted.keywords.join(', ')),
+            })}${omitted.overflow > 0
               ? html` ${this.localize('showMoreCollapsed', undefined, {
                   count: getNumberFormat(this.effectiveLocale).format(omitted.overflow),
                 })}`

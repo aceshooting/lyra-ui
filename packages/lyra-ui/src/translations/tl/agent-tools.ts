@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Pinapayagan ang anumang value',
   schemaViewerNoValue: 'Walang value na pinapayagan',
   schemaViewerDepthLimit: 'Hindi ipinapakita ang mga nested na schema na lampas sa lalim na {depth}: {names}',
+  schemaViewerOmittedKeywords: 'Mga keyword na hindi ipinapakita: {names}',
   schemaViewerIncomplete: 'Masyadong malaki o hindi mabasa ang ilang bahagi ng schema na ito, kaya hindi ipinapakita ang mga ito.',
   toolParamMissingProperty: 'Walang katugmang property sa schema ang kinakailangang key na “{key}”.',
   toolParamBooleanTrue: 'Totoo',

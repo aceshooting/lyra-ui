@@ -15,7 +15,7 @@ const nodeAt = (el: LyraJsonSchemaViewer, path: string): Element =>
 const own = (el: LyraJsonSchemaViewer, path: string, name: string): Element | undefined =>
   [...nodeAt(el, path).children].find((child) => child.getAttribute('part') === name);
 const omitted = (el: LyraJsonSchemaViewer, path = ''): string[] =>
-  plain(own(el, path, 'omitted-keywords')).replace(/^Note: /, '').split(', ').filter(Boolean);
+  plain(own(el, path, 'omitted-keywords')).replace(/^Keywords not shown: /, '').split(', ').filter(Boolean);
 const rows = (el: LyraJsonSchemaViewer, path = ''): string[] =>
   [...(own(el, path, 'constraints')?.children ?? [])].map(plain);
 const notice = (el: LyraJsonSchemaViewer, name: string): string => plain(el.shadowRoot!.querySelector(`[part="${name}"]`));
@@ -148,6 +148,69 @@ describe('lr-json-schema-viewer names what it does not show', () => {
     expect(omitted(el)[0]).to.equal('enum');
     const stop = plain(el.shadowRoot!.querySelector('[part="node"] [part="node"]'));
     for (const text of ['loop', 'Required', 'Circular schema reference', 'Loops']) expect(stop).to.contain(text);
+  });
+
+  it('never renders two schemas with a different meaning as the same text', async () => {
+    const el = await mount({});
+    const render = async (schema: unknown): Promise<string> => {
+      el.schema = schema as JsonSchemaNode;
+      await el.updateComplete;
+      return plain(el.shadowRoot!.querySelector('[part="tree"]'));
+    };
+    const refers = (no: unknown, own: object = { type: 'string' }): object => ({ properties: { a: { ...own, $ref: '#/$defs/no' } }, $defs: { no } });
+    const properties = (...names: string[]): object => ({ properties: Object.fromEntries(names.map((name) => [name, {}])) });
+    const pairs: ReadonlyArray<readonly [unknown, unknown]> = [
+      ...['anyOf', 'oneOf', 'allOf'].map((key) => [{ [key]: [] }, {}] as const),
+      [{ $ref: '#/$defs/e', $defs: { e: { anyOf: [] } } }, { $ref: '#/$defs/e', $defs: { e: {} } }],
+      [properties('a'), { type: 'object', ...properties('a') }],
+      [{ $ref: '#/$defs/o', $defs: { o: properties('a') } }, { $ref: '#/$defs/o', $defs: { o: { type: 'object', ...properties('a') } } }],
+      [refers(false), refers(true)],
+      [refers(false, { minimum: 1 }), refers(true, { minimum: 1 })],
+      ...['not', 'if', 'then', 'else', 'items', 'additionalProperties'].map((key) => [properties(key), { [key]: {} }] as const),
+      [properties('anyOf[0]'), { anyOf: [{}] }],
+      [properties('items[0]'), { items: [{}] }],
+      [properties('patternProperties[x]'), { patternProperties: { x: {} } }],
+      [properties('$defs/x'), { $defs: { x: {} } }],
+      [properties('properties/not'), properties('not')],
+      [{ not: true }, { not: false }],
+      [properties('ad\u200bmin'), properties('admin')],
+      [properties('"ad\\u200bmin"'), properties('ad\u200bmin')],
+      [properties(' a'), properties('a')],
+      [properties('a  b'), properties('a b')],
+      [properties(''), {}],
+      [{ type: 'string | null' }, { type: ['string', 'null'] }],
+      [{ 'a, b': 1 }, { a: 1, b: 1 }],
+      [{ 'properties/x': 1, properties: {} }, { properties: { x: 1 } }],
+    ];
+    for (const [first, second] of pairs) {
+      const text = await render(first);
+      expect(await render(second), JSON.stringify([first, second])).to.not.equal(text);
+    }
+    expect(await render(properties('a\u{e0041}'))).to.contain('"a\\udb40\\udc41"');
+  });
+
+  it('says what a reference to a boolean schema accepts beside the keywords of the node', async () => {
+    const types = (el: LyraJsonSchemaViewer, path: string): string[] =>
+      [...nodeAt(el, path).querySelectorAll(':scope > button [part="type"]')].map(plain);
+    const el = await mount({
+      properties: {
+        shut: { type: 'string', $ref: '#/$defs/no' },
+        open: { description: 'Free', $ref: '#/$defs/any' },
+        narrowed: { minimum: 1, $ref: '#/$defs/any' },
+        not: { type: 'string' },
+      },
+      required: ['not'], not: false, anyOf: [], $defs: { no: false, any: true },
+    });
+    expect(types(el, '/properties/shut')).to.deep.equal(['Type: string', 'No value allowed']);
+    expect(types(el, '/properties/open')).to.deep.equal(['Any value allowed']);
+    expect(types(el, '/properties/narrowed'), 'a node with its own limits accepts less').to.deep.equal([]);
+    expect(rows(el)).to.deep.equal(['not: false', 'anyOf: []']);
+    const property = nodeAt(el, '/properties/not').querySelector('button')!;
+    expect(plain(property)).to.equal('properties/not Type: string Required');
+    el.maxDepth = 0;
+    await el.updateComplete;
+    expect(plain(own(el, '', 'depth-limit'))).to.contain('properties/not');
+    await expect(el).shadowDom.to.be.accessible();
   });
 
   it('shows issues that belong to no rendered node after the tree, with their path', async () => {

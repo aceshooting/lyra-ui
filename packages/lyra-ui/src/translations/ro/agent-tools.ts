@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Este permisă orice valoare',
   schemaViewerNoValue: 'Nu este permisă nicio valoare',
   schemaViewerDepthLimit: 'Schemele imbricate dincolo de adâncimea {depth} nu sunt afișate: {names}',
+  schemaViewerOmittedKeywords: 'Cuvinte-cheie care nu sunt afișate: {names}',
   schemaViewerIncomplete: 'Unele părți ale acestei scheme erau prea mari sau nu au putut fi citite și nu sunt afișate.',
   toolParamMissingProperty: 'Cheia necesară „{key}” nu are o proprietate corespunzătoare în schemă.',
   toolParamBooleanTrue: 'Adevărat',

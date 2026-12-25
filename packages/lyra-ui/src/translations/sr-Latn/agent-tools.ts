@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Dozvoljena je bilo koja vrednost',
   schemaViewerNoValue: 'Nijedna vrednost nije dozvoljena',
   schemaViewerDepthLimit: 'Ugnežđene šeme ispod dubine {depth} nisu prikazane: {names}',
+  schemaViewerOmittedKeywords: 'Ključne reči koje nisu prikazane: {names}',
   schemaViewerIncomplete: 'Neki delovi ove šeme bili su preveliki ili nisu mogli da se pročitaju, pa nisu prikazani.',
   toolParamMissingProperty: 'Obavezni ključ „{key}“ nema odgovarajuće svojstvo u šemi.',
   toolParamBooleanTrue: 'Tačno',

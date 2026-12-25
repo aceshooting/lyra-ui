@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: '모든 값 허용',
   schemaViewerNoValue: '허용되는 값 없음',
   schemaViewerDepthLimit: '깊이 {depth}을(를) 넘는 중첩 스키마는 표시되지 않습니다: {names}',
+  schemaViewerOmittedKeywords: '표시되지 않는 키워드: {names}',
   schemaViewerIncomplete: '이 스키마의 일부는 너무 크거나 읽을 수 없어 표시되지 않습니다.',
   toolParamMissingProperty: '필수 키 "{key}"에 일치하는 스키마 속성이 없습니다.',
   toolParamBooleanTrue: '참',

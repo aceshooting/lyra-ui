@@ -53,6 +53,7 @@ const strings: LyraLocaleStrings = {
   terminalDownload: 'Transferir o registo',
   schemaViewerIssueLimit: 'Só são mostrados os primeiros {count} problemas de validação.',
   schemaViewerDepthLimit: 'Os schemas aninhados para além da profundidade {depth} não são apresentados: {names}',
+  schemaViewerOmittedKeywords: 'Palavras-chave não apresentadas: {names}',
   schemaViewerIncomplete: 'Algumas partes deste schema eram demasiado grandes ou não puderam ser lidas e não são apresentadas.',
   testResultsLimit: 'Só são mostrados os primeiros {count} resultados de teste.',
   toolTimelineLimit: 'São mostradas, no máximo, {count} chamadas de ferramenta.',

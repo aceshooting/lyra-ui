@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: '允許任意值',
   schemaViewerNoValue: '不允許任何值',
   schemaViewerDepthLimit: '深度超過{depth}的巢狀 schema 未顯示：{names}',
+  schemaViewerOmittedKeywords: '未顯示的關鍵字：{names}',
   schemaViewerIncomplete: '此 schema 的某些部分過大或無法讀取，因此未顯示。',
   toolParamMissingProperty: '必填鍵「{key}」沒有符合的 schema 屬性。',
   toolParamBooleanTrue: '真',

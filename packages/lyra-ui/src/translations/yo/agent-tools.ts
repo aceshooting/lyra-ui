@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'A gba iye èyíkéyìí láàyè',
   schemaViewerNoValue: 'A kò gba iye kankan láàyè',
   schemaViewerDepthLimit: 'A kò fi àwọn schema inú tó kọjá ìjìnlẹ̀ {depth} hàn: {names}',
+  schemaViewerOmittedKeywords: 'Àwọn ọ̀rọ̀ pàtàkì tí a kò fi hàn: {names}',
   schemaViewerIncomplete: 'Àwọn apá kan nínú schema yìí tóbi jù tàbí a kò lè kà wọ́n, nítorí náà a kò fi wọ́n hàn.',
   toolParamMissingProperty: 'Kókó “{key}” tó pọndandan kò ní ohun-ìní schema tó bá a mu.',
   toolParamBooleanTrue: 'Òótọ́',

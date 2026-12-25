@@ -138,6 +138,7 @@ export const workspace = {
   schemaViewerAnyValue: 'Any value allowed',
   schemaViewerNoValue: 'No value allowed',
   schemaViewerDepthLimit: 'Nested schemas beyond depth {depth} are not shown: {names}',
+  schemaViewerOmittedKeywords: 'Keywords not shown: {names}',
   schemaViewerIncomplete: 'Some parts of this schema were too large or could not be read, and are not shown.',
   toolParamMissingProperty:
     'Required key “{key}” has no matching schema property.',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'כל ערך מותר',
   schemaViewerNoValue: 'אף ערך אינו מותר',
   schemaViewerDepthLimit: 'סכימות מקוננות מעבר לעומק {depth} אינן מוצגות: {names}',
+  schemaViewerOmittedKeywords: 'מילות מפתח שאינן מוצגות: {names}',
   schemaViewerIncomplete: 'חלקים מהסכימה הזו היו גדולים מדי או שלא ניתן היה לקרוא אותם, ולכן אינם מוצגים.',
   toolParamMissingProperty: 'למפתח הנדרש "{key}" אין מאפיין סכימה תואם.',
   toolParamBooleanTrue: 'אמת',

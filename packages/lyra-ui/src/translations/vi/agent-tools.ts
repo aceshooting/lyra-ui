@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Cho phép mọi giá trị',
   schemaViewerNoValue: 'Không cho phép giá trị nào',
   schemaViewerDepthLimit: 'Không hiển thị các lược đồ lồng nhau vượt quá độ sâu {depth}: {names}',
+  schemaViewerOmittedKeywords: 'Các từ khóa không được hiển thị: {names}',
   schemaViewerIncomplete: 'Một số phần của lược đồ này quá lớn hoặc không đọc được nên không được hiển thị.',
   toolParamMissingProperty: 'Khóa bắt buộc “{key}” không có thuộc tính tương ứng trong lược đồ.',
   toolParamBooleanTrue: 'Đúng',

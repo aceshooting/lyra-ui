@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'ଯେକୌଣସି ମୂଲ୍ୟ ଅନୁମୋଦିତ',
   schemaViewerNoValue: 'କୌଣସି ମୂଲ୍ୟ ଅନୁମୋଦିତ ନୁହେଁ',
   schemaViewerDepthLimit: '{depth} ଗଭୀରତା ପରେ ଥିବା ଭିତର ସ୍କିମା ଦେଖାଯାଇନାହିଁ: {names}',
+  schemaViewerOmittedKeywords: 'ଦେଖାଯାଇନଥିବା କୀୱାର୍ଡ: {names}',
   schemaViewerIncomplete: 'ଏହି ସ୍କିମାର କିଛି ଅଂଶ ବହୁତ ବଡ଼ ଥିଲା କିମ୍ବା ପଢ଼ାଯାଇପାରିଲା ନାହିଁ, ତେଣୁ ଦେଖାଯାଇନାହିଁ।',
   toolParamMissingProperty: 'ଆବଶ୍ୟକ କୀ “{key}”ର କୌଣସି ମେଳ ଖାଉଥିବା ସ୍କିମା ପ୍ରୋପର୍ଟି ନାହିଁ।',
   toolParamBooleanTrue: 'ସତ୍ୟ',

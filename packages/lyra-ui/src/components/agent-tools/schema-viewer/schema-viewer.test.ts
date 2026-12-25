@@ -646,7 +646,7 @@ it('ignores inherited schema properties while retaining own properties', async (
   }
 });
 
-it('infers an implicit object type badge from properties, joins a multi-type array badge, and omits the badge entirely for a typeless leaf', async () => {
+it('states no type for properties alone, joins a multi-type array badge, and omits the badge entirely for a typeless leaf', async () => {
   const multiType: JsonSchemaNode = {
     properties: {
       id: { type: ['string', 'null'] },
@@ -659,9 +659,7 @@ it('infers an implicit object type badge from properties, joins a multi-type arr
   const rootButton = el.shadowRoot!.querySelector(
     '[data-path=""]'
   ) as HTMLButtonElement;
-  expect(rootButton.querySelector('[part="type"]')!.textContent).to.equal(
-    'Type: \u2066object\u2069'
-  );
+  expect(rootButton.querySelector('[part="type"]') === null).to.equal(true);
 
   const idButton = el.shadowRoot!.querySelector(
     '[data-path="/properties/id"]'
@@ -1706,7 +1704,7 @@ describe('extended schema keywords, local $ref resolution, and omitted-keywords 
           readOnly: true,
           'x-sensitivity': 'pii',
           additionalProperties: 123,
-          not: false,
+          not: 5,
         },
       },
       unevaluatedProperties: false,
@@ -1717,7 +1715,7 @@ describe('extended schema keywords, local $ref resolution, and omitted-keywords 
     const el = await fixture<LyraJsonSchemaViewer>(html`
       <lr-json-schema-viewer
         .schema=${extraKeywords as JsonSchemaNode}
-        .strings=${{ schemaViewerIssueInfo: 'Unrendered:' }}
+        .strings=${{ schemaViewerOmittedKeywords: 'Unrendered: {names}' }}
       ></lr-json-schema-viewer>
     `);
     await el.updateComplete;
@@ -1730,7 +1728,7 @@ describe('extended schema keywords, local $ref resolution, and omitted-keywords 
     expect(notices[1]!.textContent).to.include('readOnly');
     expect(notices[1]!.textContent).to.include('x-sensitivity');
     expect(notices[1]!.textContent).to.include('additionalProperties');
-    expect(notices[1]!.textContent).to.include('not');
+    expect(notices[1]!.textContent).to.match(/\bnot\b/);
     await expect(el).shadowDom.to.be.accessible();
   });
 });

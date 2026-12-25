@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'An yarda da kowace ƙima',
   schemaViewerNoValue: 'Ba a yarda da kowace ƙima ba',
   schemaViewerDepthLimit: 'Ba a nuna tsare-tsaren ciki da suka wuce zurfin {depth} ba: {names}',
+  schemaViewerOmittedKeywords: 'Mahimman kalmomin da ba a nuna ba: {names}',
   schemaViewerIncomplete: 'Wasu sassan wannan tsari sun yi girma da yawa ko ba a iya karanta su ba, don haka ba a nuna su ba.',
   toolParamMissingProperty: 'Maɓallin da ake buƙata “{key}” ba shi da sifa mai dacewa a cikin tsarin.',
   toolParamBooleanTrue: 'Gaskiya',

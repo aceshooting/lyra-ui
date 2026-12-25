@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Enhver værdi er tilladt',
   schemaViewerNoValue: 'Ingen værdi er tilladt',
   schemaViewerDepthLimit: 'Indlejrede skemaer ud over dybde {depth} vises ikke: {names}',
+  schemaViewerOmittedKeywords: 'Nøgleord, der ikke vises: {names}',
   schemaViewerIncomplete: 'Nogle dele af dette skema var for store eller kunne ikke læses og vises ikke.',
   toolParamMissingProperty: 'Den påkrævede nøgle “{key}” har ingen tilsvarende egenskab i skemaet.',
   toolParamBooleanTrue: 'Sand',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'ڪا به قدر قبول آهي',
   schemaViewerNoValue: 'ڪا به قدر قبول ناهي',
   schemaViewerDepthLimit: 'اونهائي {depth} کان اڳتي وارا اندريان اسڪيما نه ڏيکاريا ويا آهن: {names}',
+  schemaViewerOmittedKeywords: 'نه ڏيکاريل ڪي ورڊ: {names}',
   schemaViewerIncomplete: 'هن اسڪيما جا ڪجهه حصا تمام وڏا هئا يا پڙهي نه سگهيا، ان ڪري نه ڏيکاريا ويا آهن.',
   toolParamMissingProperty: 'گهربل ڪنجي “{key}” لاءِ اسڪيمه ۾ لاڳاپيل خاصيت ناهي.',
   toolParamBooleanTrue: 'ها',

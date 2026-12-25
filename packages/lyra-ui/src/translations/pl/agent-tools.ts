@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Dozwolona dowolna wartość',
   schemaViewerNoValue: 'Żadna wartość nie jest dozwolona',
   schemaViewerDepthLimit: 'Zagnieżdżone schematy poniżej głębokości {depth} nie są wyświetlane: {names}',
+  schemaViewerOmittedKeywords: 'Niewyświetlane słowa kluczowe: {names}',
   schemaViewerIncomplete: 'Niektóre części tego schematu były zbyt duże lub nie można było ich odczytać i nie są wyświetlane.',
   toolParamMissingProperty: 'Wymagany klucz „{key}” nie ma odpowiadającej mu właściwości w schemacie.',
   toolParamBooleanTrue: 'Prawda',

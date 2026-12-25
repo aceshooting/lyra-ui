@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Motuya nyonso endimami',
   schemaViewerNoValue: 'Motuya moko te endimami',
   schemaViewerDepthLimit: 'Ba schéma ya kati oyo eleki bozindo {depth} emonisami te: {names}',
+  schemaViewerOmittedKeywords: 'Maloba ya ntina oyo emonisami te: {names}',
   schemaViewerIncomplete: 'Biteni mosusu ya schéma oyo ezalaki minene mingi to ekokaki kotangama te, yango wana emonisami te.',
   toolParamMissingProperty: 'Clé ya esengeli “{key}” ezali na propriété ya schéma oyo ekokani te.',
   toolParamBooleanTrue: 'Solo',

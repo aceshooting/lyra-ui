@@ -177,6 +177,7 @@ export type LyraMessageKey =
   | 'schemaViewerAnyValue'
   | 'schemaViewerNoValue'
   | 'schemaViewerDepthLimit'
+  | 'schemaViewerOmittedKeywords'
   | 'schemaViewerIncomplete'
   | 'toolParamMissingProperty'
   | 'toolParamBooleanUnset'

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Elke waarde toegestaan',
   schemaViewerNoValue: 'Geen waarde toegestaan',
   schemaViewerDepthLimit: 'Geneste schema’s voorbij diepte {depth} worden niet weergegeven: {names}',
+  schemaViewerOmittedKeywords: 'Niet weergegeven trefwoorden: {names}',
   schemaViewerIncomplete: 'Sommige delen van dit schema waren te groot of konden niet worden gelezen en worden niet weergegeven.',
   toolParamMissingProperty: 'De vereiste sleutel “{key}” heeft geen overeenkomende schema-eigenschap.',
   toolParamBooleanTrue: 'Waar',

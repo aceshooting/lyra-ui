@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'هر ارزښت ته اجازه شته',
   schemaViewerNoValue: 'هېڅ ارزښت ته اجازه نشته',
   schemaViewerDepthLimit: 'له {depth} ژوروالي هاخوا دننني سکیمې نه ښودل کېږي: {names}',
+  schemaViewerOmittedKeywords: 'نه ښودل شوې کلیدي کلمې: {names}',
   schemaViewerIncomplete: 'د دې سکیمې ځینې برخې ډېرې لویې وې یا ونه لوستل شوې، نو نه ښودل کېږي.',
   toolParamMissingProperty: 'اړینه کیلي “{key}” په سکیمه کې برابره ځانګړنه نه لري.',
   toolParamBooleanTrue: 'سم',

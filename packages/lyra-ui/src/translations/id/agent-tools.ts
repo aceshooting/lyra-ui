@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Nilai apa pun diperbolehkan',
   schemaViewerNoValue: 'Tidak ada nilai yang diperbolehkan',
   schemaViewerDepthLimit: 'Skema bertingkat di luar kedalaman {depth} tidak ditampilkan: {names}',
+  schemaViewerOmittedKeywords: 'Kata kunci yang tidak ditampilkan: {names}',
   schemaViewerIncomplete: 'Beberapa bagian skema ini terlalu besar atau tidak dapat dibaca, sehingga tidak ditampilkan.',
   toolParamMissingProperty: 'Kunci wajib “{key}” tidak memiliki properti yang cocok dalam skema.',
   toolParamBooleanTrue: 'Benar',

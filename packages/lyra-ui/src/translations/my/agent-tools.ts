@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'မည်သည့်တန်ဖိုးကိုမဆို ခွင့်ပြုသည်',
   schemaViewerNoValue: 'မည်သည့်တန်ဖိုးကိုမျှ ခွင့်မပြုပါ',
   schemaViewerDepthLimit: 'အနက် {depth} ထက်ကျော်သော အတွင်းပိုင်း schema များကို မပြထားပါ: {names}',
+  schemaViewerOmittedKeywords: 'မပြထားသော သော့ချက်စကားလုံးများ: {names}',
   schemaViewerIncomplete: 'ဤ schema ၏ အချို့အပိုင်းများသည် အလွန်ကြီးသောကြောင့် သို့မဟုတ် ဖတ်၍မရသောကြောင့် မပြထားပါ။',
   toolParamMissingProperty: 'လိုအပ်သော ကီး “{key}” နှင့် ကိုက်ညီသည့် schema ပိုင်ဆိုင်မှု မရှိပါ။',
   toolParamBooleanTrue: 'မှန်',

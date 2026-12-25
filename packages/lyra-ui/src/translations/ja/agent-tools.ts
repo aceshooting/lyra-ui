@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: '任意の値を使用できます',
   schemaViewerNoValue: '使用できる値はありません',
   schemaViewerDepthLimit: '深さ {depth} を超える入れ子のスキーマは表示されません：{names}',
+  schemaViewerOmittedKeywords: '表示されないキーワード：{names}',
   schemaViewerIncomplete: 'このスキーマの一部は、大きすぎるか読み取れなかったため表示されません。',
   toolParamMissingProperty: '必須キー「{key}」に対応するスキーマプロパティがありません。',
   toolParamBooleanTrue: '真',

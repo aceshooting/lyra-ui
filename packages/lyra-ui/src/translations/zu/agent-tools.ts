@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Noma yiliphi inani livunyelwe',
   schemaViewerNoValue: 'Alikho inani elivunyelwe',
   schemaViewerDepthLimit: 'Ama-schema angaphakathi adlula ukujula {depth} awaboniswa: {names}',
+  schemaViewerOmittedKeywords: 'Amagama angukhiye angaboniswa: {names}',
   schemaViewerIncomplete: 'Ezinye izingxenye zale schema bezinkulu kakhulu noma azifundekanga, ngakho aziboniswa.',
   toolParamMissingProperty: 'Ukhiye odingekayo othi “{key}” awunaso isici esihambisana nawo ku-schema.',
   toolParamBooleanTrue: 'Yiqiniso',

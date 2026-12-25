@@ -13,6 +13,18 @@ export function clipText(text: string): string {
     : text;
 }
 
+/** Characters that a reader cannot see or tell apart, and those that separate or quote listed names. */
+const UNCLEAR_NAME = /[,|"]|[^\P{C}]|[^\P{Z} ]|^ | $| {2}/u;
+
+/** A name from the schema as shown text. One that could pass for another is quoted, with every
+ *  invisible character spelled out. */
+export function nameText(name: string): string {
+  if (name !== '' && !UNCLEAR_NAME.test(name)) return clipText(name);
+  return clipText(JSON.stringify(name).replace(/[^\P{C}]|[^\P{Z} ]|(?<= ) /gu, (character) =>
+    Array.from({ length: character.length }, (_, index) =>
+      `\\u${character.charCodeAt(index).toString(16).padStart(4, '0')}`).join('')));
+}
+
 const presentIndexCache = new WeakMap<readonly unknown[], readonly number[]>();
 
 /**

@@ -8,7 +8,7 @@ import {
   isBooleanSchema,
   isPlainSchemaRecord,
 } from './schema-viewer-snapshot.js';
-import { clipText, constraintValue, formatConstraintList, requiredList, unmatchedRequired } from './schema-viewer-values.js';
+import { clipText, constraintValue, formatConstraintList, nameText, requiredList, unmatchedRequired } from './schema-viewer-values.js';
 import type { JsonSchemaNode } from './schema-viewer-types.js';
 
 const MAX_REF_HOPS = 16;
@@ -18,6 +18,7 @@ const SCALAR_KEYWORDS = [
   'format', 'pattern', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
   'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
 ] as const;
+const CONDITION_KEYWORDS = ['not', 'if', 'then', 'else'] as const;
 const IDENTITY_KEYWORDS = ['title', '$id', '$schema', '$comment'] as const;
 const HANDLED_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
   ...SCALAR_KEYWORDS, ...IDENTITY_KEYWORDS,
@@ -25,6 +26,15 @@ const HANDLED_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
   '$ref', 'type', 'description', 'required', 'deprecated', 'uniqueItems',
   'enum', 'const', 'default', 'examples',
 ]);
+
+/** Keywords that leave the accepted values as they are. */
+const NEUTRAL_KEYWORDS: ReadonlySet<string> = new Set([
+  ...IDENTITY_KEYWORDS, '$ref', '$defs', 'definitions', 'description', 'default', 'examples', 'deprecated',
+]);
+
+/** Whether nothing on the node itself narrows the values that its reference accepts. */
+export const isUnconstrained = (schema: JsonSchemaNode): boolean =>
+  Object.keys(schema).every((key) => NEUTRAL_KEYWORDS.has(key));
 
 /** Definitions belong to the record that declares them; a reference does not bring them along. */
 const isDefinitionsKeyword = (key: string): boolean => key === '$defs' || key === 'definitions';
@@ -37,10 +47,8 @@ function isShownKeyword(key: string, value: unknown): boolean {
   switch (key) {
     case 'items':
       return typeof value === 'boolean' || Array.isArray(value) || isPlainSchemaRecord(value);
-    case 'additionalProperties':
+    case 'additionalProperties': case 'not': case 'if': case 'then': case 'else':
       return typeof value === 'boolean' || isPlainSchemaRecord(value);
-    case 'not': case 'if': case 'then': case 'else':
-      return isPlainSchemaRecord(value);
     case 'title': case '$id': case '$schema': case '$comment':
       return typeof value === 'string';
     case 'description': case '$ref':
@@ -70,12 +78,12 @@ export function readKeyword(key: string, schema: JsonSchemaNode, target?: JsonSc
     : undefined;
 }
 
-/** The type badge text: usable names of a partly malformed list still show. */
+/** The type badge text: usable names of a partly malformed list still show. A schema that states no
+ *  type gets none, because keywords such as `properties` do not restrict other types. */
 export function schemaTypeText(schema: JsonSchemaNode, target?: JsonSchemaNode): string {
   const raw = readKeyword('type', schema, target) ?? schema.type ?? target?.type;
-  if (Array.isArray(raw)) return raw.filter((entry) => typeof entry === 'string').join(' | ');
-  if (typeof raw === 'string') return raw;
-  return readKeyword('properties', schema, target) ? 'object' : '';
+  const names = (Array.isArray(raw) ? raw : [raw]) as readonly unknown[];
+  return names.filter((entry): entry is string => typeof entry === 'string' && entry !== '').map(nameText).join(' | ');
 }
 
 function resolveLocalRefPointer(root: JsonSchemaNode, ref: string): JsonSchemaNode | undefined {
@@ -143,6 +151,11 @@ function pointerSegment(value: string): string {
   return value.replace(/~/g, '~0').replace(/\//g, '~1');
 }
 
+/** Names that the branches of other keywords carry, and the prefix that tells a property from them. */
+const BRANCH_NAME = /^(?:(?:not|if|then|else|items|additionalProperties)$|(?:items|allOf|anyOf|oneOf|patternProperties)\[|(?:properties|\$defs|definitions)\/)/;
+
+const propertyText = (key: string): string => `${BRANCH_NAME.test(key) ? 'properties/' : ''}${nameText(key)}`;
+
 function* recordChildren(
   keyword: string,
   map: unknown,
@@ -172,9 +185,9 @@ export function* schemaChildren(
   target: JsonSchemaNode | undefined,
   path: string,
 ): Generator<SchemaChild> {
-  yield* recordChildren('properties', readKeyword('properties', schema, target), path, (key) => ({ name: key, property: key }));
+  yield* recordChildren('properties', readKeyword('properties', schema, target), path, (key) => ({ name: propertyText(key), property: key }));
   yield* recordChildren('patternProperties', readKeyword('patternProperties', schema, target), path, (key) => ({
-    name: `patternProperties[${key}]`,
+    name: `patternProperties[${nameText(key)}]`,
   }));
   const additional = readKeyword('additionalProperties', schema, target);
   if (isPlainSchemaRecord(additional)) {
@@ -183,7 +196,7 @@ export function* schemaChildren(
   for (const keyword of ARRAY_SCHEMA_BRANCH_KEYS) {
     yield* listChildren(keyword, readKeyword(keyword, schema, target), path);
   }
-  for (const keyword of ['not', 'if', 'then', 'else']) {
+  for (const keyword of CONDITION_KEYWORDS) {
     const branch = readKeyword(keyword, schema, target);
     if (isPlainSchemaRecord(branch)) yield { name: keyword, node: branch, path: `${path}/${keyword}` };
   }
@@ -192,7 +205,7 @@ export function* schemaChildren(
   if (single) yield { name: 'items', node: single, path: `${path}/items` };
   else yield* listChildren('items', items, path);
   for (const keyword of ['$defs', 'definitions']) {
-    yield* recordChildren(keyword, readKeyword(keyword, schema), path, (key) => ({ name: `${keyword}/${key}` }));
+    yield* recordChildren(keyword, readKeyword(keyword, schema), path, (key) => ({ name: `${keyword}/${nameText(key)}` }));
   }
 }
 
@@ -271,7 +284,14 @@ export function constraintRows(
   SCALAR_KEYWORDS.forEach(addValue);
   addValue('uniqueItems');
   addValue('deprecated');
-  if (typeof read('additionalProperties') === 'boolean') addValue('additionalProperties');
+  for (const key of ['additionalProperties', ...CONDITION_KEYWORDS]) {
+    if (typeof read(key) === 'boolean') addValue(key);
+  }
+  // Without an entry there is no node below, although an empty anyOf or oneOf accepts nothing.
+  for (const key of ARRAY_SCHEMA_BRANCH_KEYS) {
+    const branches = read(key);
+    if (Array.isArray(branches) && Object.keys(branches).length === 0 && droppedKeysOf(branches).length === 0) addList(key);
+  }
   addList('enum');
   addValue('const');
   addValue('default');
@@ -336,14 +356,14 @@ export function collectOmittedKeywords(
       const value = record[key];
       if (value === undefined || (key === 'description' && value === '')) continue;
       if (!isShown(key, value)) {
-        add(key, `${prefix}${key}`);
+        add(key, `${prefix}${nameText(pointerSegment(key))}`);
         continue;
       }
       if (key === 'required' && !requiredList(value as readonly unknown[]).wellFormed) add(key, `${prefix}${key}`);
       if (!isSchemaContainer(key, value)) continue;
-      for (const entry of unusableEntries(value)) add(key, `${prefix}${key}/${pointerSegment(entry)}`);
+      for (const entry of unusableEntries(value)) add(key, `${prefix}${key}/${nameText(pointerSegment(entry))}`);
     }
-    for (const key of droppedKeysOf(record)) add(key, `${prefix}${key}`);
+    for (const key of droppedKeysOf(record)) add(key, `${prefix}${nameText(pointerSegment(key))}`);
   };
   inspect(schema, '', isShownKeyword);
   for (const [index, hop] of hops.entries()) {

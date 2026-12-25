@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Gatiin kamiyyuu ni eeyyamama',
   schemaViewerNoValue: 'Gatiin tokkollee hin eeyyamamu',
   schemaViewerDepthLimit: 'Iskimaawwan keessaa gadi fageenya {depth} darban hin agarsiifamne: {names}',
+  schemaViewerOmittedKeywords: 'Jechoota ijoo hin agarsiifamne: {names}',
   schemaViewerIncomplete: 'Kutaaleen iskimaa kanaa tokko tokko baayʼee guddaa turan yookaan dubbifamuu hin dandeenye, kanaafuu hin agarsiifamne.',
   toolParamMissingProperty: 'Furtuun dirqamaa “{key}” amaloota iskimaa walsimu hin qabu.',
   toolParamBooleanTrue: 'Dhugaa',

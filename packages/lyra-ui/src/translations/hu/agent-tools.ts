@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Bármilyen érték megengedett',
   schemaViewerNoValue: 'Semmilyen érték nem megengedett',
   schemaViewerDepthLimit: 'A(z) {depth}. szintnél mélyebb beágyazott sémák nem láthatók: {names}',
+  schemaViewerOmittedKeywords: 'Nem látható kulcsszavak: {names}',
   schemaViewerIncomplete: 'A séma egyes részei túl nagyok voltak vagy nem voltak olvashatók, ezért nem láthatók.',
   toolParamMissingProperty: 'A kötelező „{key}” kulcsnak nincs megfelelő sématulajdonsága.',
   toolParamBooleanTrue: 'Igaz',

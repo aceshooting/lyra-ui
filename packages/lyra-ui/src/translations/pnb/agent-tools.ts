@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'کوئی وی قدر منظور اے',
   schemaViewerNoValue: 'کوئی قدر منظور نئیں',
   schemaViewerDepthLimit: 'ڈونگھائی {depth} توں اگے دے اندرلے سکیمے نئیں وکھائے گئے: {names}',
+  schemaViewerOmittedKeywords: 'نہ وکھائے گئے کی ورڈ: {names}',
   schemaViewerIncomplete: 'ایس سکیمے دے کجھ حصے بہت وڈے سن یا پڑھے نئیں جا سکے، ایس لئی نئیں وکھائے گئے۔',
   toolParamMissingProperty: 'لازمی کنجی “{key}” لئی سکیمے وچ میل کھاندی خاصیت نئیں۔',
   toolParamBooleanTrue: 'درست',

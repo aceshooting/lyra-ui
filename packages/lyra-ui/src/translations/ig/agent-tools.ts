@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'A na-anabata uru ọ bụla',
   schemaViewerNoValue: 'A naghị anabata uru ọ bụla',
   schemaViewerDepthLimit: 'A naghị egosi atụmatụ dị n’ime karịrị omimi {depth}: {names}',
+  schemaViewerOmittedKeywords: 'Mkpụrụokwu ndị a na-egosighị: {names}',
   schemaViewerIncomplete: 'Akụkụ ụfọdụ nke atụmatụ a buru oke ibu ma ọ bụ enweghị ike ịgụ ha, ya mere egosighị ha.',
   toolParamMissingProperty: 'Igodo achọrọ “{key}” enweghị njirimara dabara na atụmatụ.',
   toolParamBooleanTrue: 'Eziokwu',

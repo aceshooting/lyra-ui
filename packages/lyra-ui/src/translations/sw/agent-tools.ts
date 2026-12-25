@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Thamani yoyote inaruhusiwa',
   schemaViewerNoValue: 'Hakuna thamani inayoruhusiwa',
   schemaViewerDepthLimit: 'Schema za ndani zilizo zaidi ya kina {depth} hazionyeshwi: {names}',
+  schemaViewerOmittedKeywords: 'Maneno muhimu yasiyoonyeshwa: {names}',
   schemaViewerIncomplete: 'Baadhi ya sehemu za schema hii zilikuwa kubwa mno au hazikuweza kusomwa, kwa hivyo hazionyeshwi.',
   toolParamMissingProperty: 'Ufunguo unaohitajika “{key}” hauna sifa inayolingana kwenye schema.',
   toolParamBooleanTrue: 'Kweli',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'कोई भी मान मान्य है',
   schemaViewerNoValue: 'कोई मान मान्य नहीं है',
   schemaViewerDepthLimit: 'गहराई {depth} से आगे के नेस्टेड स्कीमा नहीं दिखाए गए हैं: {names}',
+  schemaViewerOmittedKeywords: 'नहीं दिखाए गए कीवर्ड: {names}',
   schemaViewerIncomplete: 'इस स्कीमा के कुछ हिस्से बहुत बड़े थे या पढ़े नहीं जा सके, इसलिए नहीं दिखाए गए हैं।',
   toolParamMissingProperty: 'ज़रूरी कुंजी “{key}” के लिए स्कीमा में कोई मेल खाती प्रॉपर्टी नहीं है।',
   toolParamBooleanTrue: 'सही',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Istalgan qiymatga ruxsat beriladi',
   schemaViewerNoValue: 'Hech qanday qiymatga ruxsat berilmaydi',
   schemaViewerDepthLimit: '{depth} chuqurlikdan keyingi ichki sxemalar koʻrsatilmaydi: {names}',
+  schemaViewerOmittedKeywords: 'Koʻrsatilmaydigan kalit soʻzlar: {names}',
   schemaViewerIncomplete: 'Bu sxemaning ayrim qismlari juda katta boʻlgani yoki oʻqib boʻlmagani uchun koʻrsatilmaydi.',
   toolParamMissingProperty: 'Majburiy “{key}” kaliti uchun mos sxema xususiyati yoʻq.',
   toolParamBooleanTrue: 'Rost',

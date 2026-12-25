@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Toute valeur est autorisée',
   schemaViewerNoValue: 'Aucune valeur n’est autorisée',
   schemaViewerDepthLimit: 'Les schémas imbriqués au-delà de la profondeur {depth} ne sont pas affichés : {names}',
+  schemaViewerOmittedKeywords: 'Mots-clés non affichés : {names}',
   schemaViewerIncomplete: 'Certaines parties de ce schéma étaient trop volumineuses ou illisibles et ne sont pas affichées.',
   toolParamMissingProperty: 'La clé requise « {key} » n’a aucune propriété correspondante dans le schéma.',
   toolParamBooleanTrue: 'Vrai',

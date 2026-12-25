@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'هر مقدار مجاز است',
   schemaViewerNoValue: 'هیچ مقدار مجاز نیست',
   schemaViewerDepthLimit: 'طرح‌های تودرتوی فراتر از عمق {depth} نمایش داده نمی‌شوند: {names}',
+  schemaViewerOmittedKeywords: 'کلمات کلیدی نمایش‌داده‌نشده: {names}',
   schemaViewerIncomplete: 'بعضی بخش‌های این طرح بسیار بزرگ بودند یا خوانده نشدند و نمایش داده نمی‌شوند.',
   toolParamMissingProperty: 'کلید الزامی «{key}» ویژگی همسانی در طرح ندارد.',
   toolParamBooleanTrue: 'درست',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Leidžiama bet kokia reikšmė',
   schemaViewerNoValue: 'Jokia reikšmė neleidžiama',
   schemaViewerDepthLimit: 'Įdėtosios schemos, esančios giliau nei {depth}, nerodomos: {names}',
+  schemaViewerOmittedKeywords: 'Nerodomi raktažodžiai: {names}',
   schemaViewerIncomplete: 'Kai kurios šios schemos dalys buvo per didelės arba jų nepavyko perskaityti, todėl jos nerodomos.',
   toolParamMissingProperty: 'Privalomas raktas „{key}“ neturi atitinkamos schemos savybės.',
   toolParamBooleanTrue: 'Taip',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'أي قيمة مسموح بها',
   schemaViewerNoValue: 'لا يُسمح بأي قيمة',
   schemaViewerDepthLimit: 'لا تظهر المخططات المتداخلة بعد العمق {depth}: {names}',
+  schemaViewerOmittedKeywords: 'كلمات مفتاحية غير ظاهرة: {names}',
   schemaViewerIncomplete: 'بعض أجزاء هذا المخطط كبيرة جدًا أو تعذرت قراءتها، ولذلك لا تظهر.',
   toolParamMissingProperty: 'المفتاح المطلوب “{key}” ليس له خاصية مطابقة في المخطط.',
   toolParamBooleanTrue: 'صحيح',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Lubatud on mis tahes väärtus',
   schemaViewerNoValue: 'Ükski väärtus pole lubatud',
   schemaViewerDepthLimit: 'Pesastatud skeeme sügavamal kui {depth} ei kuvata: {names}',
+  schemaViewerOmittedKeywords: 'Kuvamata võtmesõnad: {names}',
   schemaViewerIncomplete: 'Mõned selle skeemi osad olid liiga suured või neid ei saanud lugeda ning neid ei kuvata.',
   toolParamMissingProperty: 'Kohustuslikul võtmel „{key}” puudub vastav skeemi atribuut.',
   toolParamBooleanTrue: 'Tõene',

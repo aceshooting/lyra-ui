@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Nilai apa wae diidini',
   schemaViewerNoValue: 'Ora ana nilai sing diidini',
   schemaViewerDepthLimit: 'Skema njero sing ngluwihi jero {depth} ora ditampilake: {names}',
+  schemaViewerOmittedKeywords: 'Tembung kunci sing ora ditampilake: {names}',
   schemaViewerIncomplete: 'Sawetara perangan skema iki kegedhen utawa ora bisa diwaca, mula ora ditampilake.',
   toolParamMissingProperty: 'Kunci wajib “{key}” ora duwe properti skema sing cocog.',
   toolParamBooleanTrue: 'Bener',

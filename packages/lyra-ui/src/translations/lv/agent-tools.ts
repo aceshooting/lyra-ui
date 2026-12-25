@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Atļauta jebkura vērtība',
   schemaViewerNoValue: 'Neviena vērtība nav atļauta',
   schemaViewerDepthLimit: 'Ligzdotās shēmas dziļāk par {depth} netiek rādītas: {names}',
+  schemaViewerOmittedKeywords: 'Atslēgvārdi, kas netiek rādīti: {names}',
   schemaViewerIncomplete: 'Dažas šīs shēmas daļas bija pārāk lielas vai tās nevarēja nolasīt, tāpēc tās netiek rādītas.',
   toolParamMissingProperty: 'Obligātajai atslēgai “{key}” nav atbilstoša shēmas rekvizīta.',
   toolParamBooleanTrue: 'Patiess',

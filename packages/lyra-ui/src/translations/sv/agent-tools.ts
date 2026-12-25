@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Alla värden är tillåtna',
   schemaViewerNoValue: 'Inga värden är tillåtna',
   schemaViewerDepthLimit: 'Kapslade scheman bortom djup {depth} visas inte: {names}',
+  schemaViewerOmittedKeywords: 'Nyckelord som inte visas: {names}',
   schemaViewerIncomplete: 'Vissa delar av schemat var för stora eller kunde inte läsas och visas inte.',
   toolParamMissingProperty: 'Den obligatoriska nyckeln ”{key}” har ingen motsvarande schemaegenskap.',
   toolParamBooleanTrue: 'Sant',

@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'All Wäert ass erlaabt',
   schemaViewerNoValue: 'Kee Wäert ass erlaabt',
   schemaViewerDepthLimit: 'Verschachtelt Schemaen iwwer d’Déift {depth} eraus ginn net ugewisen: {names}',
+  schemaViewerOmittedKeywords: 'Schlësselwierder, déi net ugewise ginn: {names}',
   schemaViewerIncomplete: 'E puer Deeler vun dësem Schema waren ze grouss oder konnten net gelies ginn a ginn net ugewisen.',
   toolParamMissingProperty: 'Fir den obligatoresche Schlëssel „{key}“ gëtt et keng passend Schema-Eegenschaft.',
   toolParamBooleanTrue: 'Wouer',

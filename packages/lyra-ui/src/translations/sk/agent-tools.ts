@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Povolená je ľubovoľná hodnota',
   schemaViewerNoValue: 'Nie je povolená žiadna hodnota',
   schemaViewerDepthLimit: 'Vnorené schémy za hĺbkou {depth} sa nezobrazujú: {names}',
+  schemaViewerOmittedKeywords: 'Nezobrazené kľúčové slová: {names}',
   schemaViewerIncomplete: 'Niektoré časti tejto schémy boli príliš veľké alebo sa nedali prečítať, a preto sa nezobrazujú.',
   toolParamMissingProperty: 'Povinný kľúč „{key}“ nemá zodpovedajúcu vlastnosť schémy.',
   toolParamBooleanTrue: 'Pravda',

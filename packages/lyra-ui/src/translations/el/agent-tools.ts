@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Επιτρέπεται οποιαδήποτε τιμή',
   schemaViewerNoValue: 'Δεν επιτρέπεται καμία τιμή',
   schemaViewerDepthLimit: 'Τα ένθετα σχήματα πέρα από το βάθος {depth} δεν εμφανίζονται: {names}',
+  schemaViewerOmittedKeywords: 'Λέξεις-κλειδιά που δεν εμφανίζονται: {names}',
   schemaViewerIncomplete: 'Ορισμένα μέρη αυτού του σχήματος ήταν πολύ μεγάλα ή δεν ήταν δυνατή η ανάγνωσή τους και δεν εμφανίζονται.',
   toolParamMissingProperty: 'Το απαιτούμενο κλειδί «{key}» δεν έχει αντίστοιχη ιδιότητα σχήματος.',
   toolParamBooleanTrue: 'Αληθές',

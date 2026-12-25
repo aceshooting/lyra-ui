@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: '允许任意值',
   schemaViewerNoValue: '不允许任何值',
   schemaViewerDepthLimit: '深度超过{depth}的嵌套 schema 未显示：{names}',
+  schemaViewerOmittedKeywords: '未显示的关键字：{names}',
   schemaViewerIncomplete: '此 schema 的某些部分过大或无法读取，因此未显示。',
   toolParamMissingProperty: '必填键“{key}”没有匹配的 schema 属性。',
   toolParamBooleanTrue: '真',

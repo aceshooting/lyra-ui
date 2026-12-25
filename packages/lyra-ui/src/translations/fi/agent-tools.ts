@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Mikä tahansa arvo sallitaan',
   schemaViewerNoValue: 'Mitään arvoa ei sallita',
   schemaViewerDepthLimit: 'Sisäkkäisiä skeemoja syvyyden {depth} jälkeen ei näytetä: {names}',
+  schemaViewerOmittedKeywords: 'Avainsanat, joita ei näytetä: {names}',
   schemaViewerIncomplete: 'Jotkin tämän skeeman osat olivat liian suuria tai niitä ei voitu lukea, eikä niitä näytetä.',
   toolParamMissingProperty: 'Pakolliselle avaimelle ”{key}” ei ole vastaavaa skeeman ominaisuutta.',
   toolParamBooleanTrue: 'Tosi',

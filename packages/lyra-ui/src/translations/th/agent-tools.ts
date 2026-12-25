@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'อนุญาตทุกค่า',
   schemaViewerNoValue: 'ไม่อนุญาตค่าใดเลย',
   schemaViewerDepthLimit: 'ไม่แสดงสคีมาที่ซ้อนกันเกินระดับความลึก {depth}: {names}',
+  schemaViewerOmittedKeywords: 'คีย์เวิร์ดที่ไม่แสดง: {names}',
   schemaViewerIncomplete: 'บางส่วนของสคีมานี้มีขนาดใหญ่เกินไปหรืออ่านไม่ได้ จึงไม่แสดง',
   toolParamMissingProperty: 'คีย์ที่จำเป็น “{key}” ไม่มีพร็อพเพอร์ตีในสคีมาที่ตรงกัน',
   toolParamBooleanTrue: 'จริง',

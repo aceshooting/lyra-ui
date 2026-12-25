@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'ማንኛውም እሴት ይፈቀዳል',
   schemaViewerNoValue: 'ምንም እሴት አይፈቀድም',
   schemaViewerDepthLimit: 'ከጥልቀት {depth} በላይ ያሉ የውስጥ ስኪማዎች አይታዩም፦ {names}',
+  schemaViewerOmittedKeywords: 'ያልታዩ ቁልፍ ቃላት፦ {names}',
   schemaViewerIncomplete: 'አንዳንድ የዚህ ስኪማ ክፍሎች በጣም ትልቅ ስለሆኑ ወይም ሊነበቡ ስላልቻሉ አይታዩም።',
   toolParamMissingProperty: 'አስፈላጊው “{key}” ቁልፍ በስኪማው ውስጥ ተዛማጅ ባህሪ የለውም።',
   toolParamBooleanTrue: 'እውነት',

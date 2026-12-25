@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Any value dey okay',
   schemaViewerNoValue: 'No value dey okay',
   schemaViewerDepthLimit: 'Inside schemas wey pass depth {depth} no show: {names}',
+  schemaViewerOmittedKeywords: 'Keywords wey no show: {names}',
   schemaViewerIncomplete: 'Some parts of dis schema too big or we no fit read dem, so dem no show.',
   toolParamMissingProperty: 'Required key “{key}” no get schema property wey match am.',
   toolParamBooleanTrue: 'Na true',

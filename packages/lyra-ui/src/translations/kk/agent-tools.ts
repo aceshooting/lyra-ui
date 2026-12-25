@@ -81,6 +81,7 @@ const strings: LyraLocaleStrings = {
   schemaViewerAnyValue: 'Кез келген мәнге рұқсат етіледі',
   schemaViewerNoValue: 'Ешқандай мәнге рұқсат етілмейді',
   schemaViewerDepthLimit: '{depth} тереңдігінен кейінгі кірістірілген схемалар көрсетілмейді: {names}',
+  schemaViewerOmittedKeywords: 'Көрсетілмейтін кілт сөздер: {names}',
   schemaViewerIncomplete: 'Бұл схеманың кейбір бөліктері тым үлкен болды немесе оқылмады, сондықтан көрсетілмейді.',
   toolParamMissingProperty: 'Міндетті «{key}» кілтіне сәйкес схема қасиеті жоқ.',
   toolParamBooleanTrue: 'Ақиқат',
