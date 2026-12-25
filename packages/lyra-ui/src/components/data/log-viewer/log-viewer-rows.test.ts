@@ -142,7 +142,7 @@ describe('<lr-log-viewer> timestamps and detail limits', () => {
     el.setAttribute('timestamp-format', 'datetime');
     await elementUpdated(el);
     const shown = part(el, 'timestamp').textContent!;
-    expect(shown).to.equal(new Intl.DateTimeFormat(el.effectiveLocale, {
+    expect(shown).to.equal(new Intl.DateTimeFormat((el as unknown as { effectiveLocale: string }).effectiveLocale, {
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false,
     }).format(MOMENT));

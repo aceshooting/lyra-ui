@@ -193,7 +193,14 @@ uses for its own `[part="body"]`.
 - `math: boolean = false` — renders `$inline$` and `$$block$$` TeX via the optional `katex` peer,
   lazy-loaded the same way as `marked`/`dompurify`/`shiki`. Inline delimiters follow pandoc's rule:
   the opening `$` must be followed by a non-space, and the closing `$` must follow a non-space and
-  not precede a digit, so prose such as `$500 and $200` stays text. `\$` escapes a literal dollar.
+  not precede a digit, so prose such as `$500 and $200` stays text. The opening `$` also must not
+  follow a digit or a cased letter, so `10$ et 20$` and `US$5` stay text; a formula may still directly
+  follow Chinese, Japanese, Thai or Arabic text. `\$` escapes a literal dollar.
+- `mathFilter?: MarkdownMathFilter` (attribute: false) — `(tex: string, context: { display: boolean })
+  => boolean`, asked for each formula while `math` is on. Return `false` to keep the source text, for
+  example for shell variables such as `$HOME/$USER/bin`, which no delimiter rule can tell from TeX:
+  `(tex) => !/^[A-Z_]{2,}\b/.test(tex)`. Synchronous and side-effect-free; a filter that throws accepts
+  the formula. Keep the function stable, because assigning another one parses the document again.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set,
   `[part="content"]` scrolls internally past this height instead of growing the page. Invalid
   values are ignored.

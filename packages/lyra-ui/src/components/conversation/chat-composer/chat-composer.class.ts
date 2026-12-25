@@ -53,7 +53,7 @@ import {
 } from '../../../internal/aria-controls.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -251,6 +251,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
+    promptInputAttachments: LYRA_DEFAULT_promptInputAttachments,
     sendMessage: LYRA_DEFAULT_sendMessage,
     stopGenerating: LYRA_DEFAULT_stopGenerating,
     valueInvalid: LYRA_DEFAULT_valueInvalid,

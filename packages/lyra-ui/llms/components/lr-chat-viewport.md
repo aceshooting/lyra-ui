@@ -58,8 +58,11 @@ it. `bottomThreshold: number = 24` (attribute `bottom-threshold`) — px distanc
 counted as "at bottom," in both modes. While `follow` is released in slotted mode, the first visible
 message keeps its place when messages above it are added or change height, also at the very start of
 the transcript, so history prepended from `lr-reach-start` needs no scroll correction in the
-application. Native scroll anchoring does this where it acts; the component does it at scroll offset
-0, and at any offset in browsers without working native anchoring. `jumpIconOnly: boolean = false`
+application. The messages may sit in wrapper elements, such as one centred column or one section per
+day, and a "Show earlier" button or a date line above the first message does not take its place. An
+application that corrects the scroll offset itself is not corrected twice. Native scroll anchoring does
+this where it acts; the component does it at scroll offset 0, and at any offset in browsers without
+working native anchoring. `jumpIconOnly: boolean = false`
 (attribute `jump-icon-only`) renders a down chevron with a localized accessible name and, when
 there are unread messages, a localized unread count as its accessible description.
 `unreadStartIndex: number | null = null` (attribute `unread-start-index`) —

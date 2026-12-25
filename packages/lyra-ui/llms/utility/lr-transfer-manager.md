@@ -120,7 +120,6 @@ transfers and requests removing their IDs from the queue. Handle the request and
 snapshot back to the component. A paused job may still be waiting for its first worker. On resume,
 return it to `queued` until a worker starts it. A worker resuming an existing stream can report
 `active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
-
 `lr-page-change` fires when the reader opens another page of `withPagination`, with
 `{ page, pageSize, offset }`; `page` already has the new value then.
 

@@ -24231,6 +24231,11 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   still applies to a `readonly` canvas, and waits until the canvas has a rendered size (a hidden tab or
   closed dialog is framed when it is first shown). Selection, `lr-node-activate`/`lr-edge-activate`
   and arrow-key navigation keep working, and the wheel and touch swipes scroll the page.
+- `panWhileReadonly: boolean = false` (attribute `pan-while-readonly`, reflected) — keeps panning on a
+  `readonly` canvas: dragging the background, the wheel (with Shift, or sideways on a trackpad) and
+  the arrow keys on the viewport move over the graph and stop at its ends. Zoom and editing stay
+  locked. At an end the wheel scrolls the page; with `cooperativeGestures` a vertical wheel or swipe
+  always does.
 - `cooperativeGestures: boolean = false` (attribute `cooperative-gestures`, reflected) — shares
   scrolling with the page. The wheel zooms only while Ctrl or Meta is held; browsers that report a
   trackpad pinch as Ctrl+wheel keep pinch zoom. A vertical touch swipe scrolls the page, and a
@@ -24238,9 +24243,14 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   touch drag. Unset, every vertical wheel over an unlocked canvas zooms it.
 - `describePredecessors: boolean = false` (attribute `describe-predecessors`) — adds the nodes that
   lead directly to a node to its accessible name, for example “Node Merge, after Extract and Check”.
-  Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
+  A predecessor is named by its `data.label`, then its `accessibleLabel`, then its `id`, so a long
+  `accessibleLabel` does not repeat in the names of later nodes. Names follow edge order in a localized `Intl.ListFormat` list; the first five are named and the
   rest counted (“and 2 more”). Repeated edges, loops and missing nodes are ignored. Edge names and
   selection announcements stay short.
+- `withoutEdgeSelection: boolean = false` (attribute `without-edge-selection`) — leaves edges out of
+  the arrow-key order and of pointer selection, so arrow keys, Home and End move between nodes only
+  and `lr-edge-activate` does not fire. Each edge stays a named image, and `selectedEdgeIds` set by
+  the application is still drawn.
 - `presentation: FlowPresentation = 'canvas'` (`'canvas' | 'auto' | 'list'`) — see
   [list presentation](#list-presentation).
 - `selectedNodeIds: readonly string[] = []`, `selectedEdgeIds: readonly string[] = []` (attribute:
@@ -24250,12 +24260,18 @@ The following array admission, legacy auto-layout and complete-model snapshot ru
   arrays before emitting `lr-selection-change`; model shrinkage prunes stale ids without claiming
   a user selection gesture occurred.
 - `minZoom: number = 0.25` (attribute `min-zoom`), `maxZoom: number = 2` (attribute `max-zoom`)
+- `initialMinZoom?: number` (attribute `initial-min-zoom`) — lowest zoom of the first automatic
+  framing, kept within `minZoom` and `maxZoom`. A graph too long for it starts at its first layer
+  instead of being shrunk until its cards are unreadable; combine it with `panWhileReadonly` on a
+  `readonly` canvas. `fit()` still frames every node. Unset, the first framing shows every node.
 - `grid: number = 8` — snap step in content px for drags/nudges/drop positions (`0` disables
   snapping); also the dotted background's base spacing
 - `layerGap: number = 64` (attribute `layer-gap`), `nodeGap: number = 24` (attribute `node-gap`) —
   auto-layout layer/sibling spacing. The canvas measures rendered cards in layout space before its
   first pass; live changes to orientation, gaps, or card size trigger a new pass.
-- `decorations: FlowRunDecorations | null = null` (attribute: false) —
+- `decorations: FlowRunDecorations | null = null` (attribute: false) — the state of a node, its
+  `statusLabel` or the built-in status name, is part of the accessible name of its control (“Node
+  Merge, Running”), so leave it out of `accessibleLabel`. Value:
   `Record<nodeOrEdgeId, FlowRunDecoration>`, where `FlowRunDecoration` has `status` plus optional
   `progress`, `durationMs`, and `detail`; assignment is detached, deeply frozen, bounded to 10,000
   keys plus finite nested depth/entry budgets, and invalid statuses and records with unreadable `status`, `progress`, `durationMs` or `detail` fields are omitted independently, retaining valid neighbors. Reassign the
@@ -24271,6 +24287,8 @@ does. The width is the canvas's own allocation, not the browser window's. The li
 - Nodes appear in downstream order, layer by layer, in one ordered list. A connector marks each new
   layer, and every node shows what it follows (“After Extract and Check”), also as the description of
   its control.
+- Nodes of one layer (`[part="list-layer"]`) stand side by side where each has at least
+  `--lr-flow-canvas-list-item-size` (default `var(--lr-size-20rem)`); `100%` keeps one per line.
 - The same cards are used, authored or built in, with run decorations but without connection
   handles. Selection, `lr-node-activate`, `lr-selection-change`, arrow keys, Home/End and
   `focusNode()` work as on the canvas. Focus stays on its node when the presentation changes.
@@ -24322,7 +24340,7 @@ with a warning. Opposite-side companion slots share wrapping rails in narrow all
 authored cards receive the same pushed node, selection and decoration state as in array mode.
 
 **CSS parts:** `base`, `viewport`, `background`, `edges`, `edge`, `edge-label`, `edge-hit-area`,
-`arrowhead`, `list`, `list-item` (carries `data-layer-start` when it opens a layer) and
+`arrowhead`, `list`, `list-layer` (the nodes of one layer), `list-item` (carries `data-layer-start` when it opens a layer) and
 `list-relation` (the list presentation), `stub`
 (a dangling-edge stub line), `connection-line` (in-progress connect gesture), `node`, `empty`,
 `node-control` (the native per-node roving/activation control), `live-region`, `edge-list` (a
@@ -28795,9 +28813,12 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
 - `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
 - `showTimestamps: boolean = true` (attribute `show-timestamps`; displays locale-formatted timestamps)
+- `timestampFormat: LyraLogTimestampFormat = 'time'` (attribute `timestamp-format`; `time` shows the time of day, `datetime` the date as well; the copied text uses the same format, and `[part="timestamp"]` is a `<time>` with the exact moment in `datetime`)
 - `showSources: boolean = true` (attribute `show-sources`; displays entry source labels when present)
 - `maxEntries: number = 10000` (attribute `max-entries`; retention cap clamped to `1..10,000`)
 - `maxFieldLength: number = 2000` (attribute `max-field-length`; characters of one string value shown in the details, clamped to `1..100,000`; a longer value is cut and marked with `[part="field-value-truncated"]`; copy and export keep the whole value)
+- `maxFieldDepth: number = 6` (attribute `max-field-depth`; levels of nested values shown in the details below the first, clamped to `0..12`; a deeper value is shown as `{…}` or `[…]`)
+- `maxFieldRows: number = 200` (attribute `max-field-rows`; rows shown in the details of one entry, clamped to `1..5,000`)
 - `withoutExport: boolean = false` (attribute `without-export`; leaves out the export control; `exportJsonl()` stays available to the application)
 - `withoutCopy: boolean = false` (attribute `without-copy`; leaves out the copy button of every entry)
 - `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `search` the application set)
@@ -28813,6 +28834,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 
 **Types & event payloads:**
 - `LyraLogEntry { readonly id?: string; readonly timestamp?: string | number | Date; readonly level?: LyraLogLevel; readonly source?: string; readonly message: string; readonly note?: string; readonly fields?: Readonly<Record<string, unknown>> }`
+- `LyraLogTimestampFormat = 'time' | 'datetime'`
 - `LyraLogSelectDetail { readonly entry: LyraLogEntry; readonly index: number; readonly expanded: boolean }`
 - `LyraLogFollowChangeDetail { readonly following: boolean }`
 - `LyraLogFilterChangeDetail { readonly levels: readonly LyraLogLevel[]; readonly search: string; readonly regex: boolean; readonly regexError: boolean; readonly matchCount: number; readonly filteredCount: number }`
@@ -28820,6 +28842,8 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `LyraLogExportDetail { readonly format: 'jsonl'; readonly count: number; readonly content: string }`
 
 **Entries without a level:** an entry whose `level` is missing or not one of the six levels is shown without a severity badge. Its `entry` in events and `entries`, its copied text and its JSONL line have no level either. No level filter counts it, and it is hidden while `levels` selects at least one level.
+
+**Rows and details:** the text of a row can be selected; dragging, double-clicking or Shift-clicking over it selects text without activating the row. A plain click, Enter or Space selects the row and toggles its `fields`; `[part="expand-button"]` is the separate disclosure button for the same details. A row is named by its time, level, source and note, and described by its message. With `wrap`, a long `source` wraps too and a message without enough room beside it starts on its own line.
 
 **Notes:** `note` is a short remark about an entry, for example `2 fields withheld`. It appears in the row before the message, is part of the row's accessible name, and is included in the copied text and the JSONL line. Search does not match it.
 
@@ -28829,7 +28853,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 
 **Slots:** `empty` — custom empty-state content.
 
-**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `note`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `field-value-truncated`, `fields-truncated`, `empty`, and `jump-to-latest`.
+**CSS parts:** `base`, `toolbar`, `search-group`, `search-icon`, `search-input`, `search-clear`, `regex-toggle`, `regex-toggle-active`, `match-nav`, `match-count`, `prev-match`, `next-match`, `level-filters`, `level-filter`, `level-filter-trace`, `level-filter-debug`, `level-filter-info`, `level-filter-warn`, `level-filter-error`, `level-filter-fatal`, `level-filter-active`, `level-count`, `actions`, `wrap-toggle`, `wrap-toggle-active`, `follow-toggle`, `follow-toggle-active`, `export-button`, `regex-warning`, `limit`, `viewport-wrap`, `viewport`, `list`, `entry`, `entry-level-trace`, `entry-level-debug`, `entry-level-info`, `entry-level-warn`, `entry-level-error`, `entry-level-fatal`, `row-header`, `row`, `row-level-trace`, `row-level-debug`, `row-level-info`, `row-level-warn`, `row-level-error`, `row-level-fatal`, `row-selected`, `row-match`, `row-active-match`, `row-expandable`, `expand-button`, `expand-icon`, `timestamp`, `level`, `level-trace`, `level-debug`, `level-info`, `level-warn`, `level-error`, `level-fatal`, `source`, `note`, `message`, `match`, `match-active`, `copy-button`, `detail`, `fields-table`, `field-row`, `field-key`, `field-value`, `field-value-truncated`, `fields-truncated`, `empty`, and `jump-to-latest`.
 
 **Themeable custom properties:** `--lr-log-viewer-height` (default `var(--lr-size-24rem)`), `--lr-log-viewer-surface-color`, `--lr-log-viewer-toolbar-bg`, `--lr-log-viewer-border-color`, `--lr-log-viewer-radius`, `--lr-log-viewer-row-border-color`, `--lr-log-viewer-row-hover-bg`, `--lr-log-viewer-row-active-bg`, `--lr-log-viewer-row-selected-bg`, `--lr-log-viewer-warn-row-bg`, `--lr-log-viewer-error-row-bg`, `--lr-log-viewer-button-hover-bg`, `--lr-log-viewer-button-active-bg`, `--lr-log-viewer-toggle-active-bg`, `--lr-log-viewer-jump-bg`, `--lr-log-viewer-jump-hover-bg`, and `--lr-log-viewer-jump-active-bg`.
 
@@ -42755,7 +42779,7 @@ Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or 
 `attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions | readonly LyraMentionTriggerOptions[]): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
 terminators?: readonly string[] | undefined; wordStart?: boolean | undefined;
-escape?: string | undefined; requireMatches?: boolean | undefined;
+escape?: string | undefined; escapeDoubling?: boolean | undefined; requireMatches?: boolean | undefined;
 items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined }`.
 
 ```ts
@@ -42794,7 +42818,8 @@ A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the
 candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
 `popover.items` arrives later; Enter, Tab and Escape stay with the field meanwhile. `escape` names the
 text that turns a trigger into plain text: with `escape: '\\'`, `\{{` never opens the list, while a
-doubled `\\{{` is a literal backslash followed by a working trigger. The escape stays in the field for
+doubled `\\{{` is a literal backslash followed by a working trigger. Set `escapeDoubling: false` for a
+syntax in which any escape right before the trigger makes it plain text. The escape stays in the field for
 your parser to read.
 
 An item inserts its `label`. Set `insertText` to insert something else, and `replaceTrigger: true` to
@@ -44890,6 +44915,16 @@ is collapsed.
 - `focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined` (property only) —
   names the element that takes focus when the transfer holding it is removed. Return nothing for the
   default described below.
+- `actionsIconOnly: boolean = false` (attribute `actions-icon-only`, reflected) — shows the built-in
+  actions of each row as icons; their label stays in the accessible name and the tooltip. A custom action
+  has its own `iconOnly`, and the actions for the whole queue keep their text.
+- `withPagination: boolean = false` (attribute `with-pagination`, reflected) — shows one page of rows at a
+  time with page controls instead of Show more. The summary, the queue actions and the announcements still
+  cover every transfer, so keep the whole queue in `transfers`.
+- `page: number = 1` — the page shown by `withPagination`, counted from 1. The page controls change it, and
+  it becomes the last page when the queue shrinks below it.
+- `pageSize: number = 100` (attribute `page-size`) — rows on one page, and rows that Show more adds, from 1
+  to 1000.
 - `omittedCount: number` (read-only) — how many entries of the last assigned array were left out
   beyond the first 10,000.
 
@@ -44913,16 +44948,22 @@ The region is named by the localized `transferManagerLabel` ("Transfers"); a non
 `error` assertively through the shared light-DOM announcer, including a transfer that first
 appears already finished; the initial snapshot and counter updates are not announced. The
 announcement uses `statusText` when the row has one, and a changed `statusText` on a done or failed
-row is announced again.
+row is announced again. Set `announce: true` on a row to announce its other changes of `status` or
+`statusText` too, politely, such as "Paused" or your own "Planned"; `announce: false` announces nothing for
+the row, for example for finished rows your application loads later.
 
 When the transfer holding focus is removed, whether focus was on an action or in the row's own
-content, focus moves to the element named by `focusAfterRemoval`, else to the next row (the same
-action there, or the row itself), else to the previous row, else to the disclosure, or to the region
-when embedded. Focus that is already elsewhere stays there.
+content, focus moves to the element named by `focusAfterRemoval`, else to the next row, else to the
+previous row, else to the disclosure, or to the region when embedded. In a row it goes to the same action
+when that is pause, resume or retry, and else to the row itself. The same holds when the focused action
+disappears from a row that stays: moved focus never lands on cancel, remove or a custom action. Focus that
+is already elsewhere stays there.
 
 **Slots:** `content-<id>` — dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive
 or rich content under that row, such as a form control that finishes the upload. It stays in your
 document, so it takes part in the surrounding form, and it replaces the row's `renderContent` output.
+`icon-<id>` — dynamic, one per transfer id. A decorative icon before the name, such as the file type; it is
+hidden from assistive technology.
 
 **Types:**
 
@@ -44931,7 +44972,8 @@ document, so it takes part in the surrounding form, and it replaces the row's `r
   readonly allowedActions?: readonly LyraTransferAllowedAction[];
   readonly actions?: readonly LyraTransferCustomAction[]; readonly statusText?: string;
   readonly statusVariant?: LyraVariant; readonly showProgress?: boolean; readonly showMetrics?: boolean;
-  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[] }`
+  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[];
+  readonly announce?: boolean }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 - `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
 - `LyraTransferAllowedAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`
@@ -44954,11 +44996,13 @@ transfers and requests removing their IDs from the queue. Handle the request and
 snapshot back to the component. A paused job may still be waiting for its first worker. On resume,
 return it to `queued` until a worker starts it. A worker resuming an existing stream can report
 `active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
+`lr-page-change` fires when the reader opens another page of `withPagination`, with
+`{ page, pageSize, offset }`; `page` already has the new value then.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `limit`, `list`, `item`, `name`, `status`, `detail`, `content` (wrapper of the
 `renderContent` output), `metrics`, `bytes`, `rate`, `eta`,
-`progress`, `item-actions`, `action`, `action-icon`, and `empty`.
+`progress`, `item-actions`, `action`, `action-icon`, `pagination` (the page controls), and `empty`.
 
 **CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
 stacking layer of the floating manager when `placement="floating"`.
@@ -48963,6 +49007,11 @@ reimplemented.
 - `disabled: boolean = false` (reflected) — disables drag/drop handling entirely, leaving every
   drag's native behavior (including the browser's own file-drop handling) in place; the wrapped
   content keeps its own interactivity
+- `blockWhenDisabled: boolean = false` (reflected, attribute `block-when-disabled`) — while `disabled`,
+  suppresses the browser's own action for file drags, so a file dropped a moment too early does not
+  replace the page and an unsaved draft. The drop effect is `none`, no overlay shows and no `lr-files`
+  fires. Text and link drags stay native. Works with `for`/`target` too. Use it for a zone that is
+  disabled for a short time, for example while an answer is being written.
 - `multiple: boolean = false` (reflected) — opts into more than one file per drop and recursive
   folder-drop traversal, matching `lr-file-input`. Explicit `multiple="false"` remains false;
   removal restores single-file mode.
@@ -61745,8 +61794,14 @@ with the whole prefix percent-encoded (`#%2Freference/...`) still open. Closing 
 fragment to the prefix alone. Opening a link, on load or later, expands its operation and scrolls to
 it, without animation under reduced motion. Tag headings are links only while a prefix is set.
 
+By default the viewer keeps one history entry. With `hash-history="push"` it adds one whenever the
+reader opens or closes an operation or jumps to a tag, so the Back button returns to the previous one.
+
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
+`hashHistory: OpenapiHashHistory = 'replace'` (attribute `hash-history`; `'replace' | 'push'`),
+`indentJson: boolean = false` (attribute `indent-json` — shows a complete JSON answer with line breaks
+and indentation; its values and a saved file stay as sent, and cut or invalid JSON is shown as it arrived),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
 sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
 through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
@@ -61755,12 +61810,15 @@ through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored). Experimental.
 
+**Methods:** `focusSearch(options?: FocusOptions): void` focuses the search field, for example from
+an application shortcut. It does nothing while no operation is available.
+
 **CSS parts:** `base` wraps the reference, `overview` wraps the optional `info.description` area,
 `description` is the lazily loaded sanitized `<lr-markdown-core>` rendering `info.description`,
 `navigation` wraps the opt-in sidebar (`with-navigation`), `navigation-toggle` is its disclosure
 button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
 and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
-main search and operations column, `tag-link` is the link of a tag heading, `tag-description` holds
+main search and operations column, `search-input` is the search field, `tag-link` is the link of a tag heading, `tag-description` holds
 the description of a tag, `error` shows the localized load error, `spinner` exposes the
 loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
 authorization line, `headers` the documented headers of a response, and `schema-more` is the button for the
@@ -61799,9 +61857,27 @@ A same-task DOM move keeps the loaded reference, search, expanded operation and 
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
-readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
+readonly parameters: readonly OpenapiOperationParameter[];
 readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
-readonly signal: AbortSignal }`.
+readonly signal: AbortSignal }`. A parameter is `OpenapiOperationParameter { readonly name: string;
+readonly location: string; readonly value: string; readonly schema?: unknown; readonly style?: string;
+readonly explode?: boolean }`.
+
+`value` is the text as typed. `schema` has its local references resolved; `style` and `explode` are
+those of the document or the defaults of the specification, and are absent for a parameter described by
+`content`. They are enough to build a query with repeated names:
+
+```js
+function queryOf(parameters) {
+  const query = new URLSearchParams();
+  for (const { name, location, value, schema, explode } of parameters) {
+    if (location !== 'query' || !value) continue;
+    const values = schema?.type === 'array' && explode ? value.split(',') : [value];
+    for (const item of values) query.append(name, item);
+  }
+  return query;
+}
+```
 
 `body` is always the text of the body, including `application/x-www-form-urlencoded` fields. A
 `multipart/form-data` body or a chosen file arrives in `data` instead, with an empty `body`.
@@ -61820,7 +61896,7 @@ defaults, and prefills the body from the first example. Object and array fields 
 sent as one part per item. An `encoding` content type makes a text field a typed part. Empty optional
 fields and `readOnly` properties are left out. A form shows up to 64 fields.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, description, first tag, or the name of a component schema that the parameters, body or responses refer to, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
 entry points lazily when an operation is expanded (with cycle protection and bounded materialization);
 a pointer to an array stays a literal reference. External references remain text. When
 `info.description` is present, it renders safely in `[part="overview"]` via lazily registered
@@ -61834,7 +61910,13 @@ viewer.operationFetcher = ({ method, path, signal }) => {
 };
 ```
 
-With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`, with path parameters left as `{name}` for the reader to fill in. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
+With `.clients = ['http', 'javascript', 'python', 'curl']`, missing authored samples are generated. The HTTP one is the request line. The others contain:
+
+- the first server of the operation, its path or the document, with the defaults of its variables. A relative server is resolved against `src`. User name, password, query and fragment are removed. Without a usable `http` or `https` server the address is `example.invalid`;
+- required query and header parameters, path parameters and the headers of the first authorization alternative, always as `{name}` placeholders. A sample never contains a secret or anything typed into the form;
+- `Accept` and `Content-Type`, and a body from the first example, or from the schema for JSON. Files are placeholders (`@file`, `fileInput.files[0]`). `GET` and `HEAD` samples have no body, and one over 8,192 characters is left out.
+
+The Python sample uses `requests`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
 
 ### Source limits and failures
 
@@ -62189,7 +62271,14 @@ uses for its own `[part="body"]`.
 - `math: boolean = false` — renders `$inline$` and `$$block$$` TeX via the optional `katex` peer,
   lazy-loaded the same way as `marked`/`dompurify`/`shiki`. Inline delimiters follow pandoc's rule:
   the opening `$` must be followed by a non-space, and the closing `$` must follow a non-space and
-  not precede a digit, so prose such as `$500 and $200` stays text. `\$` escapes a literal dollar.
+  not precede a digit, so prose such as `$500 and $200` stays text. The opening `$` also must not
+  follow a digit or a cased letter, so `10$ et 20$` and `US$5` stay text; a formula may still directly
+  follow Chinese, Japanese, Thai or Arabic text. `\$` escapes a literal dollar.
+- `mathFilter?: MarkdownMathFilter` (attribute: false) — `(tex: string, context: { display: boolean })
+  => boolean`, asked for each formula while `math` is on. Return `false` to keep the source text, for
+  example for shell variables such as `$HOME/$USER/bin`, which no delimiter rule can tell from TeX:
+  `(tex) => !/^[A-Z_]{2,}\b/.test(tex)`. Synchronous and side-effect-free; a filter that throws accepts
+  the formula. Keep the function stable, because assigning another one parses the document again.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"20rem"`); once set,
   `[part="content"]` scrolls internally past this height instead of growing the page. Invalid
   values are ignored.
@@ -62607,7 +62696,7 @@ loader (`() => Promise<ShikiLanguageInput | { default: ShikiLanguageInput }>`, e
 a failed load; `headingAnchors: boolean = false` (attribute `heading-anchors`),
 `fenceRenderers?: MarkdownFenceRenderers` (attribute: false) — the same per-language fence renderers
 as `<lr-markdown>`, the diagram helper included,
-`math: boolean = false`, `maxHeight: string = ''` (attribute `max-height`) — same CSS-length scroll
+`math: boolean = false`, `mathFilter?: MarkdownMathFilter` (attribute: false), `maxHeight: string = ''` (attribute `max-height`) — same CSS-length scroll
 cap on `[part="content"]` as `<lr-markdown>`'s own; plus the same inherited anchor-target properties as `<lr-markdown>`:
 `highlights: readonly LyraHighlight[] = []` (attribute: false), `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`), `anchor: LyraAnchor | string | null = null` (attribute: false),
@@ -63211,7 +63300,12 @@ example under `@media (pointer: coarse)`.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use
-`var(--lr-space-xs)` in both toolbar placements. Spacing inside the draft and action row follows
+`var(--lr-space-xs)` in both toolbar placements.
+`--lr-chat-composer-chips-max-block-size` (default `none`) limits the height of the chips tray, for
+example `min(30dvh, 10rem)`, so many attachments do not push the draft and the send button away.
+Chips that do not fit scroll inside the tray. It is then a focusable region named "Attachments", and a
+chip that is added or gets keyboard focus is scrolled fully into view. Put each chip in the `chips`
+slot itself, not in one wrapper around them, so an added chip can be recognised. Spacing inside the draft and action row follows
 its own layout. `--lr-chat-composer-focus-shadow`
 (default `inset 0 calc(-1 * var(--lr-focus-ring-width)) 0 0 var(--lr-focus-ring-color)`) is the
 `frame="plain"` focus underline painted on `[part="base"]:focus-within` — override it to reshape the
@@ -64110,6 +64204,8 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
   forwarded to the composed `<lr-markdown>`'s own `withoutSyntaxHighlighting`.
 - `headingAnchors: boolean = false` (attribute `heading-anchors`) — forwarded to the composed
   `<lr-markdown>`'s own `headingAnchors`.
+- `mathFilter?: MarkdownMathFilter` (attribute: false) — forwarded to the composed `<lr-markdown>`'s
+  own `mathFilter`, which decides which `$...$` spans are formulas
 - `math: boolean = false` — forwarded to the composed `<lr-markdown>`'s own `math`; the transitive
   `katex` peer is requested only once this is set.
 - `maxHeight: string = ''` (attribute `max-height`) — forwarded to the composed `<lr-markdown>`'s
@@ -64201,7 +64297,7 @@ Rendering itself is never reimplemented here: Markdown mode composes `<lr-markdo
 forwarding this component's own `streaming` through as that component's `streaming` hint prop,
   `streamingRender`, `codeBlockHeader`, `languages` verbatim, and the rest of `<lr-markdown>`'s
   configuration surface verbatim too (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`,
-  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
+  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `mathFilter`, `maxHeight` —
   see **Properties** above); plain-text mode
 renders into a `white-space: pre-wrap` span instead. The
 blinking cursor degrades
@@ -64237,7 +64333,7 @@ covers every language it will ever stream, or who never renders fenced code at a
 capability — token coalescing, `contentMode` auto-detection, the blinking cursor, the
 `lr-content-settled` event, the `languages` property, and the full forwarded Markdown configuration
 surface (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`, `internalLinkPrefix`, `headingOffset`,
-`withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight`) — is identical to `<lr-streaming-text>`;
+`withoutSyntaxHighlighting`, `headingAnchors`, `math`, `mathFilter`, `maxHeight`) — is identical to `<lr-streaming-text>`;
 only which Markdown element Markdown mode composes differs: this variant renders
 `<lr-markdown-core>` (`components/lr-markdown-core.js`) instead of `<lr-markdown>`, so importing this
 entry point instead of `components/lr-streaming-text.js` never references `<lr-markdown>`'s ~200-language
@@ -64271,7 +64367,7 @@ attribute names, and defaults described under `<lr-streaming-text>`'s own **Prop
 `streamingRender: MarkdownStreamingRender = 'plain'` (attribute `streaming-render`, not reflected);
 `codeBlockHeader: boolean = false` (attribute `code-block-header`); `withoutSyntaxHighlighting: boolean = false` (attribute
 `without-syntax-highlighting`); `headingAnchors: boolean = false` (attribute `heading-anchors`);
-`math: boolean = false`; `maxHeight: string = ''` (attribute `max-height`). All are forwarded to
+`math: boolean = false`; `mathFilter?: MarkdownMathFilter` (attribute: false); `maxHeight: string = ''` (attribute `max-height`). All are forwarded to
 the composed `<lr-markdown-core>`, with matching behavior and defaults. `streamingRender` controls
 progressive output, and `codeBlockHeader` enables the localized
 code label and source-copy action.
@@ -65215,7 +65311,8 @@ feedback control awaits settlement; it has no `feedback-pending` attribute or ch
 the bar until the closest `lr-chat-message` ancestor is hovered, or the toolbar contains focus. It
 also stays revealed while an `lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`) opened
 from a slotted control is open, since that menu sits in the browser top layer, where focus inside it does not
-count as focus within the toolbar in Chromium and WebKit.
+count as focus within the toolbar in Chromium and WebKit. The open detail form of a feedback control
+in the bar keeps it visible too.
 `disabled: boolean = false` (reflected) — disables all built-in controls and marks slotted actions
 inert. `label?: string` — accessible name override for the toolbar. Omitting it localizes the default
 `messageActionsLabel` message; an explicit empty string suppresses that default and renders no
@@ -65382,8 +65479,10 @@ when a max length is active or the current character count otherwise, with debou
 announcements. `maxCommentLength?: number` (attribute `max-comment-length`) caps the raw comment
 draft length (taking precedence over `detail.commentMaxLength` when set to a valid nonnegative
 integer). `errorText: string | null = ''` (attribute `error-text`) displays an inline error
-message (`[part="error"]`, overridden by the `error` slot) linked to the thumb buttons and comment
-textarea via `aria-describedby` (and setting `aria-invalid="true"` on the textarea).
+message (`[part="error"]`, overridden by the `error` slot) linked to the thumb buttons, the comment
+textarea and the submit button via `aria-describedby`. An error that appears or changes after mount is
+also announced, so set it when a held submission fails. It does not mark the comment as invalid; only
+a comment over its length limit is.
 `disabled: boolean = false` (reflected) makes a recorded rating read-only, and
 `pending: boolean = false` (reflected) — set automatically when a submit listener prevents the
 submission while host persistence is unresolved; all feedback controls are disabled and the panel
@@ -65687,8 +65786,11 @@ it. `bottomThreshold: number = 24` (attribute `bottom-threshold`) — px distanc
 counted as "at bottom," in both modes. While `follow` is released in slotted mode, the first visible
 message keeps its place when messages above it are added or change height, also at the very start of
 the transcript, so history prepended from `lr-reach-start` needs no scroll correction in the
-application. Native scroll anchoring does this where it acts; the component does it at scroll offset
-0, and at any offset in browsers without working native anchoring. `jumpIconOnly: boolean = false`
+application. The messages may sit in wrapper elements, such as one centred column or one section per
+day, and a "Show earlier" button or a date line above the first message does not take its place. An
+application that corrects the scroll offset itself is not corrected twice. Native scroll anchoring does
+this where it acts; the component does it at scroll offset 0, and at any offset in browsers without
+working native anchoring. `jumpIconOnly: boolean = false`
 (attribute `jump-icon-only`) renders a down chevron with a localized accessible name and, when
 there are unread messages, a localized unread count as its accessible description.
 `unreadStartIndex: number | null = null` (attribute `unread-start-index`) —

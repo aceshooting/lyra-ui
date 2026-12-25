@@ -87,6 +87,8 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
   forwarded to the composed `<lr-markdown>`'s own `withoutSyntaxHighlighting`.
 - `headingAnchors: boolean = false` (attribute `heading-anchors`) — forwarded to the composed
   `<lr-markdown>`'s own `headingAnchors`.
+- `mathFilter?: MarkdownMathFilter` (attribute: false) — forwarded to the composed `<lr-markdown>`'s
+  own `mathFilter`, which decides which `$...$` spans are formulas
 - `math: boolean = false` — forwarded to the composed `<lr-markdown>`'s own `math`; the transitive
   `katex` peer is requested only once this is set.
 - `maxHeight: string = ''` (attribute `max-height`) — forwarded to the composed `<lr-markdown>`'s
@@ -178,7 +180,7 @@ Rendering itself is never reimplemented here: Markdown mode composes `<lr-markdo
 forwarding this component's own `streaming` through as that component's `streaming` hint prop,
   `streamingRender`, `codeBlockHeader`, `languages` verbatim, and the rest of `<lr-markdown>`'s
   configuration surface verbatim too (`tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`,
-  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `maxHeight` —
+  `fenceRenderers`, `internalLinkPrefix`, `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, `mathFilter`, `maxHeight` —
   see **Properties** above); plain-text mode
 renders into a `white-space: pre-wrap` span instead. The
 blinking cursor degrades

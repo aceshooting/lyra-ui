@@ -18221,7 +18221,7 @@
       "module": "src/components/utility/mention-popover/mention-trigger.ts",
       "exportName": "attachMentionTrigger",
       "kind": "function",
-      "fingerprint": "9e64b1491afe39973661",
+      "fingerprint": "10fd229ea433a01bca05",
       "routes": [
         "src/all.ts",
         "src/components/lr-mention-popover.ts",
@@ -18261,7 +18261,7 @@
       "module": "src/components/utility/mention-popover/mention-trigger.ts",
       "exportName": "LyraMentionTriggerOptions",
       "kind": "interface",
-      "fingerprint": "1752e0f3a7521e12bacf",
+      "fingerprint": "1bc1b884493be8e4b5f5",
       "routes": [
         "src/all.ts",
         "src/components/lr-mention-popover.ts",
@@ -18386,7 +18386,7 @@
       "module": "src/components/utility/transfer-manager/transfer-manager-metrics.ts",
       "exportName": "LyraTransfer",
       "kind": "interface",
-      "fingerprint": "ac34b2136f5dd47c9d1b",
+      "fingerprint": "3608955453fad15cb088",
       "routes": [
         "src/all.ts",
         "src/components/lr-transfer-manager.ts",
@@ -19360,9 +19360,30 @@
     },
     {
       "module": "src/components/viewers/openapi-viewer/openapi-request.ts",
+      "exportName": "OpenapiOperationParameter",
+      "kind": "interface",
+      "fingerprint": "12a4ae3ad2d973973b7f",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-openapi-viewer.ts",
+        "src/components/viewers/index.ts",
+        "src/components/viewers/openapi-viewer/openapi-viewer.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-openapi-viewer",
+        "declaration": "OpenapiOperationParameter"
+      }
+    },
+    {
+      "module": "src/components/viewers/openapi-viewer/openapi-request.ts",
       "exportName": "OpenapiOperationRequest",
       "kind": "interface",
-      "fingerprint": "9c3e7e4d31aca7debb1e",
+      "fingerprint": "c6069bbcf03be35851c1",
       "routes": [
         "src/all.ts",
         "src/components/lr-openapi-viewer.ts",
@@ -20071,7 +20092,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "25eab36d4db800b6f438",
+      "fingerprint": "b104cb864345f9ab1850",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20791,7 +20812,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "84406d6fb26b918dda7b",
+      "fingerprint": "4cba7da5a376470f496e",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -22970,7 +22991,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "4d52a5f7ab8ffd15747f",
+      "fingerprint": "e63ab4873981534640bc",
       "routes": [
         "src/localization.ts"
       ],
@@ -22986,7 +23007,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "8b14260b2a0f78fbd93d",
+      "fingerprint": "0b3870f4404207c0dfb7",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23120,7 +23141,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "07129cc9bcb38273ec07",
+      "fingerprint": "bb318d5032eab6f47fc2",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -24815,7 +24836,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "071568b6040f611056c7",
+      "fingerprint": "ad2faa98106eeefde964",
       "routes": [
         "src/localization.ts"
       ],
@@ -24851,7 +24872,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "cbaf0a4a63310bb9dbfa",
+      "fingerprint": "bbb0497e2a340cc67298",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -25225,7 +25246,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "c8dc65da5adb749a269f",
+      "fingerprint": "681fb773471f593feb6b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25242,7 +25263,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "77a5d862d3bb20eb4914",
+      "fingerprint": "865b194ac66922c06042",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25259,7 +25280,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "9f619828261003f4c24b",
+      "fingerprint": "d39ab22e2205ec30755b",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -26226,7 +26247,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "63ed17c6ca95e5b4c3f5",
+      "fingerprint": "ebaabf5d12c0e6b97479",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -28109,7 +28130,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "5eb01beb88398faaeaa7",
+      "fingerprint": "70ab916551b4b186b96e",
       "routes": [
         "src/vue.ts"
       ],

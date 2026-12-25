@@ -2879,9 +2879,9 @@ export type LyraOverflowActivateEvent = LyraAvatarGroupEventMap['lr-overflow-act
 export type LyraOverflowToggleEvent = LyraChipGroupEventMap['lr-overflow-toggle'];
 
 /**
- * `lr-page-change` — dispatched by 6 components: `<lr-data-grid>`, `<lr-document-viewer>`,
- * `<lr-pagination>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-table>`; detail union of 6, e.g.
- * `LyraDataGridEventMap['lr-page-change']`.
+ * `lr-page-change` — dispatched by 7 components: `<lr-data-grid>`, `<lr-document-viewer>`,
+ * `<lr-pagination>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-table>`, `<lr-transfer-manager>`;
+ * detail union of 7, e.g. `LyraDataGridEventMap['lr-page-change']`.
  */
 export type LyraPageChangeEvent =
   | LyraDataGridEventMap['lr-page-change']
@@ -2889,7 +2889,8 @@ export type LyraPageChangeEvent =
   | LyraPaginationEventMap['lr-page-change']
   | LyraPdfViewerEventMap['lr-page-change']
   | LyraPptxViewerEventMap['lr-page-change']
-  | LyraTableEventMap['lr-page-change'];
+  | LyraTableEventMap['lr-page-change']
+  | LyraTransferManagerEventMap['lr-page-change'];
 
 /**
  * `lr-page-select` — dispatched by `<lr-page-rail>`; detail

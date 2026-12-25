@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing, focusRingRoom, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInset, focusRingRoom, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -81,14 +81,13 @@ export const styles = css`
   /* Set while the chips do not fit. The padding keeps focus rings clear of the clipped edge. */
   [part='chips'].scrolls {
     flex-shrink: 0;
-    margin: calc(-1 * var(--lr-space-2xs));
-    padding: var(--lr-space-2xs);
+    margin: calc(-1 * ${focusRingRoom});
+    padding: ${focusRingRoom};
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
   [part='chips']:focus-visible {
-    outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
-    outline-offset: calc(-1 * var(--lr-focus-ring-width));
+    ${focusRingInset}
   }
   [part='chips'][hidden] {
     display: none;

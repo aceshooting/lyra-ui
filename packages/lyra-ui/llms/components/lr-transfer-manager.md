@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 23 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 24 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -55,6 +55,16 @@ is collapsed.
 - `focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined` (property only) —
   names the element that takes focus when the transfer holding it is removed. Return nothing for the
   default described below.
+- `actionsIconOnly: boolean = false` (attribute `actions-icon-only`, reflected) — shows the built-in
+  actions of each row as icons; their label stays in the accessible name and the tooltip. A custom action
+  has its own `iconOnly`, and the actions for the whole queue keep their text.
+- `withPagination: boolean = false` (attribute `with-pagination`, reflected) — shows one page of rows at a
+  time with page controls instead of Show more. The summary, the queue actions and the announcements still
+  cover every transfer, so keep the whole queue in `transfers`.
+- `page: number = 1` — the page shown by `withPagination`, counted from 1. The page controls change it, and
+  it becomes the last page when the queue shrinks below it.
+- `pageSize: number = 100` (attribute `page-size`) — rows on one page, and rows that Show more adds, from 1
+  to 1000.
 - `omittedCount: number` (read-only) — how many entries of the last assigned array were left out
   beyond the first 10,000.
 
@@ -78,16 +88,22 @@ The region is named by the localized `transferManagerLabel` ("Transfers"); a non
 `error` assertively through the shared light-DOM announcer, including a transfer that first
 appears already finished; the initial snapshot and counter updates are not announced. The
 announcement uses `statusText` when the row has one, and a changed `statusText` on a done or failed
-row is announced again.
+row is announced again. Set `announce: true` on a row to announce its other changes of `status` or
+`statusText` too, politely, such as "Paused" or your own "Planned"; `announce: false` announces nothing for
+the row, for example for finished rows your application loads later.
 
 When the transfer holding focus is removed, whether focus was on an action or in the row's own
-content, focus moves to the element named by `focusAfterRemoval`, else to the next row (the same
-action there, or the row itself), else to the previous row, else to the disclosure, or to the region
-when embedded. Focus that is already elsewhere stays there.
+content, focus moves to the element named by `focusAfterRemoval`, else to the next row, else to the
+previous row, else to the disclosure, or to the region when embedded. In a row it goes to the same action
+when that is pause, resume or retry, and else to the row itself. The same holds when the focused action
+disappears from a row that stays: moved focus never lands on cancel, remove or a custom action. Focus that
+is already elsewhere stays there.
 
 **Slots:** `content-<id>` — dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive
 or rich content under that row, such as a form control that finishes the upload. It stays in your
 document, so it takes part in the surrounding form, and it replaces the row's `renderContent` output.
+`icon-<id>` — dynamic, one per transfer id. A decorative icon before the name, such as the file type; it is
+hidden from assistive technology.
 
 **Types:**
 
@@ -96,7 +112,8 @@ document, so it takes part in the surrounding form, and it replaces the row's `r
   readonly allowedActions?: readonly LyraTransferAllowedAction[];
   readonly actions?: readonly LyraTransferCustomAction[]; readonly statusText?: string;
   readonly statusVariant?: LyraVariant; readonly showProgress?: boolean; readonly showMetrics?: boolean;
-  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[] }`
+  readonly indeterminate?: boolean; readonly disabledActions?: readonly LyraTransferAllowedAction[];
+  readonly announce?: boolean }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
 - `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
 - `LyraTransferAllowedAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`
@@ -119,11 +136,13 @@ transfers and requests removing their IDs from the queue. Handle the request and
 snapshot back to the component. A paused job may still be waiting for its first worker. On resume,
 return it to `queued` until a worker starts it. A worker resuming an existing stream can report
 `active` immediately. Keep the completed byte count on resume and reset it when retrying from scratch.
+`lr-page-change` fires when the reader opens another page of `withPagination`, with
+`{ page, pageSize, offset }`; `page` already has the new value then.
 
 **CSS parts:** `base`, `header`, `disclosure`, `summary`, `overall-progress`, `panel`,
 `bulk-actions`, `limit`, `list`, `item`, `name`, `status`, `detail`, `content` (wrapper of the
 `renderContent` output), `metrics`, `bytes`, `rate`, `eta`,
-`progress`, `item-actions`, `action`, `action-icon`, and `empty`.
+`progress`, `item-actions`, `action`, `action-icon`, `pagination` (the page controls), and `empty`.
 
 **CSS custom properties:** `--lr-transfer-manager-z-index` (default `var(--lr-layer-popover)`) —
 stacking layer of the floating manager when `placement="floating"`.

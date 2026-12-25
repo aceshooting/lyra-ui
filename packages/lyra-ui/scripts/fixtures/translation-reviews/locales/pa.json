@@ -2,12 +2,12 @@
   "locale": "pa",
   "direction": "ltr",
   "source": {
-    "keyCount": 2316,
-    "sha256": "sha256:43545a7f76cfb778580c818528b2e9b85f85ba369c6cc9ed4046adde933a1366"
+    "keyCount": 2317,
+    "sha256": "sha256:e8691a4faeffae4b1ed707d8de8f68d83b2acb23dd298fadb501e45238ccc7bf"
   },
   "catalog": {
-    "keyCount": 2316,
-    "sha256": "sha256:5f749b0da6bf6ece53b5d7c99572261e8d9432b54331b9aa61c883c977855789"
+    "keyCount": 2317,
+    "sha256": "sha256:cb1c39a874dab083e145143a8dadb825b4b69c95ed3b48473e6702ed16c97e30"
   },
   "translator": {
     "status": "complete-original",

@@ -2936,6 +2936,7 @@ export interface LyraComponentTypeMap {
       | '--lr-chat-composer-busy-bg'
       | '--lr-chat-composer-busy-color'
       | '--lr-chat-composer-chips-gap'
+      | '--lr-chat-composer-chips-max-block-size'
       | '--lr-chat-composer-focus-border-color'
       | '--lr-chat-composer-focus-shadow'
       | '--lr-chat-composer-gap'
@@ -6370,6 +6371,7 @@ export interface LyraComponentTypeMap {
       | 'accept'
       | 'acceptedMessage'
       | 'allowedMimeTypes'
+      | 'blockWhenDisabled'
       | 'disabled'
       | 'dragging'
       | 'for'
@@ -6406,6 +6408,7 @@ export interface LyraComponentTypeMap {
       | '--lr-drop-zone-reject-border-color';
     attributeAliases: {
       'accepted-message'?: LyraDropZone['acceptedMessage'];
+      'block-when-disabled'?: LyraDropZone['blockWhenDisabled'];
       'held-file-count'?: LyraDropZone['heldFileCount'];
       'held-total-size'?: LyraDropZone['heldTotalSize'];
       'max-file-size'?: LyraDropZone['maxFileSize'];
@@ -7565,6 +7568,7 @@ export interface LyraComponentTypeMap {
       | 'edges'
       | 'graphSource'
       | 'grid'
+      | 'initialMinZoom'
       | 'layerGap'
       | 'locale'
       | 'maxZoom'
@@ -7573,6 +7577,7 @@ export interface LyraComponentTypeMap {
       | 'nodes'
       | 'nodesDraggable'
       | 'orientation'
+      | 'panWhileReadonly'
       | 'presentation'
       | 'readonly'
       | 'selectedEdgeIds'
@@ -7580,7 +7585,8 @@ export interface LyraComponentTypeMap {
       | 'sourcePage'
       | 'sourcePageSize'
       | 'strings'
-      | 'viewport',
+      | 'viewport'
+      | 'withoutEdgeSelection',
       {}
     >;
     events: LyraFlowCanvasEventMap;
@@ -7603,6 +7609,7 @@ export interface LyraComponentTypeMap {
       | '--lr-flow-canvas-edge-warning-color'
       | '--lr-flow-canvas-grid-size'
       | '--lr-flow-canvas-list-breakpoint'
+      | '--lr-flow-canvas-list-item-size'
       | '--lr-flow-canvas-march-duration'
       | '--lr-flow-canvas-node-connect-invalid-outline-color'
       | '--lr-flow-canvas-node-connect-target-outline-color'
@@ -7615,13 +7622,16 @@ export interface LyraComponentTypeMap {
       'aria-label'?: LyraFlowCanvas['accessibleLabel'];
       'cooperative-gestures'?: LyraFlowCanvas['cooperativeGestures'];
       'describe-predecessors'?: LyraFlowCanvas['describePredecessors'];
+      'initial-min-zoom'?: LyraFlowCanvas['initialMinZoom'];
       'layer-gap'?: LyraFlowCanvas['layerGap'];
       'max-zoom'?: LyraFlowCanvas['maxZoom'];
       'min-zoom'?: LyraFlowCanvas['minZoom'];
       'node-gap'?: LyraFlowCanvas['nodeGap'];
       'nodes-draggable'?: LyraFlowCanvas['nodesDraggable'];
+      'pan-while-readonly'?: LyraFlowCanvas['panWhileReadonly'];
       'source-page'?: LyraFlowCanvas['sourcePage'];
       'source-page-size'?: LyraFlowCanvas['sourcePageSize'];
+      'without-edge-selection'?: LyraFlowCanvas['withoutEdgeSelection'];
     };
   };
   'lr-flow-controls': {
@@ -10333,12 +10343,15 @@ export interface LyraComponentTypeMap {
       | 'levels'
       | 'locale'
       | 'maxEntries'
+      | 'maxFieldDepth'
       | 'maxFieldLength'
+      | 'maxFieldRows'
       | 'regex'
       | 'search'
       | 'showSources'
       | 'showTimestamps'
       | 'strings'
+      | 'timestampFormat'
       | 'withoutCopy'
       | 'withoutExport'
       | 'withoutToolbar'
@@ -10371,9 +10384,12 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'empty-label'?: LyraLogViewer['emptyLabel'];
       'max-entries'?: LyraLogViewer['maxEntries'];
+      'max-field-depth'?: LyraLogViewer['maxFieldDepth'];
       'max-field-length'?: LyraLogViewer['maxFieldLength'];
+      'max-field-rows'?: LyraLogViewer['maxFieldRows'];
       'show-sources'?: LyraLogViewer['showSources'];
       'show-timestamps'?: LyraLogViewer['showTimestamps'];
+      'timestamp-format'?: LyraLogViewer['timestampFormat'];
       'without-copy'?: LyraLogViewer['withoutCopy'];
       'without-export'?: LyraLogViewer['withoutExport'];
       'without-toolbar'?: LyraLogViewer['withoutToolbar'];
@@ -10818,6 +10834,7 @@ export interface LyraComponentTypeMap {
       | 'linkTarget'
       | 'locale'
       | 'math'
+      | 'mathFilter'
       | 'maxHeight'
       | 'streaming'
       | 'streamingRender'
@@ -10943,6 +10960,7 @@ export interface LyraComponentTypeMap {
       | 'linkTarget'
       | 'locale'
       | 'math'
+      | 'mathFilter'
       | 'maxHeight'
       | 'streaming'
       | 'streamingRender'
@@ -12546,7 +12564,9 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraOpenapiViewer,
       | 'clients'
+      | 'hashHistory'
       | 'hashPrefix'
+      | 'indentJson'
       | 'locale'
       | 'maxBodyLength'
       | 'maxBytes'
@@ -12563,7 +12583,9 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-openapi-viewer-navigation-max-block-size'
       | '--lr-openapi-viewer-scroll-offset';
     attributeAliases: {
+      'hash-history'?: LyraOpenapiViewer['hashHistory'];
       'hash-prefix'?: LyraOpenapiViewer['hashPrefix'];
+      'indent-json'?: LyraOpenapiViewer['indentJson'];
       'max-body-length'?: LyraOpenapiViewer['maxBodyLength'];
       'max-bytes'?: LyraOpenapiViewer['maxBytes'];
       'max-response-bytes'?: LyraOpenapiViewer['maxResponseBytes'];
@@ -16969,6 +16991,7 @@ export interface LyraComponentTypeMap {
       | 'linkTarget'
       | 'locale'
       | 'math'
+      | 'mathFilter'
       | 'maxHeight'
       | 'streaming'
       | 'streamingRender'
@@ -17024,6 +17047,7 @@ export interface LyraComponentTypeMap {
       | 'linkTarget'
       | 'locale'
       | 'math'
+      | 'mathFilter'
       | 'maxHeight'
       | 'streaming'
       | 'streamingRender'
@@ -19497,25 +19521,34 @@ export interface LyraComponentTypeMap {
     element: LyraTransferManager;
     properties: LyraElementProperties<
       LyraTransferManager,
+      | 'actionsIconOnly'
       | 'collapsed'
       | 'embedded'
       | 'focusAfterRemoval'
       | 'locale'
+      | 'page'
+      | 'pageSize'
       | 'placement'
       | 'renderContent'
       | 'strings'
-      | 'transfers',
+      | 'transfers'
+      | 'withPagination',
       {}
     >;
     events: LyraTransferManagerEventMap;
-    eventNames:       | 'lr-transfer-action'
+    eventNames:       | 'lr-page-change'
+      | 'lr-transfer-action'
       | 'lr-transfer-cancel'
       | 'lr-transfer-clear'
       | 'lr-transfer-pause'
       | 'lr-transfer-resume'
       | 'lr-transfer-retry';
     cssNames:       | '--lr-transfer-manager-z-index';
-    attributeAliases: {};
+    attributeAliases: {
+      'actions-icon-only'?: LyraTransferManager['actionsIconOnly'];
+      'page-size'?: LyraTransferManager['pageSize'];
+      'with-pagination'?: LyraTransferManager['withPagination'];
+    };
   };
   'lr-tree': {
     element: LyraTree;

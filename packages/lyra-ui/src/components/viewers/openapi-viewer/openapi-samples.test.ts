@@ -104,8 +104,8 @@ describe('OpenAPI generated samples', () => {
     const own = await samples({ servers: [{ url: 'https://{region}.test/api', variables: { region: { default: 'eu' } } }] });
     expect(own.curl).to.include("--url 'https://eu.test/api/books'");
     const address = (url: unknown, base?: string, extra: object = {}) => serverAddress({ url, ...extra }, base, window).href;
-    expect(address('https://user:pass@api.test/v1?key=1#x')).to.equal('https://api.test/v1');
-    expect(address('/v1', 'https://user:pass@docs.test/a/openapi.json?token=1')).to.equal('https://docs.test/v1');
+    expect(address('https://user:password@example.com/v1?key=1#x')).to.equal('https://example.com/v1');
+    expect(address('/v1', 'https://user:password@example.com/a/openapi.json?token=1')).to.equal('https://example.com/v1');
     expect(address('/v1', 'data:application/json,{}')).to.equal('https://example.invalid/v1');
     for (const url of ['javascript:alert(1)', 'https://{host}/v1', 'https://', undefined]) {
       expect(address(url)).to.equal('https://example.invalid/');

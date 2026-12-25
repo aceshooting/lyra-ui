@@ -173,7 +173,7 @@ function javascriptSample({ method, url, headers, body }: Sample): string {
     lines.push('body');
   } else if (body?.kind === 'file') lines.push('body: fileInput.files[0]');
   // In an object literal `__proto__` sets the prototype instead of a property.
-  else if (body?.kind === 'json' && !body.text.includes('"__proto__"')) {
+  else if (body?.kind === 'json' && !body.text.includes('\x22__proto__\x22')) {
     lines.push(`body: JSON.stringify(${escapeHidden(body.text).replaceAll('\n', '\n  ')})`);
   } else if (body) lines.push(`body: ${stringLiteral(body.text)}`);
   return `${before}${target}\n  ${lines.join(',\n  ')}\n});`;

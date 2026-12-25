@@ -11348,8 +11348,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/chat-composer/chat-composer-resize-boundary.test.ts",
-              "test": "coalesces legacy resize notifications and ignores callbacks retained after disconnect",
+              "file": "src/components/conversation/chat-composer/chat-composer-chips-tray.test.ts",
+              "line": 16,
               "kind": "320px allocation test signal"
             }
           ]
@@ -11442,6 +11442,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/conversation/chat-composer/chat-composer-chips-tray.test.ts",
           "src/components/conversation/chat-composer/chat-composer-inline-alignment.test.ts",
           "src/components/conversation/chat-composer/chat-composer-interaction.test.ts",
           "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
@@ -11816,7 +11817,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1151,
+              "line": 1162,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -11859,6 +11860,7 @@
           "src/components/conversation/chat-viewport/chat-viewport-million-scale.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-opening-position.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-reach.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-reading-row.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-scale.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-settled-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
@@ -28912,6 +28914,18 @@
           "evidence": [
             {
               "file": "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
+              "test": "adds the shown state to the control on canvas and list, and follows a change",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
+              "test": "keeps edges in the arrow order unless without-edge-selection is set",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
               "test": "lists nodes in downstream order without horizontal overflow (${dir})",
               "target": "el",
               "state": "populated"
@@ -28919,6 +28933,12 @@
             {
               "file": "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
               "test": "names only the node unless describe-predecessors is set",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/flow-canvas/flow-canvas-reading.test.ts",
+              "test": "places the nodes of one layer side by side where they fit",
               "target": "el",
               "state": "populated"
             },
@@ -39946,6 +39966,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/log-viewer/log-viewer-rows.test.ts",
+              "test": "discloses details with a button of its own and keeps the message out of its name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/log-viewer/log-viewer.test.ts",
               "test": "expands inline structured fields inspector, handles cycles/depth/types, and passes axe",
               "target": "el",
@@ -40063,7 +40089,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1061,
+              "line": 1106,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40103,6 +40129,7 @@
           "src/components/data/log-viewer/log-viewer-interactions.test.ts",
           "src/components/data/log-viewer/log-viewer-model.property.test.ts",
           "src/components/data/log-viewer/log-viewer-options.test.ts",
+          "src/components/data/log-viewer/log-viewer-rows.test.ts",
           "src/components/data/log-viewer/log-viewer-scroll.test.ts",
           "src/components/data/log-viewer/log-viewer.test.ts"
         ],
@@ -42751,7 +42778,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1034,
+              "line": 1036,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44197,7 +44224,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 913,
+              "line": 943,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44288,6 +44315,12 @@
             {
               "file": "src/components/conversation/message-feedback/message-feedback-detail-policy.test.ts",
               "test": "refuses an oversized raw draft without truncating or opening a pending transaction and recovers after correction",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/message-feedback/message-feedback-error-and-width.test.ts",
+              "test": "announces the error of a failed submission and lets the submit button refer to it",
               "target": "el",
               "state": "populated"
             },
@@ -44462,6 +44495,7 @@
           "src/components/conversation/message-feedback/message-feedback-coverage-listener-rewrite.test.ts",
           "src/components/conversation/message-feedback/message-feedback-detail-panel.test.ts",
           "src/components/conversation/message-feedback/message-feedback-detail-policy.test.ts",
+          "src/components/conversation/message-feedback/message-feedback-error-and-width.test.ts",
           "src/components/conversation/message-feedback/message-feedback-reason-cost.test.ts",
           "src/components/conversation/message-feedback/message-feedback-reentry.test.ts",
           "src/components/conversation/message-feedback/message-feedback-registration.test.ts",
@@ -48119,11 +48153,13 @@
           "src/components/viewers/openapi-viewer/openapi-request-body.test.ts",
           "src/components/viewers/openapi-viewer/openapi-request-values.test.ts",
           "src/components/viewers/openapi-viewer/openapi-response-reading.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-samples.test.ts",
           "src/components/viewers/openapi-viewer/openapi-schema-pages.property.test.ts",
           "src/components/viewers/openapi-viewer/openapi-schema-part-values.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-document.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-limits.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-links.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-viewer-options.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-search-and-samples.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer-try-it.test.ts",
@@ -75271,6 +75307,30 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "puts a slotted icon before the name in both directions, at 320px, without taking space from other rows",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "shows one page at a time and reports the page the reader opens",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "shows one page at a time and reports the page the reader opens",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "shows the built-in row actions as named icons and keeps text for the whole queue",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/utility/transfer-manager/transfer-manager-rows.test.ts",
               "test": "keeps focus on a built-in action disabled while its request is pending and skips the row in bulk",
               "target": "el",
@@ -75332,8 +75392,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/transfer-manager/transfer-manager-rows.test.ts",
-              "test": "keeps focus on a built-in action disabled while its request is pending and skips the row in bulk",
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "shows one page at a time and reports the page the reader opens",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -75343,8 +75403,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/transfer-manager/transfer-manager.test.ts",
-              "test": "wraps long names at a narrow allocation and anchors floating placement at inline end in RTL",
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "puts a slotted icon before the name in both directions, at 320px, without taking space from other rows",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -75360,8 +75420,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/transfer-manager/transfer-manager.test.ts",
-              "test": "wraps long names at a narrow allocation and anchors floating placement at inline end in RTL",
+              "file": "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
+              "test": "puts a slotted icon before the name in both directions, at 320px, without taking space from other rows",
               "kind": "320px allocation test signal"
             }
           ]
@@ -75468,6 +75528,7 @@
         "tests": [
           "src/components/utility/transfer-manager/transfer-manager-metrics-input.test.ts",
           "src/components/utility/transfer-manager/transfer-manager-metrics.property.test.ts",
+          "src/components/utility/transfer-manager/transfer-manager-pages.test.ts",
           "src/components/utility/transfer-manager/transfer-manager-rows.test.ts",
           "src/components/utility/transfer-manager/transfer-manager.test.ts"
         ],

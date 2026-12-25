@@ -396,7 +396,6 @@ export const LimitedAttachmentTray: Story = {
     >
       ${Array.from({ length: 12 }, (_, index) => html`<lr-attachment-chip
         slot="chips"
-        removable
         name=${`measurements-of-the-north-building-${index + 1}.pdf`}
       ></lr-attachment-chip>`)}
     </lr-chat-composer>

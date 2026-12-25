@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `katex`, `marked`; `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 22 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -26,8 +26,14 @@ with the whole prefix percent-encoded (`#%2Freference/...`) still open. Closing 
 fragment to the prefix alone. Opening a link, on load or later, expands its operation and scrolls to
 it, without animation under reduced motion. Tag headings are links only while a prefix is set.
 
+By default the viewer keeps one history entry. With `hash-history="push"` it adds one whenever the
+reader opens or closes an operation or jumps to a tag, so the Back button returns to the previous one.
+
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `maxBytes: number = 26214400` (attribute `max-bytes`), `hashPrefix: string = ''` (attribute `hash-prefix`),
+`hashHistory: OpenapiHashHistory = 'replace'` (attribute `hash-history`; `'replace' | 'push'`),
+`indentJson: boolean = false` (attribute `indent-json` — shows a complete JSON answer with line breaks
+and indentation; its values and a saved file stay as sent, and cut or invalid JSON is shown as it arrived),
 `withNavigation: boolean = false` (attribute `with-navigation`, reflected — shows a tag navigation
 sidebar marking the entry in view), `maxResponseBytes: number = 65536` (attribute `max-response-bytes`; 1 byte
 through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1 through 1,048,576 characters),
@@ -36,12 +42,15 @@ through 16 MiB), `maxBodyLength: number = 16384` (attribute `max-body-length`; 1
 characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
 is ignored). Experimental.
 
+**Methods:** `focusSearch(options?: FocusOptions): void` focuses the search field, for example from
+an application shortcut. It does nothing while no operation is available.
+
 **CSS parts:** `base` wraps the reference, `overview` wraps the optional `info.description` area,
 `description` is the lazily loaded sanitized `<lr-markdown-core>` rendering `info.description`,
 `navigation` wraps the opt-in sidebar (`with-navigation`), `navigation-toggle` is its disclosure
 button in a narrow container, `navigation-list` is its scrolling list, and `nav-item`, `nav-toggle`
 and `nav-operation` are the tag, show-operations and operation buttons in it. `content` wraps the
-main search and operations column, `tag-link` is the link of a tag heading, `tag-description` holds
+main search and operations column, `search-input` is the search field, `tag-link` is the link of a tag heading, `tag-description` holds
 the description of a tag, `error` shows the localized load error, `spinner` exposes the
 loading indicator, and `operation` contains the selected endpoint. Inside it, `security` holds the
 authorization line, `headers` the documented headers of a response, and `schema-more` is the button for the
@@ -80,9 +89,27 @@ A same-task DOM move keeps the loaded reference, search, expanded operation and 
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
-readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
+readonly parameters: readonly OpenapiOperationParameter[];
 readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
-readonly signal: AbortSignal }`.
+readonly signal: AbortSignal }`. A parameter is `OpenapiOperationParameter { readonly name: string;
+readonly location: string; readonly value: string; readonly schema?: unknown; readonly style?: string;
+readonly explode?: boolean }`.
+
+`value` is the text as typed. `schema` has its local references resolved; `style` and `explode` are
+those of the document or the defaults of the specification, and are absent for a parameter described by
+`content`. They are enough to build a query with repeated names:
+
+```js
+function queryOf(parameters) {
+  const query = new URLSearchParams();
+  for (const { name, location, value, schema, explode } of parameters) {
+    if (location !== 'query' || !value) continue;
+    const values = schema?.type === 'array' && explode ? value.split(',') : [value];
+    for (const item of values) query.append(name, item);
+  }
+  return query;
+}
+```
 
 `body` is always the text of the body, including `application/x-www-form-urlencoded` fields. A
 `multipart/form-data` body or a chosen file arrives in `data` instead, with an empty `body`.
@@ -101,7 +128,7 @@ defaults, and prefills the body from the first example. Object and array fields 
 sent as one part per item. An `encoding` content type makes a text field a typed part. Empty optional
 fields and `readOnly` properties are left out. A form shows up to 64 fields.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy and the browser's default same-origin credentials. Search by method, path, operation ID, summary, description, first tag, or the name of a component schema that the parameters, body or responses refer to, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example, and nested schema
 entry points lazily when an operation is expanded (with cycle protection and bounded materialization);
 a pointer to an array stays a literal reference. External references remain text. When
 `info.description` is present, it renders safely in `[part="overview"]` via lazily registered
@@ -115,7 +142,13 @@ viewer.operationFetcher = ({ method, path, signal }) => {
 };
 ```
 
-With `.clients = ['http', 'javascript', 'curl']`, missing authored samples are filled by generated method/path templates targeting `example.invalid`, with path parameters left as `{name}` for the reader to fill in. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
+With `.clients = ['http', 'javascript', 'python', 'curl']`, missing authored samples are generated. The HTTP one is the request line. The others contain:
+
+- the first server of the operation, its path or the document, with the defaults of its variables. A relative server is resolved against `src`. User name, password, query and fragment are removed. Without a usable `http` or `https` server the address is `example.invalid`;
+- required query and header parameters, path parameters and the headers of the first authorization alternative, always as `{name}` placeholders. A sample never contains a secret or anything typed into the form;
+- `Accept` and `Content-Type`, and a body from the first example, or from the schema for JSON. Files are placeholders (`@file`, `fileInput.files[0]`). `GET` and `HEAD` samples have no body, and one over 8,192 characters is left out.
+
+The Python sample uses `requests`. Other languages require an authored sample. With no client list, the viewer shows authored samples, or an HTTP template when none are supplied.
 
 ### Source limits and failures
 

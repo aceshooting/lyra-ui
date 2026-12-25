@@ -34,6 +34,11 @@ reimplemented.
 - `disabled: boolean = false` (reflected) — disables drag/drop handling entirely, leaving every
   drag's native behavior (including the browser's own file-drop handling) in place; the wrapped
   content keeps its own interactivity
+- `blockWhenDisabled: boolean = false` (reflected, attribute `block-when-disabled`) — while `disabled`,
+  suppresses the browser's own action for file drags, so a file dropped a moment too early does not
+  replace the page and an unsaved draft. The drop effect is `none`, no overlay shows and no `lr-files`
+  fires. Text and link drags stay native. Works with `for`/`target` too. Use it for a zone that is
+  disabled for a short time, for example while an answer is being written.
 - `multiple: boolean = false` (reflected) — opts into more than one file per drop and recursive
   folder-drop traversal, matching `lr-file-input`. Explicit `multiple="false"` remains false;
   removal restores single-file mode.
