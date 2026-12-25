@@ -15,6 +15,7 @@ import {
   extractFieldRows,
   findTextMatches,
   formatLogTimestamp,
+  getLogTimestampFormatter,
   isSafeRegexPattern,
   normalizeLogEntry,
   normalizeLogLevels,
@@ -351,7 +352,7 @@ describe('<lr-log-viewer>', () => {
 
     expect(selectEvent.detail.expanded).to.equal(true);
     expect(selectEvent.detail.index).to.equal(0);
-    expect(rows[0]!.getAttribute('aria-expanded')).to.equal('true');
+    expect(rows[0]!.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('true');
     const detail = el.shadowRoot!.querySelector('[part="detail"]');
     expect(detail !== null).to.equal(true);
     expect(detail?.textContent).to.include('Circular reference');
@@ -607,7 +608,7 @@ describe('<lr-log-viewer>', () => {
     expect(rawJsonl).to.include('[MaxDepth]');
 
     const noTs = normalizeLogEntry({ message: 'hi' }, 1)!;
-    expect(formatLogTimestamp(noTs, 'en')).to.equal('');
+    expect(formatLogTimestamp(noTs, getLogTimestampFormatter('en'))).to.equal('');
   });
 
   it('matches a regular expression, formats with the shared formatter and keeps unserializable array slots', () => {
@@ -618,7 +619,7 @@ describe('<lr-log-viewer>', () => {
     const expected = new Intl.DateTimeFormat('en', {
       hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false,
     }).format(1768471201000);
-    expect(formatLogTimestamp(entry, 'en')).to.equal(expected);
+    expect(formatLogTimestamp(entry, getLogTimestampFormatter('en'))).to.equal(expected);
     expect(exportRecordsToJsonl([entry])).to.include('[null,1]');
   });
 

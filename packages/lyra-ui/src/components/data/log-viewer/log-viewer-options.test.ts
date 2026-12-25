@@ -85,7 +85,7 @@ describe('<lr-log-viewer> notes and cut values', () => {
     const notes = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="note"]');
     expect(notes.length).to.equal(1);
     expect(notes[0]!.getBoundingClientRect().width).to.be.greaterThan(0);
-    expect(notes[0]!.closest('button')!.textContent!.replace(/\s+/g, ' ').trim()).to.equal('Info 2 fields withheld Started');
+    expect(notes[0]!.closest('[part~="row"]')!.textContent!.replace(/\s+/g, ' ').trim()).to.equal('Info 2 fields withheld Started');
     expect((JSON.parse(el.exportJsonl().split('\n')[1]!) as LyraLogEntry).note).to.equal('2 fields withheld');
     await expect(el).to.be.accessible();
     if (await enterForcedColors()) {

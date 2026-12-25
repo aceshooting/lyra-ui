@@ -72,20 +72,20 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     const row0 = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="row"][data-row-index="0"]')!;
     row0.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await elementUpdated(el);
-    expect(row0.getAttribute('aria-expanded')).to.equal('true');
+    expect(row0.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('true');
     expect(el.shadowRoot!.querySelector('[part="detail"]') !== null).to.equal(true);
 
     // Escape collapses expanded detail.
     row0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await elementUpdated(el);
-    expect(row0.getAttribute('aria-expanded')).to.equal('false');
+    expect(row0.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('false');
 
     // Expand again and collapse with ArrowLeft.
     row0.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await elementUpdated(el);
     row0.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await elementUpdated(el);
-    expect(row0.getAttribute('aria-expanded')).to.equal('false');
+    expect(row0.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('false');
 
     // '/' focuses the search input; Escape clears search.
     row0.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
@@ -118,10 +118,10 @@ describe('<lr-log-viewer> interactions, keyboard, follow, RTL, and visual contra
     const rtlRow0 = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="row"][data-row-index="0"]')!;
     rtlRow0.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await elementUpdated(el);
-    expect(rtlRow0.getAttribute('aria-expanded')).to.equal('true');
+    expect(rtlRow0.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('true');
     rtlRow0.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await elementUpdated(el);
-    expect(rtlRow0.getAttribute('aria-expanded')).to.equal('false');
+    expect(rtlRow0.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('false');
 
     // Copy button also forwards row arrow navigation; modified keys are ignored.
     const copy0 = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
@@ -495,7 +495,7 @@ describe('<lr-log-viewer> buffer, dismissal and event edges', () => {
     await elementUpdated(el);
     key(rows(el)[0]!, 'ArrowRight');
     await elementUpdated(el);
-    expect(rows(el)[0]!.getAttribute('aria-expanded')).to.equal('true');
+    expect(rows(el)[0]!.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).to.equal('true');
     key(rows(el)[0]!, 'ArrowDown');
     await elementUpdated(el);
     key(rows(el)[1]!, 'ArrowRight');

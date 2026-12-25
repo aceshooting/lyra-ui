@@ -33,6 +33,9 @@ export interface LyraLogEntry {
   readonly fields?: Readonly<Record<string, unknown>>;
 }
 
+/** What a row's timestamp shows: the time of day, or the date as well. */
+export type LyraLogTimestampFormat = 'time' | 'datetime';
+
 export interface LyraLogSelectDetail {
   readonly entry: LyraLogEntry;
   readonly index: number;
@@ -136,8 +139,9 @@ export const SNAPSHOT_DEPTH_LIMIT = 16;
 const MAX_REGEX_PATTERN_LENGTH = 256;
 export const MAX_MATCHES_PER_LINE = 64;
 const MAX_SEARCH_LINE_LENGTH = 4_096;
-const MAX_FIELD_DEPTH = 6;
-export const MAX_FIELD_ROWS = 200;
+export const DEFAULT_MAX_FIELD_DEPTH = 6;
+export const DEFAULT_MAX_FIELD_ROWS = 200;
+export const MAX_FIELD_ROWS = 5_000;
 export const DEFAULT_MAX_FIELD_LENGTH = 2_000;
 export const MAX_FIELD_LENGTH = 100_000;
 const MAX_QUANTIFIER_BOUND = 100;
@@ -550,7 +554,7 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
 interface RecordDerivedCache {
   messageLower?: string;
   sourceLower?: string;
-  formattedLocale?: string;
+  formatter?: Intl.DateTimeFormat;
   formattedTimestamp?: string;
 }
 
@@ -607,32 +611,37 @@ export function matchesLogRecord(
   return false;
 }
 
-const LOG_TIMESTAMP_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
+const LOG_TIME_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
   fractionalSecondDigits: 3,
   hour12: false,
 });
+const LOG_DATETIME_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  ...LOG_TIME_OPTIONS,
+});
 
 /** Resolves the shared memoized log timestamp formatter for `locale`. */
-export function getLogTimestampFormatter(locale: string): Intl.DateTimeFormat {
-  return getDateTimeFormat(locale, LOG_TIMESTAMP_FORMAT_OPTIONS);
+export function getLogTimestampFormatter(
+  locale: string,
+  format: LyraLogTimestampFormat = 'time',
+): Intl.DateTimeFormat {
+  return getDateTimeFormat(locale, format === 'datetime' ? LOG_DATETIME_OPTIONS : LOG_TIME_OPTIONS);
 }
 
-/** Formats a log entry's timestamp using the shared memoized Intl formatter cache. */
-export function formatLogTimestamp(
-  record: NormalizedLogRecord,
-  locale: string,
-  formatter?: Intl.DateTimeFormat,
-): string {
+/** Formats a log entry's timestamp once per formatter; one that is no date is shown as given. */
+export function formatLogTimestamp(record: NormalizedLogRecord, formatter: Intl.DateTimeFormat): string {
   if (record.timestampMs !== undefined) {
     const cache = getDerivedCache(record);
-    if (cache.formattedLocale === locale && cache.formattedTimestamp !== undefined) {
+    if (cache.formatter === formatter && cache.formattedTimestamp !== undefined) {
       return cache.formattedTimestamp;
     }
-    const formatted = (formatter ?? getLogTimestampFormatter(locale)).format(record.timestampMs);
-    cache.formattedLocale = locale;
+    const formatted = formatter.format(record.timestampMs);
+    cache.formatter = formatter;
     cache.formattedTimestamp = formatted;
     return formatted;
   }
@@ -652,24 +661,27 @@ export function extractFieldRows(
   fields: Readonly<Record<string, unknown>> | undefined,
   circularLabel: string,
   maxStringLength = DEFAULT_MAX_FIELD_LENGTH,
+  maxDepth = DEFAULT_MAX_FIELD_DEPTH,
+  maxRows = DEFAULT_MAX_FIELD_ROWS,
 ): ExtractedFieldTree {
   if (!fields) return { rows: [], truncated: false };
   const rows: LogFieldRow[] = [];
   let truncated = false;
+  let full = false;
   const ancestors = new WeakSet<object>();
 
   const walkRecord = (container: object, prefix: string, depth: number): void => {
-    if (truncated || ancestors.has(container)) return;
+    if (full || ancestors.has(container)) return;
     ancestors.add(container);
 
     const isArray = Array.isArray(container);
     const keys: readonly string[] = isArray
-      ? Array.from({ length: Math.min(container.length, MAX_FIELD_ROWS) }, (_, i) => String(i))
+      ? Array.from({ length: Math.min(container.length, maxRows + 1) }, (_, i) => String(i))
       : Object.keys(container);
 
     for (let index = 0; index < keys.length; index += 1) {
-      if (rows.length >= MAX_FIELD_ROWS) {
-        truncated = true;
+      if (rows.length >= maxRows) {
+        full = truncated = true;
         break;
       }
       const key = keys[index]!;
@@ -705,7 +717,7 @@ export function extractFieldRows(
           continue;
         }
         const nestedIsArray = Array.isArray(value);
-        if (depth >= MAX_FIELD_DEPTH) {
+        if (depth >= maxDepth) {
           rows.push({
             key: displayKey,
             path,
@@ -756,9 +768,8 @@ function toJsonSafeValue(value: unknown, ancestors: WeakSet<object>, depth: numb
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
-      const length = Math.min(value.length, MAX_FIELD_ROWS);
       const out: unknown[] = [];
-      for (let index = 0; index < length; index += 1) {
+      for (let index = 0; index < value.length; index += 1) {
         const desc = getOwnDataDescriptor(value, String(index));
         const item =
           desc === MISSING_OWN_DATA_DESCRIPTOR || desc === UNSAFE_OWN_DATA_DESCRIPTOR
@@ -820,9 +831,9 @@ export function exportRecordsToJsonl(records: readonly NormalizedLogRecord[]): s
 }
 
 /** Formats a single log entry for plain-text clipboard copy. */
-export function formatLogEntryCopyText(record: NormalizedLogRecord, locale: string): string {
+export function formatLogEntryCopyText(record: NormalizedLogRecord, formatter: Intl.DateTimeFormat): string {
   const parts: string[] = [];
-  const ts = formatLogTimestamp(record, locale);
+  const ts = formatLogTimestamp(record, formatter);
   if (ts) parts.push(ts);
   if (record.level) parts.push(record.level.toUpperCase());
   if (record.source) parts.push(`[${record.source}]`);

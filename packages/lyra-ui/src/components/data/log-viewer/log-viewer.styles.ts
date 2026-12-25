@@ -130,7 +130,8 @@ export const styles = css`
   [part='search-clear'],
   [part='prev-match'],
   [part='next-match'],
-  [part='copy-button'] {
+  [part='copy-button'],
+  [part='expand-button'] {
     --_lr-lv-icon-bg: var(--lr-color-surface);
     --_lr-lv-icon-hover-bg: var(
       --lr-log-viewer-button-hover-bg,
@@ -160,7 +161,8 @@ export const styles = css`
     border-color: var(--lr-color-border);
   }
 
-  [part='copy-button'] {
+  [part='copy-button'],
+  [part='expand-button'] {
     --_lr-lv-icon-bg: transparent;
     border-radius: 0;
   }
@@ -176,7 +178,8 @@ export const styles = css`
   [part='search-clear']:where(:not(:disabled)):hover,
   [part='prev-match']:where(:not(:disabled)):hover,
   [part='next-match']:where(:not(:disabled)):hover,
-  [part='copy-button']:where(:not(:disabled)):hover {
+  [part='copy-button']:where(:not(:disabled)):hover,
+  [part='expand-button']:hover {
     background: var(--_lr-lv-icon-hover-bg);
     color: var(--lr-color-text);
   }
@@ -184,7 +187,8 @@ export const styles = css`
   [part='search-clear']:where(:not(:disabled)):active,
   [part='prev-match']:where(:not(:disabled)):active,
   [part='next-match']:where(:not(:disabled)):active,
-  [part='copy-button']:where(:not(:disabled)):active {
+  [part='copy-button']:where(:not(:disabled)):active,
+  [part='expand-button']:active {
     background: var(--_lr-lv-icon-active-bg);
     color: var(--lr-color-text);
   }
@@ -192,7 +196,8 @@ export const styles = css`
   [part='search-clear']:focus-visible,
   [part='prev-match']:focus-visible,
   [part='next-match']:focus-visible,
-  [part='copy-button']:focus-visible {
+  [part='copy-button']:focus-visible,
+  [part='expand-button']:focus-visible {
     ${focusRingInsetOffset}
   }
 
@@ -402,8 +407,8 @@ export const styles = css`
     ${iconHitTarget}
     flex: 1 1 auto;
     display: flex;
-    align-items: baseline;
-    gap: var(--lr-space-xs);
+    align-items: flex-start;
+    gap: var(--lr-space-2xs);
     min-inline-size: var(--lr-icon-button-size);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: 0;
@@ -488,10 +493,33 @@ export const styles = css`
     transform: scaleX(-1);
   }
 
+  /* The disclosure fills the row's padding, so its hit area adds no height. */
+  [part='expand-button'],
   .expand-spacer {
-    display: inline-block;
     flex: 0 0 auto;
-    inline-size: var(--lr-size-1rem);
+    margin-inline-start: calc(-1 * var(--lr-space-xs));
+  }
+
+  [part='expand-button'] {
+    margin-block: calc(-1 * var(--lr-space-xs));
+  }
+
+  .expand-spacer {
+    inline-size: var(--lr-icon-button-size);
+  }
+
+  .row-content {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: baseline;
+    gap: var(--lr-space-2xs) var(--lr-space-xs);
+    min-inline-size: 0;
+    margin-block: auto;
+  }
+
+  :host([wrap]) .row-content {
+    flex-basis: 0;
+    flex-wrap: wrap;
   }
 
   [part='timestamp'] {
@@ -542,6 +570,14 @@ export const styles = css`
     white-space: nowrap;
   }
 
+  :host([wrap]) [part='source'] {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   [part='note'] {
     flex: 0 0 auto;
     padding: 0 var(--lr-space-xs);
@@ -564,9 +600,12 @@ export const styles = css`
   [part='message'] {
     flex: 1 1 auto;
     white-space: pre;
+    cursor: text;
   }
 
+  /* A message without this much room beside the other facts starts on its own line. */
   :host([wrap]) [part='message'] {
+    flex-basis: var(--lr-size-12rem);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     min-inline-size: 0;
@@ -624,6 +663,10 @@ export const styles = css`
     vertical-align: top;
     color: var(--lr-color-text);
     overflow-wrap: anywhere;
+  }
+
+  [part='field-value'][data-value-type='string'] {
+    white-space: pre-wrap;
   }
 
   [part='field-value'][data-value-type='null'],
@@ -720,10 +763,7 @@ export const styles = css`
       padding-inline: var(--lr-space-xs);
     }
 
-    :host([wrap]) [part~='row']:has([part='note']) {
-      flex-wrap: wrap;
-    }
-
+    :host([wrap]) [part='source'],
     :host([wrap]) [part='note'] {
       max-inline-size: 100%;
     }
@@ -735,6 +775,7 @@ export const styles = css`
     [part='prev-match'],
     [part='next-match'],
     [part='copy-button'],
+    [part='expand-button'],
     [part~='regex-toggle'],
     [part~='level-filter'],
     [part~='wrap-toggle'],
@@ -763,7 +804,6 @@ export const styles = css`
     [part~='level-filter-active'],
     [part~='wrap-toggle-active'],
     [part~='follow-toggle-active'],
-    [part~='row-selected'],
     [part~='match-active'] {
       background-color: Highlight;
       color: HighlightText;
@@ -773,8 +813,7 @@ export const styles = css`
     [part~='regex-toggle-active']:not(:focus-visible),
     [part~='level-filter-active']:not(:focus-visible),
     [part~='wrap-toggle-active']:not(:focus-visible),
-    [part~='follow-toggle-active']:not(:focus-visible),
-    [part~='row-selected']:not(:focus-visible) {
+    [part~='follow-toggle-active']:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -782,8 +821,7 @@ export const styles = css`
     [part~='regex-toggle-active']:focus-visible,
     [part~='level-filter-active']:focus-visible,
     [part~='wrap-toggle-active']:focus-visible,
-    [part~='follow-toggle-active']:focus-visible,
-    [part~='row-selected']:focus-visible {
+    [part~='follow-toggle-active']:focus-visible {
       outline-color: HighlightText;
     }
 
@@ -796,7 +834,7 @@ export const styles = css`
     [part='prev-match']:where(:not(:disabled)):hover,
     [part='next-match']:where(:not(:disabled)):hover,
     [part='copy-button']:where(:not(:disabled)):hover,
-    [part~='row']:hover,
+    [part='expand-button']:hover,
     [part='jump-to-latest']:hover {
       background-color: Highlight;
       color: HighlightText;
@@ -812,11 +850,23 @@ export const styles = css`
     [part='prev-match']:where(:not(:disabled)):active,
     [part='next-match']:where(:not(:disabled)):active,
     [part='copy-button']:where(:not(:disabled)):active,
-    [part~='row']:active,
+    [part='expand-button']:active,
     [part='jump-to-latest']:active {
       background-color: Highlight;
       color: HighlightText;
       border-color: HighlightText;
+    }
+
+    /* Outlined, not filled: a fill would hide the reader's text selection. */
+    [part~='row']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+
+    [part~='row-selected']:not(:focus-visible),
+    [part~='row']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
 
     [part~='row-match'] {

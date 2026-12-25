@@ -99,6 +99,36 @@ export const WithheldFields: StoryObj = {
   `,
 };
 
+/** Dates in the timestamps, a long source name and more of a deeply nested value. */
+export const DatesAndDeepFields: StoryObj = {
+  render: () => html`
+    <lr-log-viewer
+      .entries=${[
+        {
+          timestamp: '2026-01-14T23:59:58.900Z',
+          level: 'info',
+          source: 'billing.reconciliation.nightly-batch-worker',
+          message: 'Batch started',
+        },
+        {
+          timestamp: '2026-01-15T00:00:03.120Z',
+          level: 'error',
+          source: 'billing.reconciliation.nightly-batch-worker',
+          message: 'Batch stopped; the remaining accounts are processed in the next run',
+          fields: {
+            trace: 'Error: timeout\n  at connect\n  at run',
+            a: { b: { c: { d: { e: { f: { g: { h: 'deepest value' } } } } } } },
+          },
+        },
+      ]}
+      wrap
+      timestamp-format="datetime"
+      max-field-depth="10"
+      max-field-rows="1000"
+    ></lr-log-viewer>
+  `,
+};
+
 export const WithoutToolbar: StoryObj = {
   render: () => html`<lr-log-viewer .entries=${SAMPLE_ENTRIES} without-toolbar></lr-log-viewer>`,
 };

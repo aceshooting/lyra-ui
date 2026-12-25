@@ -13,6 +13,7 @@ import {
 } from '../../../internal/collection-snapshot.js';
 import {
   blankNumberConverter,
+  literalSetConverter,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
@@ -28,9 +29,12 @@ import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   DEFAULT_MAX_ENTRIES,
+  DEFAULT_MAX_FIELD_DEPTH,
   DEFAULT_MAX_FIELD_LENGTH,
+  DEFAULT_MAX_FIELD_ROWS,
   LOG_LEVELS,
   MAX_FIELD_LENGTH,
+  MAX_FIELD_ROWS,
   MAX_RETAINED_ENTRIES,
   SNAPSHOT_DEPTH_LIMIT,
   SNAPSHOT_NODE_CEILING,
@@ -49,6 +53,7 @@ import {
   type LyraLogExportDetail,
   type LyraLogFilterChangeDetail,
   type LyraLogLevel,
+  type LyraLogTimestampFormat,
   type LyraLogViewerEventMap,
   type NormalizedLogRecord,
 } from './log-viewer-model.js';
@@ -66,6 +71,9 @@ import { LYRA_DEFAULT_logViewerCircular, LYRA_DEFAULT_logViewerCopyEntry, LYRA_D
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_jumpToLatest, LYRA_DEFAULT_search, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+const TIMESTAMP_FORMAT = literalSetConverter<LyraLogTimestampFormat>(['time', 'datetime'], 'time');
+/** Pointer travel in CSS pixels from which a press on a row selects text instead of activating it. */
+const TEXT_SELECTION_TRAVEL_PX = 4;
 
 export type {
   LyraLogCopyDetail,
@@ -75,6 +83,7 @@ export type {
   LyraLogFollowChangeDetail,
   LyraLogLevel,
   LyraLogSelectDetail,
+  LyraLogTimestampFormat,
   LyraLogViewerEventMap,
 } from './log-viewer-model.js';
 
@@ -137,8 +146,8 @@ export type {
  * @csspart entry-level-warn - Alias on a `warn` entry wrapper.
  * @csspart entry-level-error - Alias on an `error` entry wrapper.
  * @csspart entry-level-fatal - Alias on a `fatal` entry wrapper.
- * @csspart row-header - Horizontal wrapper holding the row trigger button and copy button.
- * @csspart row - Interactive log row trigger button.
+ * @csspart row-header - Horizontal wrapper holding the row and its copy button.
+ * @csspart row - One log row: focusable, selectable text; a click on it selects it and toggles its details.
  * @csspart row-level-trace - Alias on a `trace` row button.
  * @csspart row-level-debug - Alias on a `debug` row button.
  * @csspart row-level-info - Alias on an `info` row button.
@@ -149,8 +158,9 @@ export type {
  * @csspart row-match - Alias on a row matching the active search query.
  * @csspart row-active-match - Alias on the active search match row.
  * @csspart row-expandable - Alias on a row carrying structured `fields`.
- * @csspart expand-icon - Disclosure chevron wrapper on expandable rows.
- * @csspart timestamp - Formatted timestamp cell.
+ * @csspart expand-button - Disclosure button showing or hiding the details of a row that has `fields`.
+ * @csspart expand-icon - Chevron wrapper inside `expand-button`.
+ * @csspart timestamp - Formatted timestamp, a `<time>` with the exact moment in `datetime`.
  * @csspart level - Severity badge inside a log row.
  * @csspart level-trace - Alias on a `trace` severity badge.
  * @csspart level-debug - Alias on a `debug` severity badge.
@@ -270,6 +280,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ type: Boolean, attribute: 'show-timestamps', converter: trueDefaultBooleanConverter })
   showTimestamps = true;
 
+  /** What a timestamp shows: the time of day (`time`) or the date as well (`datetime`). */
+  @property({ attribute: 'timestamp-format', converter: TIMESTAMP_FORMAT })
+  timestampFormat: LyraLogTimestampFormat = 'time';
+
   /** Displays entry source names when present. Defaults to `true`. */
   @property({ type: Boolean, attribute: 'show-sources', converter: trueDefaultBooleanConverter })
   showSources = true;
@@ -282,6 +296,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
    *  cut and marked with the shown and the total length; copying and exporting keep it whole. */
   @property({ converter: blankNumberConverter(2000), attribute: 'max-field-length' })
   maxFieldLength = 2000;
+
+  /** Levels of nested values shown in the details below the first (clamped to `0..12`). A deeper value is
+   *  shown as `{…}` or `[…]`. */
+  @property({ converter: blankNumberConverter(6), attribute: 'max-field-depth' })
+  maxFieldDepth = 6;
+
+  /** Rows shown in the details of one entry (clamped to `1..5,000`). */
+  @property({ converter: blankNumberConverter(200), attribute: 'max-field-rows' })
+  maxFieldRows = 200;
 
   /** Leaves out the export control. `exportJsonl()` stays available to the application. */
   @property({ type: Boolean, attribute: 'without-export' }) withoutExport = false;
@@ -317,6 +340,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private lastEntriesSource?: WeakRef<object>;
   private readonly expandedKeys = new Set<string>();
   private copyGeneration = 0;
+  private pressedAt?: { readonly x: number; readonly y: number };
 
   @state() private followPaused = false;
   @state() private focusedIndex = 0;
@@ -578,7 +602,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       (changed.has('search') || changed.has('regex')) &&
       (search !== this.syncedSearch || this.regex !== this.syncedRegex);
 
-    if (changed.has('wrap') && this.hasUpdated) {
+    const contentChanged = ['showTimestamps', 'showSources', 'timestampFormat'].some((name) => changed.has(name));
+    if (this.hasUpdated && (changed.has('wrap') || (this.wrap && contentChanged))) {
       // Every row can change height, mounted or not.
       const anchor = this.scroller.capture();
       this.scroller.geometry.forgetAll();
@@ -961,8 +986,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.emit('lr-log-select', { entry: record.entry, index, expanded: false });
   }
 
-  private onRowKeyDown(event: KeyboardEvent, index: number): void {
+  private onRowKeyDown(event: KeyboardEvent, index: number, onRow: boolean): void {
     if (shouldIgnoreNavigationKey(event)) return;
+    // The buttons inside a row activate themselves.
+    if (onRow && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      if (!isRepeatedActivationKey(event)) this.onRowActivate(index);
+      return;
+    }
     const count = this.filteredCount;
 
     let targetIndex: number | null = null;
@@ -1008,18 +1039,30 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       if (record) void this.copyRecord(record);
       return;
     }
-    const rowButton = target.closest<HTMLButtonElement>('[part~="row"]');
-    if (!rowButton) return;
-    const index = Number(rowButton.dataset['rowIndex']);
+    const row = target.closest<HTMLElement>('[part~="row"]');
+    if (!row || (!target.closest('[part="expand-button"]') && this.isTextSelection(event))) return;
+    const index = Number(row.dataset['rowIndex']);
     if (Number.isInteger(index)) this.onRowActivate(index);
   };
+
+  private readonly onListPointerDown = (event: PointerEvent): void => {
+    this.pressedAt = { x: event.clientX, y: event.clientY };
+  };
+
+  /** Whether a click ended a drag, a double or an extending click over the row's text. */
+  private isTextSelection(event: MouseEvent): boolean {
+    if (event.detail === 0) return false;
+    if (event.detail > 1 || event.shiftKey) return true;
+    const from = this.pressedAt;
+    return !!from && Math.hypot(event.clientX - from.x, event.clientY - from.y) >= TEXT_SELECTION_TRAVEL_PX;
+  }
 
   private readonly onListFocusIn = (event: FocusEvent): void => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const rowButton = target.closest<HTMLButtonElement>('[part~="row"]');
-    if (!rowButton) return;
-    const index = Number(rowButton.dataset['rowIndex']);
+    const row = target.closest<HTMLElement>('[part~="row"]');
+    if (!row) return;
+    const index = Number(row.dataset['rowIndex']);
     if (Number.isInteger(index) && index >= 0 && index < this.filteredCount) {
       this.focusedIndex = index;
     }
@@ -1031,7 +1074,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const control = target.closest<HTMLElement>('[data-row-index]');
     if (!control) return;
     const index = Number(control.dataset['rowIndex']);
-    if (Number.isInteger(index)) this.onRowKeyDown(event, index);
+    if (Number.isInteger(index)) this.onRowKeyDown(event, index, control.matches('[part~="row"]'));
   };
 
   private moveFocusToRow(index: number): void {
@@ -1040,10 +1083,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.scrollRowIntoView(target);
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
-      const button = this.renderRoot.querySelector<HTMLButtonElement>(
-        `[part~="row"][data-row-index="${target}"]`,
-      );
-      button?.focus({ preventScroll: true });
+      const row = this.renderRoot.querySelector<HTMLElement>(`[part~="row"][data-row-index="${target}"]`);
+      row?.focus({ preventScroll: true });
     });
   }
 
@@ -1052,11 +1093,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (record) this.scroller.reveal(index, record);
   }
 
+  private get timestampFormatter(): Intl.DateTimeFormat {
+    return getLogTimestampFormatter(this.effectiveLocale, this.timestampFormat);
+  }
+
   private async copyRecord(record: NormalizedLogRecord): Promise<void> {
     if (this.withoutCopy) return;
     const generation = ++this.copyGeneration;
     const owner = this.ownerDocument?.defaultView;
-    const text = formatLogEntryCopyText(record, this.effectiveLocale);
+    const text = formatLogEntryCopyText(record, this.timestampFormatter);
     const outcome = await writeClipboardText(owner, text);
     if (!this.isConnected || generation !== this.copyGeneration) return;
     this.copyFeedback.show(record.key, outcome.ok);
@@ -1120,10 +1165,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       geometry.total - geometry.offsetOf(slice.endExclusive) - heightOf(pinnedAfter),
     );
 
-    const locale = this.effectiveLocale;
-    const timestampFormatter = this.showTimestamps && totalFiltered > 0 ? getLogTimestampFormatter(locale) : undefined;
+    const timestampFormatter = this.showTimestamps && totalFiltered > 0 ? this.timestampFormatter : undefined;
     const levelLabels: Partial<Record<LyraLogLevel, string>> = {};
     const maxFieldLength = finiteInteger(this.maxFieldLength, DEFAULT_MAX_FIELD_LENGTH, 1, MAX_FIELD_LENGTH);
+    const maxFieldDepth = finiteInteger(this.maxFieldDepth, DEFAULT_MAX_FIELD_DEPTH, 0, 12);
+    const maxFieldRows = finiteInteger(this.maxFieldRows, DEFAULT_MAX_FIELD_ROWS, 1, MAX_FIELD_ROWS);
     let defaultCopyLabel: string | undefined;
     const renderRowAt = (index: number): TemplateResult => {
       const record = this.filteredRecords[this.filteredHead + index]!;
@@ -1145,12 +1191,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         isExpanded: this.expandedKeys.has(record.key),
         isMatch: this.matcher.active,
         isActiveMatch: this.matcher.active && index === this.activeMatchIndex,
-        showTimestamps: this.showTimestamps,
         showSources: this.showSources,
         withoutCopy: this.withoutCopy,
         maxFieldLength,
+        maxFieldDepth,
+        maxFieldRows,
         matcher: this.matcher,
-        locale,
         timestampFormatter,
         levelLabel,
         copyState,
@@ -1222,6 +1268,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
                     part="list"
                     role="list"
                     aria-label=${this.localize('logViewerEntries')}
+                    @pointerdown=${this.onListPointerDown}
                     @click=${this.onListClick}
                     @focusin=${this.onListFocusIn}
                     @keydown=${this.onListKeyDown}

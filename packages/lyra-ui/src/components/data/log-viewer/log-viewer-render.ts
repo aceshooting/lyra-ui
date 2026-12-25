@@ -59,12 +59,13 @@ export interface LogViewerRowContext {
   readonly isExpanded: boolean;
   readonly isMatch: boolean;
   readonly isActiveMatch: boolean;
-  readonly showTimestamps: boolean;
   readonly showSources: boolean;
   readonly withoutCopy: boolean;
   readonly maxFieldLength: number;
+  readonly maxFieldDepth: number;
+  readonly maxFieldRows: number;
   readonly matcher: CompiledLogMatcher;
-  readonly locale: string;
+  /** Absent while timestamps are hidden. */
   readonly timestampFormatter?: Intl.DateTimeFormat;
   /** Localized severity, or `undefined` for an entry whose source gave none. */
   readonly levelLabel: string | undefined;
@@ -298,9 +299,11 @@ export function renderRegexWarning(message: string): TemplateResult {
 /** Renders the structured key/value detail table for an expanded log row. */
 function renderFieldInspector(
   fields: Readonly<Record<string, unknown>>,
-  { detailId, localize, formatNumber, maxFieldLength }: LogViewerRowContext,
+  { detailId, localize, formatNumber, maxFieldLength, maxFieldDepth, maxFieldRows }: LogViewerRowContext,
 ): TemplateResult {
-  const { rows, truncated } = extractFieldRows(fields, localize('logViewerCircular'), maxFieldLength);
+  const { rows, truncated } = extractFieldRows(
+    fields, localize('logViewerCircular'), maxFieldLength, maxFieldDepth, maxFieldRows,
+  );
   return html`
     <div id=${detailId} part="detail" role="region" aria-label=${localize('logViewerEntryDetails')}>
       <table part="fields-table">
@@ -335,12 +338,23 @@ function renderFieldInspector(
   `;
 }
 
+function renderTimestamp(record: NormalizedLogRecord, id: string, text: string): TemplateResult {
+  return record.timestampMs === undefined
+    ? html`<span id=${id} part="timestamp">${text}</span>`
+    : html`<time id=${id} part="timestamp" datetime=${new Date(record.timestampMs).toISOString()}>${text}</time>`;
+}
+
 /** Renders one virtualized log entry row and its optional expanded structured fields inspector. */
 export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
   const { record, index, isFocused, isSelected, isExpanded, isMatch, isActiveMatch } = ctx;
   const level = record.level;
-  const timestamp = ctx.showTimestamps ? formatLogTimestamp(record, ctx.locale, ctx.timestampFormatter) : '';
+  const timestamp = ctx.timestampFormatter ? formatLogTimestamp(record, ctx.timestampFormatter) : '';
   const rowParts = buildRowPartNames(level, isSelected, isMatch, isActiveMatch, record.hasFields);
+  const source = ctx.showSources ? record.source : undefined;
+  const id = (name: string): string => `${name}-${record.key}`;
+  // The short facts name the row and the message describes it, so its text is not one long name.
+  const facts = [timestamp && 'time', level && 'level', source && 'source', record.note && 'note'];
+  const name = facts.flatMap((fact) => (fact ? id(fact) : [])).join(' ');
 
   return html`
     <div
@@ -350,27 +364,35 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
       data-level=${ifDefined(level)}
     >
       <div part="row-header">
-        <button
+        <div
           part=${rowParts}
-          type="button"
+          role="group"
           tabindex=${isFocused ? '0' : '-1'}
-          aria-expanded=${ifDefined(record.hasFields ? (isExpanded ? 'true' : 'false') : undefined)}
-          aria-controls=${ifDefined(record.hasFields && isExpanded ? ctx.detailId : undefined)}
+          aria-labelledby=${name || id('message')}
+          aria-describedby=${ifDefined(name ? id('message') : undefined)}
           data-row-index=${index}
         >
           ${record.hasFields
-            ? html`<span part="expand-icon" class=${isExpanded ? 'expanded' : ''} aria-hidden="true">${chevronIcon()}</span>`
+            ? html`<button
+                part="expand-button"
+                type="button"
+                tabindex=${isFocused ? '0' : '-1'}
+                aria-label=${ctx.localize('logViewerEntryDetails')}
+                aria-expanded=${isExpanded ? 'true' : 'false'}
+                aria-controls=${ifDefined(isExpanded ? ctx.detailId : undefined)}
+                data-row-index=${index}
+              ><span part="expand-icon" class=${isExpanded ? 'expanded' : ''} aria-hidden="true">${chevronIcon()}</span></button>`
             : html`<span class="expand-spacer" aria-hidden="true"></span>`}
-          ${ctx.showTimestamps && timestamp
-            ? html`<span part="timestamp">${timestamp}</span>`
-            : nothing}
-          ${level ? html`<span part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>` : nothing}
-          ${ctx.showSources && record.source
-            ? html`<span part="source" dir="auto">${renderHighlightedText(record.source, ctx.matcher, isActiveMatch)}</span>`
-            : nothing}
-          ${record.note ? html`<span part="note" dir="auto">${record.note}</span>` : nothing}
-          <span part="message" dir="auto">${renderHighlightedText(record.message, ctx.matcher, isActiveMatch)}</span>
-        </button>
+          <div class="row-content">
+            ${timestamp ? renderTimestamp(record, id('time'), timestamp) : nothing}
+            ${level ? html`<span id=${id('level')} part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>` : nothing}
+            ${source
+              ? html`<span id=${id('source')} part="source" dir="auto">${renderHighlightedText(source, ctx.matcher, isActiveMatch)}</span>`
+              : nothing}
+            ${record.note ? html`<span id=${id('note')} part="note" dir="auto">${record.note}</span>` : nothing}
+            <span id=${id('message')} part="message" dir="auto">${renderHighlightedText(record.message, ctx.matcher, isActiveMatch)}</span>
+          </div>
+        </div>
         ${ctx.withoutCopy
           ? nothing
           : html`
