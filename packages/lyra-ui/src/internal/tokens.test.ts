@@ -5,10 +5,11 @@ import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
 import { tag } from './prefix.js';
 // The per-mode records: read as text only, to check the values they mirror.
 import { specialistTokens } from './tokens/specialist-tokens.styles.js';
+import * as specialistHostTokenModule from './specialist-host-tokens.styles.js';
+import * as specialistGeneratedTokenModule from './specialist-tokens.generated.js';
 import {
   chartTokens as chartHostTokens,
   graphTokens as graphHostTokens,
-  specialistTokens as specialistHostTokens,
   terminalTokens as terminalHostTokens,
 } from './specialist-host-tokens.styles.js';
 import { hostTokens } from './host-tokens.styles.js';
@@ -37,7 +38,7 @@ class TokenProbe extends LyraElement {
 customElements.define(tag('token-probe'), TokenProbe);
 
 class SpecialistTokenProbe extends LyraElement {
-  static override styles = [LyraElement.styles, specialistHostTokens];
+  static override styles = [LyraElement.styles, chartHostTokens, graphHostTokens, terminalHostTokens];
   override render() {
     return html`<div part="probe"></div>`;
   }
@@ -938,7 +939,17 @@ it('declares every theme-owned bridged input in theme.css and omits fallback-own
   expect(unexpected.join('\n')).to.equal('');
 });
 
-it('exposes split chart, graph and terminal specialist host stylesheets', () => {
+it('exposes split chart, graph and terminal specialist host stylesheets without a duplicate combined export', () => {
+  expect(Object.keys(specialistGeneratedTokenModule).sort()).to.deep.equal([
+    'CHART_TOKEN_CSS',
+    'GRAPH_TOKEN_CSS',
+    'TERMINAL_TOKEN_CSS',
+  ]);
+  expect(Object.keys(specialistHostTokenModule).sort()).to.deep.equal([
+    'chartTokens',
+    'graphTokens',
+    'terminalTokens',
+  ]);
   expect(chartHostTokens.cssText).to.include('--lr-color-chart-1:');
   expect(chartHostTokens.cssText).to.not.include('--lr-graph-cat-1:');
   expect(chartHostTokens.cssText).to.not.include('--lr-terminal-color-red:');

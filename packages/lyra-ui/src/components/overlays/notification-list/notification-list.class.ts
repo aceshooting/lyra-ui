@@ -25,7 +25,7 @@ import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_treeLim
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-export interface NotificationListItem {
+export interface LyraNotificationListItem {
   readonly id: string;
   readonly title: string;
   readonly actor?: string;
@@ -46,28 +46,37 @@ export interface NotificationListItem {
   readonly iconLibrary?: string;
 }
 
-export interface NotificationOpenDetail {
+/** @deprecated Use {@link LyraNotificationListItem}. */
+export type NotificationListItem = LyraNotificationListItem;
+
+export interface LyraNotificationOpenDetail {
   readonly id: string;
   readonly href?: string;
 }
 
-export interface NotificationReadRequestDetail {
+/** @deprecated Use {@link LyraNotificationOpenDetail}. */
+export type NotificationOpenDetail = LyraNotificationOpenDetail;
+
+export interface LyraNotificationReadRequestDetail {
   readonly ids: readonly string[];
 }
 
+/** @deprecated Use {@link LyraNotificationReadRequestDetail}. */
+export type NotificationReadRequestDetail = LyraNotificationReadRequestDetail;
+
 export interface LyraNotificationListEventMap {
-  'lr-notification-open': CustomEvent<NotificationOpenDetail>;
-  'lr-notification-read-request': CustomEvent<LyraEventDetailSnapshot<NotificationReadRequestDetail>>;
+  'lr-notification-open': CustomEvent<LyraNotificationOpenDetail>;
+  'lr-notification-read-request': CustomEvent<LyraEventDetailSnapshot<LyraNotificationReadRequestDetail>>;
 }
 
-const notificationId = (item: NotificationListItem): unknown => item.id;
+const notificationId = (item: LyraNotificationListItem): unknown => item.id;
 const projectedNotificationId = (entry: ProjectedNotification): unknown => entry.item.id;
 
 /** Caps the rendered row count so an oversized feed stays bounded in DOM nodes and child upgrades. */
 const MAX_RENDERED_NOTIFICATIONS = 200;
 
 interface ProjectedNotification {
-  readonly item: NotificationListItem;
+  readonly item: LyraNotificationListItem;
   readonly href: string | null;
   readonly avatarSrc: string | null;
   readonly iconName: string | undefined;
@@ -77,7 +86,7 @@ interface ProjectedNotification {
 }
 
 interface NotificationProjectionCache {
-  readonly rows: readonly NotificationListItem[];
+  readonly rows: readonly LyraNotificationListItem[];
   readonly baseUri: string;
   readonly visible: readonly ProjectedNotification[];
   readonly anyAvatar: boolean;
@@ -150,7 +159,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected static override readonly immutableEventDetails = Object.freeze(['lr-notification-read-request']);
 
   /** Owned snapshot of the displayed notifications. */
-  @property({ attribute: false }) items: readonly NotificationListItem[] = [];
+  @property({ attribute: false }) items: readonly LyraNotificationListItem[] = [];
 
   /** Optional visible and accessible panel label. */
   @property() label?: string;
@@ -166,7 +175,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   private focusedRowId?: string | undefined;
   private projectionCache?: NotificationProjectionCache;
 
-  private get rows(): readonly NotificationListItem[] {
+  private get rows(): readonly LyraNotificationListItem[] {
     return firstByIdentityMemo(this.items, notificationId);
   }
 
@@ -290,7 +299,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
 
   /** The row's own link or button. Its generated overlay covers the row, so nothing nests inside it. */
   private renderRowAction(
-    item: NotificationListItem, href: string | null, describedBy: string, open: (event: MouseEvent) => void,
+    item: LyraNotificationListItem, href: string | null, describedBy: string, open: (event: MouseEvent) => void,
   ): TemplateResult {
     const title = html`<bdi part="title">${item.title}</bdi>`;
     const name = normalizeLabel(item.title) === undefined ? item.id : nothing;

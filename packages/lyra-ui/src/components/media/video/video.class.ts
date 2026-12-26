@@ -59,7 +59,7 @@ export type LyraVideoAspectRatio = 'fixed' | 'auto';
 export type LyraVideoFit = 'default' | 'contain';
 export type LyraVideoPreload = 'auto' | 'metadata' | 'none';
 
-export interface VideoState {
+export interface LyraVideoState {
   playing: boolean;
   currentTime: number;
   duration: number;
@@ -67,6 +67,9 @@ export interface VideoState {
   muted: boolean;
   playbackRate: number;
 }
+
+/** @deprecated Use {@link LyraVideoState}. */
+export type VideoState = LyraVideoState;
 
 export interface LyraVideoEventMap {
   'lr-engine-fallback': CustomEvent<Engine3dFallbackDetail>;
@@ -856,7 +859,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   /** Returns a fresh synchronous snapshot of the six documented live playback fields. */
-  getState(): VideoState {
+  getState(): LyraVideoState {
     const video = this.videoEl;
     return {
       playing: Boolean(video && !video.paused && !video.ended),

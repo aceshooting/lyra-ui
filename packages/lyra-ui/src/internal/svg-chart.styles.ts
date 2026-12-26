@@ -1,11 +1,10 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { visuallyHidden } from './a11y.js';
 import { tightContainerQuery } from './container-breakpoints.styles.js';
 import { focusRing, focusRingShorthandOutline, iconHitTarget } from './interactive-control.styles.js';
-import { specialistTokens } from './specialist-host-tokens.styles.js';
+import { chartTokens } from './specialist-host-tokens.styles.js';
 
-export const svgChartStyles = css`
-  ${specialistTokens}
+export const svgChartStyles: CSSResultGroup = [chartTokens, css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -96,4 +95,4 @@ export const svgChartStyles = css`
   @media (prefers-reduced-motion: reduce) {
     [part='data-table-toggle'] { transition: none; }
   }
-`;
+`];

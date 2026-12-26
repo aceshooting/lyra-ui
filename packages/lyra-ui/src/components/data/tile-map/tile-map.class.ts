@@ -7,8 +7,9 @@ import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-desc
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
-import { TILE_MAP_LAYOUTS, customPosition, tileMapFraction, tileMapStateName, type TileMapLayout, type TileMapPosition } from './tile-layouts.js';
+import { TILE_MAP_LAYOUTS, customPosition, tileMapFraction, tileMapStateName, type LyraTileMapLayout, type LyraTileMapPosition } from './tile-layouts.js';
 import { styles } from './tile-map.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -17,14 +18,22 @@ import { LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_map, LYRA_DEFAULT_noData } f
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-export type { TileMapLayout, TileMapPosition } from './tile-layouts.js';
+export type { LyraTileMapLayout, LyraTileMapPosition };
 
-export interface TileMapRegion {
+/** @deprecated Use {@link LyraTileMapLayout}. */
+export type TileMapLayout = LyraTileMapLayout;
+/** @deprecated Use {@link LyraTileMapPosition}. */
+export type TileMapPosition = LyraTileMapPosition;
+
+export interface LyraTileMapRegion {
   readonly code: string;
   readonly value: number;
   /** Overrides the localized country name or the built-in US state name. */
   readonly label?: string;
 }
+
+/** @deprecated Use {@link LyraTileMapRegion}. */
+export type TileMapRegion = LyraTileMapRegion;
 
 const CODE = /^[A-Z0-9][A-Z0-9-]{0,11}$/u;
 const LIMIT = 256;
@@ -48,7 +57,7 @@ function customTileCodes(tiles: object): readonly string[] {
   return codes;
 }
 
-function regionRow(entry: unknown): TileMapRegion | undefined {
+function regionRow(entry: unknown): LyraTileMapRegion | undefined {
   if (!entry || typeof entry !== 'object') return undefined;
   const raw = readOwnDataValue(entry, 'code');
   const code = typeof raw === 'string' && raw.length <= 12 ? raw.toUpperCase() : '';
@@ -75,15 +84,15 @@ function resolveRegionName(code: string, label: string | undefined, states: bool
 }
 
 function projectTileMap(
-  regions: readonly TileMapRegion[],
-  tiles: Readonly<Record<string, TileMapPosition>> | undefined,
-  rawLayout: TileMapLayout,
+  regions: readonly LyraTileMapRegion[],
+  tiles: Readonly<Record<string, LyraTileMapPosition>> | undefined,
+  rawLayout: LyraTileMapLayout,
   valueFormatter: ((value: number) => string) | undefined,
   locale: string,
 ) {
   const rows = projectFrozenRows(regions, regionRow, LIMIT, [], row => row.code);
   const values = new Map(rows.map(row => [row.code, row]));
-  const cells = new Map<string, TileMapPosition>();
+  const cells = new Map<string, LyraTileMapPosition>();
   const custom = Boolean(tiles && typeof tiles === 'object');
   const layout = rawLayout === 'world' || rawLayout === 'us-states' ? rawLayout : 'europe';
   if (custom) {
@@ -151,18 +160,18 @@ export class LyraTileMap extends LyraElement {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, chartTokens, styles];
 
   /** At most 256 records, identified by case-insensitive region code. The first valid duplicate wins. */
-  @property({ attribute: false }) regions: readonly TileMapRegion[] = [];
+  @property({ attribute: false }) regions: readonly LyraTileMapRegion[] = [];
   /** Built-in schematic arrangement. */
-  @property() layout: TileMapLayout = 'europe';
+  @property() layout: LyraTileMapLayout = 'europe';
   /** Custom positions keyed by uppercase code. Each zero-based coordinate must be an integer from 0 to 63.
    *  At most 4,096 keys are enumerated. Reassign, or call `requestUpdate()` with no arguments
    *  after changing `regions` or `tiles` in place.
    *  Every placed code draws a square, valued or not, and names follow the locale rather than the
    *  built-in US state names. */
-  @property({ attribute: false }) tiles?: Readonly<Record<string, TileMapPosition>>;
+  @property({ attribute: false }) tiles?: Readonly<Record<string, LyraTileMapPosition>>;
   /** Accessible map name, also visible as the figure caption. Blank text falls back to the
    *  localized name and hides the caption. An authored empty host `aria-label` marks the plot
    *  decorative while the ranked table keeps a caption. */

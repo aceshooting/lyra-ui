@@ -1,8 +1,15 @@
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 
-export type TileMapLayout = 'europe' | 'world' | 'us-states';
-export type TileMapPosition = readonly [column: number, row: number];
+export type LyraTileMapLayout = 'europe' | 'world' | 'us-states';
+
+/** @deprecated Use {@link LyraTileMapLayout}. */
+export type TileMapLayout = LyraTileMapLayout;
+
+export type LyraTileMapPosition = readonly [column: number, row: number];
+
+/** @deprecated Use {@link LyraTileMapPosition}. */
+export type TileMapPosition = LyraTileMapPosition;
 
 type Block = readonly [column: number, row: number, rows: readonly string[]];
 

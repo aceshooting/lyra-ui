@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { tightContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
@@ -11,11 +11,9 @@ import {
   hoverFill,
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 
-export const styles = css`
-  ${specialistTokens}
-
+export const styles: CSSResultGroup = [chartTokens, css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -394,4 +392,4 @@ export const styles = css`
       outline-color: Highlight;
     }
   }
-`;
+`];

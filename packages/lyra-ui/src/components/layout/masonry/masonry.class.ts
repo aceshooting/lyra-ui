@@ -25,8 +25,11 @@ import {
   normalizeMasonryColumns,
   resolveMasonryColumnCount,
   resolveMasonryColumnWidth,
-  type MasonryColumns,
-  type MasonryPacking,
+  type LyraMasonryColumns,
+  type LyraMasonryItemPlacement,
+  type LyraMasonryLayoutInput,
+  type LyraMasonryLayoutResult,
+  type LyraMasonryPacking,
 } from './masonry-layout.js';
 import { styles } from './masonry.styles.js';
 
@@ -39,19 +42,33 @@ export {
   normalizeMasonryPacking,
   resolveMasonryColumnCount,
   resolveMasonryColumnWidth,
-  type MasonryColumns,
-  type MasonryItemPlacement,
-  type MasonryLayoutInput,
-  type MasonryLayoutResult,
-  type MasonryPacking,
 } from './masonry-layout.js';
 
+export type {
+  LyraMasonryColumns,
+  LyraMasonryItemPlacement,
+  LyraMasonryLayoutInput,
+  LyraMasonryLayoutResult,
+  LyraMasonryPacking,
+};
+
+/** @deprecated Use {@link LyraMasonryColumns}. */
+export type MasonryColumns = LyraMasonryColumns;
+/** @deprecated Use {@link LyraMasonryItemPlacement}. */
+export type MasonryItemPlacement = LyraMasonryItemPlacement;
+/** @deprecated Use {@link LyraMasonryLayoutInput}. */
+export type MasonryLayoutInput = LyraMasonryLayoutInput;
+/** @deprecated Use {@link LyraMasonryLayoutResult}. */
+export type MasonryLayoutResult = LyraMasonryLayoutResult;
+/** @deprecated Use {@link LyraMasonryPacking}. */
+export type MasonryPacking = LyraMasonryPacking;
+
 const DEFAULT_GAP = 'var(--lr-space-m)';
-const PACKING = literalSetConverter<MasonryPacking>(['balanced', 'sequential'], 'balanced');
+const PACKING = literalSetConverter<LyraMasonryPacking>(['balanced', 'sequential'], 'balanced');
 const GAP_CONVERTER = declaredDefaultConverter(DEFAULT_GAP);
 const COLUMNS_CONVERTER = Object.freeze({
-  fromAttribute: (value: string | null): MasonryColumns => normalizeMasonryColumns(value),
-  toAttribute: (value: MasonryColumns): string => String(normalizeMasonryColumns(value)),
+  fromAttribute: (value: string | null): LyraMasonryColumns => normalizeMasonryColumns(value),
+  toAttribute: (value: LyraMasonryColumns): string => String(normalizeMasonryColumns(value)),
 });
 
 const MANAGED_ITEM_PROPERTIES = [
@@ -139,16 +156,16 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     () => this.renderRoot.querySelector<HTMLElement>('[part="base"]') ?? null,
   );
 
-  private _columns: MasonryColumns = 'auto';
+  private _columns: LyraMasonryColumns = 'auto';
 
   /** Fixed column count (`1` to `12`), or `'auto'` to derive columns from the container's inline
    *  size and `minColumnWidth`. Blank or unsupported values resolve to `'auto'`.
    *  @default 'auto' */
   @property({ reflect: true, converter: COLUMNS_CONVERTER })
-  get columns(): MasonryColumns {
+  get columns(): LyraMasonryColumns {
     return this._columns;
   }
-  set columns(next: MasonryColumns) {
+  set columns(next: LyraMasonryColumns) {
     const normalized = normalizeMasonryColumns(next);
     repairReflectedAttribute(this, 'columns', String(normalized));
     const old = this._columns;
@@ -168,16 +185,16 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
    *  @default 'var(--lr-space-m)' */
   @property({ converter: GAP_CONVERTER }) gap: string = DEFAULT_GAP;
 
-  private _packing: MasonryPacking = 'balanced';
+  private _packing: LyraMasonryPacking = 'balanced';
 
   /** Placement order strategy: `'balanced'` places each item into the shortest column;
    *  `'sequential'` assigns items round-robin across columns in DOM order.
    *  @default 'balanced' */
   @property({ reflect: true, converter: PACKING })
-  get packing(): MasonryPacking {
+  get packing(): LyraMasonryPacking {
     return this._packing;
   }
-  set packing(next: MasonryPacking) {
+  set packing(next: LyraMasonryPacking) {
     const normalized = PACKING.normalizeReflected(this, 'packing', next);
     const old = this._packing;
     if (old === normalized) return;

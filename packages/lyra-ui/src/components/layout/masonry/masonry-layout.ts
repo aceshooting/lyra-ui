@@ -29,17 +29,23 @@ const MAX_MASONRY_ITEMS = 10_000;
  * - `'balanced'` places each item into the shortest column (ties break toward the inline-start column).
  * - `'sequential'` assigns items round-robin across columns (`index % columns`) in DOM order.
  */
-export type MasonryPacking = 'balanced' | 'sequential';
+export type LyraMasonryPacking = 'balanced' | 'sequential';
+
+/** @deprecated Use {@link LyraMasonryPacking}. */
+export type MasonryPacking = LyraMasonryPacking;
 
 /** Fixed column count (`1..12`) or `'auto'` to compute columns from container inline size. */
-export type MasonryColumns = number | 'auto';
+export type LyraMasonryColumns = number | 'auto';
+
+/** @deprecated Use {@link LyraMasonryColumns}. */
+export type MasonryColumns = LyraMasonryColumns;
 
 /** Inputs to {@link computeMasonryLayout}. */
-export interface MasonryLayoutInput {
+export interface LyraMasonryLayoutInput {
   /** Available container inline size in CSS pixels. */
   readonly containerWidth: number;
   /** Fixed column count (`1..12`) or `'auto'`. */
-  readonly columns: MasonryColumns;
+  readonly columns: LyraMasonryColumns;
   /** Minimum column width in CSS pixels when `columns` is `'auto'`. */
   readonly minColumnWidth: number;
   /** Horizontal gap between columns in CSS pixels. */
@@ -47,15 +53,18 @@ export interface MasonryLayoutInput {
   /** Vertical gap between stacked items in the same column in CSS pixels. */
   readonly rowGap: number;
   /** Column placement strategy. */
-  readonly packing: MasonryPacking;
+  readonly packing: LyraMasonryPacking;
   /** Measured block-size (px) for each visible item in DOM order. */
   readonly itemHeights: readonly number[];
   /** When `true`, logical column `0` aligns to the physical right edge and columns flow right-to-left. */
   readonly rtl: boolean;
 }
 
+/** @deprecated Use {@link LyraMasonryLayoutInput}. */
+export type MasonryLayoutInput = LyraMasonryLayoutInput;
+
 /** Computed geometry for a single masonry item. */
-export interface MasonryItemPlacement {
+export interface LyraMasonryItemPlacement {
   /** Zero-based index into `input.itemHeights`. */
   readonly index: number;
   /** Zero-based logical column index (`0` is inline-start). */
@@ -70,8 +79,11 @@ export interface MasonryItemPlacement {
   readonly height: number;
 }
 
+/** @deprecated Use {@link LyraMasonryItemPlacement}. */
+export type MasonryItemPlacement = LyraMasonryItemPlacement;
+
 /** Complete computed layout returned by {@link computeMasonryLayout}. */
-export interface MasonryLayoutResult {
+export interface LyraMasonryLayoutResult {
   /** Resolved number of columns (`1..12`). */
   readonly columns: number;
   /** Width of each column in CSS pixels. */
@@ -79,8 +91,11 @@ export interface MasonryLayoutResult {
   /** Total height of the tallest column in CSS pixels (`0` when empty). */
   readonly height: number;
   /** Placements for each item in DOM order. */
-  readonly items: readonly MasonryItemPlacement[];
+  readonly items: readonly LyraMasonryItemPlacement[];
 }
+
+/** @deprecated Use {@link LyraMasonryLayoutResult}. */
+export type MasonryLayoutResult = LyraMasonryLayoutResult;
 
 /** Normalizes any attribute or property write for `columns` to `'auto'` or an integer in `1..12`. */
 export function normalizeMasonryColumns(value: unknown): MasonryColumns {

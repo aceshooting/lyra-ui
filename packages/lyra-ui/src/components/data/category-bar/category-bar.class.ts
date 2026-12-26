@@ -11,7 +11,7 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './category-bar.styles.js';
@@ -119,7 +119,7 @@ export class LyraCategoryBar extends LyraElement {
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['values', 'variants', 'markers']);
 
-  static override styles = [LyraElement.styles, specialistTokens, styles, srOnly];
+  static override styles = [LyraElement.styles, chartTokens, styles, srOnly];
 
   /** Width of each consecutive range, from the inline start. Assigned arrays are detached. */
   @property({ attribute: false }) values: readonly number[] = [];

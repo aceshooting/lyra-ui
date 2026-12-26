@@ -19,15 +19,21 @@ export const BARCODE_FORMATS = [
   'codabar',
 ] as const;
 
-export type BarcodeFormat = (typeof BARCODE_FORMATS)[number];
+export type LyraBarcodeFormat = (typeof BARCODE_FORMATS)[number];
 
-export type BarcodeErrorReason =
+/** @deprecated Use {@link LyraBarcodeFormat}. */
+export type BarcodeFormat = LyraBarcodeFormat;
+
+export type LyraBarcodeErrorReason =
   | 'empty'
   | 'invalid-characters'
   | 'invalid-length'
   | 'invalid-checksum';
 
-export interface BarcodeBarRun {
+/** @deprecated Use {@link LyraBarcodeErrorReason}. */
+export type BarcodeErrorReason = LyraBarcodeErrorReason;
+
+export interface LyraBarcodeBarRun {
   /** Horizontal offset of the dark bar from the start of the symbol, in module units. */
   readonly x: number;
   /** Width of the dark bar, in module units. */
@@ -36,31 +42,46 @@ export interface BarcodeBarRun {
   readonly guard?: boolean;
 }
 
-export interface BarcodeEncodeOptions {
+/** @deprecated Use {@link LyraBarcodeBarRun}. */
+export type BarcodeBarRun = LyraBarcodeBarRun;
+
+export interface LyraBarcodeEncodeOptions {
   /** Appends an optional Modulo-43 check character for `code39`. */
   readonly checkDigit?: boolean | undefined;
 }
 
-export interface BarcodeEncodeSuccess {
+/** @deprecated Use {@link LyraBarcodeEncodeOptions}. */
+export type BarcodeEncodeOptions = LyraBarcodeEncodeOptions;
+
+export interface LyraBarcodeEncodeSuccess {
   readonly ok: true;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
   /** Alternating bar and space widths in module units, starting and ending with a dark bar. */
   readonly widths: readonly number[];
   /** Precomputed dark bar runs in module coordinates (excluding quiet zones). */
-  readonly bars: readonly BarcodeBarRun[];
+  readonly bars: readonly LyraBarcodeBarRun[];
   /** Total encoded symbol width in module units (excluding quiet zones). */
   readonly totalModules: number;
   /** Canonical human-readable payload, including computed check digits where applicable. */
   readonly normalizedText: string;
 }
 
-export interface BarcodeEncodeError {
+/** @deprecated Use {@link LyraBarcodeEncodeSuccess}. */
+export type BarcodeEncodeSuccess = LyraBarcodeEncodeSuccess;
+
+export interface LyraBarcodeEncodeError {
   readonly ok: false;
-  readonly format: BarcodeFormat;
-  readonly reason: BarcodeErrorReason;
+  readonly format: LyraBarcodeFormat;
+  readonly reason: LyraBarcodeErrorReason;
 }
 
-export type BarcodeEncodeResult = BarcodeEncodeSuccess | BarcodeEncodeError;
+/** @deprecated Use {@link LyraBarcodeEncodeError}. */
+export type BarcodeEncodeError = LyraBarcodeEncodeError;
+
+export type LyraBarcodeEncodeResult = LyraBarcodeEncodeSuccess | LyraBarcodeEncodeError;
+
+/** @deprecated Use {@link LyraBarcodeEncodeResult}. */
+export type BarcodeEncodeResult = LyraBarcodeEncodeResult;
 
 /** Upper bound on variable-length symbology input to prevent unbounded SVG output. */
 export const MAX_BARCODE_VALUE_LENGTH = 256;

@@ -18,10 +18,13 @@ import { styleMap } from '../../../internal/style-map.js';
 import {
   BARCODE_FORMATS,
   encodeBarcode,
-  type BarcodeEncodeResult,
-  type BarcodeEncodeSuccess,
-  type BarcodeErrorReason,
-  type BarcodeFormat,
+  type LyraBarcodeBarRun,
+  type LyraBarcodeEncodeError,
+  type LyraBarcodeEncodeOptions,
+  type LyraBarcodeEncodeResult,
+  type LyraBarcodeEncodeSuccess,
+  type LyraBarcodeErrorReason,
+  type LyraBarcodeFormat,
 } from './barcode-encoders.js';
 import { styles } from './barcode.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -35,26 +38,44 @@ export {
   computeCode39CheckChar,
   computeGs1CheckDigit,
   encodeBarcode,
-  type BarcodeBarRun,
-  type BarcodeEncodeError,
-  type BarcodeEncodeOptions,
-  type BarcodeEncodeResult,
-  type BarcodeEncodeSuccess,
-  type BarcodeErrorReason,
-  type BarcodeFormat,
 } from './barcode-encoders.js';
 
+export type {
+  LyraBarcodeBarRun,
+  LyraBarcodeEncodeError,
+  LyraBarcodeEncodeOptions,
+  LyraBarcodeEncodeResult,
+  LyraBarcodeEncodeSuccess,
+  LyraBarcodeErrorReason,
+  LyraBarcodeFormat,
+};
+
+/** @deprecated Use {@link LyraBarcodeBarRun}. */
+export type BarcodeBarRun = LyraBarcodeBarRun;
+/** @deprecated Use {@link LyraBarcodeEncodeError}. */
+export type BarcodeEncodeError = LyraBarcodeEncodeError;
+/** @deprecated Use {@link LyraBarcodeEncodeOptions}. */
+export type BarcodeEncodeOptions = LyraBarcodeEncodeOptions;
+/** @deprecated Use {@link LyraBarcodeEncodeResult}. */
+export type BarcodeEncodeResult = LyraBarcodeEncodeResult;
+/** @deprecated Use {@link LyraBarcodeEncodeSuccess}. */
+export type BarcodeEncodeSuccess = LyraBarcodeEncodeSuccess;
+/** @deprecated Use {@link LyraBarcodeErrorReason}. */
+export type BarcodeErrorReason = LyraBarcodeErrorReason;
+/** @deprecated Use {@link LyraBarcodeFormat}. */
+export type BarcodeFormat = LyraBarcodeFormat;
+
 export interface LyraBarcodeErrorEventDetail {
-  readonly reason: BarcodeErrorReason;
+  readonly reason: LyraBarcodeErrorReason;
   readonly value: string;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
 }
 
 export interface LyraBarcodeEventMap {
   'lr-error': CustomEvent<LyraBarcodeErrorEventDetail>;
 }
 
-const FORMAT_CONVERTER = literalSetConverter<BarcodeFormat>(BARCODE_FORMATS, 'code128');
+const FORMAT_CONVERTER = literalSetConverter<LyraBarcodeFormat>(BARCODE_FORMATS, 'code128');
 
 const DEFAULT_MODULE_WIDTH = 2;
 const MIN_MODULE_WIDTH = 1;
@@ -146,15 +167,15 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     this.requestUpdate('value', oldValue);
   }
 
-  private _format: BarcodeFormat = 'code128';
+  private _format: LyraBarcodeFormat = 'code128';
 
   /** Symbology used to encode `value`. Invalid values normalize to `'code128'`. */
   @property({ reflect: true, converter: FORMAT_CONVERTER })
-  get format(): BarcodeFormat {
+  get format(): LyraBarcodeFormat {
     return this._format;
   }
 
-  set format(value: BarcodeFormat) {
+  set format(value: LyraBarcodeFormat) {
     const normalized = FORMAT_CONVERTER.normalizeReflected(this, 'format', value);
     const oldValue = this._format;
     if (oldValue === normalized) return;
@@ -269,7 +290,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     this,
     () => this.renderRoot.querySelector<HTMLElement>('[part="svg"][role="img"]') ?? null,
   );
-  private encodeResult: BarcodeEncodeResult = encodeBarcode('', 'code128');
+  private encodeResult: LyraBarcodeEncodeResult = encodeBarcode('', 'code128');
   private hasCompletedInitialUpdate = false;
   private lastErrorSignature?: string;
 
@@ -330,7 +351,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     }
   }
 
-  private resolveSvgAccessibleName(encoded: BarcodeEncodeSuccess): {
+  private resolveSvgAccessibleName(encoded: LyraBarcodeEncodeSuccess): {
     readonly decorative: boolean;
     readonly name: string | undefined;
   } {
@@ -347,7 +368,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
   }
 
   private renderText(
-    encoded: BarcodeEncodeSuccess,
+    encoded: LyraBarcodeEncodeSuccess,
     barsStartX: number,
     totalWidth: number,
     textY: number,
@@ -380,7 +401,7 @@ export class LyraBarcode extends LyraElement<LyraBarcodeEventMap> {
     return svg`<text part="text" x=${totalWidth / 2} y=${textY} font-size=${textFontSize} text-anchor="middle">${text}</text>`;
   }
 
-  private renderSvg(encoded: BarcodeEncodeSuccess): TemplateResult {
+  private renderSvg(encoded: LyraBarcodeEncodeSuccess): TemplateResult {
     const moduleWidth = this._width;
     const barHeight = this._height;
     const marginModules = this._margin;

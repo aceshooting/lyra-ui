@@ -10,7 +10,7 @@ import {
   canonicalIdentityList,
   firstByRetrievalIdentity,
 } from '../retrieval-identity.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './graph-legend.styles.js';
 import {
@@ -104,7 +104,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
 
   static override styles = [
     LyraElement.styles,
-    specialistTokens,
+    graphTokens,
     styles,
     srOnly,
   ];

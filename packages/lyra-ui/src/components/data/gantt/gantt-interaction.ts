@@ -1,11 +1,33 @@
 import { DAY_MS, dayToIso } from '../../../internal/calendar-event-time.js';
 import { minimumSpan, snapWall, stepWall } from './gantt-layout.js';
-import type { GanttNode, GanttResourceRow, GanttRow, GanttTask, Placement } from './gantt-model.js';
+import type { GanttNode, GanttResourceRow, GanttRow, LyraGanttTask, Placement, PlacementPreview } from './gantt-model.js';
 import type { GanttLocalizeFn, GanttScale } from './gantt-render.js';
 import { clampWall, progressPercent, rangeText } from './gantt-timeline.js';
 import { unitMs } from '../../../internal/time-scale.js';
 
 export type GanttChangeKind = 'move' | 'resize' | 'progress';
+
+export interface GanttProposal extends PlacementPreview {
+  readonly kind: GanttChangeKind;
+  readonly edge?: 'start' | 'end';
+  /** Keyboard pick-up rather than a pointer drag. */
+  readonly grabbed?: boolean;
+}
+
+export interface GanttGesture {
+  readonly pointerId: number;
+  readonly node: GanttNode;
+  readonly handle: 'move' | 'start' | 'end' | 'progress';
+  readonly x: number;
+  readonly y: number;
+  readonly scrollLeft: number;
+  readonly unitPx: number;
+  readonly barPx: number;
+  readonly element: HTMLElement;
+  moved: boolean;
+  lastX: number;
+  lastY: number;
+}
 
 export interface GanttDragInput {
   readonly handle: 'move' | 'start' | 'end' | 'progress';
@@ -182,8 +204,8 @@ export function resolveGanttCellBarMove(
   return undefined;
 }
 
-export interface GanttMoveDetail {
-  readonly task: GanttTask;
+export interface LyraGanttMoveDetail {
+  readonly task: LyraGanttTask;
   readonly start: Date;
   readonly end: Date;
   readonly previousStart: Date;
@@ -194,8 +216,11 @@ export interface GanttMoveDetail {
   readonly endDay?: string;
 }
 
-export interface GanttResizeDetail {
-  readonly task: GanttTask;
+/** @deprecated Use {@link LyraGanttMoveDetail}. */
+export type GanttMoveDetail = LyraGanttMoveDetail;
+
+export interface LyraGanttResizeDetail {
+  readonly task: LyraGanttTask;
   readonly edge: 'start' | 'end';
   readonly start: Date;
   readonly end: Date;
@@ -205,8 +230,11 @@ export interface GanttResizeDetail {
   readonly endDay?: string;
 }
 
+/** @deprecated Use {@link LyraGanttResizeDetail}. */
+export type GanttResizeDetail = LyraGanttResizeDetail;
+
 interface GanttProgressDetail {
-  readonly task: GanttTask;
+  readonly task: LyraGanttTask;
   readonly progress: number;
   readonly previousProgress: number;
 }
@@ -362,4 +390,24 @@ export function resolveGanttGridKey(params: {
     default:
       return { type: 'ignore' };
   }
+}
+
+/** Computes minimum and maximum resizable task-table widths in CSS pixels. */
+export function computeGanttTableBounds(rem: number, inlineWidth: number): { readonly min: number; readonly max: number } {
+  return { min: 6 * rem, max: Math.max(6 * rem, inlineWidth * 0.7) };
+}
+
+/** Resolves the next table width for one keyboard press on the splitter, or undefined if unhandled. */
+export function resolveGanttSplitterKey(
+  key: string,
+  direction: -1 | 0 | 1,
+  ignoreNav: boolean,
+  currentPx: number,
+  rem: number,
+  bounds: { readonly min: number; readonly max: number },
+): number | undefined {
+  if (direction) return currentPx + direction * rem;
+  if (!ignoreNav && key === 'Home') return bounds.min;
+  if (!ignoreNav && key === 'End') return bounds.max;
+  return undefined;
 }

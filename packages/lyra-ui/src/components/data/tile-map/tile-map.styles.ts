@@ -1,10 +1,8 @@
 import { css } from 'lit';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  ${specialistTokens}
   :host { ${blockHost} }
   /* Positioned so the visually hidden table stays inside the figure. Long names and values wrap
      rather than widening a narrow allocation. */

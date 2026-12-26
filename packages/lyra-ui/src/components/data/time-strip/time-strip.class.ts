@@ -18,7 +18,7 @@ import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { labelDisplayConverter, type LyraLabelDisplay } from '../../../internal/variants.js';
 import { clipTimeStripRange, packTimeStripLanes, timeStripFraction } from './time-strip-range.js';
@@ -54,76 +54,122 @@ function axisLabelStyles(positions: readonly number[], index: number) {
   };
 }
 
-export interface TimeStripEdge {
+export interface LyraTimeStripEdge {
   readonly start: number;
   readonly end: number;
   readonly label?: string;
 }
 
+/** @deprecated Use {@link LyraTimeStripEdge}. */
+export type TimeStripEdge = LyraTimeStripEdge;
+
 /** A centered label positioned independently of individual segment boundaries. */
-export interface TimeStripAnnotation extends TimeStripEdge {
+export interface LyraTimeStripAnnotation extends LyraTimeStripEdge {
   readonly label: string;
 }
 
-export type TimeStripLaneMode = 'single' | 'pack';
+/** @deprecated Use {@link LyraTimeStripAnnotation}. */
+export type TimeStripAnnotation = LyraTimeStripAnnotation;
 
-export interface TimeStripSegment extends TimeStripEdge {
+export type LyraTimeStripLaneMode = 'single' | 'pack';
+
+/** @deprecated Use {@link LyraTimeStripLaneMode}. */
+export type TimeStripLaneMode = LyraTimeStripLaneMode;
+
+export interface LyraTimeStripSegment extends LyraTimeStripEdge {
   readonly kind: string;
   readonly color?: string;
   /** Color of the thin inset edge. Overrides the kind's edge color. */
   readonly edgeColor?: string;
   /** Hatch over the solid fill. Use null to clear a hatch inherited from the kind. */
-  readonly hatch?: TimeStripHatch | null;
+  readonly hatch?: LyraTimeStripHatch | null;
   /** Compact text drawn inside this segment and included in its inspection details. */
   readonly shortLabel?: string;
 }
 
-export interface TimeStripTick {
+/** @deprecated Use {@link LyraTimeStripSegment}. */
+export type TimeStripSegment = LyraTimeStripSegment;
+
+export interface LyraTimeStripTick {
   readonly value: number;
   /** Fallback when no position formatter supplies text for this tick. */
   readonly label: string;
 }
 
-export interface TimeStripMark {
+/** @deprecated Use {@link LyraTimeStripTick}. */
+export type TimeStripTick = LyraTimeStripTick;
+
+export interface LyraTimeStripMark {
   readonly value: number;
   /** Accessible name and optional visible text. Omit to use the formatted position when labels are shown. */
   readonly label?: string;
 }
 
-export type TimeStripPositionRole = 'start' | 'end' | 'tick' | 'mark';
-export type TimeStripPositionFormatter = (value: number, role?: TimeStripPositionRole) => string;
-export type TimeStripTable = 'disclosure' | 'hidden' | 'none';
-export type TimeStripBandPlacement = 'top' | 'bottom';
-export type TimeStripMarkLabelPlacement = 'none' | 'top' | 'bottom';
+/** @deprecated Use {@link LyraTimeStripMark}. */
+export type TimeStripMark = LyraTimeStripMark;
 
-export type TimeStripStyle = 'solid' | 'outline' | 'pattern';
+export type LyraTimeStripPositionRole = 'start' | 'end' | 'tick' | 'mark';
 
-export interface TimeStripHatch {
+/** @deprecated Use {@link LyraTimeStripPositionRole}. */
+export type TimeStripPositionRole = LyraTimeStripPositionRole;
+
+export type LyraTimeStripPositionFormatter = (value: number, role?: LyraTimeStripPositionRole) => string;
+
+/** @deprecated Use {@link LyraTimeStripPositionFormatter}. */
+export type TimeStripPositionFormatter = LyraTimeStripPositionFormatter;
+
+export type LyraTimeStripTable = 'disclosure' | 'hidden' | 'none';
+
+/** @deprecated Use {@link LyraTimeStripTable}. */
+export type TimeStripTable = LyraTimeStripTable;
+
+export type LyraTimeStripBandPlacement = 'top' | 'bottom';
+
+/** @deprecated Use {@link LyraTimeStripBandPlacement}. */
+export type TimeStripBandPlacement = LyraTimeStripBandPlacement;
+
+export type LyraTimeStripMarkLabelPlacement = 'none' | 'top' | 'bottom';
+
+/** @deprecated Use {@link LyraTimeStripMarkLabelPlacement}. */
+export type TimeStripMarkLabelPlacement = LyraTimeStripMarkLabelPlacement;
+
+export type LyraTimeStripStyle = 'solid' | 'outline' | 'pattern';
+
+/** @deprecated Use {@link LyraTimeStripStyle}. */
+export type TimeStripStyle = LyraTimeStripStyle;
+
+export interface LyraTimeStripHatch {
   /** Caller-localized meaning of the hatch, for example "Overtime". */
   readonly label: string;
   /** Stripe color. Defaults to the theme's text color. */
   readonly color?: string;
 }
 
-export interface TimeStripKind {
+/** @deprecated Use {@link LyraTimeStripHatch}. */
+export type TimeStripHatch = LyraTimeStripHatch;
+
+export interface LyraTimeStripKind {
   readonly kind: string;
   readonly label?: string;
   readonly color?: string;
   /** Color of the thin inset edge. */
   readonly edgeColor?: string;
   /** Hatch over the solid fill, inherited by segments of this kind. */
-  readonly hatch?: TimeStripHatch;
+  readonly hatch?: LyraTimeStripHatch;
   /** Fraction of the track height, clamped to the interval [0, 1]. */
   readonly height?: number;
-  readonly style?: TimeStripStyle;
+  readonly style?: LyraTimeStripStyle;
 }
+
+/** @deprecated Use {@link LyraTimeStripKind}. */
+export type TimeStripKind = LyraTimeStripKind;
 
 interface TimeStripPalette {
   color: string;
   encoding: ForcedColorEncodingName;
 }
 
-function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | undefined, segment?: TimeStripSegment) {
+function segmentAppearance(kind: LyraTimeStripKind, palette: TimeStripPalette | undefined, segment?: LyraTimeStripSegment) {
   const style = kind.style ?? 'solid';
   const hatch = segment?.hatch === undefined ? kind.hatch : segment.hatch;
   const hatchLabel = style === 'solid' ? normalizeLabel(hatch?.label) : undefined;
@@ -207,24 +253,24 @@ export class LyraTimeStrip extends LyraElement {
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['segments', 'kinds', 'edges', 'ticks', 'bands', 'marks', 'annotations']);
-  static override styles = [LyraElement.styles, specialistTokens, styles, srOnly];
+  static override styles = [LyraElement.styles, chartTokens, styles, srOnly];
 
   /** Lower bound, in caller-defined units. */
   @property({ converter: blankNumberConverter(0) }) min = 0;
   /** Upper bound, in the same units as min. */
   @property({ converter: blankNumberConverter(100) }) max = 100;
   /** Intervals in caller-defined units. Each assignment is detached. */
-  @property({ attribute: false }) segments: readonly TimeStripSegment[] = [];
+  @property({ attribute: false }) segments: readonly LyraTimeStripSegment[] = [];
   /** Presentation and display names keyed by segment kind. */
-  @property({ attribute: false }) kinds: readonly TimeStripKind[] = [];
+  @property({ attribute: false }) kinds: readonly LyraTimeStripKind[] = [];
   /** Places overlaps on one row ('single') or packs them into separate rows ('pack'). Adjacent intervals may share a row. */
-  @property({ attribute: 'lane-mode' }) laneMode: TimeStripLaneMode = 'single';
+  @property({ attribute: 'lane-mode' }) laneMode: LyraTimeStripLaneMode = 'single';
   /** Independent range labels centered over the primary track and included in its alternative table. */
-  @property({ attribute: false }) annotations: readonly TimeStripAnnotation[] = [];
+  @property({ attribute: false }) annotations: readonly LyraTimeStripAnnotation[] = [];
   /** Optional underlines spanning subranges, with caller-owned labels. */
-  @property({ attribute: false }) edges: readonly TimeStripEdge[] = [];
+  @property({ attribute: false }) edges: readonly LyraTimeStripEdge[] = [];
   /** Labeled positions on the numeric axis. Labels fit the available space between ticks. */
-  @property({ attribute: false }) ticks: readonly TimeStripTick[] = [];
+  @property({ attribute: false }) ticks: readonly LyraTimeStripTick[] = [];
   /**
    * Hides the kind legend. Same name and polarity as `lr-heatmap`'s `withoutLegend`. The list is
    * not built or rendered, so it leaves the layout and the accessible tree; segment colors, names,
@@ -238,19 +284,19 @@ export class LyraTimeStrip extends LyraElement {
    * `start` or `end`, ticks and summary bounds use `tick`, and point marks use `mark`. Negative
    * zero is passed, and displayed, as `0`.
    */
-  @property({ attribute: false }) positionFormatter?: TimeStripPositionFormatter;
+  @property({ attribute: false }) positionFormatter?: LyraTimeStripPositionFormatter;
   /** Shows the data table in a disclosure, keeps it visually hidden, or omits it for a caller-provided equivalent. */
-  @property() table: TimeStripTable = 'disclosure';
+  @property() table: LyraTimeStripTable = 'disclosure';
   /** Intervals sharing the secondary lane and its legend entry. */
-  @property({ attribute: false }) bands: readonly TimeStripEdge[] = [];
+  @property({ attribute: false }) bands: readonly LyraTimeStripEdge[] = [];
   /** Legend label for the secondary lane. Defaults to the localized marked-range label. */
   @property({ attribute: 'band-label' }) bandLabel = '';
   /** Places the thin band lane above or below the segment track. */
-  @property({ attribute: 'band-placement' }) bandPlacement: TimeStripBandPlacement = 'bottom';
+  @property({ attribute: 'band-placement' }) bandPlacement: LyraTimeStripBandPlacement = 'bottom';
   /** Point marks crossing the primary track at individual axis positions. */
-  @property({ attribute: false }) marks: readonly TimeStripMark[] = [];
+  @property({ attribute: false }) marks: readonly LyraTimeStripMark[] = [];
   /** Shows point labels above or below the plot. The default shows only the named mark lines. */
-  @property({ attribute: 'mark-label-placement' }) markLabelPlacement: TimeStripMarkLabelPlacement = 'none';
+  @property({ attribute: 'mark-label-placement' }) markLabelPlacement: LyraTimeStripMarkLabelPlacement = 'none';
   /** Accessible name; a host aria-label takes precedence. */
   @property() label = '';
   /** Caller-supplied summary replacing the localized axis and count. */
@@ -370,7 +416,7 @@ export class LyraTimeStrip extends LyraElement {
     this.renderRoot.querySelectorAll<HTMLElement>('[part="segment"]')[next]?.focus();
   }
 
-  private formatPosition(value: number, role: TimeStripPositionRole, fallback?: string): string {
+  private formatPosition(value: number, role: LyraTimeStripPositionRole, fallback?: string): string {
     // IEEE negative zero is the same axis position as zero; never print or hand out "-0".
     const position = finiteNumber(value, 0) + 0;
     if (typeof this.positionFormatter === 'function') {
@@ -464,7 +510,7 @@ export class LyraTimeStrip extends LyraElement {
     const min = finiteNumber(this.min, this.max);
     const max = finiteNumber(this.max, min);
     const format = getNumberFormat(this.effectiveLocale);
-    const kinds = new Map<string, TimeStripKind>();
+    const kinds = new Map<string, LyraTimeStripKind>();
     for (const kind of entries(this.kinds)) {
       if (typeof kind?.kind === 'string') kinds.set(kind.kind, kind);
     }

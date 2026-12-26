@@ -32,7 +32,7 @@ import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import { extent, finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { styles } from './embedding-explorer.styles.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -208,7 +208,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, specialistTokens, styles];
+  static override styles = [LyraElement.styles, chartTokens, styles];
 
   private readonly announcements = new AnnouncementSinkController(this);
   private updatingRenderer = false;

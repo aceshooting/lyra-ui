@@ -17,7 +17,7 @@ import type { CalendarEvent } from '../calendar/calendar.class.js';
  * One scheduler event. Every `lr-calendar` `CalendarEvent` is a valid scheduler event; `end` and
  * `allDay` are scheduler additions that `lr-calendar` ignores.
  */
-export interface SchedulerEvent extends CalendarEvent {
+export interface LyraSchedulerEvent extends CalendarEvent {
   /** Exclusive end (`Date`, epoch ms, ISO day or ISO date-time). Absent or not after the start:
    *  one day for an all-day event, one slot for a timed one. */
   readonly end?: string | number | Date;
@@ -25,11 +25,17 @@ export interface SchedulerEvent extends CalendarEvent {
   readonly allDay?: boolean;
 }
 
+/** @deprecated Use {@link LyraSchedulerEvent}. */
+export type SchedulerEvent = LyraSchedulerEvent;
+
 /** Time-grid presentations. */
-export type SchedulerView = 'day' | 'week' | 'work-week';
+export type LyraSchedulerView = 'day' | 'week' | 'work-week';
+
+/** @deprecated Use {@link LyraSchedulerView}. */
+export type SchedulerView = LyraSchedulerView;
 
 /** Proposal carried by `lr-event-create-request`. */
-export interface SchedulerCreateDetail {
+export interface LyraSchedulerCreateDetail {
   readonly start: Date;
   readonly end: Date;
   readonly allDay: boolean;
@@ -39,10 +45,13 @@ export interface SchedulerCreateDetail {
   readonly endDay?: string;
 }
 
+/** @deprecated Use {@link LyraSchedulerCreateDetail}. */
+export type SchedulerCreateDetail = LyraSchedulerCreateDetail;
+
 /** Proposal carried by `lr-event-move-request` and `lr-event-resize-request`. */
-export interface SchedulerChangeDetail {
+export interface LyraSchedulerChangeDetail {
   /** The caller's event, by identity. */
-  readonly event: SchedulerEvent;
+  readonly event: LyraSchedulerEvent;
   readonly start: Date;
   readonly end: Date;
   readonly allDay: boolean;
@@ -53,6 +62,9 @@ export interface SchedulerChangeDetail {
   /** All-day proposals only: the exclusive ISO end day. */
   readonly endDay?: string;
 }
+
+/** @deprecated Use {@link LyraSchedulerChangeDetail}. */
+export type SchedulerChangeDetail = LyraSchedulerChangeDetail;
 
 export const SCHEDULER_VIEW = literalSetConverter<SchedulerView>(['day', 'week', 'work-week'], 'week');
 export const SLOT_MINUTES = [5, 10, 15, 20, 30, 60] as const;

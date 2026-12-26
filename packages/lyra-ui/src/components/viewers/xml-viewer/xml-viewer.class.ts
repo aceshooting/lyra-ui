@@ -11,7 +11,7 @@ import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget } from '../../../internal/anchor-target-base.js';
 import type {
   AnchorResultDetail,
@@ -226,7 +226,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, hierarchySourceStyles, specialistTokens, styles, viewerLoadingStyles, srOnly];
+  static override styles = [LyraElement.styles, hierarchySourceStyles, chartTokens, styles, viewerLoadingStyles, srOnly];
 
   /** Maximum parsed document nodes, from 1 to 500,000; invalid values use 50,000. */
   @property({ converter: blankNumberConverter(50000), attribute: 'max-nodes' }) maxNodes = 50000;

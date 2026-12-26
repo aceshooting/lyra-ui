@@ -11,7 +11,7 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import { normalizeTimeSpan, readOwnString, readOwnValue } from '../../../internal/time-records.js';
 
 /** One task record. Only own data properties are read; the record itself is never changed. */
-export interface GanttTask {
+export interface LyraGanttTask {
   /** Required, unique. A later record repeating an id is omitted. */
   readonly id: string;
   readonly title: string;
@@ -36,23 +36,35 @@ export interface GanttTask {
   readonly data?: unknown;
 }
 
-/** How a dependency's endpoints relate. */
-export type GanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish';
+/** @deprecated Use {@link LyraGanttTask}. */
+export type GanttTask = LyraGanttTask;
 
-export interface GanttDependency {
+/** How a dependency's endpoints relate. */
+export type LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish';
+
+/** @deprecated Use {@link LyraGanttDependencyType}. */
+export type GanttDependencyType = LyraGanttDependencyType;
+
+export interface LyraGanttDependency {
   readonly from: string;
   readonly to: string;
   /** Defaults to `'finish-to-start'`. */
-  readonly type?: GanttDependencyType;
+  readonly type?: LyraGanttDependencyType;
   readonly data?: unknown;
 }
 
-export interface GanttResource {
+/** @deprecated Use {@link LyraGanttDependency}. */
+export type GanttDependency = LyraGanttDependency;
+
+export interface LyraGanttResource {
   readonly id: string;
   readonly name: string;
   readonly color?: string;
   readonly data?: unknown;
 }
+
+/** @deprecated Use {@link LyraGanttResource}. */
+export type GanttResource = LyraGanttResource;
 
 /** Deepest rendered tree level; deeper tasks attach to their ancestor at this depth. */
 export const GANTT_MAX_DEPTH = 32;

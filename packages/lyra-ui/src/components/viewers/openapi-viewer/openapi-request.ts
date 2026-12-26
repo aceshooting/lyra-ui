@@ -3,7 +3,7 @@ export { DEFAULT_MAX_BODY_LENGTH, MAX_BODY_LENGTH_CEILING } from './openapi-cont
 import type { ResolvedMedia, ResolvedOperationDetail, ResolvedParameter, ResolvedSchema } from './openapi-operation.js';
 
 /** One parameter of a request: the text entered, and how the document says to send it. */
-export interface OpenapiOperationParameter {
+export interface LyraOpenapiOperationParameter {
   readonly name: string;
   readonly location: string;
   /** Text as typed; for an array, whatever form the reader gave it, such as `a,b`. */
@@ -17,12 +17,15 @@ export interface OpenapiOperationParameter {
   readonly explode?: boolean;
 }
 
+/** @deprecated Use {@link LyraOpenapiOperationParameter}. */
+export type OpenapiOperationParameter = LyraOpenapiOperationParameter;
+
 /** Input to a host-owned OpenAPI request. The host chooses destinations and credentials. */
-export interface OpenapiOperationRequest {
+export interface LyraOpenapiOperationRequest {
   readonly method: string;
   readonly path: string;
   readonly operationId: string;
-  readonly parameters: readonly OpenapiOperationParameter[];
+  readonly parameters: readonly LyraOpenapiOperationParameter[];
   /** Text of the body: JSON, XML or other text as typed, or URL-encoded form fields. Empty when
    *  the body is in `data`. */
   readonly body: string;
@@ -34,7 +37,13 @@ export interface OpenapiOperationRequest {
   readonly signal: AbortSignal;
 }
 
-export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
+/** @deprecated Use {@link LyraOpenapiOperationRequest}. */
+export type OpenapiOperationRequest = LyraOpenapiOperationRequest;
+
+export type LyraOpenapiOperationFetcher = (request: LyraOpenapiOperationRequest) => Response | Promise<Response>;
+
+/** @deprecated Use {@link LyraOpenapiOperationFetcher}. */
+export type OpenapiOperationFetcher = LyraOpenapiOperationFetcher;
 
 /** Longest parameter value sent. */
 export const MAX_PARAMETER_LENGTH = 2048;

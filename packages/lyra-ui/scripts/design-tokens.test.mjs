@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import {
   buildChartHostCss,
   buildGraphHostCss,
-  buildSpecialistHostCss,
   buildTerminalHostCss,
 } from './document-token-layer.mjs';
 import { parseProgram } from './lib/ast.mjs';
@@ -76,15 +75,22 @@ const baseTokenModule = bySuffix('/document-tokens.generated.ts');
 assert.doesNotMatch(baseTokenModule, /SPECIALIST_TOKEN_CSS|--lr-terminal-|--lr-graph-|--lr-color-chart-/,
   'ordinary component native imports must not download specialist token payloads');
 const specialistTokenModule = bySuffix('/specialist-tokens.generated.ts');
-assert.match(specialistTokenModule, /export const SPECIALIST_TOKEN_CSS = /);
+assert.doesNotMatch(
+  specialistTokenModule,
+  /\bSPECIALIST_TOKEN_CSS\b/,
+  'specialist-tokens.generated.ts must not duplicate the three split palettes in a combined export',
+);
 const specialistExports = new Map(
   parseProgram('specialist-tokens.generated.ts', specialistTokenModule)
     .body.filter((node) => node.type === 'ExportNamedDeclaration')
     .map((node) => [node.declaration.declarations[0].id.name, node.declaration.declarations[0].init.value]),
 );
+assert.deepEqual(
+  [...specialistExports.keys()],
+  ['CHART_TOKEN_CSS', 'GRAPH_TOKEN_CSS', 'TERMINAL_TOKEN_CSS'],
+  'specialist-tokens.generated.ts must expose only the three family-scoped token sheets',
+);
 const projectedSource = projectDefaultTokenSource(source, packageDir);
-assert.equal(specialistExports.get('SPECIALIST_TOKEN_CSS'), buildSpecialistHostCss(projectedSource),
-  'the physically separate payload preserves every specialist CSS byte');
 assert.equal(specialistExports.get('CHART_TOKEN_CSS'), buildChartHostCss(projectedSource));
 assert.equal(specialistExports.get('GRAPH_TOKEN_CSS'), buildGraphHostCss(projectedSource));
 assert.equal(specialistExports.get('TERMINAL_TOKEN_CSS'), buildTerminalHostCss(projectedSource));

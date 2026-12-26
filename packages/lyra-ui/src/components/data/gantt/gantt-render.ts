@@ -37,19 +37,33 @@ import {
 } from './gantt-timeline.js';
 
 /** `'tasks'`: the task tree; `'resources'`: one row per resource with its tasks packed into lanes. */
-export type GanttView = 'tasks' | 'resources';
-/** Time-axis zoom level: the unit of the minor timescale ticks. */
-export type GanttScale = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
-/** Built-in table column fields. */
-export type GanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource';
+export type LyraGanttView = 'tasks' | 'resources';
 
-export interface GanttColumn {
-  readonly field: GanttColumnField;
+/** @deprecated Use {@link LyraGanttView}. */
+export type GanttView = LyraGanttView;
+
+/** Time-axis zoom level: the unit of the minor timescale ticks. */
+export type LyraGanttScale = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+/** @deprecated Use {@link LyraGanttScale}. */
+export type GanttScale = LyraGanttScale;
+
+/** Built-in table column fields. */
+export type LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource';
+
+/** @deprecated Use {@link LyraGanttColumnField}. */
+export type GanttColumnField = LyraGanttColumnField;
+
+export interface LyraGanttColumn {
+  readonly field: LyraGanttColumnField;
   /** Header text; defaults to the localized field name. */
   readonly label?: string;
   /** CSS length of the column; defaults to an even share. */
   readonly width?: string;
 }
+
+/** @deprecated Use {@link LyraGanttColumn}. */
+export type GanttColumn = LyraGanttColumn;
 
 /** A grid position: a row index and a column (table columns, then the timeline cell). */
 export interface GanttCursor {
@@ -421,6 +435,34 @@ export interface GanttFrameRenderParams {
   readonly onLostCapture: (event: PointerEvent) => void;
   readonly onSplitterDown: (event: PointerEvent) => void;
   readonly onSplitterKeyDown: (event: KeyboardEvent) => void;
+}
+
+/** Computes mounted row indices (including pinned cursor/dragged rows) and resource-lane row offsets. */
+export function computeGanttRowMetrics(
+  tasksView: boolean,
+  rows: readonly (GanttRow | GanttResourceRow)[],
+  window: { readonly start: number; readonly endExclusive: number },
+  cursorRow: number,
+  draggedRow: number | undefined,
+): { readonly mounted: number[]; readonly tops: number[]; readonly totalRows: number } {
+  const mounted: number[] = [];
+  for (let at = window.start; at < window.endExclusive; at += 1) mounted.push(at);
+  if (tasksView && rows.length) {
+    const insertPinned = (row: number | undefined): void => {
+      if (row === undefined || row < 0 || row >= rows.length) return;
+      if (row >= window.start && row < window.endExclusive) return;
+      let idx = 0;
+      while (idx < mounted.length && mounted[idx]! < row) idx += 1;
+      if (mounted[idx] !== row) mounted.splice(idx, 0, row);
+    };
+    insertPinned(cursorRow);
+    insertPinned(draggedRow);
+  }
+  const tops: number[] = [];
+  const totalRows = tasksView
+    ? rows.length
+    : (rows as readonly GanttResourceRow[]).reduce((sum, row) => { tops.push(sum); return sum + row.lanes; }, 0);
+  return { mounted, tops, totalRows };
 }
 
 export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult {

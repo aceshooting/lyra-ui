@@ -29,7 +29,11 @@ import { fragmentPrefix, readFragment, targetFragment, type FragmentTarget } fro
 import { OpenapiDetailBridge, OpenapiNavigationBridge, OpenapiTryItBridge } from './openapi-lazy-bridges.js';
 import type { OperationGroup } from './openapi-navigation.js';
 import type { ResolvedOperationDetail } from './openapi-operation.js';
-import type { OpenapiOperationFetcher } from './openapi-request.js';
+import type {
+  LyraOpenapiOperationFetcher,
+  LyraOpenapiOperationParameter,
+  LyraOpenapiOperationRequest,
+} from './openapi-request.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_download, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_loading, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusError, LYRA_DEFAULT_toolParamBooleanUnset, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -42,12 +46,28 @@ const OPENAPI_VIEWER_CHILDREN = {
   'json-schema-viewer': () => import('../../lr-json-schema-viewer.js'),
 };
 
-export type { OpenapiOperationFetcher, OpenapiOperationParameter, OpenapiOperationRequest } from './openapi-request.js';
+export type {
+  LyraOpenapiOperationFetcher,
+  LyraOpenapiOperationParameter,
+  LyraOpenapiOperationRequest,
+};
+
+/** @deprecated Use {@link LyraOpenapiOperationFetcher}. */
+export type OpenapiOperationFetcher = LyraOpenapiOperationFetcher;
+/** @deprecated Use {@link LyraOpenapiOperationParameter}. */
+export type OpenapiOperationParameter = LyraOpenapiOperationParameter;
+/** @deprecated Use {@link LyraOpenapiOperationRequest}. */
+export type OpenapiOperationRequest = LyraOpenapiOperationRequest;
+
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
 /** What opening, closing or jumping to an entry does to the browser history. */
-export type OpenapiHashHistory = 'replace' | 'push';
-const HASH_HISTORY = literalSetConverter<OpenapiHashHistory>(['replace', 'push'], 'replace');
+export type LyraOpenapiHashHistory = 'replace' | 'push';
+
+/** @deprecated Use {@link LyraOpenapiHashHistory}. */
+export type OpenapiHashHistory = LyraOpenapiHashHistory;
+
+const HASH_HISTORY = literalSetConverter<LyraOpenapiHashHistory>(['replace', 'push'], 'replace');
 
 // `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
@@ -154,12 +174,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** `replace` keeps one history entry for the viewer. `push` adds one whenever the reader opens or
    *  closes an operation or jumps to a tag, so the Back button returns to the previous one. Has no
    *  effect without `hashPrefix`. */
-  @property({ attribute: 'hash-history', converter: HASH_HISTORY }) hashHistory: OpenapiHashHistory = 'replace';
+  @property({ attribute: 'hash-history', converter: HASH_HISTORY }) hashHistory: LyraOpenapiHashHistory = 'replace';
   /** Renders a navigation sidebar of tags and their operations that marks the entry in view. In a
    *  narrow container it becomes a disclosure. */
   @property({ type: Boolean, reflect: true, attribute: 'with-navigation' }) withNavigation = false;
   /** Opt-in request handler, called only when the user submits the selected operation. */
-  @property({ attribute: false }) operationFetcher?: OpenapiOperationFetcher;
+  @property({ attribute: false }) operationFetcher?: LyraOpenapiOperationFetcher;
   /** Most characters the text body of a request accepts: 16,384 by default, clamped to 1 through 1,048,576. */
   @property({ converter: blankNumberConverter(DEFAULT_MAX_BODY_LENGTH), attribute: 'max-body-length' })
   maxBodyLength: number = DEFAULT_MAX_BODY_LENGTH;

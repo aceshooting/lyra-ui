@@ -59,13 +59,14 @@ import {
   schedulerPointAt,
   schedulerTimedDayIndexes,
   segmentsByDay,
+  type LyraSchedulerChangeDetail,
+  type LyraSchedulerCreateDetail,
+  type LyraSchedulerEvent,
+  type LyraSchedulerView,
   type SchedulerBar,
-  type SchedulerChangeDetail,
   type SchedulerChangeKind,
   type SchedulerColumnRect,
-  type SchedulerCreateDetail,
   type SchedulerCursor,
-  type SchedulerEvent,
   type SchedulerGesture,
   type SchedulerItem,
   type SchedulerLayoutResult,
@@ -73,7 +74,6 @@ import {
   type SchedulerPreview,
   type SchedulerProposal,
   type SchedulerSegment,
-  type SchedulerView,
 } from './scheduler-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -82,19 +82,28 @@ import { LYRA_DEFAULT_showLess } from '../../../internal/default-strings/shared.
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
-  SchedulerChangeDetail,
-  SchedulerCreateDetail,
-  SchedulerEvent,
-  SchedulerView,
+  LyraSchedulerChangeDetail,
+  LyraSchedulerCreateDetail,
+  LyraSchedulerEvent,
+  LyraSchedulerView,
 };
 
+/** @deprecated Use {@link LyraSchedulerChangeDetail}. */
+export type SchedulerChangeDetail = LyraSchedulerChangeDetail;
+/** @deprecated Use {@link LyraSchedulerCreateDetail}. */
+export type SchedulerCreateDetail = LyraSchedulerCreateDetail;
+/** @deprecated Use {@link LyraSchedulerEvent}. */
+export type SchedulerEvent = LyraSchedulerEvent;
+/** @deprecated Use {@link LyraSchedulerView}. */
+export type SchedulerView = LyraSchedulerView;
+
 export interface LyraSchedulerEventMap {
-  'lr-event-select': CustomEvent<{ event: SchedulerEvent }>;
+  'lr-event-select': CustomEvent<{ event: LyraSchedulerEvent }>;
   'lr-date-select': CustomEvent<{ date: string }>;
   'lr-range-change': CustomEvent<{ viewDate: string; start: Date; end: Date; startDay: string; endDay: string }>;
-  'lr-event-create-request': CustomEvent<SchedulerCreateDetail>;
-  'lr-event-move-request': CustomEvent<SchedulerChangeDetail>;
-  'lr-event-resize-request': CustomEvent<SchedulerChangeDetail>;
+  'lr-event-create-request': CustomEvent<LyraSchedulerCreateDetail>;
+  'lr-event-move-request': CustomEvent<LyraSchedulerChangeDetail>;
+  'lr-event-resize-request': CustomEvent<LyraSchedulerChangeDetail>;
 }
 /**
  * `<lr-scheduler>` — day, week and work-week time-grid views of the same events `lr-calendar`
@@ -246,12 +255,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   static override styles = [LyraElement.styles, srOnly, styles];
 
   /** Events to show. Assign a new array to update: mutating an assigned array does not. */
-  @property({ attribute: false }) events: readonly SchedulerEvent[] = [];
-  private _view: SchedulerView = 'week';
+  @property({ attribute: false }) events: readonly LyraSchedulerEvent[] = [];
+  private _view: LyraSchedulerView = 'week';
   /** Presentation: `'week'` (default), `'work-week'` (the locale's working days of that week) or `'day'`. */
   @property({ reflect: true, converter: SCHEDULER_VIEW })
-  get view(): SchedulerView { return this._view; }
-  set view(value: SchedulerView) {
+  get view(): LyraSchedulerView { return this._view; }
+  set view(value: LyraSchedulerView) {
     const normalized = SCHEDULER_VIEW.normalizeReflected(this, 'view', value);
     const previous = this._view;
     if (previous === normalized) return;

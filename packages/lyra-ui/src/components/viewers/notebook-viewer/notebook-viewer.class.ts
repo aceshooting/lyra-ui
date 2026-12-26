@@ -12,7 +12,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { templateContent } from 'lit/directives/template-content.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { terminalTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates, type LyraAnchorTargetEventMap } from '../../../internal/anchor-target-base.js';
 import type { LyraAnchor, LyraAnchorKind, LyraHighlight } from '../../../internal/document-anchors.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isResourceLimitError, LyraResourceLimitError, LyraUserFacingError } from '../../../internal/resource-loader.js';
@@ -745,7 +745,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   protected static override readonly identityCollectionObjectProperties =
     Object.freeze(['notebook']);
 
-  static override styles = [LyraElement.styles, specialistTokens, styles, viewerLoadingStyles];
+  static override styles = [LyraElement.styles, terminalTokens, styles, viewerLoadingStyles];
 
   /** URL to fetch and parse as a notebook. Ignored while `notebook` is present. */
   @property() src = '';

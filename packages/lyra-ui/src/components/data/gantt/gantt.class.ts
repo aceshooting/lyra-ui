@@ -40,13 +40,16 @@ import {
 import {
   buildGanttChangeProposal,
   computeGanttDragPlacement,
+  computeGanttTableBounds,
   resolveGanttCellBarMove,
   resolveGanttGridKey,
+  resolveGanttSplitterKey,
   resourceIdAtOffset,
   stepGanttGrabbedPlacement,
-  type GanttChangeKind,
-  type GanttMoveDetail,
-  type GanttResizeDetail,
+  type GanttGesture,
+  type GanttProposal,
+  type LyraGanttMoveDetail,
+  type LyraGanttResizeDetail,
 } from './gantt-interaction.js';
 import {
   ancestorsOf,
@@ -61,19 +64,20 @@ import {
   rowIndex,
   rowKey,
   snapshotGanttDependencies,
-  type GanttDependency,
   type GanttEdge,
   type GanttModel,
   type GanttNode,
-  type GanttResource,
   type GanttResourceRow,
   type GanttRow,
-  type GanttTask,
   type IndexedTaskRows,
+  type LyraGanttDependency,
+  type LyraGanttDependencyType,
+  type LyraGanttResource,
+  type LyraGanttTask,
   type Placement,
-  type PlacementPreview,
 } from './gantt-model.js';
 import {
+  computeGanttRowMetrics,
   DEFAULT_GANTT_COLUMNS as DEFAULT_COLUMNS,
   formatGanttCellText,
   formatGanttDependencyText,
@@ -86,12 +90,12 @@ import {
   renderGanttTaskRow,
   resolveGanttBarStyle,
   sameGanttCursor,
-  type GanttColumn,
-  type GanttColumnField,
   type GanttCursor,
   type GanttLocalizeFn,
-  type GanttScale,
-  type GanttView,
+  type LyraGanttColumn,
+  type LyraGanttColumnField,
+  type LyraGanttScale,
+  type LyraGanttView,
 } from './gantt-render.js';
 import {
   clampWall,
@@ -110,51 +114,59 @@ import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAU
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-export type { GanttDependency, GanttDependencyType, GanttResource, GanttTask } from './gantt-model.js';
-export type { GanttColumn, GanttColumnField, GanttScale, GanttView } from './gantt-render.js';
-export type { GanttMoveDetail, GanttResizeDetail } from './gantt-interaction.js';
+export type {
+  LyraGanttColumn,
+  LyraGanttColumnField,
+  LyraGanttDependency,
+  LyraGanttDependencyType,
+  LyraGanttMoveDetail,
+  LyraGanttResizeDetail,
+  LyraGanttResource,
+  LyraGanttScale,
+  LyraGanttTask,
+  LyraGanttView,
+};
+
+/** @deprecated Use {@link LyraGanttDependency}. */
+export type GanttDependency = LyraGanttDependency;
+/** @deprecated Use {@link LyraGanttDependencyType}. */
+export type GanttDependencyType = LyraGanttDependencyType;
+/** @deprecated Use {@link LyraGanttResource}. */
+export type GanttResource = LyraGanttResource;
+/** @deprecated Use {@link LyraGanttTask}. */
+export type GanttTask = LyraGanttTask;
+/** @deprecated Use {@link LyraGanttColumn}. */
+export type GanttColumn = LyraGanttColumn;
+/** @deprecated Use {@link LyraGanttColumnField}. */
+export type GanttColumnField = LyraGanttColumnField;
+/** @deprecated Use {@link LyraGanttScale}. */
+export type GanttScale = LyraGanttScale;
+/** @deprecated Use {@link LyraGanttView}. */
+export type GanttView = LyraGanttView;
+/** @deprecated Use {@link LyraGanttMoveDetail}. */
+export type GanttMoveDetail = LyraGanttMoveDetail;
+/** @deprecated Use {@link LyraGanttResizeDetail}. */
+export type GanttResizeDetail = LyraGanttResizeDetail;
 
 export interface LyraGanttEventMap {
-  'lr-task-select': CustomEvent<{ task: GanttTask }>;
-  'lr-task-toggle': CustomEvent<{ task: GanttTask; expanded: boolean }>;
-  'lr-task-move-request': CustomEvent<GanttMoveDetail>;
-  'lr-task-resize-request': CustomEvent<GanttResizeDetail>;
-  'lr-task-progress-request': CustomEvent<{ task: GanttTask; progress: number; previousProgress: number }>;
-  'lr-scale-change': CustomEvent<{ scale: GanttScale; previousScale: GanttScale }>;
+  'lr-task-select': CustomEvent<{ task: LyraGanttTask }>;
+  'lr-task-toggle': CustomEvent<{ task: LyraGanttTask; expanded: boolean }>;
+  'lr-task-move-request': CustomEvent<LyraGanttMoveDetail>;
+  'lr-task-resize-request': CustomEvent<LyraGanttResizeDetail>;
+  'lr-task-progress-request': CustomEvent<{ task: LyraGanttTask; progress: number; previousProgress: number }>;
+  'lr-scale-change': CustomEvent<{ scale: LyraGanttScale; previousScale: LyraGanttScale }>;
   'lr-range-change': CustomEvent<{ start: Date; end: Date }>;
   'lr-table-resize': CustomEvent<{ inlineSize: string }>;
 }
 
-const VIEW = literalSetConverter<GanttView>(['tasks', 'resources'], 'tasks');
-const SCALE = literalSetConverter<GanttScale>(['hour', 'day', 'week', 'month', 'quarter', 'year'], 'day');
+const VIEW = literalSetConverter<LyraGanttView>(['tasks', 'resources'], 'tasks');
+const SCALE = literalSetConverter<LyraGanttScale>(['hour', 'day', 'week', 'month', 'quarter', 'year'], 'day');
 /** Pointer travel, in CSS pixels, before a press on a bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
 /** Rows assumed visible before the first measurement (server render, hidden first paint). */
 const ESTIMATED_ROWS = 20;
 const OVERSCAN = 5;
 const RANGE_IDLE_MS = 150;
-
-interface Proposal extends PlacementPreview {
-  readonly kind: GanttChangeKind;
-  readonly edge?: 'start' | 'end';
-  /** Keyboard pick-up rather than a pointer drag. */
-  readonly grabbed?: boolean;
-}
-
-interface Gesture {
-  readonly pointerId: number;
-  readonly node: GanttNode;
-  readonly handle: 'move' | 'start' | 'end' | 'progress';
-  readonly x: number;
-  readonly y: number;
-  readonly scrollLeft: number;
-  readonly unitPx: number;
-  readonly barPx: number;
-  readonly element: HTMLElement;
-  moved: boolean;
-  lastX: number;
-  lastY: number;
-}
 
 /**
  * `<lr-gantt>` — a horizontal time chart of hierarchical tasks beside a task table, with a
@@ -352,13 +364,13 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   };
 
   /** Tasks to show. Assign a new array to update: mutating an assigned array does not. */
-  @property({ attribute: false }) tasks: readonly GanttTask[] = [];
-  private _dependencies: readonly GanttDependency[] = snapshotGanttDependencies(undefined);
+  @property({ attribute: false }) tasks: readonly LyraGanttTask[] = [];
+  private _dependencies: readonly LyraGanttDependency[] = snapshotGanttDependencies(undefined);
   /** Dependencies between tasks (at most 20,000 are used). Assign a new array to update.
    * @default [] */
   @property({ attribute: false })
-  get dependencies(): readonly GanttDependency[] { return this._dependencies; }
-  set dependencies(value: readonly GanttDependency[]) {
+  get dependencies(): readonly LyraGanttDependency[] { return this._dependencies; }
+  set dependencies(value: readonly LyraGanttDependency[]) {
     if (value === this._dependencies) return;
     const previous = this._dependencies;
     const next = snapshotGanttDependencies(value);
@@ -367,25 +379,25 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.requestUpdate('dependencies', previous);
   }
   /** Resources of the resource view, in row order (at most 1,000). Assign a new array to update. */
-  @property({ attribute: false }) resources: readonly GanttResource[] = [];
+  @property({ attribute: false }) resources: readonly LyraGanttResource[] = [];
   /** Table columns from a fixed field set (at most six, duplicates dropped); the title column is always first. */
-  @property({ attribute: false }) columns: readonly GanttColumn[] = DEFAULT_COLUMNS;
-  private _view: GanttView = 'tasks';
+  @property({ attribute: false }) columns: readonly LyraGanttColumn[] = DEFAULT_COLUMNS;
+  private _view: LyraGanttView = 'tasks';
   /** `'tasks'` (default) shows the task tree; `'resources'` shows one row per resource. */
   @property({ reflect: true, converter: VIEW })
-  get view(): GanttView { return this._view; }
-  set view(value: GanttView) {
+  get view(): LyraGanttView { return this._view; }
+  set view(value: LyraGanttView) {
     const normalized = VIEW.normalizeReflected(this, 'view', value);
     const previous = this._view;
     if (previous === normalized) return;
     this._view = normalized;
     this.requestUpdate('view', previous);
   }
-  private _scale: GanttScale = 'day';
+  private _scale: LyraGanttScale = 'day';
   /** Time-axis unit: `'hour'`, `'day'` (default), `'week'`, `'month'`, `'quarter'` or `'year'`. */
   @property({ reflect: true, converter: SCALE })
-  get scale(): GanttScale { return this._scale; }
-  set scale(value: GanttScale) {
+  get scale(): LyraGanttScale { return this._scale; }
+  set scale(value: LyraGanttScale) {
     const normalized = SCALE.normalizeReflected(this, 'scale', value);
     const previous = this._scale;
     if (previous === normalized) return;
@@ -425,7 +437,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   @state() private cursor: GanttCursor = { row: 0, col: 0 };
   /** The row under the cursor, to find it again after data changes. */
   private cursorKey?: string;
-  @state() private preview?: Proposal;
+  @state() private preview?: GanttProposal;
   @state() private pending: ReadonlyMap<string, Placement> = new Map();
   @state() private chartScrollTop = 0;
   @state() private chartScrollLeft = 0;
@@ -442,7 +454,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly focusCheck = new OwnedTimeout(this);
   private readonly splitter = new SeparatorDragController(this, event => this.onSplitterMove(event), () => this.onSplitterEnd());
   private splitterStart?: { x: number; width: number; initialInlineSize: string };
-  private gesture?: Gesture;
+  private gesture?: GanttGesture;
   private readonly dragClickKey = nextId('gantt-drag');
   private disarmDragClick?: () => void;
   /** The click that ends a drag selects nothing, here or in a listener above the chart. */
@@ -599,7 +611,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly resourceNamesOf = createInputMemo(indexResourceNames);
   private get resourceNames(): ReadonlyMap<string, string> { return this.resourceNamesOf(this.resources as readonly unknown[]); }
 
-  private resourceMemo?: { model: GanttModel; resources: readonly unknown[]; label: string; pending: ReadonlyMap<string, Placement>; preview?: Proposal; rows: GanttResourceRow[] };
+  private resourceMemo?: { model: GanttModel; resources: readonly unknown[]; label: string; pending: ReadonlyMap<string, Placement>; preview?: GanttProposal; rows: GanttResourceRow[] };
   private get resourceRowList(): GanttResourceRow[] {
     const model = this.model;
     const resources = this.resources as readonly unknown[];
@@ -944,7 +956,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.pending = pending;
   }
 
-  private requestChange(proposal: Proposal): void {
+  private requestChange(proposal: GanttProposal): void {
     const node = rebindSubject([...this.model.nodes.values()], proposal.node);
     this.preview = undefined;
     if (!node || node.start === undefined) {
@@ -1000,9 +1012,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   // ---- keyboard ------------------------------------------------------------------------------
 
   private readonly columnsOf = createInputMemo(normalizeGanttColumns);
-  private get effectiveColumns(): GanttColumn[] { return this.columnsOf(this.columns); }
+  private get effectiveColumns(): LyraGanttColumn[] { return this.columnsOf(this.columns); }
 
-  private get visibleColumns(): readonly GanttColumn[] {
+  private get visibleColumns(): readonly LyraGanttColumn[] {
     const columns = this.effectiveColumns;
     return this.view === 'resources' || this.isTableHidden || this.isNarrowColumns ? columns.slice(0, 1) : columns;
   }
@@ -1288,11 +1300,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (event.button !== 0 || this.gesture || this.preview?.grabbed) return;
     const path = event.composedPath();
     let element: HTMLElement | undefined;
-    let handle: Gesture['handle'] = 'move';
+    let handle: GanttGesture['handle'] = 'move';
     for (const node of path) {
       if (node === event.currentTarget) break;
       if (!isHtmlElement(node)) continue;
-      if (node.dataset['handle'] && handle === 'move') handle = node.dataset['handle'] as Gesture['handle'];
+      if (node.dataset['handle'] && handle === 'move') handle = node.dataset['handle'] as GanttGesture['handle'];
       if (node.dataset['bar'] !== undefined) { element = node; break; }
     }
     if (!element || !this.editable || event.pointerType === 'touch') return;
@@ -1456,15 +1468,13 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
   }
 
-  private tableBounds(): { min: number; max: number } {
-    const rem = this.rootFontSize();
-    return { min: 6 * rem, max: Math.max(6 * rem, (this.viewport.inline || this.clientWidth) * 0.7) };
+  private tableBounds(): { readonly min: number; readonly max: number } {
+    return computeGanttTableBounds(this.rootFontSize(), this.viewport.inline || this.clientWidth);
   }
 
   private setTableWidth(px: number, announce: boolean): void {
     const { min, max } = this.tableBounds();
-    const width = Math.round(Math.min(max, Math.max(min, px)));
-    const next = `${width}px`;
+    const next = `${Math.round(Math.min(max, Math.max(min, px)))}px`;
     if (next === this.tableInlineSize) return;
     this.tableInlineSize = next;
     if (announce) this.emit('lr-table-resize', { inlineSize: this.tableInlineSize });
@@ -1473,11 +1483,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private onSplitterKeyDown(event: KeyboardEvent): void {
     const rem = this.rootFontSize();
     const direction = separatorArrowDirection(event, 'inline', this.effectiveDirection === 'rtl');
-    const { min, max } = this.tableBounds();
-    let next: number | undefined;
-    if (direction) next = this.viewport.tablePx + direction * rem;
-    else if (event.key === 'Home' && !shouldIgnoreNavigationKey(event)) next = min;
-    else if (event.key === 'End' && !shouldIgnoreNavigationKey(event)) next = max;
+    const next = resolveGanttSplitterKey(event.key, direction, shouldIgnoreNavigationKey(event), this.viewport.tablePx, rem, this.tableBounds());
     if (next === undefined) return;
     event.preventDefault();
     this.setTableWidth(next, true);
@@ -1517,11 +1523,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }, node, focusable, lane);
   }
 
-  private cellText(node: GanttNode, field: GanttColumnField): string {
+  private cellText(node: GanttNode, field: LyraGanttColumnField): string {
     return formatGanttCellText(this.effectiveLocale, this.localizeKey, node, field, this.placementOf(node), this.resourceNames);
   }
 
-  private renderTaskRow(row: GanttRow, index: number, cursor: GanttCursor, columns: readonly GanttColumn[]): TemplateResult {
+  private renderTaskRow(row: GanttRow, index: number, cursor: GanttCursor, columns: readonly LyraGanttColumn[]): TemplateResult {
     return renderGanttTaskRow({
       row,
       index,
@@ -1570,23 +1576,14 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const window = tasksView
       ? rowWindow({ scrollTop: this.chartScrollTop / rowPx, viewport: Math.max(0, viewportRows - 2), rowSize: 1, count: rows.length, overscan: OVERSCAN, pinned: cursor.row })
       : { start: 0, endExclusive: rows.length };
-    const mounted: number[] = [];
-    for (let at = window.start; at < window.endExclusive; at += 1) mounted.push(at);
-    if (tasksView && rows.length) {
-      const insertPinned = (row: number | undefined): void => {
-        if (row === undefined || row < 0 || row >= rows.length) return;
-        if (row >= window.start && row < window.endExclusive) return;
-        let idx = 0;
-        while (idx < mounted.length && mounted[idx]! < row) idx += 1;
-        if (mounted[idx] !== row) mounted.splice(idx, 0, row);
-      };
-      insertPinned(cursor.row);
-      const draggedId = this.gesture?.node.id ?? this.preview?.node.id;
-      insertPinned(draggedId !== undefined ? this.taskRowIndexById.get(draggedId) : undefined);
-    }
-    const tops: number[] = [];
-    if (!tasksView) (rows as GanttResourceRow[]).reduce((sum, row) => { tops.push(sum); return sum + row.lanes; }, 0);
-    const totalRows = tasksView ? rows.length : (rows as GanttResourceRow[]).reduce((sum, row) => sum + row.lanes, 0);
+    const draggedId = this.gesture?.node.id ?? this.preview?.node.id;
+    const { mounted, tops, totalRows } = computeGanttRowMetrics(
+      tasksView,
+      rows,
+      window,
+      cursor.row,
+      draggedId !== undefined ? this.taskRowIndexById.get(draggedId) : undefined,
+    );
     const now = this.now !== undefined && !this.withoutTodayMarker ? wallOf(this.now, this.offset) : undefined;
     const safeTableLength = sanitizeCssLength(this.tableInlineSize, 'height');
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;

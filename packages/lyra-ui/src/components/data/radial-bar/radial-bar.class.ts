@@ -11,7 +11,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
-import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './radial-bar.styles.js';
@@ -104,7 +104,7 @@ export class LyraRadialBar extends LyraElement {
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['segments']);
 
-  static override styles = [LyraElement.styles, specialistTokens, styles, srOnly];
+  static override styles = [LyraElement.styles, chartTokens, styles, srOnly];
 
   /** The categories, outermost ring first. Assigned arrays are detached; assign a new array to
    *  publish a change. */

@@ -9,7 +9,7 @@ import {
   DOCUMENT_TOKEN_SENTINEL,
   HOST_TOKEN_CSS,
 } from './document-tokens.generated.js';
-import { specialistTokens } from './specialist-host-tokens.styles.js';
+import { chartTokens, graphTokens, terminalTokens } from './specialist-host-tokens.styles.js';
 import { THEME_ATTRIBUTES } from './theme-observation.js';
 import { adoptLyraTokens } from '../utilities/tokens.js';
 import { findUnscopedThemeInputs } from '../utilities/theme-scopes.js';
@@ -28,7 +28,7 @@ before(() => lyraTokenLayerPending());
 // the public LyraElement it is NOT a registered library component, and its shadow root is an
 // application root. `lr-card` (imported above) is the real library component.
 class LayerProbe extends LyraElement {
-  static override styles = [LyraElement.styles, specialistTokens, css`:host { display: block; }`];
+  static override styles = [LyraElement.styles, chartTokens, graphTokens, terminalTokens, css`:host { display: block; }`];
   override render() {
     return html`<slot></slot>`;
   }

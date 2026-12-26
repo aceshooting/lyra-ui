@@ -212,7 +212,7 @@ test('finds an identifier in a multi-line styles array (graph.class.ts\'s own sh
   const source = [
     'static override styles = [',
     '  LyraElement.styles,',
-    '  specialistTokens,',
+    '  graphTokens,',
     '  styles,',
     '  srOnly,',
     '];',

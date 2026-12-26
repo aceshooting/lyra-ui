@@ -550,14 +550,6 @@ function buildSpecialistSubsetHostCss(source, names) {
   ].join('\n');
 }
 
-/**
- * The specialist chart, graph and terminal palettes stay per host (13 component types adopt them)
- * but read the mode from the inherited switches instead of three dark routes.
- */
-export function buildSpecialistHostCss(source) {
-  return buildSpecialistSubsetHostCss(source, classifySharedTokens(source).specialist);
-}
-
 /** Chart-only host palette declarations, split so chart components omit graph and terminal tokens. */
 export function buildChartHostCss(source) {
   return buildSpecialistSubsetHostCss(
