@@ -102,3 +102,119 @@ it('leaves focus where the user moved it after removing a tag, and keeps a vetoe
     outside.remove();
   }
 });
+
+it('does not invert open state when a veto listener also rewrites open', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Fruit">${options}</lr-select>`);
+  el.addEventListener('lr-show', (event) => {
+    el.open = false;
+    event.preventDefault();
+  }, { once: true });
+  el.open = true;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+
+  await el.show();
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  el.addEventListener('lr-hide', (event) => {
+    el.open = true;
+    event.preventDefault();
+  }, { once: true });
+  el.open = false;
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  expect(el.hasAttribute('open')).to.equal(true);
+});
+
+it('honors disablement and removal inside lr-show/lr-hide and does not emit lr-hide on detached open writes', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Fruit">${options}</lr-select>`);
+  el.addEventListener('lr-show', () => { el.disabled = true; }, { once: true });
+  el.open = true;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+
+  el.disabled = false;
+  await el.updateComplete;
+  await el.show();
+  await el.updateComplete;
+  el.addEventListener('lr-hide', (event) => {
+    el.disabled = true;
+    event.preventDefault();
+  }, { once: true });
+  el.open = false;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+
+  el.disabled = false;
+  await el.updateComplete;
+  await el.show();
+  await el.updateComplete;
+  el.addEventListener('lr-hide', (event) => {
+    el.remove();
+    event.preventDefault();
+  }, { once: true });
+  el.open = false;
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+
+  const detachedEvents: string[] = [];
+  for (const name of ['lr-show', 'lr-hide', 'lr-after-show', 'lr-after-hide'] as const) {
+    el.addEventListener(name, () => detachedEvents.push(name));
+  }
+  el.open = true;
+  await el.updateComplete;
+  expect(detachedEvents).to.deep.equal([]);
+});
+
+it('preserves unrelated focus and unfocused body on programmatic, disable, and listener-redirected closes', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-select label="Fruit">${options}</lr-select>
+      <input id="unrelated-select-input" type="text" />
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraSelect>('lr-select')!;
+  const outside = wrapper.querySelector<HTMLInputElement>('#unrelated-select-input')!;
+
+  await el.show();
+  await el.updateComplete;
+  outside.focus();
+  expect(document.activeElement === outside).to.equal(true);
+  await el.hide();
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+
+  await el.show();
+  await el.updateComplete;
+  outside.focus();
+  el.open = false;
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+
+  await el.show();
+  await el.updateComplete;
+  outside.focus();
+  el.disabled = true;
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+
+  el.disabled = false;
+  await el.updateComplete;
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  await el.show();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  el.open = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+  await el.show();
+  await el.updateComplete;
+  el.focus();
+  el.addEventListener('lr-change', () => outside.focus(), { once: true });
+  rows(el)[1]!.click();
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+});

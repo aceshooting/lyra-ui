@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectConsumerSourceFiles } from './consumer-tokens.mjs';
+import { OPTIONAL_PEER_ENHANCEMENTS } from './optional-peer-enhancements.mjs';
 
 const usage = `Usage: lyra-ui check-usage [options] [path or glob ...]
 Check HTML, TypeScript, JSX, Vue, Svelte and Astro sources for unknown <lr-*> tags,
@@ -382,12 +383,31 @@ function addMetadataDeprecations(metadata, elements, { override = false } = {}) 
 }
 
 /**
- * Parses `llms/peers.md`'s generated optional-peer table into per-tag requirement groups.
+ * Extracts enhancement-only peers declared in a component's generated `llms/components/<tag>.md`
+ * header (`... only for extra features`).
+ */
+export function parseComponentEnhancementPeers(markdown) {
+  const match = /^-\s+\*\*Optional peers\*\*\s+(.+?)(?:\s+—\s+see\s+`llms\/peers\.md`)?$/mu.exec(markdown);
+  if (!match) return [];
+  const enhancements = new Set();
+  for (const clause of match[1].split(';')) {
+    const extraMatch = /^(.*?)\s+only for extra features$/u.exec(clause.trim());
+    if (!extraMatch) continue;
+    for (const peerMatch of extraMatch[1].matchAll(/`([^`]+)`/gu)) {
+      enhancements.add(peerMatch[1]);
+    }
+  }
+  return [...enhancements].sort();
+}
+
+/**
+ * Parses `llms/peers.md`'s generated optional-peer table into per-tag required peer groups,
+ * excluding enhancement-only peers that a component works without (`OPTIONAL_PEER_ENHANCEMENTS`).
  * Each requirement for a tag is a list of alternative peer-sets (any satisfied set fulfills it),
  * e.g. `lr-map` accepts `[['@aceshooting/lyra-map'], ['maplibre-gl']]` and `lr-spreadsheet-viewer`
  * accepts `[['xlsx'], ['fflate', 'saxes']]`.
  */
-export function parsePeersMarkdown(markdown, allowedOptionalPeers) {
+export function parsePeersMarkdown(markdown, allowedOptionalPeers, enhancementPeers = OPTIONAL_PEER_ENHANCEMENTS) {
   const peerRows = new Map();
   const lines = markdown.split(/\r?\n/);
   for (const line of lines) {
@@ -418,6 +438,10 @@ export function parsePeersMarkdown(markdown, allowedOptionalPeers) {
       if (!tagMatch) continue;
       const tag = tagMatch[1];
       const note = tagMatch[2].trim();
+      if (/^\((?:optional|enhancement|extra features?)\)$/iu.test(note)) continue;
+      if (enhancementPeers && Object.hasOwn(enhancementPeers, tag) && enhancementPeers[tag].includes(peer)) {
+        continue;
+      }
       const alternatives = [[peer]];
       const orMatch = /^\(or\s+(.+)\)$/u.exec(note);
       if (orMatch) {
@@ -484,8 +508,22 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
 
   const peersMarkdownPath = join(packageRoot, 'llms', 'peers.md');
   const tagPeers = existsSync(peersMarkdownPath)
-    ? parsePeersMarkdown(readFileSync(peersMarkdownPath, 'utf8'), optionalPeers)
+    ? parsePeersMarkdown(readFileSync(peersMarkdownPath, 'utf8'), optionalPeers, OPTIONAL_PEER_ENHANCEMENTS)
     : new Map();
+  const componentsDocDir = join(packageRoot, 'llms', 'components');
+  if (existsSync(componentsDocDir)) {
+    for (const [tag, requirements] of [...tagPeers.entries()]) {
+      const docPath = join(componentsDocDir, `${tag}.md`);
+      if (!existsSync(docPath)) continue;
+      const docEnhancements = parseComponentEnhancementPeers(readFileSync(docPath, 'utf8'));
+      if (docEnhancements.length === 0) continue;
+      const filtered = requirements.filter(
+        (alternatives) => !alternatives.every((group) => group.length === 1 && docEnhancements.includes(group[0])),
+      );
+      if (filtered.length === 0) tagPeers.delete(tag);
+      else tagPeers.set(tag, filtered);
+    }
+  }
 
   return {
     elements,

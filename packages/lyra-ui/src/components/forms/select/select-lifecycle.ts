@@ -1,5 +1,6 @@
 import type { Placement } from '@floating-ui/dom';
 import type { PropertyValues } from 'lit';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { observeAdornments, scheduleAdornmentInsetPass } from '../../../internal/adornment-insets.js';
 import {
   deferredPlaceReady as place,
@@ -13,6 +14,7 @@ import { futureSlotElements } from '../../../internal/initial-slot-collection.js
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import {
   activateNonmodalOverlay,
+  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
@@ -135,6 +137,7 @@ export class SelectLifecycleController {
   }
 
   forceCloseOpenState(): void {
+    this.restoreFocusOnClose = false;
     this.bind.setListboxHidden(true);
     this.bind.setListboxRendered(false);
     const isClosing = this.bind.rawOpen() || this.pendingOpenTransitionStart === true;
@@ -211,7 +214,7 @@ export class SelectLifecycleController {
     });
     this.announceOpenTransition(changed);
     if (changed.has('open') && !this.openVetoed) this.bind.setListboxPositioned(false);
-    if (this.host.open) {
+    if (this.host.open && this.host.isConnected) {
       this.bind.setListboxHidden(false);
       this.bind.setListboxRendered(true);
     }
@@ -229,17 +232,41 @@ export class SelectLifecycleController {
     if (
       !changed.has('open') ||
       this.isFirstUpdate ||
-      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration ||
+      changed.get('open') === this.host.open
     ) {
       return;
     }
+    const opening = this.host.open;
     if (!this.host.isConnected) {
-      emitPopupEvent(this.host, 'lr-hide', false);
+      if (!opening) emitPopupEvent(this.host, 'lr-hide', false);
+      else this.openVetoed = true;
       return;
     }
-    this.openVetoed = this.popupController.announce(this.host.open, () => {
-      this.host.open = !this.host.open;
+    const generation = this.openStateGeneration;
+    this.openVetoed = this.popupController.announce(opening, () => {
+      // Newer writes, disablement, and removal own the result even if the request is vetoed.
+      if (
+        this.host.isConnected &&
+        this.openStateGeneration === generation &&
+        (opening || !isLiveDisabled(this.host))
+      ) {
+        this.bind.setRawOpen(!opening);
+        this.host.toggleAttribute('open', !opening);
+      }
     });
+    if (this.host.open && (!this.host.isConnected || isLiveDisabled(this.host))) {
+      this.forceCloseOpenState();
+    }
+    if (!this.host.isConnected || this.openStateGeneration !== generation || opening !== this.host.open) {
+      this.openVetoed = this.host.open === changed.get('open');
+      if (this.openVetoed) this.popupController.cancel();
+      return;
+    }
+    // A listener can disable the control while cancelling a close; the platform close still wins.
+    if (this.openVetoed && isLiveDisabled(this.host) && !this.host.open) {
+      this.openVetoed = false;
+    }
   }
 
   revealActiveOption(): void {
@@ -338,7 +365,7 @@ export class SelectLifecycleController {
         this.restoreFocusOnClose = false;
         void this.hide();
       },
-      restoreFocusTo: this.bind.triggerElement() ?? null,
+      restoreFocusTo: () => this.bind.triggerElement() ?? null,
     });
     this.popupController.bindPointer();
     this.positionListbox();
@@ -348,7 +375,14 @@ export class SelectLifecycleController {
     this.bind.cleanup()?.();
     this.bind.setCleanup(undefined);
     this.positionedDirection = undefined;
-    this.overlayHandle?.deactivate({ restoreFocus });
+    const active = deepActiveElementIn(this.host.ownerDocument);
+    const shouldRestore =
+      restoreFocus &&
+      this.host.isConnected &&
+      !isLiveDisabled(this.host) &&
+      active !== null &&
+      composedContains(this.host, active);
+    this.overlayHandle?.deactivate({ restoreFocus: shouldRestore });
     this.overlayHandle = undefined;
     this.popupController.unbindPointer();
     this.restoreFocusOnClose = true;
@@ -395,8 +429,10 @@ export class SelectLifecycleController {
         this.activateListboxOverlay();
         if (!this.isFirstUpdate && !suppressOpenLifecycle) void this.bind.settleTransition('lr-after-show');
       } else if (!this.host.open) {
-        this.teardownListboxOverlay();
-        if (!this.isFirstUpdate && !suppressOpenLifecycle) void this.bind.settleTransition('lr-after-hide');
+        this.teardownListboxOverlay(this.host.isConnected && this.restoreFocusOnClose);
+        if (!this.isFirstUpdate && !suppressOpenLifecycle && this.host.isConnected) {
+          void this.bind.settleTransition('lr-after-hide');
+        }
       } else {
         this.teardownListboxOverlay(false);
       }

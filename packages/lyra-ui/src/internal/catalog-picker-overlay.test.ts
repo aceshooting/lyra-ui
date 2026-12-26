@@ -188,3 +188,44 @@ it('moves outside dismissal to the adopted owner document and cleans up through 
     frame.remove();
   }
 });
+
+it('does not steal focus from unrelated controls or body on programmatic, outside, or Escape closes', () => {
+  const picker = createPicker(document);
+  const opener = document.createElement('button');
+  const outside = document.createElement('input');
+  document.body.append(opener, outside, picker.host);
+
+  try {
+    opener.focus();
+    openPicker(picker);
+    outside.focus();
+    picker.controller.hide();
+    expect(document.activeElement === outside).to.equal(true);
+
+    opener.focus();
+    openPicker(picker);
+    outside.focus();
+    dispatchOutsidePointer(document);
+    expect(picker.controller.open).to.equal(false);
+    expect(document.activeElement === outside).to.equal(true);
+
+    opener.focus();
+    openPicker(picker);
+    outside.focus();
+    dispatchEscape(document);
+    expect(picker.controller.open).to.equal(false);
+    expect(document.activeElement === outside).to.equal(true);
+
+    opener.focus();
+    openPicker(picker);
+    opener.blur();
+    dispatchEscape(document);
+    expect(picker.controller.open).to.equal(false);
+    expect(document.activeElement === opener).to.equal(false);
+    expect(picker.host.renderRoot.activeElement === null).to.equal(true);
+  } finally {
+    opener.remove();
+    outside.remove();
+    removePicker(picker);
+  }
+});

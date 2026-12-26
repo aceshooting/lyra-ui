@@ -246,4 +246,55 @@ describe('lr-popover returnFocusTo', () => {
     await waitUntil(() => !s.popover.open, 'Escape closes');
     expect(activeId()).to.equal('target');
   });
+
+  it('does not steal focus on programmatic, disable, or outside-control closes', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <lr-popover style="--show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger" id="pop-trigger">Open</button>
+        <button id="pop-inner">Inside</button>
+      </lr-popover>
+      <input id="unrelated-popover-input" type="text" />
+    </div>`);
+    const popover = root.querySelector<LyraPopover>('lr-popover')!;
+    const trigger = root.querySelector<HTMLButtonElement>('#pop-trigger')!;
+    const inner = root.querySelector<HTMLButtonElement>('#pop-inner')!;
+    const outside = root.querySelector<HTMLInputElement>('#unrelated-popover-input')!;
+
+    await popover.show();
+    await popover.updateComplete;
+    outside.focus();
+    popover.open = false;
+    await popover.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    await popover.show();
+    await popover.updateComplete;
+    outside.focus();
+    await popover.hide();
+    expect(document.activeElement === outside).to.equal(true);
+
+    await popover.show();
+    await popover.updateComplete;
+    outside.focus();
+    popover.disabled = true;
+    await popover.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    popover.disabled = false;
+    await popover.updateComplete;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    await popover.show();
+    await popover.updateComplete;
+    popover.open = false;
+    await popover.updateComplete;
+    expect(document.activeElement === trigger).to.equal(false);
+
+    await popover.show();
+    await popover.updateComplete;
+    await focusByKeyboard(inner, root);
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    outside.focus();
+    await waitUntil(() => !popover.open, 'outside control pointerdown closes');
+    expect(document.activeElement === outside).to.equal(true);
+  });
 });

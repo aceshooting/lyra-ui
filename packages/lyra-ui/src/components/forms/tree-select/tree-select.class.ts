@@ -321,6 +321,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   private _isFirstUpdate = true;
   private openVetoed = false;
   private openStateGeneration = 0;
+  private pendingOpenTransitionStart?: boolean;
   private suppressedOpenLifecycleGeneration?: number;
 
   private readonly popupController = new PopupController({
@@ -734,7 +735,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     this.announceOpenTransition(changed);
     if (changed.has('open') && !this.openVetoed) {
       this._popupPositioned = false;
-      if (this._open) {
+      if (this._open && this.isConnected) {
         this._popupHidden = false;
         this.syncInitialActiveRow();
       } else {
@@ -765,23 +766,41 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       this.syncAdornmentObservation();
     }
 
+    const suppressOpenLifecycle =
+      changed.has('open') && this.suppressedOpenLifecycleGeneration === this.openStateGeneration;
     if (changed.has('open') && !this.openVetoed) {
-      if (this._open) {
+      if (this._open && this.isConnected) {
         this.activatePopup();
-        void this.popupController.settle('lr-after-show', {
-          waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
-        });
-      } else if (!this._isFirstUpdate) {
+        if (!suppressOpenLifecycle) {
+          void this.popupController.settle('lr-after-show', {
+            waitForPosition: () => waitForDeferredPlacement(() => this.stopPlacement),
+          });
+        }
+      } else if (!this._open && !this._isFirstUpdate) {
         const shouldRestore =
           this.restoreFocusOnClose && this.hasFocusInside() && !isLiveDisabled(this);
         this.restoreFocusOnClose = true;
-        this.teardownPopup(shouldRestore);
-        void this.popupController.settle('lr-after-hide', {
-          conceal: () => {
-            if (!this._open) this._popupHidden = true;
-          },
-        });
+        this.teardownPopup(this.isConnected && shouldRestore);
+        if (this.isConnected && !suppressOpenLifecycle) {
+          void this.popupController.settle('lr-after-hide', {
+            conceal: () => {
+              if (!this._open) this._popupHidden = true;
+            },
+          });
+        } else {
+          this._popupHidden = true;
+        }
+      } else {
+        this.teardownPopup(false);
+        this._popupHidden = true;
       }
+    } else if (changed.has('open') && this.openVetoed) {
+      this.restoreFocusOnClose = true;
+    }
+
+    if (changed.has('open')) {
+      this.pendingOpenTransitionStart = undefined;
+      this.suppressedOpenLifecycleGeneration = undefined;
     }
 
     if (this._open && changed.has('_activeIndex')) {
@@ -800,6 +819,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   private applyOpenState(next: boolean): void {
     const old = this._open;
+    if (this.pendingOpenTransitionStart === undefined) this.pendingOpenTransitionStart = old;
     this.openStateGeneration += 1;
     this._open = next;
     this.requestUpdate('open', old);
@@ -807,11 +827,13 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   private forceCloseOpenState(): void {
     const shouldRestore = this.hasFocusInside() && !isLiveDisabled(this);
+    const isClosing = this._open || this.pendingOpenTransitionStart === true;
     this._popupHidden = true;
     this._popupPositioned = false;
     this.teardownPopup(shouldRestore);
     this.popupController.cancel();
     if (!this._open) {
+      if (isClosing) this.suppressedOpenLifecycleGeneration = this.openStateGeneration;
       if (this.hasAttribute('open')) this.removeAttribute('open');
       return;
     }
@@ -824,18 +846,40 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
     if (
       !changed.has('open') ||
       this._isFirstUpdate ||
-      this.suppressedOpenLifecycleGeneration === this.openStateGeneration
+      this.suppressedOpenLifecycleGeneration === this.openStateGeneration ||
+      changed.get('open') === this._open
     ) {
       return;
     }
+    const opening = this._open;
     if (!this.isConnected) {
-      emitPopupEvent(this, 'lr-hide', false);
+      if (!opening) emitPopupEvent(this, 'lr-hide', false);
+      else this.openVetoed = true;
       return;
     }
-    this.openVetoed = this.popupController.announce(this._open, () => {
-      this._open = !this._open;
-      this.toggleAttribute('open', this._open);
+    const generation = this.openStateGeneration;
+    this.openVetoed = this.popupController.announce(opening, () => {
+      // Newer writes, disablement, readonly, and removal own the result even if the request is vetoed.
+      if (
+        this.isConnected &&
+        this.openStateGeneration === generation &&
+        (opening || !this.isInteractionBlocked())
+      ) {
+        this._open = !opening;
+        this.toggleAttribute('open', !opening);
+      }
     });
+    if (this._open && (!this.isConnected || this.isInteractionBlocked())) {
+      this.forceCloseOpenState();
+    }
+    if (!this.isConnected || this.openStateGeneration !== generation || opening !== this._open) {
+      this.openVetoed = this._open === changed.get('open');
+      if (this.openVetoed) this.popupController.cancel();
+      return;
+    }
+    if (this.openVetoed && this.isInteractionBlocked() && !this._open) {
+      this.openVetoed = false;
+    }
   }
 
   private activatePopup(): void {

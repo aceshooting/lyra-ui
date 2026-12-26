@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-select.js';
 import type { LyraSelect } from '../../lr-select.js';
 
@@ -101,5 +101,27 @@ describe('lr-select observed option catalog', () => {
     select.loading = false;
     await select.updateComplete;
     expect(unknownBadgeCount(select)).to.equal(2);
+  });
+
+  it('mounts empty, loading, and declarative selects in a single render', async () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ['empty', '<lr-select label="Status"></lr-select>'],
+      ['loading with pending value', '<lr-select label="Status" loading value="pending"></lr-select>'],
+      ['declarative options', '<lr-select label="Status"><lr-option value="a">Alpha</lr-option></lr-select>'],
+    ];
+    for (const [name, markup] of cases) {
+      const holder = document.createElement('div');
+      holder.innerHTML = markup;
+      const select = holder.firstElementChild as LyraSelect;
+      let renders = 0;
+      select.addController({ hostUpdated: () => { renders += 1; } });
+      document.body.append(holder);
+      try {
+        for (let i = 0; i < 3; i += 1) await nextFrame();
+        expect(renders, name).to.equal(1);
+      } finally {
+        holder.remove();
+      }
+    }
   });
 });

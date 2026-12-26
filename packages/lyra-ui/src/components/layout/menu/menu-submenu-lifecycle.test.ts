@@ -2,7 +2,9 @@ import { expect, fixture, html, waitUntil, aTimeout } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-menu.js';
+import '../../lr-dropdown.js';
 import '../../lr-dropdown-item.js';
+import type { LyraDropdown } from '../../lr-dropdown.js';
 import type { LyraDropdownItem } from '../../lr-dropdown-item.js';
 
 describe('submenu content and focus lifecycle', () => {
@@ -96,5 +98,48 @@ describe('submenu content and focus lifecycle', () => {
     } finally {
       await resetMouse();
     }
+  });
+
+  it('keeps unrelated focus when a selection listener moves focus or an unfocused item selects programmatically', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div>
+      <lr-dropdown style="--show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger" id="menu-focus-trigger" type="button">Actions</button>
+        <lr-dropdown-item id="direct-item" value="rename">Rename</lr-dropdown-item>
+        <lr-dropdown-item id="share-item">Share
+          <lr-dropdown-item slot="submenu" id="sub-email" value="email">Email</lr-dropdown-item>
+        </lr-dropdown-item>
+      </lr-dropdown>
+      <input id="unrelated-menu-input" type="text" />
+    </div>`);
+    const dropdown = root.querySelector<LyraDropdown>('lr-dropdown')!;
+    const direct = root.querySelector<LyraDropdownItem>('#direct-item')!;
+    const share = root.querySelector<LyraDropdownItem>('#share-item')!;
+    const subEmail = root.querySelector<LyraDropdownItem>('#sub-email')!;
+    const outside = root.querySelector<HTMLInputElement>('#unrelated-menu-input')!;
+
+    await dropdown.show();
+    await dropdown.updateComplete;
+    await focusByKeyboard(direct);
+    dropdown.addEventListener('lr-select', () => outside.focus(), { once: true });
+    direct.select();
+    await waitUntil(() => !dropdown.open);
+    expect(document.activeElement === outside).to.equal(true);
+
+    await dropdown.show();
+    await dropdown.updateComplete;
+    outside.focus();
+    direct.select();
+    await waitUntil(() => !dropdown.open);
+    expect(document.activeElement === outside).to.equal(true);
+
+    await dropdown.show();
+    await dropdown.updateComplete;
+    await waitUntil(() => share.hasSubmenu);
+    await share.openSubmenu('first');
+    await waitUntil(() => share.submenuOpen);
+    dropdown.addEventListener('lr-select', () => outside.focus(), { once: true });
+    subEmail.select();
+    await waitUntil(() => !dropdown.open && !share.submenuOpen);
+    expect(document.activeElement === outside).to.equal(true);
   });
 });

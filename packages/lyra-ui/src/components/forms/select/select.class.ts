@@ -816,7 +816,7 @@ export class LyraSelect<
 
   @state() private virtualScrollTop = 0;
   @state() private options: LyraOption[] = [];
-  @state() private optionsObserved = false;
+  private optionsObserved = false;
   @state() private touched = false;
   @state() private listboxHidden = true;
   @state() private listboxRendered = false;
@@ -946,8 +946,14 @@ export class LyraSelect<
     queueMicrotask(() => {
       collectInitialSlotAssignment(slot, (s) => {
         const assigned = s.assignedElements({ flatten: true });
-        this.optionsObserved = true;
-        if (assigned.some(isLyraOptionElement)) this.collectOptionsFromSlot(s);
+        if (assigned.some(isLyraOptionElement)) {
+          this.collectOptionsFromSlot(s);
+          return;
+        }
+        if (!this.optionsObserved) {
+          this.optionsObserved = true;
+          if (this.sel.hasUnresolvedSelection()) this.requestUpdate();
+        }
       });
     });
   }

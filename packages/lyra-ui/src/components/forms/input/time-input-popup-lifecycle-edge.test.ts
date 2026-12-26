@@ -826,3 +826,45 @@ describe('lr-time-input action and placeholder colors', () => {
     expect(color('[part="expand-button"]')).to.equal('rgb(255, 0, 0)');
   });
 });
+
+describe('lr-time-input non-modal close focus preservation', () => {
+  it('keeps unrelated focus and unfocused body intact on programmatic and disable closes', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-time-input hour-format="24" value="10:15"></lr-time-input>
+        <input id="time-unrelated" type="text" />
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraTimeInput>('lr-time-input')!;
+    const outside = wrapper.querySelector<HTMLInputElement>('#time-unrelated')!;
+
+    await el.show();
+    await el.updateComplete;
+    outside.focus();
+    el.open = false;
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    await el.show();
+    await el.updateComplete;
+    outside.focus();
+    await el.hide();
+    expect(document.activeElement === outside).to.equal(true);
+
+    await el.show();
+    await el.updateComplete;
+    outside.focus();
+    el.disabled = true;
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+
+    el.disabled = false;
+    await el.updateComplete;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    await el.show();
+    await el.updateComplete;
+    el.open = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+});

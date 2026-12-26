@@ -82,6 +82,11 @@ test('enhancement peers are a reviewed part of the peers a component loads', () 
     assert.deepEqual(needs(tag), [], `${tag} works without any optional peer`);
   }
   assert.deepEqual(needs('lr-map'), [['@aceshooting/lyra-map'], ['maplibre-gl']]);
+  assert.deepEqual(
+    optionalPeersForComponent({ registrationModule: 'src/components/lr-geojson-viewer.ts' }, packageJson),
+    ['maplibre-gl'],
+    'geojson-viewer pins its internal map to engine="maplibre", so it never loads @aceshooting/lyra-map or dompurify',
+  );
   assert.deepEqual(needs('lr-geojson-viewer'), ['maplibre-gl']);
   assert.deepEqual(needs('lr-line-chart'), ['chart.js']);
   assert.deepEqual(needs('lr-markdown-core'), ['dompurify', 'marked']);

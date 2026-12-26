@@ -445,7 +445,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.requestUpdate('disabled', old);
     if (normalized) this.interactions.cancelPendingTransition();
     if (normalized && this.open) {
-      if (this.hasUpdated) void this.hide();
+      if (this.hasUpdated) void this.hide({ focusTrigger: this.interactions.hasFocusWithinPopup() });
       else this.open = false;
     }
   }
@@ -489,6 +489,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private readonly transientRevealFrame = new OwnerAnimationFrameWaiter(this);
   private positioningGeneration = 0;
   private overlayHandle?: OverlayHandle;
+  private pendingRestoreFocus?: boolean;
   private readonly generatedHostId = nextId('popover');
   private readonly popupId = nextId('popover-popup');
   private readonly popoverInternals = attachInternalsSafely(this);
@@ -724,8 +725,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
           this.positionedAnchor = undefined;
           this._resolvedPlacement = null;
           this.interactions.stopLightDismiss();
+          const restoreFocus =
+            this.pendingRestoreFocus ?? this.interactions.hasFocusWithinPopup();
+          this.pendingRestoreFocus = undefined;
           this.interactions.runWithSuppressedFocusOpen(() => {
-            this.overlayHandle?.deactivate();
+            this.overlayHandle?.deactivate({ restoreFocus });
           });
           this.overlayHandle = undefined;
           this.virtualAnchor = undefined;
@@ -788,6 +792,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.anchorIdentity.stop();
     this.invalidatePositioning();
     this.interactions.stopLightDismiss();
+    this.pendingRestoreFocus = undefined;
     this.overlayHandle?.suspend();
     if (this.triggerElement) this.interactions.unbindTrigger(this.triggerElement);
     this.releaseTriggerA11y();
@@ -1202,6 +1207,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.disclosure.reset();
     this.invalidatePositioning();
     this.interactions.stopLightDismiss();
+    this.pendingRestoreFocus = undefined;
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.overlayHandle = undefined;
     this.positionedAnchor = undefined;
@@ -1219,8 +1225,14 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   private prepareClose(options?: { focusTrigger?: boolean }): void {
     if (options?.focusTrigger === false) {
+      this.pendingRestoreFocus = false;
       this.overlayHandle?.deactivate({ restoreFocus: false });
       this.overlayHandle = undefined;
+    } else if (options?.focusTrigger === true) {
+      this.pendingRestoreFocus = true;
+    } else {
+      const hasExplicitTarget = this.callReturnFocusTo != null || this.returnFocusTo != null;
+      this.pendingRestoreFocus = this.interactions.hasFocusWithinPopup() || hasExplicitTarget;
     }
     if (!this.anchorPositioned) this.popupHidden = true;
   }
@@ -1284,7 +1296,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         ><span class="glass-scroll-layer" aria-hidden="true"></span
         >${this.closable ? html`<button type="button" part="close-button"
           role=${popupRole === 'menu' ? 'menuitem' : nothing}
-          aria-label=${this.localize('close')} @click=${() => { void this.hide(); }}>${closeIcon()}</button>` : nothing}<div
+          aria-label=${this.localize('close')} @click=${() => { void this.hide({ focusTrigger: true }); }}>${closeIcon()}</button>` : nothing}<div
           part=${this.contentPartNames}>${this.renderPopupContent()}</div
         >${this.rendersArrow
           ? html`<span part=${this.arrowPartNames + ' arrow-' + this.resolvedSide}></span>`

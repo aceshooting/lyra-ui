@@ -5,6 +5,7 @@ import { familyFromModule, normalizeManifest } from '../component-inventory.mjs'
 import { htmlCommentEnd } from '../html-comments.mjs';
 import { parseProgram, visitAst } from '../lib/ast.mjs';
 import { runtimeModuleEdges } from '../lib/runtime-module-edges.mjs';
+import { OPTIONAL_PEER_ENHANCEMENTS } from '../optional-peer-enhancements.mjs';
 
 function resolveTypeScriptImport(importer, specifier) {
   const target = path.resolve(path.dirname(importer), specifier);
@@ -46,52 +47,6 @@ function optionalPeerScan(file) {
 export function runtimeModuleSpecifiers(source, file = 'component.ts') {
   return runtimeModuleSpecifiersFromProgram(parseOptionalPeerProgram(source, file));
 }
-
-const CHART_PLUGINS = ['chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'];
-const MARKDOWN_EXTRAS = ['katex', 'shiki'];
-const WEBGL_ENGINE = ['@aceshooting/lyra-3d'];
-const CODE_HIGHLIGHTER = ['shiki'];
-const SANITIZER = ['dompurify'];
-
-/**
- * Optional peers a tag can load but does its documented job without: an opted-in renderer, plugin or
- * export format, or a highlighter with a plain-text fallback. Every other discovered peer is part of
- * the tag's minimum, so a new peer is required until it is reviewed here, and an entry for a peer the
- * tag no longer loads fails generation.
- */
-const OPTIONAL_PEER_ENHANCEMENTS = Object.freeze({
-  ...Object.fromEntries([
-    'lr-bar-chart', 'lr-bubble-chart', 'lr-chart', 'lr-doughnut-chart', 'lr-histogram',
-    'lr-line-chart', 'lr-pie-chart', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-scatter-chart',
-  ].map((tag) => [tag, CHART_PLUGINS])),
-  ...Object.fromEntries([
-    'lr-agent-workspace', 'lr-eval-run', 'lr-markdown', 'lr-markdown-core', 'lr-markdown-editor',
-    'lr-message-parts', 'lr-notebook-viewer', 'lr-rag-answer', 'lr-streaming-text',
-    'lr-streaming-text-core',
-  ].map((tag) => [tag, MARKDOWN_EXTRAS])),
-  // Only a Markdown widget, one of many widget types, reaches these.
-  'lr-dashboard-grid': [...SANITIZER, 'marked', ...MARKDOWN_EXTRAS],
-  'lr-widget-renderer': [...SANITIZER, 'marked', ...MARKDOWN_EXTRAS],
-  ...Object.fromEntries([
-    'lr-change-review', 'lr-code-block', 'lr-code-block-core', 'lr-code-editor', 'lr-diff-view',
-    'lr-document-compare', 'lr-eval-result', 'lr-openapi-viewer',
-  ].map((tag) => [tag, CODE_HIGHLIGHTER])),
-  // `engine="webgl"` or a spherical `projection` asks for the 3D engine; the default renders without it.
-  ...Object.fromEntries([
-    'lr-chart-3d', 'lr-embedding-explorer', 'lr-graph', 'lr-image-viewer', 'lr-knowledge-graph-explorer',
-  ].map((tag) => [tag, WEBGL_ENGINE])),
-  'lr-video': [...WEBGL_ENGINE, ...SANITIZER],
-  // Only an icon fetched from `src` or a library, or option html returned by a `source`, is sanitized.
-  ...Object.fromEntries([
-    'lr-combobox', 'lr-description-list', 'lr-help', 'lr-icon', 'lr-icon-button', 'lr-video-playlist',
-  ].map((tag) => [tag, SANITIZER])),
-  // SVG map images and exported attribution.
-  'lr-map': SANITIZER,
-  // Its map always runs the MapLibre engine, so the modular engine cannot stand in for `maplibre-gl`.
-  'lr-geojson-viewer': ['@aceshooting/lyra-map', ...SANITIZER],
-  // `.xlsx` export only.
-  'lr-data-view': ['xlsx'],
-});
 
 /** Sorted peers `tag` works without, or `null` when it needs every optional peer. */
 export function optionalPeerEnhancementsForComponent(tag, optionalPeers, table = OPTIONAL_PEER_ENHANCEMENTS) {
@@ -183,6 +138,16 @@ const CAPABILITY_GATES = [
     modules: ['src/components/forms/combobox/combobox-option-html.ts'],
     tags: ['combobox'],
     attributes: ['source'],
+  },
+  {
+    // Map SVG image decoding and exported attribution run only when images or export are used;
+    // a composite that renders a plain data-layer map cannot reach DOMPurify through `<lr-map>`.
+    modules: [
+      'src/components/media/map/map-images.ts',
+      'src/components/media/map/map-export-attribution.ts',
+    ],
+    tags: ['map'],
+    attributes: ['images', 'image-provider', 'imageProvider'],
   },
 ].map(({ modules, tags, attributes }) => ({
   modules: new Set(modules.map((module) => path.join(packageDir, module))),
@@ -436,6 +401,56 @@ function programDefinesComponent(program) {
   );
 }
 
+function mapStartTagsInProgram(program) {
+  const tags = [];
+  visitNodes(program, (node) => {
+    if (
+      node.type !== 'TaggedTemplateExpression' ||
+      node.tag?.type !== 'Identifier' ||
+      node.tag.name !== 'html'
+    ) return;
+    const { expressions, quasis } = node.quasi;
+    let combined = '';
+    for (let index = 0; index < quasis.length; index += 1) {
+      combined += quasis[index]?.value?.cooked ?? quasis[index]?.value?.raw ?? '';
+      if (index < expressions.length) combined += '\uFFFC';
+    }
+    let stripped = '';
+    for (let index = 0; index < combined.length; index += 1) {
+      if (combined.startsWith('<!--', index)) {
+        index = htmlCommentEnd(combined, index) - 1;
+        continue;
+      }
+      stripped += combined[index];
+    }
+    for (const match of stripped.matchAll(/<\s*lr-map(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/giu)) {
+      tags.push(match[0]);
+    }
+  });
+  return tags;
+}
+
+/**
+ * True when a composite renders at least one `<lr-map>` and statically pins every occurrence to
+ * `engine="maplibre"` without dynamically binding `engine` or `scene`. Such a host can never select
+ * the modular `@aceshooting/lyra-map` engine or its scene bridge.
+ */
+function programsPinComposedMapToMaplibre(programs) {
+  let seen = 0;
+  for (const program of programs) {
+    for (const startTag of mapStartTagsInProgram(program)) {
+      seen += 1;
+      if (/(?:^|[\t\n\f\r ])\.?(?:engine|scene)\s*=\s*["']?\uFFFC/iu.test(startTag)) {
+        return false;
+      }
+      if (!/(?:^|[\t\n\f\r ])engine\s*=\s*(?:"maplibre"|'maplibre'|maplibre(?=[\t\n\f\r />]))/iu.test(startTag)) {
+        return false;
+      }
+    }
+  }
+  return seen > 0;
+}
+
 /**
  * Root registration follows the component's reviewed optional-peer policy, never the generated
  * allowlist. Peer-free components are safe to enroll automatically. A new peer-bearing component
@@ -487,6 +502,7 @@ export function optionalPeersForComponent(component, packageJson) {
   const propertyNames = rootAuthorSettablePropertyNames(component, rootFile);
   const queue = [{ file: rootFile, rootOwned: true }];
   const rootPrograms = [];
+  let childModularMapPeer = false;
   const gates = CAPABILITY_GATES.map((gate) => ({
     gate,
     reached: false,
@@ -544,12 +560,18 @@ export function optionalPeersForComponent(component, packageJson) {
 
     for (const specifier of scan.specifiers) {
       for (const peer of peers) {
-        if (specifier === peer || specifier.startsWith(`${peer}/`)) found.add(peer);
+        if (specifier === peer || specifier.startsWith(`${peer}/`)) {
+          if (!rootOwned && peer === '@aceshooting/lyra-map') childModularMapPeer = true;
+          else found.add(peer);
+        }
       }
       if (!specifier.startsWith('.')) continue;
       const resolved = resolveTypeScriptImport(file, specifier);
       if (resolved) queue.push({ file: resolved, rootOwned });
     }
+  }
+  if (childModularMapPeer && !programsPinComposedMapToMaplibre(rootPrograms)) {
+    found.add('@aceshooting/lyra-map');
   }
   return [...found].sort();
 }

@@ -253,7 +253,7 @@ export class MapDrawingController {
     this.#session = undefined; this.#started = false; this.#setEditing(false); this.#setHandles([]); this.#setSnapshot(undefined); host.clearError();
     if (!keepMode && host.element.drawMode === mode) host.resetMode();
     if (pointer?.consumeClick()) host.suppressClick();
-    pointer?.dispose(); release?.(); overlay?.deactivate();
+    pointer?.dispose(); release?.(); overlay?.deactivate({ restoreFocus: false });
     this.#keyCleanup?.(); this.#keyCleanup = undefined; this.#clearPreview(false); this.#setLabels([]);
     if (this.#session) return;
     host.advanceEpoch();
@@ -293,7 +293,7 @@ export class MapDrawingController {
     if (!this.#overlay) this.#overlay = activateOverlay({
       host: element, panel: () => element.shadowRoot?.querySelector<HTMLElement>('[part="drawing-controls"]') ?? null,
       onEscape: () => { this.cancel('escape', false, element.drawMode); }, beforeInitialFocus: () => false,
-      modal: false, trapFocus: false, lockScroll: false,
+      modal: false, trapFocus: false, lockScroll: false, restoreFocusTo: null,
     });
     host.syncCursor();
   }

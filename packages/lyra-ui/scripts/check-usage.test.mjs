@@ -506,3 +506,85 @@ test('strips <script> JS comments in HTML/Vue/Svelte/Astro, preserves Lit markup
     ],
   );
 });
+
+test('--check-peers ignores enhancement-only peers and requires only core peers', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-enhancements-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'), { recursive: true });
+
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({ name: 'consumer-app', dependencies: { '@aceshooting/lyra-ui': '^38.4.0' } }),
+  );
+  writeFileSync(
+    join(cwd, 'src', 'app.html'),
+    [
+      '<lr-icon-button name="check" label="Approve"></lr-icon-button>',
+      '<lr-image-viewer src="/photo.png"></lr-image-viewer>',
+      '<lr-video src="/clip.mp4"></lr-video>',
+      '<lr-data-view></lr-data-view>',
+    ].join('\n'),
+  );
+
+  // None of the tags above require an optional peer for core behavior.
+  const enhancementsOnly = runCli(cwd, '--check-peers', '--json', 'src');
+  assert.equal(enhancementsOnly.status, 0, enhancementsOnly.stdout || enhancementsOnly.stderr);
+
+  // Add components with required core peers plus enhancement-only peers.
+  writeFileSync(
+    join(cwd, 'src', 'charts-and-maps.html'),
+    [
+      '<lr-bar-chart></lr-bar-chart>',
+      '<lr-geojson-viewer></lr-geojson-viewer>',
+      '<lr-map></lr-map>',
+      '<lr-markdown></lr-markdown>',
+      '<lr-model-viewer></lr-model-viewer>',
+    ].join('\n'),
+  );
+
+  const missingCore = runCli(cwd, '--check-peers', '--json', 'src');
+  assert.equal(missingCore.status, 1, missingCore.stderr);
+  const missingFindings = JSON.parse(missingCore.stdout).findings;
+  const peersByTag = new Map();
+  for (const finding of missingFindings) {
+    assert.equal(finding.rule, 'missing-peer');
+    const list = peersByTag.get(finding.tag) ?? [];
+    list.push(finding.peers);
+    peersByTag.set(finding.tag, list);
+  }
+  assert.deepEqual(peersByTag.get('lr-bar-chart'), [[['chart.js']]]);
+  assert.deepEqual(peersByTag.get('lr-geojson-viewer'), [[['maplibre-gl']]]);
+  assert.deepEqual(peersByTag.get('lr-model-viewer'), [[['@aceshooting/lyra-3d']]]);
+  assert.deepEqual(
+    (peersByTag.get('lr-markdown') ?? []).flat(2).sort(),
+    ['dompurify', 'marked'],
+  );
+  assert.equal(peersByTag.get('lr-map')?.length, 1);
+
+  // Installing only the required core peers (no Chart.js plugins, no katex/shiki, no @aceshooting/lyra-map)
+  // satisfies every tag cleanly.
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({
+      name: 'consumer-app',
+      dependencies: {
+        '@aceshooting/lyra-3d': '^2.1.0',
+        'chart.js': '^4.0.1',
+        dompurify: '^3.4.14',
+        'maplibre-gl': '^5.0.0',
+        marked: '^18.0.11',
+      },
+    }),
+  );
+  const coreSatisfied = runCli(cwd, '--check-peers', '--json', 'src');
+  assert.equal(coreSatisfied.status, 0, coreSatisfied.stdout || coreSatisfied.stderr);
+
+  // GeoJSON viewer alone requires only maplibre-gl (never @aceshooting/lyra-map or dompurify).
+  writeFileSync(
+    join(cwd, 'package.json'),
+    JSON.stringify({ name: 'consumer-app', dependencies: { 'maplibre-gl': '^5.0.0' } }),
+  );
+  writeFileSync(join(cwd, 'src', 'geojson.html'), '<lr-geojson-viewer></lr-geojson-viewer>\n');
+  const geojsonOk = runCli(cwd, '--check-peers', 'src/geojson.html');
+  assert.equal(geojsonOk.status, 0, geojsonOk.stdout || geojsonOk.stderr);
+});

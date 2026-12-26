@@ -3,6 +3,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { findDeclarativeAction, isDeclarativeActionInert } from '../../../internal/declarative-overlay-action.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { composedContains } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { isHovered, OverlayDelayTimer } from '../../../internal/overlay-shared.js';
@@ -258,7 +259,7 @@ export class PopoverInteractionController {
     // hide is vetoed, preventing ancestor dismissal.
     event.stopPropagation();
     if (isDeclarativeActionInert(closeAction)) return;
-    void this.hooks.hide();
+    void this.hooks.hide({ focusTrigger: true });
   };
 
   private onExternalTriggerKeyDown = (event: KeyboardEvent): void => {
@@ -298,23 +299,40 @@ export class PopoverInteractionController {
 
   private onDocumentPointer = (event: PointerEvent): void => {
     if (!this.hooks.isTopmostOverlay()) return;
-    if (!this.hooks.isInsideLightDismissBoundary(event.composedPath())) void this.hooks.hide();
+    const path = event.composedPath();
+    if (this.hooks.isInsideLightDismissBoundary(path)) return;
+    // Pressing an outside focusable control must let that control keep focus; pressing empty
+    // background only rescues focus when it was inside the closing popup itself.
+    const focusTrigger = !this.pressedFocusableOutsideTarget(path) && this.hasFocusWithinPopup();
+    void this.hooks.hide({ focusTrigger });
   };
 
   private requestInteractionClose(next: EventTarget | null): void {
     if (this.pinned) return;
     if (this.isWithinPopoverSurface(next)) return;
-    if (this.hasFocusWithinSurface()) return;
+    if (this.hasFocusWithinPopup()) return;
     this.requestDelayedTransition(false);
   }
 
-  private hasFocusWithinSurface(): boolean {
+  /** Whether focus currently resides inside the popup surface (excluding its trigger). */
+  hasFocusWithinPopup(): boolean {
     // The document reports only the outermost shadow host when focus sits inside a shadow root.
     const active = deepActiveElementIn(this.host.ownerDocument);
     if (active === null) return false;
     const trigger = this.hooks.triggerElement();
     if (trigger && composedContains(trigger, active)) return false;
     return this.isWithinPopoverSurface(active);
+  }
+
+  private pressedFocusableOutsideTarget(path: readonly EventTarget[]): boolean {
+    const doc = this.host.ownerDocument;
+    for (const node of path) {
+      if (node === doc || node === doc.body || node === doc.documentElement) break;
+      if (node instanceof Element && (node.localName === 'label' || isComposedFocusAvailable(node))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private triggerNeedsOwnFocusListeners(trigger: HTMLElement): boolean {

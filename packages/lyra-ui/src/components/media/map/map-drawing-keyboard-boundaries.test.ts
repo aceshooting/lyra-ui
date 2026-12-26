@@ -184,4 +184,35 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(changes.length).to.equal(3);
     expect(changes[2]!.vertices).to.deep.equal([[0, 0]]);
   });
+
+  it('does not steal focus back to an unrelated opener when drawing cancels or disables', async () => {
+    const opener = document.createElement('button');
+    opener.id = 'map-draw-opener';
+    const unrelated = document.createElement('input');
+    unrelated.id = 'map-draw-unrelated';
+    document.body.append(opener, unrelated);
+    try {
+      const { element, peer } = await mount();
+      opener.focus();
+      element.drawMode = 'line';
+      await settle(element, peer);
+
+      unrelated.focus();
+      expect(document.activeElement === unrelated).to.equal(true);
+      element.drawMode = 'none';
+      await settle(element, peer);
+      expect(document.activeElement === unrelated).to.equal(true);
+
+      opener.focus();
+      element.drawMode = 'line';
+      await settle(element, peer);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      element.disabled = true;
+      await settle(element, peer);
+      expect(document.activeElement === opener).to.equal(false);
+    } finally {
+      opener.remove();
+      unrelated.remove();
+    }
+  });
 });

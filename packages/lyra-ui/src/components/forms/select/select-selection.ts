@@ -319,6 +319,14 @@ export class SelectSelectionController {
     return this.resolvedLabelFor(value, occurrenceIndex) === undefined;
   }
 
+  /** Whether observing an empty option slot would change rendered unknown-value output. */
+  hasUnresolvedSelection(): boolean {
+    if (this.host.loading) return false;
+    return this.effectiveSelected.some(
+      (value, index) => value !== '' && this.resolvedLabelFor(value, index) === undefined,
+    );
+  }
+
   assignValue(next: string | string[] | null | undefined): void {
     if (!this.resolvingPendingInitialSelection) {
       this.pendingInitialSelectedOptions = undefined;

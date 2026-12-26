@@ -772,7 +772,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const path = e.composedPath();
     if (path.includes(this)) return;
     if (this.submenuAnchor && path.includes(this.submenuAnchor)) return;
-    this.closePresentation();
+    this.closePresentation({ focusTrigger: false });
   };
 
   private onItemsSlotChange = (e: Event): void => {
@@ -987,11 +987,19 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     list.focus({ preventScroll: true });
   }
 
+  private shouldRestoreFocusAfterSelection(): boolean {
+    const active = safeDeepActiveElement(this.ownerDocument);
+    if (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement) {
+      return true;
+    }
+    return composedContains(this, active);
+  }
+
   private onOwnedItemSelect(item: HTMLElement): void {
     if (!isLyraMenuItemElement(item) || !this.items.includes(item)) return;
     const selectEvent = this.emit('lr-select', { item }, { cancelable: true });
     if (!selectEvent.defaultPrevented && !this.dropdownStayOpenOnSelect && !stayOpenSelections.has(selectEvent)) {
-      this.dismissAfterSelection(true);
+      this.dismissAfterSelection(this.shouldRestoreFocusAfterSelection());
     }
   }
 
@@ -1293,7 +1301,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (this.dropdownStayOpenOnSelect) stayOpenSelections.add(event);
     queueMicrotask(() => {
       if (event.defaultPrevented || stayOpenSelections.has(event) || !this.isConnected) return;
-      this.dismissAfterSelection(true);
+      this.dismissAfterSelection(this.shouldRestoreFocusAfterSelection());
     });
   };
 

@@ -335,14 +335,14 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     if (!this.isConnected) {
       // A queued update can run after removal. Retire the overlay in its former document.
       this.retirePositioning();
-      this.overlay?.deactivate();
+      this.overlay?.deactivate({ restoreFocus: false });
       this.overlay = undefined;
       this.teardownRovingStops();
       return;
     }
     if (!this.open || !this.text) {
       this.retirePositioning();
-      this.overlay?.deactivate();
+      this.overlay?.deactivate({ restoreFocus: false });
       this.overlay = undefined;
       this.teardownRovingStops();
       return;
@@ -354,6 +354,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         host: this,
         panel: () => this.toolbar ?? null,
         onEscape: () => this.dismiss(),
+        restoreFocusTo: null,
       });
     }
     this.escapeTrappingAncestor();

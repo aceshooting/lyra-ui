@@ -804,4 +804,64 @@ describe('<lr-tree-select> disabled branches, retry and empty search', () => {
     expect(toggledOff.values.includes('n-20')).to.equal(false);
     expect(toggledOff.values.includes('n-1')).to.equal(false);
   });
+
+  it('guards open veto rollbacks against reentrant writes, disablement, readonly, and disconnect', async () => {
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select label="Org" .nodes=${TREE_NODES}></lr-tree-select>`);
+    el.addEventListener('lr-show', (event) => {
+      el.open = false;
+      event.preventDefault();
+    }, { once: true });
+    el.open = true;
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect(el.hasAttribute('open')).to.equal(false);
+
+    await el.show();
+    await el.updateComplete;
+    el.addEventListener('lr-hide', (event) => {
+      el.open = true;
+      event.preventDefault();
+    }, { once: true });
+    el.open = false;
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+
+    // Disabling inside lr-hide overrides preventDefault().
+    el.addEventListener('lr-hide', (event) => {
+      el.disabled = true;
+      event.preventDefault();
+    }, { once: true });
+    el.open = false;
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+
+    // Setting readonly inside lr-show prevents opening even without preventDefault().
+    el.disabled = false;
+    await el.updateComplete;
+    el.addEventListener('lr-show', () => { el.readonly = true; }, { once: true });
+    el.open = true;
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+
+    // Disconnecting inside lr-hide overrides preventDefault() and detached open writes emit no lr-hide.
+    el.readonly = false;
+    await el.updateComplete;
+    await el.show();
+    await el.updateComplete;
+    el.addEventListener('lr-hide', (event) => {
+      el.remove();
+      event.preventDefault();
+    }, { once: true });
+    el.open = false;
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+
+    const detachedEvents: string[] = [];
+    for (const name of ['lr-show', 'lr-hide', 'lr-after-show', 'lr-after-hide'] as const) {
+      el.addEventListener(name, () => detachedEvents.push(name));
+    }
+    el.open = true;
+    await el.updateComplete;
+    expect(detachedEvents).to.deep.equal([]);
+  });
 });

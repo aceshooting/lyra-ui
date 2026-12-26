@@ -121,4 +121,36 @@ describe('selection toolbar top layer', () => {
     expect(toolbar.matches(':popover-open')).to.equal(true);
     expect(toolbar.hasAttribute('data-positioned')).to.equal(true);
   });
+
+  it('does not steal focus back to an earlier opener when closing programmatically or via text clear', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="toolbar-opener" type="button">Opener</button>
+        <input id="toolbar-unrelated" type="text" />
+        <lr-selection-toolbar></lr-selection-toolbar>
+      </div>
+    `);
+    const opener = wrapper.querySelector<HTMLButtonElement>('#toolbar-opener')!;
+    const unrelated = wrapper.querySelector<HTMLInputElement>('#toolbar-unrelated')!;
+    const el = wrapper.querySelector<LyraSelectionToolbar>('lr-selection-toolbar')!;
+
+    opener.focus();
+    el.text = 'selected passage';
+    el.open = true;
+    await el.updateComplete;
+
+    unrelated.focus();
+    expect(document.activeElement === unrelated).to.equal(true);
+    el.open = false;
+    await el.updateComplete;
+    expect(document.activeElement === unrelated).to.equal(true);
+
+    opener.focus();
+    el.open = true;
+    await el.updateComplete;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    el.text = '';
+    await el.updateComplete;
+    expect(document.activeElement === opener).to.equal(false);
+  });
 });

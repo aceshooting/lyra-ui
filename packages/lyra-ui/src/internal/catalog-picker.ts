@@ -1,3 +1,4 @@
+import { deepActiveElementIn } from './active-element.js';
 import { setNativeRangeText } from './native-text-control.js';
 import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
 import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
@@ -501,7 +502,13 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     this.popupController.cancel();
     if (!resolved) {
       this.setActiveIndex(-1);
-      this.deactivateOverlay(this.closeRestoresFocus);
+      const active = deepActiveElementIn(this.host.ownerDocument);
+      const restoreFocus =
+        this.closeRestoresFocus &&
+        !isLiveDisabled(this.host) &&
+        active !== null &&
+        this.containsFocusTarget(active);
+      this.deactivateOverlay(restoreFocus);
     }
     this._open = resolved;
     if (resolved) {
@@ -971,6 +978,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       panel: () => this.host.renderRoot.querySelector<HTMLElement>('[part="listbox"]'),
       onEscape: () => this.dismissFromEscape(),
       onBackdrop: () => this.hide(),
+      restoreFocusTo: () =>
+        this.host.renderRoot.querySelector<HTMLElement>('[part="trigger"], [part="combobox-input"]'),
     });
   }
 
