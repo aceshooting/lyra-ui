@@ -2806,13 +2806,13 @@
         "src/components/overlays/badge/badge.styles.ts",
         "src/components/overlays/chip/chip.styles.ts",
         "src/components/overlays/overlay/dropdown.class.ts",
-        "src/components/overlays/overlay/overlay-arrow.ts",
         "src/components/overlays/overlay/overlay.styles.ts",
         "src/components/overlays/overlay/popover.class.ts",
         "src/components/overlays/overlay/tooltip.class.ts",
         "src/components/overlays/popup/popup.class.ts",
         "src/components/overlays/popup/popup.styles.ts",
-        "src/components/utility/poll-status/poll-status.styles.ts"
+        "src/components/utility/poll-status/poll-status.styles.ts",
+        "src/internal/overlay-arrow.ts"
       ]
     },
     "--lr-size-0-3em": {
@@ -3408,7 +3408,6 @@
         "src/components/agent-tools/prompt-studio/prompt-studio.styles.ts",
         "src/components/conversation/model-settings-panel/model-settings-panel.styles.ts",
         "src/components/conversation/prompt-input/prompt-input.styles.ts",
-        "src/components/data/data-grid/data-grid.styles.ts",
         "src/components/data/document-library/document-library.styles.ts",
         "src/components/data/flow-minimap/flow-minimap.class.ts",
         "src/components/data/flow-minimap/flow-minimap.styles.ts",
@@ -3746,7 +3745,6 @@
       "evidence": [
         "src/components/agent-tools/terminal/terminal.class.ts",
         "src/components/agent-tools/terminal/terminal.styles.ts",
-        "src/components/data/data-grid/data-grid.styles.ts",
         "src/components/layout/menu/menu.styles.ts",
         "src/components/media/animated-image/animated-image.class.ts",
         "src/components/media/animated-image/animated-image.styles.ts",
@@ -3935,7 +3933,6 @@
         "src/components/forms/switch/switch.styles.ts",
         "src/components/forms/time-range/time-range.styles.ts",
         "src/components/layout/menu/menu-item.styles.ts",
-        "src/components/media/map/map.styles.ts",
         "src/components/retrieval/chunk-inspector/chunk-inspector.styles.ts",
         "src/components/retrieval/graph/graph.styles.ts",
         "src/components/retrieval/graph-legend/graph-legend.styles.ts",

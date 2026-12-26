@@ -173,6 +173,61 @@ const FLAG_CROSS_DOC_CREATE = 128;
 const FLAG_CROSS_DOC_RESTORE = 256;
 const FLAG_IN_UPDATE = 512;
 const FLAG_CONSTRUCTED = 1024;
+const FLAG_UPGRADING_ATTRS = 2048;
+
+interface ReflectedConverter {
+  readonly normalize?: (v: unknown) => unknown;
+  readonly normalizeReflected: (host: Element, attr: string, v: unknown) => unknown;
+}
+const NO_ATTR_HOST = { hasAttribute: () => false } as unknown as Element;
+const wrappedReflected = /* @__PURE__ */ new WeakMap<object, readonly [ReflectedConverter, string, (v: unknown) => void]>();
+
+function hasExistingAttributes(host: Element): boolean {
+  const c = host as { hasAttributes?: () => boolean; attributes?: { readonly length: number } };
+  return typeof c.hasAttributes === 'function' ? c.hasAttributes() : (c.attributes?.length ?? 0) > 0;
+}
+
+/** Wraps finalized reactive accessors whose reflected converter exposes `normalizeReflected()`. */
+function installReflectedNormalizers(ctor: typeof LyraElement): void {
+  const proto = ctor.prototype as object;
+  const superProps = (Object.getPrototypeOf(ctor) as typeof LyraElement | null)?.elementProperties;
+  for (const [name, opts] of ctor.elementProperties) {
+    if (!opts.reflect || opts.noAccessor || (opts as { wrapped?: boolean }).wrapped) continue;
+    const conv = opts.converter as Partial<ReflectedConverter> | undefined;
+    if (typeof conv !== 'object' || !conv || typeof conv.normalizeReflected !== 'function') continue;
+    const attr = opts.attribute === false ? '' : typeof opts.attribute === 'string' ? opts.attribute : typeof name === 'string' ? name.toLowerCase() : '';
+    if (!attr) continue;
+    let desc = Object.getOwnPropertyDescriptor(proto, name);
+    let orig: ((v: unknown) => void) | undefined;
+    if (desc) {
+      if (superProps?.get(name) === opts || !desc.set || wrappedReflected.has(desc.set)) continue;
+      orig = desc.set;
+    } else {
+      for (let o = Object.getPrototypeOf(proto) as object | null; o && !desc; o = Object.getPrototypeOf(o) as object | null)
+        desc = Object.getOwnPropertyDescriptor(o, name);
+      if (!desc?.set) continue;
+      const prev = wrappedReflected.get(desc.set);
+      if (prev && prev[0] === conv && prev[1] === attr) continue;
+      orig = prev ? prev[2] : desc.set;
+    }
+    const c = conv as ReflectedConverter;
+    const base = orig;
+    const set = function (this: LyraElement<any>, v: unknown): void {
+      if (this._lf & FLAG_UPGRADING_ATTRS) {
+        base.call(this, c.normalize ? c.normalize(v) : c.normalizeReflected(NO_ATTR_HOST, attr, v));
+        return;
+      }
+      if (!DEV_DIAGNOSTICS) { base.call(this, c.normalizeReflected(this, attr, v)); return; }
+      const prev = this._lf & FLAG_IN_UPDATE;
+      this._lf |= FLAG_IN_UPDATE;
+      let next: unknown;
+      try { next = c.normalizeReflected(this, attr, v); } finally { if (!prev) this._lf &= ~FLAG_IN_UPDATE; }
+      base.call(this, next);
+    };
+    wrappedReflected.set(set, [c, attr, base]);
+    Object.defineProperty(proto, name, { ...desc, set });
+  }
+}
 
 // --- Lazy inherited-context observer launcher (loaded on first non-default locale/direction read) ---
 type InheritedContextModule = typeof import('./inherited-context-observer.js');
@@ -778,6 +833,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * here, right after finalization and before any instance can exist.
    * Collection support is imported explicitly by classes that enroll owned properties.
    */
+  protected static override finalize(): void {
+    if (Object.hasOwn(this, 'finalized')) return;
+    super.finalize();
+    installReflectedNormalizers(this);
+  }
+
   static override get observedAttributes(): string[] {
     const attributes = [
       ...new Set([
@@ -876,6 +937,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   constructor() {
     super();
+    if (hasExistingAttributes(this)) {
+      this._lf |= FLAG_UPGRADING_ATTRS;
+      queueMicrotask(() => { this._lf &= ~FLAG_UPGRADING_ATTRS; });
+    }
     // The external-label bridge is a property of being form-associated, not of any one component,
     // so it is installed here rather than repeated in every form-associated control that would
     // otherwise have to remember it (and would each be a silent a11y gap when they did not). It
@@ -962,6 +1027,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   override connectedCallback(): void {
+    this._lf &= ~FLAG_UPGRADING_ATTRS;
     if (DEV_DIAGNOSTICS) {
       if ((this._lf & FLAG_CONSTRUCTED) === 0) {
         this._lf |= FLAG_CONSTRUCTED;
@@ -1283,6 +1349,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   protected override performUpdate(): void {
+    this._lf &= ~FLAG_UPGRADING_ATTRS;
     if (DEV_DIAGNOSTICS && (this._lf & FLAG_CONSTRUCTED) === 0) {
       this._lf |= FLAG_CONSTRUCTED;
       deprecatedAliasConstructHook?.(this);
@@ -1356,6 +1423,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     oldValue: string | null,
     value: string | null,
   ): void {
+    this._lf &= ~FLAG_UPGRADING_ATTRS;
     const changed = oldValue !== value;
     const interested = HOST_INTEREST_ATTRIBUTES.has(name);
     let directionHostAttribute = false;

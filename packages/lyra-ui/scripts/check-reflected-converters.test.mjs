@@ -26,8 +26,16 @@ test('flags reflected closed-set literal union and named alias properties withou
 test('accepts reflected closed-set properties that specify a converter or normalizing setter', () => {
   const source = `
     export type DemoMode = 'auto' | 'manual';
+    export type DemoSize = 's' | 'm' | 'l';
     export class DemoElement {
       @property({ reflect: true, converter: modeConverter }) mode: DemoMode = 'auto';
+      @property({ reflect: true, converter: optionalSizeConverter }) size?: DemoSize;
+      @property({ reflect: true, attribute: 'active-tab', useDefault: true, converter: tabConverter })
+      activeTab: 'a' | 'b' = 'a';
+      @property({ reflect: true, converter: modeConverter }) accessor standardMode: DemoMode = 'auto';
+      @property({ reflect: true, converter: optionalSizeConverter, noAccessor: true })
+      @normalizedOptionalProperty('opt-size', optionalSizeConverter)
+      optSize?: DemoSize;
 
       private _align: 'start' | 'end' = 'start';
       @property({ reflect: true })
@@ -35,9 +43,31 @@ test('accepts reflected closed-set properties that specify a converter or normal
       set align(value: 'start' | 'end') { this._align = value === 'end' ? 'end' : 'start'; }
     }
   `;
-  const { findings, converterCoveredCount } = analyzeReflectedConvertersSource(source, 'covered.class.ts');
+  const { findings, reflectedClosedSetCount, converterCoveredCount } = analyzeReflectedConvertersSource(
+    source,
+    'covered.class.ts',
+  );
   assert.deepEqual(findings, []);
-  assert.equal(converterCoveredCount, 2);
+  assert.equal(reflectedClosedSetCount, 6);
+  assert.equal(converterCoveredCount, 6);
+});
+
+test('flags bare plain reflected closed-set fields that leave noAccessor: true without an accessor decorator', () => {
+  const source = `
+    export type DemoMode = 'auto' | 'manual';
+    export class DemoElement {
+      @property({ reflect: true, converter: modeConverter, noAccessor: true }) mode: DemoMode = 'auto';
+    }
+  `;
+  const { findings, reflectedClosedSetCount, converterCoveredCount } = analyzeReflectedConvertersSource(
+    source,
+    'no-accessor.class.ts',
+  );
+  assert.equal(reflectedClosedSetCount, 1);
+  assert.equal(converterCoveredCount, 0);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].property, 'mode');
+  assert.match(findings[0].message, /noAccessor: true/);
 });
 
 test('ignores boolean, number, attribute: false, and open string reflected properties', () => {

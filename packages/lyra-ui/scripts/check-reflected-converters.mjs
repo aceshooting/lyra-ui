@@ -207,6 +207,18 @@ function isAttributeFalse(node) {
   return node?.type === 'Literal' && node.value === false;
 }
 
+function hasExtraAccessorDecorator(member) {
+  return (member.decorators ?? []).some((decorator) => {
+    const expr = decorator.expression;
+    const calleeName = expr?.type === 'CallExpression'
+      ? (expr.callee?.type === 'Identifier' ? expr.callee.name : null)
+      : expr?.type === 'Identifier'
+        ? expr.name
+        : null;
+    return calleeName !== null && calleeName !== 'property';
+  });
+}
+
 function memberName(node) {
   if (node.key?.type === 'Identifier') return node.key.name;
   if (node.key?.type === 'Literal' && typeof node.key.value === 'string') return node.key.value;
@@ -265,7 +277,8 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
     }
 
     for (const member of body) {
-      if (member.type !== 'PropertyDefinition' && member.type !== 'MethodDefinition') continue;
+      const isField = member.type === 'PropertyDefinition' || member.type === 'AccessorProperty';
+      if (!isField && member.type !== 'MethodDefinition') continue;
       if (member.static) continue;
       const options = extractPropertyDecoratorOptions(member);
       if (!options) continue;
@@ -277,7 +290,7 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
       if (!propName) continue;
 
       let typeNode = null;
-      if (member.type === 'PropertyDefinition') {
+      if (isField) {
         typeNode = member.typeAnnotation?.typeAnnotation ?? null;
       } else if (member.type === 'MethodDefinition') {
         if (member.kind === 'get') {
@@ -290,7 +303,12 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
       if (!resolver.isClosedStringTypeNode(typeNode, moduleInfo, new Set(), classTypeParams)) continue;
       reflectedClosedSetCount += 1;
 
-      if (options.has('converter')) {
+      const noAccessorFieldWithoutDecorator =
+        isField &&
+        isBooleanLiteralTrue(options.get('noAccessor')) &&
+        !hasExtraAccessorDecorator(member);
+
+      if (options.has('converter') && !noAccessorFieldWithoutDecorator) {
         converterCoveredCount += 1;
         continue;
       }
@@ -311,6 +329,10 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
         continue;
       }
 
+      const reason = noAccessorFieldWithoutDecorator
+        ? 'declares noAccessor: true on a plain reflected closed-set field without an accessor decorator; remove noAccessor so LyraElement normalizes direct property writes'
+        : 'declares @property({ reflect: true }) on a closed-set type without a converter or normalizing setter';
+
       findings.push({
         file,
         line,
@@ -318,9 +340,7 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
         property: propName,
         typeText,
         key,
-        message:
-          `[reflected-converter] ${file}:${line} ${className}.${propName} (${typeText}) ` +
-          'declares @property({ reflect: true }) on a closed-set type without a converter or normalizing setter',
+        message: `[reflected-converter] ${file}:${line} ${className}.${propName} (${typeText}) ${reason}`,
       });
     }
   });
