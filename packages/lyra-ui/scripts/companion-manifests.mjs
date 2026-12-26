@@ -64,6 +64,69 @@ export function companionForTag(tag) {
   return COMPANION_MANIFESTS.find((companion) => companion.tags.includes(tag));
 }
 
+/** The configured `since` version for one companion element tag. */
+export function companionTagSince(companion, tagName) {
+  return companion.tagImports?.[tagName]?.since ?? companion.since;
+}
+
+const RELEASED_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
+
+/**
+ * Replaces `since: 'unreleased'` entries inside `companion-manifests.mjs` for every companion
+ * package included in `releasedVersions` (Map or object mapping package name -> released semver).
+ */
+export function stampCompanionManifestsSource(source, releasedVersions) {
+  const versions = releasedVersions instanceof Map
+    ? releasedVersions
+    : new Map(Object.entries(releasedVersions ?? {}));
+  let updated = source;
+  for (const companion of COMPANION_MANIFESTS) {
+    const version = versions.get(companion.package);
+    if (version === undefined) continue;
+    if (!RELEASED_SEMVER.test(version)) {
+      throw new Error(`Cannot stamp ${companion.package} companion manifest since with invalid version '${version}'.`);
+    }
+    const marker = `directory: '${companion.directory}',`;
+    const start = updated.indexOf(marker);
+    if (start < 0) {
+      throw new Error(`Could not locate companion entry '${companion.directory}' in companion-manifests.mjs.`);
+    }
+    const nextEntry = updated.indexOf("directory: '", start + marker.length);
+    const listEnd = updated.indexOf('\n]);', start + marker.length);
+    const end = nextEntry >= 0 && (listEnd < 0 || nextEntry < listEnd)
+      ? nextEntry
+      : listEnd >= 0
+        ? listEnd
+        : updated.length;
+    const slice = updated.slice(start, end);
+    const stamped = slice.replace(/\bsince:\s*'unreleased'/gu, `since: '${version}'`);
+    if (stamped !== slice) {
+      updated = updated.slice(0, start) + stamped + updated.slice(end);
+    }
+  }
+  return updated;
+}
+
+/**
+ * Rejects `"since": "unreleased"` on custom elements of a companion whose current package version
+ * is an untagged release candidate (a release commit before tagging).
+ */
+export function unreleasedCompanionSinceFindings(manifest, { directory, version, isTagged }) {
+  if (isTagged) return [];
+  const findings = [];
+  for (const module of manifest?.modules ?? []) {
+    for (const declaration of module.declarations ?? []) {
+      if (declaration.customElement && declaration.tagName && declaration.since === 'unreleased') {
+        findings.push(
+          `${directory}: ${declaration.tagName} has since="unreleased" on untagged release version ${version}; ` +
+            'stamp packages/lyra-ui/scripts/companion-manifests.mjs and rerun pnpm manifest:companions.',
+        );
+      }
+    }
+  }
+  return findings;
+}
+
 /** Parsed manifests of every companion, each with the package directory it was read from. */
 export function readCompanionManifests(baseDir = packagesDir) {
   return COMPANION_MANIFESTS.map((companion) => {

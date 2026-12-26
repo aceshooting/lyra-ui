@@ -2,9 +2,13 @@ import { expect } from '@open-wc/testing';
 import { canonicalizeLocaleTag } from './locale-tag.js';
 import { getLyraLocale, getRegisteredLyraLocaleKeys, getRegisteredLyraLocales, registerLyraLocale, setLyraLocale } from './localization-runtime.js';
 
-it('canonicalizes the two shipped primary aliases while preserving script, region and extensions', () => {
+it('canonicalizes the shipped primary aliases and Norwegian macro-language while preserving subtags', () => {
   expect(canonicalizeLocaleTag('tl-Latn-PH-u-nu-latn')).to.equal('fil-Latn-PH-u-nu-latn');
   expect(canonicalizeLocaleTag('pnb-Arab-PK-u-nu-arab')).to.equal('lah-Arab-PK-u-nu-arab');
+  expect(canonicalizeLocaleTag('no')).to.equal('nb');
+  expect(canonicalizeLocaleTag('no-NO')).to.equal('nb-NO');
+  expect(canonicalizeLocaleTag('no-Latn-NO-u-nu-latn')).to.equal('nb-Latn-NO-u-nu-latn');
+  expect(canonicalizeLocaleTag('nn-NO')).to.equal('nn-NO');
   expect(canonicalizeLocaleTag('fil-PH')).to.equal('fil-PH');
   expect(canonicalizeLocaleTag('lah-PK')).to.equal('lah-PK');
   expect(canonicalizeLocaleTag('pt-BR')).to.equal('pt-BR');

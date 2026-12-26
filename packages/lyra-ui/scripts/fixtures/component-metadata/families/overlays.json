@@ -50,7 +50,7 @@
         "name": "withoutEscapeClears",
         "usage": "without-escape-clears"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -64,7 +64,7 @@
         "name": "withoutHandle",
         "usage": "without-handle"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     }
   ]

@@ -7,6 +7,54 @@ const STRING_LITERAL = /^(?:'[^']*'|"[^"]*")$/;
 const NUMBER_LITERAL = /^-?\d+(?:\.\d+)?$/;
 const OTHER_LITERAL = /^(?:null|undefined|true|false)$/;
 const UNION_MEMBER = /\s*('[^']*'|"[^"]*"|-?\d+(?:\.\d+)?|null|undefined|true|false|[A-Za-z_$][A-Za-z0-9_$]*)\s*(\||$)/gy;
+const TYPEOF_TUPLE_ELEMENT = /\(\s*typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\)\s*\[\s*number\s*\]|typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\[\s*number\s*\]/g;
+const TYPEOF_TUPLE_EXPRESSION = /^(?:\(\s*typeof\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\)|typeof\s+([A-Za-z_$][A-Za-z0-9_$]*))\s*\[\s*number\s*\]$/;
+
+function readConstLiteralTuples(source) {
+  const local = new Map();
+  const exported = new Map();
+  const pattern = /(?:(export)\s+)?const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\[/g;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const isExported = Boolean(match[1]);
+    const name = match[2];
+    const bodyStart = pattern.lastIndex;
+    let depth = 1;
+    let quote = '';
+    let bodyEnd = -1;
+    for (let index = bodyStart; index < source.length; index += 1) {
+      const char = source[index];
+      if (quote) {
+        if (char === '\\') index += 1;
+        else if (char === quote) quote = '';
+        continue;
+      }
+      if (char === "'" || char === '"' || char === '`') {
+        quote = char;
+        continue;
+      }
+      if (char === '[') depth += 1;
+      else if (char === ']') {
+        depth -= 1;
+        if (depth === 0) {
+          bodyEnd = index;
+          break;
+        }
+      }
+    }
+    if (bodyEnd < 0) continue;
+    pattern.lastIndex = bodyEnd + 1;
+    if (!/^\s*as\s+const\b/u.test(source.slice(bodyEnd + 1))) continue;
+    const inside = source.slice(bodyStart, bodyEnd).trim().replace(/,\s*$/u, '');
+    if (!inside) continue;
+    const elements = splitTopLevel(inside, ',');
+    if (!elements || !elements.every((item) => STRING_LITERAL.test(item) || NUMBER_LITERAL.test(item))) continue;
+    const union = elements.join(' | ');
+    local.set(name, union);
+    if (isExported) exported.set(name, union);
+  }
+  return { local, exported };
+}
 
 // These platform/library vocabularies are public, finite HTML attribute sets but their declaration
 // syntax is not available in Lyra's source tree (and, in Placement's case, includes template
@@ -64,6 +112,8 @@ export function readTypeAliases(...roots) {
   const aliases = new Map(EXTERNAL_CLOSED_TYPES);
   const ambiguous = new Set();
   const declarations = new Map();
+  const constTuples = new Map();
+  const ambiguousConstTuples = new Set();
   const indexedProperties = new Map();
   const structuralAliases = new Map();
   const structuralAmbiguous = new Set();
@@ -79,6 +129,16 @@ export function readTypeAliases(...roots) {
   const declaration = /export\s+type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*/g;
   for (const file of sources) {
     const source = stripJsComments(readFileSync(file, 'utf8'));
+    const { local: localConstTuples, exported: fileExportedTuples } = readConstLiteralTuples(source);
+    for (const [tupleName, union] of fileExportedTuples) {
+      if (ambiguousConstTuples.has(tupleName)) continue;
+      if (constTuples.has(tupleName) && constTuples.get(tupleName) !== union) {
+        constTuples.delete(tupleName);
+        ambiguousConstTuples.add(tupleName);
+      } else {
+        constTuples.set(tupleName, union);
+      }
+    }
     declaration.lastIndex = 0;
     let match;
     while ((match = declaration.exec(source))) {
@@ -109,7 +169,11 @@ export function readTypeAliases(...roots) {
       if (bodyEnd < 0) continue;
       declaration.lastIndex = bodyEnd + 1;
       const rawBody = source.slice(bodyStart, bodyEnd);
-      const body = rawBody.replace(/\s+/g, ' ').trim().replace(/^\|\s*/, '');
+      const normalizedBody = rawBody.replace(/\s+/g, ' ').trim().replace(/^\|\s*/, '');
+      const body = normalizedBody.replace(TYPEOF_TUPLE_ELEMENT, (whole, parenIdent, bareIdent) => {
+        const union = localConstTuples.get(parenIdent ?? bareIdent);
+        return union ? `(${union})` : whole;
+      });
       if (ambiguous.has(name)) continue;
       if (declarations.has(name) && declarations.get(name) !== body) {
         aliases.delete(name);
@@ -172,6 +236,8 @@ export function readTypeAliases(...roots) {
   return {
     aliases,
     ambiguous,
+    constTuples,
+    ambiguousConstTuples,
     indexedProperties,
     structuralAliases,
     structuralAmbiguous,
@@ -278,6 +344,15 @@ function resolveExpression(typeText, registry, resolving) {
   if (indexed) {
     const body = registry.indexedProperties?.get(`${indexed[1]}.${indexed[2]}`);
     return body ? resolveExpression(body, registry, resolving) : undefined;
+  }
+
+  const tupleElement = TYPEOF_TUPLE_EXPRESSION.exec(expression);
+  if (tupleElement) {
+    const name = tupleElement[1] ?? tupleElement[2];
+    if (!registry.ambiguousConstTuples?.has(name) && registry.constTuples?.has(name)) {
+      return resolveExpression(registry.constTuples.get(name), registry, resolving);
+    }
+    return undefined;
   }
 
   if (!IDENTIFIER.test(expression) || registry.ambiguous.has(expression) || resolving.has(expression)) {

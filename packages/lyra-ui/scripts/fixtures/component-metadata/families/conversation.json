@@ -58,7 +58,7 @@
         "name": "composerMaxlength",
         "usage": "composerMaxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -71,7 +71,7 @@
         "name": "composerMinlength",
         "usage": "composerMinlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -84,7 +84,7 @@
         "name": "composerReadonly",
         "usage": "composerReadonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -97,7 +97,7 @@
         "name": "maxlength",
         "usage": "maxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -110,7 +110,7 @@
         "name": "minlength",
         "usage": "minlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -123,7 +123,7 @@
         "name": "readonly",
         "usage": "readonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -137,7 +137,7 @@
         "name": "withoutAnnouncements",
         "usage": "without-announcements"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Parts that are on by default are turned off with a without- member."
     },
     {
@@ -151,7 +151,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -165,7 +165,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -179,7 +179,7 @@
         "name": "withoutReply",
         "usage": "without-reply"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Parts that are on by default are turned off with a without- member."
     },
     {
@@ -192,7 +192,7 @@
         "name": "maxlength",
         "usage": "maxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -205,7 +205,7 @@
         "name": "minlength",
         "usage": "minlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -218,7 +218,7 @@
         "name": "readonly",
         "usage": "readonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     }
   ]

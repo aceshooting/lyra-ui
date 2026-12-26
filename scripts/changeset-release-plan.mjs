@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -13,6 +13,68 @@ const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const RELEASE_TYPES = new Set(['major', 'minor', 'patch']);
 const CHANGESET_ID = /^[^\s/\\]+$/u;
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u;
+const CORE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
+
+function parseCoreSemver(version) {
+  const match = CORE_SEMVER.exec(String(version ?? ''));
+  if (!match) return null;
+  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+}
+
+function isBreakingVersionBump(oldVersion, newVersion) {
+  const before = parseCoreSemver(oldVersion);
+  const after = parseCoreSemver(newVersion);
+  if (!before || !after) return false;
+  if (before.major >= 1) return after.major > before.major;
+  return after.major > 0 || after.minor > before.minor;
+}
+
+/**
+ * Fails closed when a publishable package with a non-optional `"workspace:^"` peer dependency on a
+ * package taking a breaking release is itself planned for a non-breaking bump. Packing rewrites
+ * `"workspace:^"` to `"^<newVersion>"`, dropping compatibility with the previous major line.
+ */
+export function validateCompanionPeerBumps(status, workspacePackages) {
+  if (!status || !Array.isArray(status.releases)) return;
+  const releasesByName = new Map(status.releases.map((release) => [release.name, release]));
+  const violations = [];
+  for (const pkg of workspacePackages ?? []) {
+    if (!pkg || pkg.private === true) continue;
+    const peers = pkg.peerDependencies ?? {};
+    const peerMeta = pkg.peerDependenciesMeta ?? {};
+    for (const [peerName, range] of Object.entries(peers)) {
+      if (range !== 'workspace:^' || peerMeta[peerName]?.optional === true) continue;
+      const peerRelease = releasesByName.get(peerName);
+      if (!peerRelease || !isBreakingVersionBump(peerRelease.oldVersion, peerRelease.newVersion)) continue;
+      const pkgRelease = releasesByName.get(pkg.name);
+      if (!pkgRelease) continue;
+      if (!isBreakingVersionBump(pkgRelease.oldVersion, pkgRelease.newVersion)) {
+        const current = parseCoreSemver(pkgRelease.oldVersion);
+        const required = current && current.major >= 1 ? 'major' : 'minor';
+        violations.push(
+          `${pkg.name} (${pkgRelease.oldVersion} -> ${pkgRelease.newVersion}, ${pkgRelease.type}) ` +
+            `declares peerDependencies["${peerName}"] = "workspace:^" while ${peerName} advances ` +
+            `${peerRelease.oldVersion} -> ${peerRelease.newVersion}; bump ${pkg.name} as ${required}.`,
+        );
+      }
+    }
+  }
+  if (violations.length > 0) {
+    throw new Error(
+      `Breaking workspace:^ peer range jumps require a breaking companion release:\n- ${violations.join('\n- ')}`,
+    );
+  }
+}
+
+function readWorkspaceManifests(root) {
+  const packagesRoot = path.join(root, 'packages');
+  if (!existsSync(packagesRoot)) return [];
+  return readdirSync(packagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(packagesRoot, entry.name, 'package.json'))
+    .filter((file) => existsSync(file))
+    .map((file) => JSON.parse(readFileSync(file, 'utf8')));
+}
 
 /**
  * Validates the JSON emitted by `changeset status --output` and returns the package names owned
@@ -79,7 +141,10 @@ function loadChangesetPackagePlan(root = repoRoot) {
       if (error.stdout?.length) process.stderr.write(error.stdout);
       throw error;
     }
-    return changesetPackagePlan(JSON.parse(readFileSync(output, 'utf8')));
+    const status = JSON.parse(readFileSync(output, 'utf8'));
+    const plan = changesetPackagePlan(status);
+    validateCompanionPeerBumps(status, readWorkspaceManifests(root));
+    return plan;
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

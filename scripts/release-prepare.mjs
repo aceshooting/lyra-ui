@@ -12,6 +12,10 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { raiseCompanionPeerFloors } from '../packages/lyra-ui/scripts/check-companion-peer-floors.mjs';
+import {
+  COMPANION_MANIFESTS,
+  stampCompanionManifestsSource,
+} from '../packages/lyra-ui/scripts/companion-manifests.mjs';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 import { checkNodeVersionAtRoot } from './check-node-version.mjs';
 import { parseReleaseTag } from './release-integrity.mjs';
@@ -21,12 +25,21 @@ const PRIMARY_PACKAGE = '@aceshooting/lyra-ui';
 const CDN_PACKAGE = '@aceshooting/lyra-cdn';
 const GENERATED_UI_PACKAGE = '@aceshooting/lyra-gen';
 const LIVE_PACKAGE = '@aceshooting/lyra-live';
-// Build prerequisites include public declaration imports: UI compiles against the map companion,
-// docs compiles against UI, and live chat against UI and Gen. UI and translations peer on each
-// other without a build cycle.
+const TRANSLATIONS_PACKAGE = '@aceshooting/lyra-translations';
+const MANIFEST_COMPANION_PACKAGES = new Set(COMPANION_MANIFESTS.map((companion) => companion.package));
+// Build prerequisites include public declaration and artifact inputs: UI compiles against the map
+// companion, translations assembles from UI's dist/translations, docs compiles against UI, live
+// chat compiles against UI and Gen, and CDN bundles every companion's built dist.
 const BUILD_PREREQUISITES = {
-  [CDN_PACKAGE]: [GENERATED_UI_PACKAGE, '@aceshooting/lyra-docs', '@aceshooting/lyra-3d'],
+  [CDN_PACKAGE]: [
+    GENERATED_UI_PACKAGE,
+    '@aceshooting/lyra-docs',
+    LIVE_PACKAGE,
+    TRANSLATIONS_PACKAGE,
+    '@aceshooting/lyra-3d',
+  ],
   [PRIMARY_PACKAGE]: ['@aceshooting/lyra-map'],
+  [TRANSLATIONS_PACKAGE]: [PRIMARY_PACKAGE],
   '@aceshooting/lyra-docs': [PRIMARY_PACKAGE],
   [GENERATED_UI_PACKAGE]: [PRIMARY_PACKAGE],
   [LIVE_PACKAGE]: [PRIMARY_PACKAGE, GENERATED_UI_PACKAGE],
@@ -65,6 +78,7 @@ export const PACKAGE_GENERATORS = Object.freeze([
   'locale-manifest',
   'framework-types',
   'design-tokens',
+  'manifest:companions',
   'generate-editor-data',
   'build',
   'component-quality',
@@ -110,6 +124,12 @@ export function releasePreparationSteps(releasedPackageNames) {
   }
   if (released.has(LIVE_PACKAGE)) prepare(LIVE_PACKAGE);
   if (released.has(CDN_PACKAGE)) prepare(CDN_PACKAGE);
+  if (
+    !released.has(PRIMARY_PACKAGE) &&
+    releasedPackageNames.some((name) => MANIFEST_COMPANION_PACKAGES.has(name))
+  ) {
+    steps.push(['pnpm', ['--filter', PRIMARY_PACKAGE, '--if-present', 'run', 'manifest:companions']]);
+  }
   steps.push(['node', ['scripts/update-readme-status.mjs']]);
   return steps;
 }
@@ -253,6 +273,19 @@ async function main(argv) {
   // companion subpath lyra-ui imports to the bumped companion version (resolvable only now).
   const raisedFloors = await raiseCompanionPeerFloors(repoRoot, new Set(released.map(({ name }) => name)));
   for (const { name, from, to } of raisedFloors) console.log(`\n==> Raised ${name} peer floor: ${from} -> ${to}`);
+
+  // Stamp any `since: 'unreleased'` companion element entries for companions bumped in this release
+  // before `manifest:companions`, `generate-editor-data`, and `./package.sh` project them.
+  const companionManifestsPath = path.join(repoRoot, 'packages/lyra-ui/scripts/companion-manifests.mjs');
+  const companionSource = readFileSync(companionManifestsPath, 'utf8');
+  const stampedCompanionSource = stampCompanionManifestsSource(
+    companionSource,
+    new Map(released.map(({ name, version }) => [name, version])),
+  );
+  if (stampedCompanionSource !== companionSource) {
+    writeFileSync(companionManifestsPath, stampedCompanionSource);
+    console.log('\n==> Stamped unreleased companion manifest `since` versions');
+  }
 
   run('pnpm', ['install']);
   for (const [command, args] of releasePreparationSteps(released.map(({ name }) => name))) {

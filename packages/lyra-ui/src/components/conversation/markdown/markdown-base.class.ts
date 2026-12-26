@@ -80,6 +80,7 @@ import {
   type MarkdownHeadingItem,
   type MarkdownHtmlMode,
   type MarkdownKatexState,
+  type MarkdownStreamingRender,
   type PendingHighlight,
 } from './markdown-shared.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -175,7 +176,7 @@ export interface MarkdownRuntimeEventMap extends LyraAnchorTargetEventMap {
 }
 
 /** Markdown behavior while a Markdown source is still arriving. */
-export type MarkdownStreamingRenderMode = import('./markdown-shared.js').MarkdownStreamingRender;
+export type MarkdownStreamingRenderMode = MarkdownStreamingRender;
 
 // The Lyra-prefixed owner is intentional: the default-string slice generator attributes helper
 // lookups in this `.class.ts` module to its sole Lyra class, and both concrete Markdown tags inherit

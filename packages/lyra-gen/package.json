@@ -2,8 +2,21 @@
   "name": "@aceshooting/lyra-gen",
   "version": "2.5.0",
   "description": "Catalog-bound generated views, interactive answers and portable dashboard contracts for Lyra UI.",
+  "keywords": [
+    "lyra-ui",
+    "generative-ui",
+    "dashboards",
+    "web-components",
+    "lit",
+    "json-schema",
+    "ai-ui"
+  ],
   "type": "module",
   "license": "MIT",
+  "author": {
+    "name": "Aceshooting",
+    "email": "info@aceshooting.com"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -11,6 +24,13 @@
     "type": "git",
     "url": "git+https://github.com/aceshooting/lyra-ui.git",
     "directory": "packages/lyra-gen"
+  },
+  "homepage": "https://github.com/aceshooting/lyra-ui/tree/main/packages/lyra-gen#readme",
+  "bugs": {
+    "url": "https://github.com/aceshooting/lyra-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "customElements": "custom-elements.json",
   "files": [

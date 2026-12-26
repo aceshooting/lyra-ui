@@ -37,7 +37,7 @@
         "name": "scaleType",
         "usage": "scale-type"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
     }
   ]

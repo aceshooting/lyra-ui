@@ -6,6 +6,7 @@ import { REQUIRED_LIVE_FILES, validatePackedLiveManifest } from './packed-live-c
 const versions = { uiVersion: '38.0.0', genVersion: '0.3.0' };
 const manifest = () => ({
   name: '@aceshooting/lyra-live', type: 'module', license: 'MIT',
+  publishConfig: { access: 'public' },
   dependencies: { lit: '^3.3.3', tslib: '^2.9.1' },
   peerDependencies: { '@aceshooting/lyra-ui': '^38.0.0', '@aceshooting/lyra-gen': '^0.3.0' },
   sideEffects: ['./dist/live-chat.js'],
@@ -32,6 +33,7 @@ test('packing rejects leaked workspace ranges, provider SDKs, wrong peers and er
   assert.throws(() => validatePackedLiveManifest(manifest(), files, { ...versions, genVersion: '0.4.0' }), /lyra-gen peer/u);
   assert.throws(() => validatePackedLiveManifest({ ...manifest(), sideEffects: [] }, files, versions));
   assert.throws(() => validatePackedLiveManifest({ ...manifest(), bin: {} }, files, versions));
+  assert.throws(() => validatePackedLiveManifest({ ...manifest(), publishConfig: undefined }, files, versions));
 });
 
 test('the archive keeps its CLI, guides, protocol and element, and nothing from development', () => {
@@ -46,6 +48,9 @@ test('the archive keeps its CLI, guides, protocol and element, and nothing from 
 
 test('the workspace package declares what the packed check expects', async () => {
   const workspace = JSON.parse(await readFile(new URL('../packages/lyra-live/package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(workspace.publishConfig, { access: 'public' });
+  assert.ok(workspace.author?.name && workspace.homepage && workspace.bugs?.url);
+  assert.ok(Array.isArray(workspace.keywords) && workspace.keywords.length > 0);
   assert.deepEqual(workspace.sideEffects, manifest().sideEffects);
   assert.equal(workspace.bin['lyra-live'], manifest().bin['lyra-live']);
   for (const entry of ['.', './server.js', './protocol.js', './live-chat.js']) assert.ok(workspace.exports[entry], entry);

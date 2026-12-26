@@ -123,12 +123,12 @@ remove. Its own changes follow [RFC 0003](../rfcs/0003-lyra-v21-migration-profil
 
 ### Two-path contract for `39.0.0` removals
 
-1. **Coexisting renames / removals (added by `39.0.0`, removed in `40.0.0`):**
+1. **Coexisting renames / removals (added by `39.0.0`, removed in `41.0.0`):**
    - Any aliasable rename or soft deprecation lands with:
      - `@deprecated` JSDoc pointing to the replacement (without naming an unreleased version).
      - An authored record in `packages/lyra-ui/scripts/fixtures/component-metadata/families/<family>.json`
        (member/slot-content) or `exports.json` (entry points/types), with `since: 'unreleased'`
-       stamped on version bump and `removalNotBefore` `40.0.0`.
+       stamped on version bump and `removalNotBefore` `41.0.0`.
      - A cheap runtime warning via `warnDeprecatedUsage()` (`src/internal/dev-mode-attribute-warning.ts`)
        for property/attribute/tag/alias usage (never for slotted content or CSS hooks), covered by
        `test/expected-deprecations.ts`.
@@ -246,7 +246,7 @@ cycle as an exception to the standing policy, recorded with `direct: true`.
 8. **Duplicate resize events.** `lr-reposition-request` (split panel) and `lr-resize-input` (dock panel) go.
 9. **Peer loaders.** Package subpaths keep the documented preload helpers and the types public properties use.
 
-### New name in `39.0.0`, old name deprecated until `40.0.0`
+### New name in `39.0.0`, old name deprecated until `41.0.0`
 
 - `without-*` in place of booleans that default to `true`, including country picker `flags`.
 - `readonly`, `maxlength` and `minlength` properties on the chat composer, prompt input and agent workspace.

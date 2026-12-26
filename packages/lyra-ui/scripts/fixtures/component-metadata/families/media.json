@@ -52,7 +52,7 @@
         "name": "withoutValueText",
         "usage": "without-value-text"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
@@ -66,7 +66,7 @@
         "name": "intervalMs",
         "usage": "interval-ms"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "intervalMs names its unit, like the other time properties of the component."
     }
   ]

@@ -292,38 +292,46 @@ also renders that component.
 
 `@aceshooting/lyra-cdn` is a companion package with a pre-bundled build of every component: lit,
 tslib, Floating UI, every optional peer, the locale catalogs and the `@aceshooting/lyra-gen`,
-`@aceshooting/lyra-docs`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d` and
-`@aceshooting/lyra-flags` companions are inlined into relative, code-split chunks, so one tag is the
-whole install. Only the chunks of the components the page renders are fetched.
+`@aceshooting/lyra-docs`, `@aceshooting/lyra-live`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d`
+and `@aceshooting/lyra-flags` companions are inlined into relative, code-split chunks, so one tag is
+the whole install. Only the chunks of the components the page renders are fetched.
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/theme.css">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/lyra-ui.loader.js"></script>
 
-<lr-button variant="primary">Save</lr-button>
+<lr-button variant="brand">Save</lr-button>
 <lr-markdown math content="**Total:** $x^2$"></lr-markdown>
 ```
 
 It versions together with `@aceshooting/lyra-ui`; pin an exact version in production. Also published
-beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, `accent-roles.css`,
-`design-tokens.css`, `native.css`, `utilities.css` and `docx-editor.css`.
+beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, `theme-core.css`,
+`density.css`, `accents.css`, `accent-roles.css`, `preferences.css`, `design-tokens.css`,
+`tokens-root.css`, `native.css`, `reservations.css`, `utilities.css`, `palette.css`,
+`looks/{shadcn,material,data,terminal,high-contrast}.css`, `surfaces/glass.css`) plus
+`docx-editor.css`.
 
 - The loader starts the autoloader on `DOMContentLoaded` (immediately when the document is already
-  parsed) and keeps watching insertions. It injects no styles or inline script.
+  parsed) and keeps watching insertions. It injects no styles or inline script (pages with a strict
+  CSP need no `'unsafe-inline'`; cross-origin PDF/MapLibre workers need `worker-src 'self' blob:`).
 - Every optional peer is bundled, so every component is enabled: charts, maps, PDF, Office, e-book,
   e-mail and calendar viewers, Markdown with math and syntax highlighting, 3D views and flags. The
   workers PDF.js, lyra-map, MapLibre and lyra-3d need ship beside the chunks and are configured
   automatically, including from a cross-origin CDN; lyra-3d's layout and model workers fall back to
   the main thread there, as they do wherever a module worker cannot start.
-- The catalog for the document's `lang` loads automatically, and again when it changes: the exact
-  tag when one ships, otherwise its base language (`fr-FR` uses `fr`). The loader re-exports
-  `loadLyraLocale()` for other languages on the page.
-- `<lr-gen-view>`, `<lr-gen-devtools>` and `<lr-docx-editor>` load when they first appear, and
-  `<lr-flag>` resolves country and language flags without registering a flag peer. The APIs are
-  modules beside the loader: `dist/lyra-gen.js` (the lyra-gen root plus both elements),
-  `dist/lyra-docs.js` (the DOCX contracts plus the editor) and `dist/phone-numbers.js`
+- The catalog for the document's `lang` loads automatically, and again when it changes (including
+  under manual `start()`): the exact tag when one ships, otherwise the closest shipped tag in the
+  same script (`fr-FR` uses `fr`, `no`/`no-NO` uses `nb`). The loader re-exports `loadLyraLocale()`
+  for other languages on the page.
+- `<lr-gen-view>`, `<lr-gen-devtools>`, `<lr-docx-editor>`, `<lr-xlsx-editor>` and `<lr-live-chat>`
+  load when they first appear, and `<lr-flag>` resolves country and language flags without
+  registering a flag peer. The APIs are modules beside the loader: `dist/lyra-gen.js` (the lyra-gen
+  root plus both elements), `dist/lyra-docs.js` (the DOCX contracts plus `<lr-docx-editor>`),
+  `dist/lyra-docs-xlsx.js` (the XLSX contracts plus `<lr-xlsx-editor>`), `dist/lyra-live.js` (the
+  lyra-live root plus `<lr-live-chat>`) and `dist/phone-numbers.js`
   (`el.adapter = await loadPhoneNumberAdapter()` gives `<lr-phone-input>` the bundled
-  `libphonenumber-js`). Link `docx-editor.css` on pages that render the editor.
+  `libphonenumber-js`). Link `docx-editor.css` on pages that render `<lr-docx-editor>`;
+  `<lr-xlsx-editor>` needs no separate stylesheet.
 - Script attributes: `data-lyra-optional-peers` narrows the enabled peers to a comma-separated list
   (`none` disables them all; the default is every peer), `data-lyra-autoload-events`, the opt-out
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without

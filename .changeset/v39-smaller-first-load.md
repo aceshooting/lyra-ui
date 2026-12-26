@@ -1,5 +1,5 @@
 ---
-"@aceshooting/lyra-ui": major
+"@aceshooting/lyra-ui": minor
 ---
 
 - `lr-data-grid`, `lr-lite-chart` and every simple component download less JavaScript before their first render: about 6 KiB (gzip) less for the grid, 4 KiB for the lite chart and 0.8 KiB for a button or a badge.

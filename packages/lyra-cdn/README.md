@@ -29,9 +29,10 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
   thread when a module worker cannot start, which is the case cross-origin.
 - **Locales.** The catalog for the document's `lang` loads automatically, and again when it changes:
   the exact tag when one ships, otherwise the closest shipped tag in the same script (`fr-FR` uses
-  `fr`, `sr-Latn-RS` uses `sr-Latn`, `zh-Hant-TW` uses `zh-TW`, `zh` uses `zh-CN`, `pt` uses `pt-BR`).
-- **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>`, `<lr-docx-editor>` and
-  `<lr-live-chat>` load when they first appear, including in an open shadow root. `<lr-flag>` loads
+  `fr`, `no`/`no-NO` uses `nb`, `sr-Latn-RS` uses `sr-Latn`, `zh-Hant-TW` uses `zh-TW`, `zh` uses
+  `zh-CN`, `pt` uses `pt-BR`). Manual `start()` loads and observes the document's `lang` too.
+- **Companion elements.** `<lr-gen-view>`, `<lr-gen-devtools>`, `<lr-docx-editor>`, `<lr-xlsx-editor>`
+  and `<lr-live-chat>` load when they first appear, including in an open shadow root. `<lr-flag>` loads
   its country and language artwork resolver on first discovery, unless the page registered a flag
   resolver first. A text-only locale picker does not need it.
 
@@ -42,6 +43,7 @@ Pin an exact `VERSION` in production; this package versions together with `@aces
 | `dist/lyra-ui.loader.js` | `start`, `stop`, `discover`, `loadLyraLocale` |
 | `dist/lyra-gen.js` | the `@aceshooting/lyra-gen` root, with `<lr-gen-view>` and `<lr-gen-devtools>` registered |
 | `dist/lyra-docs.js` | the `@aceshooting/lyra-docs/docx` contracts, with `<lr-docx-editor>` registered |
+| `dist/lyra-docs-xlsx.js` | the `@aceshooting/lyra-docs/xlsx` contracts, with `<lr-xlsx-editor>` registered |
 | `dist/lyra-live.js` | the `@aceshooting/lyra-live` root, with `<lr-live-chat>` registered |
 | `dist/phone-numbers.js` | `loadPhoneNumberAdapter()`: `el.adapter = await loadPhoneNumberAdapter()` for `<lr-phone-input>`, and `loadLibphonenumberAdapter(importer)` to supply another `libphonenumber-js` metadata build |
 
@@ -58,8 +60,8 @@ They share the loader's chunks, so a page still has one Lit and one element regi
 - `data-lyra-optional-peers="dompurify,marked"`: enable only these peers' components (`none` disables
   them all). The default is every bundled peer, also for a value that names none. The list governs the
   companion entries too: `@aceshooting/lyra-gen` for `<lr-gen-view>` and `<lr-gen-devtools>`,
-  `@aceshooting/lyra-docs` for `<lr-docx-editor>`, `@aceshooting/lyra-live` for `<lr-live-chat>` and
-  `@aceshooting/lyra-flags` for flag artwork.
+  `@aceshooting/lyra-docs` for `<lr-docx-editor>` and `<lr-xlsx-editor>`, `@aceshooting/lyra-live` for
+  `<lr-live-chat>` and `@aceshooting/lyra-flags` for flag artwork.
 - `data-lyra-autoload-events`: emit the autoloader's lifecycle events.
 - `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`): load the module without starting it;
   it re-exports `start`, `stop` and `discover` for manual control, and the companion elements and
@@ -76,13 +78,18 @@ Link `dist/utilities.css` and add `class="lr-cloak"` to hide a container while a
 undefined. The sheet also reveals the container after `--lr-cloak-timeout` (3s by default).
 The loader starts on `DOMContentLoaded`, injects no styles or inline script, and clears both the
 class and attribute markers after the first scan settles. The attribute alone needs an application
-stylesheet to hide content.
+stylesheet to hide content. Pages with a strict `Content-Security-Policy` need no `'unsafe-inline'`
+for `script-src` or `style-src`; when loading PDF.js or MapLibre workers from a cross-origin CDN,
+allow `worker-src 'self' blob:` for the same-origin worker shim.
 
 ## Also published
 
-`dist/` carries `theme.css`, `theme-core.css`, `density.css`, `accents.css`, `accent-roles.css`,
-`design-tokens.css`, `native.css`, `utilities.css` and `docx-editor.css` (link it on pages that render
-`<lr-docx-editor>`).
+`dist/` mirrors every public `@aceshooting/lyra-ui` stylesheet — `theme.css`, `theme-core.css`,
+`density.css`, `accents.css`, `accent-roles.css`, `preferences.css`, `design-tokens.css`,
+`tokens-root.css`, `native.css`, `reservations.css`, `utilities.css`, `palette.css`,
+`looks/{shadcn,material,data,terminal,high-contrast}.css`, and `surfaces/glass.css` — plus
+`docx-editor.css` (link it on pages that render `<lr-docx-editor>`; `<lr-xlsx-editor>` needs no
+separate stylesheet).
 
 ## Limits
 

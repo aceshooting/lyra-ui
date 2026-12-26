@@ -25,6 +25,7 @@ export function validatePackedLiveManifest(manifest, files, { uiVersion, genVers
   assert.equal(manifest.name, '@aceshooting/lyra-live');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.license, 'MIT');
+  assert.deepEqual(manifest.publishConfig, { access: 'public' });
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
     for (const range of Object.values(manifest[section] ?? {})) assert.ok(!String(range).startsWith('workspace:'), 'lyra-live leaks a workspace range');
   }

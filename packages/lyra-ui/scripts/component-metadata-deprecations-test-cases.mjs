@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { parseSync } from 'oxc-parser';
@@ -11,7 +12,7 @@ import {
   UNRELEASED_VERSION,
   validateComponentMetadata,
 } from './component-metadata.mjs';
-import { nextWriteMetadata } from './generate-component-metadata.mjs';
+import { hasPendingMajorChangeset, nextWriteMetadata } from './generate-component-metadata.mjs';
 import * as metadataContracts from './component-metadata.mjs';
 import { componentMetadataPresentation } from '../../../.storybook/component-metadata.js';
 import {
@@ -185,6 +186,54 @@ test('a stamped rollover into a new major fails closed on a removal floor set be
   assert.deepEqual(rollover(`${major + 1}.0.0`), [
     'lr-icon:property:autoWidth: removalNotBefore must preserve the API through 1 complete subsequent major release(s)',
   ]);
+});
+
+test('a pending major changeset requires unreleased deprecations to clear currentMajor + 3 before rollover', (t) => {
+  const state = deprecationFixture();
+  const metadata = withTaggedCurrent(structuredClone(state.metadata));
+  const major = currentMajor(state);
+  const icon = autoWidthRecord(metadata);
+  icon.since = UNRELEASED_VERSION;
+  icon.removalNotBefore = `${major + 2}.0.0`;
+  assert.deepEqual(validateEdited(state, metadata, { pendingMajorRelease: false }), []);
+  assert.ok(
+    validateEdited(state, metadata, { pendingMajorRelease: true }).includes(
+      'lr-icon:property:autoWidth: removalNotBefore must preserve the API through 1 complete subsequent major release(s)',
+    ),
+  );
+  icon.removalNotBefore = `${major + 3}.0.0`;
+  assert.deepEqual(validateEdited(state, metadata, { pendingMajorRelease: true }), []);
+
+  const exportMeta = withTaggedCurrent(structuredClone(state.metadata));
+  exportMeta.exportDeprecations = [exportDeprecation(state, { ...LEGACY_ENTRY, removalNotBefore: `${major + 2}.0.0` })];
+  const exportPackageJson = { ...state.packageJson, exports: EXPORTS_FIXTURE };
+  assert.ok(
+    validateEdited(state, exportMeta, {
+      packageJson: exportPackageJson,
+      readSource: readExportSource,
+      pendingMajorRelease: true,
+    }).includes(
+      'exportDeprecations entry-point ./legacy.js: removalNotBefore must preserve the API through 1 complete subsequent major release(s)',
+    ),
+  );
+  exportMeta.exportDeprecations[0].removalNotBefore = `${major + 3}.0.0`;
+  assert.deepEqual(
+    validateEdited(state, exportMeta, {
+      packageJson: exportPackageJson,
+      readSource: readExportSource,
+      pendingMajorRelease: true,
+    }),
+    [],
+  );
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-pending-major-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.equal(hasPendingMajorChangeset(root), false);
+  fs.mkdirSync(path.join(root, '.changeset'));
+  fs.writeFileSync(path.join(root, '.changeset', 'minor.md'), "---\n'@aceshooting/lyra-ui': minor\n---\n\nMinor.\n");
+  assert.equal(hasPendingMajorChangeset(root), false);
+  fs.writeFileSync(path.join(root, '.changeset', 'major.md'), "---\n'@aceshooting/lyra-ui': major\n---\n\nMajor.\n");
+  assert.equal(hasPendingMajorChangeset(root), true);
 });
 
 test('a host inline-size declaration is an accepted host CSS replacement', () => {

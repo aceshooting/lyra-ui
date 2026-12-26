@@ -430,7 +430,13 @@ function namesReplacement(replacement) {
  * recorded floor no longer clears.
  */
 function validateDeprecationWindow(label, entry, context, findings) {
-  const { currentVersion, minimumFullMajors, taggedCurrent, introducedIn = null } = context;
+  const {
+    currentVersion,
+    minimumFullMajors,
+    taggedCurrent,
+    pendingMajorRelease = false,
+    introducedIn = null,
+  } = context;
   const unreleased = entry?.since === UNRELEASED_VERSION;
   const since = unreleased ? null : parseVersion(entry?.since);
   const removal = parseVersion(entry?.removalNotBefore);
@@ -450,7 +456,10 @@ function validateDeprecationWindow(label, entry, context, findings) {
   if (since && parseVersion(currentVersion) && compareVersions(entry.since, currentVersion) > 0) {
     findings.push(`${label}: deprecation cannot start after the current package version`);
   }
-  const floorMajor = unreleased ? parseVersion(currentVersion)?.major : since?.major;
+  const currentMajor = parseVersion(currentVersion)?.major;
+  const floorMajor = unreleased
+    ? (Number.isInteger(currentMajor) ? currentMajor + (pendingMajorRelease ? 1 : 0) : undefined)
+    : since?.major;
   if (Number.isInteger(floorMajor) && removal && Number.isInteger(minimumFullMajors)) {
     const earliestRemovalMajor = floorMajor + minimumFullMajors + 1;
     if (removal.major < earliestRemovalMajor) {
@@ -499,7 +508,7 @@ function validateSlotContentRecord(key, entry, declaration, componentsByTag, fin
   }
 }
 
-function validateDeprecations(metadata, componentsByTag, manifest, findings) {
+function validateDeprecations(metadata, componentsByTag, manifest, findings, { pendingMajorRelease = false } = {}) {
   const deprecations = metadata?.deprecations;
   if (!Array.isArray(deprecations)) {
     findings.push('deprecations must be an array');
@@ -540,6 +549,7 @@ function validateDeprecations(metadata, componentsByTag, manifest, findings) {
       currentVersion,
       minimumFullMajors,
       taggedCurrent,
+      pendingMajorRelease,
       introducedIn: componentSinceByTag.get(entry.tag) ?? null,
     }, findings);
     const replacement = entry.replacement;
@@ -1170,7 +1180,7 @@ function validateNamedExportDeprecation(label, entry, resolveContext, findings) 
  * Named exports carry `@deprecated` directly above the export for editor diagnostics. All kinds
  * share the tag-scoped ledger's window and rationale rules.
  */
-function validateExportDeprecations(metadata, { packageJson, readSource }, findings) {
+function validateExportDeprecations(metadata, { packageJson, readSource, pendingMajorRelease = false }, findings) {
   const records = metadata?.exportDeprecations;
   if (!Array.isArray(records)) {
     findings.push('exportDeprecations must be an array');
@@ -1184,6 +1194,7 @@ function validateExportDeprecations(metadata, { packageJson, readSource }, findi
     currentVersion: metadata?.history?.current?.version,
     minimumFullMajors: metadata?.policy?.deprecation?.minimumFullMajorsAfterDeprecation,
     taggedCurrent: metadata?.history?.taggedCurrent ?? null,
+    pendingMajorRelease,
   };
   const resolveContext = {
     exportsMap: packageJson?.exports && typeof packageJson.exports === 'object' ? packageJson.exports : {},
@@ -1491,7 +1502,7 @@ export function validateManifestMetadataProjection(metadata, manifest, { package
  */
 export function validateComponentMetadata(
   metadata,
-  { inventory, manifest, packageJson, rawManifest, readSource = defaultReadSource },
+  { inventory, manifest, packageJson, rawManifest, readSource = defaultReadSource, pendingMajorRelease = false },
 ) {
   const findings = [];
   if (metadata?.schemaVersion !== COMPONENT_METADATA_SCHEMA_VERSION) {
@@ -1637,8 +1648,8 @@ export function validateComponentMetadata(
   }
 
   const componentsByTag = new Map((inventory?.components ?? []).map((component) => [component.tag, component]));
-  validateDeprecations(metadata, componentsByTag, manifest, findings);
-  validateExportDeprecations(metadata, { packageJson, readSource }, findings);
+  validateDeprecations(metadata, componentsByTag, manifest, findings, { pendingMajorRelease });
+  validateExportDeprecations(metadata, { packageJson, readSource, pendingMajorRelease }, findings);
   if (findings.length === 0) {
     const expected = expectedMaturity(metadata, inventory);
     for (const component of inventory.components) {

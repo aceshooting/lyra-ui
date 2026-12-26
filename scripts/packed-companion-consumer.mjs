@@ -30,8 +30,12 @@ export async function verifyPackedDocsPackage({ workspace, uiTarball, docsTarbal
 const { createDocxSession } = await import('@aceshooting/lyra-docs/docx');
 const { LyraDocxEditor } = await import('@aceshooting/lyra-docs/docx/editor.class');
 if (typeof createDocxSession !== 'function' || typeof LyraDocxEditor !== 'function') throw new Error('Missing lyra-docs export');
+const { createXlsxSession } = await import('@aceshooting/lyra-docs/xlsx');
+const { LyraXlsxEditor } = await import('@aceshooting/lyra-docs/xlsx/editor.class');
+if (typeof createXlsxSession !== 'function' || typeof LyraXlsxEditor !== 'function') throw new Error('Missing lyra-docs xlsx export');
 await import('@aceshooting/lyra-docs');
 import.meta.resolve('@aceshooting/lyra-docs/docx/editor');
+import.meta.resolve('@aceshooting/lyra-docs/xlsx/editor');
 `);
   await run(pnpm, ['install', '--ignore-scripts', '--config.auto-install-peers=false'], fixtureDir, 'lyra-docs fixture install');
   await run(process.execPath, ['load.mjs'], fixtureDir, 'lyra-docs entry load check');
@@ -63,11 +67,13 @@ export async function verifyPackedTranslationsPackage({ workspace, uiTarball, tr
   await writePackedUiOverride(fixtureDir, uiSpecifier);
   await writeFile(join(fixtureDir, 'load.mjs'), `import '@aceshooting/lyra-translations/fr.js';
 import '@aceshooting/lyra-translations/ar/docx-editor.js';
+import '@aceshooting/lyra-translations/es/xlsx-editor.js';
+import '@aceshooting/lyra-translations/it/live-chat.js';
 import { getRegisteredLyraLocaleKeys, getRegisteredLyraLocales, resolveLyraString } from '@aceshooting/lyra-ui/localization.js';
 import { loadLyraLocale } from '@aceshooting/lyra-ui/locale-loader.js';
 await loadLyraLocale('de');
 const registered = getRegisteredLyraLocales();
-for (const locale of ['fr', 'ar', 'de']) {
+for (const locale of ['fr', 'ar', 'es', 'it', 'de']) {
   if (!registered.includes(locale)) throw new Error('the packed ' + locale + ' catalog did not register through lyra-ui');
 }
 for (const locale of ['fr', 'ar', 'de']) {
@@ -75,8 +81,24 @@ for (const locale of ['fr', 'ar', 'de']) {
     throw new Error('the packed ' + locale + ' catalog did not register DOCX editor messages');
   }
 }
+for (const locale of ['fr', 'es', 'de']) {
+  if (!getRegisteredLyraLocaleKeys(locale).includes('xlsxEditorLabel')) {
+    throw new Error('the packed ' + locale + ' catalog did not register XLSX editor messages');
+  }
+}
+for (const locale of ['fr', 'it', 'de']) {
+  if (!getRegisteredLyraLocaleKeys(locale).includes('liveSend')) {
+    throw new Error('the packed ' + locale + ' catalog did not register live-chat messages');
+  }
+}
 if (getRegisteredLyraLocaleKeys('ar').some(key => !key.startsWith('docxEditor'))) {
   throw new Error('importing the DOCX editor family registered messages from another family');
+}
+if (getRegisteredLyraLocaleKeys('es').some(key => !key.startsWith('xlsxEditor'))) {
+  throw new Error('importing the XLSX editor family registered messages from another family');
+}
+if (getRegisteredLyraLocaleKeys('it').some(key => !key.startsWith('live'))) {
+  throw new Error('importing the live-chat family registered messages from another family');
 }
 await import('@aceshooting/lyra-translations/ar/forms.js');
 const arabicHost = { getAttribute: name => name === 'lang' ? 'ar' : null };

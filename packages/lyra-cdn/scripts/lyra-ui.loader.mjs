@@ -11,6 +11,7 @@ const INTEGRATIONS = [
   ['gen-view', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/gen-view.js')],
   ['gen-devtools', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/devtools.js')],
   ['docx-editor', '@aceshooting/lyra-docs', () => import('../../lyra-docs/dist/docx/editor.js')],
+  ['xlsx-editor', '@aceshooting/lyra-docs', () => import('../../lyra-docs/dist/xlsx/editor.js')],
   ['live-chat', '@aceshooting/lyra-live', () => import('../../lyra-live/dist/live-chat.js')],
   ['flag', '@aceshooting/lyra-flags', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
 ];
@@ -149,9 +150,9 @@ function stopLocale() {
  * keep the built-in English strings. A newer language, or `stop()`, ends an older load before its
  * next candidate.
  */
-function watchDocumentLocale() {
+function watchDocumentLocale(doc = typeof document === 'undefined' ? undefined : document) {
   stopLocale();
-  const root = document.documentElement;
+  const root = doc?.documentElement;
   if (!root) return Promise.resolve();
   const load = async () => {
     const generation = ++localeGeneration;
@@ -231,12 +232,19 @@ if (typeof document !== 'undefined') {
 
 // The companion and flag entries apply to a manual scan too, also one that runs before the document is ready.
 
-/** Scans `root` and keeps watching it, as `start` of `@aceshooting/lyra-ui/autoloader.js` does. */
+/** Scans `root` and keeps watching it, including the document's `lang` attribute. */
 export async function start(root, options) {
   cancelPendingRun();
   const script = ownScript();
   registerIntegrations(script);
-  return startCore(root, resolveScanOptions(script, options));
+  const doc = root?.nodeType === 9
+    ? root
+    : root?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
+  const [discovered] = await Promise.all([
+    startCore(root, resolveScanOptions(script, options)),
+    watchDocumentLocale(doc),
+  ]);
+  return discovered;
 }
 
 /** Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. */

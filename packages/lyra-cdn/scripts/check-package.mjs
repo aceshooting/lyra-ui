@@ -29,10 +29,20 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
   assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');
   assert.equal(manifest.dependencies, undefined, 'The CDN build bundles its runtime dependencies into dist');
   assert.equal(manifest.devDependencies?.esbuild, undefined, 'Reuses workspace esbuild without declaring a separate copy');
+  const uiCssExports = Object.entries(ui.exports ?? {})
+    .filter(([specifier]) => specifier.endsWith('.css'))
+    .map(([specifier, target]) => [String(target).replace(/^\.\/dist\//u, ''), specifier.slice(2)])
+    .sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(
+    [...CDN_STYLESHEETS].sort(([a], [b]) => a.localeCompare(b)),
+    uiCssExports,
+    'CDN_STYLESHEETS must mirror every public CSS export of @aceshooting/lyra-ui',
+  );
   const expectedExports = [
     './lyra-ui.loader.js',
     './lyra-gen.js',
     './lyra-docs.js',
+    './lyra-docs-xlsx.js',
     './lyra-live.js',
     './phone-numbers.js',
     ...CDN_STYLESHEETS.map(([, to]) => `./${to}`),

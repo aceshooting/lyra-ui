@@ -97,6 +97,7 @@ export function validatePackedGenManifest(manifest, files, uiVersion) {
   assert.equal(manifest.name, '@aceshooting/lyra-gen');
   assert.equal(manifest.type, 'module');
   assert.equal(manifest.license, 'MIT');
+  assert.deepEqual(manifest.publishConfig, { access: 'public' });
   for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
     for (const range of Object.values(manifest[section] ?? {})) assert.ok(!String(range).startsWith('workspace:'), 'lyra-gen leaks a workspace range');
   }

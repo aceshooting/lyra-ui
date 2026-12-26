@@ -1,6 +1,8 @@
 ---
-'@aceshooting/lyra-ui': minor
+'@aceshooting/lyra-ui': major
 ---
+
+Breaking: `lr-log-viewer` rows are now `<div>` elements instead of `<button>`, and `aria-expanded` moved from `[part="row"]` to the new `[part="expand-button"]` disclosure button so row text can be selected.
 
 Added: `lr-log-viewer` shows dates, deeper details and selectable text.
 

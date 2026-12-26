@@ -2,8 +2,22 @@
   "name": "@aceshooting/lyra-live",
   "version": "0.3.0",
   "description": "Provider connectors, a stateless agent loop, a server handler and the lr-live-chat element that turn model conversations into Lyra UI dashboards.",
+  "keywords": [
+    "lyra-ui",
+    "ai-chat",
+    "agent",
+    "mcp",
+    "sse",
+    "web-components",
+    "lit",
+    "dashboards"
+  ],
   "type": "module",
   "license": "MIT",
+  "author": {
+    "name": "Aceshooting",
+    "email": "info@aceshooting.com"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -11,6 +25,13 @@
     "type": "git",
     "url": "git+https://github.com/aceshooting/lyra-ui.git",
     "directory": "packages/lyra-live"
+  },
+  "homepage": "https://github.com/aceshooting/lyra-ui/tree/main/packages/lyra-live#readme",
+  "bugs": {
+    "url": "https://github.com/aceshooting/lyra-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "customElements": "custom-elements.json",
   "files": [

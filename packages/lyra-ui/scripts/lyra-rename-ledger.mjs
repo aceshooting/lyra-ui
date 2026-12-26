@@ -30,7 +30,7 @@ const LYRA_RENAME_PROFILES = Object.freeze([
   Object.freeze({ origin: 'lyra-v26', fromMajor: 26, toMajor: 27, aliasRemovalMajor: 29 }),
   Object.freeze({ origin: 'lyra-v31', fromMajor: 31, toMajor: 32, aliasRemovalMajor: 33 }),
   Object.freeze({ origin: 'lyra-v32', fromMajor: 32, toMajor: 33, aliasRemovalMajor: 34 }),
-  Object.freeze({ origin: 'lyra-v38', fromMajor: 38, toMajor: 39, aliasRemovalMajor: 40 }),
+  Object.freeze({ origin: 'lyra-v38', fromMajor: 38, toMajor: 39, aliasRemovalMajor: 41 }),
 ]);
 
 export const LYRA_RENAME_ORIGINS = Object.freeze(LYRA_RENAME_PROFILES.map((profile) => profile.origin));
@@ -862,10 +862,10 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         findings.push(`${label}: its deprecation record must set removalNotBefore to ${profile.aliasRemovalMajor}.0.0`);
       }
       // An unreleased record ships in the next release. component-metadata.mjs accepts one only
-      // while the current release is tagged, and only with a removal floor two majors above the
-      // current major; a removal in aliasRemovalMajor (toMajor + 1) therefore leaves that next
-      // release no later than toMajor.0.0. The version bump stamps the released version, which
-      // the comparison below then checks.
+      // while the current release is tagged, and requires removalNotBefore to preserve one full
+      // subsequent major after the release that introduces the deprecation (aliasRemovalMajor =
+      // toMajor + 2 when the next release is toMajor.0.0). The version bump stamps the released
+      // version, which the comparison below then checks.
       if (record?.since === UNRELEASED_VERSION) return;
       const since = compareVersions(record?.since, release);
       if (since === null || since > 0) {

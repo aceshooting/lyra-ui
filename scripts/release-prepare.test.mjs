@@ -17,6 +17,7 @@ import {
   releasedPackages,
   releasePreparationSteps,
 } from './release-prepare.mjs';
+import { validateCompanionPeerBumps } from './changeset-release-plan.mjs';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const source = readFileSync(join(repoRoot, 'scripts/release-prepare.mjs'), 'utf8');
@@ -110,7 +111,8 @@ test('independent generated-UI release builds public declaration prerequisites w
     'pnpm --filter @aceshooting/lyra-ui run build',
   ]);
   assert.ok(steps.includes('pnpm --filter @aceshooting/lyra-gen --if-present run build'));
-  assert.ok(!steps.some(step => step.includes('--filter @aceshooting/lyra-ui --if-present')));
+  assert.ok(steps.includes('pnpm --filter @aceshooting/lyra-ui --if-present run manifest:companions'));
+  assert.ok(!steps.some(step => step.includes('--filter @aceshooting/lyra-ui --if-present') && !step.endsWith('run manifest:companions')));
   assert.ok(!steps.some(step => step.includes('sync-plugin-version')));
 });
 
@@ -293,7 +295,7 @@ appendFileSync(new URL('steps.log', root), task + '\\n');
 
 test('CDN preparation builds each bundled companion before packaging the CDN', () => {
   const cdn = '@aceshooting/lyra-cdn';
-  const companions = ['lyra-map', 'lyra-ui', 'lyra-3d', 'lyra-gen', 'lyra-docs'];
+  const companions = ['lyra-map', 'lyra-ui', 'lyra-translations', 'lyra-3d', 'lyra-gen', 'lyra-docs', 'lyra-live'];
   for (const released of [[cdn], [cdn, ...companions.map(name => `@aceshooting/${name}`)]]) {
     const steps = render(releasePreparationSteps(released));
     const build = name => {
@@ -305,8 +307,56 @@ test('CDN preparation builds each bundled companion before packaging the CDN', (
     const cdnBuild = build('lyra-cdn');
     for (const name of companions) assert.ok(build(name) < cdnBuild, name);
     assert.ok(build('lyra-map') < build('lyra-ui'));
-    for (const name of ['lyra-gen', 'lyra-docs']) assert.ok(build('lyra-ui') < build(name));
+    for (const name of ['lyra-translations', 'lyra-gen', 'lyra-docs', 'lyra-live']) {
+      assert.ok(build('lyra-ui') < build(name), `lyra-ui precedes ${name}`);
+    }
+    assert.ok(build('lyra-gen') < build('lyra-live'));
   }
+});
+
+test('fixed-group release orders lyra-ui before lyra-translations and builds lyra-live before lyra-cdn', () => {
+  const fixedGroup = [
+    '@aceshooting/lyra-cdn',
+    '@aceshooting/lyra-ide',
+    '@aceshooting/lyra-translations',
+    '@aceshooting/lyra-ui',
+  ];
+  const steps = render(releasePreparationSteps(fixedGroup));
+  const uiBuild = steps.indexOf('pnpm --filter @aceshooting/lyra-ui --if-present run build');
+  const translationsBuild = steps.indexOf('pnpm --filter @aceshooting/lyra-translations --if-present run build');
+  const liveBuild = steps.indexOf('pnpm --filter @aceshooting/lyra-live run build');
+  const cdnBuild = steps.indexOf('pnpm --filter @aceshooting/lyra-cdn --if-present run build');
+  assert.ok(uiBuild >= 0 && translationsBuild > uiBuild, 'lyra-ui builds before lyra-translations');
+  assert.ok(liveBuild >= 0 && cdnBuild > liveBuild, 'lyra-live builds before lyra-cdn');
+  assert.ok(translationsBuild < cdnBuild, 'lyra-translations builds before lyra-cdn');
+});
+
+test('companion workspace:^ peer jumps fail closed on non-breaking companion bumps', () => {
+  const workspace = [
+    { name: '@aceshooting/lyra-ui', version: '38.4.0' },
+    { name: '@aceshooting/lyra-gen', version: '2.5.0', peerDependencies: { '@aceshooting/lyra-ui': 'workspace:^' } },
+    { name: '@aceshooting/lyra-live', version: '0.3.0', peerDependencies: { '@aceshooting/lyra-ui': 'workspace:^', '@aceshooting/lyra-gen': 'workspace:^' } },
+    { name: '@aceshooting/lyra-docs', version: '0.11.0', peerDependencies: { '@aceshooting/lyra-ui': 'workspace:^' } },
+  ];
+  assert.throws(
+    () => validateCompanionPeerBumps({
+      releases: [
+        { name: '@aceshooting/lyra-ui', type: 'major', oldVersion: '38.4.0', newVersion: '39.0.0' },
+        { name: '@aceshooting/lyra-gen', type: 'minor', oldVersion: '2.5.0', newVersion: '2.6.0' },
+        { name: '@aceshooting/lyra-live', type: 'patch', oldVersion: '0.3.0', newVersion: '0.3.1' },
+        { name: '@aceshooting/lyra-docs', type: 'minor', oldVersion: '0.11.0', newVersion: '0.12.0' },
+      ],
+    }, workspace),
+    /@aceshooting\/lyra-gen[\s\S]*bump @aceshooting\/lyra-gen as major[\s\S]*@aceshooting\/lyra-live[\s\S]*bump @aceshooting\/lyra-live as minor/u,
+  );
+  assert.doesNotThrow(() => validateCompanionPeerBumps({
+    releases: [
+      { name: '@aceshooting/lyra-ui', type: 'major', oldVersion: '38.4.0', newVersion: '39.0.0' },
+      { name: '@aceshooting/lyra-gen', type: 'major', oldVersion: '2.5.0', newVersion: '3.0.0' },
+      { name: '@aceshooting/lyra-live', type: 'minor', oldVersion: '0.3.0', newVersion: '0.4.0' },
+      { name: '@aceshooting/lyra-docs', type: 'minor', oldVersion: '0.11.0', newVersion: '0.12.0' },
+    ],
+  }, workspace));
 });
 
 test('release preparation runs every per-package generator in dependency order', () => {
@@ -337,6 +387,7 @@ test('release preparation runs every per-package generator in dependency order',
     'locale-manifest',
     'framework-types',
     'design-tokens',
+    'manifest:companions',
     'generate-editor-data',
     'build',
     'component-quality',
@@ -402,6 +453,7 @@ test('release preparation fetches published tags before bumping and refuses conf
       'scripts/check-node-version.mjs',
       'packages/lyra-ui/scripts/is-main-module.mjs',
       'packages/lyra-ui/scripts/check-companion-peer-floors.mjs',
+      'packages/lyra-ui/scripts/companion-manifests.mjs',
       'packages/lyra-ui/scripts/packed-manifest.mjs',
       '.github/release-qualification.json',
       '.nvmrc',

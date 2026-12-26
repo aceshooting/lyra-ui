@@ -79,7 +79,11 @@ export function putDeprecation(metadata, record) {
  * Re-projects edited metadata into the manifest and inventory, so validation reports only what is
  * wrong with the edit itself rather than the projection drift any metadata edit causes.
  */
-export function validateEdited(state, metadata, { manifest = state.manifest, packageJson = state.packageJson, readSource } = {}) {
+export function validateEdited(
+  state,
+  metadata,
+  { manifest = state.manifest, packageJson = state.packageJson, readSource, pendingMajorRelease = false } = {},
+) {
   const projected = structuredClone(manifest);
   applyComponentMetadataToManifest(metadata, projected, { packageVersion: packageJson.version });
   const inventory = applyMaturityToInventory(metadata, state.inventory, {
@@ -90,6 +94,7 @@ export function validateEdited(state, metadata, { manifest = state.manifest, pac
     manifest: projected,
     packageJson,
     ...(readSource ? { readSource } : {}),
+    pendingMajorRelease,
   });
 }
 

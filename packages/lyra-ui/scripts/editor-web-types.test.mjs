@@ -6,7 +6,8 @@
 // resolved to nothing. The completeness assertions below run against the real manifest, so a new
 // element (or a new member on an existing one) cannot silently ship without its projection.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -16,6 +17,7 @@ import {
   isEditorProperty,
   webTypesElementContributions,
 } from './editor-web-types.mjs';
+import { htmlDataValues, readTypeAliases, webTypesValue } from './editor-type-values.mjs';
 import { editorDescription, editorMemberDescription, editorSummary, isCurrentEditorEntry } from './editor-descriptions.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 
@@ -115,6 +117,7 @@ assert.match(labelText.description, /Reflected to its attribute\./);
 assert.equal(properties[2]['read-only'], true);
 
 assert.ok(!properties.some(({ name }) => name === 'autoWidth'));
+assert.ok(properties.every((property) => !Object.hasOwn(property, 'deprecated')));
 assert.equal(editorSummary('First sentence. Second sentence.'), 'First sentence.');
 assert.equal(editorSummary('x'.repeat(500)).length, 238);
 assert.deepEqual(elementEvents(synthetic).map(({ name }) => name), ['lr-cell-click', 'lr-change']);
@@ -260,6 +263,44 @@ assert.ok(
 );
 for (const expected of ['lr-chart.datasets', 'lr-chart.labels', 'lr-heatmap.legendStops']) {
   assert.ok(attributeless.includes(expected), `${expected} is projected as a JS property`);
+}
+
+// --- closed-union resolution for re-exported and `as const` tuple aliases ------------------------
+
+const typeRegistry = readTypeAliases(join(packageDir, 'src'));
+assert.deepEqual(
+  htmlDataValues('MarkdownStreamingRenderMode', typeRegistry),
+  [{ name: 'plain' }, { name: 'progressive' }],
+);
+assert.deepEqual(
+  webTypesValue('MarkdownStreamingRenderMode', typeRegistry),
+  { type: ["'plain'", "'progressive'"] },
+);
+assert.deepEqual(
+  htmlDataValues('BarcodeFormat', typeRegistry),
+  ['code128', 'ean13', 'ean8', 'upca', 'code39', 'itf14', 'codabar'].map((name) => ({ name })),
+);
+assert.deepEqual(
+  htmlDataValues('LyraDurationUnit', typeRegistry),
+  ['day', 'hour', 'minute', 'second'].map((name) => ({ name })),
+);
+assert.deepEqual(
+  htmlDataValues('LyraSiPrefix', typeRegistry),
+  ['', 'k', 'M', 'G', 'T'].map((name) => ({ name })),
+);
+
+const tupleFixtureDir = mkdtempSync(join(tmpdir(), 'lyra-editor-tuple-'));
+try {
+  writeFileSync(join(tupleFixtureDir, 'a.ts'), "const LOCAL = ['alpha', 'beta'] as const;\nexport type LocalA = (typeof LOCAL)[number];\nexport const SHARED = ['one', 'two'] as const;\nexport const CONFLICT = ['x'] as const;\n");
+  writeFileSync(join(tupleFixtureDir, 'b.ts'), "const LOCAL = ['gamma'] as const;\nexport type LocalB = typeof LOCAL[number];\nexport type CrossFile = (typeof SHARED)[number];\nexport const CONFLICT = ['y'] as const;\nexport type AmbiguousExport = (typeof CONFLICT)[number];\n");
+  const syntheticRegistry = readTypeAliases(tupleFixtureDir);
+  assert.deepEqual(htmlDataValues('LocalA', syntheticRegistry), [{ name: 'alpha' }, { name: 'beta' }]);
+  assert.deepEqual(htmlDataValues('LocalB', syntheticRegistry), [{ name: 'gamma' }]);
+  assert.deepEqual(htmlDataValues('CrossFile', syntheticRegistry), [{ name: 'one' }, { name: 'two' }]);
+  // File-local substitution wins inside b.ts; cross-file lookup of ambiguous export stays opaque.
+  assert.equal(htmlDataValues('(typeof CONFLICT)[number]', syntheticRegistry), undefined);
+} finally {
+  rmSync(tupleFixtureDir, { recursive: true, force: true });
 }
 
 console.log(

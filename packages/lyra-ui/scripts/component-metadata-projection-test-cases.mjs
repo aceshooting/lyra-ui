@@ -65,8 +65,9 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   // Everything deprecated up to 38 was removed in 39.0.0; what is left was deprecated by it.
   assert.deepEqual(
     [...new Set(state.metadata.deprecations.map((record) => record.removalNotBefore))],
-    ['40.0.0'],
+    ['41.0.0'],
   );
+  assert.deepEqual(validateComponentMetadata(state.metadata, { ...state, pendingMajorRelease: true }), []);
   assert.deepEqual(state.metadata.exportDeprecations, []);
 });
 

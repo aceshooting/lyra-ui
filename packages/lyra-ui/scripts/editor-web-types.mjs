@@ -13,8 +13,9 @@
 // `html-contributions-host` (whose `patternProperties` accept further HTML kinds such as `slots`).
 //
 // The VS Code sibling `vscode-html-data.json` stays attributes-only on purpose: custom-data v1.1
-// has no properties/events/slots concept, so its slot table remains prose inside the tag
-// description. Do not "fix" that file to match this one.
+// has no properties/events/slots concept, so tags link to `llms/components/<tag>.md` and
+// `custom-elements.json` carries the full member/slot/CSS-part surface. Do not "fix" that file
+// to match this one.
 //
 // Everything here is a pure function of the manifest declaration so `editor-web-types.test.mjs` can
 // assert the projection is complete relative to `custom-elements.json` -- a new element, or a new
@@ -49,18 +50,12 @@ function propertyDescription(member, tagName) {
 export function elementProperties(declaration) {
   return (declaration.members ?? []).filter(isEditorProperty).map((member) => {
     const description = propertyDescription(member, declaration.tagName);
-    const deprecated = typeof member.deprecated === 'string'
-      ? member.deprecated
-      : member.deprecated === true || member.deprecation
-        ? true
-        : undefined;
     return {
       name: member.name,
       ...(description ? { description } : {}),
       ...(member.type?.text ? { type: member.type.text } : {}),
       ...(member.default !== undefined ? { default: String(member.default) } : {}),
       ...(member.readonly ? { 'read-only': true } : {}),
-      ...(deprecated ? { deprecated } : {}),
     };
   });
 }

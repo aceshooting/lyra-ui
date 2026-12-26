@@ -84,7 +84,7 @@ test('every checked-in lyra-v38 entry has a migration witness', () => {
 
 test('an empty lyra-v38 profile passes the CLI, the validators and the reference builder', () => {
   const header = profileOf(readRenameLedger());
-  assert.deepEqual([header?.fromMajor, header?.toMajor, header?.aliasRemovalMajor], [38, 39, 40]);
+  assert.deepEqual([header?.fromMajor, header?.toMajor, header?.aliasRemovalMajor], [38, 39, 41]);
   assert.equal(parseArgs([`--origin=${ORIGIN}`, '--check', 'src']).origin, ORIGIN);
   const inventory = syntheticInventory();
   const empty = emptyRenameLedger();

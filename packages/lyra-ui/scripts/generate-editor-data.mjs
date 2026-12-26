@@ -1,10 +1,12 @@
 // Regenerates the editor-autocomplete data files from custom-elements.json:
 //   - vscode-html-data.json  (VS Code's `html.customData` format -- tag names and attributes;
-//                              slot/CSS-part tables remain tag-description prose)
+//                              slots and CSS parts live in `custom-elements.json` and the linked
+//                              `llms/components/<tag>.md` reference)
 //   - vscode-css-data.json   (VS Code's `css.customData` format -- every `--lr-*` custom property)
 //   - web-types.json         (JetBrains' web-types format -- tags, attributes, JS properties, DOM
-//                              events, slots and CSS properties; CSS-part tables remain
-//                              tag-description prose)
+//                              events, slots and CSS properties; CSS parts live in
+//                              `custom-elements.json` and the linked `llms/components/<tag>.md`
+//                              reference to stay within `@aceshooting/lyra-ide`'s archive budget)
 //   - custom-elements.slim.json (lyra-ui's own `customElements` target: the flattened, prose-free
 //                              discovery manifest from scripts/slim-manifest.mjs; the three files
 //                              above and the full manifest publish from @aceshooting/lyra-ide)
@@ -183,10 +185,10 @@ writeFileSync(cssDataPath, publishedJson(cssData));
 // That matters because these are Lit components: `.property=${…}` and `@lr-event=${…}` are the
 // idiomatic bindings, and roughly 860 public fields are declared `attribute: false`, so an
 // attributes-only file described the minority spelling and left a primary API (`lr-chart.datasets`,
-// `lr-heatmap.legendStops`, …) reachable through no contribution at all. Slots and CSS parts stay
-// in `tagDescription`'s markdown as well -- prose the documentation popup renders for the tag
-// itself, which the structural `slots` list complements rather than replaces (`html.customData`
-// has nowhere to put any of this, so the VS Code file keeps prose only).
+// `lr-heatmap.legendStops`, …) reachable through no contribution at all. Tag hovers stay compact
+// (summary plus `llms/components/<tag>.md` link, matching `vscode-html-data.json`), while CSS
+// parts remain in `custom-elements.json` and the linked component reference rather than inflating
+// the editor data files past `@aceshooting/lyra-ide`'s archive budget.
 const webTypes = {
   $schema: 'https://json.schemastore.org/web-types',
   name: pkg.name,

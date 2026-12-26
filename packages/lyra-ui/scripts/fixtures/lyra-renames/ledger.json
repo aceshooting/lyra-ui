@@ -200,7 +200,7 @@
       "origin": "lyra-v38",
       "fromMajor": 38,
       "toMajor": 39,
-      "aliasRemovalMajor": 40,
+      "aliasRemovalMajor": 41,
       "renames": [],
       "defaults": [],
       "detailChanges": [],

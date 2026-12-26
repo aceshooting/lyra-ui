@@ -780,12 +780,24 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
 test('the live chat companion archive has a budget and required entries', () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   const name = '@aceshooting/lyra-live';
-  const files = ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/live-chat.js', 'bin/lyra-live.mjs', 'README.md', 'LICENSE', 'CHANGELOG.md'].map(path => ({ path }));
+  const files = ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/live-chat.js', 'bin/lyra-live.mjs', 'custom-elements.json', 'README.md', 'LICENSE', 'CHANGELOG.md'].map(path => ({ path }));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: files.length, files }, name, actualBudgets), []);
   const missing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'README.md' }] }, name, actualBudgets);
   assert.ok(missing.includes('published tarball is missing required file: dist/index.js'));
-  for (const required of ['dist/live-chat.js', 'bin/lyra-live.mjs']) assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);
+  for (const required of ['dist/live-chat.js', 'bin/lyra-live.mjs', 'custom-elements.json']) assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);
   assert.equal(parsePackageSizeArguments(['--package', name, '--tarball', 'live.tgz']).package, name);
+});
+
+test('the CDN and translations companion gates require v39 companion outputs', () => {
+  const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
+  const cdnMissing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'README.md' }] }, '@aceshooting/lyra-cdn', actualBudgets);
+  for (const required of ['dist/lyra-live.js', 'dist/lyra-docs-xlsx.js', 'dist/chunks/harfbuzz.wasm']) {
+    assert.ok(cdnMissing.includes(`published tarball is missing required file: ${required}`), required);
+  }
+  const transMissing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'dist/fr.js' }] }, '@aceshooting/lyra-translations', actualBudgets);
+  for (const required of ['dist/fr/xlsx-editor.js', 'dist/fr/live-chat.js']) {
+    assert.ok(transMissing.includes(`published tarball is missing required file: ${required}`), required);
+  }
 });
 
 test('the docs companion archive has a budget, required entries, and stray-file protection', () => {

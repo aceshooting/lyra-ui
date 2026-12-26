@@ -43,6 +43,8 @@ for (const [label, mutate] of [
   ['version drift from lyra-ui', (f) => { f['packages/lyra-cdn/package.json'].version = '0.0.1'; }],
   ['missing exports field', (f) => { delete f['packages/lyra-cdn/package.json'].exports; }],
   ['missing stylesheet export', (f) => { delete f['packages/lyra-cdn/package.json'].exports['./theme.css']; }],
+  ['unmirrored lyra-ui stylesheet', (f) => { f['packages/lyra-ui/package.json'].exports['./extra.css'] = './dist/extra.css'; }],
+  ['missing lyra-ui exports', (f) => { delete f['packages/lyra-ui/package.json'].exports; }],
 ]) {
   test(`refuses ${label}`, context => {
     const root = scratchRepo(context, mutate);

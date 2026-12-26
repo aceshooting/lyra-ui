@@ -72,7 +72,7 @@
         "name": "withoutFlags",
         "usage": "without-flags"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
@@ -86,7 +86,7 @@
         "name": "withoutCounts",
         "usage": "without-counts"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     }
   ]

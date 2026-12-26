@@ -186,6 +186,10 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   assert.ok(summary.chunks > 0 && summary.bytes > 0);
   assert.equal(summary.relative, 'dist');
   assert.equal(existsSync(join(scratch, 'dist', 'lyra-live.js')), true);
+  assert.equal(existsSync(join(scratch, 'dist', 'lyra-docs-xlsx.js')), true);
+  for (const sheet of ['looks/material.css', 'surfaces/glass.css', 'preferences.css', 'reservations.css', 'palette.css', 'tokens-root.css']) {
+    assert.equal(existsSync(join(scratch, 'dist', sheet)), true, `dist/${sheet} must ship`);
+  }
   assert.equal(existsSync(join(scratch, 'dist', 'vendor', 'lyra-flags', 'standard-bulk.js')), true);
   const wasm = readFileSync(join(scratch, 'dist', 'chunks', 'harfbuzz.wasm'));
   assert.deepEqual([...wasm.subarray(0, 4)], [0x00, 0x61, 0x73, 0x6d], 'harfbuzz.wasm must be copied as binary');

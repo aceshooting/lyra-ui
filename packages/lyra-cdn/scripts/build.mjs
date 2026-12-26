@@ -23,16 +23,26 @@ const packagesOf = (ui) => dirname(ui);
 const requireFrom = (ui) => createRequire(join(ui, 'package.json'));
 const isInside = (file, dir) => Boolean(file) && (file === dir || file.startsWith(`${dir}${sep}`));
 
-/** CSS a page links directly; mirrors the published `dist` copies. */
+/** CSS a page links directly; mirrors every published `dist` stylesheet of `@aceshooting/lyra-ui`. */
 export const CDN_STYLESHEETS = Object.freeze([
   ['theme.css', 'theme.css'],
   ['theme-core.css', 'theme-core.css'],
   ['density.css', 'density.css'],
   ['accents.css', 'accents.css'],
   ['accent-roles.css', 'accent-roles.css'],
-  ['styles/native.css', 'native.css'],
-  ['styles/utilities.css', 'utilities.css'],
+  ['preferences.css', 'preferences.css'],
   ['styles/design-tokens.css', 'design-tokens.css'],
+  ['styles/tokens-root.css', 'tokens-root.css'],
+  ['styles/native.css', 'native.css'],
+  ['styles/reservations.css', 'reservations.css'],
+  ['styles/utilities.css', 'utilities.css'],
+  ['styles/palette.css', 'palette.css'],
+  ['looks/shadcn.css', 'looks/shadcn.css'],
+  ['looks/material.css', 'looks/material.css'],
+  ['looks/data.css', 'looks/data.css'],
+  ['looks/terminal.css', 'looks/terminal.css'],
+  ['looks/high-contrast.css', 'looks/high-contrast.css'],
+  ['surfaces/glass.css', 'surfaces/glass.css'],
 ]);
 
 /**
@@ -419,6 +429,7 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
         'lyra-ui.loader': join(root, 'scripts', 'lyra-ui.loader.mjs'),
         'lyra-gen': join(root, 'scripts', 'lyra-gen.entry.mjs'),
         'lyra-docs': join(root, 'scripts', 'lyra-docs.entry.mjs'),
+        'lyra-docs-xlsx': join(root, 'scripts', 'lyra-docs-xlsx.entry.mjs'),
         'lyra-live': join(root, 'scripts', 'lyra-live.entry.mjs'),
         'phone-numbers': join(root, 'scripts', 'phone-numbers.entry.mjs'),
         // Module workers resolved as `new URL('./<name>', import.meta.url)` from a chunk.

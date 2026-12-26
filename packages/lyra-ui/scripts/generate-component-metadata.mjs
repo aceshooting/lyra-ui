@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compactManifest } from './manifest-compact.mjs';
-import { checkPublishedCompatibilitySync } from './check-published-compatibility.mjs';
+import { checkPublishedCompatibilitySync, declaresMajorRelease } from './check-published-compatibility.mjs';
 import {
   assembleComponentMetadata,
   commitComponentMetadataWritePlan,
@@ -33,6 +33,15 @@ const repoRoot = path.resolve(packageDir, '..', '..');
 const inventoryPath = path.join(scriptDir, 'fixtures', 'component-inventory.json');
 const manifestPath = path.join(packageDir, 'custom-elements.json');
 const packageJsonPath = path.join(packageDir, 'package.json');
+
+/** Whether a pending changeset declares a major bump for `@aceshooting/lyra-ui`. */
+export function hasPendingMajorChangeset(root = repoRoot) {
+  const changesetDir = path.join(root, '.changeset');
+  if (!fs.existsSync(changesetDir)) return false;
+  return fs.readdirSync(changesetDir).some((file) =>
+    file.endsWith('.md') && file !== 'README.md' &&
+    declaresMajorRelease(fs.readFileSync(path.join(changesetDir, file), 'utf8')));
+}
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -180,12 +189,14 @@ export function run(argv = process.argv.slice(2)) {
     sourceChanges = sourceAnnotationChanges(inventory, readSource);
   }
 
+  const pendingMajorRelease = !rolloverCurrent && hasPendingMajorChangeset(repoRoot);
   const findings = validateComponentMetadata(metadata, {
     inventory,
     manifest: validationManifest,
     packageJson,
     rawManifest: validationRawManifest,
     readSource,
+    pendingMajorRelease,
   });
   // Capture authority is independent of the still-stale on-disk inventory during a write.
   // Use one verified snapshot for the complete census and guard it through commit.

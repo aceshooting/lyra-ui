@@ -23,7 +23,11 @@ const pages = {
   '/linked.html': '<!doctype html><link rel="stylesheet" href="/theme.css"><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/peers.html': '<!doctype html><lr-markdown id="md" math content="**bold** $x^2$"></lr-markdown><lr-flag id="flag" country="fr"></lr-flag><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script>',
   '/fr.html': '<!doctype html><html lang="fr-FR"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
-  '/companions.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-docx-editor id="docx"></lr-docx-editor><lr-live-chat id="live"></lr-live-chat><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/no.html': '<!doctype html><html lang="no-NO"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
+  '/manual-start-fr.html': '<!doctype html><html lang="fr-FR"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js" data-lyra-autoload="false"></script><script type="module">import { start, stop } from "/lyra-ui.loader.js"; window.loaderApi = { start, stop }; await start(document);</script></html>',
+  '/csp.html': '<!doctype html><link rel="stylesheet" href="/theme.css"><script src="/csp-probe.js"></script><lr-button id="b">Go</lr-button><lr-markdown id="md" content="**bold**"></lr-markdown><lr-flag id="flag" country="fr"></lr-flag><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/companions.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><lr-docx-editor id="docx"></lr-docx-editor><lr-xlsx-editor id="xlsx"></lr-xlsx-editor><lr-live-chat id="live"></lr-live-chat><script type="module" src="/lyra-ui.loader.js"></script>',
+  '/lyra-docs-xlsx-entry.html': '<!doctype html><script type="module">import { LyraXlsxEditor, createXlsxSession } from "/lyra-docs-xlsx.js"; window.xlsxEntry = { defined: customElements.get("lr-xlsx-editor") === LyraXlsxEditor, session: typeof createXlsxSession };</script>',
   '/lyra-live-entry.html': '<!doctype html><script type="module">import { LyraLiveChatElement, scriptedTransport } from "/lyra-live.js"; window.liveEntry = { defined: customElements.get("lr-live-chat") === LyraLiveChatElement, transport: typeof scriptedTransport };</script>',
   '/shadow-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools id="initial"></lr-gen-devtools></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
   '/failing-companions.html': '<!doctype html><div id="host"><template shadowrootmode="open"><lr-gen-devtools></lr-gen-devtools><lr-docx-editor></lr-docx-editor><lr-button>Ready</lr-button></template></div><script type="module" src="/lyra-ui.loader.js"></script>',
@@ -46,8 +50,8 @@ const pages = {
   '/inline-import.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module">import "/lyra-ui.loader.js";</script>',
   '/unrelated-module.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
   '/narrow-discover.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script><script type="module">import { discover } from "/lyra-ui.loader.js"; window.discoverOnce = discover;</script>',
-  '/no-peers.html': '<!doctype html><lr-button id="b">Go</lr-button><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><lr-live-chat></lr-live-chat><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="NONE"></script>',
-  '/one-peer.html': '<!doctype html><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="@aceshooting/lyra-flags"></script>',
+  '/no-peers.html': '<!doctype html><lr-button id="b">Go</lr-button><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><lr-xlsx-editor></lr-xlsx-editor><lr-live-chat></lr-live-chat><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="NONE"></script>',
+  '/one-peer.html': '<!doctype html><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><lr-xlsx-editor></lr-xlsx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="@aceshooting/lyra-flags"></script>',
   '/blank-peers.html': '<!doctype html><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers=" , "></script>',
   '/early-discover.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" async>import { discover } from "/lyra-ui.loader.js"; window.early = document.readyState; await discover(document); window.defined = customElements.get("lr-gen-devtools") !== undefined;</script><script src="/slow.js"></script>',
   '/locale-switch.html': '<!doctype html><html lang="en"><script type="module">import { stop } from "/lyra-ui.loader.js"; window.stopLoader = stop;</script></html>',
@@ -61,7 +65,17 @@ const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   requested.push(path);
   if (pages[path]) {
-    response.writeHead(200, { 'content-type': types['.html'] }).end(pages[path]);
+    const headers = { 'content-type': types['.html'] };
+    if (path === '/csp.html') {
+      headers['content-security-policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'";
+    }
+    response.writeHead(200, headers).end(pages[path]);
+    return;
+  }
+  if (path === '/csp-probe.js') {
+    response.writeHead(200, { 'content-type': types['.js'] }).end(
+      'window.cspViolations = []; document.addEventListener("securitypolicyviolation", (event) => window.cspViolations.push(event.violatedDirective + ":" + event.blockedURI));',
+    );
     return;
   }
   if (path === '/custom-flag.svg') {
@@ -242,7 +256,7 @@ try {
   const late = await open('/late.html');
   await late.page.waitForFunction(() => customElements.get('lr-badge') !== undefined, undefined, { timeout: 15000 });
   assert.deepEqual(late.failures, []);
-  for (const asset of ['chunks/pdf.worker.min.mjs', 'chunks/maplibre-gl-worker.mjs', 'chunks/lyra-map.worker.js', 'chunks/layout.worker.js', 'chunks/model.worker.js', 'chunks/harfbuzz.wasm', 'vendor/lyra-flags/index.js', 'lyra-gen.js', 'lyra-docs.js', 'lyra-live.js', 'phone-numbers.js']) {
+  for (const asset of ['chunks/pdf.worker.min.mjs', 'chunks/maplibre-gl-worker.mjs', 'chunks/lyra-map.worker.js', 'chunks/layout.worker.js', 'chunks/model.worker.js', 'chunks/harfbuzz.wasm', 'vendor/lyra-flags/index.js', 'lyra-gen.js', 'lyra-docs.js', 'lyra-docs-xlsx.js', 'lyra-live.js', 'phone-numbers.js', 'looks/material.css', 'surfaces/glass.css', 'preferences.css', 'reservations.css', 'palette.css', 'tokens-root.css']) {
     assert.ok(existsSync(join(root, asset)), `dist/${asset} must ship beside the chunks that locate it`);
   }
   const wasmResponse = await fetch(`${origin}/chunks/harfbuzz.wasm`);
@@ -267,15 +281,47 @@ try {
   await french.page.waitForFunction(() => /copier/i.test(document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? ''), undefined, { timeout: 15000 });
   assert.deepEqual(french.failures, [], 'the document language loads its base catalog');
 
+  const norwegian = await open('/no.html');
+  await norwegian.page.waitForFunction(() => /kopier/i.test(document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? ''), undefined, { timeout: 15000 });
+  assert.deepEqual(norwegian.failures, [], 'Norwegian macro-language no-NO loads the nb catalog');
+
+  const manualFrench = await open('/manual-start-fr.html');
+  await manualFrench.page.waitForFunction(() => /copier/i.test(document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? ''), undefined, { timeout: 15000 });
+  await manualFrench.page.evaluate(async () => {
+    window.loaderApi.stop();
+    document.documentElement.lang = 'de-DE';
+    await window.loaderApi.start(document);
+  });
+  await manualFrench.page.waitForFunction(() => /kopieren/i.test(document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? ''), undefined, { timeout: 15000 });
+  await manualFrench.page.evaluate(() => { document.documentElement.lang = 'es'; });
+  await manualFrench.page.waitForFunction(() => /copiar/i.test(document.getElementById('copy').shadowRoot?.querySelector('lr-icon-button')?.getAttribute('aria-label') ?? ''), undefined, { timeout: 15000 });
+  assert.deepEqual(manualFrench.failures, [], 'manual start() loads and observes the document language across stop()/start() cycles');
+
+  const strictCsp = await open('/csp.html');
+  await strictCsp.page.waitForFunction(() => (
+    document.getElementById('b').shadowRoot?.childElementCount > 0
+    && document.getElementById('md').shadowRoot?.querySelector('strong') !== null
+    && document.getElementById('flag').shadowRoot?.querySelector('img')?.naturalWidth > 0
+  ), undefined, { timeout: 15000 });
+  assert.deepEqual(await strictCsp.page.evaluate(() => window.cspViolations), [], 'strict CSP without unsafe-inline reports zero violations');
+  assert.deepEqual(strictCsp.failures, [], 'strict CSP page loads cleanly');
+
   const companions = await open('/companions.html');
   await companions.page.waitForFunction(() => (
     customElements.get('lr-gen-devtools')
     && customElements.get('lr-docx-editor')
+    && customElements.get('lr-xlsx-editor')
     && customElements.get('lr-live-chat')
     && document.getElementById('docx').shadowRoot?.childElementCount > 0
+    && document.getElementById('xlsx').shadowRoot?.childElementCount > 0
     && document.getElementById('live').shadowRoot?.childElementCount > 0
   ), undefined, { timeout: 20000 });
   assert.deepEqual(companions.failures, [], 'companion elements autoload from markup');
+
+  const xlsxEntry = await open('/lyra-docs-xlsx-entry.html');
+  await xlsxEntry.page.waitForFunction(() => window.xlsxEntry !== undefined, undefined, { timeout: 15000 });
+  assert.deepEqual(await xlsxEntry.page.evaluate(() => window.xlsxEntry), { defined: true, session: 'function' }, 'dist/lyra-docs-xlsx.js registers lr-xlsx-editor and exports XLSX session helpers');
+  assert.deepEqual(xlsxEntry.failures, []);
 
   const liveEntry = await open('/lyra-live-entry.html');
   await liveEntry.page.waitForFunction(() => window.liveEntry !== undefined, undefined, { timeout: 15000 });
@@ -326,12 +372,12 @@ try {
   const noPeers = await open('/no-peers.html');
   await noPeers.page.waitForFunction(() => customElements.get('lr-button') !== undefined && customElements.get('lr-flag') !== undefined, undefined, { timeout: 15000 });
   await noPeers.page.waitForLoadState('networkidle');
-  assert.equal(await noPeers.page.evaluate(() => customElements.get('lr-docx-editor') === undefined && customElements.get('lr-live-chat') === undefined), true, 'no peers means no companion elements');
+  assert.equal(await noPeers.page.evaluate(() => customElements.get('lr-docx-editor') === undefined && customElements.get('lr-xlsx-editor') === undefined && customElements.get('lr-live-chat') === undefined), true, 'no peers means no companion elements');
   assert.deepEqual(requested.filter((path) => companionChunk.test(path)), [], 'no peers means no companion or flag requests');
   const onePeer = await open('/one-peer.html');
   await onePeer.page.waitForFunction(() => document.getElementById('flag').shadowRoot?.querySelector('img')?.naturalWidth > 0, undefined, { timeout: 15000 });
   await onePeer.page.waitForLoadState('networkidle');
-  assert.equal(await onePeer.page.evaluate(() => customElements.get('lr-docx-editor') === undefined), true, 'an unlisted companion stays unloaded');
+  assert.equal(await onePeer.page.evaluate(() => customElements.get('lr-docx-editor') === undefined && customElements.get('lr-xlsx-editor') === undefined), true, 'an unlisted companion stays unloaded');
   const blankPeers = await open('/blank-peers.html');
   await blankPeers.page.waitForFunction(() => customElements.get('lr-docx-editor') !== undefined, undefined, { timeout: 20000 });
 

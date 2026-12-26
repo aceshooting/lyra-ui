@@ -7,6 +7,7 @@ import { checkPackedGenGuideLinks, copyPackedGuidedExamples, genTypedEntrypoints
 
 const manifest = () => ({
   name: '@aceshooting/lyra-gen', type: 'module', license: 'MIT',
+  publishConfig: { access: 'public' },
   peerDependencies: { '@aceshooting/lyra-ui': '^30.2.0' },
   sideEffects: ['./dist/gen-view.js', './dist/dashboard-binding.js', './dist/devtools.js'],
   exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' }, './*.js': { types: './dist/*.d.ts', default: './dist/*.js' }, './package.json': './package.json' },
@@ -37,6 +38,14 @@ test('packing rejects leaked workspace ranges, missing docs/types, fixtures and 
   assert.throws(() => validatePackedGenManifest({ ...manifest(), sideEffects: [] }, files, '30.2.0'));
   assert.throws(() => genTypedEntrypoints(manifest(), files.filter(file => file !== 'dist/adapters/a2ui.d.ts')), /declaration/u);
   assert.throws(() => validatePackedGenManifest(manifest(), files, '31.0.0'), /peer/u);
+  assert.throws(() => validatePackedGenManifest({ ...manifest(), publishConfig: undefined }, files, '30.2.0'));
+});
+
+test('the workspace lyra-gen package declares public registry metadata', async () => {
+  const workspace = JSON.parse(await readFile(new URL('../packages/lyra-gen/package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(workspace.publishConfig, { access: 'public' });
+  assert.ok(workspace.author?.name && workspace.homepage && workspace.bugs?.url);
+  assert.ok(Array.isArray(workspace.keywords) && workspace.keywords.length > 0);
 });
 
 test('guide links resolve relative to the installed file and cannot escape the archive', () => {

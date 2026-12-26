@@ -69,7 +69,7 @@
         "name": "selectedKey",
         "usage": "selected-key"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The value is a row key, and other collections name such a value a key."
     },
     {
@@ -83,7 +83,7 @@
         "name": "withWeekNumbers",
         "usage": "with-week-numbers"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Optional parts that are off by default use the with- prefix."
     },
     {
@@ -96,7 +96,7 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
     },
     {
@@ -110,7 +110,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Components with a copy action share the name without-copy."
     },
     {
@@ -124,7 +124,7 @@
         "name": "withDataTable",
         "usage": "with-data-table"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Charts share the name with-data-table for the visible data table."
     },
     {
@@ -138,7 +138,7 @@
         "name": "withoutSources",
         "usage": "without-sources"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -152,7 +152,7 @@
         "name": "withoutTimestamps",
         "usage": "without-timestamps"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -165,7 +165,7 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
     },
     {
@@ -179,7 +179,7 @@
         "name": "withoutGroupHeaders",
         "usage": "without-group-headers"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -193,7 +193,7 @@
         "name": "withoutConnectors",
         "usage": "without-connectors"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -207,7 +207,7 @@
         "name": "withDataTable",
         "usage": "with-data-table"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Charts share the name with-data-table for the visible data table."
     },
     {
@@ -221,7 +221,7 @@
         "name": "withoutValues",
         "usage": "without-values"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     }
   ]

@@ -748,6 +748,37 @@ describe('alpha-3 country codes and the unresolved fallback', () => {
       'the placeholder stays out of the DOM'
     ).to.be.true;
   });
+
+  it('transitions to the unresolved fallback state when the installed resolver returns undefined (e.g. AC, TA, XK)', async () => {
+    setFlagUrlResolver(registerLyraFlagPeer());
+    for (const code of ['AC', 'TA', 'XK'] as const) {
+      const el = await fixture<LyraFlag>(html`
+        <lr-flag country=${code} fallback="/placeholder.svg">
+          <span slot="fallback" class="ph">${code}</span>
+        </lr-flag>
+      `);
+      await waitUntil(() => !el.loading && el.hasAttribute('data-unresolved'));
+      expect(el.hasAttribute('data-error'), `${code} is unresolved, not an error`).to.be.false;
+      expect(el.getAttribute('aria-busy')).to.equal('false');
+      expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.be.true;
+      expect(el.shadowRoot!.querySelector('slot[name="fallback"]') !== null).to.be.true;
+
+      const withFallbackImage = await fixture<LyraFlag>(html`
+        <lr-flag country=${code} fallback="/placeholder.svg"></lr-flag>
+      `);
+      await waitUntil(() => !withFallbackImage.loading && withFallbackImage.hasAttribute('data-unresolved'));
+      expect(
+        withFallbackImage.shadowRoot!.querySelector<HTMLImageElement>('[part="fallback-image"]')?.getAttribute('src'),
+      ).to.equal('/placeholder.svg');
+    }
+
+    // Recovering from a resolver-unresolved code clears data-unresolved cleanly.
+    const recovering = await fixture<LyraFlag>(html`<lr-flag country="XK"></lr-flag>`);
+    await waitUntil(() => !recovering.loading && recovering.hasAttribute('data-unresolved'));
+    recovering.country = 'FR';
+    await waitUntil(() => recovering.shadowRoot!.querySelector('img[part="image"]') !== null);
+    expect(recovering.hasAttribute('data-unresolved')).to.be.false;
+  });
 });
 
 describe('missing-resolver diagnostic', () => {

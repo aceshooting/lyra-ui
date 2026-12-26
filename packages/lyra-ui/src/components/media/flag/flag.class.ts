@@ -30,6 +30,7 @@ type LyraFlagSourceState =
   | { readonly status: 'idle'; readonly identity: string }
   | { readonly status: 'loading'; readonly identity: string; readonly url?: string }
   | { readonly status: 'loaded'; readonly identity: string; readonly url: string }
+  | { readonly status: 'unresolved'; readonly identity: string }
   | { readonly status: 'error'; readonly identity: string };
 
 const FLAG_FIDELITY = literalSetConverter<LyraFlagFidelity>(['compact', 'standard', 'detailed'], 'standard');
@@ -356,7 +357,7 @@ export class LyraFlag extends LyraElement {
   private get unresolved(): boolean {
     if (typeof this.src === 'string' && this.src.trim()) return false;
     if (!(typeof this.country === 'string' && this.country) && !(typeof this.language === 'string' && this.language)) return false;
-    return this.code === undefined;
+    return this.code === undefined || this.sourceState.status === 'unresolved';
   }
 
   override connectedCallback(): void {
@@ -531,7 +532,7 @@ export class LyraFlag extends LyraElement {
         const candidate = await sharedFlagUrl(resolve, code, fidelity);
         if (superseded()) return;
         if (candidate === undefined) {
-          this.setSourceState({ status: 'idle', identity });
+          this.setSourceState({ status: 'unresolved', identity });
           return;
         }
         const url = safeMediaSrc(candidate, URLCtor, documentLocation);
