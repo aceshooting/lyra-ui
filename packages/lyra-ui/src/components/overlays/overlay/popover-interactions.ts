@@ -2,8 +2,9 @@ import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { findDeclarativeAction, isDeclarativeActionInert } from '../../../internal/declarative-overlay-action.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { composedContains } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { isHovered, OverlayDelayTimer } from '../../../internal/overlay-shared.js';
@@ -328,7 +329,12 @@ export class PopoverInteractionController {
     const doc = this.host.ownerDocument;
     for (const node of path) {
       if (node === doc || node === doc.body || node === doc.documentElement) break;
-      if (node instanceof Element && (node.localName === 'label' || isComposedFocusAvailable(node))) {
+      if (!isElementNode(node)) continue;
+      if (node.localName === 'label') return true;
+      if (
+        (node.hasAttribute('tabindex') || isActionableElement(node)) &&
+        isComposedFocusAvailable(node)
+      ) {
         return true;
       }
     }

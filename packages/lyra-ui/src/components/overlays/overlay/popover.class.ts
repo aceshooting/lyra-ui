@@ -895,7 +895,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
             (this.anchor instanceof Element &&
               (activeBefore === this.anchor || this.anchor.contains(activeBefore))));
         const target = this.restoreFocusTarget();
-        void this.hide();
+        void this.hide({ focusTrigger: true });
         // When Escape dismissed a popover while focus sat on its own external anchor or boundary
         // (not inside the host), return focus to the trigger unless a close listener moved focus.
         if (insideBoundary && !this.open && deepActiveElementIn(doc) === activeBefore) {

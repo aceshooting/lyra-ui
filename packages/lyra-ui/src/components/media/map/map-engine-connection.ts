@@ -227,14 +227,20 @@ export class MapEngineConnection {
           markerStyles?: { readonly mapMarkerRuntimeStyles: { readonly cssText: string } },
           engineChromeStyles?: { readonly mapEngineChromeStyles: { readonly cssText: string } },
         ): void => {
-          if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
+          if (
+            generation !== session.connection ||
+            !view.containerEl ||
+            !host.isConnected ||
+            view.failure ||
+            this.initializationFailedControls
+          ) return;
           this.#loadedMarkerStyles = markerStyles;
           this.#loadedEngineChromeStyles = engineChromeStyles;
           this.engineStylesSettled = true;
           this.constructionScheduler?.setReady(
             !!view.containerEl && this.webglReady && !!session.library && hasMapStyle(view.activeMapStyle),
           );
-          if (this.visible && !session.map) this.tryConstructMap();
+          if (this.visible && !session.map && !view.failure && !this.initializationFailedControls) this.tryConstructMap();
         };
         session.pendingLoads.observe(host.updateComplete, () => {
           if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
@@ -459,6 +465,8 @@ export class MapEngineConnection {
     }
     if (
       this.session.map ||
+      view.failure ||
+      this.initializationFailedControls ||
       !this.session.library ||
       !this.webglReady ||
       !this.engineStylesReady ||

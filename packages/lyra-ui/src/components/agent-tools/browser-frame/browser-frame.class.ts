@@ -201,14 +201,15 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   private readonly viewportObserver = new OwnedResizeObserver(this, () => this.recomputeContentRect());
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private suppressNextStatusAnnouncement = true;
+  private announcedPhase?: LyraStreamPhase;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Use the current status at connect time as the silent baseline so connected phase writes
+    // announce even when they coalesce with this reconnect update.
+    this.announcedPhase = this._phase;
     // A reattached screenshot does not fire another load event.
     if (this.hasUpdated) {
-      // Use the current status as the silent baseline on reconnect.
-      this.suppressNextStatusAnnouncement = true;
       this.requestUpdate();
       this.observeViewport();
       this.recomputeContentRect();
@@ -218,7 +219,6 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.viewportObserver.disconnect();
-    this.suppressNextStatusAnnouncement = true;
   }
 
   override adoptedCallback(): void {
@@ -226,7 +226,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     // Adoption can happen while detached, without another disconnectedCallback.
     this.viewportObserver.disconnect();
     this.announcements.adopted();
-    this.suppressNextStatusAnnouncement = true;
+    this.announcedPhase = this._phase;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -234,16 +234,18 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     this.seedFirstRenderState(() => {
       this.hasDefaultSlotContent = Array.from(this.children).some((el) => !el.getAttribute('slot'));
     });
-    // The status shown at mount is context, not a user-triggered change. Later lifecycle
-    // transitions are infrequent and useful, so announce each one as its own light-DOM addition.
-    if (this.hasUpdated && !this.suppressNextStatusAnnouncement && changed.has('phase')) {
+    // The status shown at mount or connect is context, not a user-triggered change. Later
+    // connected lifecycle transitions announce as light-DOM additions.
+    if (!this.hasUpdated) {
+      this.announcedPhase = this._phase;
+    } else if (this.isConnected && this._phase !== this.announcedPhase) {
+      this.announcedPhase = this._phase;
       this.announcements.announcePolite(this.localize(STATUS_KEY[this.phase]));
     }
   }
 
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
-    this.suppressNextStatusAnnouncement = false;
     if (!this.renderRoot.querySelector('[part="frame"]')) this.viewportObserver.clear();
     const notice = this.renderRoot.querySelector('[part="limit"]')?.textContent ?? '';
     this.announcements.transition('ping-limit', notice ? 'limited' : 'ready', notice, 'polite', true);

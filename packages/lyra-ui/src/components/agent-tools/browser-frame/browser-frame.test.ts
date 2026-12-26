@@ -85,6 +85,25 @@ describe('lr-browser-frame', () => {
     }
   });
 
+  it('announces an immediate post-adoption phase transition even before the reconnect update flushes', async () => {
+    const el = (await fixture(html`<lr-browser-frame></lr-browser-frame>`)) as LyraBrowserFrame;
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDocument = iframe.contentDocument!;
+
+    try {
+      frameDocument.body.append(el);
+      el.phase = 'connecting';
+      await el.updateComplete;
+
+      expect(sinkTexts(), 'the old document stays silent after adoption').to.deep.equal([]);
+      expect(sinkTexts('polite', frameDocument)).to.deep.equal(['Connecting…']);
+    } finally {
+      el.remove();
+      iframe.remove();
+    }
+  });
+
   it('recreates its viewport observer in the adopted owner realm and disconnects the old one', async () => {
     const el = (await fixture(html`<lr-browser-frame frame-src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></lr-browser-frame>`)) as LyraBrowserFrame;
     await el.updateComplete;

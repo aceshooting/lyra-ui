@@ -789,8 +789,12 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       length ?? {},
       length
         ? () =>
-            lengthValidityMessage(length, this.minlength, this.maxlength, (key, fallback, values) =>
-              this.localize(key, fallback, values),
+            lengthValidityMessage(
+              length,
+              this.minlength,
+              this.maxlength,
+              (key, fallback, values) => this.localize(key, fallback, values),
+              this.effectiveLocale,
             )
         : '',
     );

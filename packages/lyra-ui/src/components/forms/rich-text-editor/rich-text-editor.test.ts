@@ -7,6 +7,7 @@ import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../
 import { __setProseMirrorImporterForTesting, clearProseMirrorCache } from '../../../internal/prosemirror-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
 import '../../lr-rich-text-editor.js';
 
@@ -138,6 +139,17 @@ describe('<lr-rich-text-editor>', () => {
     el.maxlength = 3;
     await el.updateComplete;
     expect(el.validity.tooLong).to.equal(true);
+
+    const localized = await mounted(html`
+      <lr-rich-text-editor
+        .strings=${LYRA_DEFAULT_STRINGS}
+        .locale=${'de-DE'}
+        .minlength=${1200}
+        .value=${'<p>Draft</p>'}
+      ></lr-rich-text-editor>
+    `);
+    expect(localized.validity.tooShort).to.equal(true);
+    expect(localized.validationMessage).to.include(new Intl.NumberFormat('de-DE').format(1200));
   });
 
   it('counts an image toward required when remote images are allowed', async () => {

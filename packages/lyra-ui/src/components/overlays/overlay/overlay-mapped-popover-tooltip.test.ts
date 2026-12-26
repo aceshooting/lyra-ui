@@ -26,12 +26,13 @@ if (!customElements.get(composedPopoverTriggerTag)) {
 
 describe('lr-popover focus return', () => {
   async function setup(): Promise<{
+    wrapper: HTMLElement;
     el: LyraPopover;
     trigger: HTMLButtonElement;
     action: HTMLButtonElement;
     outside: HTMLButtonElement;
   }> {
-    const wrapper = await fixture(html`
+    const wrapper = (await fixture(html`
       <div>
         <button id="outside">Outside</button>
         <lr-popover>
@@ -39,37 +40,50 @@ describe('lr-popover focus return', () => {
           <button id="action">Action</button>
         </lr-popover>
       </div>
-    `);
+    `)) as HTMLElement;
     const el = wrapper.querySelector('lr-popover') as LyraPopover;
     const trigger = el.querySelector('[slot="trigger"]') as HTMLButtonElement;
     const action = el.querySelector('#action') as HTMLButtonElement;
     const outside = wrapper.querySelector('#outside') as HTMLButtonElement;
     trigger.click();
-    await el.updateComplete;
+    await waitForOverlayPosition(el);
     expect(el.open).to.be.true;
-    return { el, trigger, action, outside };
+    return { wrapper, el, trigger, action, outside };
   }
 
-  it('returns focus to the trigger after light dismiss', async () => {
-    const { el, trigger, action, outside } = await setup();
+  it('returns focus to the trigger after light dismiss on non-focusable background, and leaves focusable outside controls alone', async () => {
+    const { wrapper, el, trigger, action, outside } = await setup();
     action.focus();
+    expect(document.activeElement === action).to.equal(true);
+
+    wrapper.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    expect(el.open).to.be.false;
+    expect(document.activeElement === trigger).to.equal(true);
+
+    trigger.click();
+    await waitForOverlayPosition(el);
+    action.focus();
+    expect(document.activeElement === action).to.equal(true);
 
     outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     await el.updateComplete;
 
     expect(el.open).to.be.false;
-    expect((document.activeElement) === (trigger)).to.equal(true);
+    expect(document.activeElement === trigger).to.equal(false);
   });
 
   it('returns focus to the trigger after a programmatic open=false assignment', async () => {
     const { el, trigger, action } = await setup();
     action.focus();
+    expect(document.activeElement === action).to.equal(true);
 
     el.open = false;
     await el.updateComplete;
 
     expect(el.open).to.be.false;
-    expect((document.activeElement) === (trigger)).to.equal(true);
+    expect(document.activeElement === trigger).to.equal(true);
   });
 
   it('returns focus to the trigger after Escape on the trigger', async () => {
@@ -80,18 +94,19 @@ describe('lr-popover focus return', () => {
     await el.updateComplete;
 
     expect(el.open).to.be.false;
-    expect((document.activeElement) === (trigger)).to.equal(true);
+    expect(document.activeElement === trigger).to.equal(true);
   });
 
   it('returns focus to the trigger after Escape in the popup', async () => {
     const { el, trigger, action } = await setup();
     action.focus();
+    expect(document.activeElement === action).to.equal(true);
 
     action.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await el.updateComplete;
 
     expect(el.open).to.be.false;
-    expect((document.activeElement) === (trigger)).to.equal(true);
+    expect(document.activeElement === trigger).to.equal(true);
   });
 });
 
@@ -100,14 +115,15 @@ describe('lr-popover hide()', () => {
     const el = (await fixture(
       html`<lr-popover open><button slot="trigger">Open</button><button id="inside">Details</button></lr-popover>`,
     )) as LyraPopover;
-    await el.updateComplete;
+    await waitForOverlayPosition(el);
     const trigger = el.querySelector('button[slot="trigger"]') as HTMLButtonElement;
     const inside = el.querySelector('#inside') as HTMLButtonElement;
     inside.focus();
+    expect(document.activeElement === inside).to.equal(true);
     el.hide();
     await el.updateComplete;
     expect(el.open).to.be.false;
-    expect((document.activeElement) === (trigger)).to.equal(true);
+    expect(document.activeElement === trigger).to.equal(true);
 
     // Non-modal close must not steal focus already sitting on an unrelated outside control.
     await el.show();
