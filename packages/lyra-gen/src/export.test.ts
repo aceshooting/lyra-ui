@@ -136,15 +136,14 @@ test('a role that always sets extra properties exports them, or says what the ho
   const { isLiteralAdapter } = await import('./literal-adapter.js');
   const overlay = dashboardCatalog();
   const adapted = Object.entries(overlay.components).filter(([, component]) => isLiteralAdapter(component.prepareProperties));
-  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'period-picker', 'rating', 'stream-status']);
+  assert.deepEqual(adapted.map(([role]) => role).sort(), ['alert', 'comment-thread', 'entity-card', 'generation-metrics', 'graph', 'markdown', 'number-input', 'panel', 'period-picker', 'rating', 'stream-status']);
   const mapping = (without?: string): DashboardExportPolicy['components'] => Object.fromEntries(Object.entries(overlay.components).map(([role, component]) => [role, {
     tag: component.tag, ...(component.tag.startsWith('lr-') ? { import: `@aceshooting/lyra-ui/components/${component.tag}.js` } : {}),
     properties: [...Object.keys(component.properties), ...(component.hostProperties ?? [])].filter(name => name !== without),
   }]));
   const permissive: DashboardExportPolicy = { components: mapping(), allowText: () => true, allowProperty: () => true };
   for (const [role, component] of adapted) {
-    // Names that hold "token" are never exported, whatever they count.
-    const props = Object.fromEntries(Object.entries(component.examples![0]!.props ?? {}).filter(([name]) => !name.startsWith('token')));
+    const props = component.examples![0]!.props ?? {};
     const document: LyraGenView = { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'fixed', revision: 0, root: { ...component.examples![0]!, props } };
     const exported = exportLyraTemplate(document, overlay, permissive);
     assert.equal(exported.ok, true, `${role}: ${JSON.stringify(exported.diagnostics)}`);
@@ -301,4 +300,124 @@ test('a name that comes from visible text is exported with it, and values that n
   const overlay = dashboardCatalog();
   const stat = (props: Record<string, JsonValue>) => exportLyraTemplate({ version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'ops', revision: 1, root: { id: 's', type: 'stat', props: { label: 'Orders', ...props } } }, overlay, createCatalogExportPolicy(overlay));
   for (const props of [{ value: 1200 }, { value: '12', format: { style: 'percent' } }] as Record<string, JsonValue>[]) assert.match(stat(props).diagnostics.map(item => item.message).join(), /host locale/u);
+});
+
+test('data-grid export maps sortKey and sortDir onto sort without emitting nonexistent properties', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const makeView = (props: Record<string, JsonValue>): LyraGenView => ({
+    version: '1',
+    catalog: { id: overlay.id, version: overlay.version },
+    surfaceId: 'grid-sort',
+    revision: 0,
+    root: { id: 'orders', type: 'data-grid', props: { label: 'Orders', columns: [{ field: 'c0', label: 'A', sortable: true }], data: [{ c0: 1 }], ...props } },
+  });
+  const lit = exportLyraTemplate(makeView({ sortKey: 'c0', sortDir: 'desc' }), overlay, createCatalogExportPolicy(overlay));
+  assert.equal(lit.ok, true, JSON.stringify(lit.diagnostics));
+  if (lit.ok) {
+    assert.ok(lit.value.code.includes('.sort=${[{"id":"c0","desc":true}]}'));
+    assert.doesNotMatch(lit.value.code, /\.(?:sortKey|sortDir)=/u);
+  }
+  const htmlDoc = exportLyraTemplate(makeView({ sortKey: 'c0', sortDir: 'asc' }), overlay, createCatalogExportPolicy(overlay, { format: 'html' }));
+  assert.equal(htmlDoc.ok, true, JSON.stringify(htmlDoc.diagnostics));
+  if (htmlDoc.ok) {
+    assert.ok(htmlDoc.value.code.includes('"sort": [{"id":"c0","desc":false}]'));
+    assert.doesNotMatch(htmlDoc.value.code, /"(?:sortKey|sortDir)":/u);
+  }
+  // Unknown sortKey drops initial sort cleanly without emitting sortKey or sort.
+  const unknown = exportLyraTemplate(makeView({ sortKey: 'c9', sortDir: 'desc' }), overlay, createCatalogExportPolicy(overlay));
+  assert.equal(unknown.ok, true, JSON.stringify(unknown.diagnostics));
+  if (unknown.ok) assert.doesNotMatch(unknown.value.code, /\.(?:sort|sortKey|sortDir)=/u);
+  // Policy denying sortKey redacts it instead of deriving sort.
+  const deniedSortKey = exportLyraTemplate(makeView({ sortKey: 'c0', sortDir: 'desc' }), overlay, createCatalogExportPolicy(overlay, { allowProperty: (_node, name) => name !== 'sortKey' }));
+  assert.equal(deniedSortKey.ok, true, JSON.stringify(deniedSortKey.diagnostics));
+  if (deniedSortKey.ok) {
+    assert.doesNotMatch(deniedSortKey.value.code, /\.sort=/u);
+    assert.ok(deniedSortKey.diagnostics.some(item => item.code === 'export.redacted' && item.path.endsWith('/props/sortKey')));
+  }
+  // A policy that omits `sort` fails closed when initial sort is present rather than silently dropping it.
+  const noSortPolicy: DashboardExportPolicy = {
+    components: { 'data-grid': { tag: 'lr-data-grid', import: '@aceshooting/lyra-ui/components/lr-data-grid.js', properties: ['label', 'columns', 'data'] } },
+    allowText: () => true,
+    allowProperty: () => true,
+  };
+  assert.equal(exportLyraTemplate(makeView({ sortKey: 'c0', sortDir: 'desc' }), overlay, noSortPolicy).ok, false);
+});
+
+test('export admits telemetry token properties while still blocking auth tokens and secrets', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const makePolicy = () => createCatalogExportPolicy(overlay);
+  const runView = (root: LyraGenView['root']) => exportLyraTemplate({ version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'tok', revision: 0, root }, overlay, makePolicy());
+
+  const metricsExample = overlay.components['generation-metrics']!.examples![0]!;
+  const metrics = runView(metricsExample);
+  assert.equal(metrics.ok, true, JSON.stringify(metrics.diagnostics));
+  if (metrics.ok) {
+    assert.ok(metrics.value.code.includes('.tokenCount=${1840}'));
+    assert.ok(metrics.value.code.includes('.tokensPerSecond=${42}'));
+  }
+
+  const traceBase = overlay.components['trace-tree']!.examples![0]!;
+  const trace = runView({ ...traceBase, props: { ...traceBase.props, withTokens: true } });
+  assert.equal(trace.ok, true, JSON.stringify(trace.diagnostics));
+  if (trace.ok) assert.ok(trace.value.code.includes('.withTokens=${true}'));
+
+  const benignJson = runView({ id: 'j1', type: 'json-viewer', props: { data: { tokenCount: 512, tokenizer: 'cl100k', maxTokens: 4096 } } });
+  assert.equal(benignJson.ok, true, JSON.stringify(benignJson.diagnostics));
+  if (benignJson.ok) assert.ok(benignJson.value.code.includes('"tokenizer":"cl100k"'));
+
+  for (const key of ['token', 'accessToken', 'refresh_token', 'csrfToken', 'api_token', 'bearerToken', 'idToken', 'tokenValue', 'password', 'secret', 'authorization', 'cookie']) {
+    const redacted = runView({ id: 'j2', type: 'json-viewer', props: { data: { [key]: 'sensitive' } } });
+    // `json-viewer.data` is required, so redacting it causes export to reject rather than emit the secret.
+    assert.equal(redacted.ok, false, `expected secret key ${key} to be blocked`);
+  }
+});
+
+test('unformatted time-range exports statically while formatted time-range refuses without host locale', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const exportRange = (props: Record<string, JsonValue>, format: 'lit' | 'html' = 'lit') => exportLyraTemplate(
+    { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'tr', revision: 0, root: { id: 'tr', type: 'time-range', props } },
+    overlay,
+    createCatalogExportPolicy(overlay, { format }),
+  );
+  const plainLit = exportRange({ min: 0, max: 100, start: 10, end: 90, startLabel: 'Start', endLabel: 'End' }, 'lit');
+  assert.equal(plainLit.ok, true, JSON.stringify(plainLit.diagnostics));
+  if (plainLit.ok) assert.ok(plainLit.value.code.includes('<lr-time-range'));
+  const plainHtml = exportRange({ min: 0, max: 100, startLabel: 'Start', endLabel: 'End' }, 'html');
+  assert.equal(plainHtml.ok, true, JSON.stringify(plainHtml.diagnostics));
+
+  for (const fmt of [{ style: 'unit', unit: 'hour' }, { kind: 'date', timeZone: 'UTC' }] as readonly JsonValue[]) {
+    const formatted = exportRange({ min: 0, max: 100, startLabel: 'Start', endLabel: 'End', format: fmt });
+    assert.equal(formatted.ok, false);
+    assert.ok(formatted.diagnostics.some(item => item.message.includes('host locale')));
+  }
+
+  // sortKey without sortDir still exports ascending sort cleanly.
+  const ascGrid = exportLyraTemplate(
+    {
+      version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'g-asc', revision: 0,
+      root: { id: 'g', type: 'data-grid', props: { label: 'Items', columns: [{ field: 'c0', label: 'A' }], data: [{ c0: 1 }], sortKey: 'c0' } },
+    },
+    overlay,
+    createCatalogExportPolicy(overlay),
+  );
+  assert.equal(ascGrid.ok, true, JSON.stringify(ascGrid.diagnostics));
+  if (ascGrid.ok) assert.ok(ascGrid.value.code.includes('.sort=${[{"id":"c0","desc":false}]}'));
+
+  // Unsafe URL values mapped onto element href/src/url properties are rejected at export time.
+  const rawUrlCatalog: LyraGenCatalog = {
+    id: 'link-test', version: '1',
+    components: {
+      link: { tag: 'lr-button', properties: { dest: { type: 'string' }, label: { type: 'string' } }, elementProperties: { dest: 'href' }, required: ['label'] },
+    },
+  };
+  const badHref = exportLyraTemplate(
+    { version: '1', catalog: { id: 'link-test', version: '1' }, surfaceId: 'l', revision: 0, root: { id: 'r', type: 'link', props: { label: 'Go', dest: 'javascript:alert(1)' } } },
+    rawUrlCatalog,
+    createCatalogExportPolicy(rawUrlCatalog),
+  );
+  assert.equal(badHref.ok, false);
+  assert.ok(badHref.diagnostics.some(item => item.message.includes('Unsafe URL')));
 });

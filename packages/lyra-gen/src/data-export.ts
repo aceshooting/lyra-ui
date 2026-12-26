@@ -1,6 +1,7 @@
 import { capOption, exportFailure as failure } from './data-export-csv.js';
 import { tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
 import { numberFormatter } from './catalogs/number-format.js';
+import { safeKey } from './json-admission.js';
 import { utf8Bytes } from './json-bytes.js';
 import { readPointer } from './references.js';
 import type { LyraGenSurfaceState, LyraGenViewStateSource } from './runtime.js';
@@ -89,18 +90,43 @@ const MAX_NODES = 20_000;
 const MAX_DEPTH = 64;
 
 type Bag = Readonly<Record<string, JsonValue>>;
+interface CellBudget { remaining: number }
+class ExportLimitError extends Error {}
+const reserve = (budget: CellBudget, needed: number): void => {
+  if (needed > budget.remaining) throw new ExportLimitError();
+  budget.remaining -= needed;
+};
+const reserveRows = (budget: CellBudget, rowCount: number, colCount: number): void => {
+  reserve(budget, rowCount * Math.max(1, colCount));
+};
 const isBag = (value: unknown): value is Bag => value !== null && typeof value === 'object' && !Array.isArray(value);
 const list = (value: unknown): readonly JsonValue[] => Array.isArray(value) ? value as readonly JsonValue[] : [];
 const cell = (value: unknown): DataExportCell => typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) ? value : null;
 const text = (value: unknown): string => typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
 const own = (row: Bag, key: string): unknown => { const descriptor = Object.getOwnPropertyDescriptor(row, key); return descriptor && 'value' in descriptor ? descriptor.value : undefined; };
+function ownEntries(source: Bag): (readonly [string, JsonValue])[] {
+  const entries: (readonly [string, JsonValue])[] = [];
+  for (const key of Object.keys(source)) {
+    if (!safeKey(key)) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (descriptor && 'value' in descriptor && descriptor.enumerable) entries.push([key, descriptor.value as JsonValue]);
+  }
+  return entries;
+}
 
 function resolved(node: LyraGenNode, state?: LyraGenSurfaceState): Bag {
-  const values: Record<string, JsonValue> = { ...node.props };
+  const values: Record<string, JsonValue> = Object.create(null) as Record<string, JsonValue>;
+  const rawProps = own(node as unknown as Bag, 'props');
+  if (isBag(rawProps)) for (const [key, value] of ownEntries(rawProps)) values[key] = value;
   if (!state) return values;
-  for (const source of [node.bindings, node.reads]) for (const [key, pointer] of Object.entries(source ?? {})) {
-    const value = readPointer(state.values, pointer);
-    if (value.ok) values[key] = value.value;
+  for (const field of ['bindings', 'reads'] as const) {
+    const source = own(node as unknown as Bag, field);
+    if (!isBag(source)) continue;
+    for (const [key, pointer] of ownEntries(source)) {
+      if (typeof pointer !== 'string') continue;
+      const value = readPointer(state.values, pointer);
+      if (value.ok) values[key] = value.value;
+    }
   }
   return values;
 }
@@ -146,26 +172,28 @@ function displayedNumber(format: unknown, locale: string): ((value: number) => s
  * effective code: the row's valid code, else the column `currency`, else empty, as displayed.
  * With a `locale`, formatted columns hold their display text instead.
  */
-function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> {
-  const exported = new Set(columns.map(column => text(column[field])));
+function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings, budget: CellBudget, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> {
+  const exported = new Set(columns.map(column => text(own(column, field))));
   const headers: string[] = [];
   const cells: ((row: Bag) => DataExportCell)[] = [];
   for (const column of columns) {
-    const label = text(column['label']);
-    const key = text(column[field]);
-    if (locale !== undefined && isBag(column['format'])) {
+    const label = text(own(column, 'label'));
+    const key = text(own(column, field));
+    const format = own(column, 'format');
+    if (locale !== undefined && isBag(format)) {
       headers.push(label);
-      cells.push(displayedColumn(column['format'] as unknown as TableValueFormat, key, locale));
+      cells.push(displayedColumn(format as unknown as TableValueFormat, key, locale));
       continue;
     }
-    headers.push(label + formatSuffix(column['format']));
+    headers.push(label + formatSuffix(format));
     cells.push(row => cell(own(row, key)));
-    const codeKey = currencyKey(column['format']);
+    const codeKey = currencyKey(format);
     if (!codeKey || exported.has(codeKey)) continue;
-    const fallback = text((column['format'] as Bag)['currency']).toUpperCase() || null;
+    const fallback = text(own(format as Bag, 'currency')).toUpperCase() || null;
     headers.push(`${label} (${h.unit})`);
     cells.push(row => { const code = own(row, codeKey); return typeof code === 'string' && CURRENCY_CODE.test(code) ? code : fallback; });
   }
+  reserveRows(budget, rows.length, headers.length);
   return { columns: headers, rows: rows.map(row => cells.map(read => read(row))) };
 }
 
@@ -174,180 +202,324 @@ function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key
  * here (layout, form controls, prose, media, navigation) never produces a table.
  */
 export const exportableRoles: ReadonlySet<string> = Object.freeze(new Set([
-  'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comparison', 'context-meter', 'data-grid', 'data-view', 'donut-chart',
-  'funnel', 'gantt', 'gauge', 'graph', 'heatmap', 'histogram', 'histogram-core', 'horizontal-bar', 'kanban', 'kpi-row', 'map', 'mind-map', 'number-ticker', 'pivot-table',
+  'bar-list', 'bubble-chart', 'box-plot', 'budget-meter', 'calendar', 'category-bar', 'chart', 'chord', 'comment-thread', 'comparison', 'context-meter', 'data-grid', 'data-view', 'donut-chart',
+  'flame-graph', 'funnel', 'gantt', 'gauge', 'graph', 'heatmap', 'histogram', 'histogram-core', 'horizontal-bar', 'kanban', 'kpi-row', 'log-viewer', 'map', 'mind-map', 'number-ticker', 'pivot-table',
   'radar-chart', 'radial-bar', 'radial-chart', 'sankey', 'scatter-chart', 'scheduler', 'series-chart', 'span-waterfall', 'sparkline', 'stat', 'table', 'test-results',
-  'tile-map', 'time-strip', 'timeline', 'trace-tree', 'tracker', 'tree', 'treemap', 'word-cloud',
+  'tile-map', 'time-strip', 'timeline', 'trace-tree', 'tracker', 'tree', 'treemap', 'waterfall-chart', 'word-cloud',
 ])) as ReadonlySet<string>;
 
-function outline(items: readonly JsonValue[], parent: string | null, depth: number, rows: DataExportCell[][], row: (item: Bag, parent: string | null) => DataExportCell[]): void {
+function outline(items: readonly JsonValue[], parent: string | null, depth: number, rows: DataExportCell[][], budget: CellBudget, colWidth: number, row: (item: Bag, parent: string | null) => DataExportCell[], idKey = 'id'): void {
   if (depth > 4) return;
-  for (const item of items) if (isBag(item)) { rows.push(row(item, parent)); outline(list(item['children']), text(item['id']), depth + 1, rows, row); }
+  for (const item of items) if (isBag(item)) {
+    reserve(budget, colWidth);
+    rows.push(row(item, parent));
+    outline(list(own(item, 'children')), text(own(item, idKey)) || text(own(item, 'name')), depth + 1, rows, budget, colWidth, row, idKey);
+  }
 }
 
-function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: LyraGenSurfaceState, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
+function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, budget: CellBudget, state?: LyraGenSurfaceState, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
   switch (node.type) {
     case 'table': case 'data-grid': {
       const grid = node.type === 'data-grid';
-      return tableColumns(list(props['columns']).filter(isBag), list(props[grid ? 'data' : 'rows']).filter(isBag), grid ? 'field' : 'key', h, locale);
+      return tableColumns(list(props['columns']).filter(isBag), list(props[grid ? 'data' : 'rows']).filter(isBag), grid ? 'field' : 'key', h, budget, locale);
     }
     case 'chart': case 'series-chart': case 'donut-chart': case 'radial-chart': case 'radar-chart': case 'horizontal-bar': {
       const labels = list(props['labels']);
       const datasets = list(props['datasets']).filter(isBag);
-      return { columns: [h.label, ...datasets.map(dataset => text(dataset['label']))], rows: labels.map((label, index) => [cell(label), ...datasets.map(dataset => cell(list(dataset['data'])[index]))]) };
+      const columns = [h.label, ...datasets.map(dataset => text(own(dataset, 'label')))];
+      reserveRows(budget, labels.length, columns.length);
+      return { columns, rows: labels.map((label, index) => [cell(label), ...datasets.map(dataset => cell(list(own(dataset, 'data'))[index]))]) };
     }
     case 'heatmap': {
       const data = props['data'];
       if (!isBag(data)) return undefined;
-      const columns = list(data['colLabels']);
-      const values = list(data['values']);
-      return { columns: ['', ...columns.map(text)], rows: list(data['rowLabels']).map((label, row) => [cell(label), ...columns.map((_, column) => cell(list(values[row])[column]))]) };
+      const colLabels = list(own(data, 'colLabels'));
+      const rowLabels = list(own(data, 'rowLabels'));
+      const values = list(own(data, 'values'));
+      const columns = ['', ...colLabels.map(text)];
+      reserveRows(budget, rowLabels.length, columns.length);
+      return { columns, rows: rowLabels.map((label, row) => [cell(label), ...colLabels.map((_, column) => cell(list(values[row])[column]))]) };
     }
     case 'funnel': {
       const stages = list(props['stages']).filter(isBag);
       const comparison = list(props['comparison']).filter(isBag);
       const compared = comparison.length > 0;
-      return { columns: compared ? [h.stage, h.value, text(props['comparisonLabel']) || h.comparison] : [h.stage, h.value], rows: stages.map((stage, index) => compared ? [cell(stage['label']), cell(stage['value']), cell(comparison[index]?.['value'])] : [cell(stage['label']), cell(stage['value'])]) };
+      const columns = compared ? [h.stage, h.value, text(props['comparisonLabel']) || h.comparison] : [h.stage, h.value];
+      reserveRows(budget, stages.length, columns.length);
+      return { columns, rows: stages.map((stage, index) => compared ? [cell(own(stage, 'label')), cell(own(stage, 'value')), cell(comparison[index] ? own(comparison[index]!, 'value') : undefined)] : [cell(own(stage, 'label')), cell(own(stage, 'value'))]) };
     }
-    case 'stat': return { columns: [h.label, h.value, h.unit, h.caption, h.delta], rows: [[cell(props['label']), cell(props['value']), cell(props['unit']), cell(props['caption']), cell(props['deltaPercent'])]] };
-    case 'gauge': return { columns: [h.label, h.value, h.min, h.max], rows: [[cell(props['label']), cell(props['value']), cell(props['min']), cell(props['max'])]] };
-    case 'budget-meter': return { columns: [h.label, h.used, h.limit, h.unit], rows: [[cell(props['label']), cell(props['used']), cell(props['limit']), cell(props['unit'])]] };
-    case 'number-ticker': return { columns: [h.value], rows: [[cell(props['value'])]] };
-    case 'sparkline': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+    case 'stat': reserve(budget, 5); return { columns: [h.label, h.value, h.unit, h.caption, h.delta], rows: [[cell(props['label']), cell(props['value']), cell(props['unit']), cell(props['caption']), cell(props['deltaPercent'])]] };
+    case 'gauge': reserve(budget, 4); return { columns: [h.label, h.value, h.min, h.max], rows: [[cell(props['label']), cell(props['value']), cell(props['min']), cell(props['max'])]] };
+    case 'budget-meter': reserve(budget, 4); return { columns: [h.label, h.used, h.limit, h.unit], rows: [[cell(props['label']), cell(props['used']), cell(props['limit']), cell(props['unit'])]] };
+    case 'number-ticker': reserve(budget, 1); return { columns: [h.value], rows: [[cell(props['value'])]] };
+    case 'sparkline': {
+      const values = list(props['values']);
+      reserveRows(budget, values.length, 2);
+      return { columns: [h.index, h.value], rows: values.map((value, index) => [index, cell(value)]) };
+    }
     case 'treemap': {
       const rows: DataExportCell[][] = [];
-      outline(list(props['nodes']), null, 0, rows, (item, parent) => [cell(item['id']), cell(item['label']), cell(item['value']), parent]);
+      outline(list(props['nodes']), null, 0, rows, budget, 4, (item, parent) => [cell(own(item, 'id')), cell(own(item, 'label')), cell(own(item, 'value')), parent]);
       return { columns: [h.id, h.label, h.value, h.parent], rows };
     }
+    case 'flame-graph': {
+      const rows: DataExportCell[][] = [];
+      const root = props['data'];
+      if (isBag(root)) outline([root], null, 0, rows, budget, 5, (item, parent) => [cell(own(item, 'id')), cell(own(item, 'name')), cell(own(item, 'value')), parent, cell(own(item, 'category'))]);
+      return { columns: [h.id, h.label, h.value, h.parent, h.group], rows };
+    }
+    case 'waterfall-chart': {
+      const steps = list(props['steps']).filter(isBag);
+      reserveRows(budget, steps.length, 5);
+      return { columns: [h.id, h.label, h.value, h.kind, h.text], rows: steps.map(step => [cell(own(step, 'id')), cell(own(step, 'label')), cell(own(step, 'value')), cell(own(step, 'kind')), cell(own(step, 'note'))]) };
+    }
+    case 'log-viewer': {
+      const entries = list(props['entries']).filter(isBag);
+      reserveRows(budget, entries.length, 4);
+      return { columns: [h.time, h.status, h.source, h.text], rows: entries.map(entry => [cell(own(entry, 'timestamp')), cell(own(entry, 'level')), cell(own(entry, 'source')), cell(own(entry, 'message'))]) };
+    }
+    case 'comment-thread': {
+      const comments = list(props['comments']).filter(isBag);
+      reserveRows(budget, comments.length, 5);
+      return { columns: [h.id, h.parent, h.group, h.time, h.text], rows: comments.map(comment => [cell(own(comment, 'id')), cell(own(comment, 'parentId')), cell(own(comment, 'author')), cell(own(comment, 'timestamp')), cell(own(comment, 'body'))]) };
+    }
     case 'sankey': {
-      const names = new Map(list(props['nodes']).filter(isBag).map(item => [text(item['id']), text(item['label'])] as const));
+      const names = new Map(list(props['nodes']).filter(isBag).map(item => [text(own(item, 'id')), text(own(item, 'label'))] as const));
       const name = (id: unknown): string => names.get(text(id)) ?? text(id);
-      return { columns: [h.source, h.target, h.value], rows: list(props['links']).filter(isBag).map(link => [name(link['source']), name(link['target']), cell(link['value'])]) };
+      const links = list(props['links']).filter(isBag);
+      reserveRows(budget, links.length, 3);
+      return { columns: [h.source, h.target, h.value], rows: links.map(link => [name(own(link, 'source')), name(own(link, 'target')), cell(own(link, 'value'))]) };
     }
-    case 'kpi-row': return { columns: [h.label, h.value, h.caption, h.delta], rows: list(props['items']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['caption']), cell(item['deltaPercent'])]) };
+    case 'kpi-row': {
+      const items = list(props['items']).filter(isBag);
+      reserveRows(budget, items.length, 4);
+      return { columns: [h.label, h.value, h.caption, h.delta], rows: items.map(item => [cell(own(item, 'label')), cell(own(item, 'value')), cell(own(item, 'caption')), cell(own(item, 'deltaPercent'))]) };
+    }
     case 'comparison': {
-      const columns = list(props['columns']);
-      return { columns: [h.label, ...columns.map(text)], rows: list(props['rows']).filter(isBag).map(row => [cell(row['label']), ...columns.map((_, index) => cell(list(row['values'])[index]))]) };
+      const colNames = list(props['columns']);
+      const rows = list(props['rows']).filter(isBag);
+      const columns = [h.label, ...colNames.map(text)];
+      reserveRows(budget, rows.length, columns.length);
+      return { columns, rows: rows.map(row => [cell(own(row, 'label')), ...colNames.map((_, index) => cell(list(own(row, 'values'))[index]))]) };
     }
-    case 'bar-list': return { columns: [h.label, h.value], rows: list(props['items']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
-    case 'radial-bar': return { columns: [h.label, h.value, h.max], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value']), cell(item['max'] ?? props['max'])]) };
-    case 'context-meter': return { columns: [h.label, h.value], rows: list(props['segments']).filter(isBag).map(item => [cell(item['label']), cell(item['value'])]) };
-    case 'tile-map': return { columns: [h.id, h.label, text(props['valueLabel']) || h.value], rows: list(props['regions']).filter(isBag).map(item => [cell(item['code']), cell(item['label']), cell(item['value'])]) };
-    case 'histogram': case 'histogram-core': return { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+    case 'bar-list': {
+      const items = list(props['items']).filter(isBag);
+      reserveRows(budget, items.length, 2);
+      return { columns: [h.label, h.value], rows: items.map(item => [cell(own(item, 'label')), cell(own(item, 'value'))]) };
+    }
+    case 'radial-bar': {
+      const segments = list(props['segments']).filter(isBag);
+      reserveRows(budget, segments.length, 3);
+      return { columns: [h.label, h.value, h.max], rows: segments.map(item => [cell(own(item, 'label')), cell(own(item, 'value')), cell(own(item, 'max') ?? props['max'])]) };
+    }
+    case 'context-meter': {
+      const segments = list(props['segments']).filter(isBag);
+      reserveRows(budget, segments.length, 2);
+      return { columns: [h.label, h.value], rows: segments.map(item => [cell(own(item, 'label')), cell(own(item, 'value'))]) };
+    }
+    case 'tile-map': {
+      const regions = list(props['regions']).filter(isBag);
+      reserveRows(budget, regions.length, 3);
+      return { columns: [h.id, h.label, text(props['valueLabel']) || h.value], rows: regions.map(item => [cell(own(item, 'code')), cell(own(item, 'label')), cell(own(item, 'value'))]) };
+    }
+    case 'histogram': case 'histogram-core': {
+      const values = list(props['values']);
+      reserveRows(budget, values.length, 2);
+      return { columns: [h.index, h.value], rows: values.map((value, index) => [index, cell(value)]) };
+    }
     case 'category-bar': {
+      const values = list(props['values']);
       const variants = list(props['variants']);
-      return variants.length ? { columns: [h.index, h.value, h.group], rows: list(props['values']).map((value, index) => [index, cell(value), cell(variants[index])]) } : { columns: [h.index, h.value], rows: list(props['values']).map((value, index) => [index, cell(value)]) };
+      const columns = variants.length ? [h.index, h.value, h.group] : [h.index, h.value];
+      reserveRows(budget, values.length, columns.length);
+      return variants.length ? { columns, rows: values.map((value, index) => [index, cell(value), cell(variants[index])]) } : { columns, rows: values.map((value, index) => [index, cell(value)]) };
     }
     case 'box-plot': {
       const labels = list(props['labels']);
       const rows: DataExportCell[][] = [];
-      for (const dataset of list(props['datasets']).filter(isBag)) labels.forEach((label, index) => {
-        const box = list(dataset['data'])[index];
-        if (isBag(box)) rows.push([cell(label), cell(dataset['label']), cell(box['min']), cell(box['q1']), cell(box['median']), cell(box['q3']), cell(box['max'])]);
-      });
+      for (const dataset of list(props['datasets']).filter(isBag)) {
+        const data = list(own(dataset, 'data'));
+        const groupLabel = own(dataset, 'label');
+        labels.forEach((label, index) => {
+          const box = data[index];
+          if (isBag(box)) {
+            reserve(budget, 7);
+            rows.push([cell(label), cell(groupLabel), cell(own(box, 'min')), cell(own(box, 'q1')), cell(own(box, 'median')), cell(own(box, 'q3')), cell(own(box, 'max'))]);
+          }
+        });
+      }
       return { columns: [h.label, h.group, h.min, h.q1, h.median, h.q3, h.max], rows };
     }
     case 'scatter-chart': case 'bubble-chart': {
       const bubbles = node.type === 'bubble-chart';
+      const colWidth = bubbles ? 5 : 3;
       const rows: DataExportCell[][] = [];
-      for (const dataset of list(props['datasets']).filter(isBag)) for (const point of list(dataset['points']).filter(isBag)) rows.push(bubbles ? [cell(dataset['label']), cell(point['label']), cell(point['x']), cell(point['y']), cell(point['r'])] : [cell(dataset['label']), cell(point['x']), cell(point['y'])]);
+      for (const dataset of list(props['datasets']).filter(isBag)) {
+        const groupLabel = own(dataset, 'label');
+        for (const point of list(own(dataset, 'points')).filter(isBag)) {
+          reserve(budget, colWidth);
+          rows.push(bubbles ? [cell(groupLabel), cell(own(point, 'label')), cell(own(point, 'x')), cell(own(point, 'y')), cell(own(point, 'r'))] : [cell(groupLabel), cell(own(point, 'x')), cell(own(point, 'y'))]);
+        }
+      }
       return { columns: bubbles ? [h.group, h.label, h.x, h.y, h.radius] : [h.group, h.x, h.y], rows };
     }
     case 'tracker': {
-      const names = new Map(list(props['categories']).filter(isBag).map(item => [text(item['id']), text(item['label']) || text(item['id'])] as const));
-      return { columns: [h.id, h.label, h.group], rows: list(props['items']).filter(isBag).map(item => [cell(item['id']), cell(item['label']), names.get(text(item['categoryId'])) ?? cell(item['categoryId'])]) };
+      const names = new Map(list(props['categories']).filter(isBag).map(item => [text(own(item, 'id')), text(own(item, 'label')) || text(own(item, 'id'))] as const));
+      const items = list(props['items']).filter(isBag);
+      reserveRows(budget, items.length, 3);
+      return { columns: [h.id, h.label, h.group], rows: items.map(item => { const cat = own(item, 'categoryId'); return [cell(own(item, 'id')), cell(own(item, 'label')), names.get(text(cat)) ?? cell(cat)]; }) };
     }
     case 'chord': {
       const entities = list(props['entities']).filter(isBag);
       const matrix = list(props['matrix']);
-      return { columns: ['', ...entities.map(entity => text(entity['label']))], rows: entities.map((entity, row) => [cell(entity['label']), ...entities.map((_, column) => cell(list(matrix[row])[column]))]) };
+      const columns = ['', ...entities.map(entity => text(own(entity, 'label')))];
+      reserveRows(budget, entities.length, columns.length);
+      return { columns, rows: entities.map((entity, row) => [cell(own(entity, 'label')), ...entities.map((_, column) => cell(list(matrix[row])[column]))]) };
     }
     case 'graph': {
-      const names = new Map(list(props['nodes']).filter(isBag).map(item => [text(item['id']), text(item['label'])] as const));
+      const names = new Map(list(props['nodes']).filter(isBag).map(item => [text(own(item, 'id')), text(own(item, 'label'))] as const));
       const name = (id: unknown): string => names.get(text(id)) ?? text(id);
-      return { columns: [h.source, h.target, h.label], rows: list(props['edges']).filter(isBag).map(edge => [name(edge['source']), name(edge['target']), cell(edge['label'])]) };
+      const edges = list(props['edges']).filter(isBag);
+      reserveRows(budget, edges.length, 3);
+      return { columns: [h.source, h.target, h.label], rows: edges.map(edge => [name(own(edge, 'source')), name(own(edge, 'target')), cell(own(edge, 'label'))]) };
     }
     case 'tree': case 'mind-map': {
       const rows: DataExportCell[][] = [];
-      outline(list(props[node.type === 'tree' ? 'data' : 'topics']), null, 0, rows, (item, parent) => [cell(item['id']), cell(item['label']), parent]);
+      outline(list(props[node.type === 'tree' ? 'data' : 'topics']), null, 0, rows, budget, 3, (item, parent) => [cell(own(item, 'id')), cell(own(item, 'label')), parent]);
       return { columns: [h.id, h.label, h.parent], rows };
     }
     case 'test-results': {
       const rows: DataExportCell[][] = [];
-      for (const suite of list(props['suites']).filter(isBag)) for (const entry of list(suite['tests']).filter(isBag)) rows.push([cell(suite['name']), cell(entry['name']), cell(entry['status']), cell(entry['durationMs']), cell(entry['message'])]);
+      for (const suite of list(props['suites']).filter(isBag)) {
+        const suiteName = own(suite, 'name');
+        for (const entry of list(own(suite, 'tests')).filter(isBag)) {
+          reserve(budget, 5);
+          rows.push([cell(suiteName), cell(own(entry, 'name')), cell(own(entry, 'status')), cell(own(entry, 'durationMs')), cell(own(entry, 'message'))]);
+        }
+      }
       return { columns: [h.group, h.label, h.status, h.duration, h.text], rows };
     }
-    case 'trace-tree': case 'span-waterfall': return { columns: [h.id, h.label, h.parent, h.kind, h.start, h.end, h.status, h.text], rows: list(props['spans']).filter(isBag).map(span => [cell(span['id']), cell(span['name']), cell(span['parentId']), cell(span['kind']), cell(span['startMs']), cell(span['endMs']), cell(span['status']), cell(span['detail'])]) };
-    case 'calendar': return { columns: [h.id, h.label, h.start, h.end, h.location, h.text], rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['start']), cell(event['end']), cell(event['location']), cell(event['description'])]) };
-    case 'timeline': return { columns: [h.time, h.text, h.group], rows: (node.children ?? []).filter(child => child.type === 'timeline-item').map(child => { const item = resolved(child, state); return [cell(item['timestamp']), cell(child.text), cell(item['variant'])]; }) };
+    case 'trace-tree': case 'span-waterfall': {
+      const spans = list(props['spans']).filter(isBag);
+      reserveRows(budget, spans.length, 8);
+      return { columns: [h.id, h.label, h.parent, h.kind, h.start, h.end, h.status, h.text], rows: spans.map(span => [cell(own(span, 'id')), cell(own(span, 'name')), cell(own(span, 'parentId')), cell(own(span, 'kind')), cell(own(span, 'startMs')), cell(own(span, 'endMs')), cell(own(span, 'status')), cell(own(span, 'detail'))]) };
+    }
+    case 'calendar': {
+      const events = list(props['events']).filter(isBag);
+      reserveRows(budget, events.length, 6);
+      return { columns: [h.id, h.label, h.start, h.end, h.location, h.text], rows: events.map(event => [cell(own(event, 'id')), cell(own(event, 'title')), cell(own(event, 'start')), cell(own(event, 'end')), cell(own(event, 'location')), cell(own(event, 'description'))]) };
+    }
+    case 'timeline': {
+      const children = (node.children ?? []).filter(child => child.type === 'timeline-item');
+      reserveRows(budget, children.length, 3);
+      return { columns: [h.time, h.text, h.group], rows: children.map(child => { const item = resolved(child, state); return [cell(item['timestamp']), cell(own(child as unknown as Bag, 'text')), cell(item['variant'])]; }) };
+    }
     case 'map': {
       // One table: a `kind` column (the literal `marker` or `region`) separates point rows from region values.
       const rows: DataExportCell[][] = [];
-      for (const marker of list(props['markers']).filter(isBag)) { const at = list(marker['lngLat']); rows.push(['marker', cell(marker['id']), cell(marker['label']), cell(at[0]), cell(at[1]), null]); }
+      for (const marker of list(props['markers']).filter(isBag)) {
+        const at = list(own(marker, 'lngLat'));
+        reserve(budget, 6);
+        rows.push(['marker', cell(own(marker, 'id')), cell(own(marker, 'label')), cell(at[0]), cell(at[1]), null]);
+      }
       const choropleth = props['choropleth'];
-      if (isBag(choropleth) && isBag(choropleth['values'])) for (const [code, value] of Object.entries(choropleth['values'])) rows.push(['region', code, null, null, null, cell(value)]);
+      const choroplethValues = isBag(choropleth) ? own(choropleth, 'values') : undefined;
+      if (isBag(choroplethValues)) {
+        for (const [code, value] of ownEntries(choroplethValues)) {
+          reserve(budget, 6);
+          rows.push(['region', code, null, null, null, cell(value)]);
+        }
+      }
       return { columns: [h.kind, h.id, h.label, h.longitude, h.latitude, h.value], rows };
     }
-    case 'word-cloud': return { columns: [h.text, h.weight, h.group], rows: list(props['words']).filter(isBag).map(word => [cell(word['text']), cell(word['weight']), cell(word['group'])]) };
+    case 'word-cloud': {
+      const words = list(props['words']).filter(isBag);
+      reserveRows(budget, words.length, 3);
+      return { columns: [h.text, h.weight, h.group], rows: words.map(word => [cell(own(word, 'text')), cell(own(word, 'weight')), cell(own(word, 'group'))]) };
+    }
     case 'pivot-table': {
       const fields = list(props['fields']).filter(isBag);
       const rows = list(props['data']).filter(isBag);
+      const columns = fields.map(field => text(own(field, 'label')) || text(own(field, 'id')));
+      reserveRows(budget, rows.length, columns.length);
       return {
-        columns: fields.map(field => text(field['label']) || text(field['id'])),
-        rows: rows.map(row => fields.map(field => cell(own(row, text(field['id']))))),
+        columns,
+        rows: rows.map(row => fields.map(field => cell(own(row, text(own(field, 'id')))))),
       };
     }
     case 'data-view': {
-      const columns = list(props['columns']).filter(isBag);
+      const colDefs = list(props['columns']).filter(isBag);
       const rows = list(props['rows']).filter(isBag);
+      const columns = colDefs.map(column => text(own(column, 'label')) || text(own(column, 'id')));
+      reserveRows(budget, rows.length, columns.length);
       return {
-        columns: columns.map(column => text(column['label']) || text(column['id'])),
-        rows: rows.map(row => columns.map(column => cell(own(row, text(column['id']))))),
+        columns,
+        rows: rows.map(row => colDefs.map(column => cell(own(row, text(own(column, 'id')))))),
       };
     }
     case 'kanban': {
-      const cols = new Map(list(props['columns']).filter(isBag).map(column => [text(column['id']), text(column['label']) || text(column['id'])] as const));
-      const lanes = new Map(list(props['lanes']).filter(isBag).map(lane => [text(lane['id']), text(lane['label']) || text(lane['id'])] as const));
+      const cols = new Map(list(props['columns']).filter(isBag).map(column => [text(own(column, 'id')), text(own(column, 'label')) || text(own(column, 'id'))] as const));
+      const lanes = new Map(list(props['lanes']).filter(isBag).map(lane => [text(own(lane, 'id')), text(own(lane, 'label')) || text(own(lane, 'id'))] as const));
+      const cards = list(props['cards']).filter(isBag);
+      reserveRows(budget, cards.length, 5);
       return {
         columns: [h.id, h.label, h.status, h.group, h.text],
-        rows: list(props['cards']).filter(isBag).map(card => [
-          cell(card['id']),
-          cell(card['label']),
-          cols.get(text(card['column'])) ?? cell(card['column']),
-          card['lane'] === undefined ? null : lanes.get(text(card['lane'])) ?? cell(card['lane']),
-          cell(card['description']),
-        ]),
+        rows: cards.map(card => {
+          const col = own(card, 'column');
+          const lane = own(card, 'lane');
+          return [
+            cell(own(card, 'id')),
+            cell(own(card, 'label')),
+            cols.get(text(col)) ?? cell(col),
+            lane === undefined ? null : lanes.get(text(lane)) ?? cell(lane),
+            cell(own(card, 'description')),
+          ];
+        }),
       };
     }
     case 'gantt': {
-      const resources = new Map(list(props['resources']).filter(isBag).map(resource => [text(resource['id']), text(resource['name']) || text(resource['id'])] as const));
+      const resources = new Map(list(props['resources']).filter(isBag).map(resource => [text(own(resource, 'id')), text(own(resource, 'name')) || text(own(resource, 'id'))] as const));
+      const tasks = list(props['tasks']).filter(isBag);
+      reserveRows(budget, tasks.length, 7);
       return {
         columns: [h.id, h.label, h.parent, h.start, h.end, h.value, h.group],
-        rows: list(props['tasks']).filter(isBag).map(task => [
-          cell(task['id']),
-          cell(task['title']),
-          cell(task['parent']),
-          cell(task['start']),
-          cell(task['end']),
-          cell(task['progress']),
-          task['resourceId'] === undefined ? null : resources.get(text(task['resourceId'])) ?? cell(task['resourceId']),
-        ]),
+        rows: tasks.map(task => {
+          const resourceId = own(task, 'resourceId');
+          return [
+            cell(own(task, 'id')),
+            cell(own(task, 'title')),
+            cell(own(task, 'parent')),
+            cell(own(task, 'start')),
+            cell(own(task, 'end')),
+            cell(own(task, 'progress')),
+            resourceId === undefined ? null : resources.get(text(resourceId)) ?? cell(resourceId),
+          ];
+        }),
       };
     }
-    case 'scheduler': return {
-      columns: [h.id, h.label, h.start, h.end],
-      rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['date']), cell(event['end'])]),
-    };
+    case 'scheduler': {
+      const events = list(props['events']).filter(isBag);
+      reserveRows(budget, events.length, 4);
+      return {
+        columns: [h.id, h.label, h.start, h.end],
+        rows: events.map(event => [cell(own(event, 'id')), cell(own(event, 'title')), cell(own(event, 'date')), cell(own(event, 'end'))]),
+      };
+    }
     case 'time-strip': {
-      const kinds = new Map(list(props['kinds']).filter(isBag).map(kind => [text(kind['kind']), text(kind['label']) || text(kind['kind'])] as const));
+      const kinds = new Map(list(props['kinds']).filter(isBag).map(kind => [text(own(kind, 'kind')), text(own(kind, 'label')) || text(own(kind, 'kind'))] as const));
+      const segments = list(props['segments']).filter(isBag);
+      reserveRows(budget, segments.length, 4);
       return {
         columns: [h.start, h.end, h.kind, h.label],
-        rows: list(props['segments']).filter(isBag).map(segment => [
-          cell(segment['start']),
-          cell(segment['end']),
-          kinds.get(text(segment['kind'])) ?? cell(segment['kind']),
-          cell(segment['label'] ?? segment['shortLabel']),
-        ]),
+        rows: segments.map(segment => {
+          const kind = own(segment, 'kind');
+          return [
+            cell(own(segment, 'start')),
+            cell(own(segment, 'end')),
+            kinds.get(text(kind)) ?? cell(kind),
+            cell(own(segment, 'label') ?? own(segment, 'shortLabel')),
+          ];
+        }),
       };
     }
     default: return undefined;
@@ -360,9 +532,11 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: Lyr
  * export menu entries without building the tables.
  */
 export function canExportNode(node: LyraGenNode, state?: LyraGenSurfaceState): boolean {
-  if (!exportableRoles.has(node.type)) return false;
-  const built = build(node, resolved(node, state), DEFAULT_HEADINGS, state);
-  return built !== undefined && built.rows.length > 0;
+  try {
+    if (!isBag(node) || typeof node.type !== 'string' || !exportableRoles.has(node.type)) return false;
+    const built = build(node, resolved(node, state), DEFAULT_HEADINGS, { remaining: HARD_MAX_CELLS }, state);
+    return built !== undefined && built.rows.length > 0;
+  } catch { return false; }
 }
 
 /**
@@ -388,46 +562,60 @@ export function exportViewData(view: LyraGenView, state?: LyraGenSurfaceState, o
 export function exportViewData(source: ExportableViewElement | LyraGenViewStateSource, options?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
 export function exportViewData(input: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third?: DataExportOptions): LyraGenResult<readonly DataExportTable[]>;
 export function exportViewData(input: ExportSource | LyraGenViewStateSource, second?: LyraGenSurfaceState | DataExportOptions, third: DataExportOptions = {}): LyraGenResult<readonly DataExportTable[]> {
-  if (isElement(input as ExportSource)) {
-    const element = input as ExportableViewElement;
-    const view = element.exportSnapshot();
-    // A view element with nothing accepted fails like any state source; a bare snapshot source exports nothing.
-    if (!view) return 'acceptedView' in element ? failure('export.state', 'The source has no accepted view and state.') : { ok: true, value: [], diagnostics: [] };
-    const options = (second as DataExportOptions | undefined) ?? third;
-    return exportTables(view, undefined, { ...options, headings: { ...element.exportHeadings?.(), ...options.headings } });
+  try {
+    if (!input || typeof input !== 'object') return failure('export.invalid', 'The export input must be an object.');
+    if (isElement(input as ExportSource)) {
+      const element = input as ExportableViewElement;
+      const view = element.exportSnapshot();
+      // A view element with nothing accepted fails like any state source; a bare snapshot source exports nothing.
+      if (!view) return 'acceptedView' in element ? failure('export.state', 'The source has no accepted view and state.') : { ok: true, value: [], diagnostics: [] };
+      const options = (second as DataExportOptions | undefined) ?? third;
+      return exportTables(view, undefined, { ...options, headings: { ...element.exportHeadings?.(), ...options.headings } });
+    }
+    if ('acceptedView' in input) {
+      const view = input.acceptedView, state = input.surfaceState;
+      if (!view || !state) return failure('export.state', 'The source has no accepted view and state.');
+      return exportTables(view, state, (second as DataExportOptions | undefined) ?? third);
+    }
+    return exportTables(input as LyraGenView, second as LyraGenSurfaceState | undefined, third);
+  } catch {
+    return failure('export.invalid', 'The export input could not be read safely.');
   }
-  if ('acceptedView' in input) {
-    const view = input.acceptedView, state = input.surfaceState;
-    if (!view || !state) return failure('export.state', 'The source has no accepted view and state.');
-    return exportTables(view, state, (second as DataExportOptions | undefined) ?? third);
-  }
-  return exportTables(input as LyraGenView, second as LyraGenSurfaceState | undefined, third);
 }
 
 /** With a `displayLocale`, numbers and dates that have a format read as on screen; without one, every cell is raw data. */
 function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions, displayLocale?: string): LyraGenResult<readonly DataExportTable[]> {
+  if (!isBag(view) || !isBag(own(view as unknown as Bag, 'root'))) return failure('export.invalid', 'The view has no readable root node.');
   const headings = { ...DEFAULT_HEADINGS, ...options.headings };
   const maxTables = capOption(options.maxTables, DEFAULT_MAX_TABLES, HARD_MAX_TABLES);
   const maxCells = capOption(options.maxCells, DEFAULT_MAX_CELLS, HARD_MAX_CELLS);
   const tables: DataExportTable[] = [];
-  let cells = 0;
+  const budget: CellBudget = { remaining: maxCells };
   let visited = 0;
   const only = options.roles ? new Set(options.roles) : undefined;
   const skip = new Set(options.excludeRoles);
-  const pending: { readonly node: LyraGenNode; readonly depth: number; readonly heading: string }[] = [{ node: view.root, depth: 0, heading: '' }];
+  const pending: { readonly node: LyraGenNode; readonly depth: number; readonly heading: string }[] = [{ node: own(view as unknown as Bag, 'root') as unknown as LyraGenNode, depth: 0, heading: '' }];
   while (pending.length) {
     const { node, depth, heading } = pending.pop()!;
-    if (++visited > MAX_NODES || depth > MAX_DEPTH) return failure('export.limit', 'The view exceeds the exportable node or depth bounds.', `/nodes/${node.id}`);
+    if (!isBag(node)) return failure('export.invalid', 'The view contains an unreadable node.');
+    const nodeId = text(own(node as unknown as Bag, 'id'));
+    const nodeType = text(own(node as unknown as Bag, 'type'));
+    if (++visited > MAX_NODES || depth > MAX_DEPTH) return failure('export.limit', 'The view exceeds the exportable node or depth bounds.', `/nodes/${nodeId}`);
     const props = resolved(node, state);
-    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings, state, displayLocale) : undefined;
-    if (built) {
-      cells += built.rows.length * built.columns.length;
-      if (tables.length >= maxTables || cells > maxCells) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${node.id}`);
-      tables.push({ nodeId: node.id, role: node.type, title: text(props['label']) || text(props['caption']) || text(props['summary']) || heading || (options.untitled === 'empty' ? '' : node.id), columns: built.columns, rows: displayLocale === undefined ? built.rows : displayedRows(node, props, built.rows, displayLocale) });
+    let built: Pick<DataExportTable, 'columns' | 'rows'> | undefined;
+    try {
+      built = (!only || only.has(nodeType)) && !skip.has(nodeType) ? build(node, props, headings, budget, state, displayLocale) : undefined;
+    } catch (error) {
+      if (error instanceof ExportLimitError) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${nodeId}`);
+      throw error;
     }
-    const children = node.children ?? [];
+    if (built) {
+      if (tables.length >= maxTables) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${nodeId}`);
+      tables.push({ nodeId, role: nodeType, title: text(props['label']) || text(props['caption']) || text(props['summary']) || heading || (options.untitled === 'empty' ? '' : nodeId), columns: built.columns, rows: displayLocale === undefined ? built.rows : displayedRows(node, props, built.rows, displayLocale) });
+    }
+    const children = list(own(node as unknown as Bag, 'children'));
     const nested = text(props['label']) || text(props['heading']) || heading;
-    for (let index = children.length - 1; index >= 0; index--) pending.push({ node: children[index]!, depth: depth + 1, heading: nested });
+    for (let index = children.length - 1; index >= 0; index--) pending.push({ node: children[index] as unknown as LyraGenNode, depth: depth + 1, heading: nested });
   }
   return { ok: true, value: tables, diagnostics: [] };
 }
@@ -480,7 +668,7 @@ export interface PrintableHtmlOptions {
   readonly render?: (template: GenRenderedSnapshot['template']) => string | Promise<string>;
   readonly maxBytes?: number;
 }
-const ALLOWED_TAGS = new Set(['section', 'div', 'span', 'p', 'h1', 'h2', 'h3', 'small', 'pre', 'form', 'fieldset', 'label', 'input', 'select', 'option', 'button', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td']);
+const ALLOWED_TAGS = new Set(['section', 'div', 'span', 'p', 'h1', 'h2', 'h3', 'small', 'pre', 'code', 'form', 'fieldset', 'label', 'input', 'select', 'option', 'button', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td']);
 const VOID_TAGS = new Set(['input']);
 const DROPPED_CONTENT = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math', 'title', 'textarea', 'head', 'xmp', 'noembed', 'noframes']);
 /** Raw-text and escapable raw-text elements: their content is text, so only their own end tag closes them and nothing nests. */
@@ -556,7 +744,22 @@ function reduceMarkup(markup: string): string {
   return out;
 }
 
-const CONTROL_ROLES = new Set(['input', 'textarea', 'select', 'checkbox', 'switch', 'slider', 'number-input', 'date-input', 'radio-group', 'segmented', 'toggle', 'toggle-group', 'checkbox-group']);
+const CONTROL_ROLES = new Set([
+  'input', 'textarea', 'select', 'checkbox', 'switch', 'slider', 'number-input', 'date-input',
+  'radio-group', 'segmented', 'toggle', 'toggle-group', 'checkbox-group',
+  'filter-bar', 'period-picker', 'time-range', 'search', 'chat-composer',
+  'tree-select', 'search-query-input', 'key-value-input', 'transfer-list',
+]);
+const TEXT_LABEL_CONTROLS = new Set(['checkbox', 'switch', 'toggle']);
+
+function formatRangeEndpoint(value: unknown, format: unknown, locale: string, fallback: (v: unknown) => string): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback(value);
+  if (isBag(format) && (format['kind'] === 'date' || format['kind'] === 'datetime') && Math.abs(value) <= 8.64e15) {
+    return new Intl.DateTimeFormat(locale, format['kind'] === 'datetime' ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' }).format(value);
+  }
+  const show = displayedNumber(format, locale);
+  return show ? show(value) : fallback(value);
+}
 
 /**
  * Printable markup for a live view: its displayed snapshot (resolved state, live data, expanded repeats,
@@ -586,9 +789,59 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
           : '';
   let visited = 0;
   const attributes = (node: LyraGenNode): string => ` data-gen-id="${escapeRawAttribute(node.id)}" data-gen-type="${escapeRawAttribute(node.type)}"`;
+  const controlLabel = (node: LyraGenNode, props: Bag): string => {
+    const direct = formatDisplay(props['label']) || formatDisplay(props['accessibleLabel']) || formatDisplay(props['ariaLabel']);
+    if (direct) return direct;
+    if (TEXT_LABEL_CONTROLS.has(node.type)) return formatDisplay(node.text);
+    if (node.type === 'time-range') {
+      const start = formatDisplay(props['startLabel']);
+      const end = formatDisplay(props['endLabel']);
+      return start && end ? `${start} – ${end}` : start || end;
+    }
+    return '';
+  };
+  const controlValue = (node: LyraGenNode, props: Bag): string => {
+    if (node.type === 'checkbox' || node.type === 'switch') return formatDisplay(props['checked'] === true);
+    if (node.type === 'number-input') {
+      const raw = typeof props['valueAsNumber'] === 'number' ? props['valueAsNumber'] : props['value'];
+      const show = typeof raw === 'number' ? displayedNumber(props['format'], displayLocale) : undefined;
+      return show ? show(raw as number) : formatDisplay(raw);
+    }
+    if (node.type === 'time-range') {
+      const start = formatRangeEndpoint(props['start'], props['format'], displayLocale, formatDisplay);
+      const end = formatRangeEndpoint(props['end'], props['format'], displayLocale, formatDisplay);
+      return start && end ? `${start} – ${end}` : start || end;
+    }
+    if (node.type === 'filter-bar') {
+      const val = props['value'];
+      if (!isBag(val)) return '';
+      const labels = new Map(list(props['filters']).filter(isBag).map(filter => [text(own(filter, 'filterId')), text(own(filter, 'label')) || text(own(filter, 'filterId'))] as const));
+      return ownEntries(val).filter(([, entry]) => typeof entry === 'string' && entry.length > 0).map(([key, entry]) => `${labels.get(key) ?? key}: ${entry as string}`).join(', ');
+    }
+    if (node.type === 'period-picker') {
+      const direct = formatDisplay(props['value']);
+      if (direct) return direct;
+      const period = props['period'];
+      if (!isBag(period)) return '';
+      const start = formatDisplay(own(period, 'start'));
+      const end = formatDisplay(own(period, 'end'));
+      return start && end ? `${start} – ${end}` : start || formatDisplay(own(period, 'granularity'));
+    }
+    if (node.type === 'tree-select') {
+      const multi = list(props['values']);
+      return multi.length ? formatDisplay(multi) : formatDisplay(props['value']);
+    }
+    if (node.type === 'key-value-input') {
+      const direct = formatDisplay(props['value']);
+      if (direct) return direct;
+      return list(props['entries']).filter(isBag).filter(entry => own(entry, 'enabled') !== false && text(own(entry, 'key'))).map(entry => `${text(own(entry, 'key'))}=${own(entry, 'secret') === true ? '•••' : text(own(entry, 'value'))}`).join(', ');
+    }
+    const show = typeof props['value'] === 'number' ? displayedNumber(props['format'], displayLocale) : undefined;
+    return show ? show(props['value'] as number) : formatDisplay(props['value']) || formatDisplay(props['checked']);
+  };
   const render = (node: LyraGenNode, depth: number): string => {
     if (++visited > MAX_NODES || depth > MAX_DEPTH) throw new RangeError('limit');
-    const props = node.props ?? {};
+    const props = resolved(node);
     const table = byNode.get(node.id);
     if (table && table.rows.length) {
       const head = table.columns.map(column => `<th scope="col">${escapeRawText(column)}</th>`).join('');
@@ -596,10 +849,21 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
       return `<table${attributes(node)}><caption>${escapeRawText(table.title)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
     }
     if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeRawText(node.text)}</h2>` : '';
+    if (node.type === 'markdown') {
+      const content = typeof props['content'] === 'string' ? props['content'].trim() : '';
+      if (!content) return '';
+      const paragraphs = content.split(/\r?\n\s*\r?\n/u).map(part => part.trim()).filter(Boolean).map(part => `<p>${escapeRawText(part)}</p>`).join('');
+      return `<section${attributes(node)}>${paragraphs}</section>`;
+    }
+    if (node.type === 'code-block' || node.type === 'diagram-viewer') {
+      const code = typeof props['code'] === 'string' ? props['code'] : '';
+      const title = formatDisplay(props['label']) || formatDisplay(props['filename']);
+      if (!code && !title) return '';
+      return `<section${attributes(node)}>${title ? `<h3>${escapeRawText(title)}</h3>` : ''}${code ? `<pre><code>${escapeRawText(code)}</code></pre>` : ''}</section>`;
+    }
     if (CONTROL_ROLES.has(node.type)) {
-      const label = formatDisplay(props['label']) || formatDisplay(props['accessibleLabel']);
-      const show = typeof props['value'] === 'number' ? displayedNumber(props['format'], displayLocale) : undefined;
-      const value = node.type === 'checkbox' || node.type === 'switch' ? formatDisplay(props['checked'] === true) : show ? show(props['value'] as number) : formatDisplay(props['value']) || formatDisplay(props['checked']);
+      const label = controlLabel(node, props);
+      const value = controlValue(node, props);
       return label || value ? `<p${attributes(node)}><span>${escapeRawText(label)}</span>${label && value ? ': ' : ''}<span>${escapeRawText(value)}</span></p>` : '';
     }
     const inner = (node.text ? `<p>${escapeRawText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');
@@ -629,15 +893,21 @@ export async function exportPrintableHtml(input: string | GenRenderedSnapshot | 
   }
   let markup: string;
   if (typeof input === 'string') markup = input;
-  else if (isElement(input as ExportSource)) {
-    const built = markupFromView(input as ExportableViewElement, options, locale);
-    if (!built.ok) return built;
-    markup = built.value;
-  }
   else {
-    if (!options.render) return failure('print.render', 'Rendering a snapshot requires a render function.');
-    try { markup = await options.render((input as GenRenderedSnapshot).template); }
-    catch { return failure('print.render', 'The snapshot could not be rendered.'); }
+    let elementSource = false;
+    try { elementSource = Boolean(input && typeof input === 'object' && isElement(input as ExportSource)); }
+    catch { return failure('print.render', 'The printable input could not be read safely.'); }
+    if (elementSource) {
+      let built: LyraGenResult<string>;
+      try { built = markupFromView(input as ExportableViewElement, options, locale); }
+      catch { return failure('print.render', 'The printable input could not be read safely.'); }
+      if (!built.ok) return built;
+      markup = built.value;
+    } else {
+      if (!options.render) return failure('print.render', 'Rendering a snapshot requires a render function.');
+      try { markup = await options.render((input as GenRenderedSnapshot).template); }
+      catch { return failure('print.render', 'The snapshot could not be rendered.'); }
+    }
   }
   if (typeof markup !== 'string') return failure('print.render', 'The renderer must return a string.');
   const direction = options.direction === 'rtl' ? 'rtl' : options.direction === 'ltr' ? 'ltr' : undefined;

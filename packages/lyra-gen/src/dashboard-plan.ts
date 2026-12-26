@@ -2,7 +2,7 @@ import { exportableRoles } from './data-export.js';
 import { own } from './json-bytes.js';
 import { parsePointer, readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
-import { resolveHostDataLimits } from './json-admission.js';
+import { jsonEqual, resolveHostDataLimits } from './json-admission.js';
 import { HARD_LIMITS, snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
 
@@ -114,10 +114,31 @@ const describeCondition = (condition: BoardCondition): string => {
     default: return `${condition.pointer} ${condition.op}${value}`;
   }
 };
-/** Two conditions on the same state that can never hold together: `equals` with distinct literals, or a truthy/falsy pair. */
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+function exclusiveOrdered(a: BoardCondition, b: BoardCondition): boolean {
+  if (a.op === 'equals' && b.op === 'equals') return !jsonEqual(a.value, b.value);
+  if (a.op === 'truthy' && b.op === 'falsy') return true;
+  if (a.op === 'equals' && b.op === 'notEquals') return jsonEqual(a.value, b.value);
+  if (isFiniteNumber(a.value) && isFiniteNumber(b.value)) {
+    if (a.op === 'lt' && (b.op === 'gte' || b.op === 'gt')) return a.value <= b.value;
+    if (a.op === 'lte' && b.op === 'gt') return a.value <= b.value;
+    if (a.op === 'lte' && b.op === 'gte') return a.value < b.value;
+    if (a.op === 'equals' && b.op === 'lt') return a.value >= b.value;
+    if (a.op === 'equals' && b.op === 'lte') return a.value > b.value;
+    if (a.op === 'equals' && b.op === 'gt') return a.value <= b.value;
+    if (a.op === 'equals' && b.op === 'gte') return a.value < b.value;
+  }
+  if (a.op === 'in' && Array.isArray(a.value)) {
+    if (b.op === 'equals') return !a.value.some(item => jsonEqual(item, b.value));
+    if (b.op === 'in' && Array.isArray(b.value)) return !a.value.some(item => (b.value as readonly JsonValue[]).some(other => jsonEqual(item, other)));
+  }
+  return false;
+}
+
+/** Two conditions on the same state that can never hold together (distinct literals, complementary equality/bounds, truthy/falsy, disjoint sets). */
 function exclusive(a: BoardCondition, b: BoardCondition): boolean {
-  if (a.op === 'equals' && b.op === 'equals') return JSON.stringify(a.value) !== JSON.stringify(b.value);
-  return (a.op === 'truthy' && b.op === 'falsy') || (a.op === 'falsy' && b.op === 'truthy');
+  return exclusiveOrdered(a, b) || exclusiveOrdered(b, a);
 }
 /** One value of a layout variable: the predicates it makes true, and how to name it. */
 interface LayoutChoice { readonly holds: ReadonlySet<string>; readonly description: string }

@@ -53,9 +53,18 @@ function csvWriter(options: CsvOptions): LyraGenResult<CsvWriter> {
     try {
       // Digits, sign and decimal mark stay spreadsheet-readable: Latin digits and an ASCII sign always,
       // the locale's decimal comma when it uses one, otherwise a point; direction marks never.
-      const formatter = new Intl.NumberFormat(options.locale, { numberingSystem: 'latn', useGrouping: false, maximumFractionDigits: 20 });
-      // Non-finite values keep their plain spelling; negative zero prints as zero.
-      numbers = value => !Number.isFinite(value) ? String(value) : value === 0 ? '0' : formatter.formatToParts(value).map(part => part.type === 'minusSign' ? '-' : part.type === 'decimal' ? (part.value === ',' ? ',' : '.') : part.type === 'integer' || part.type === 'fraction' ? part.value.replace(/\D/gu, '') : '').join('');
+      const decimal = new Intl.NumberFormat(options.locale, { numberingSystem: 'latn' })
+        .formatToParts(1.1)
+        .find(part => part.type === 'decimal')?.value;
+      const comma = decimal === ',';
+      // Non-finite values keep their plain spelling, negative zero prints as zero, and finite values
+      // keep JavaScript's shortest round-trip notation so very small or large numbers stay exact.
+      numbers = value => {
+        if (!Number.isFinite(value)) return String(value);
+        if (value === 0) return '0';
+        const raw = String(value);
+        return comma ? raw.replace('.', ',') : raw;
+      };
     } catch { return exportFailure('csv.locale', 'Invalid locale.'); }
   }
   const field = (value: DataExportCell): string => {

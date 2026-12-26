@@ -1,6 +1,7 @@
 import { snapshotA2uiData } from './a2ui-state.js';
 import type { A2uiDataValue } from './a2ui-state.js';
 export type { A2uiDataValue, A2uiDataObject } from './a2ui-state.js';
+import { a2uiAllowedSlotsForRole, a2uiModelProperties, a2uiModelRequired } from './a2ui-v1-names.js';
 import { firstMessage, pointerSegment, safeKey } from '../json-admission.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from '../types.js';
@@ -632,21 +633,26 @@ export function createA2uiCatalog(catalog: LyraGenCatalog, id = `https://github.
   const components: Record<string, A2uiComponentDefinition> = {};
   for (const [name, definition] of Object.entries(catalog['components'])) {
     const properties: Record<string, A2uiPropertyDefinition> = {};
-    // URL sinks stay literal so a data update cannot retarget reviewed media.
-    for (const [key, schema] of Object.entries(definition.properties)) properties[key] = { schema, dynamic: !Object.hasOwn(definition.urlSinks ?? {}, key) };
+    // URL sinks stay literal so a data update cannot retarget reviewed media; host-owned/state props stay off the wire.
+    for (const [key, schema] of a2uiModelProperties(definition)) properties[key] = { schema, dynamic: !Object.hasOwn(definition.urlSinks ?? {}, key) };
     if (definition['text']) properties['text'] = { schema: { type: 'string' }, dynamic: true };
-    const reserved = ['id', 'component', 'children', 'action', 'checks'];
+    const allowedSlots = a2uiAllowedSlotsForRole(catalog, name);
+    const reserved = ['id', 'component', 'children', 'action', 'checks', ...(allowedSlots.length ? ['slot'] : [])];
     if (Object.keys(properties).some(key => reserved.includes(key))) throw new TypeError('A catalog property collides with the protocol vocabulary.');
+    if (allowedSlots.length) properties['slot'] = { schema: { type: 'string', enum: allowedSlots }, dynamic: false };
+    const required = a2uiModelRequired(definition);
     components[name] = {
-      properties, ...(definition.required ? { required: definition.required } : {}),
+      properties, ...(required.length ? { required } : {}),
       ...(definition.children ? { children: 'children' } : {}),
       ...(definition.events?.length ? { action: 'action' } : {}),
-      writable: Object.keys(definition.bindings ?? {}),
+      writable: Object.keys(definition.bindings ?? {}).filter(key => Object.hasOwn(properties, key)),
       toNode(node, children) {
         if (node.localAction) fail('a2ui-local-action-renderer', 'A host converter must connect local actions to an authorized dispatcher.');
         const props = { ...node.props }; const text = definition['text'] ? props['text'] : undefined;
         if (definition['text']) delete props['text'];
-        return { id: node['id'], type: name, props, ...(children.length ? { children } : {}), ...(typeof text === 'string' ? { text } : {}), ...(Object.keys(node.bindings).length ? { bindings: node.bindings } : {}), ...(node.action ? { action: node.action } : {}) };
+        const slot = allowedSlots.length && typeof props['slot'] === 'string' ? props['slot'] : undefined;
+        if (allowedSlots.length) delete props['slot'];
+        return { id: node['id'], type: name, props, ...(slot !== undefined ? { slot } : {}), ...(children.length ? { children } : {}), ...(typeof text === 'string' ? { text } : {}), ...(Object.keys(node.bindings).length ? { bindings: node.bindings } : {}), ...(node.action ? { action: node.action } : {}) };
       }
     };
   }

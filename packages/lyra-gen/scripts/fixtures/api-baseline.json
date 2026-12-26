@@ -2010,7 +2010,7 @@
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1ComponentDefinition": {
-      "hash": "1c49144f8721e5e80088d237c9639f8966dbfffdb8024c6811c2d752f83e95a9",
+      "hash": "6e06f3aa800b7bf53ec411b425793fd12626508eeb183b3c56258b0b2294faac",
       "profile": "experimental"
     },
     "adapters/a2ui-v1.d.ts#A2uiV1Error": {
@@ -3214,7 +3214,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "bf264390605306efec9a4ae309bcd38ca10be276e603c4917cc8d2bda0a0c191",
+      "hash": "4ff976cdb9dab6a4262526a615891ebd5d566728d6cf3a006add419872be7b52",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {
@@ -4286,7 +4286,7 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedViewTarget": {
-      "hash": "fb66afddb2f056cf26d395b00d341b89c8ecddd174ced66e5d5630a425784d47",
+      "hash": "03d29b1e6500f2f81e10526e5ad9794bd511fccfeb33d8cde031397fc69c8473",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#resolveScriptedPath": {

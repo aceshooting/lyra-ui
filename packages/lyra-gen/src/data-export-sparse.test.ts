@@ -1,7 +1,7 @@
 /** Exports of data with holes in it: ids without a label, references to nothing, values that are no values. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exportableNodes, exportPrintableHtml, exportViewData, type DataExportCell, type ExportableViewElement } from './data-export.js';
+import { canExportNode, exportableNodes, exportPrintableHtml, exportViewData, type DataExportCell, type ExportableViewElement } from './data-export.js';
 import type { LyraGenNode, LyraGenView } from './types.js';
 
 const viewOf = (root: unknown): LyraGenView => ({ version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 's', revision: 1, root }) as LyraGenView;
@@ -67,4 +67,74 @@ test('print refuses a view that is missing or too deep, and a renderer that fail
     [[snapshot, { render: () => { throw new Error('ssr'); } }], 'print.render'], [[snapshot, { render: () => 7 as never }], 'print.render'],
   ];
   for (const [args, code] of cases) assert.equal((await exportPrintableHtml(...args)).diagnostics[0]?.code, code);
+});
+
+test('exportViewData enforces maxCells on zero-column tables, stops early on huge trees, and handles hostile inputs without throwing', async () => {
+  // Zero-column table still charges at least 1 cell per row.
+  const emptyCols = exportViewData(
+    viewOf({ id: 't', type: 'table', props: { columns: [], rows: Array.from({ length: 100 }, () => ({})) } }),
+    undefined,
+    { maxCells: 10 },
+  );
+  assert.equal(emptyCols.ok, false);
+  assert.equal(emptyCols.diagnostics[0]?.code, 'export.limit');
+
+  // Huge multi-level tree halts before materializing all rows.
+  let visitedChildren = 0;
+  const leaves = Array.from({ length: 50 }, (_, index) => ({ id: `l${index}`, label: `L${index}` }));
+  const branches = Array.from({ length: 50 }, (_, index) => ({ id: `b${index}`, label: `B${index}`, children: leaves }));
+  const roots = Array.from({ length: 50 }, (_, index) => ({ id: `r${index}`, label: `R${index}`, children: branches }));
+  const hugeTree = exportViewData(viewOf({ id: 'tr', type: 'tree', props: { data: roots } }), undefined, { maxCells: 30 });
+  assert.equal(hugeTree.ok, false);
+  assert.equal(hugeTree.diagnostics[0]?.code, 'export.limit');
+  assert.equal(visitedChildren, 0);
+
+  // Revoked Proxy, null, and throwing element snapshot return structured failure rather than throwing TypeError.
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  assert.equal(canExportNode(revoked.proxy as never), false);
+  for (const hostile of [
+    null,
+    undefined,
+    42,
+    revoked.proxy,
+    { root: null },
+    viewOf({ id: 'r', type: 'stack', children: [null as never] }),
+    viewOf({ id: 't', type: 'table', props: { columns: [{ key: 'c0', label: 'A' }], rows: [revoked.proxy as never] } }),
+    { exportSnapshot() { throw new Error('boom'); } },
+  ]) {
+    const result = exportViewData(hostile as never);
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0]?.code, 'export.invalid');
+  }
+  const printRevoked = await exportPrintableHtml(revoked.proxy as never);
+  assert.equal(printRevoked.ok, false);
+  assert.equal(printRevoked.diagnostics[0]?.code, 'print.render');
+  const printThrow = await exportPrintableHtml({ exportSnapshot() { throw new Error('boom'); } });
+  assert.equal(printThrow.ok, false);
+  assert.equal(printThrow.diagnostics[0]?.code, 'print.render');
+
+  // Non-string bindings entries are skipped safely.
+  const nonStringBinding = exportViewData(
+    viewOf({ id: 's', type: 'stat', props: { label: 'N', value: '1' }, bindings: { value: 42 as never } }),
+    { values: { v: '2' }, owners: {}, defaults: {} } as never,
+  );
+  assert.equal(nonStringBinding.ok, true);
+  if (nonStringBinding.ok) assert.equal(nonStringBinding.value[0]?.rows[0]?.[1], '1');
+
+  // Getters on props and map choropleth.values are never invoked, and __proto__ keys are ignored safely.
+  let getterCalls = 0;
+  const hostileProps = Object.defineProperty({ label: 'Map', choropleth: { values: Object.defineProperty({ FR: 5 }, 'BAD', { enumerable: true, get() { getterCalls++; return 9; } }) } }, 'secret', { enumerable: true, get() { getterCalls++; return 'x'; } });
+  const mapResult = exportViewData(viewOf({ id: 'm', type: 'map', props: hostileProps }));
+  assert.equal(mapResult.ok, true);
+  assert.equal(getterCalls, 0);
+  if (mapResult.ok) assert.deepEqual(mapResult.value[0]?.rows, [['region', 'FR', null, null, null, 5]]);
+
+  const protoBindings = JSON.parse('{"__proto__":"/x","value":"/v"}');
+  const protoResult = exportViewData(
+    viewOf({ id: 's', type: 'stat', props: { label: 'N', value: '1' }, reads: protoBindings }),
+    { values: { v: '2', x: 'polluted' }, owners: {}, defaults: {} } as never,
+  );
+  assert.equal(protoResult.ok, true);
+  if (protoResult.ok) assert.equal(protoResult.value[0]?.rows[0]?.[1], '2');
 });

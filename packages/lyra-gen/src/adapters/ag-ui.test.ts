@@ -238,3 +238,64 @@ test('a delta that moves a value which is not there is rejected and keeps the sh
   assert.deepEqual(next.diagnostics.map(item => item.code), ['patch.path']);
   assert.equal(next.view, ready.view);
 });
+
+test('removing a bound node via STATE_DELTA or ACTIVITY_DELTA prunes stale unowned bindingState entries', () => {
+  const twoInputs = (revision = 0): LyraGenView => ({
+    version: '1',
+    catalog: { id: 'agui', version: '1' },
+    surfaceId: 'board',
+    revision,
+    root: {
+      id: 'root',
+      type: 'panel',
+      props: { title: 'Board' },
+      children: [
+        { id: 'first', type: 'field', props: { value: '' }, bindings: { value: '/a' } },
+        { id: 'second', type: 'field', props: { value: '' }, bindings: { value: '/b' } },
+      ],
+    },
+  });
+  const oneInput = (revision: number): LyraGenView => ({
+    ...twoInputs(revision),
+    root: { ...twoInputs(revision).root, children: [twoInputs(revision).root.children![0]!] },
+  });
+
+  // Scoped STATE_DELTA removing a bound child without touching /bindingState.
+  const { initial, reduce } = reducer();
+  const ready = reduce(initial, snapshot({ view: twoInputs(1), bindingState: { a: '1', b: 'stale' } }));
+  assert.deepEqual(ready.bindingState, { a: '1', b: 'stale' });
+  const pruned = reduce(ready, {
+    type: 'STATE_DELTA',
+    delta: [
+      { op: 'replace', path: '/lyraGen/view/revision', value: 2 },
+      { op: 'remove', path: '/lyraGen/view/root/children/1' },
+    ],
+  });
+  assert.equal(pruned.status, 'ready', JSON.stringify(pruned.diagnostics));
+  assert.deepEqual(pruned.bindingState, { a: '1' });
+
+  // Unscoped wholesale /view replacement via STATE_DELTA also prunes dropped owners.
+  const replaced = reduce(ready, {
+    type: 'STATE_DELTA',
+    delta: [{ op: 'replace', path: '/lyraGen/view', value: oneInput(2) }],
+  });
+  assert.equal(replaced.status, 'ready', JSON.stringify(replaced.diagnostics));
+  assert.deepEqual(replaced.bindingState, { a: '1' });
+
+  // ACTIVITY_DELTA removing a bound child prunes bindingState too.
+  const activity = createAgUiViewReducer({ catalog, surfaceId: 'board', activityType: 'lyra-gen', statePath: '' });
+  const actReady = activity.reduce(activity.initial, {
+    type: 'ACTIVITY_SNAPSHOT',
+    messageId: 'm1',
+    activityType: 'lyra-gen',
+    content: { view: twoInputs(1), bindingState: { a: '1', b: 'stale' } },
+  });
+  const actPruned = activity.reduce(actReady, {
+    type: 'ACTIVITY_DELTA',
+    messageId: 'm1',
+    activityType: 'lyra-gen',
+    patch: [{ op: 'remove', path: '/view/root/children/1' }],
+  });
+  assert.equal(actPruned.status, 'ready', JSON.stringify(actPruned.diagnostics));
+  assert.deepEqual(actPruned.bindingState, { a: '1' });
+});

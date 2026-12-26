@@ -767,6 +767,8 @@ const FOCUSABLE_TAGS: ReadonlySet<string> = new Set([
   'lr-histogram-core', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-radial-bar', 'lr-sankey',
   'lr-scatter-chart', 'lr-sequence-strip', 'lr-tile-map', 'lr-treemap', 'lr-word-cloud',
   'lr-pivot-table', 'lr-kanban', 'lr-gantt', 'lr-scheduler', 'lr-time-strip', 'lr-data-view', 'lr-openapi-viewer',
+  'lr-waterfall-chart', 'lr-flame-graph', 'lr-log-viewer', 'lr-diagram-viewer', 'lr-comment-thread',
+  'lr-tree-select', 'lr-search-query-input', 'lr-key-value-input', 'lr-transfer-list',
 ]);
 const PROPERTY_PROBLEM_LIMIT = 16;
 const GENERIC_PROBLEM = Object.freeze({ path: '', message: 'The component cannot accept these properties.', hint: 'Check that the properties agree with each other, then return the node again.' });

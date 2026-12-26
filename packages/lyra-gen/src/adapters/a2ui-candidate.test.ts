@@ -39,3 +39,21 @@ test('direct candidate export rejects own prototype-related property keys', () =
     assert.throws(() => exportA2uiCandidateCatalog(catalog({ item: { ...component, properties } })), /unsafe catalog property/i);
   }
 });
+
+test('candidate export excludes hostOwned/hostState properties and emits slot schemas for slotted roles', () => {
+  const custom = catalog({
+    container: { tag: 'lr-tab-group', properties: { label: { type: 'string' }, loading: { type: 'boolean' }, internal: { type: 'string' } }, hostState: ['loading'], hostOwned: ['internal'], children: ['child'], slots: ['', 'nav'] },
+    child: { tag: 'lr-tab', properties: { panel: { type: 'string' } }, text: true },
+  });
+  const exported = exportA2uiCandidateCatalog(custom);
+  const components = exported['components'] as Record<string, { properties: Record<string, unknown> }>;
+  assert.equal(Object.hasOwn(components['container']!.properties, 'loading'), false);
+  assert.equal(Object.hasOwn(components['container']!.properties, 'internal'), false);
+  assert.deepEqual(components['child']!.properties['slot'], { type: 'string', enum: ['nav'] });
+
+  const initialExport = exportA2uiCandidateCatalog(initialCatalog);
+  const initialComponents = initialExport['components'] as Record<string, { properties: Record<string, unknown> }>;
+  assert.equal(Object.hasOwn(initialComponents['button']!.properties, 'loading'), false);
+  assert.equal(Object.hasOwn(initialComponents['input']!.properties, 'errorText'), false);
+  assert.equal(Object.hasOwn(initialComponents['table']!.properties, 'error'), false);
+});

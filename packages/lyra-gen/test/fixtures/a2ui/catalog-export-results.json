@@ -92,9 +92,9 @@
   },
   "consumerBundleSha256": "cec655d7b9e64d6dde648aa6f38a5dfcd40569110c68eac9623e4620dd13ef1d",
   "implementationHashes": {
-    "dist/catalog.js": "a67e92fbeca54b05cbe3aebcbdbef3d4654111b3b691406f31641408715231fb",
-    "dist/adapters/a2ui.js": "c5fbd6812794098e16465e0b49795b85c8fa5638e46cabf45a11f16617faf6cf",
-    "dist/adapters/a2ui-candidate.js": "905c7662fda8537863740798cd1cbd49c80fd831f480c7fb3c3d522739b3d00d",
+    "dist/catalog.js": "2f5f67592e210349e5a0d61fa31be2e06b7f4e8c855a3bf46cf79201efefb137",
+    "dist/adapters/a2ui.js": "14302e55609ffaa6be5051378e4fb14a839209b639a59ec7fbdac1a9ec81588b",
+    "dist/adapters/a2ui-candidate.js": "ee5bdd882c60c3da9b9f9f89a4fc9c39dbd5a00da16920f40c0f46776e444b4b",
     "scripts/catalog-export-cohort.mjs": "d27cde5439f012d3706dd463d952132d8ae46b188f5e2df995a31dd96a551854",
     "scripts/check-catalog-consumer.mjs": "d2b914cfe642f3c57e54912600887b0c936b9e63a5c278901144876367c9f257"
   },
@@ -102,7 +102,7 @@
     {
       "version": "v0.9.1",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v0.9.1/lyra-reviewed/1",
-      "artifactSha256": "d05ec415666378639f209e23775532092979f9a6d1c6b075e4c7949d182313af",
+      "artifactSha256": "26965c1030e51df1478092f5f038b282e1a31b14a5ed19544f3def214b0dab06",
       "components": 28,
       "cases": [
         {
@@ -477,7 +477,7 @@
     {
       "version": "v1.0-candidate",
       "catalogId": "https://github.com/aceshooting/lyra-ui/a2ui/v1.0-candidate/lyra-reviewed/1",
-      "artifactSha256": "950170f1e3163c3b492a460a9c29aee5070bb9e0e009aec3060e10ef5dd9fc45",
+      "artifactSha256": "92b0f9561963e2a1ad04beebf76744127faf62f04987ff6a9648295115930884",
       "components": 28,
       "cases": [
         {

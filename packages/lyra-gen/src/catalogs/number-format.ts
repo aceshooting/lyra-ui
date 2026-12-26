@@ -253,5 +253,18 @@ export function statFormatProperties(
   return { ...rest, value: text, ...(!authored && exact !== undefined && exact !== text && Number.isFinite(value) ? { exactValue: exact } : {}) };
 }
 
+/** `lr-time-range` formats numeric handles with the shared number adapters, or epoch milliseconds as UTC dates. */
+export function timeRangeProperties(
+  props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string },
+): Readonly<Record<string, unknown>> {
+  const { format, ...rest } = props;
+  if (format === undefined) return rest;
+  const kind = (format as { readonly kind?: unknown }).kind;
+  // A number format (with style) shares the numeric adapters; a date format (with kind) labels epoch milliseconds.
+  if (kind === undefined) return numberFormatProperties(props, context);
+  const formatter = new Intl.DateTimeFormat(localeOf(context), kind === 'datetime' ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' });
+  return { ...rest, valueFormatter: (value: number): string => Number.isFinite(value) && Math.abs(value) <= 8.64e15 ? formatter.format(value) : '' };
+}
+
 /** Adapters that leave a node unchanged without a `format`, so static export keeps those nodes. */
-export const formatAdapters: ReadonlySet<unknown> = new Set([numberFormatProperties, liteChartFormatProperties, gaugeFormatProperties, statFormatProperties]);
+export const formatAdapters: ReadonlySet<unknown> = new Set([numberFormatProperties, liteChartFormatProperties, gaugeFormatProperties, statFormatProperties, timeRangeProperties]);

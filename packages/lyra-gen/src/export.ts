@@ -47,12 +47,29 @@ export interface DashboardTemplateExport { readonly code: string; readonly impor
 const structuralTags = new Set(['div', 'span', 'p', 'section', 'article', 'header', 'footer', 'h1', 'h2', 'h3', 'ul', 'ol', 'li']);
 const customTagPattern = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const consumerElementTagPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
-const forbiddenProperty = /^(?:on|innerHTML$|outerHTML$|textContent$|srcdoc$)|(?:password|credential|secret|token|authorization|cookie)/i;
+const domSinkProperty = /^(?:on|innerHTML$|outerHTML$|textContent$|srcdoc$)/i;
+const secretKeyPattern = /(?:password|credential|secret|authorization|cookie)/i;
+const secretTokenModifiers = new Set([
+  'access', 'refresh', 'auth', 'authentication', 'api', 'bearer', 'session', 'csrf', 'xsrf', 'id',
+  'oauth', 'jwt', 'private', 'client', 'user', 'app', 'pat', 'sso', 'verify', 'verification',
+  'reset', 'invite', 'recovery', 'magic', 'value', 'hash', 'key', 'secret', 'signing', 'security',
+]);
+
+function isSecretKey(key: string): boolean {
+  if (secretKeyPattern.test(key)) return true;
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[_-]+/u).filter(Boolean);
+  if (words.length === 1 && words[0] === 'token') return true;
+  return (words.includes('token') || words.includes('tokens')) && words.some(word => secretTokenModifiers.has(word));
+}
+
+function isForbiddenKey(key: string): boolean {
+  return domSinkProperty.test(key) || isSecretKey(key);
+}
 
 function referenceOrSecret(value: JsonValue, depth = 0): boolean {
   if (depth > 32) return true;
   if (Array.isArray(value)) return value.some(item => referenceOrSecret(item, depth + 1));
-  if (value !== null && typeof value === 'object') return Object.entries(value).some(([key, item]) => key === '$ref' || !safeKey(key) || forbiddenProperty.test(key) || referenceOrSecret(item, depth + 1));
+  if (value !== null && typeof value === 'object') return Object.entries(value).some(([key, item]) => key === '$ref' || !safeKey(key) || isForbiddenKey(key) || referenceOrSecret(item, depth + 1));
   return typeof value === 'number' && !Number.isFinite(value);
 }
 
@@ -206,7 +223,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     const nameProperty = node.a11y?.label !== undefined ? component.accessibleName?.properties?.[0] : undefined;
     if (nameProperty && (effectiveProps[nameProperty] === undefined || effectiveProps[nameProperty] === '')) effectiveProps[nameProperty] = node.a11y!.label!;
     const preparesTable = component.tag === 'lr-table' && component.prepareProperties === tableProperties;
-    // The grid adapter changes only formatted columns, so an unformatted grid exports as written.
+    // Unformatted grids still map generated `sortKey`/`sortDir` into the controlled `sort` array.
     const preparesGrid = component.tag === 'lr-data-grid' && component.prepareProperties === dataGridProperties;
     if ((preparesTable || preparesGrid) && Array.isArray(effectiveProps['columns']) && effectiveProps['columns'].some(column => column !== null && typeof column === 'object' && !Array.isArray(column) && column['format'] !== undefined)) return error(path, 'Formatted table and grid columns require a host locale and cannot be statically exported.');
     // The date adapter is pure JSON in and out, so its output exports as literal properties.
@@ -219,7 +236,22 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     if (optionalUse?.(effectiveProps)) return error(path, 'This trusted property adapter has no qualified static export.');
     const addsLiterals = isLiteralAdapter(component.prepareProperties);
     if (component.prepareProperties && !preparesTable && !preparesGrid && !preparesDate && !preparesFormat && !optionalUse && !addsLiterals) return error(path, 'This trusted property adapter has no qualified static export.');
-    const shownProps = addsLiterals ? component.prepareProperties!(Object.freeze(effectiveProps)) as Readonly<Record<string, JsonValue>> : effectiveProps;
+    let gridInput = effectiveProps;
+    if (preparesGrid && (Object.hasOwn(effectiveProps, 'sortKey') || Object.hasOwn(effectiveProps, 'sortDir'))) {
+      gridInput = { ...effectiveProps };
+      for (const sortProp of ['sortKey', 'sortDir'] as const) {
+        if (!Object.hasOwn(gridInput, sortProp)) continue;
+        if (referenceOrSecret(gridInput[sortProp]!) || !policy.allowProperty(node, sortProp, gridInput[sortProp]!)) {
+          diagnostics.push({ code: 'export.redacted', path: `${path}/props/${sortProp}`, message: 'Property omitted by export policy.', severity: 'warning' });
+          delete gridInput[sortProp];
+        }
+      }
+    }
+    const shownProps = addsLiterals
+      ? component.prepareProperties!(Object.freeze(effectiveProps)) as Readonly<Record<string, JsonValue>>
+      : preparesGrid
+        ? dataGridProperties(Object.freeze(gridInput)) as Readonly<Record<string, JsonValue>>
+        : effectiveProps;
     const custom = customTagPattern.test(approved.tag);
     if (!custom && !structuralTags.has(approved.tag)) return error(path, 'Unsafe element tag.');
     if (custom) {
@@ -237,7 +269,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       if (added && !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'The component always sets this property, so the public mapping has to list it.');
       const declared = Object.hasOwn(component.properties, name) || (added && component.hostProperties?.includes(name));
       const member = elementProperty(component, name);
-      if (![name, member].every(key => /^[a-zA-Z][a-zA-Z0-9]*$/.test(key) && !forbiddenProperty.test(key)) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
+      if (![name, member].every(key => /^[a-zA-Z][a-zA-Z0-9]*$/.test(key) && !isForbiddenKey(key)) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
       if (referenceOrSecret(value) || !policy.allowProperty(node, name, value)) {
         if (added) return error(`${path}/props/${name}`, 'The component always sets this property, so the export policy has to allow it.');
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });

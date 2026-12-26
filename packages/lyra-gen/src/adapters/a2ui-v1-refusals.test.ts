@@ -154,3 +154,62 @@ test('a change that breaks a component sent earlier names the list, and a withdr
   assert.equal(refused.ok, false);
   assert.doesNotMatch(JSON.stringify(refused), /secret/u);
 });
+
+test('nested @call, @path, reserved @ keys and nested action-context null are rejected recursively', () => {
+  const mapOf = (additionalProperties: import('../types.js').LyraGenSchema): import('../types.js').LyraGenSchema => ({
+    type: 'object',
+    properties: {},
+    additionalProperties,
+    maxProperties: 16,
+    propertyNames: { maxLength: 64 },
+  });
+  const openCatalog: LyraGenCatalog = {
+    id: 'nested',
+    version: '1',
+    actions: { run: { payload: mapOf({ type: 'string' }) } },
+    components: {
+      box: {
+        tag: 'div',
+        properties: {
+          label: { type: 'string' },
+          data: mapOf({ anyOf: [{ type: 'string' }, mapOf({ type: 'string' }), { type: 'array', items: mapOf({ type: 'string' }) }] }),
+        },
+        required: ['label'],
+        events: ['click'],
+      },
+    },
+  };
+  const openWire = createA2uiV1Catalog(openCatalog, { catalogId: 'open-wire' });
+  const p = new A2uiV1Processor({ viewCatalog: openCatalog, catalogs: [openWire] });
+  assert.equal(answer(p.process({ version: '1.0', createSurface: { surfaceId: 's', catalogId: 'open-wire' } }, owner)), 'ok');
+  const send = (component: object) => answer(p.process({ version: '1.0', updateComponents: { surfaceId: 's', components: [component] } }, owner));
+
+  // Nested @call, @path, and reserved @ keys inside component properties (objects and arrays).
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { inner: { '@call': 'evil' } } }), `${bad} /updateComponents/components/0/data/inner`);
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { inner: { '@path': '/secret' } } }), `${bad} /updateComponents/components/0/data/inner`);
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { inner: { '@reserved': 'x' } } }), `${bad} /updateComponents/components/0/data/inner`);
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { list: [{ '@call': 'evil' }] } }), `${bad} /updateComponents/components/0/data/list/0`);
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { list: [{ '@path': '/x' }] } }), `${bad} /updateComponents/components/0/data/list/0`);
+
+  // Nested @call, @path, reserved @ keys, and null inside action.event.context.
+  const withCtx = (wrapped: unknown) => ({ id: 'root', component: 'box', label: 'A', action: { event: { name: 'run', context: { wrapped } } } });
+  assert.equal(send(withCtx({ inner: { '@call': 'evil' } })), `${bad} /updateComponents/components/0/action/event/context/wrapped/inner`);
+  assert.equal(send(withCtx({ inner: { '@path': '/secret' } })), `${bad} /updateComponents/components/0/action/event/context/wrapped/inner`);
+  assert.equal(send(withCtx({ inner: { '@bad': 1 } })), `${bad} /updateComponents/components/0/action/event/context/wrapped/inner`);
+  assert.equal(send(withCtx({ inner: null })), `${bad} /updateComponents/components/0/action/event/context/wrapped/inner`);
+  assert.equal(send(withCtx([null])), `${bad} /updateComponents/components/0/action/event/context/wrapped/0`);
+  assert.equal(send(withCtx([{ '@call': 'evil' }])), `${bad} /updateComponents/components/0/action/event/context/wrapped/0`);
+
+  // Escaped @@ literal keys remain allowed, and deep literal nesting beyond maxDepth is rejected.
+  assert.equal(send({ id: 'root', component: 'box', label: 'A', data: { inner: { '@@literal': 'ok' } } }), 'ok');
+  const shallow = new A2uiV1Processor({ viewCatalog: openCatalog, catalogs: [openWire], limits: { maxDepth: 4 } });
+  assert.equal(answer(shallow.process({ version: '1.0', createSurface: { surfaceId: 'd', catalogId: 'open-wire' } }, owner)), 'ok');
+  const deepAction = shallow.process({
+    version: '1.0',
+    updateComponents: {
+      surfaceId: 'd',
+      components: [{ id: 'root', component: 'box', label: 'A', action: { event: { name: 'run', context: { a: { b: { c: { d: { e: 'x' } } } } } } } }],
+    },
+  }, owner);
+  assert.equal(deepAction.ok, false);
+});

@@ -374,3 +374,35 @@ test('rejects prior-lifetime actions, writes and guarded mutations after same-ow
   assert.notEqual(root(p).children[1]!.id, oldButton.id);
   assert.equal(accepted(p.createAction('main', root(p).children[1]!.id, fresh)).message.action.name, 'replacement');
 });
+
+test('stable v0.9.1 catalog excludes hostOwned/hostState properties and forwards validated slots', () => {
+  const slottedCatalog: LyraGenCatalog = {
+    id: 'slotted',
+    version: '1',
+    components: {
+      tabs: { tag: 'lr-tab-group', properties: { label: { type: 'string' }, loading: { type: 'boolean' }, internal: { type: 'string' } }, required: ['label'], hostState: ['loading'], hostOwned: ['internal'], children: ['tab', 'panel'], slots: ['', 'nav'] },
+      tab: { tag: 'lr-tab', properties: { panel: { type: 'string' } }, required: ['panel'], text: true },
+      panel: { tag: 'lr-tab-panel', properties: { name: { type: 'string' } }, required: ['name'], children: true },
+    },
+  };
+  const wire = createA2uiCatalog(slottedCatalog);
+  assert.equal(Object.hasOwn(wire.components['tabs']!.properties, 'loading'), false);
+  assert.equal(Object.hasOwn(wire.components['tabs']!.properties, 'internal'), false);
+  const exported = exportA2uiCatalog(wire);
+  const exportedTab = (exported['components'] as Record<string, { properties: Record<string, unknown> }>)['tab']!;
+  assert.deepEqual(exportedTab.properties['slot'], { type: 'string', enum: ['nav'] });
+
+  const p = new A2uiProcessor({ catalogs: [wire] });
+  accepted(p.process({ version: 'v0.9.1', createSurface: { surfaceId: 'main', catalogId: wire.id } }, owner));
+  // hostState property is rejected on the wire.
+  error(p.process({ version: 'v0.9.1', updateComponents: { surfaceId: 'main', components: [{ id: 'root', component: 'tabs', label: 'Views', loading: true }] } }, owner), 'a2ui-unsupported-member');
+  // Slotted tab forwards slot onto the produced LyraGenNode.
+  components(p, [
+    { id: 'root', component: 'tabs', label: 'Views', children: ['t1', 'p1'] },
+    { id: 't1', component: 'tab', slot: 'nav', panel: 'main', text: 'Overview' },
+    { id: 'p1', component: 'panel', name: 'main' },
+  ]);
+  const view = accepted(p.toView('main'));
+  assert.equal(view.root.children?.[0]?.slot, 'nav');
+  assert.equal(Object.hasOwn(view.root.children?.[0]?.props ?? {}, 'slot'), false);
+});

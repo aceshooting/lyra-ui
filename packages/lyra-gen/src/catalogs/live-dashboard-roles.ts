@@ -1,4 +1,4 @@
-import { formattingLocale, gaugeFormatProperties, numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
+import { gaugeFormatProperties, numberFormat, numberFormatProblems, numberFormatProperties, timeRangeProperties } from './number-format.js';
 import { columnFormat, dataGridProperties, tableProblems } from './data.js';
 import type { JsonValue, LyraGenComponent, LyraGenNode, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { formattedSeriesChartProperties } from './formatted-series.js';
@@ -249,15 +249,6 @@ function timeRangeProblems(props: Readonly<Record<string, JsonValue>>): readonly
   const format = props['format'];
   if (format !== undefined && format !== null && typeof format === 'object' && !Array.isArray(format) && 'kind' in format) return [];
   return numberFormatProblems(props);
-}
-function timeRangeProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
-  const { format, ...rest } = props;
-  if (format === undefined) return rest;
-  const kind = (format as { readonly kind?: unknown }).kind;
-  // A number format (with style) shares the numeric adapters; a date format (with kind) labels epoch milliseconds.
-  if (kind === undefined) return numberFormatProperties(props, context);
-  const formatter = new Intl.DateTimeFormat(formattingLocale(context?.locale), kind === 'datetime' ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' });
-  return { ...rest, valueFormatter: (value: number): string => Number.isFinite(value) && Math.abs(value) <= 8.64e15 ? formatter.format(value) : '' };
 }
 const filterOption = object({ value: string(256), label }, ['value', 'label']);
 const selectFilter = object({ filterId: identity, label, type: choice('select'), options: { ...array(filterOption, 50), minItems: 1 } as LyraGenSchema, clearable: boolean }, ['filterId', 'label', 'type', 'options']);

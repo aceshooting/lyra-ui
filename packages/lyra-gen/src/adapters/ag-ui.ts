@@ -146,7 +146,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(container.liveData !== undefined ? { liveData: container.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: kept ?? binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: kept !== undefined && jsonEqual(kept, binding.value) ? kept : binding.value } : {}),
       ...(activityMessageId !== undefined ? { activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };
@@ -197,7 +197,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(data.liveData !== undefined ? { liveData: data.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: kept ?? binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: kept !== undefined && jsonEqual(kept, binding.value) ? kept : binding.value } : {}),
       ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };

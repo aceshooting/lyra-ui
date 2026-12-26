@@ -32,7 +32,7 @@ describe('generated selection bindings', () => {
     expect(node(element, 'echo').hidden).to.equal(true);
     const bars = node<Updating & { selectedKey: string }>(element, 'bars');
     bars.selectedKey = 'eu';
-    expect(await picked(element, () => fire(bars, 'lr-selection-change', { selected: 'eu' }))).to.equal('eu');
+    expect(await picked(element, () => fire(bars, 'lr-selection-change', { selectedKey: 'eu' }))).to.equal('eu');
     expect(node(element, 'echo').hidden).to.equal(false);
   });
 

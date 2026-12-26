@@ -309,3 +309,98 @@ test('parameters below an owned path are owned, and hostile or missing data is j
   const run = await dryRunDashboard(base, catalog, { bindingState: 'not an object', queryProvider: () => ({ total: 1 }) });
   assert.equal(run.panels.length, 2);
 });
+
+test('lastRowWarnings recognizes complementary equals/notEquals and ordered numeric visibility predicates', () => {
+  const boards: LyraGenCatalog = {
+    ...catalog,
+    components: {
+      ...catalog.components,
+      board: { tag: 'div', properties: {}, children: true },
+      panel: { tag: 'section', properties: { label: { type: 'string' }, span: { anyOf: [{ type: 'integer' }, { type: 'string' }] } }, children: true },
+    },
+  };
+  const when = (pointer: string, op: string, value: JsonValue) => ({ source: 'state', pointer, op, value });
+  const panel = (id: string, span: number, visible?: object) => ({ id, type: 'panel', props: { label: id, span }, ...(visible ? { visible } : {}) });
+  const warningsOf = (...children: unknown[]) => planDashboard(view([{ id: 'b', type: 'board', children }]), boards).warnings.filter(w => w.code === 'layout.last-row');
+
+  // Complementary equals / notEquals on a 3-column board: 2 + 1 = 3 in every real state.
+  assert.deepEqual(warningsOf(
+    panel('p1', 2, when('/mode', 'equals', 'detail')),
+    panel('p2', 2, when('/mode', 'notEquals', 'detail')),
+    panel('p3', 1),
+  ), []);
+
+  // Complementary lt / gte and gt / lte bounds.
+  assert.deepEqual(warningsOf(
+    panel('low', 2, when('/score', 'lt', 50)),
+    panel('high', 2, when('/score', 'gte', 50)),
+    panel('side', 1),
+  ), []);
+  assert.deepEqual(warningsOf(
+    panel('upper', 2, when('/score', 'gt', 50)),
+    panel('lower', 2, when('/score', 'lte', 50)),
+    panel('side', 1),
+  ), []);
+
+  // Disjoint 3-way partition: lt / equals / gt, plus strict lte / gte and equals / lte / gte.
+  assert.deepEqual(warningsOf(
+    panel('neg', 2, when('/delta', 'lt', 0)),
+    panel('zero', 2, when('/delta', 'equals', 0)),
+    panel('pos', 2, when('/delta', 'gt', 0)),
+    panel('side', 1),
+  ), []);
+  assert.deepEqual(warningsOf(
+    panel('low', 2, when('/n', 'lte', 5)),
+    panel('high', 2, when('/n', 'gte', 6)),
+    panel('side', 1),
+  ), []);
+  assert.deepEqual(warningsOf(
+    panel('low', 2, when('/n', 'lte', 5)),
+    panel('exact', 2, when('/n', 'equals', 10)),
+    panel('side', 1),
+  ), []);
+  assert.deepEqual(warningsOf(
+    panel('exact', 2, when('/n', 'equals', 3)),
+    panel('high', 2, when('/n', 'gte', 5)),
+    panel('side', 1),
+  ), []);
+
+  // Disjoint `in` sets and `in` vs `equals`.
+  assert.deepEqual(warningsOf(
+    panel('emea', 2, when('/region', 'in', ['eu', 'uk'])),
+    panel('amer', 2, when('/region', 'in', ['us', 'ca'])),
+    panel('side', 1),
+  ), []);
+  assert.deepEqual(warningsOf(
+    panel('emea', 2, when('/region', 'in', ['eu', 'uk'])),
+    panel('apac', 2, when('/region', 'equals', 'jp')),
+    panel('side', 1),
+  ), []);
+
+  // Non-exclusive overlapping predicates MUST still warn when they can fail to fill a row.
+  assert.equal(warningsOf(
+    panel('p1', 2, when('/mode', 'equals', 'a')),
+    panel('p2', 2, when('/mode', 'notEquals', 'b')),
+    panel('p3', 1),
+  ).length, 1);
+  assert.equal(warningsOf(
+    panel('p1', 2, when('/score', 'lt', 60)),
+    panel('p2', 2, when('/score', 'gt', 40)),
+    panel('p3', 1),
+  ).length, 1);
+  assert.equal(warningsOf(
+    panel('p1', 2, when('/n', 'lte', 5)),
+    panel('p2', 2, when('/n', 'gte', 5)),
+    panel('p3', 1),
+  ).length, 1);
+  assert.equal(warningsOf(
+    panel('p1', 2, when('/region', 'in', ['eu', 'us'])),
+    panel('p2', 2, when('/region', 'equals', 'eu')),
+    panel('p3', 1),
+  ).length, 1);
+  assert.equal(warningsOf(
+    panel('p1', 2, when('/region', 'in', ['eu', 'us'])),
+    panel('p2', 2, when('/region', 'in', ['us', 'jp'])),
+    panel('p3', 1),
+  ).length, 1);
+});

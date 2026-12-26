@@ -173,6 +173,10 @@ test('ranking, distribution and relationship roles export raw numbers with the s
   assert.deepEqual(exportOne(sample('gantt', { resources: [{ id: 'r1', name: 'Ops' }], tasks: [{ id: 't1', title: 'Build', start: '2026-05-01', end: '2026-05-05', progress: 0.5, resourceId: 'r1' }] })).rows, [['t1', 'Build', null, '2026-05-01', '2026-05-05', 0.5, 'Ops']]);
   assert.deepEqual(exportOne(sample('scheduler', { events: [{ id: 'e1', date: '2026-05-04T09:00:00Z', end: '2026-05-04T10:00:00Z', title: 'Sync' }] })).rows, [['e1', 'Sync', '2026-05-04T09:00:00Z', '2026-05-04T10:00:00Z']]);
   assert.deepEqual(exportOne(sample('time-strip', { kinds: [{ kind: 'run', label: 'Running' }], segments: [{ start: 0, end: 10, kind: 'run', shortLabel: 'Run' }] })).rows, [[0, 10, 'Running', 'Run']]);
+  assert.deepEqual(exportOne(sample('waterfall-chart', { steps: [{ id: 's1', label: 'Open', value: 100, kind: 'total', note: 'Start' }] })).rows, [['s1', 'Open', 100, 'total', 'Start']]);
+  assert.deepEqual(exportOne(sample('flame-graph', { data: { id: 'r', name: 'root', value: 100, category: 'cpu', children: [{ id: 'c', name: 'child', value: 40 }] } })).rows, [['r', 'root', 100, null, 'cpu'], ['c', 'child', 40, 'r', null]]);
+  assert.deepEqual(exportOne(sample('log-viewer', { entries: [{ timestamp: '2026-11-24T09:00:00Z', level: 'warn', source: 'api', message: 'Slow query' }] })).rows, [['2026-11-24T09:00:00Z', 'warn', 'api', 'Slow query']]);
+  assert.deepEqual(exportOne(sample('comment-thread', { comments: [{ id: 'c1', parentId: null, author: 'Ada', timestamp: '2026-11-24T10:00:00Z', body: 'Looks good' }] })).rows, [['c1', null, 'Ada', '2026-11-24T10:00:00Z', 'Looks good']]);
   assert.equal(exportOne(sample('bar-list', { items: [{ label: 'A', value: 1 }] }), { label: 'Nom', value: 'Valeur' }).columns[0], 'Nom');
 });
 
@@ -192,6 +196,8 @@ const notTabular: Readonly<Record<string, string>> = {
   'avatar-group': 'presentation grouping', slider: 'scale marks, not data', 'json-viewer': 'arbitrary document, not rows',
   'time-range': 'range control; format is display options', 'period-picker': 'control options', 'description-list': 'term and description prose',
   'openapi-viewer': 'OpenAPI specification document, not tabular rows',
+  'tree-select': 'control options and values', 'search-query-input': 'search query facets and control value',
+  'key-value-input': 'editable key-value control entries', 'transfer-list': 'shuttle control options and value',
 };
 const hasCollection = (schema: unknown): boolean => {
   if (!schema || typeof schema !== 'object') return false;
@@ -304,11 +310,13 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   'category-bar': sample('category-bar', { values: [1], variants: [evil] }),
   chart: sample('chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   chord: sample('chord', { entities: [{ id: 'a', label: evil }], matrix: [[1]] }),
+  'comment-thread': sample('comment-thread', { comments: [{ id: evil, author: evil, body: evil }] }),
   comparison: sample('comparison', { columns: [evil], rows: [{ label: evil, values: [evil] }] }),
   'context-meter': sample('context-meter', { segments: [{ label: evil, value: 1 }] }),
   'data-grid': sample('data-grid', { columns: [{ field: 'c0', label: evil }], data: [{ c0: evil }] }),
   'data-view': sample('data-view', { columns: [{ id: 'c0', label: evil }], rows: [{ c0: evil }] }),
   'donut-chart': sample('donut-chart', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
+  'flame-graph': sample('flame-graph', { data: { id: evil, name: evil, value: 10, category: evil } }),
   funnel: sample('funnel', { stages: [{ label: evil, value: 1 }] }),
   gantt: sample('gantt', { resources: [{ id: 'r1', name: evil }], tasks: [{ id: evil, title: evil, start: evil, end: evil, resourceId: 'r1' }] }),
   gauge: sample('gauge', { label: evil, value: 1 }),
@@ -319,6 +327,7 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   'horizontal-bar': sample('horizontal-bar', { labels: [evil], datasets: [{ label: evil, data: [1] }] }),
   kanban: sample('kanban', { columns: [{ id: 'c1', label: evil }], lanes: [{ id: 'l1', label: evil }], cards: [{ id: evil, column: 'c1', lane: 'l1', label: evil, description: evil }] }),
   'kpi-row': sample('kpi-row', { items: [{ label: evil, value: evil }] }),
+  'log-viewer': sample('log-viewer', { entries: [{ timestamp: evil, level: 'info', source: evil, message: evil }] }),
   map: sample('map', { markers: [{ id: evil, label: evil, lngLat: [1, 2] }], choropleth: { values: { [evil]: 1 } } }),
   'mind-map': sample('mind-map', { topics: [{ id: evil, label: evil }] }),
   'number-ticker': sample('number-ticker', { value: 1, label: evil }),
@@ -342,6 +351,7 @@ const evilSamples: Readonly<Record<string, LyraGenNode>> = {
   tracker: sample('tracker', { categories: [{ id: 'c', color: 'x', label: evil }], items: [{ id: evil, categoryId: 'c', label: evil }] }),
   tree: sample('tree', { data: [{ id: evil, label: evil }] }),
   treemap: sample('treemap', { nodes: [{ id: evil, label: evil, value: 1 }] }),
+  'waterfall-chart': sample('waterfall-chart', { steps: [{ id: evil, label: evil, value: 1, note: evil }] }),
   'word-cloud': sample('word-cloud', { words: [{ text: evil, weight: 1 }] }),
 };
 
@@ -437,4 +447,91 @@ test('printable HTML shows formatted numbers and dates as on screen while CSV ke
   const [orders, rate] = ok(exportViewData(live));
   assert.deepEqual(orders!.rows[0]!.slice(0, 2), [1234.5, '2026-12-01']);
   assert.ok(rate!.rows[0]!.includes(0.012));
+});
+
+test('localized CSV preserves exact scientific notation for very small and very large numbers', () => {
+  const csv = ok(toCsv({ columns: ['V'], rows: [[1e-25], [1.5e-25], [-0], [1e25], [Number.MAX_VALUE]] }, { locale: 'fr-FR' }));
+  assert.equal(csv, 'V\r\n1e-25\r\n"1,5e-25"\r\n0\r\n1e+25\r\n"1,7976931348623157e+308"\r\n');
+  const semi = ok(toCsv({ columns: ['V'], rows: [[1.5e-25], [1e25]] }, { locale: 'fr-FR', delimiter: ';' }));
+  assert.equal(semi, 'V\r\n1,5e-25\r\n1e+25\r\n');
+});
+
+test('printable HTML preserves checkbox/switch/toggle text labels, number-input valueAsNumber, markdown, code-block and dashboard controls', async () => {
+  const live = wrap(
+    { id: 'cb', type: 'checkbox', props: { checked: true }, text: 'Send weekly digest' },
+    { id: 'sw', type: 'switch', props: { checked: false }, text: 'Maintenance mode' },
+    { id: 'tg', type: 'toggle', props: { value: 'errors' }, text: 'Errors' },
+    { id: 'ni', type: 'number-input', props: { label: 'Threshold', valueAsNumber: 250 } },
+    { id: 'nif', type: 'number-input', props: { label: 'Rate', valueAsNumber: 0.25, format: { style: 'percent' } } },
+    { id: 'nis', type: 'number-input', props: { label: 'Manual', value: '99' } },
+    { id: 'md', type: 'markdown', props: { content: 'First paragraph <script>x</script>\n\nSecond paragraph' } },
+    { id: 'md-empty', type: 'markdown', props: { content: '   ' } },
+    { id: 'md-none', type: 'markdown', props: {} },
+    { id: 'code', type: 'code-block', props: { label: 'Helper', code: 'const x = 1 < 2;' } },
+    { id: 'code-file', type: 'code-block', props: { filename: 'app.ts' } },
+    { id: 'code-raw', type: 'code-block', props: { code: 'return 1;' } },
+    { id: 'code-empty', type: 'code-block', props: {} },
+    { id: 'diag', type: 'diagram-viewer', props: { label: 'Flow', code: 'flowchart TD\n  A --> B' } },
+    { id: 'fb', type: 'filter-bar', props: { label: 'Filters', filters: [{ filterId: 'region', label: 'Region', type: 'select', options: [{ value: 'eu', label: 'Europe' }] }, { filterId: 'env' }], value: { region: 'eu', env: 'prod', extra: 'yes' } } },
+    { id: 'fb-empty', type: 'filter-bar', props: { label: 'Empty filters' } },
+    { id: 'pp', type: 'period-picker', props: { ariaLabel: 'Reporting period', value: 'month:2026-11' } },
+    { id: 'pp2', type: 'period-picker', props: { ariaLabel: 'Range', period: { granularity: 'custom', start: '2026-01-01', end: '2026-01-31' } } },
+    { id: 'pp3', type: 'period-picker', props: { ariaLabel: 'Granularity', period: { granularity: 'quarter' } } },
+    { id: 'pp4', type: 'period-picker', props: { ariaLabel: 'StartOnly', period: { start: '2026-01-01' } } },
+    { id: 'pp-empty', type: 'period-picker', props: { ariaLabel: 'Unset period' } },
+    { id: 'tr', type: 'time-range', props: { startLabel: 'From', endLabel: 'To', start: 8, end: 18 } },
+    { id: 'tr-one', type: 'time-range', props: { startLabel: 'OnlyStart', start: 10 } },
+    { id: 'tr-end', type: 'time-range', props: { endLabel: 'OnlyEnd', end: 20, format: { style: 'currency', currency: 'USD' } } },
+    { id: 'tr-none', type: 'time-range', props: {} },
+    { id: 'trd', type: 'time-range', props: { startLabel: 'Start', endLabel: 'End', start: 1767225600000, end: 1767312000000, format: { kind: 'date', timeZone: 'UTC' } } },
+    { id: 'trdt', type: 'time-range', props: { startLabel: 'Window', start: 1767225600000, end: 1767312000000, format: { kind: 'datetime', timeZone: 'UTC' } } },
+    { id: 'sr', type: 'search', props: { label: 'Find', value: 'latency' } },
+    { id: 'cc', type: 'chat-composer', props: { accessibleLabel: 'Prompt', value: 'Summarize Q4' } },
+    { id: 'ts', type: 'tree-select', props: { label: 'Team', values: ['fe', 'be'] } },
+    { id: 'ts-one', type: 'tree-select', props: { label: 'Lead', value: 'fe' } },
+    { id: 'sq', type: 'search-query-input', props: { label: 'Query', value: 'status:open' } },
+    { id: 'kv', type: 'key-value-input', props: { label: 'Params', entries: [{ key: 'env', value: 'prod' }, { key: 'auth', value: 'x', secret: true }, { key: 'skip', value: 'no', enabled: false }] } },
+    { id: 'kv-str', type: 'key-value-input', props: { label: 'RawParams', value: 'env=prod' } },
+    { id: 'tl', type: 'transfer-list', props: { label: 'Columns', value: ['region', 'revenue'] } },
+  );
+  const printed = ok(await exportPrintableHtml(fakeElement(live), { locale: 'en-US' }));
+  assert.ok(printed.includes('<span>Send weekly digest</span>: <span>✓</span>'));
+  assert.ok(printed.includes('<span>Maintenance mode</span>: <span>✗</span>'));
+  assert.ok(printed.includes('<span>Errors</span>: <span>errors</span>'));
+  assert.ok(printed.includes('<span>Threshold</span>: <span>250</span>'));
+  assert.ok(printed.includes('<span>Rate</span>: <span>25%</span>'));
+  assert.ok(printed.includes('<span>Manual</span>: <span>99</span>'));
+  assert.ok(printed.includes('<p>First paragraph &lt;script&gt;x&lt;/script&gt;</p><p>Second paragraph</p>'));
+  assert.ok(!printed.includes('data-gen-id="md-empty"'));
+  assert.ok(!printed.includes('data-gen-id="md-none"'));
+  assert.ok(printed.includes('<h3>Helper</h3><pre><code>const x = 1 &lt; 2;</code></pre>'));
+  assert.ok(printed.includes('<h3>app.ts</h3>'));
+  assert.ok(printed.includes('<pre><code>return 1;</code></pre>'));
+  assert.ok(!printed.includes('data-gen-id="code-empty"'));
+  assert.ok(printed.includes('<h3>Flow</h3><pre><code>flowchart TD\n  A --&gt; B</code></pre>'));
+  assert.ok(printed.includes('<span>Filters</span>: <span>Region: eu, env: prod, extra: yes</span>'));
+  assert.ok(printed.includes('<span>Reporting period</span>: <span>month:2026-11</span>'));
+  assert.ok(printed.includes('<span>Range</span>: <span>2026-01-01 – 2026-01-31</span>'));
+  assert.ok(printed.includes('<span>Granularity</span>: <span>quarter</span>'));
+  assert.ok(printed.includes('<span>StartOnly</span>: <span>2026-01-01</span>'));
+  assert.ok(printed.includes('<span>From – To</span>: <span>8 – 18</span>'));
+  assert.ok(printed.includes('<span>OnlyStart</span>: <span>10</span>'));
+  assert.ok(printed.includes('<span>OnlyEnd</span>: <span>$20.00</span>'));
+  assert.ok(!printed.includes('data-gen-id="tr-none"'));
+  assert.ok(printed.includes('<span>Start – End</span>: <span>Jan 1, 2026 – Jan 2, 2026</span>'));
+  assert.ok(printed.includes('<span>Window</span>: <span>Jan 1, 2026, 12:00 AM – Jan 2, 2026, 12:00 AM</span>'));
+  assert.ok(printed.includes('<span>Find</span>: <span>latency</span>'));
+  assert.ok(printed.includes('<span>Prompt</span>: <span>Summarize Q4</span>'));
+  assert.ok(printed.includes('<span>Team</span>: <span>fe, be</span>'));
+  assert.ok(printed.includes('<span>Lead</span>: <span>fe</span>'));
+  assert.ok(printed.includes('<span>Query</span>: <span>status:open</span>'));
+  assert.ok(printed.includes('<span>Params</span>: <span>env=prod, auth=•••</span>'));
+  assert.ok(printed.includes('<span>RawParams</span>: <span>env=prod</span>'));
+  assert.ok(printed.includes('<span>Columns</span>: <span>region, revenue</span>'));
+
+  // Flame-graph nodes without explicit id fall back to name for parent tracking.
+  const flame = ok(exportViewData(wrap({
+    id: 'fg', type: 'flame-graph', props: { label: 'Profile', data: { name: 'main', value: 100, children: [{ name: 'parse', value: 40 }] } },
+  })));
+  assert.equal(flame[0]?.rows[1]?.[3], 'main');
 });

@@ -596,3 +596,93 @@ test('list and read reject malformed DashboardMetadata records missing required 
     await assert.rejects(store.read(owner, 'dash-1'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
   }
 });
+
+test('update authorizes before migrateCatalog and allowSourceParameters run', async () => {
+  const host = fixture();
+  try {
+    const ownerStore = host.session(owner);
+    const created = await ownerStore.create(owner, definition());
+    let migrateCalls = 0;
+    let paramCalls = 0;
+    const viewerStore = host.session(viewer, {
+      migrateCatalog: input => { migrateCalls++; return input; },
+      allowSourceParameters: () => { paramCalls++; return false; },
+    });
+    const hostileInput = {
+      ...definition('Updated'),
+      view: { ...definition().view, catalog: { id: 'test', version: '0' } },
+      dataSources: [{ id: 'sales', source: 'sales', parameters: { region: 'eu' } }],
+    };
+    await assert.rejects(
+      viewerStore.update(viewer, created.metadata.id, 1, hostileInput),
+      (error: unknown) => error instanceof DashboardError && error.code === 'denied',
+    );
+    assert.equal(migrateCalls, 0);
+    assert.equal(paramCalls, 0);
+  } finally { host.cleanup(); }
+});
+
+test('list fails closed as DashboardError invalid on hostile or malformed adapter pages without leaking exceptions', async () => {
+  const trap = (): never => { throw new Error('boom-secret-db'); };
+  const badPages: unknown[] = [
+    null,
+    'not-a-page',
+    {},
+    { get records() { throw new Error('boom-secret-db'); } },
+    { records: [], get cursor() { throw new Error('boom-secret-db'); } },
+    { records: 'not-an-array' },
+    { records: [], cursor: 123 },
+    { records: [], extra: true },
+    new Proxy({}, { get: (_target, key) => key === 'then' ? undefined : trap(), getOwnPropertyDescriptor: trap, getPrototypeOf: trap, ownKeys: trap, has: trap }),
+  ];
+  for (const page of badPages) {
+    const adapter: DashboardHostAdapter = {
+      async read() { return undefined; },
+      async list() { return page as never; },
+      async compareAndSwap() { return { ok: true }; },
+    };
+    const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
+    await assert.rejects(
+      store.list(owner),
+      (error: unknown) => error instanceof DashboardError && error.code === 'invalid' && !error.message.includes('secret-db'),
+    );
+  }
+});
+
+test('saveState passes record metadata on its final pre-write authorization check', async () => {
+  const record: DashboardRecord = {
+    metadata: { id: 'dash-1', ownerId: owner.actorId, tenantId: owner.tenantId, workspaceId: owner.workspaceId, revision: 1 },
+    definition: definition('Stateful'),
+    history: [{ revision: 1, definition: definition('Stateful') }],
+    publications: [],
+  };
+  const seenMetadata: (DashboardRecord['metadata'] | undefined)[] = [];
+  let casCalls = 0;
+  const adapter: DashboardHostAdapter = {
+    async read() { return record; },
+    async list() { return { records: [record] }; },
+    async compareAndSwap() { return { ok: true }; },
+    async compareAndSwapInstance() { casCalls++; return { ok: true }; },
+  };
+  const store = new DashboardStore({
+    adapter,
+    catalog,
+    authorize: request => {
+      if (request.operation === 'state') {
+        seenMetadata.push(request.metadata);
+        // Require metadata on every post-read state check.
+        if (seenMetadata.length > 1) return request.metadata?.id === 'dash-1' && request.metadata.ownerId === owner.actorId;
+      }
+      return true;
+    },
+    createId: () => 'dash-1',
+    allowState: key => key === 'filters',
+  });
+  const saved = await store.saveState(owner, 'dash-1', 'inst-1', null, { version: 1, values: { filters: 'eu' } });
+  assert.equal(saved.revision, 1);
+  assert.equal(casCalls, 1);
+  // First check is pre-read (no metadata yet); all subsequent checks including the final pre-write check carry metadata.
+  assert.equal(seenMetadata.length, 4);
+  assert.equal(seenMetadata[0], undefined);
+  for (const meta of seenMetadata.slice(1)) assert.deepEqual(meta, record.metadata);
+});

@@ -95,6 +95,17 @@ const scenarios: Readonly<Record<string, LyraGenNode>> = {
   'time-strip': { id: 'subject', type: 'time-strip', props: { label: 'Deploy stages', min: 0, max: 100, kinds: [{ kind: 'build', label: 'Build', style: 'solid' }, { kind: 'verify', label: 'Verify', style: 'pattern' }], segments: [{ start: 0, end: 40, kind: 'build', shortLabel: 'Build' }, { start: 40, end: 90, kind: 'verify', shortLabel: 'Verify' }] } },
   'data-view': { id: 'subject', type: 'data-view', props: { label: 'Orders by channel', columns: [{ id: 'channel', label: 'Channel', type: 'text' }, { id: 'orders', label: 'Orders', type: 'number' }], rows: [{ channel: 'Direct', orders: 42 }, { channel: 'Partner', orders: 28 }], view: 'table', views: ['table', 'bar', 'pie'] } },
   'openapi-viewer': { id: 'subject', type: 'openapi-viewer', props: { ariaLabel: 'Orders API', spec: { openapi: '3.1.0', info: { title: 'Orders API', version: '1.0.0' }, paths: { '/orders': { get: { summary: 'List orders' } } } }, clients: ['curl', 'fetch'] } },
+  'waterfall-chart': { id: 'subject', type: 'waterfall-chart', props: { label: 'ARR bridge', steps: [{ id: 'open', label: 'Open', value: 1000, kind: 'total' }, { id: 'new', label: 'New', value: 300 }, { id: 'churn', label: 'Churn', value: -120 }, { id: 'close', label: 'Close', value: 1180, kind: 'total' }] } },
+  'flame-graph': { id: 'subject', type: 'flame-graph', props: { label: 'Trace profile', unit: 'ms', data: { id: 'root', name: 'run', value: 250, children: [{ id: 'a', name: 'plan', value: 90 }, { id: 'b', name: 'exec', value: 160 }] } } },
+  'log-viewer': { id: 'subject', type: 'log-viewer', props: { label: 'Service logs', entries: [{ id: 'e1', timestamp: '2026-11-24T09:00:00Z', level: 'info', source: 'api', message: 'Started' }, { id: 'e2', timestamp: '2026-11-24T09:01:00Z', level: 'error', source: 'api', message: 'Timeout' }] } },
+  'diagram-viewer': { id: 'subject', type: 'diagram-viewer', props: { label: 'Pipeline', format: 'flowchart', code: 'flowchart TD\n  A[Build] --> B[Test]' } },
+  barcode: { id: 'subject', type: 'barcode', props: { label: 'SKU barcode', format: 'code128', value: 'SKU-4201' } },
+  masonry: { id: 'subject', type: 'masonry', props: { label: 'Highlights', minColumnWidth: 200 }, children: [{ id: 'm1', type: 'card', children: [{ id: 'm1-t', type: 'text', text: 'Card one' }] }, { id: 'm2', type: 'card', children: [{ id: 'm2-t', type: 'text', text: 'Card two' }] }] },
+  'comment-thread': { id: 'subject', type: 'comment-thread', props: { label: 'Review notes', comments: [{ id: 'c1', author: 'Ada', body: 'Looks clean.' }, { id: 'c2', parentId: 'c1', author: 'Grace', body: 'Approved.' }] } },
+  'tree-select': { id: 'subject', type: 'tree-select', props: { label: 'Team', nodes: [{ id: 'eng', label: 'Engineering', children: [{ id: 'fe', label: 'Frontend' }] }], value: 'fe' } },
+  'search-query-input': { id: 'subject', type: 'search-query-input', props: { label: 'Query', value: 'status:open', facets: [{ key: 'status', label: 'Status', options: [{ value: 'open' }, { value: 'closed' }] }] } },
+  'key-value-input': { id: 'subject', type: 'key-value-input', props: { label: 'Headers', entries: [{ id: 'h1', key: 'x-region', value: 'eu' }] } },
+  'transfer-list': { id: 'subject', type: 'transfer-list', props: { label: 'Columns', items: [{ value: 'a', label: 'Region' }, { value: 'b', label: 'Revenue' }], value: ['a'] } },
 };
 
 function findSubject(node: LyraGenNode): LyraGenNode {
@@ -348,7 +359,20 @@ describe('dashboard overlay rendered qualification', () => {
       for (const dir of ['ltr', 'rtl'] as const) {
         const { host, subject } = await mount(root, overlay, dir);
         expect(subject.localName).to.equal(overlay.components[role]!.tag);
-        for (const [key, value] of Object.entries(findSubject(root).props ?? {})) expect(Reflect.get(subject, key)).to.deep.equal(value);
+        for (const [key, value] of Object.entries(findSubject(root).props ?? {})) {
+          const actual = Reflect.get(subject, key);
+          if (role === 'tree-select' && key === 'nodes') {
+            expect(actual).to.deep.equal([{ id: 'eng', label: 'Engineering', hasChildren: true, children: [{ id: 'fe', label: 'Frontend' }] }]);
+          } else if (role === 'key-value-input' && key === 'entries') {
+            expect(actual).to.deep.equal([{ id: 'h1', key: 'x-region', value: 'eu', enabled: true, secret: false }]);
+          } else {
+            expect(actual).to.deep.equal(value);
+          }
+        }
+        if (role === 'comment-thread') {
+          expect(Reflect.get(subject, 'withoutReply')).to.equal(true);
+          expect(Reflect.get(subject, 'readonly')).to.equal(true);
+        }
         if (role === 'tree') {
           // A pre-expanded branch fades in. Check its settled child text and background together.
           const parent = subject.querySelector<UpdatingElement>('[role="treeitem"][expanded]');

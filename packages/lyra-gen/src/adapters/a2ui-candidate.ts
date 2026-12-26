@@ -1,6 +1,6 @@
 import { pointerSegment, safeKey } from '../json-admission.js';
 import type { JsonObject, JsonValue, LyraGenCatalog } from '../types.js';
-import { A2UI_CANDIDATE_IDENTIFIER, a2uiCandidateComponentNames } from './a2ui-v1-names.js';
+import { A2UI_CANDIDATE_IDENTIFIER, a2uiAllowedSlotsForRole, a2uiCandidateComponentNames, a2uiModelProperties, a2uiModelRequired } from './a2ui-v1-names.js';
 
 /**
  * Pinned candidate schema artifacts do not qualify a renderer or a protocol processor. The
@@ -25,16 +25,19 @@ export function exportA2uiCandidateCatalog(catalog: LyraGenCatalog, id = `https:
   for (const [name, definition] of Object.entries(catalog.components)) {
     const wireName = names.get(name)!;
     const properties: Record<string, JsonValue> = { id: { type: 'string' }, component: { const: wireName } };
-    for (const [key, schema] of Object.entries(definition.properties)) {
+    const allowedSlots = a2uiAllowedSlotsForRole(catalog, name);
+    const reserved = ['id', 'component', 'children', 'action', 'checks', ...(allowedSlots.length ? ['slot'] : [])];
+    for (const [key, schema] of a2uiModelProperties(definition)) {
       if (!identifier.test(key)) throw new TypeError('Invalid candidate property identifier.');
       if (!safeKey(key.toLowerCase())) throw new TypeError('Unsafe catalog property.');
-      if (['id', 'component', 'children', 'action', 'checks'].includes(key)) throw new TypeError('A catalog property collides with the protocol vocabulary.');
+      if (reserved.includes(key)) throw new TypeError('A catalog property collides with the protocol vocabulary.');
       properties[key] = schema as unknown as JsonValue;
     }
     if (definition.text) properties['text'] = { type: 'string' };
     if (definition.children) properties['children'] = { type: 'array', items: { type: 'string' } };
+    if (allowedSlots.length) properties['slot'] = { type: 'string', enum: allowedSlots };
     components[wireName] = {
-      type: 'object', properties, required: ['id', 'component', ...(definition.required ?? [])], additionalProperties: false,
+      type: 'object', properties, required: ['id', 'component', ...a2uiModelRequired(definition)], additionalProperties: false,
       ...(Array.isArray(definition.children) ? { allowedChildren: definition.children.map(child => {
         const wireChild = names.get(child);
         if (!wireChild) throw new TypeError('Unknown child in candidate catalog.');

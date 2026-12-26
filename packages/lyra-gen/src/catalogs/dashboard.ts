@@ -4,6 +4,7 @@ import { array, boolean, choice, documentation, label, number, object, string, v
 import { answerRoles } from './answers.js';
 import { dashboardExtraRoles } from './dashboard-extras.js';
 import { dashboardPlanningRoles } from './dashboard-planning.js';
+import { dashboardExtendedRoles } from './dashboard-extended.js';
 import { chartExtraRoles } from './charts-extra.js';
 import { sankeyProblems } from './flow-problems.js';
 import { technicalAnswerRoles } from './answers-technical.js';
@@ -109,6 +110,7 @@ const roles: Readonly<Record<string, LyraGenComponent>> = {
   ...answerMediaRoles,
   ...dashboardExtraRoles,
   ...dashboardPlanningRoles,
+  ...dashboardExtendedRoles,
 };
 
 /** Roles added by the dashboard overlay, in a stable order. */

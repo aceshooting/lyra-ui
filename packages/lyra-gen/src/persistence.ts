@@ -379,18 +379,31 @@ export class DashboardStore {
     await this.#check(context, 'list');
     const page = await this.#options.adapter.list(context, cursor);
     await this.#check(context, 'list');
+    const checkedPage = inspect(() => {
+      const envelope = plainRecord(page, ['records', 'cursor']);
+      if (!Object.hasOwn(envelope, 'records')) invalid('Incomplete dashboard page.');
+      const rawRecords = envelope['records'];
+      if (!Array.isArray(rawRecords) || Object.getPrototypeOf(rawRecords) !== Array.prototype || rawRecords.length > 10_000 || Reflect.ownKeys(rawRecords).length !== rawRecords.length + 1) {
+        invalid('Invalid dashboard page records.');
+      }
+      const records: unknown[] = [];
+      for (let index = 0; index < rawRecords.length; index++) records.push(ownDataProperty(rawRecords, String(index)));
+      const nextCursor = envelope['cursor'];
+      if (nextCursor !== undefined && typeof nextCursor !== 'string') invalid('Invalid dashboard page cursor.');
+      return { records, cursor: nextCursor };
+    });
     const items: DashboardMetadata[] = [];
-    for (const record of page.records) {
+    for (const record of checkedPage.records) {
       // One copy is both authorized and listed, so a getter cannot show the check one record and the caller another.
       const metadata = copyRecordMetadata(record);
       try { await this.#check(context, 'read', metadata.id, metadata); items.push(metadata); }
       catch (error) { if (!(error instanceof DashboardError) || error.code !== 'denied') throw error; }
     }
-    return { items, ...(page.cursor === undefined ? {} : { cursor: page.cursor }) };
+    return { items, ...(checkedPage.cursor === undefined ? {} : { cursor: checkedPage.cursor }) };
   }
   async update(context: DashboardContext, id: string, expectedRevision: number, input: unknown): Promise<DashboardDocument> {
-    const definition = this.#definition(input, context);
     const current = await this.#read(context, id, 'update');
+    const definition = this.#definition(input, context);
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, definition);
     const revision = expectedRevision + 1;
     const next = { ...current, metadata: { ...current.metadata, revision }, definition, history: this.#appendHistory(current.history, current.publications, current.metadata.publishedRevision, { revision, definition }) };
@@ -479,11 +492,12 @@ export class DashboardStore {
   async saveState(context: DashboardContext, id: string, instanceId: string, expectedRevision: number | null, input: unknown): Promise<DashboardSavedInstance> {
     identifier(instanceId);
     if (expectedRevision !== null && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= Number.MAX_SAFE_INTEGER)) invalid('Invalid instance revision.');
-    const state = await this.instanceState(context, id, input);
+    const record = await this.#read(context, id, 'state');
+    const state = await this.#admitInstanceState(context, id, record.metadata, input);
     const adapter = this.#options.adapter;
     if (!adapter.compareAndSwapInstance) invalid('The host has not configured instance-state persistence.');
     const next: DashboardSavedInstance = { revision: (expectedRevision ?? 0) + 1, state };
-    await this.#check(context, 'state', id);
+    await this.#check(context, 'state', id, record.metadata);
     const result = await adapter.compareAndSwapInstance(context, id, instanceId, expectedRevision, next);
     if (!result.ok) throw new DashboardError('conflict', 'The instance state changed. Reload it before saving.');
     return next;

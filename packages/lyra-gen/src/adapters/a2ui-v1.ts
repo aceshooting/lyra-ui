@@ -1,11 +1,17 @@
+import { ownAccessibleName } from '../accessible-name.js';
+import { validateContentProperties, validateFieldPurpose } from '../content-policy.js';
+import { propertyProblems } from '../isolation.js';
 import { checkJsonBounds, firstMessage, pointerSegment, safeKey } from '../json-admission.js';
 import { validateView } from '../runtime.js';
 import { resolveLimits, snapshotJson, validateSchema } from '../schema.js';
 import type {
-  JsonObject, JsonValue, LyraGenCatalog, LyraGenCatalogReference, LyraGenDiagnostic, LyraGenLimits, LyraGenNode,
+  JsonObject, JsonValue, LyraGenCatalog, LyraGenCatalogReference, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode,
   LyraGenSchema, LyraGenValidationResult, LyraGenView,
 } from '../types.js';
-import { A2UI_CANDIDATE_IDENTIFIER, a2uiCandidateComponentNames } from './a2ui-v1-names.js';
+import {
+  A2UI_CANDIDATE_IDENTIFIER, a2uiAllowedSlotsForRole, a2uiCandidateComponentNames, a2uiDeclaredNamedSlots,
+  a2uiModelProperties, a2uiModelRequired,
+} from './a2ui-v1-names.js';
 
 /**
  * Declared candidate processor profile. Its wire shapes follow the published v1.0 specification
@@ -48,6 +54,10 @@ export interface A2uiV1ComponentDefinition {
   readonly allowedParents?: readonly string[];
   /** Wire component names; absent allows every child. */
   readonly allowedChildren?: readonly string[];
+  /** Named slots this component declares for its children. */
+  readonly slots?: readonly string[];
+  /** Named slots this component may target when placed inside a slotted parent. */
+  readonly allowedSlots?: readonly string[];
   /** Property that receives `@accessibility.label`; absent rejects that label. */
   readonly accessibleNameProperty?: string;
 }
@@ -160,19 +170,24 @@ export function createA2uiV1Catalog(catalog: LyraGenCatalog, options: A2uiV1Cata
     const definition = Object.hasOwn(catalog.components, role) ? catalog.components[role] : undefined;
     if (!definition) throw new TypeError(`Unknown role ${role}.`);
     const properties: Record<string, A2uiV1PropertyDefinition> = Object.create(null) as Record<string, A2uiV1PropertyDefinition>;
-    for (const [key, schema] of Object.entries(definition.properties)) {
+    const allowedSlots = a2uiAllowedSlotsForRole(catalog, role);
+    const reserved = ['id', 'component', 'children', 'action', 'text', ...(allowedSlots.length ? ['slot'] : [])];
+    for (const [key, schema] of a2uiModelProperties(definition)) {
       if (!A2UI_CANDIDATE_IDENTIFIER.test(key)) throw new TypeError('Invalid candidate property identifier.');
-      if (['id', 'component', 'children', 'action', 'text'].includes(key)) throw new TypeError('A catalog property collides with the protocol vocabulary.');
+      if (reserved.includes(key)) throw new TypeError('A catalog property collides with the protocol vocabulary.');
       // URL sinks stay literal so a data update cannot retarget reviewed media.
       properties[key] = { schema, dynamic: !Object.hasOwn(definition.urlSinks ?? {}, key) };
     }
     const parents = Object.hasOwn(options.allowedParents ?? {}, role) ? options.allowedParents![role]! : undefined;
-    const nameProperty = definition.accessibleName?.properties?.find(key => Object.hasOwn(definition.properties, key));
+    const nameProperty = definition.accessibleName?.properties?.find(key => Object.hasOwn(properties, key));
+    const slots = a2uiDeclaredNamedSlots(definition);
     components[wire(role)] = {
-      role, properties, required: [...(definition.required ?? [])], text: definition.text === true,
+      role, properties, required: a2uiModelRequired(definition), text: definition.text === true,
       children: Boolean(definition.children), action: Boolean(definition.events?.length),
       ...(parents ? { allowedParents: [...new Set(parents.map(wire))] } : {}),
       ...(Array.isArray(definition.children) ? { allowedChildren: definition.children.map(wire) } : !definition.children ? { allowedChildren: [] } : {}),
+      ...(slots.length ? { slots } : {}),
+      ...(allowedSlots.length ? { allowedSlots } : {}),
       ...(nameProperty ? { accessibleNameProperty: nameProperty } : {}),
     };
   }
@@ -182,13 +197,33 @@ export function createA2uiV1Catalog(catalog: LyraGenCatalog, options: A2uiV1Cata
 
 /** A self-contained catalog document for a model or catalog consumer, with nesting rules. */
 export function exportA2uiV1Catalog(catalog: A2uiV1Catalog): JsonObject {
-  const dataBinding: JsonObject = { type: 'object', properties: { '@path': { type: 'string' } }, required: ['@path'], additionalProperties: false };
-  const dynamic = (rule: A2uiV1PropertyDefinition): JsonValue => rule.dynamic ? { oneOf: [rule.schema as unknown as JsonValue, { $ref: '#/$defs/DataBinding' }] } : rule.schema as unknown as JsonValue;
+  const dataBinding = (): JsonObject => ({ type: 'object', properties: { '@path': { type: 'string' } }, required: ['@path'], additionalProperties: false });
+  const dynamic = (rule: A2uiV1PropertyDefinition): JsonValue => rule.dynamic ? { oneOf: [rule.schema as unknown as JsonValue, dataBinding()] } : rule.schema as unknown as JsonValue;
   const components: Record<string, JsonValue> = Object.create(null) as Record<string, JsonValue>;
   for (const [name, definition] of Object.entries(catalog.components)) {
-    const properties: Record<string, JsonValue> = { component: { const: name } };
+    const nameProp = definition.accessibleNameProperty;
+    const nameRule = nameProp && Object.hasOwn(definition.properties, nameProp) ? definition.properties[nameProp] : undefined;
+    const properties: Record<string, JsonValue> = {
+      id: { type: 'string', minLength: 1 },
+      component: { const: name },
+      '@catalogId': { type: 'string', minLength: 1 },
+      '@accessibility': {
+        type: 'object',
+        properties: {
+          ...(nameRule ? { label: dynamic({ schema: nameRule.schema, dynamic: true }) } : {}),
+          live: { const: 'off' },
+          hidden: { const: false },
+        },
+        additionalProperties: false,
+      },
+      '@metadata': {
+        type: 'object',
+        properties: { extensions: { type: 'object', additionalProperties: true } },
+        additionalProperties: false,
+      },
+    };
     for (const [key, rule] of Object.entries(definition.properties)) properties[key] = dynamic(rule);
-    if (definition.text) properties['text'] = { oneOf: [{ type: 'string' }, { $ref: '#/$defs/DataBinding' }] };
+    if (definition.text) properties['text'] = { oneOf: [{ type: 'string' }, dataBinding()] };
     if (definition.children) properties['children'] = { oneOf: [
       { type: 'array', items: { type: 'string' }, uniqueItems: true },
       { type: 'object', properties: { componentId: { type: 'string' }, path: { type: 'string' } }, required: ['componentId', 'path'], additionalProperties: false },
@@ -196,8 +231,18 @@ export function exportA2uiV1Catalog(catalog: A2uiV1Catalog): JsonObject {
     if (definition.action) properties['action'] = { type: 'object', properties: { event: { type: 'object', properties: {
       name: { type: 'string' }, context: { type: 'object', additionalProperties: true },
     }, required: ['name'], additionalProperties: false } }, required: ['event'], additionalProperties: false };
+    if (definition.allowedSlots?.length) properties['slot'] = { type: 'string', enum: [...definition.allowedSlots] };
+    const nameRequired = nameProp !== undefined && nameRule !== undefined && definition.required.includes(nameProp);
+    const required = ['id', 'component', ...(nameRequired ? definition.required.filter(key => key !== nameProp) : definition.required)];
+    const a11yLabelRequired: JsonObject = { required: ['@accessibility'], properties: { '@accessibility': { required: ['label'] } } };
+    const nameConstraint: JsonObject = nameRequired
+      ? { oneOf: [{ required: [nameProp], not: a11yLabelRequired }, { not: { required: [nameProp] }, ...a11yLabelRequired }] }
+      : nameProp !== undefined && nameRule !== undefined
+        ? { not: { required: [nameProp, '@accessibility'], properties: { '@accessibility': { required: ['label'] } } } }
+        : {};
     components[name] = {
-      type: 'object', properties, required: ['component', ...definition.required],
+      type: 'object', properties, required, additionalProperties: false,
+      ...nameConstraint,
       ...(definition.allowedParents ? { allowedParents: [...definition.allowedParents] } : {}),
       ...(definition.allowedChildren ? { allowedChildren: [...definition.allowedChildren] } : {}),
     };
@@ -207,7 +252,7 @@ export function exportA2uiV1Catalog(catalog: A2uiV1Catalog): JsonObject {
     protocolVersion: '1.0', title: 'Lyra candidate processor catalog',
     description: 'Literal values and @path bindings, static or templated children and event actions. Function calls, checks and local actions are rejected.',
     components, functions: {},
-    $defs: { DataBinding: dataBinding, anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${encodeURIComponent(pointerSegment(name))}` })) }, anyFunction: { not: {} } },
+    $defs: { anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${encodeURIComponent(pointerSegment(name))}` })) }, anyFunction: { not: {} } },
   };
 }
 
@@ -477,6 +522,7 @@ export class A2uiV1Processor {
     if (definition.text) allowed.push('text');
     if (definition.children) allowed.push('children');
     if (definition.action) allowed.push('action');
+    if (definition.allowedSlots?.length) allowed.push('slot');
     members(component, allowed, path);
     if (own(component, '@metadata')) this.metadata(component['@metadata'], `${path}/@metadata`);
     let labelled = false;
@@ -484,10 +530,48 @@ export class A2uiV1Processor {
     for (const key of definition.required) {
       if (!own(component, key) && !(labelled && key === definition.accessibleNameProperty)) invalid(`Missing component property ${key}.`, join(path, key));
     }
-    for (const [key, rule] of Object.entries(definition.properties)) if (own(component, key)) this.validateValue(component[key]!, rule, join(path, key));
-    if (own(component, 'text')) this.validateValue(component['text']!, { schema: { type: 'string' }, dynamic: true }, `${path}/text`);
+    const literalProps: Record<string, JsonValue> = {};
+    let hasDynamicProp = false;
+    for (const [key, rule] of Object.entries(definition.properties)) {
+      if (!own(component, key)) continue;
+      const entry = component[key]!;
+      this.validateValue(entry, rule, join(path, key));
+      if (binding(entry)) hasDynamicProp = true;
+      else literalProps[key] = entry;
+    }
+    if (labelled && definition.accessibleNameProperty) {
+      const a11yLabel = (component['@accessibility'] as JsonObject)['label']!;
+      if (binding(a11yLabel)) hasDynamicProp = true;
+      else literalProps[definition.accessibleNameProperty] = a11yLabel;
+    }
+    let hasDynamicText = false;
+    if (own(component, 'text')) {
+      const entry = component['text']!;
+      this.validateValue(entry, { schema: { type: 'string' }, dynamic: true }, `${path}/text`);
+      hasDynamicText = binding(entry);
+    }
+    if (own(component, 'slot')) {
+      if (typeof component['slot'] !== 'string' || !definition.allowedSlots?.includes(component['slot'])) {
+        invalid('Slot is not allowed for this component.', `${path}/slot`);
+      }
+    }
     if (own(component, 'children')) this.validateChildren(component['children']!, `${path}/children`);
     if (own(component, 'action')) this.validateAction(component['action']!, `${path}/action`);
+    const viewComp = this.viewCatalog.components[definition.role]!;
+    const contentIssues = validateContentProperties(literalProps, viewComp);
+    if (contentIssues.length) {
+      const first = contentIssues[0]!;
+      invalid(first.message, join(path, first.path.replace(/^\/props\//u, '')));
+    }
+    if (!hasDynamicProp) {
+      const problems = propertyProblems(viewComp, literalProps);
+      if (problems.length) invalid(problems[0]!.message, `${path}${problems[0]!.path}`);
+      if (viewComp.accessibleName?.required && !(viewComp.accessibleName.fromAncestor?.length) && !hasDynamicText) {
+        if (!ownAccessibleName(viewComp, { props: literalProps, ...(typeof component['text'] === 'string' ? { text: component['text'] } : {}) })) {
+          invalid('Component requires an accessible name.', path);
+        }
+      }
+    }
     return id;
   }
   private validateAccessibility(component: JsonObject, definition: A2uiV1ComponentDefinition, path: string): boolean {
@@ -503,6 +587,25 @@ export class A2uiV1Processor {
     this.validateValue(block['label']!, { schema: definition.properties[name]!.schema, dynamic: true }, `${path}/label`);
     return true;
   }
+  private validateLiteral(value: JsonValue, path: string, rejectNull: boolean, depth = 0): void {
+    if (depth > this.limits.maxDepth) invalid('Literal nesting exceeds the limit.', path);
+    if (value === null) {
+      if (rejectNull) invalid('Null is not a DynamicValue literal.', path);
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => this.validateLiteral(item, join(path, index), rejectNull, depth + 1));
+      return;
+    }
+    if (object(value)) {
+      if (own(value, '@call')) invalid('Function calls are outside this profile.', path);
+      if (own(value, '@path')) invalid('Nested data bindings are outside this profile.', path);
+      for (const [key, item] of Object.entries(value)) {
+        if (/^@(?:[^@]|$)/u.test(key)) invalid('Literal objects cannot use reserved @ members.', path);
+        this.validateLiteral(item, join(path, key), rejectNull, depth + 1);
+      }
+    }
+  }
   private validateValue(value: JsonValue, rule: A2uiV1PropertyDefinition, path: string): void {
     if (object(value)) {
       if (own(value, '@call')) invalid('Function calls are outside this profile.', path);
@@ -513,8 +616,8 @@ export class A2uiV1Processor {
         pointerSegments(value['@path'], '', path, this.limits.maxDepth);
         return;
       }
-      if (Object.keys(value).some(key => /^@(?:[^@]|$)/u.test(key))) invalid('Literal objects cannot use reserved @ members.', path);
     }
+    this.validateLiteral(value, path, false);
     const result = validateSchema(value, rule.schema, this.limits);
     if (!result.ok) invalid(firstMessage(result.diagnostics, 'Schema validation failed.'), path);
   }
@@ -553,7 +656,9 @@ export class A2uiV1Processor {
         members(entry, ['@path'], at);
         if (typeof entry['@path'] !== 'string') invalid('A binding path must be a string.', at);
         pointerSegments(entry['@path'], '', at, this.limits.maxDepth);
-      } else if (object(entry) && Object.keys(entry).some(name => /^@(?:[^@]|$)/u.test(name))) invalid('Literal objects cannot use reserved @ members.', at);
+      } else {
+        this.validateLiteral(entry, at, true);
+      }
     }
   }
   private references(component: JsonObject): string[] {
@@ -585,6 +690,7 @@ export class A2uiV1Processor {
     for (const id of Object.keys(components)) visit(id, 0);
     const root = own(components, 'root') ? components['root']! : undefined;
     if (root) {
+      if (own(root, 'slot')) invalid('The root component cannot declare a slot.', at('root', '/slot'));
       const parents = this.definition(surface, root).allowedParents;
       if (parents && !parents.includes(SURFACE)) fail('UNALLOWED_PARENT', `Component ${String(root['component'])} cannot be the surface root.`, at('root', '/component'));
     }
@@ -600,6 +706,9 @@ export class A2uiV1Processor {
         if (definition.allowedChildren && !definition.allowedChildren.includes(childType)) fail('UNALLOWED_CHILD', `Component ${childType} is not an allowed child of ${type}.`, edge);
         const parents = this.definition(surface, child).allowedParents;
         if (parents && !parents.includes(type)) fail('UNALLOWED_PARENT', `Component ${childType} is not allowed under ${type}.`, edge);
+        if (own(child, 'slot') && !(definition.slots?.includes(child['slot'] as string))) {
+          invalid(`Slot ${String(child['slot'])} is not declared by ${type}.`, indexes.has(childId) ? at(childId, '/slot') : edge);
+        }
       });
     }
   }
@@ -614,12 +723,19 @@ export class A2uiV1Processor {
       return invalid(error.message, path);
     }
   }
-  private resolve(surface: A2uiV1Surface, lifetime = this.lifetimes.get(surface.surfaceId)!): { root?: ResolvedNode; identities: ReadonlyMap<string, string>; diagnostics: LyraGenDiagnostic[] } {
+  private resolve(surface: A2uiV1Surface, lifetime = this.lifetimes.get(surface.surfaceId)!): {
+    root?: ResolvedNode;
+    identities: ReadonlyMap<string, string>;
+    diagnostics: LyraGenDiagnostic[];
+    pendingBindings: readonly { readonly componentId: string; readonly key: string }[];
+  } {
     const previous = this.identities.get(surface.surfaceId);
     const identities = new Map<string, string>();
     const diagnostics: LyraGenDiagnostic[] = [];
+    const pendingBindings: { readonly componentId: string; readonly key: string }[] = [];
     const sources = new Map<string, string>();
     let count = 0;
+    let rendered = 0;
     const identity = (scope: string, lineage: readonly string[]): string => {
       const key = JSON.stringify([scope, lineage]);
       let value = identities.get(key) ?? previous?.get(key);
@@ -637,30 +753,65 @@ export class A2uiV1Processor {
       if (!result.ok) throw new ResolveFailure(id, member, `Bound data for ${id} does not match its property schema.`);
       return resolved;
     };
-    const visit = (id: string, scope: string, ancestry: readonly string[]): LyraGenNode | undefined => {
+    type AncestorEntry = { readonly node: Pick<LyraGenNode, 'type' | 'props' | 'text' | 'a11y'>; readonly definition: LyraGenComponent };
+    const visit = (id: string, scope: string, ancestry: readonly string[], ancestors: readonly AncestorEntry[]): LyraGenNode | undefined => {
       if (++count > this.maxInstances || ancestry.length > this.limits.maxDepth) throw new ResolveFailure(id, '', 'Expanded component limit exceeded.');
       const raw = own(surface.components, id) ? surface.components[id]! : undefined;
       if (!raw) {
         if (diagnostics.length < this.limits.maxDiagnostics) diagnostics.push({ code: 'a2ui-v1-pending-component', message: 'A referenced component has not arrived yet.', path: `/components/${pointerSegment(id)}`, severity: 'warning' });
         return undefined;
       }
+      if (++rendered > this.limits.maxComponents) throw new ResolveFailure(id, '', 'The view exceeds the component count limit.');
+      if (ancestry.length + 1 > this.limits.maxComponentDepth) throw new ResolveFailure(id, '', 'The view exceeds the component nesting limit.');
       const definition = this.definition(surface, raw);
+      const viewComp = this.viewCatalog.components[definition.role]!;
       const props: Record<string, JsonValue> = {};
+      let hasPendingProp = false;
+      let hasPendingName = false;
+      const nameProps = new Set(viewComp.accessibleName?.properties ?? []);
       for (const [key, rule] of Object.entries(definition.properties)) {
         if (!own(raw, key)) continue;
         const resolved = value(raw[key]!, rule, scope, id, join('', key));
         if (resolved !== undefined) props[key] = resolved;
+        else {
+          hasPendingProp = true;
+          if (nameProps.has(key)) hasPendingName = true;
+        }
       }
       const accessibility = object(raw['@accessibility']) ? raw['@accessibility'] : undefined;
       if (accessibility && own(accessibility, 'label') && definition.accessibleNameProperty) {
         const name = definition.accessibleNameProperty;
         const resolved = value(accessibility['label']!, { schema: definition.properties[name]!.schema, dynamic: true }, scope, id, '/@accessibility/label');
         if (resolved !== undefined) props[name] = resolved;
+        else { hasPendingProp = true; hasPendingName = true; }
       }
       const content = own(raw, 'text') ? value(raw['text']!, { schema: { type: 'string' }, dynamic: true }, scope, id, '/text') : undefined;
+      if (own(raw, 'text') && content === undefined) {
+        hasPendingProp = true;
+        if (viewComp.accessibleName?.text) hasPendingName = true;
+      }
+      const contentIssues = validateContentProperties(props, viewComp);
+      if (contentIssues.length) {
+        const first = contentIssues[0]!;
+        throw new ResolveFailure(id, `/${first.path.replace(/^\/props\//u, '')}`, first.message);
+      }
+      if (!hasPendingProp) {
+        const problems = propertyProblems(viewComp, props);
+        if (problems.length) throw new ResolveFailure(id, problems[0]!.path, problems[0]!.message);
+      }
+      const partialNode: Pick<LyraGenNode, 'type' | 'props' | 'text'> = {
+        type: definition.role, props, ...(typeof content === 'string' ? { text: content } : {}),
+      };
+      if (viewComp.accessibleName?.required && !hasPendingName) {
+        const hasOwn = ownAccessibleName(viewComp, partialNode) !== undefined;
+        const fromAncestor = viewComp.accessibleName.fromAncestor;
+        const hasInherited = Boolean(fromAncestor?.length && ancestors.some(ancestor => fromAncestor.includes(ancestor.node.type) && ownAccessibleName(ancestor.definition, ancestor.node) !== undefined));
+        if (!hasOwn && !hasInherited) throw new ResolveFailure(id, '', 'Component requires an accessible name.');
+      }
       const lineage = [...ancestry, id];
+      const nextAncestors = [...ancestors, { node: partialNode, definition: viewComp }];
       const children: LyraGenNode[] = [];
-      const append = (childId: string, childScope: string): void => { const child = visit(childId, childScope, lineage); if (child) children.push(child); };
+      const append = (childId: string, childScope: string): void => { const child = visit(childId, childScope, lineage, nextAncestors); if (child) children.push(child); };
       const list = raw['children'];
       if (Array.isArray(list)) for (const child of list) append(child as string, scope);
       else if (object(list)) {
@@ -670,26 +821,40 @@ export class A2uiV1Processor {
         if (Array.isArray(items)) items.forEach((_, index) => append(list['componentId'] as string, pointer([...parts, String(index)])));
       }
       let action: LyraGenNode['action'];
+      let nodePendingBindings = 0;
       if (object(raw['action'])) {
         const event = raw['action']['event'] as JsonObject;
         const payload: Record<string, JsonValue> = {};
         for (const [key, entry] of Object.entries(object(event['context']) ? event['context'] : {})) {
-          const resolved = binding(entry) ? read(surface.data, pointerSegments(entry['@path'], scope, '', this.limits.maxDepth)) : entry;
-          if (resolved !== undefined) payload[key] = resolved;
+          if (binding(entry)) {
+            const resolved = read(surface.data, pointerSegments(entry['@path'], scope, '', this.limits.maxDepth));
+            if (resolved === undefined) {
+              pendingBindings.push({ componentId: id, key });
+              nodePendingBindings++;
+            } else payload[key] = resolved;
+          } else {
+            payload[key] = entry;
+          }
         }
         action = { name: event['name'] as string, payload };
       }
       const nodeId = identity(scope, lineage);
       sources.set(nodeId, id);
-      return {
+      const node: LyraGenNode = {
         id: nodeId, type: definition.role, props,
+        ...(typeof raw['slot'] === 'string' ? { slot: raw['slot'] } : {}),
         ...(children.length ? { children } : {}),
         ...(typeof content === 'string' ? { text: content } : {}),
         ...(action ? { action } : {}),
       };
+      if (!hasPendingProp && !hasPendingName && nodePendingBindings === 0) {
+        const fieldIssues = validateFieldPurpose(node, surface.surfaceId, this.viewCatalog);
+        if (fieldIssues.length) throw new ResolveFailure(id, '', fieldIssues[0]!.message);
+      }
+      return node;
     };
-    const node = visit('root', '', []);
-    return { ...(node ? { root: { node, sources } } : {}), identities, diagnostics };
+    const node = visit('root', '', [], []);
+    return { ...(node ? { root: { node, sources } } : {}), identities, diagnostics, pendingBindings };
   }
 
   /** Build the current lyra-gen view and admit it through `validateView` with the view catalog. */
@@ -705,6 +870,20 @@ export class A2uiV1Processor {
       return { ok: false, diagnostics: [{ code: 'VALIDATION_FAILED', message: failure.message, path, severity: 'error' }], error: { version: '1.0', error: { code: 'VALIDATION_FAILED', message: failure.message, surfaceId, path } } };
     }
     if (!resolved.root) return { ok: false, diagnostics: [{ code: 'a2ui-v1-pending-root', message: 'The root component has not arrived yet.', path: '/components/root', severity: 'error' }, ...resolved.diagnostics] };
+    if (resolved.pendingBindings.length > 0) {
+      const pendingDiagnostics: LyraGenDiagnostic[] = resolved.pendingBindings.slice(0, this.limits.maxDiagnostics).map(item => ({
+        code: 'a2ui-v1-pending-binding',
+        message: 'An action context binding has not arrived yet.',
+        path: `/components/${pointerSegment(item.componentId)}/action/event/context/${pointerSegment(item.key)}`,
+        severity: 'error',
+      }));
+      const first = pendingDiagnostics[0]!;
+      return {
+        ok: false,
+        diagnostics: [...pendingDiagnostics, ...resolved.diagnostics],
+        error: { version: '1.0', error: { code: 'VALIDATION_FAILED', message: first.message, surfaceId, path: first.path } },
+      };
+    }
     // Keep the identities of the projection just produced so later reads reuse them.
     this.identities.set(surfaceId, resolved.identities);
     const view: LyraGenView = { version: '1', catalog: { id: this.viewCatalog.id, version: this.viewCatalog.version }, surfaceId, revision: surface.revision, root: resolved.root.node };
