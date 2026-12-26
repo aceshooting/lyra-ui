@@ -66,6 +66,90 @@ describe('<lr-transfer-list>', () => {
     })).to.have.length(1);
   });
 
+  it('supports canonical reorderable without legacy reflection and keeps deprecated allow-reorder working', async () => {
+    const ALLOW_REORDER = { tag: 'lr-transfer-list', kind: 'property', name: 'allowReorder' } as const;
+    const cleanWarnings = await captureDeprecationWarnings([ALLOW_REORDER], async () => {
+      const el = await fixture<LyraTransferList>(html`<lr-transfer-list reorderable .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
+      expect([el.reorderable, el.allowReorder]).to.deep.equal([true, true]);
+      expect(el.hasAttribute('reorderable')).to.equal(true);
+      expect(el.hasAttribute('allow-reorder')).to.equal(false);
+      expect(el.shadowRoot!.querySelectorAll('[part~="reorder-button"]').length).to.equal(2);
+      el.reorderable = false;
+      await el.updateComplete;
+      expect([el.hasAttribute('reorderable'), el.hasAttribute('allow-reorder')]).to.deep.equal([false, false]);
+    });
+    expect(cleanWarnings).to.have.length(0);
+
+    const aliasWarnings = await captureDeprecationWarnings([ALLOW_REORDER], async () => {
+      const el = await fixture<LyraTransferList>(html`<lr-transfer-list allow-reorder .items=${SAMPLE_ITEMS}></lr-transfer-list>`);
+      expect([el.reorderable, el.allowReorder]).to.deep.equal([true, true]);
+      expect(el.shadowRoot!.querySelectorAll('[part~="reorder-button"]').length).to.equal(2);
+      el.allowReorder = false;
+      await el.updateComplete;
+      expect(el.reorderable).to.equal(false);
+    });
+    expect(aliasWarnings.map((warning) => warning.key)).to.deep.equal(['lyra-deprecated:lr-transfer-list:property:allowReorder']);
+  });
+
+  it('keeps cross-realm iframe focus, blur, and select-all checkbox attributes safe', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const el = document.createElement('lr-transfer-list') as LyraTransferList;
+      el.searchable = true;
+      el.items = SAMPLE_ITEMS;
+      el.value = ['viewer'];
+      const outside = frameDoc.createElement('button');
+      outside.type = 'button';
+      outside.textContent = 'Outside';
+      frameDoc.body.append(frameDoc.adoptNode(el), outside);
+      await el.updateComplete;
+
+      const selectAll = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="available-pane"] [part="select-all-checkbox"]')!;
+      expect(selectAll.checked).to.equal(false);
+      expect(selectAll.getAttribute('checked')).to.equal(null);
+
+      let hostFocus = 0;
+      let hostBlur = 0;
+      el.addEventListener('focus', () => { hostFocus += 1; });
+      el.addEventListener('blur', () => { hostBlur += 1; });
+
+      const availList = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-list"]')!;
+      const selList = el.shadowRoot!.querySelector<HTMLElement>('[part~="selected-list"]')!;
+      const availSearch = el.shadowRoot!.querySelector<HTMLInputElement>('[part~="available-pane"] [part="search-input"]')!;
+
+      availList.focus();
+      expect(hostFocus).to.equal(1);
+      expect(hostBlur).to.equal(0);
+
+      // Internal focus moves across iframe elements suppress spurious host blur/focus.
+      selList.focus();
+      availSearch.focus();
+      expect(hostFocus).to.equal(1);
+      expect(hostBlur).to.equal(0);
+
+      // Search input input-events inside an iframe do not prematurely mark control interacted.
+      availSearch.value = 'ed';
+      availSearch.dispatchEvent(new frameDoc.defaultView!.Event('input', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(el.matches(':state(user-invalid)')).to.equal(false);
+
+      // Host blur() works on cross-realm HTMLElements.
+      el.blur();
+      expect(shadowFocusTarget(el) === null).to.equal(true);
+      expect(hostBlur).to.equal(1);
+
+      // Focus repair after pane empties works with cross-realm elements.
+      availList.focus();
+      el.value = ['viewer', 'editor', 'admin', 'legacy'];
+      await el.updateComplete;
+      expect(shadowFocusTarget(el) === selList).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
+
   it('renders accessible populated, grouped, searchable, empty, and custom-slot states', async () => {
     const el = await fixture<LyraTransferList>(html`
       <lr-transfer-list
@@ -74,7 +158,7 @@ describe('<lr-transfer-list>', () => {
         available-label="Available roles"
         selected-label="Chosen roles"
         searchable
-        allow-reorder
+        reorderable
         .items=${SAMPLE_ITEMS}
         .value=${['editor', 'admin']}
       ></lr-transfer-list>
@@ -280,7 +364,7 @@ describe('<lr-transfer-list>', () => {
             hint="Local hint"
             aria-describedby="ext-desc"
             searchable
-            allow-reorder
+            reorderable
             required
             .items=${SAMPLE_ITEMS}
             .value=${['viewer']}
@@ -435,7 +519,7 @@ describe('<lr-transfer-list>', () => {
       <lr-transfer-list
         required
         searchable
-        allow-reorder
+        reorderable
         .items=${[
           { value: 'a', label: 'Alpha' },
           { value: 'b', label: 'Beta' },

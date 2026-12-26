@@ -46,7 +46,7 @@ export const EnvironmentSecretsAndToggle: Story = {
       value-format="env"
       allow-disable
       allow-secret
-      allow-reorder
+      reorderable
       .entries=${ENV_ENTRIES}
     ></lr-key-value-input>
   `,

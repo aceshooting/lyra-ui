@@ -199,7 +199,7 @@ it('keeps the embedded pickers\' value, request and popup events from posing as 
   const el = await fixture<HTMLElementTagNameMap['lr-prompt-input']>(html`<lr-prompt-input
     .modelCatalog=${['m']} .voiceCatalog=${['v']}></lr-prompt-input>`);
   const root = el.shadowRoot!;
-  const names = ['lr-input', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+  const names = ['lr-input', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-filter', 'lr-invalid', 'lr-clear'];
   const leaked: string[] = [];
   for (const name of names) el.addEventListener(name, () => leaked.push(name));
   for (const picker of [root.querySelector('lr-model-select')!, root.querySelector('lr-voice-picker')!]) {
@@ -208,6 +208,17 @@ it('keeps the embedded pickers\' value, request and popup events from posing as 
     }
   }
   expect(leaked).to.deep.equal([]);
+
+  // Declared voice preview pass-through events still reach host listeners with typed details.
+  const previewRequests: string[] = [];
+  const previewChanges: (string | null)[] = [];
+  el.addEventListener('lr-preview-request', (event) => previewRequests.push(event.detail.voiceId));
+  el.addEventListener('lr-preview-change', (event) => previewChanges.push(event.detail.voiceId));
+  const voice = root.querySelector('lr-voice-picker')!;
+  voice.dispatchEvent(new CustomEvent('lr-preview-request', { detail: { voiceId: 'v', previewUrl: '/v.mp3' }, bubbles: true, composed: true }));
+  voice.dispatchEvent(new CustomEvent('lr-preview-change', { detail: { voiceId: 'v' }, bubbles: true, composed: true }));
+  expect(previewRequests).to.deep.equal(['v']);
+  expect(previewChanges).to.deep.equal(['v']);
 });
 
 it('tracks a composed picker commit so reassigning the held value rolls the picker back', async () => {

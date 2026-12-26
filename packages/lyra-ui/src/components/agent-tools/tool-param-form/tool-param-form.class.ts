@@ -5,6 +5,8 @@ export type {} from '../../forms/input/number-input.class.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -1135,14 +1137,14 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .find((el) => el.dataset['key'] === pathKey);
       if (!arrayEl) return;
       const rows = Array.from(arrayEl.children).filter(
-        (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('part') === 'array-item',
+        (el): el is HTMLElement => isHtmlElement(el) && el.getAttribute('part') === 'array-item',
       );
       const focusInRow = (row: HTMLElement | undefined, preferRemove: boolean): boolean => {
         if (!row) return false;
         if (preferRemove) {
           const removeBtn = Array.from(row.children).find(
             (el): el is HTMLButtonElement =>
-              el instanceof HTMLButtonElement && el.getAttribute('part') === 'array-remove' && !el.disabled,
+              isHtmlElement(el) && el.localName === 'button' && el.getAttribute('part') === 'array-remove' && !(el as HTMLButtonElement).disabled,
           );
           if (removeBtn) {
             removeBtn.focus();
@@ -1166,7 +1168,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       }
       const addBtn = Array.from(arrayEl.children).find(
         (el): el is HTMLButtonElement =>
-          el instanceof HTMLButtonElement && el.getAttribute('part') === 'array-add' && !el.disabled,
+          isHtmlElement(el) && el.localName === 'button' && el.getAttribute('part') === 'array-add' && !(el as HTMLButtonElement).disabled,
       );
       addBtn?.focus();
     });
@@ -1222,9 +1224,19 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   };
 
   private onFieldFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
   private onFieldBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1263,6 +1275,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         @lr-after-hide=${this.stopNestedControlEvent}
         @lr-option-change=${this.stopNestedControlEvent}
         @lr-change-request=${this.stopNestedControlEvent}
+        @lr-invalid=${this.stopNestedControlEvent}
+        @lr-clear=${this.stopNestedControlEvent}
+        @focus=${this.onFieldFocus}
+        @blur=${this.onFieldBlur}
       >
         ${choices.map((choice) => html`<lr-option value=${choice.value}>${choice.label}</lr-option>`)}
       </lr-select>`;
@@ -1313,6 +1329,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         @change=${this.onValueCommit}
         @lr-change=${this.stopNestedControlEvent}
         @lr-change-request=${this.stopNestedControlEvent}
+        @lr-invalid=${this.stopNestedControlEvent}
+        @lr-clear=${this.stopNestedControlEvent}
+        @focus=${this.onFieldFocus}
+        @blur=${this.onFieldBlur}
       ></lr-number-input>`;
     }
     if (prop.type === 'boolean') {
@@ -1338,6 +1358,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         @lr-after-hide=${this.stopNestedControlEvent}
         @lr-option-change=${this.stopNestedControlEvent}
         @lr-change-request=${this.stopNestedControlEvent}
+        @lr-invalid=${this.stopNestedControlEvent}
+        @lr-clear=${this.stopNestedControlEvent}
+        @focus=${this.onFieldFocus}
+        @blur=${this.onFieldBlur}
       >
         <lr-option value="">${this.localize('toolParamBooleanUnset')}</lr-option>
         <lr-option value="true">${this.localize('toolParamBooleanTrue')}</lr-option>
@@ -1464,6 +1488,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
                     aria-label=${removeLabel}
                     ?disabled=${this.effectiveDisabled}
                     @click=${() => this.onArrayRemove(segments, pathKey, rowIndex)}
+                    @focus=${this.onFieldFocus}
+                    @blur=${this.onFieldBlur}
                   >${this.localize('remove')}</button>
                 </div>
               `;
@@ -1473,6 +1499,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
               type="button"
               ?disabled=${this.effectiveDisabled || atMax}
               @click=${() => this.onArrayAdd(segments, pathKey, prop)}
+              @focus=${this.onFieldFocus}
+              @blur=${this.onFieldBlur}
             >${addLabel}</button>
             ${hasError
               ? html`<p part="error" id=${errId}>${fieldError}</p>`

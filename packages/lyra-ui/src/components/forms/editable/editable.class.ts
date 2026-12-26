@@ -14,6 +14,7 @@ import {
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
@@ -122,7 +123,7 @@ class LyraEditableBase extends LyraElement<LyraEditableEventMap> {}
  *
  * At rest the element renders an interactive display preview (`[part="preview"]`). Activating it
  * via `activation-mode` (`'click'`, `'dblclick'`, or `'focus'`), via keyboard (`Enter`, `Space`,
- * or `F2`), via the optional edit button (`show-controls`), or via `edit()` swaps in a native
+ * or `F2`), via the optional edit button (`with-controls`), or via `edit()` swaps in a native
  * `<input type="text">` (or `<textarea>` when `multiline` is set) bound with Lit's `live()`
  * directive. Pressing `Escape` (or activating Cancel) discards the draft, restores the prior value
  * and dirty state, and returns focus to `[part="preview"]`.
@@ -158,10 +159,10 @@ class LyraEditableBase extends LyraElement<LyraEditableEventMap> {}
  * @csspart preview-text - Text container inside `preview` holding the live value, placeholder, or `preview` slot.
  * @csspart input - The native `<input type="text">` rendered while `editing` and `!multiline`.
  * @csspart textarea - The native `<textarea>` rendered while `editing` and `multiline`.
- * @csspart controls - Container around inline edit, submit, and cancel icon buttons when `show-controls` is set.
- * @csspart edit-button - Icon button that enters edit mode when `show-controls` is set and `!editing && !readonly`.
- * @csspart submit-button - Icon button that commits the draft when `show-controls` is set and `editing`.
- * @csspart cancel-button - Icon button that cancels the draft when `show-controls` is set and `editing`.
+ * @csspart controls - Container around inline edit, submit, and cancel icon buttons when `with-controls` is set.
+ * @csspart edit-button - Icon button that enters edit mode when `with-controls` is set and `!editing && !readonly`.
+ * @csspart submit-button - Icon button that commits the draft when `with-controls` is set and `editing`.
+ * @csspart cancel-button - Icon button that cancels the draft when `with-controls` is set and `editing`.
  * @csspart hint - Supporting hint message below the control.
  * @csspart error - Error message below the control.
  * @cssprop [--lr-editable-padding=var(--lr-space-xs) var(--lr-space-s)] - Padding of the preview and editing surfaces.
@@ -236,6 +237,12 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showControls: 'withControls',
+    selectOnFocus: ['withoutSelectOnFocus', (value) => !value, (value) => !value],
+  };
+
   /** Placeholder text displayed when `value` is empty and forwarded to the internal editor. */
   @property() placeholder = '';
 
@@ -283,16 +290,28 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Visible rows for the multiline `<textarea>` editor. Clamped to `[1, 100]`. */
   @property({ converter: blankNumberConverter(3), useDefault: true }) rows = 3;
 
-  /** Selects the entire value when entering edit mode. Defaults to `true`; pass `select-on-focus="false"` to place the caret at the end instead. */
+  /** Places the caret at the end instead of selecting the entire value when entering edit mode. */
+  @property({ attribute: 'without-select-on-focus', type: Boolean, reflect: true })
+  withoutSelectOnFocus = false;
+
+  /**
+   * Selects the entire value when entering edit mode. Defaults to `true`.
+   * @deprecated Use `without-select-on-focus` (`withoutSelectOnFocus`), which has the opposite meaning.
+   */
   @property({
     attribute: 'select-on-focus',
-    reflect: true,
     converter: trueDefaultBooleanConverter,
   })
   selectOnFocus = true;
 
   /** Renders inline edit, submit, and cancel icon buttons alongside the field. */
-  @property({ attribute: 'show-controls', type: Boolean, reflect: true }) showControls = false;
+  @property({ attribute: 'with-controls', type: Boolean, reflect: true }) withControls = false;
+
+  /**
+   * Renders inline edit, submit, and cancel icon buttons alongside the field.
+   * @deprecated Use `with-controls` (`withControls`) instead.
+   */
+  @property({ attribute: 'show-controls', type: Boolean }) showControls = false;
 
   /** Prevents entering edit mode and suspends constraint validation while keeping the preview focusable and form-submittable. */
   @property({ type: Boolean, reflect: true }) readonly = false;
@@ -573,7 +592,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
     if (!this.isConnected || !this.editing || isLiveDisabled(this)) return;
     const editor = this.editorEl!;
     editor.focus();
-    if (this.selectOnFocus) {
+    if (!this.withoutSelectOnFocus) {
       editor.select();
     } else {
       const end = editor.value.length;
@@ -896,7 +915,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
                 @focus=${this.onEditorFocus}
                 @blur=${this.onEditingNodeBlur}
               />`}
-          ${this.showControls
+          ${this.withControls
             ? html`<div part="controls">
                 <button
                   type="button"
@@ -959,7 +978,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
               @focus=${this.onPreviewFocus}
               @blur=${this.onPreviewBlur}
             >${previewContent}</button>
-            ${this.showControls
+            ${this.withControls
               ? html`<div part="controls">
                   <button
                     type="button"

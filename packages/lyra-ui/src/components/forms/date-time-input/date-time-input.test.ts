@@ -538,3 +538,82 @@ it('uses dedicated localized dateTimeInputInvalid copy in English, registered ca
   await el.updateComplete;
   expect(el.validationMessage).to.equal('Date et heure non valides.');
 });
+
+it('forwards size, appearance, pill, clearable, labelDisplay, and labelPlacement and exposes static validators and focus/blur events', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-date-time-input
+        label="Appointment"
+        size="l"
+        appearance="filled"
+        pill
+        clearable
+        label-display="hidden"
+        label-placement="start"
+        value="2026-06-15T10:30"
+      ></lr-date-time-input>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<HTMLElementTagNameMap['lr-date-time-input']>('lr-date-time-input')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  const ctor = el.constructor as { validators?: unknown[] };
+  expect(Array.isArray(ctor.validators) && ctor.validators.length > 0).to.equal(true);
+
+  const dateField = el.shadowRoot!.querySelector<
+    HTMLElement & { size: string; appearance: string; pill: boolean; clearable: boolean }
+  >('lr-date-input')!;
+  const timeField = el.shadowRoot!.querySelector<
+    HTMLElement & { size: string; appearance: string; pill: boolean; clearable: boolean }
+  >('lr-time-input')!;
+
+  expect([el.size, el.appearance, el.pill, el.clearable, el.withClear, el.labelDisplay, el.labelPlacement]).to.deep.equal([
+    'l', 'filled', true, true, true, 'hidden', 'start',
+  ]);
+  expect([dateField.size, dateField.appearance, dateField.pill, dateField.clearable]).to.deep.equal([
+    'l', 'filled', true, true,
+  ]);
+  expect([timeField.size, timeField.appearance, timeField.pill, timeField.clearable]).to.deep.equal([
+    'l', 'filled', true, true,
+  ]);
+
+  // with-clear attribute alias and invalid closed-set normalization
+  el.withClear = false;
+  await el.updateComplete;
+  expect([el.clearable, el.withClear, dateField.clearable, timeField.clearable]).to.deep.equal([false, false, false, false]);
+  el.setAttribute('with-clear', '');
+  await el.updateComplete;
+  expect(el.clearable).to.equal(true);
+
+  el.setAttribute('size', 'bogus');
+  el.setAttribute('appearance', 'bogus');
+  el.setAttribute('label-display', 'bogus');
+  el.setAttribute('label-placement', 'bogus');
+  await el.updateComplete;
+  expect([el.size, el.appearance, el.labelDisplay, el.labelPlacement]).to.deep.equal(['m', 'outlined', 'visible', 'top']);
+
+  // No-op reassignments keep values stable without throwing or dirtying state.
+  el.size = 'm';
+  el.appearance = 'outlined';
+  el.labelDisplay = 'visible';
+  el.labelPlacement = 'top';
+  expect([el.size, el.appearance, el.labelDisplay, el.labelPlacement]).to.deep.equal(['m', 'outlined', 'visible', 'top']);
+
+  // Typed focus/blur events fire at the host boundary.
+  let focusCount = 0;
+  let blurCount = 0;
+  el.addEventListener('focus', (event) => {
+    expect(event.type).to.equal('focus');
+    focusCount += 1;
+  });
+  el.addEventListener('blur', (event) => {
+    expect(event.type).to.equal('blur');
+    blurCount += 1;
+  });
+  el.focus();
+  expect(focusCount).to.equal(1);
+  outside.focus();
+  expect(blurCount).to.equal(1);
+});

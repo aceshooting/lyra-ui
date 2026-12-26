@@ -13,9 +13,21 @@ import { describesUnexposedRequired, formControlSupportingState, renderFormContr
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
+import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { timeStepConverter, timeStepMismatch } from '../../../internal/time-step.js';
 import { tag } from '../../../internal/prefix.js';
+import {
+  appearanceConverter,
+  labelDisplayConverter,
+  labelPlacementConverter,
+  requiredSizeConverter,
+  type LyraAppearance,
+  type LyraLabelDisplay,
+  type LyraLabelPlacement,
+  type LyraSize,
+} from '../../../internal/variants.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import type { LyraDateInput } from '../date-picker/date-input.class.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
 import { styles } from './date-time-input.styles.js';
@@ -26,10 +38,14 @@ import { LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateI
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
+const DATE_TIME_APPEARANCE = appearanceConverter('outlined');
+
 interface DateTimeChange { value: string; previousValue: string }
 export interface LyraDateTimeInputEventMap {
   input: InputEvent;
   change: Event;
+  focus: FocusEvent;
+  blur: FocusEvent;
   'lr-input': CustomEvent<DateTimeChange>;
   'lr-change': CustomEvent<DateTimeChange>;
   'lr-invalid': CustomEvent<null>;
@@ -56,13 +72,16 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * @csspart time - Time editor.
  * @csspart hint - Supporting text.
  * @csspart error - Validation feedback.
+ * @cssprop --lr-form-control-height - Single-line field height used to align a start-placed label.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Caption font size.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Caption font weight.
  * @cssprop [--lr-form-control-label-color=inherit] - Caption text color.
  * @cssprop [--lr-form-control-label-line-height=inherit] - Caption line height.
  * @cssprop [--lr-form-control-label-text-align=inherit] - Caption text alignment.
  * @cssprop [--lr-form-control-label-text-transform=inherit] - Caption text transform.
+ * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while `label-placement="start"`.
  * @cssprop [--lr-form-control-label-gap=var(--lr-space-xs)] - Space between the caption and editors.
+ * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Width below which `label-placement="start"` collapses above the editors.
  * @cssprop [--lr-form-control-required-content=' *'] - Text of the required field marker.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required marker color.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space before the required marker.
@@ -79,6 +98,8 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * state rather than `invalid`, so a pristine required field does not look broken.
  * @event input - Native event after a user edit.
  * @event change - Native event after a changed value commits.
+ * @event focus - Native focus relayed when focus enters the field from outside.
+ * @event blur - Native blur relayed when focus leaves the field to outside.
  * @event lr-input - A user edit with detail `{ value, previousValue }`.
  * @event lr-change - A committed edit with detail `{ value, previousValue }`.
  * @event lr-invalid - Cancelable failed validity check. Preventing default suppresses native feedback.
@@ -101,7 +122,12 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  /** Public WA-compatible intrinsic validator catalog. */
+  static get validators(): LyraFormValidator<LyraDateTimeInput>[] {
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'min', 'max', 'step', 'time-zone')];
+  }
+
+  static override styles = [LyraElement.styles, sizes, styles];
   /** Reporting zone. New ambiguous clock times use their earlier occurrence. */
   @property({ attribute: 'time-zone' }) timeZone = '';
   /**
@@ -116,6 +142,64 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property({ converter: timeStepConverter }) step: number | 'any' = 60;
   /** Caption shared by the date and time editors. */
   @property() label = '';
+  private _size: LyraSize = 'm';
+  /** Visual size forwarded to both the date and time editors on the shared control ladder.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _appearance: LyraAppearance = 'outlined';
+  /** Visual treatment forwarded to both the date and time editors.
+   * @default 'outlined' */
+  @property({ reflect: true, converter: DATE_TIME_APPEARANCE })
+  get appearance(): LyraAppearance { return this._appearance; }
+  set appearance(next: LyraAppearance) {
+    const normalized = DATE_TIME_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
+  /** Rounds both editors to full pill shapes. */
+  @property({ type: Boolean, reflect: true }) pill = false;
+  /** Shows the clear action on both editors while populated; same as `withClear`. */
+  @property({ type: Boolean, reflect: true }) clearable = false;
+  /** Alias of {@link clearable}. */
+  @property({ type: Boolean, attribute: 'with-clear' })
+  get withClear(): boolean { return this.clearable; }
+  set withClear(next: boolean) { this.clearable = Boolean(next); }
+  private _labelDisplay: LyraLabelDisplay = 'visible';
+  /** Controls whether the caption renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
+   * @attr label-display
+   * @default 'visible' */
+  @property({ attribute: 'label-display', reflect: true, converter: labelDisplayConverter })
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = labelDisplayConverter.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
+  /** Positions the caption above (`'top'`) or inline-start beside (`'start'`) the editors.
+   * @attr label-placement
+   * @default 'top' */
+  @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementConverter })
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
   /** Text below the editors. */
   @property() hint = '';
   /** Author-supplied error guidance. */
@@ -381,9 +465,13 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
         @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>
         <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
+          .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
+          ?clearable=${this.clearable}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('date')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${dateTag}>
         <${timeTag} part="time" .value=${parts?.time ?? ''} .step=${this.step}
+          .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
+          ?clearable=${this.clearable}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${timeTag}>
       </div>${renderFormControlHintError({ ...support, ...state })}${requiredTextId

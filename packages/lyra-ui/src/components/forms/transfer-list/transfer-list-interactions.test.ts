@@ -307,7 +307,7 @@ describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual
           name="order"
           label="Ordered items"
           searchable
-          allow-reorder
+          reorderable
           .items=${ITEMS}
           .value=${['alpha', 'beta', 'gamma', 'epsilon']}
         ></lr-transfer-list>
@@ -604,7 +604,7 @@ it('repairs focus on shuttle transfers, reorder bounds, and emptying a pane, and
   const el = await fixture<LyraTransferList>(html`
     <lr-transfer-list
       label="Roles"
-      allow-reorder
+      reorderable
       .items=${[
         { value: 'a', label: 'Alpha' },
         { value: 'b', label: 'Beta' },

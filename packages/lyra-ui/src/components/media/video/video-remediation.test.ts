@@ -484,3 +484,38 @@ it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders a
     URL.revokeObjectURL(url);
   }
 });
+
+it('suppresses spurious host blur and focus events when moving focus across video controls', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-video controls="full"></lr-video>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraVideo>('lr-video')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const play = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-control="play"]')!;
+  const mute = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-control="mute"]')!;
+  const volume = el.shadowRoot!.querySelector<HTMLInputElement>('[data-control="volume"]')!;
+  const rate = el.shadowRoot!.querySelector<HTMLSelectElement>('[data-control="rate"]')!;
+
+  play.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  mute.focus();
+  volume.focus();
+  rate.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

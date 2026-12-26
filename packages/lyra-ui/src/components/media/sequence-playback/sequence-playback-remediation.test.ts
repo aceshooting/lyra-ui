@@ -192,3 +192,38 @@ it('does not start playback while hidden', async () => {
   expect(el.playing).to.equal(true);
   el.pause();
 });
+
+it('suppresses spurious host blur and focus events when moving focus between internal playback controls', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-sequence-playback item-count="5" current-index="2" with-rate with-transport></lr-sequence-playback>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraSequencePlayback>('lr-sequence-playback')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const playBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="play-button"]')!;
+  const prev = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="previous-button"]')!;
+  const slider = el.shadowRoot!.querySelector<HTMLInputElement>('[part="slider"]')!;
+  const rate = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="rate"]')!;
+
+  playBtn.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  prev.focus();
+  slider.focus();
+  rate.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

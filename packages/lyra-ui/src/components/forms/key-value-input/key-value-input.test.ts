@@ -1,5 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { LyraKeyValueInput, type LyraKeyValueEntry } from './key-value-input.class.js';
 import {
   compileKeyPattern,
@@ -55,7 +57,7 @@ describe('<lr-key-value-input>', () => {
         hint="Configure runtime settings"
         allow-disable
         allow-secret
-        allow-reorder
+        reorderable
         .entries=${entries}
       ></lr-key-value-input>
     `);
@@ -560,7 +562,7 @@ describe('<lr-key-value-input>', () => {
           data-lr-motion="reduce"
           allow-disable
           allow-secret
-          allow-reorder
+          reorderable
           .entries=${[{ key: 'VERY_LONG_UNBROKEN_ENVIRONMENT_KEY_NAME_FOR_NARROW_VIEWPORT', value: 'value-with-long-unbroken-token-string-1234567890', secret: true }]}
         >
           <span slot="label">Slotted label</span>
@@ -697,5 +699,90 @@ describe('<lr-key-value-input>', () => {
     await el.updateComplete;
     expect(base.getAttribute('aria-describedby')).to.include('kv-required');
     expect(base.getAttribute('aria-describedby')).to.include('kv-error');
+  });
+
+  it('supports canonical reorderable without legacy reflection and keeps deprecated allow-reorder working', async () => {
+    const ALLOW_REORDER = { tag: 'lr-key-value-input', kind: 'property', name: 'allowReorder' } as const;
+    const cleanWarnings = await captureDeprecationWarnings([ALLOW_REORDER], async () => {
+      const el = await fixture<LyraKeyValueInput>(html`
+        <lr-key-value-input reorderable .entries=${[{ key: 'A', value: '1' }, { key: 'B', value: '2' }]}></lr-key-value-input>
+      `);
+      expect([el.reorderable, el.allowReorder]).to.deep.equal([true, true]);
+      expect(el.hasAttribute('reorderable')).to.equal(true);
+      expect(el.hasAttribute('allow-reorder')).to.equal(false);
+      expect(el.shadowRoot!.querySelectorAll('[part="move-up-button"]').length).to.equal(2);
+      el.reorderable = false;
+      await el.updateComplete;
+      expect([el.hasAttribute('reorderable'), el.hasAttribute('allow-reorder')]).to.deep.equal([false, false]);
+    });
+    expect(cleanWarnings).to.have.length(0);
+
+    const aliasWarnings = await captureDeprecationWarnings([ALLOW_REORDER], async () => {
+      const el = await fixture<LyraKeyValueInput>(html`
+        <lr-key-value-input allow-reorder .entries=${[{ key: 'A', value: '1' }, { key: 'B', value: '2' }]}></lr-key-value-input>
+      `);
+      expect([el.reorderable, el.allowReorder]).to.deep.equal([true, true]);
+      expect(el.shadowRoot!.querySelectorAll('[part="move-up-button"]').length).to.equal(2);
+      el.allowReorder = false;
+      await el.updateComplete;
+      expect(el.reorderable).to.equal(false);
+    });
+    expect(aliasWarnings.map((warning) => warning.key)).to.deep.equal(['lyra-deprecated:lr-key-value-input:property:allowReorder']);
+  });
+
+  it('keeps cross-realm iframe focus, blur, reorder repair, and enable-checkbox attributes safe', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const el = document.createElement('lr-key-value-input') as LyraKeyValueInput;
+      el.allowDisable = true;
+      el.reorderable = true;
+      el.entries = [
+        { key: 'FIRST', value: '1', enabled: false },
+        { key: 'SECOND', value: '2', enabled: true },
+      ];
+      frameDoc.body.append(frameDoc.adoptNode(el));
+      await el.updateComplete;
+
+      // Disabled row checkbox does not serialize a literal checked="false" attribute.
+      const checkboxes = el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="enable-checkbox"]');
+      expect(checkboxes[0]?.checked).to.equal(false);
+      expect(checkboxes[0]?.getAttribute('checked')).to.equal(null);
+      expect(checkboxes[1]?.checked).to.equal(true);
+
+      let hostFocus = 0;
+      let hostBlur = 0;
+      el.addEventListener('focus', () => { hostFocus += 1; });
+      el.addEventListener('blur', () => { hostBlur += 1; });
+
+      const keyInputs = () => el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="key-input"]');
+      const valueInputs = () => el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="value-input"]');
+
+      keyInputs()[0]!.focus();
+      expect(hostFocus).to.equal(1);
+      expect(hostBlur).to.equal(0);
+
+      // Internal focus moves across iframe controls suppress duplicate host blur/focus.
+      valueInputs()[0]!.focus();
+      expect(hostFocus).to.equal(1);
+      expect(hostBlur).to.equal(0);
+
+      // Keyboard reorder inside iframe preserves focus on the moved row's value-input via cross-realm focusedRowPosition().
+      valueInputs()[0]!.dispatchEvent(
+        new frameDoc.defaultView!.KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }),
+      );
+      await el.updateComplete;
+      expect(el.entries.map((entry) => entry.key)).to.deep.equal(['SECOND', 'FIRST']);
+      expect(shadowFocusTarget(el) === valueInputs()[1]).to.equal(true);
+
+      // Host blur() works across iframe realm.
+      hostBlur = 0;
+      el.blur();
+      expect(shadowFocusTarget(el) === null).to.equal(true);
+      expect(hostBlur).to.equal(1);
+    } finally {
+      iframe.remove();
+    }
   });
 });

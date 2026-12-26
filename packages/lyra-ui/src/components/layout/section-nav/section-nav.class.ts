@@ -5,6 +5,7 @@ import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -45,12 +46,22 @@ export class LyraSectionNav extends LyraElement {
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    openDetails: ['withoutOpenDetails', (value) => !value, (value) => !value],
+  };
+
   /** ID of the element containing the sections, in the navigation element's document or shadow root. */
   @property({ useDefault: true }) for = '';
   /** CSS selector for descendant sections. Labels come from aria-label, a heading, or a details summary.
    *  Removing the attribute restores the default selector. */
   @property({ useDefault: true }) selector = 'section, details';
-  /** Open the target details element and any enclosing details before moving focus. */
+  /** Leave closed target and enclosing `<details>` elements closed when jumping to a section. */
+  @property({ type: Boolean, attribute: 'without-open-details', reflect: true }) withoutOpenDetails = false;
+  /**
+   * Open the target details element and any enclosing details before moving focus.
+   * @deprecated Use `without-open-details` (`withoutOpenDetails`), which has the opposite meaning.
+   */
   @property({ attribute: 'open-details', converter: trueDefaultBooleanConverter }) openDetails = true;
   /** Accessible name of the navigation landmark. An explicit host aria-label takes precedence. */
   @property({ useDefault: true }) label = '';
@@ -252,7 +263,7 @@ export class LyraSectionNav extends LyraElement {
     if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     if (!this.container?.contains(target)) return;
-    if (this.openDetails) {
+    if (!this.withoutOpenDetails) {
       for (let details = target.closest('details'); details; details = details.parentElement?.closest('details') ?? null) {
         details.open = true;
       }

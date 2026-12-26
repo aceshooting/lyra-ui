@@ -417,6 +417,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     ) {
       return;
     }
+    const previous = this.entriesReadbackCache;
     this.lastEntriesSource =
       typeof value === 'object' && value !== null ? new WeakRef(value as object) : undefined;
     const cap = this.effectiveMaxEntries;
@@ -456,8 +457,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     this.selectedIndex = -1;
     this.focusedIndex = 0;
     this.rebuildFilterState();
+    this.scroller.markLayoutDirty();
     this.revision += 1;
-    this.requestUpdate('entries');
+    this.requestUpdate('entries', previous);
     if (this.follow) this.scroller.pinToTail();
     else if (anchor) this.scroller.restore(anchor);
   }
@@ -541,12 +543,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
     this.lastEntriesSource = undefined;
     this.entriesReadbackCache = undefined;
+    const retainedBefore = this.retainedCount;
+    const prevDropped = this.totalDroppedCount;
+    const prevLevelCounts = this.withoutToolbar ? undefined : { ...this.levelCounts };
     if (truncation) {
       this.totalDroppedCount += Math.max(0, truncation.source - truncation.retained);
     }
 
-    const willEvict = this.retainedCount + added.length > cap;
-    const anchor = willEvict && !this.follow ? this.scroller.capture() : undefined;
     let appendedMatches = 0;
     for (let index = 0; index < added.length; index += 1) {
       const record = added[index]!;
@@ -558,19 +561,50 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       }
     }
 
+    const excess = this.retainedCount - cap;
+    const willEvictFiltered =
+      excess > 0 &&
+      this.filteredHead < this.filteredRecords.length &&
+      this.filteredRecords[this.filteredHead]!.sequence < this.records[this.recordHead + excess]!.sequence;
+    const anchor = willEvictFiltered && !this.follow ? this.scroller.capture() : undefined;
+
     const evicted = this.enforceRetentionCap(cap);
     this.dataVersion += 1;
     this.syncedFilterDataVersion = this.dataVersion;
+    let evictedFiltered = 0;
     if (evicted > 0) {
       this.totalDroppedCount += evicted;
-      this.evictFilteredRecords();
+      evictedFiltered = this.evictFilteredRecords();
     }
+
+    const rowsChanged = appendedMatches > 0 || evictedFiltered > 0;
+    if (!rowsChanged) {
+      const limitChanged =
+        this.totalDroppedCount !== prevDropped ||
+        (this.totalDroppedCount > 0 && this.retainedCount !== retainedBefore);
+      const emptyStateChanged = this.filteredCount === 0 && retainedBefore === 0 && this.retainedCount > 0;
+      const toolbarChanged =
+        prevLevelCounts !== undefined &&
+        LOG_LEVELS.some((level) => this.levelCounts[level] !== prevLevelCounts[level]);
+      if (limitChanged || emptyStateChanged || toolbarChanged) {
+        const limitBannerMounted = prevDropped === 0 && this.totalDroppedCount > 0;
+        if (this.hasUpdated && !limitBannerMounted) {
+          this.scroller.markNonRowUpdate();
+        } else {
+          this.scroller.markLayoutDirty();
+        }
+        this.revision += 1;
+      }
+      return;
+    }
+
     this.syncRows();
     if (appendedMatches > 0 && this.matcher.active && this.activeMatchIndex < 0 && this.filteredCount > 0) {
       this.activeMatchIndex = 0;
     }
 
     this.clampRowPointers();
+    this.scroller.markLayoutDirty();
     this.revision += 1;
     if (this.follow) this.scroller.pinToTail();
     else if (anchor) this.scroller.restore(anchor);
@@ -626,6 +660,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.size > 1 || !changed.has('revision')) {
+      this.scroller.markLayoutDirty();
+    }
     const capChanged = changed.has('maxEntries');
     const search = this.effectiveSearch;
     const levelsChanged = changed.has('levels') && this.levels !== this.syncedLevelsRef;
@@ -697,7 +734,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   /** Drops the evicted front of the filtered rows; focus, selection and match stay on their entries. */
-  private evictFilteredRecords(): void {
+  private evictFilteredRecords(): number {
     let evicted = 0;
     const minSequence = this.records[this.recordHead]!.sequence;
     while (
@@ -717,6 +754,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.filteredRecords = this.filteredRecords.slice(this.filteredHead);
       this.filteredHead = 0;
     }
+    return evicted;
   }
 
   private isFilterNarrowing(
@@ -777,6 +815,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private syncRows(): void {
+    this.scroller.markLayoutDirty();
     this.scroller.geometry.sync(this.filteredRecords, this.filteredHead);
   }
 
@@ -996,6 +1035,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     else this.expandedKeys.delete(record.key);
     // The opened row stays where the reader clicked it, even while following.
     this.scroller.release();
+    this.scroller.markLayoutDirty();
     this.selectedIndex = index;
     this.focusedIndex = index;
     this.revision += 1;

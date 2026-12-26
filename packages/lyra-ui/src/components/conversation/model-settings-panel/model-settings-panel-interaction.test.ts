@@ -60,7 +60,7 @@ it('keeps the internal model picker request and popup lifecycle inside the panel
   const el = await fixture<HTMLElementTagNameMap['lr-model-settings-panel']>(html`<lr-model-settings-panel
     .catalog=${['m']}></lr-model-settings-panel>`);
   const picker = el.shadowRoot!.querySelector('lr-model-select')!;
-  const names = ['lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+  const names = ['lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-filter', 'lr-invalid', 'lr-clear'];
   const leaked: string[] = [];
   for (const name of names) el.addEventListener(name, () => leaked.push(name));
   for (const name of names) picker.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));

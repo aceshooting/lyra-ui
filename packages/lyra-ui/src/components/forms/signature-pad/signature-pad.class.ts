@@ -30,7 +30,9 @@ import { capturePointer, releasePointer, togglePointerGesture } from '../../../i
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { dispatchNativeEvent } from '../../../internal/native-event-relay.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { dispatchNativeEvent, relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { styles } from './signature-pad.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -50,6 +52,8 @@ export type SignatureStroke = ReadonlyArray<readonly [number, number]>;
 
 export interface LyraSignaturePadEventMap {
   change: Event;
+  focus: FocusEvent;
+  blur: FocusEvent;
   'lr-change': CustomEvent<null>;
   'lr-clear': CustomEvent<null>;
   'lr-invalid': CustomEvent<null>;
@@ -106,6 +110,8 @@ function pathData(stroke: SignatureStroke): string {
  *
  * @customElement lr-signature-pad
  * @event change - Native event fired when the user finishes a stroke or clears the pad.
+ * @event focus - Native focus relayed when focus enters the pad from outside.
+ * @event blur - Native blur relayed when focus leaves the pad to outside.
  * @event lr-change - Fired with every `change`. Programmatic changes fire neither.
  * @event lr-clear - Fired after the change pair when the clear button empties the pad.
  * @event lr-invalid - The pad failed a validity check. Cancelable: `preventDefault()` also cancels the
@@ -564,6 +570,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   }
 
   private exportPng(): string {
+    if (typeof this.ownerDocument?.createElement !== 'function') return '';
     const box = this.surface?.getBoundingClientRect();
     if (box?.width && box.height) this.ratio = box.width / box.height;
     this.exportedRatio = this.ratio;
@@ -759,15 +766,49 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     }
   }
 
-  private onFocus(): void {
-    // Mounted before the first key press: a live region must exist before its text arrives.
-    this.sink.current('polite');
+  private isInternalFocusMove(event: FocusEvent): boolean {
+    return isElementNode(event.relatedTarget) && composedContains(this, event.relatedTarget);
   }
 
-  private onBlur(): void {
+  private onFocus(event: FocusEvent): void {
+    if (this.inactive) {
+      event.stopPropagation();
+      return;
+    }
+    // Mounted before the first key press: a live region must exist before its text arrives.
+    this.sink.current('polite');
+    if (this.isInternalFocusMove(event)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  }
+
+  private onBlur(event: FocusEvent): void {
     if (!this.blocksDrawing() && this.penDown) this.commit();
     if (!this.inactive) this.markInteracted();
+    if (this.isInternalFocusMove(event)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
   }
+
+  private readonly onClearFocus = (event: FocusEvent): void => {
+    if (this.inactive || this.isInternalFocusMove(event)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
+
+  private readonly onClearBlur = (event: FocusEvent): void => {
+    if (this.isInternalFocusMove(event)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
 
   private onClear(): void {
     if (this.inactive || this.readonly || this._strokes.length === 0) return;
@@ -827,7 +868,14 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
               style=${styleMap({ left: `${x * 100}%`, top: `${y * 100}%` })}
             ></span>
           </div>
-          <button part="clear-button" type="button" ?disabled=${this.inactive || this.readonly || !count} @click=${this.onClear}>${this.localize('clear')}</button>
+          <button
+            part="clear-button"
+            type="button"
+            ?disabled=${this.inactive || this.readonly || !count}
+            @click=${this.onClear}
+            @focus=${this.onClearFocus}
+            @blur=${this.onClearBlur}
+          >${this.localize('clear')}</button>
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
         ${requiredTextId ? html`<span id=${requiredTextId} hidden>${requiredCue}</span>` : nothing}

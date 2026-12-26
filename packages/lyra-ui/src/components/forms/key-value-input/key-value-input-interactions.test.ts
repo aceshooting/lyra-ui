@@ -233,7 +233,7 @@ describe('<lr-key-value-input> interactions', () => {
   it('reorders rows via buttons and Alt+ArrowUp/Alt+ArrowDown keyboard shortcuts with focus continuity', async () => {
     const el = await fixture<LyraKeyValueInput>(html`
       <lr-key-value-input
-        allow-reorder
+        reorderable
         .entries=${[
           { key: 'FIRST', value: '1' },
           { key: 'SECOND', value: '2' },
@@ -318,7 +318,7 @@ describe('<lr-key-value-input> interactions', () => {
             name="cfg"
             allow-disable
             allow-secret
-            allow-reorder
+            reorderable
             .entries=${[
               { key: 'ONE', value: '1', secret: true },
               { key: 'TWO', value: '2' },
@@ -471,7 +471,7 @@ describe('<lr-key-value-input> interactions', () => {
         locale="x-kv-test"
         required
         allow-secret
-        allow-reorder
+        reorderable
         allow-disable
       ></lr-key-value-input>
     `);

@@ -7,6 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
+import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -969,12 +970,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
           <button type="button" aria-pressed=${String(!this.showOriginal)} @click=${() => { this.showOriginal = false; }}>${this.localize('imageEditorAfter')}</button>
         </div>`}
         <label>${this.localize('imageEditorPreset')}<select name="preset" @change=${(e: Event) => this.setPreset((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="original" .selected=${live(this.preset === 'original')}>${this.localize('imageEditorOriginal')}</option>
+          <option value="original" .selected=${liveBooleanProperty(this.preset === 'original')}>${this.localize('imageEditorOriginal')}</option>
           ${this.withoutBuiltinPresets ? nothing : this.builtinPresets.map(look => html`<option value=${look}
-            .selected=${live(this.preset === look)}>${look === 'monochrome' ? this.localize('imageEditorMonochrome') : this.localize('imageEditorVivid')}</option>`)}
+            .selected=${liveBooleanProperty(this.preset === look)}>${look === 'monochrome' ? this.localize('imageEditorMonochrome') : this.localize('imageEditorVivid')}</option>`)}
           ${this.applicationPresets().map(item => html`<option value=${`app:${item.name}`}
-            .selected=${live(this.preset === `app:${item.name}`)}>${item.name}</option>`)}
-          <option value="custom" disabled .selected=${live(this.preset === 'custom')}>${this.localize('imageEditorCustom')}</option>
+            .selected=${liveBooleanProperty(this.preset === `app:${item.name}`)}>${item.name}</option>`)}
+          <option value="custom" disabled .selected=${liveBooleanProperty(this.preset === 'custom')}>${this.localize('imageEditorCustom')}</option>
         </select></label>
         <div class="ranges">${(Object.keys(adjustmentLabels) as Adjustment[]).map(key =>
           this.range(key, this.localize(adjustmentLabels[key]), settings.adjustments[key], key === 'vignette' ? 0 : -100))}</div>
@@ -982,8 +983,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
           const value = (e.currentTarget as HTMLSelectElement).value;
           this.applyEdit({ ...this.settings, freeCrop: value === 'free', aspect: value === 'free' ? settings.aspect : Number(value) });
         }}>
-          ${!choices.has(currentAspect) ? html`<option disabled value=${currentAspect} .selected=${true}>${this.localize('imageEditorCustom')}</option>` : nothing}
-          ${Array.from(choices, ([value, label]) => html`<option value=${value} .selected=${live(value === currentAspect)}>${label}</option>`)}
+          ${!choices.has(currentAspect) ? html`<option disabled value=${currentAspect} .selected=${booleanProperty(true)}>${this.localize('imageEditorCustom')}</option>` : nothing}
+          ${Array.from(choices, ([value, label]) => html`<option value=${value} .selected=${liveBooleanProperty(value === currentAspect)}>${label}</option>`)}
         </select></label>
         <div class="ranges">
           ${this.range('straighten', this.localize('imageEditorStraighten'), settings.straighten, -10)}

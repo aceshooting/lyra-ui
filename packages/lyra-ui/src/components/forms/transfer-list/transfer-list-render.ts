@@ -3,6 +3,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { bdi } from '../../../internal/bidi.js';
 import { checkIcon, chevronIcon, closeIcon, iconFrame, searchIcon } from '../../../internal/icons.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type {
   NormalizedTransferItem,
@@ -56,7 +57,7 @@ export interface TransferPaneRenderProps {
   readonly windowRange: TransferWindowRange;
   readonly emptyText: string;
   readonly describedBy: string | undefined;
-  readonly allowReorder: boolean;
+  readonly reorderable: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
   readonly reorderGroupLabel: string;
@@ -197,7 +198,7 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
         <input
           part="select-all-checkbox"
           type="checkbox"
-          .checked=${live(props.selectAll.checked)}
+          .checked=${liveBooleanProperty(props.selectAll.checked)}
           .indeterminate=${props.selectAll.indeterminate}
           ?disabled=${selectAllDisabled}
           aria-label=${props.selectAllAriaLabel}
@@ -208,7 +209,7 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
         <span id=${props.headingId} part="pane-title">${bdi(props.heading)}</span>
       </label>
       ${props.withoutCounts ? nothing : html`<span part="pane-count">${props.countText}</span>`}
-      ${props.pane === 'selected' && props.allowReorder
+      ${props.pane === 'selected' && props.reorderable
         ? html`<div part="reorder-actions" role="group" aria-label=${props.reorderGroupLabel}>
             <button
               part="move-up reorder-button"

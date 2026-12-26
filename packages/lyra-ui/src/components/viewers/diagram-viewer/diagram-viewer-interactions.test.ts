@@ -219,7 +219,7 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
 
     toggle.click();
     await el.updateComplete;
-    expect(el.showSource).to.equal(true);
+    expect(el.withSource).to.equal(true);
     expect(toggle.getAttribute('aria-pressed')).to.equal('true');
     expect(toggle.textContent?.trim()).to.equal('Diagram');
     expect(el.shadowRoot!.querySelector('[part="source"]')?.textContent).to.equal(FLOW_CODE);
@@ -229,7 +229,7 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
     // Toggling back restores the sanitized SVG
     toggle.click();
     await el.updateComplete;
-    expect(el.showSource).to.equal(false);
+    expect(el.withSource).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="svg"] svg') !== null).to.equal(true);
 
     // Hide toolbar
@@ -284,6 +284,34 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
       el.showToolbar = true;
       await el.updateComplete;
     })).to.have.length(1);
+  });
+
+  it('supports canonical with-source without reflection leak and keeps deprecated show-source working with one warning', async () => {
+    const usage = [{ tag: 'lr-diagram-viewer', kind: 'property', name: 'showSource' }] as const;
+    const cleanWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE} with-source></lr-diagram-viewer>`);
+      await waitLoaded(el);
+      expect([el.withSource, el.showSource]).to.deep.equal([true, true]);
+      expect(el.hasAttribute('with-source')).to.equal(true);
+      expect(el.hasAttribute('show-source')).to.equal(false);
+      expect(el.shadowRoot!.querySelector('[part="source"]') !== null).to.equal(true);
+      el.withSource = false;
+      await el.updateComplete;
+      expect(el.hasAttribute('with-source')).to.equal(false);
+      expect(el.hasAttribute('show-source')).to.equal(false);
+    });
+    expect(cleanWarnings).to.have.length(0);
+
+    const aliasWarnings = await captureDeprecationWarnings(usage, async () => {
+      const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE} show-source></lr-diagram-viewer>`);
+      await waitLoaded(el);
+      expect([el.withSource, el.showSource]).to.deep.equal([true, true]);
+      expect(el.shadowRoot!.querySelector('[part="source"]') !== null).to.equal(true);
+      el.showSource = false;
+      await el.updateComplete;
+      expect([el.withSource, el.showSource]).to.deep.equal([false, false]);
+    });
+    expect(aliasWarnings).to.have.length(1);
   });
 
   it('copies diagram source and reports both clipboard success and clipboard failure outcomes', async () => {
@@ -529,13 +557,13 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
     expect(el.shadowRoot!.querySelector('[part="source-toggle"]')?.textContent?.trim()).to.equal('Code source');
     expect(el.shadowRoot!.querySelector('[part="copy-button"]')?.textContent?.trim()).to.include('Copier');
 
-    el.showSource = true;
+    el.withSource = true;
     el.code = FLOW_CODE;
     await waitLoaded(el);
     expect(el.shadowRoot!.querySelector('[part="source-toggle"]')?.textContent?.trim()).to.equal('Voir schema');
     expect(el.shadowRoot!.querySelector('[part="source"]')?.getAttribute('aria-label')).to.equal('Source brute');
 
-    el.showSource = false;
+    el.withSource = false;
     const errEv = oneEvent(el, 'lr-render-error');
     el.code = 'invalid syntax $$$';
     await errEv;

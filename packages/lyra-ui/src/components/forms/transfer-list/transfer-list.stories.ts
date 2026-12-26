@@ -47,7 +47,7 @@ export const SearchableWithReorder: StoryObj = {
       name="permissions"
       label="Priority permissions"
       searchable
-      allow-reorder
+      reorderable
       required
       .items=${ROLE_ITEMS}
       .value=${['editor', 'reviewer', 'audit']}

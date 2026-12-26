@@ -426,3 +426,12 @@ it('reads a blank value attribute as no value, clears its default and forwards k
   expect(field.hasAttribute('value')).to.equal(false);
   expect(field.value).to.equal(null);
 });
+
+it('exposes static validators for form integration', async () => {
+  const field = await fixture<LyraDurationInput>(html`<lr-duration-input required label="Duration"></lr-duration-input>`);
+  const ctor = field.constructor as { validators?: Array<{ check(el: LyraDurationInput): unknown }> };
+  expect(Array.isArray(ctor.validators) && ctor.validators.length > 0).to.equal(true);
+  expect(field.checkValidity()).to.equal(false);
+  field.value = 30;
+  expect(field.checkValidity()).to.equal(true);
+});

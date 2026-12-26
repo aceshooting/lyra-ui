@@ -7,6 +7,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import {
   findToolRenderer,
   getDefaultToolRendererRegistry,
@@ -327,11 +328,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     this.emit('lr-render-error', { toolName: this.toolName, error });
   }
 
-  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
-  private stopGenericCopyError(event: Event): void {
-    event.stopPropagation();
-  }
-
   override render(): TemplateResult {
     const state = this.renderState;
     return html`
@@ -352,10 +348,28 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     if (this.fallback === 'text' && typeof this.result === 'string') {
       return html`
         <pre part="fallback-text">${this.result}</pre>
-        ${this.copyable ? html`<lr-copy-button part="fallback-copy" .strings=${this.strings} .value=${this.result} @lr-error=${this.stopGenericCopyError}></lr-copy-button>` : nothing}
+        ${this.copyable
+          ? html`<lr-copy-button
+              part="fallback-copy"
+              .strings=${this.strings}
+              .value=${this.result}
+              @lr-copy=${stopChildEvent}
+              @lr-copy-error=${stopChildEvent}
+              @lr-error=${stopChildEvent}
+              @lr-toolbar-actions-change=${stopChildEvent}
+            ></lr-copy-button>`
+          : nothing}
       `;
     }
-    return html`<lr-json-viewer .data=${this.result} ?copyable=${this.copyable} .strings=${this.strings}></lr-json-viewer>`;
+    return html`<lr-json-viewer
+      .data=${this.result}
+      ?copyable=${this.copyable}
+      .strings=${this.strings}
+      @lr-copy=${stopChildEvent}
+      @lr-copy-error=${stopChildEvent}
+      @lr-error=${stopChildEvent}
+      @lr-search-change=${stopChildEvent}
+    ></lr-json-viewer>`;
   }
 }
 

@@ -34,13 +34,19 @@ host, and its calendar and time editor render when the browser upgrades the elem
   form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
   support localized editing and validation, and a registered custom message locale reaches both
   editors.
+- `size: LyraSize = 'm'` (reflected) — visual size forwarded to both the date and time editors.
+- `appearance: LyraAppearance = 'outlined'` (reflected) — visual appearance forwarded to both editors.
+- `pill: boolean = false` (reflected) — pill corners forwarded to both editors.
+- `clearable: boolean = false` (reflected, alias `with-clear` / `withClear`) — shows clear controls on both editors when populated.
+- `labelDisplay: LyraLabelDisplay = 'visible'` (attribute `label-display`, reflected) — controls whether the label renders visibly or screen-reader-only (`'hidden'`).
+- `labelPlacement: LyraLabelPlacement = 'top'` (attribute `label-placement`, reflected) — places the label above (`'top'`) or inline-start beside (`'start'`) the editors.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the
   editor group.
 
 - `customError` (attribute `custom-error`) supplies a validation message that survives form reset.
 
-**Events:** native `input` and `change` notifications and their typed aliases `lr-input`
-and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
+**Events:** native `input`, `change`, `focus`, and `blur` notifications and the typed aliases
+`lr-input` and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
 submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
 `reportValidity()`, and `setCustomValidity()`) for constraint feedback. The browser's validation
 bubble anchors to the date editor. The editors' own popup, clear and validity events
@@ -61,6 +67,7 @@ hint and error (see External descriptions in the forms guide). While the field m
 **Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and
 `click()` activates the date editor when enabled. `getForm()` returns the owning form.
 `resetValidity()` clears the custom error and evaluates the current field constraints.
+Also exposes `static validators`.
 
 The caption supports `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`,

@@ -12,7 +12,9 @@ import {
   reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
 } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
@@ -163,7 +165,7 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @csspart select-all-checkbox - Native checkbox toggling all visible enabled items in a pane.
  * @csspart pane-title - Heading text of a pane.
  * @csspart pane-count - Item/checked count summary inside a pane header.
- * @csspart reorder-actions - Reorder button group shown when `allow-reorder` is set.
+ * @csspart reorder-actions - Reorder button group shown when `reorderable` is set.
  * @csspart reorder-button - Shared token on `move-up` and `move-down` buttons.
  * @csspart move-up - Moves checked selected items earlier in the selected list.
  * @csspart move-down - Moves checked selected items later in the selected list.
@@ -280,6 +282,11 @@ export class LyraTransferList extends FormAssociated(
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    allowReorder: 'reorderable',
+  };
+
   private _catalog: TransferCatalog = EMPTY_TRANSFER_CATALOG;
   private _readonly = false;
   private _labelDisplay: LyraLabelDisplay = 'visible';
@@ -364,7 +371,13 @@ export class LyraTransferList extends FormAssociated(
   @property({ type: Boolean, reflect: true }) searchable = false;
 
   /** Enables move-up and move-down reordering controls inside the selected pane. */
-  @property({ type: Boolean, attribute: 'allow-reorder', reflect: true }) allowReorder = false;
+  @property({ type: Boolean, reflect: true }) reorderable = false;
+
+  /**
+   * Enables move-up and move-down reordering controls inside the selected pane.
+   * @deprecated Use `reorderable` instead.
+   */
+  @property({ type: Boolean, attribute: 'allow-reorder' }) allowReorder = false;
 
   /** Custom heading text for the available pane (defaults to localized `'Available'`). */
   @property({ attribute: 'available-label' }) availableLabel = '';
@@ -461,7 +474,7 @@ export class LyraTransferList extends FormAssociated(
   /** Blurs the currently focused element inside this control, if any. */
   override blur(): void {
     const active = shadowFocusTarget(this);
-    if (active instanceof HTMLElement) active.blur();
+    if (isHtmlElement(active)) active.blur();
   }
 
   /** Forwards host clicks to the primary interactive element unless disabled. */
@@ -528,7 +541,7 @@ export class LyraTransferList extends FormAssociated(
   protected override countsAsInteraction(event: Event): boolean {
     const path = event.composedPath();
     const isSearchEvent = path.some(
-      (node) => node instanceof HTMLElement && node.getAttribute('part') === 'search-input',
+      (node) => isHtmlElement(node) && node.getAttribute('part') === 'search-input',
     );
     if (isSearchEvent) return event.type === 'focusout';
     return true;
@@ -545,7 +558,7 @@ export class LyraTransferList extends FormAssociated(
   protected override update(changed: PropertyValues): void {
     const focused = shadowFocusTarget(this);
     const hadNonButtonFocus =
-      focused instanceof HTMLElement &&
+      isHtmlElement(focused) &&
       focused.localName !== 'button' &&
       composedContains(this, focused);
     const focusedPane: TransferPaneId | null = hadNonButtonFocus
@@ -825,7 +838,7 @@ export class LyraTransferList extends FormAssociated(
   }
 
   private performReorder(direction: 'up' | 'down', explicitValues?: ReadonlySet<string>): void {
-    if (!this.allowReorder || this.isInteractionBlocked() || this._selectedQuery.trim().length > 0) {
+    if (!this.reorderable || this.isInteractionBlocked() || this._selectedQuery.trim().length > 0) {
       return;
     }
     const targets = explicitValues ?? this._selectedChecked;
@@ -1030,7 +1043,7 @@ export class LyraTransferList extends FormAssociated(
     const rawActive = pane === 'available' ? this._availableActiveIndex : this._selectedActiveIndex;
     const activeIndex = rawActive >= 0 && rawActive < visible.length ? rawActive : 0;
 
-    if (event.altKey && pane === 'selected' && this.allowReorder && !this._readonly) {
+    if (event.altKey && pane === 'selected' && this.reorderable && !this._readonly) {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
         const activeItem = visible[activeIndex];
@@ -1133,7 +1146,7 @@ export class LyraTransferList extends FormAssociated(
       return;
     }
     const related = event.relatedTarget;
-    if (related instanceof Element && composedContains(this, related)) {
+    if (isElementNode(related) && composedContains(this, related)) {
       event.stopPropagation();
       return;
     }
@@ -1142,7 +1155,7 @@ export class LyraTransferList extends FormAssociated(
 
   private handleInternalBlur = (event: FocusEvent): void => {
     const related = event.relatedTarget;
-    if (related instanceof Element && composedContains(this, related)) {
+    if (isElementNode(related) && composedContains(this, related)) {
       event.stopPropagation();
       return;
     }
@@ -1212,7 +1225,7 @@ export class LyraTransferList extends FormAssociated(
     const availableHeading = this.paneHeading('available');
     const selectedHeading = this.paneHeading('selected');
     const blocked = this.effectiveDisabled || this._readonly;
-    const canReorder = this.allowReorder && !blocked && this._selectedQuery.trim().length === 0;
+    const canReorder = this.reorderable && !blocked && this._selectedQuery.trim().length === 0;
 
     return html`<div part="form-control">
       <div
@@ -1255,7 +1268,7 @@ export class LyraTransferList extends FormAssociated(
               ? this.localize('noMatches')
               : this.localize('noData'),
           describedBy,
-          allowReorder: false,
+          reorderable: false,
           canMoveUp: false,
           canMoveDown: false,
           reorderGroupLabel: '',
@@ -1324,7 +1337,7 @@ export class LyraTransferList extends FormAssociated(
               ? this.localize('noMatches')
               : this.localize('noData'),
           describedBy,
-          allowReorder: this.allowReorder,
+          reorderable: this.reorderable,
           canMoveUp: canReorder && canReorderSelectedValues(selected, this._selectedChecked, 'up'),
           canMoveDown:
             canReorder && canReorderSelectedValues(selected, this._selectedChecked, 'down'),

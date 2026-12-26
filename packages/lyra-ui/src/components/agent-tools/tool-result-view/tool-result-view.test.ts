@@ -809,3 +809,42 @@ it('commits synchronous lr-render-error recovery within the same update for unre
   expect(base(throwingMatchesEl).querySelector('.sync-recovered')?.textContent).to.equal('from-matches');
   expect(base(throwingMatchesEl).querySelector('lr-json-viewer') === null).to.equal(true);
 });
+
+it('contains fallback json-viewer and copy-button events while letting custom renderer events propagate', async () => {
+  const jsonEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view copyable .result=${{ status: 'ok' }}></lr-tool-result-view>
+  `);
+  await waitUntil(() => base(jsonEl).querySelector('lr-json-viewer') !== null);
+  const jsonViewer = base(jsonEl).querySelector('lr-json-viewer')!;
+  const leakedJson: string[] = [];
+  for (const name of ['lr-copy', 'lr-copy-error', 'lr-error', 'lr-search-change']) {
+    jsonEl.addEventListener(name, () => leakedJson.push(name));
+    jsonViewer.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
+  }
+  expect(leakedJson).to.deep.equal([]);
+
+  const textEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view fallback="text" copyable .result=${'plain text result'}></lr-tool-result-view>
+  `);
+  await waitUntil(() => base(textEl).querySelector('lr-copy-button') !== null);
+  const copyBtn = base(textEl).querySelector('lr-copy-button')!;
+  const leakedCopy: string[] = [];
+  for (const name of ['lr-copy', 'lr-copy-error', 'lr-error', 'lr-toolbar-actions-change']) {
+    textEl.addEventListener(name, () => leakedCopy.push(name));
+    copyBtn.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
+  }
+  expect(leakedCopy).to.deep.equal([]);
+
+  registerToolRenderer('custom_event_tool', {
+    render: () => litHtml`<button class="custom-trigger" type="button">Trigger</button>`,
+  });
+  const customEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view tool-name="custom_event_tool" .result=${'ok'}></lr-tool-result-view>
+  `);
+  let customReceived = false;
+  customEl.addEventListener('lr-custom-action', () => { customReceived = true; });
+  base(customEl).querySelector('.custom-trigger')!.dispatchEvent(
+    new CustomEvent('lr-custom-action', { detail: {}, bubbles: true, composed: true }),
+  );
+  expect(customReceived).to.equal(true);
+});

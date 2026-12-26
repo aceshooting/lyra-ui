@@ -142,4 +142,22 @@ describe('lr-rag-eval-dashboard hardening', () => {
     const values = [...el.shadowRoot!.querySelectorAll('lr-stat')].map((stat) => (stat as HTMLElement & { value: string }).value);
     expect(values).to.deep.equal(['1', '3', 'No data']);
   });
+
+  it('contains composed child chart zoom, legend, and source-selection events inside the dashboard', async () => {
+    const el = await mount();
+    const chart = el.shadowRoot!.querySelector('lr-lite-chart')!;
+    const names = [
+      'lr-zoom',
+      'lr-legend-visibility-change-request',
+      'lr-legend-visibility-change',
+      'lr-source-point-select',
+      'lr-source-category-select',
+    ];
+    const leaked: string[] = [];
+    for (const name of names) el.addEventListener(name, () => leaked.push(name));
+    for (const name of names) {
+      chart.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
+    }
+    expect(leaked).to.deep.equal([]);
+  });
 });

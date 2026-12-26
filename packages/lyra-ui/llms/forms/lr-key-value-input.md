@@ -55,7 +55,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `allowDuplicates: boolean = false` (attribute `allow-duplicates`, reflected) — When `false`, duplicate non-empty keys among enabled rows render a localized inline `row-error` and raise `badInput` validity.
 - `allowDisable: boolean = false` (attribute `allow-disable`, reflected) — Renders per-row enable checkboxes; disabled rows remain visible but are omitted from `value` and duplicate/pattern checks.
 - `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
-- `allowReorder: boolean = false` (attribute `allow-reorder`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering.
+- `reorderable: boolean = false` (attribute `reorderable`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
 - `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
 - `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
@@ -113,8 +113,8 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `value-input` — Native value text or password input.
 - `row-actions` — Action buttons container at the inline-end of a row.
 - `secret-button` — Per-row mask/reveal toggle button (`allow-secret`).
-- `move-up-button` — Per-row move-up button (`allow-reorder`).
-- `move-down-button` — Per-row move-down button (`allow-reorder`).
+- `move-up-button` — Per-row move-up button (`reorderable`).
+- `move-down-button` — Per-row move-down button (`reorderable`).
 - `remove-button` — Per-row remove button.
 - `description` — Per-row description note.
 - `row-error` — Per-row inline validation error.
@@ -155,7 +155,7 @@ Inputs use native first-strong text direction when populated and inherit host di
   value-format="env"
   allow-disable
   allow-secret
-  allow-reorder
+  reorderable
   key-pattern="[A-Z][A-Z0-9_]*"
 ></lr-key-value-input>
 ```

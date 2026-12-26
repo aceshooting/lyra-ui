@@ -17,6 +17,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { LyraAppearance, LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
+import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { durationMatchesStep, durationWholeSeconds, formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -147,6 +148,11 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  /** Public WA-compatible intrinsic validator catalog. */
+  static get validators(): LyraFormValidator<LyraDurationInput>[] {
+    return [currentValidityValidator('required', 'disabled', 'readonly', 'value', 'min', 'max', 'step', 'unit', 'format')];
+  }
 
   static override styles = [LyraElement.styles, sizes, styles];
 

@@ -26,6 +26,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { RovingListController } from '../../../internal/roving-list-controller.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_evaluationDashboardLabel, LYRA_DEFAULT_evaluationDashboardMetricUnavailable, LYRA_DEFAULT_evaluationDashboardNoRuns, LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -36,6 +37,16 @@ export type EvaluationMetricFormat = 'number' | 'percent' | 'milliseconds' | 'cu
 export interface AgentEvaluationMetric { readonly id: string; readonly label: string; readonly value: number; readonly format?: EvaluationMetricFormat; }
 /** Metric cards rendered at once; the `metrics-limit` note discloses the rest. */
 const MAX_RENDERED_METRICS = 100;
+const CHART_CHILD_EVENTS = Object.freeze([
+  'lr-point-activate',
+  'lr-datum-activate',
+  'lr-category-activate',
+  'lr-legend-visibility-change-request',
+  'lr-legend-visibility-change',
+  'lr-zoom',
+  'lr-source-point-select',
+  'lr-source-category-select',
+]);
 
 export interface AgentEvaluationDashboardRun { readonly id: string; readonly label: string; readonly status: AgentStatusValue; readonly metrics?: Readonly<Record<string, number>>; }
 export interface LyraAgentEvalDashboardEventMap { 'lr-metric-change-request': CustomEvent<{ metricId: string }>; 'lr-run-activate': CustomEvent<LyraEventDetailSnapshot<AgentRunActivateDetail<AgentEvaluationDashboardRun>>>; }
@@ -116,6 +127,12 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   protected static override readonly immutableEventDetails = Object.freeze(['lr-run-activate']);
 
   static override styles = [LyraElement.styles, styles];
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, CHART_CHILD_EVENTS);
+    return root;
+  }
 
   private readonly runFocus = new RovingListController(this, {
     items: () => [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="run"]')],

@@ -239,4 +239,166 @@ describe('<lr-log-viewer> measured rows', () => {
       HTMLElement.prototype.addEventListener = originalAdd;
     }
   });
+
+  it('passes previous value to requestUpdate when entries is assigned', async () => {
+    const el = await mount([], false);
+    const calls: unknown[][] = [];
+    const orig = el.requestUpdate.bind(el);
+    el.requestUpdate = ((...args: Parameters<typeof el.requestUpdate>) => {
+      calls.push(args);
+      return orig(...args);
+    }) as typeof el.requestUpdate;
+    try {
+      const initial = el.entries;
+      el.entries = [{ message: 'One' }];
+      const entriesCall = calls.find((args) => args[0] === 'entries');
+      expect(entriesCall !== undefined).to.equal(true);
+      expect(entriesCall!.length).to.be.at.least(2);
+      expect(entriesCall![1]).to.equal(initial);
+    } finally {
+      el.requestUpdate = orig;
+    }
+  });
+
+  it('skips re-render, DOM height reads, and scrollTop sync when filters drop all appended lines', async () => {
+    const el = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer
+        without-toolbar
+        follow
+        .levels=${['error']}
+        .entries=${[
+          { level: 'error', message: 'Error 1' },
+          { level: 'error', message: 'Error 2' },
+        ]}
+      ></lr-log-viewer>
+    `);
+    await settled(el);
+
+    const viewport = viewportOf(el);
+    const scrollProto = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    let scrollReads = 0;
+    let scrollWrites = 0;
+    let rectReads = 0;
+    let updateRequests = 0;
+    const origRequestUpdate = el.requestUpdate.bind(el);
+    const origViewportRect = viewport.getBoundingClientRect.bind(viewport);
+
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      get() {
+        scrollReads += 1;
+        return scrollProto.get!.call(this) as number;
+      },
+      set(val: number) {
+        scrollWrites += 1;
+        scrollProto.set!.call(this, val);
+      },
+    });
+    viewport.getBoundingClientRect = () => {
+      rectReads += 1;
+      return origViewportRect();
+    };
+    el.requestUpdate = ((...args: Parameters<typeof el.requestUpdate>) => {
+      updateRequests += 1;
+      return origRequestUpdate(...args);
+    }) as typeof el.requestUpdate;
+
+    try {
+      const batch = Array.from({ length: 1_000 }, (_, i) => ({
+        level: 'info' as const,
+        message: `Filtered noise ${i}`,
+      }));
+      el.append(batch);
+      await el.updateComplete;
+      await Promise.resolve();
+      expect(updateRequests, 'withoutToolbar skips re-render entirely').to.equal(0);
+      expect(scrollReads, 'no scrollTop reads').to.equal(0);
+      expect(scrollWrites, 'no scrollTop writes').to.equal(0);
+      expect(rectReads, 'no getBoundingClientRect reads').to.equal(0);
+      expect(el.entries.length).to.equal(1_002);
+    } finally {
+      Reflect.deleteProperty(viewport, 'scrollTop');
+      Reflect.deleteProperty(viewport, 'getBoundingClientRect');
+      el.requestUpdate = origRequestUpdate;
+    }
+
+    // With toolbar visible, level counts still update while skipping row measurement and scrollTop writes.
+    el.withoutToolbar = false;
+    await settled(el);
+    let toolbarScrollWrites = 0;
+    let toolbarRectReads = 0;
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      get() {
+        return scrollProto.get!.call(this) as number;
+      },
+      set(val: number) {
+        toolbarScrollWrites += 1;
+        scrollProto.set!.call(this, val);
+      },
+    });
+    viewport.getBoundingClientRect = () => {
+      toolbarRectReads += 1;
+      return origViewportRect();
+    };
+    try {
+      el.append([{ level: 'info', message: 'Noise for toolbar count' }]);
+      await el.updateComplete;
+      await Promise.resolve();
+      expect(toolbarScrollWrites).to.equal(0);
+      expect(toolbarRectReads).to.equal(0);
+      const infoCount = el.shadowRoot!.querySelector('[part~="level-filter-info"] [part="level-count"]')?.textContent?.trim();
+      expect(infoCount).to.equal('1,001');
+    } finally {
+      Reflect.deleteProperty(viewport, 'scrollTop');
+      Reflect.deleteProperty(viewport, 'getBoundingClientRect');
+    }
+
+    // Transitioning from 0 retained entries to non-matching entries still switches empty-state copy.
+    const emptyFiltered = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer without-toolbar .levels=${['error']}></lr-log-viewer>
+    `);
+    await settled(emptyFiltered);
+    expect(emptyFiltered.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('No log entries');
+    emptyFiltered.append([{ level: 'info', message: 'Filtered out' }]);
+    await emptyFiltered.updateComplete;
+    expect(emptyFiltered.shadowRoot!.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('No matching log entries');
+
+    // First eviction of non-matching entries mounts the limit banner and marks layout dirty;
+    // subsequent non-matching evictions update the banner text without viewport height reads.
+    const capped = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer
+        without-toolbar
+        max-entries="3"
+        .levels=${['error']}
+        .entries=${[
+          { level: 'info', message: 'Old info 1' },
+          { level: 'info', message: 'Old info 2' },
+          { level: 'error', message: 'Kept error' },
+        ]}
+      ></lr-log-viewer>
+    `);
+    await settled(capped);
+    expect(capped.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+    capped.append([{ level: 'info', message: 'Drop 1' }]);
+    await settled(capped);
+    expect(capped.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.include('4');
+
+    const cappedViewport = viewportOf(capped);
+    let cappedRectReads = 0;
+    const origCappedRect = cappedViewport.getBoundingClientRect.bind(cappedViewport);
+    cappedViewport.getBoundingClientRect = () => {
+      cappedRectReads += 1;
+      return origCappedRect();
+    };
+    try {
+      capped.append([{ level: 'info', message: 'Drop 2' }]);
+      await capped.updateComplete;
+      await Promise.resolve();
+      expect(cappedRectReads).to.equal(0);
+      expect(capped.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.include('5');
+    } finally {
+      Reflect.deleteProperty(cappedViewport, 'getBoundingClientRect');
+    }
+  });
 });

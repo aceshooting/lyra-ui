@@ -177,4 +177,37 @@ describe('pagination localized field, sentinels and naming', () => {
     const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="page-size"]')!;
     expect(select.getBoundingClientRect().right).to.be.at.most(el.getBoundingClientRect().right + 0.5);
   });
+
+  it('suppresses spurious host blur and focus events when moving focus between internal pagination controls', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-pagination total="100" page="2" .pageSizeOptions=${[10, 20]}></lr-pagination>
+        <button id="outside" type="button">Outside</button>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraPagination>('lr-pagination')!;
+    const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+    await el.updateComplete;
+
+    let hostFocus = 0;
+    let hostBlur = 0;
+    el.addEventListener('focus', () => { hostFocus += 1; });
+    el.addEventListener('blur', () => { hostBlur += 1; });
+
+    const prev = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="previous-button"]')!;
+    const next = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next-button"]')!;
+    const pageSize = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="page-size"]')!;
+
+    prev.focus();
+    expect(hostFocus).to.equal(1);
+    expect(hostBlur).to.equal(0);
+
+    next.focus();
+    pageSize.focus();
+    expect(hostFocus).to.equal(1);
+    expect(hostBlur).to.equal(0);
+
+    outside.focus();
+    expect(hostBlur).to.equal(1);
+  });
 });

@@ -364,3 +364,87 @@ it('publishes no field errors while disabled or inside a disabled fieldset', asy
   expect(el.errors).to.deep.equal({});
   expect(el.checkValidity()).to.equal(true);
 });
+
+it('suppresses spurious host blur/focus on internal moves, contains child lr-invalid/lr-clear, and restores array focus across iframe realms', async () => {
+  const schema = {
+    type: 'object' as const,
+    properties: {
+      name: { type: 'string' as const },
+      count: { type: 'integer' as const },
+      mode: { type: 'string' as const, enum: ['fast', 'safe'] },
+      tags: { type: 'array' as const, items: { type: 'string' as const } },
+    },
+  };
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-tool-param-form .schema=${schema} .value=${{ tags: ['a', 'b'] }}></lr-tool-param-form>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  const leakedChild: string[] = [];
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+  for (const name of ['lr-invalid', 'lr-clear']) {
+    el.addEventListener(name, () => leakedChild.push(name));
+  }
+
+  const textInput = el.shadowRoot!.querySelector<HTMLElement>('[data-key="name"] input')!;
+  const numInput = el.shadowRoot!.querySelector<HTMLElement & { focus(): void }>('[data-key="count"] lr-number-input')!;
+  const select = el.shadowRoot!.querySelector<HTMLElement & { focus(): void }>('[data-key="mode"] lr-select')!;
+  const addBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="array-add"]')!;
+
+  textInput.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  numInput.focus();
+  select.focus();
+  addBtn.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+
+  for (const child of [numInput, select]) {
+    child.dispatchEvent(new CustomEvent('lr-invalid', { detail: null, bubbles: true, composed: true }));
+    child.dispatchEvent(new CustomEvent('lr-clear', { detail: null, bubbles: true, composed: true }));
+  }
+  expect(leakedChild).to.deep.equal([]);
+
+  // Cross-realm iframe array row removal restores focus without bare instanceof failures.
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const frameDoc = iframe.contentDocument!;
+    const frameEl = document.createElement('lr-tool-param-form') as LyraToolParamForm;
+    frameEl.schema = {
+      type: 'object',
+      properties: { tags: { type: 'array', items: { type: 'string' } } },
+    };
+    frameEl.value = { tags: ['first', 'second'] };
+    frameDoc.body.append(frameDoc.adoptNode(frameEl));
+    await frameEl.updateComplete;
+
+    const removeButtons = frameEl.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="array-remove"]');
+    removeButtons[1]!.focus();
+    removeButtons[1]!.click();
+    await frameEl.updateComplete;
+    expect(frameEl.shadowRoot!.activeElement !== null).to.equal(true);
+
+    // Removing the last item restores focus to the array-add button inside the iframe.
+    const lastRemove = frameEl.shadowRoot!.querySelector<HTMLButtonElement>('[part="array-remove"]')!;
+    lastRemove.focus();
+    lastRemove.click();
+    await frameEl.updateComplete;
+    expect(frameEl.shadowRoot!.activeElement?.getAttribute('part')).to.equal('array-add');
+  } finally {
+    iframe.remove();
+  }
+});

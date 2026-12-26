@@ -701,4 +701,19 @@ describe('<lr-search-query-input>', () => {
     expect(metaStyle.direction).to.equal('ltr');
     expect(metaStyle.unicodeBidi).to.equal('isolate');
   });
+
+  it('tolerates undefined ownerDocument when assigning facets and tokens during SSR', async () => {
+    const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input></lr-search-query-input>`);
+    Object.defineProperty(el, 'ownerDocument', { configurable: true, get: () => undefined });
+    try {
+      expect(() => {
+        el.facets = [{ key: 'status', label: 'Status' }];
+        el.tokens = [{ kind: 'facet', key: 'status', operator: ':', value: 'open', negated: false }];
+      }).to.not.throw();
+      expect(el.facets.length).to.equal(1);
+      expect(el.tokens.length).to.equal(1);
+    } finally {
+      Reflect.deleteProperty(el, 'ownerDocument');
+    }
+  });
 });

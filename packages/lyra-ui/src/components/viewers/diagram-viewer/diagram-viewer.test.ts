@@ -597,7 +597,7 @@ describe('<lr-diagram-viewer>', () => {
         format="flowchart"
         label="Custom Diagram"
         zoom="1.5"
-        show-source
+        with-source
         show-toolbar="false"
       ></lr-diagram-viewer>
     `);
@@ -632,7 +632,7 @@ describe('<lr-diagram-viewer>', () => {
     el.setAttribute('label', 'Named');
     el.setAttribute('format', 'sequence');
     el.setAttribute('zoom', '2');
-    el.setAttribute('show-source', '');
+    el.setAttribute('with-source', '');
     el.setAttribute('show-toolbar', 'false');
     await el.updateComplete;
 
@@ -640,13 +640,13 @@ describe('<lr-diagram-viewer>', () => {
     el.removeAttribute('label');
     el.removeAttribute('format');
     el.removeAttribute('zoom');
-    el.removeAttribute('show-source');
+    el.removeAttribute('with-source');
     el.removeAttribute('show-toolbar');
     await el.updateComplete;
 
     expect(el.format).to.equal('auto');
     expect(el.zoom).to.equal(1);
-    expect(el.showSource).to.equal(false);
+    expect(el.withSource).to.equal(false);
     expect(el.showToolbar).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="toolbar"]') !== null).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Diagram viewer');

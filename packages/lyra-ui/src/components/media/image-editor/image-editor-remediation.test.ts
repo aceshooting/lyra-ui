@@ -359,3 +359,13 @@ it('releases the comparison scratch canvas on disconnect and zeroes discarded ex
   expect(state.comparisonScratch === undefined).to.equal(true);
   expect([scratch.width, scratch.height]).to.deep.equal([0, 0]);
 });
+
+it('keeps preset and aspect option elements free of literal selected="false" attributes', async () => {
+  const el = await ready(html`<lr-image-editor .src=${photo()} tools="adjust,crop"></lr-image-editor>`);
+  const options = [...el.shadowRoot!.querySelectorAll<HTMLOptionElement>('select option')];
+  expect(options.length).to.be.greaterThan(1);
+  for (const option of options) {
+    expect(option.getAttribute('selected')).to.not.equal('false');
+  }
+  expect(options.filter((option) => option.selected).length).to.be.greaterThan(0);
+});

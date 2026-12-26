@@ -59,3 +59,12 @@ it('opens nothing from an empty path', async () => {
   await Promise.resolve();
   expect(prevented).to.equal(false);
 });
+
+it('contains lr-scroll from its composed scroller so it does not leak onto the host', async () => {
+  const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${[node('a'), node('b')]}></lr-path-strip>`);
+  const scroller = el.shadowRoot!.querySelector('lr-scroller')!;
+  let leaked = 0;
+  el.addEventListener('lr-scroll', () => { leaked += 1; });
+  scroller.dispatchEvent(new CustomEvent('lr-scroll', { detail: { atStart: true, atEnd: true }, bubbles: true, composed: true }));
+  expect(leaked).to.equal(0);
+});

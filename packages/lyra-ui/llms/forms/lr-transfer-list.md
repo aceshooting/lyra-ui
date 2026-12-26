@@ -1,6 +1,6 @@
 ## `lr-transfer-list`
 
-Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ items (RBAC roles, table columns, permissions, catalog items) between Available and Selected panes. Features built-in fixed-height windowed rendering for panes with more than 100 items, per-pane search filtering, select-all/none checkboxes, Shift+Click range selection, keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`/`Space`/`Enter`, plus `Alt+ArrowUp`/`Alt+ArrowDown` when `allow-reorder` is enabled), multi-entry `FormData` submission, RTL directional mirroring, and narrow-container vertical stacking.
+Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ items (RBAC roles, table columns, permissions, catalog items) between Available and Selected panes. Features built-in fixed-height windowed rendering for panes with more than 100 items, per-pane search filtering, select-all/none checkboxes, Shift+Click range selection, keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`/`Space`/`Enter`, plus `Alt+ArrowUp`/`Alt+ArrowDown` when `reorderable` is enabled), multi-entry `FormData` submission, RTL directional mirroring, and narrow-container vertical stacking.
 
 ### Attributes & properties
 
@@ -8,7 +8,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 - `value: readonly string[]` — selected item values in order; submits one `FormData` entry per value under `name`. Reflected `value` attribute (comma-separated) sets `defaultValue`. Default `[]`.
 - `defaultValue: readonly string[]` — reset default restored by `formResetCallback()`. Mirrors the comma-separated `value` content attribute. Default `[]`.
 - `searchable: boolean` — show per-pane search inputs for filtering available and selected lists. Default `false`.
-- `allow-reorder` / `allowReorder: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`.
+- `reorderable: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `available-label` / `availableLabel: string` — custom heading for the available pane (defaults to localized `'Available'`). Default `''`.
 - `selected-label` / `selectedLabel: string` — custom heading for the selected pane (defaults to localized `'Selected'`). Default `''`.
 - `without-counts` / `withoutCounts: boolean` — hide the checked/total item counts inside each pane header. Default `false`.
@@ -96,7 +96,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
   available-label="Available roles"
   selected-label="Assigned roles"
   searchable
-  allow-reorder
+  reorderable
   required
 ></lr-transfer-list>
 ```

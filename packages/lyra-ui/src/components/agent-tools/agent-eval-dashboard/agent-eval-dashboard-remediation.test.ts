@@ -157,4 +157,32 @@ describe('lr-agent-eval-dashboard remediation', () => {
     expect(formatted('cur')).to.equal('$0.00');
     expect(formatted('ms')).to.equal('0ms');
   });
+
+  it('contains composed child chart events so they do not escape onto the dashboard host', async () => {
+    const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard
+      .metrics=${[{ id: 'score', label: 'Score', value: 0.8 }]}
+      .runs=${[
+        { id: 'r1', label: 'Run 1', status: 'done', metrics: { score: 0.6 } },
+        { id: 'r2', label: 'Run 2', status: 'done', metrics: { score: 0.8 } },
+      ]}
+    ></lr-agent-eval-dashboard>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-lite-chart') !== null);
+    const chart = el.shadowRoot!.querySelector('lr-lite-chart')!;
+    const names = [
+      'lr-datum-activate',
+      'lr-point-activate',
+      'lr-category-activate',
+      'lr-zoom',
+      'lr-legend-visibility-change-request',
+      'lr-legend-visibility-change',
+      'lr-source-point-select',
+      'lr-source-category-select',
+    ];
+    const leaked: string[] = [];
+    for (const name of names) el.addEventListener(name, () => leaked.push(name));
+    for (const name of names) {
+      chart.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
+    }
+    expect(leaked).to.deep.equal([]);
+  });
 });

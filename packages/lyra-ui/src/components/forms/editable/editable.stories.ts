@@ -29,7 +29,7 @@ export const WithControls: Story = {
       label="Document heading"
       value="Release readiness checklist"
       placeholder="Untitled document"
-      show-controls
+      with-controls
     ></lr-editable>
   `,
 };
@@ -40,7 +40,7 @@ export const Multiline: Story = {
       label="Release notes"
       multiline
       rows="4"
-      show-controls
+      with-controls
       value="First highlight line\nSecond detail line"
       hint="Press Enter for a new line, Ctrl/Cmd+Enter to save, or Escape to cancel."
     ></lr-editable>
@@ -55,7 +55,7 @@ export const DoubleClickActivation: Story = {
       value="Double-click or press Enter to edit"
       activation-mode="dblclick"
       submit-mode="enter"
-      show-controls
+      with-controls
     ></lr-editable>
   `,
 };
@@ -67,7 +67,7 @@ export const FocusActivation: Story = {
       label="Quick rename"
       value="Tab here to edit immediately"
       activation-mode="focus"
-      select-on-focus="false"
+      without-select-on-focus
     ></lr-editable>
   `,
 };
@@ -90,7 +90,7 @@ export const FormValidation: Story = {
         value="Initial title"
         placeholder="Cannot be empty"
         required
-        show-controls
+        with-controls
       ></lr-editable>
       <div style="display: flex; gap: var(--lr-space-xs);">
         <button type="submit">Submit</button>
@@ -110,7 +110,7 @@ export const NarrowRtl: Story = {
         hint="انقر للتعديل المباشر أو اضغط على Escape للإلغاء."
         error-text="يرجى مراجعة العنوان قبل الحفظ."
         value="هذا عنوان عربي طويل يختبر الالتفاف داخل عرض ٣٢٠ بكسل دون تجاوز أفقي"
-        show-controls
+        with-controls
         required
       ></lr-editable>
     </div>
@@ -121,8 +121,8 @@ export const DisabledAndReadonly: Story = {
   name: 'Disabled and readonly',
   render: () => html`
     <div style="display: grid; gap: var(--lr-space-s); max-inline-size: var(--lr-size-20rem);">
-      <lr-editable label="Disabled" value="Locked title" disabled show-controls></lr-editable>
-      <lr-editable label="Read-only" value="Published title" readonly show-controls></lr-editable>
+      <lr-editable label="Disabled" value="Locked title" disabled with-controls></lr-editable>
+      <lr-editable label="Read-only" value="Published title" readonly with-controls></lr-editable>
     </div>
   `,
 };

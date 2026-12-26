@@ -62,7 +62,7 @@ export const SourceView: Story = {
   render: () => html`
     <lr-diagram-viewer
       label="Flowchart source view"
-      show-source
+      with-source
       .code=${FLOWCHART_CODE}
     ></lr-diagram-viewer>
   `,

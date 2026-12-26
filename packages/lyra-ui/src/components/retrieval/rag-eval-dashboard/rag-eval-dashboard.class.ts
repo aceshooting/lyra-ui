@@ -413,9 +413,9 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     return formatChartValue(raw, this.effectiveLocale);
   }
 
-  /** Stops the composed trend chart's own activation events (`lr-datum-activate`,
-   *  `lr-point-activate`, `lr-category-activate`): the run buttons are the public activation
-   *  surface, and the chart's windowed indices mean nothing outside it. */
+  /** Stops the composed trend chart's own interactive events (`lr-datum-activate`,
+   *  `lr-point-activate`, `lr-category-activate`, `lr-zoom`, legend visibility): the run buttons
+   *  are the public activation surface, and the chart's windowed indices mean nothing outside it. */
   private containChartEvent = (event: Event): void => {
     if (event.composedPath()[0] === event.currentTarget) event.stopPropagation();
   };
@@ -600,6 +600,11 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
                   @lr-datum-activate=${this.containChartEvent}
                   @lr-point-activate=${this.containChartEvent}
                   @lr-category-activate=${this.containChartEvent}
+                  @lr-legend-visibility-change-request=${this.containChartEvent}
+                  @lr-legend-visibility-change=${this.containChartEvent}
+                  @lr-zoom=${this.containChartEvent}
+                  @lr-source-point-select=${this.containChartEvent}
+                  @lr-source-category-select=${this.containChartEvent}
                 ></lr-lite-chart>
               </div>
             `

@@ -48,6 +48,8 @@ export class LogScrollController implements ReactiveController {
   private end = 0;
   private passes = 0;
   private measureQueued = false;
+  private rowsUnchangedOnly = false;
+  private layoutDirtyThisUpdate = false;
   private observer?: ResizeObserver;
   private observedViewport: HTMLElement | null = null;
   private observedList: Element | null = null;
@@ -76,9 +78,24 @@ export class LogScrollController implements ReactiveController {
     this.stopSmooth();
   }
 
+  /** Marks the upcoming render as layout-affecting so row heights are measured after paint. */
+  markLayoutDirty(): void {
+    this.layoutDirtyThisUpdate = true;
+    this.rowsUnchangedOnly = false;
+  }
+
+  /** Marks an update that only changed non-row chrome (e.g. toolbar counts) so row measurement is skipped. */
+  markNonRowUpdate(): void {
+    if (!this.layoutDirtyThisUpdate) this.rowsUnchangedOnly = true;
+  }
+
   hostUpdated(): void {
     this.observe();
     this.applyPending();
+    const skipMeasure = this.rowsUnchangedOnly && !this.layoutDirtyThisUpdate;
+    this.rowsUnchangedOnly = false;
+    this.layoutDirtyThisUpdate = false;
+    if (skipMeasure) return;
     if (this.passes >= MAX_PASSES_PER_FRAME) {
       this.layoutFrame.schedule(this.onLayout);
       return;

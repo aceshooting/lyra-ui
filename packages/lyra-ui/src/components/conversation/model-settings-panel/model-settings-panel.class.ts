@@ -119,7 +119,12 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
    *  reports the combined settings through its own `lr-change`. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    containShadowChildEvents(root, CATALOG_PICKER_CHILD_EVENTS);
+    containShadowChildEvents(root, [
+      ...CATALOG_PICKER_CHILD_EVENTS,
+      'lr-filter',
+      'lr-invalid',
+      'lr-clear',
+    ]);
     return root;
   }
 

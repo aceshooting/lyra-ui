@@ -1,5 +1,6 @@
 export type {} from '../../layout/scroller/scroller.class.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -352,7 +353,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
           if (path === this.pathOccurrences) this.onKeyDown(event);
         }}
       >
-        <lr-scroller orientation="horizontal" controls .strings=${this.strings}>
+        <lr-scroller orientation="horizontal" controls .strings=${this.strings} @lr-scroll=${stopChildEvent}>
           ${path.map(({ element }, i) => {
             const activate = (): void => this.activate(i, path);
             return element.kind === 'node'

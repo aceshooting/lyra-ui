@@ -39,6 +39,8 @@ import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { discardBody } from '../../../internal/viewer-source-controller.js';
 import { readResponseText, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
@@ -625,10 +627,20 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private onControlFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
   private onControlBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1456,11 +1468,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               aria-valuetext=${positionText}
               ?disabled=${max <= 0}
               @input=${this.onTimelineInput}
+              @focus=${this.onControlFocus}
+              @blur=${this.onControlBlur}
             ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.renderThumbnail()}</div>${this.renderTimeReadout()}<span class="icon-button-stack"><button
               type="button"
               data-control="mute"
               aria-label=${this.localize(this.mediaController.muted ? 'videoUnmute' : 'videoMute')}
               @click=${this.toggleMute}
+              @focus=${this.onControlFocus}
+              @blur=${this.onControlBlur}
             ></button>${this.renderDecorativeIconLayer(this.renderVolumeSlots())}</span><input
             data-control="volume"
             type="range"
@@ -1471,11 +1487,15 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
             aria-label=${this.localize('videoVolume')}
             aria-valuetext=${formatProgressPercent(this.effectiveLocale, finiteRange(this.volume, 1, 0, 1) * 100)}
             @input=${this.onVolumeInput}
+            @focus=${this.onControlFocus}
+            @blur=${this.onControlBlur}
           >${this.captionTracks.length
             ? html`<span class="select-control"><select
                   data-control="captions"
                   aria-label=${this.localize('videoCaptions')}
                   @change=${this.onCaptionChange}
+                  @focus=${this.onControlFocus}
+                  @blur=${this.onControlBlur}
                 ><option value="-1">${this.localize('videoCaptionsOff')}</option>${this.captionTracks.map(({ track, label, language }, index) => html`<option
                       value=${String(index)}
                       lang=${language || nothing}
@@ -1486,6 +1506,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
                   data-control="rate"
                   aria-label=${this.localize('avPlayerPlaybackRate')}
                   @change=${this.onRateChange}
+                  @focus=${this.onControlFocus}
+                  @blur=${this.onControlBlur}
                 >${this.renderRateOptions()}</select><lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></lr-icon></span>`
             : nothing}${canPip
             ? html`<button
@@ -1495,6 +1517,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
                   this.pictureInPicture ? 'videoExitPictureInPicture' : 'videoPictureInPicture',
                 )}
                 @click=${this.togglePictureInPicture}
+                @focus=${this.onControlFocus}
+                @blur=${this.onControlBlur}
               >${this.renderIcon('video-picture-in-picture', 'M3 5h18v14H3Zm10 6h6v5h-6z')}</button>`
             : nothing}${canFullscreen
             ? html`<span class="icon-button-stack"><button
@@ -1504,6 +1528,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
                     this.fullscreen ? 'videoExitFullscreen' : 'videoEnterFullscreen',
                   )}
                   @click=${this.onFullscreenButton}
+                  @focus=${this.onControlFocus}
+                  @blur=${this.onControlBlur}
                 ></button>${this.renderDecorativeIconLayer(this.renderFullscreenSlots())}</span>`
             : nothing}</div></div>`;
   }

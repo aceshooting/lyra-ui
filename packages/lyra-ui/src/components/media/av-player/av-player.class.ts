@@ -37,6 +37,8 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
@@ -176,9 +178,9 @@ class LyraAvPlayerBase extends LyraElement<LyraAvPlayerEventMap> {}
  *   uses the provider's exact full-source count. The active index is a match ordinal.
  * @event lr-render-error - Native media failure, unsafe-source rejection, or an internal playback
  *   rejection. `detail: { error }`; native `MediaError` identity is preserved.
- * @event {FocusEvent} focus - Relayed once from the native media element as a bubbling, composed
- *   native event.
- * @event {FocusEvent} blur - Relayed once from the native media element as a bubbling, composed
+ * @event {FocusEvent} focus - Relayed once when focus enters the player from outside as a bubbling,
+ *   composed native event.
+ * @event {FocusEvent} blur - Relayed once when focus leaves the player as a bubbling, composed
  *   native event.
  * @csspart base - The root wrapper.
  * @csspart media - The native `<audio>`/`<video>` element. It carries `controls`, except after it reports a
@@ -626,10 +628,20 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   private onMediaFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
   private onMediaBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1271,6 +1283,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
           event.stopPropagation();
           this.onHighlightActivate(h.id, range.start);
         }}
+        @focus=${this.onMediaFocus}
+        @blur=${this.onMediaBlur}
       ></button>`);
     }
     return markers.length ? html`${markers}` : nothing;
@@ -1380,6 +1394,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       ?data-match=${isMatch}
       ?data-active-match=${isActiveMatch}
       @click=${() => { if (sourceMode ? this.cueSourceController.isCurrent(epoch) : this._cueSource === null) this.seek(start); }}
+      @focus=${this.onMediaFocus}
+      @blur=${this.onMediaBlur}
     ><span part="cue-time">${formatMediaTime(start, this.effectiveLocale)}</span>${c.speaker
       ? html`<span part="cue-speaker" dir="auto">${c.speaker}</span>` : nothing}<span part="cue-text" dir="auto">${c.text}</span></button
     >`;
@@ -1458,6 +1474,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             part="rate-select"
             aria-label=${this.localize('avPlayerPlaybackRate')}
             @change=${(e: Event) => (this.playbackRate = Number((e.target as HTMLSelectElement).value))}
+            @focus=${this.onMediaFocus}
+            @blur=${this.onMediaBlur}
           >${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} .selected=${booleanProperty(rate === this.playbackRate)}
                 >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option
               >`)}</select
@@ -1475,6 +1493,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
           aria-label=${this.localize('avPlayerTimeline')}
           @click=${this.onTimelineClick}
           @keydown=${this.onTimelineKeyDown}
+          @focus=${this.onMediaFocus}
+          @blur=${this.onMediaBlur}
         >${this.hasWaveform ? html`<canvas ${ref(this.canvasRef)}></canvas>` : nothing}</div
         ><div class="timeline-markers">${this.renderPlayhead()}${this.renderMarkers()}</div></div
       >${this._cueSource !== null && this.cueSourceController.unavailable

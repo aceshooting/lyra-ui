@@ -17,7 +17,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
         error-text="Title must be unique."
         value="Architecture notes"
         required
-        show-controls
+        with-controls
       ></lr-editable>
     `);
     await expect(labelled).to.be.accessible();
@@ -44,7 +44,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
     await expect(readonlyEl).to.be.accessible();
 
     const disabledEl = await fixture<LyraEditable>(html`
-      <lr-editable label="Disabled title" value="Inactive" disabled show-controls></lr-editable>
+      <lr-editable label="Disabled title" value="Inactive" disabled with-controls></lr-editable>
     `);
     await expect(disabledEl).to.be.accessible();
   });
@@ -58,7 +58,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
           id="ext-editable"
           aria-describedby="ext-desc"
           value="Value"
-          show-controls
+          with-controls
         >
           <span slot="preview"><strong>Custom preview</strong></span>
           <span slot="edit-icon" aria-hidden="true">E</span>
@@ -121,7 +121,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
           hint="انقر للتعديل المباشر داخل مساحة ضيقة"
           error-text="يرجى تصحيح هذا العنوان قبل الحفظ"
           value="SupercalifragilisticexpialidociousUnbrokenTokenForNarrowContainerOverflowCheck1234567890"
-          show-controls
+          with-controls
           required
         ></lr-editable>
       </div>
@@ -144,7 +144,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
 
   it('disables transitions under both prefers-reduced-motion: reduce and data-lr-motion="reduce"', async () => {
     const el = await fixture<LyraEditable>(html`
-      <lr-editable value="Motion test" show-controls></lr-editable>
+      <lr-editable value="Motion test" with-controls></lr-editable>
     `);
     const preview = el.shadowRoot!.querySelector<HTMLElement>('[part="preview"]')!;
 
@@ -167,7 +167,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
     if (!active) return;
     try {
       const el = await fixture<LyraEditable>(html`
-        <lr-editable label="High contrast" value="Editable text" show-controls></lr-editable>
+        <lr-editable label="High contrast" value="Editable text" with-controls></lr-editable>
       `);
       const preview = el.shadowRoot!.querySelector<HTMLElement>('[part="preview"]')!;
       const editBtn = el.shadowRoot!.querySelector<HTMLElement>('[part="edit-button"]')!;
@@ -182,7 +182,7 @@ describe('<lr-editable> accessibility, layout, and lifecycle', () => {
 
   it('handles disconnect, reconnect, and cross-document adoption cleanly', async () => {
     const el = await fixture<LyraEditable>(html`
-      <lr-editable value="Portable" submit-mode="none" show-controls></lr-editable>
+      <lr-editable value="Portable" submit-mode="none" with-controls></lr-editable>
     `);
     el.edit();
     await el.updateComplete;

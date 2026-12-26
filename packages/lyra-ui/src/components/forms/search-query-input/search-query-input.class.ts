@@ -461,7 +461,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   set facets(next: readonly LyraSearchFacet[]) {
     if (Object.is(next, this._facets)) return;
     const previous = this._facets;
-    this._facets = sanitizeSearchFacets(next, this.ownerDocument.defaultView);
+    this._facets = sanitizeSearchFacets(next, this.ownerDocument?.defaultView);
     if (super.value) {
       this.syncFromExternalValue(super.value);
     }
@@ -493,7 +493,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       next,
       this._facets,
       this.resolvedMaxTokens,
-      this.ownerDocument.defaultView,
+      this.ownerDocument?.defaultView,
     );
     const serialized = serializeSearchQuery(normalized);
     const split = splitTokensToChipsAndDraft(normalized);

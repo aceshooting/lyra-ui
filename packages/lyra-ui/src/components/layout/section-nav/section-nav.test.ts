@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-section-nav.js';
@@ -67,7 +68,7 @@ it('opens enclosing details, focuses the target on Enter and respects reduced mo
     expect(document.activeElement === target).to.equal(true);
     expect(behaviors).to.deep.equal(['instant']);
     await setReducedMotion('no-preference');
-    nav.openDetails = false;
+    nav.withoutOpenDetails = true;
     page.querySelector('details')!.open = false;
     link.click();
     expect(page.querySelector('details')!.open).to.equal(false);
@@ -76,6 +77,29 @@ it('opens enclosing details, focuses the target on Enter and respects reduced mo
     target.scrollIntoView = scroll;
     await setReducedMotion('no-preference');
   }
+});
+
+it('supports canonical without-open-details without reflection leaks and keeps deprecated open-details working', async () => {
+  const OPEN_DETAILS = { tag: 'lr-section-nav', kind: 'property', name: 'openDetails' } as const;
+  const cleanWarnings = await captureDeprecationWarnings([OPEN_DETAILS], async () => {
+    const el = await fixture<LyraSectionNav>(html`<lr-section-nav without-open-details></lr-section-nav>`);
+    expect([el.withoutOpenDetails, el.openDetails]).to.deep.equal([true, false]);
+    expect(el.hasAttribute('without-open-details')).to.equal(true);
+    expect(el.hasAttribute('open-details')).to.equal(false);
+    el.withoutOpenDetails = false;
+    await el.updateComplete;
+    expect([el.withoutOpenDetails, el.openDetails, el.hasAttribute('open-details')]).to.deep.equal([false, true, false]);
+  });
+  expect(cleanWarnings).to.have.length(0);
+
+  const aliasWarnings = await captureDeprecationWarnings([OPEN_DETAILS], async () => {
+    const el = await fixture<LyraSectionNav>(html`<lr-section-nav open-details="false"></lr-section-nav>`);
+    expect([el.withoutOpenDetails, el.openDetails]).to.deep.equal([true, false]);
+    el.openDetails = true;
+    await el.updateComplete;
+    expect([el.withoutOpenDetails, el.openDetails]).to.deep.equal([false, true]);
+  });
+  expect(aliasWarnings.map((warning) => warning.key)).to.deep.equal(['lyra-deprecated:lr-section-nav:property:openDetails']);
 });
 
 it('keeps an unset, missing or replaced container synchronized across reconnects', async () => {

@@ -12,6 +12,8 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -30,6 +32,7 @@ import {
 } from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, eyeIcon, eyeOffIcon, plusIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import {
   dispatchNativeEvent,
   dispatchNativeInputEvent,
@@ -131,7 +134,7 @@ class LyraKeyValueInputBase extends LyraElement<LyraKeyValueInputEventMap> {}
  *
  * Supports `.env` bulk paste into an empty key input, duplicate-key and `key-pattern` validation,
  * per-row enable/disable toggles (`allow-disable`), secret masking and reveal (`allow-secret`),
- * and button + `Alt+ArrowUp`/`Alt+ArrowDown` keyboard reordering (`allow-reorder`).
+ * and button + `Alt+ArrowUp`/`Alt+ArrowDown` keyboard reordering (`reorderable`).
  *
  * `entries` returns a detached, frozen snapshot of all rows (including disabled or incomplete
  * rows). `value` holds the serialized enabled non-empty-key entries in `value-format` (`'json'`
@@ -171,8 +174,8 @@ class LyraKeyValueInputBase extends LyraElement<LyraKeyValueInputEventMap> {}
  * @csspart value-input - Native text or password input for the entry value.
  * @csspart row-actions - Container for per-row action buttons.
  * @csspart secret-button - Per-row mask/reveal toggle button, rendered only while `allow-secret` is set.
- * @csspart move-up-button - Per-row move-up button, rendered only while `allow-reorder` is set.
- * @csspart move-down-button - Per-row move-down button, rendered only while `allow-reorder` is set.
+ * @csspart move-up-button - Per-row move-up button, rendered only while `reorderable` is set.
+ * @csspart move-down-button - Per-row move-down button, rendered only while `reorderable` is set.
  * @csspart remove-button - Per-row remove button.
  * @csspart description - Per-row description note, rendered when `entry.description` is non-empty.
  * @csspart row-error - Per-row inline validation error for duplicate keys or pattern mismatches.
@@ -297,6 +300,11 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   static override styles = [LyraElement.styles, sizes, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    allowReorder: 'reorderable',
+  };
+
   private _rows: readonly KeyValueRow[] = EMPTY_ROWS;
   private _publicEntries: readonly LyraKeyValueEntry[] = toPublicEntries(EMPTY_ROWS);
   private _defaultEntries: readonly KeyValueRow[] | null = null;
@@ -412,7 +420,13 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   @property({ type: Boolean, reflect: true, attribute: 'allow-secret' }) allowSecret = false;
 
   /** Renders per-row move up/down buttons and enables `Alt+ArrowUp`/`Alt+ArrowDown` keyboard reordering. */
-  @property({ type: Boolean, reflect: true, attribute: 'allow-reorder' }) allowReorder = false;
+  @property({ type: Boolean, reflect: true }) reorderable = false;
+
+  /**
+   * Renders per-row move up/down buttons and enables `Alt+ArrowUp`/`Alt+ArrowDown` keyboard reordering.
+   * @deprecated Use `reorderable` instead.
+   */
+  @property({ type: Boolean, attribute: 'allow-reorder' }) allowReorder = false;
 
   /** Maximum number of entry rows allowed for additions, `.env` paste, and constraint validation. */
   @property({ attribute: 'max-entries', converter: blankNumberConverter(100) }) maxEntries = 100;
@@ -536,7 +550,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   override blur(): void {
     const active = shadowFocusTarget(this);
-    if (active instanceof HTMLElement) active.blur();
+    if (isHtmlElement(active)) active.blur();
   }
 
   override click(): void {
@@ -693,7 +707,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   private focusedRowPosition(): { readonly index: number; readonly surface: FocusSurface } | null {
     const active = shadowFocusTarget(this);
-    if (!(active instanceof HTMLElement) || !this.renderRoot) return null;
+    if (!isHtmlElement(active) || !this.renderRoot) return null;
     const rowEl = active.closest<HTMLElement>('[part="row"]');
     if (!rowEl) return null;
     const index = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="row"]')].indexOf(rowEl);
@@ -849,8 +863,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       event.stopPropagation();
       return;
     }
-    const related = event.relatedTarget as Element | null;
-    if (related && composedContains(this, related)) {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
       event.stopPropagation();
       return;
     }
@@ -858,8 +872,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   };
 
   private onControlBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget as Element | null;
-    if (related && composedContains(this, related)) {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
       event.stopPropagation();
       return;
     }
@@ -982,7 +996,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   }
 
   private onMoveRow(index: number, delta: -1 | 1, viaKeyboard = false): void {
-    if (isLiveDisabled(this) || this.readonly || !this.allowReorder) return;
+    if (isLiveDisabled(this) || this.readonly || !this.reorderable) return;
     const targetIndex = index + delta;
     if (targetIndex < 0 || targetIndex >= this._rows.length) return;
     const movedRow = this._rows[index]!;
@@ -1011,7 +1025,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   }
 
   private onRowKeyDown(index: number, event: KeyboardEvent): void {
-    if (isLiveDisabled(this) || this.readonly || !this.allowReorder) return;
+    if (isLiveDisabled(this) || this.readonly || !this.reorderable) return;
     if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
     if (event.key === 'ArrowUp') {
       if (index > 0) {
@@ -1131,7 +1145,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
                   aria-label=${trimmedKey
                     ? this.localize('keyValueInputEnableKey', undefined, { key: trimmedKey })
                     : this.localize('keyValueInputEnableRow', undefined, { index: rowNum })}
-                  .checked=${live(row.enabled)}
+                  .checked=${liveBooleanProperty(row.enabled)}
                   ?disabled=${disabled || rowReadonly}
                   @change=${(event: Event) => this.onToggleEnabled(index, event)}
                   @focus=${this.onControlFocus}
@@ -1191,7 +1205,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
                 </button>
               `
             : nothing}
-          ${this.allowReorder
+          ${this.reorderable
             ? html`
                 <button
                   part="move-up-button"

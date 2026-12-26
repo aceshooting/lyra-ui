@@ -6,6 +6,8 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 import { expandIcon, fileIcon } from '../../../internal/icons.js';
@@ -364,10 +366,20 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   };
 
   private onActionFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
   private onActionBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -472,7 +484,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   private renderVideo(src: string): TemplateResult {
     return html`
       <div part="base" style=${styleMap(this.baseStyle ? this.baseStyle : {})}>
-        ${this.renderMedia(src, html`<video part="media" controls src=${src} aria-label=${this.videoLabel} @error=${(event: Event) => this.onMediaError(event, src)}></video>`)}
+        ${this.renderMedia(src, html`<video part="media" controls src=${src} aria-label=${this.videoLabel} @error=${(event: Event) => this.onMediaError(event, src)} @focus=${this.onActionFocus} @blur=${this.onActionBlur}></video>`)}
         <button
           part="open-button"
           type="button"

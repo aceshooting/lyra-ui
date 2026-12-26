@@ -69,7 +69,7 @@ export const NonModalInteractiveBackground: Story = {
       }}>Background clicks: 0</button>
       <lr-sheet
         .open=${context.viewMode !== 'docs'}
-        modal="false"
+        non-modal
         label="Inspector"
         detents="0.3,0.6,0.85"
       >
@@ -125,7 +125,7 @@ export const NonDismissibleWithoutHeader: Story = {
     <lr-sheet
       .open=${context.viewMode !== 'docs'}
       without-header
-      dismissible="false"
+      without-dismiss
       aria-label="Persistent media queue"
       detents="0.25,0.6,0.9"
     >

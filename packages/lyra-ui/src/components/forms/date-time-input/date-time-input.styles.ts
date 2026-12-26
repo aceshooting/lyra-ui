@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
+import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlRequiredMarker, formControlTextWrap } from '../../../internal/form-control.styles.js';
 
 export const styles = css`
@@ -17,5 +17,6 @@ export const styles = css`
     --lr-time-input-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
   }
   ${formControlChrome}
+  ${formControlLabelPlacement}
   ${formControlRequiredMarker}
 `;

@@ -86,7 +86,7 @@ describe('<lr-sheet>', () => {
 
     // Host aria-label wins over visible title; label slot overrides label prop; without-header / without-handle
     const custom = await fixture<LyraSheet>(html`
-      <lr-sheet open modal="false" aria-label="Custom map sheet" without-handle>
+      <lr-sheet open non-modal aria-label="Custom map sheet" without-handle>
         <span slot="label">Slotted title</span>
         <p>Non-modal body</p>
       </lr-sheet>
@@ -367,8 +367,8 @@ describe('<lr-sheet>', () => {
     expect((await nativeCancelReq).detail).to.deep.equal({ reason: 'escape' });
     await waitUntil(() => !sheet.open);
 
-    // dismissible="false" hides close button and refuses Escape and backdrop clicks while hide() still works
-    sheet.dismissible = false;
+    // without-dismiss hides close button and refuses Escape and backdrop clicks while hide() still works
+    sheet.withoutDismiss = true;
     await sheet.show();
     await sheet.updateComplete;
     expect(sheet.shadowRoot!.querySelector('[part="close-button"]') === null).to.equal(true);
@@ -423,18 +423,20 @@ describe('<lr-sheet>', () => {
     expect(sheet.open).to.equal(false);
   });
 
-  describe('without-handle and its deprecated opposite show-handle', () => {
+  describe('non-modal, without-dismiss, and without-handle with deprecated opposites', () => {
     const SHOW_HANDLE = { tag: 'lr-sheet', kind: 'property', name: 'showHandle' } as const;
+    const MODAL = { tag: 'lr-sheet', kind: 'property', name: 'modal' } as const;
+    const DISMISSIBLE = { tag: 'lr-sheet', kind: 'property', name: 'dismissible' } as const;
     const hasHandle = (el: LyraSheet): boolean => el.shadowRoot!.querySelector('[part="handle"]') !== null;
 
-    it('shows the handle when neither is set, and hides it by attribute or property without a warning', async () => {
+    it('shows the handle when neither is set, and hides it by attribute or property without a warning or legacy reflection', async () => {
       const warnings = await captureDeprecationWarnings([SHOW_HANDLE], async () => {
         const el = await fixture<LyraSheet>(html`<lr-sheet></lr-sheet>`);
         expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([false, true, true]);
         expect(el.hasAttribute('without-handle') || el.hasAttribute('show-handle')).to.equal(false);
         el.withoutHandle = true;
         await el.updateComplete;
-        expect([el.hasAttribute('without-handle'), el.showHandle, hasHandle(el)]).to.deep.equal([true, false, false]);
+        expect([el.hasAttribute('without-handle'), el.hasAttribute('show-handle'), el.showHandle, hasHandle(el)]).to.deep.equal([true, false, false, false]);
         el.removeAttribute('without-handle');
         await el.updateComplete;
         expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([false, true, true]);
@@ -442,7 +444,7 @@ describe('<lr-sheet>', () => {
       expect(warnings.length).to.equal(0);
     });
 
-    it('keeps the old attribute and property working and warns once', async () => {
+    it('keeps the old show-handle attribute and property working and warns once', async () => {
       const warnings = await captureDeprecationWarnings([SHOW_HANDLE], async () => {
         const el = await fixture<LyraSheet>(html`<lr-sheet show-handle="false"></lr-sheet>`);
         expect([el.withoutHandle, el.showHandle, hasHandle(el)]).to.deep.equal([true, false, false]);
@@ -456,14 +458,43 @@ describe('<lr-sheet>', () => {
       expect(warnings.map((warning) => warning.key)).to.deep.equal(['lyra-deprecated:lr-sheet:property:showHandle']);
     });
 
+    it('supports canonical non-modal and without-dismiss without reflection leaks and keeps modal/dismissible aliases working', async () => {
+      const cleanWarnings = await captureDeprecationWarnings([MODAL, DISMISSIBLE], async () => {
+        const el = await fixture<LyraSheet>(html`<lr-sheet non-modal without-dismiss></lr-sheet>`);
+        expect([el.nonModal, el.modal, el.withoutDismiss, el.dismissible]).to.deep.equal([true, false, true, false]);
+        expect(el.hasAttribute('non-modal')).to.equal(true);
+        expect(el.hasAttribute('modal')).to.equal(false);
+        expect(el.hasAttribute('without-dismiss')).to.equal(true);
+        expect(el.hasAttribute('dismissible')).to.equal(false);
+        el.nonModal = false;
+        el.withoutDismiss = false;
+        await el.updateComplete;
+        expect([el.hasAttribute('modal'), el.hasAttribute('dismissible')]).to.deep.equal([false, false]);
+      });
+      expect(cleanWarnings).to.have.length(0);
+
+      const aliasWarnings = await captureDeprecationWarnings([MODAL, DISMISSIBLE], async () => {
+        const el = await fixture<LyraSheet>(html`<lr-sheet modal="false" dismissible="false"></lr-sheet>`);
+        expect([el.nonModal, el.modal, el.withoutDismiss, el.dismissible]).to.deep.equal([true, false, true, false]);
+        el.modal = true;
+        el.dismissible = true;
+        await el.updateComplete;
+        expect([el.nonModal, el.withoutDismiss]).to.deep.equal([false, false]);
+      });
+      expect(aliasWarnings.map((warning) => warning.key)).to.deep.equal([
+        'lyra-deprecated:lr-sheet:property:modal',
+        'lyra-deprecated:lr-sheet:property:dismissible',
+      ]);
+    });
+
     it('lets the later of two contradicting attributes or writes win', async () => {
-      await captureDeprecationWarnings([SHOW_HANDLE], async () => {
+      await captureDeprecationWarnings([SHOW_HANDLE, MODAL, DISMISSIBLE], async () => {
         const host = await fixture<HTMLDivElement>(html`<div></div>`);
-        host.innerHTML = '<lr-sheet show-handle="true" without-handle></lr-sheet><lr-sheet without-handle show-handle="true"></lr-sheet>';
+        host.innerHTML = '<lr-sheet show-handle="true" without-handle modal="true" non-modal dismissible="true" without-dismiss></lr-sheet><lr-sheet without-handle show-handle="true" non-modal modal="true" without-dismiss dismissible="true"></lr-sheet>';
         const [canonicalLast, aliasLast] = [...host.querySelectorAll<LyraSheet>('lr-sheet')];
         await Promise.all([canonicalLast!.updateComplete, aliasLast!.updateComplete]);
-        expect(canonicalLast!.withoutHandle).to.equal(true);
-        expect(aliasLast!.withoutHandle).to.equal(false);
+        expect([canonicalLast!.withoutHandle, canonicalLast!.nonModal, canonicalLast!.withoutDismiss]).to.deep.equal([true, true, true]);
+        expect([aliasLast!.withoutHandle, aliasLast!.nonModal, aliasLast!.withoutDismiss]).to.deep.equal([false, false, false]);
         canonicalLast!.withoutHandle = false;
         canonicalLast!.showHandle = false;
         await canonicalLast!.updateComplete;
@@ -479,7 +510,7 @@ describe('<lr-sheet>', () => {
         <button id="bg-btn" type="button" style="position: fixed; inset-block-start: 12px; inset-inline-start: 12px;">
           Background action
         </button>
-        <lr-sheet open modal="false" label="Map inspector" detents="0.35,0.75">
+        <lr-sheet open non-modal label="Map inspector" detents="0.35,0.75">
           <p>Inspect layer</p>
         </lr-sheet>
       </div>
@@ -501,14 +532,14 @@ describe('<lr-sheet>', () => {
     bgBtn.click();
     expect(bgClicks).to.equal(1);
 
-    // Toggle modal true -> false while open switches native dialog cleanly
-    sheet.modal = true;
+    // Toggle nonModal false -> true while open switches native dialog cleanly
+    sheet.nonModal = false;
     await sheet.updateComplete;
     const dialog = sheet.shadowRoot!.querySelector<HTMLDialogElement>('dialog[part="base"]')!;
     expect(dialog.matches(':modal')).to.equal(true);
     expect(sheet.shadowRoot!.querySelector<HTMLElement>('[part="backdrop"]')?.hidden).to.equal(false);
 
-    sheet.modal = false;
+    sheet.nonModal = true;
     await sheet.updateComplete;
     expect(dialog.open).to.equal(true);
     expect(dialog.matches(':modal')).to.equal(false);
@@ -578,8 +609,8 @@ describe('<lr-sheet>', () => {
     dispatchPointer(window, 'pointerup', { pointerId: 13, clientY: extent * 0.1 + 30 });
     expect((await flickDownPromise).detail).to.deep.equal({ index: 1, detent: 0.6 });
 
-    // Drag far down below dismiss threshold when dismissible=false snaps back to lowest detent (0)
-    sheet.dismissible = false;
+    // Drag far down below dismiss threshold when withoutDismiss=true snaps back to lowest detent (0)
+    sheet.withoutDismiss = true;
     await sheet.updateComplete;
     const snapLowestPromise = oneEvent(sheet, 'lr-snap-change');
     dispatchPointer(handle, 'pointerdown', { pointerId: 14, clientY: extent * 0.4 });
@@ -588,8 +619,8 @@ describe('<lr-sheet>', () => {
     expect((await snapLowestPromise).detail).to.deep.equal({ index: 0, detent: 0.3 });
     expect(sheet.open).to.equal(true);
 
-    // Re-enable dismissible; veto drag-to-dismiss via lr-close-request keeps sheet open
-    sheet.dismissible = true;
+    // Re-enable dismissal; veto drag-to-dismiss via lr-close-request keeps sheet open
+    sheet.withoutDismiss = false;
     await sheet.updateComplete;
     sheet.addEventListener(
       'lr-close-request',
@@ -707,7 +738,7 @@ describe('<lr-sheet>', () => {
 
     // Start in LTR anchors on left edge; start in RTL anchors on right edge
     const startLtr = await fixture<LyraSheet>(html`
-      <lr-sheet open placement="start" modal="false" label="Start LTR" detents="0.4,0.8"><p>Body</p></lr-sheet>
+      <lr-sheet open placement="start" non-modal label="Start LTR" detents="0.4,0.8"><p>Body</p></lr-sheet>
     `);
     await startLtr.updateComplete;
     const ltrRect = startLtr.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!.getBoundingClientRect();
@@ -715,7 +746,7 @@ describe('<lr-sheet>', () => {
 
     const startRtlWrap = await fixture<HTMLDivElement>(html`
       <div dir="rtl">
-        <lr-sheet open placement="start" modal="false" label="Start RTL" detents="0.4,0.8"><p>Body</p></lr-sheet>
+        <lr-sheet open placement="start" non-modal label="Start RTL" detents="0.4,0.8"><p>Body</p></lr-sheet>
       </div>
     `);
     const startRtl = startRtlWrap.querySelector<LyraSheet>('lr-sheet')!;
@@ -774,10 +805,10 @@ describe('<lr-sheet>', () => {
 
     // Dark mode updates rendered panel background via --lr-* tokens
     const light = await fixture<LyraSheet>(html`
-      <lr-sheet open modal="false" data-lr-theme="light" label="Light"><p>A</p></lr-sheet>
+      <lr-sheet open non-modal data-lr-theme="light" label="Light"><p>A</p></lr-sheet>
     `);
     const dark = await fixture<LyraSheet>(html`
-      <lr-sheet open modal="false" data-lr-theme="dark" label="Dark"><p>B</p></lr-sheet>
+      <lr-sheet open non-modal data-lr-theme="dark" label="Dark"><p>B</p></lr-sheet>
     `);
     const lightBg = getComputedStyle(light.shadowRoot!.querySelector('[part="panel"]')!).backgroundColor;
     const darkBg = getComputedStyle(dark.shadowRoot!.querySelector('[part="panel"]')!).backgroundColor;
@@ -801,7 +832,7 @@ describe('<lr-sheet>', () => {
     // 320px narrow container content wraps cleanly with no horizontal overflow
     const narrow = await fixture<HTMLDivElement>(html`
       <div style="inline-size: 320px;">
-        <lr-sheet open modal="false" label="SuperLongLocalizedHeadingWithoutSpacesForNarrowViewport">
+        <lr-sheet open non-modal label="SuperLongLocalizedHeadingWithoutSpacesForNarrowViewport">
           <p>LongUnbreakableContentIdentifier01234567890123456789</p>
         </lr-sheet>
       </div>
@@ -873,7 +904,7 @@ describe('<lr-sheet>', () => {
 
     // No rendered template whitespace under white-space: pre-wrap
     const wsWrap = await fixture<HTMLDivElement>(
-      html`<div style="white-space: pre-wrap;"><lr-sheet open modal="false" label="Whitespace"><p>Clean</p></lr-sheet></div>`,
+      html`<div style="white-space: pre-wrap;"><lr-sheet open non-modal label="Whitespace"><p>Clean</p></lr-sheet></div>`,
     );
     expect(renderedTemplateWhitespace(wsWrap)).to.deep.equal([]);
 
@@ -975,7 +1006,7 @@ describe('<lr-sheet>', () => {
     expect(sheet.open).to.equal(false);
 
     // Non-modal animated show/hide skips backdrop animation
-    sheet.modal = false;
+    sheet.nonModal = true;
     await sheet.show();
     expect(sheet.open).to.equal(true);
     await sheet.hide();
@@ -1016,7 +1047,7 @@ describe('<lr-sheet>', () => {
       <div>
         <button id="opener" type="button">Opener</button>
         <button id="other" type="button">Other</button>
-        <lr-sheet modal="false" label="Modeless" detents="0.4,0.8">
+        <lr-sheet non-modal label="Modeless" detents="0.4,0.8">
           <button id="inside" type="button">Inside</button>
         </lr-sheet>
       </div>
@@ -1045,7 +1076,7 @@ describe('<lr-sheet>', () => {
     opener.focus();
     await sheet.show();
     other.focus();
-    sheet.modal = true;
+    sheet.nonModal = false;
     await sheet.updateComplete;
     expect(composedContains(sheet, deepActiveElementIn(document))).to.equal(true);
     await sheet.hide();
@@ -1068,7 +1099,7 @@ describe('<lr-sheet>', () => {
     await Promise.all([hiding, reopening]);
     expect(animSheet.open).to.equal(true);
     expect(isScrollLocked()).to.equal(true);
-    animSheet.modal = false;
+    animSheet.nonModal = true;
     await animSheet.updateComplete;
     expect(isScrollLocked()).to.equal(false);
     await animSheet.hide();
@@ -1090,7 +1121,7 @@ describe('<lr-sheet>', () => {
         <p id="sheet-desc">Helpful sheet summary</p>
         <lr-sheet
           class="override-hidden"
-          modal="false"
+          non-modal
           label="Vetoable"
           aria-describedby="sheet-desc"
           detents="0.35,0.65,0.9"

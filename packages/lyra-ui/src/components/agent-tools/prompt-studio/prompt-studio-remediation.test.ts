@@ -144,3 +144,45 @@ it('renders the English preview-limit fallback when no override or locale is reg
   )).to.equal(true);
   expect(previewTexts(el).length).to.equal(0);
 });
+
+it('suppresses spurious host blur and focus events when moving focus between internal controls', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-prompt-studio
+        .messages=${[
+          { id: 'm1', role: 'system', content: 'System prompt' },
+          { id: 'm2', role: 'user', content: 'User message' },
+        ]}
+        .variables=${[{ name: 'topic', value: 'metrics' }]}
+      ></lr-prompt-studio>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<HTMLElement>('lr-prompt-studio')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await (el as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const textareas = el.shadowRoot!.querySelectorAll<HTMLTextAreaElement>('[part="message-content"]');
+  const roleSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="message-role"]')!;
+  const varInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="variable"] input')!;
+  const runBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="run"]')!;
+
+  textareas[0]!.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  textareas[1]!.focus();
+  roleSelect.focus();
+  varInput.focus();
+  runBtn.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

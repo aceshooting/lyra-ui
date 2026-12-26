@@ -12,6 +12,7 @@ import { liveBooleanProperty } from '../../../internal/native-boolean-property.j
 import { styleMap } from '../../../internal/style-map.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -806,10 +807,20 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   };
 
   private onControlFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
   private onControlBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 

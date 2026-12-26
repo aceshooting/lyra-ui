@@ -43,7 +43,7 @@ describe('createDiagramFenceRenderer', () => {
     await waitUntil(() => viewers(el)[0]?.getSanitizedSvg());
     const [viewer] = viewers(el);
     registerDiagramRenderer('flowchart', () => { throw new Error('broken'); });
-    await waitUntil(() => viewer!.showSource);
+    await waitUntil(() => viewer!.withSource);
     await viewer!.updateComplete;
     expect(viewer!.shadowRoot!.querySelectorAll('[part="error"]')).to.have.length(0);
     expect(viewer!.shadowRoot!.querySelector('[part="source"]')!.textContent).to.contain('A[Start]');

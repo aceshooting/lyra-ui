@@ -1,6 +1,6 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -674,9 +674,23 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     return (this.previewResult = previews);
   }
 
-  // Relay native focus and blur so host listeners observe the internal fields.
-  private onFocus = (event: FocusEvent): void => { relayNativeEvent(this, event); };
-  private onBlur = (event: FocusEvent): void => { relayNativeEvent(this, event); };
+  // Relay native boundary focus and blur without firing spurious blur/focus on internal moves.
+  private onFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
+  private onBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
+    relayNativeEvent(this, event);
+  };
 
   private renderMessage = (
     message: PromptStudioMessage,
@@ -726,6 +740,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
               ?disabled=${this.disabled || index === 0}
               aria-label=${this.localize('promptStudioMoveMessageUp', undefined, { index: displayIndex })}
               @click=${() => this.requestMessageMove(message.id, index, -1)}
+              @focus=${this.onFocus}
+              @blur=${this.onBlur}
             >${chevronIcon()}</button>
             <button
               part="move-message-down"
@@ -734,6 +750,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
               ?disabled=${this.disabled || index === messageCount - 1}
               aria-label=${this.localize('promptStudioMoveMessageDown', undefined, { index: displayIndex })}
               @click=${() => this.requestMessageMove(message.id, index, 1)}
+              @focus=${this.onFocus}
+              @blur=${this.onBlur}
             >${chevronIcon()}</button>
             ${this.renderRemoveMessage(message.id, displayIndex, messageCount)}
           </div>`
@@ -753,6 +771,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         ? this.localize('promptStudioRemoveMessageNumbered', undefined, { index: displayIndex })
         : this.localize('promptStudioRemoveMessage')}
       @click=${() => this.removeMessage(id)}
+      @focus=${this.onFocus}
+      @blur=${this.onBlur}
     >${closeIcon()}</button>`;
   }
 
@@ -801,6 +821,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled}
             @click=${() => { if (!this.disabled) this.emit('lr-save', this.state()); }}
+            @focus=${this.onFocus}
+            @blur=${this.onBlur}
           >${this.localize('promptStudioSave')}</button>
           <button
             part="run"
@@ -808,6 +830,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled || this.running}
             @click=${() => { if (!this.disabled && !this.running) this.emit('lr-run', this.state()); }}
+            @focus=${this.onFocus}
+            @blur=${this.onBlur}
           >${this.localize('promptStudioRun')}</button>
         </header>
         ${size > WORKSPACE_SIZE_NOTICE_THRESHOLD ? html`<p part="size-notice" role="note">${this.localize('promptStudioLargeWorkspace', undefined, {
@@ -824,6 +848,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled}
             @click=${this.addMessage}
+            @focus=${this.onFocus}
+            @blur=${this.onBlur}
           >${this.localize('promptStudioAddMessage')}</button></section>
           ${variables.length
             ? html`<section part="variables" aria-label=${this.localize('promptStudioVariables')}>
@@ -873,6 +899,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                         this.emit('lr-version-select', { version });
                       }
                     }}
+                    @focus=${this.onFocus}
+                    @blur=${this.onBlur}
                   >${version.label}</button>`,
                 )}
               </nav>`

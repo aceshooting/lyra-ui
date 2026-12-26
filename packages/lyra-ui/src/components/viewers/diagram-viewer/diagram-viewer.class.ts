@@ -14,6 +14,7 @@ import {
 } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
@@ -163,7 +164,7 @@ function renderContextSignature(
  * @csspart copy-button - Copy-source button with confirmation state.
  * @csspart viewport - The scrollable diagram canvas viewport.
  * @csspart svg - The transformed container holding the sanitized SVG output.
- * @csspart source - The raw monospace source code block (shown when `show-source` is active or as error fallback).
+ * @csspart source - The raw monospace source code block (shown when `with-source` is active or as error fallback).
  * @csspart error - Localized fail-closed error banner.
  * @csspart empty - Localized empty-state message when no diagram source is provided.
  * @csspart spinner - Visible localized loading indicator during asynchronous renders.
@@ -215,6 +216,11 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   static override styles = [LyraElement.styles, styles, viewerLoadingStyles, srOnly];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    showSource: 'withSource',
+  };
+
   /** Diagram source text. When empty, falls back to a slotted `<script type="text/plain">` or light-DOM text. */
   @property() code = '';
 
@@ -238,7 +244,13 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   @property({ converter: blankNumberConverter(1) }) zoom = 1;
 
   /** When true, displays the raw diagram source instead of the rendered SVG. */
-  @property({ type: Boolean, attribute: 'show-source', reflect: true }) showSource = false;
+  @property({ type: Boolean, attribute: 'with-source', reflect: true }) withSource = false;
+
+  /**
+   * When true, displays the raw diagram source instead of the rendered SVG.
+   * @deprecated Use `with-source` (`withSource`) instead.
+   */
+  @property({ type: Boolean, attribute: 'show-source' }) showSource = false;
 
   /** Hides the pan/zoom, source-toggle, and copy toolbar. */
   @property({ type: Boolean, attribute: 'without-toolbar', reflect: true }) withoutToolbar = false;
@@ -471,7 +483,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   /** Toggles between the rendered diagram view and the raw source view. */
   toggleSource(): void {
-    this.showSource = !this.showSource;
+    this.withSource = !this.withSource;
   }
 
   /** Copies the active diagram source text to the owner window's clipboard. */
@@ -625,7 +637,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     ) {
       return;
     }
-    if (this.renderState.kind !== 'loaded' || this.showSource) return;
+    if (this.renderState.kind !== 'loaded' || this.withSource) return;
     if (event.key === '+' || event.key === '=') {
       event.preventDefault();
       this.zoomIn();
@@ -639,7 +651,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   };
 
   private onViewportWheel = (event: WheelEvent): void => {
-    if (!(event.ctrlKey || event.metaKey) || this.renderState.kind !== 'loaded' || this.showSource) return;
+    if (!(event.ctrlKey || event.metaKey) || this.renderState.kind !== 'loaded' || this.withSource) return;
     const viewport = event.currentTarget as HTMLElement;
     const delta = wheelZoomDelta(event, viewport.clientHeight);
     if (delta === 0) return;
@@ -705,7 +717,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     if (this.withoutToolbar) return nothing;
     const zoom = this.safeZoom;
     const hasSource = this.effectiveCode.trim().length > 0;
-    const zoomDisabled = this.renderState.kind !== 'loaded' || this.showSource;
+    const zoomDisabled = this.renderState.kind !== 'loaded' || this.withSource;
     const zoomOutDisabled = zoomDisabled || zoom <= MIN_ZOOM;
     const zoomInDisabled = zoomDisabled || zoom >= MAX_ZOOM;
     const enabledFlags = [!zoomOutDisabled, !zoomDisabled, !zoomInDisabled, hasSource, hasSource];
@@ -761,11 +773,11 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
           part="source-toggle"
           type="button"
           tabindex=${this.toolbarTabIndex(3, activeIndex, !hasSource)}
-          aria-pressed=${this.showSource ? 'true' : 'false'}
+          aria-pressed=${this.withSource ? 'true' : 'false'}
           ?disabled=${!hasSource}
           @focus=${() => { this.activeToolbarIndex = 3; }}
           @click=${() => this.toggleSource()}
-        >${this.showSource
+        >${this.withSource
           ? this.localize('diagramViewerShowDiagram')
           : this.localize('diagramViewerShowSource')}</button>
         <button
@@ -793,7 +805,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     if (!hasSource || this.renderState.kind === 'empty') {
       return html`<p part="empty">${this.localize('diagramViewerEmpty')}</p>`;
     }
-    if (this.showSource) {
+    if (this.withSource) {
       return this.renderSourceBlock();
     }
     if (this.renderState.kind === 'loading') {

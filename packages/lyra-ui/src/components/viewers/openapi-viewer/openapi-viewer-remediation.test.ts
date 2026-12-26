@@ -359,4 +359,17 @@ describe('OpenAPI field editing assistance', () => {
       expect(field.getAttribute('autocapitalize'), field.localName).to.equal('off');
     }
   });
+
+  it('guards ownerDocument access during SSR spec assignment and hash binding', async () => {
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer></lr-openapi-viewer>`);
+    Object.defineProperty(host, 'ownerDocument', { configurable: true, get: () => undefined });
+    try {
+      expect(() => {
+        host.hashPrefix = 'api';
+        host.spec = spec;
+      }).to.not.throw();
+    } finally {
+      Reflect.deleteProperty(host, 'ownerDocument');
+    }
+  });
 });

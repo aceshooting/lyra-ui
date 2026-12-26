@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { LyraEditable } from './editable.class.js';
@@ -92,15 +93,16 @@ describe('<lr-editable>', () => {
     expect(nextPreview.textContent).to.equal('Renamed');
   });
 
-  it('places caret at end when select-on-focus="false" and skips lr-change on unchanged submit', async () => {
+  it('places caret at end when without-select-on-focus is set and skips lr-change on unchanged submit', async () => {
     const el = await fixture<LyraEditable>(html`
-      <lr-editable value="Hello" select-on-focus="false"></lr-editable>
+      <lr-editable value="Hello" without-select-on-focus></lr-editable>
     `);
     let changeCount = 0;
     const submits: LyraEditableCommitDetail[] = [];
     el.addEventListener('lr-change', () => { changeCount += 1; });
     el.addEventListener('lr-submit', (e) => submits.push(e.detail));
 
+    expect(el.withoutSelectOnFocus).to.equal(true);
     expect(el.selectOnFocus).to.equal(false);
     expect(el.edit()).to.equal(true);
     expect(el.edit()).to.equal(false);
@@ -364,9 +366,9 @@ describe('<lr-editable>', () => {
     expect(el.value).to.equal('Synced');
   });
 
-  it('renders show-controls buttons cleanly and prevents premature blur-submit on cancel click', async () => {
+  it('renders with-controls buttons cleanly and prevents premature blur-submit on cancel click', async () => {
     const el = await fixture<LyraEditable>(html`
-      <lr-editable value="Keep me" show-controls></lr-editable>
+      <lr-editable value="Keep me" with-controls></lr-editable>
     `);
 
     const editBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="edit-button"]')!;
@@ -472,7 +474,7 @@ describe('<lr-editable>', () => {
     const form = await fixture<HTMLFormElement>(html`
       <form>
         <fieldset>
-          <lr-editable name="title" label="Title" value="Initial" show-controls></lr-editable>
+          <lr-editable name="title" label="Title" value="Initial" with-controls></lr-editable>
         </fieldset>
       </form>
     `);
@@ -515,7 +517,7 @@ describe('<lr-editable>', () => {
     // Readonly: barred from validation, still submits, refuses edit mode, hides edit button.
     const ro = await fixture<LyraEditable>(html`
       <form>
-        <lr-editable name="ro" value="" readonly required show-controls></lr-editable>
+        <lr-editable name="ro" value="" readonly required with-controls></lr-editable>
       </form>
     `);
     const roEl = ro.querySelector<LyraEditable>('lr-editable')!;
@@ -621,7 +623,7 @@ describe('<lr-editable>', () => {
     ]);
     expectLocaleFallback('x-editable-fr', ['fieldRequired', 'inputLabel']);
     const el = await fixture<LyraEditable>(html`
-      <lr-editable lang="x-editable-unregistered" show-controls value="Item" required></lr-editable>
+      <lr-editable lang="x-editable-unregistered" with-controls value="Item" required></lr-editable>
     `);
 
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="edit-button"]')!.getAttribute('aria-label')).to.equal('Edit');
@@ -692,7 +694,7 @@ describe('<lr-editable>', () => {
 
       // Clicking internal label focuses preview; clicking edit-button via internal blur stays quiet.
       host.label = 'Field';
-      host.showControls = true;
+      host.withControls = true;
       await host.updateComplete;
       const editBtn = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="edit-button"]')!;
       preview.dispatchEvent(new FocusEvent('blur', { relatedTarget: editBtn }));
@@ -723,7 +725,7 @@ describe('<lr-editable>', () => {
 
   it('covers edge branches for pre-render commit/cancel, post-exit disabled focus guard, readonly multiline, and blank strings override', async () => {
     const el = await fixture<LyraEditable>(html`
-      <lr-editable value="Edge" show-controls></lr-editable>
+      <lr-editable value="Edge" with-controls></lr-editable>
     `);
 
     // Cancel before updateComplete exercises focusEditorAfterEnter guard (editing became false).
@@ -785,13 +787,13 @@ describe('<lr-editable>', () => {
     expect(el.editing).to.equal(false);
   });
 
-  it('repairs focus across readonly, programmatic exit, and show-controls changes without looping', async () => {
+  it('repairs focus across readonly, programmatic exit, and with-controls changes without looping', async () => {
     const el = await fixture<LyraEditable>(html`
       <lr-editable
         label="Title"
         value="Alpha"
         activation-mode="focus"
-        show-controls
+        with-controls
       ></lr-editable>
     `);
     el.edit();
@@ -821,9 +823,42 @@ describe('<lr-editable>', () => {
     const editBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="edit-button"]')!;
     editBtn.focus();
     expect(el.shadowRoot!.activeElement === editBtn).to.equal(true);
-    el.showControls = false;
+    el.withControls = false;
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('preview');
+  });
+
+  it('supports canonical with-controls and without-select-on-focus without reflection leaks and keeps legacy aliases working', async () => {
+    const SHOW_CONTROLS = { tag: 'lr-editable', kind: 'property', name: 'showControls' } as const;
+    const SELECT_ON_FOCUS = { tag: 'lr-editable', kind: 'property', name: 'selectOnFocus' } as const;
+
+    const cleanWarnings = await captureDeprecationWarnings([SHOW_CONTROLS, SELECT_ON_FOCUS], async () => {
+      const el = await fixture<LyraEditable>(html`<lr-editable value="Hello" with-controls without-select-on-focus></lr-editable>`);
+      expect([el.withControls, el.showControls, el.withoutSelectOnFocus, el.selectOnFocus]).to.deep.equal([true, true, true, false]);
+      expect(el.hasAttribute('with-controls')).to.equal(true);
+      expect(el.hasAttribute('show-controls')).to.equal(false);
+      expect(el.hasAttribute('without-select-on-focus')).to.equal(true);
+      expect(el.hasAttribute('select-on-focus')).to.equal(false);
+      el.withControls = false;
+      el.withoutSelectOnFocus = false;
+      await el.updateComplete;
+      expect([el.hasAttribute('show-controls'), el.hasAttribute('select-on-focus')]).to.deep.equal([false, false]);
+    });
+    expect(cleanWarnings).to.have.length(0);
+
+    const aliasWarnings = await captureDeprecationWarnings([SHOW_CONTROLS, SELECT_ON_FOCUS], async () => {
+      const el = await fixture<LyraEditable>(html`<lr-editable value="Hello" show-controls select-on-focus="false"></lr-editable>`);
+      expect([el.withControls, el.withoutSelectOnFocus]).to.deep.equal([true, true]);
+      expect(el.shadowRoot!.querySelector('[part="controls"]') !== null).to.equal(true);
+      el.showControls = false;
+      el.selectOnFocus = true;
+      await el.updateComplete;
+      expect([el.withControls, el.withoutSelectOnFocus]).to.deep.equal([false, false]);
+    });
+    expect(aliasWarnings.map((warning) => warning.key)).to.deep.equal([
+      'lyra-deprecated:lr-editable:property:showControls',
+      'lyra-deprecated:lr-editable:property:selectOnFocus',
+    ]);
   });
 
   it('exposes required via aria-describedby at rest and supports label-display and label-placement', async () => {

@@ -288,7 +288,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private bindHashWindow(): void {
     this.hashWindow?.removeEventListener('hashchange', this.onHashChange);
     // A global listener exists only while a fragment namespace is set.
-    this.hashWindow = this.isConnected && this.hashPrefix ? this.ownerDocument.defaultView : undefined;
+    this.hashWindow = this.isConnected && this.hashPrefix ? this.ownerDocument?.defaultView : undefined;
     this.hashWindow?.addEventListener('hashchange', this.onHashChange);
     this.readHash('keep');
   }

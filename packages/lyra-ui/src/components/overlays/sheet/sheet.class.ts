@@ -112,8 +112,8 @@ function safeText(value: unknown): string {
  * (`bottom`, `top`, `start`, or `end`) with pointer/touch drag physics, velocity-aware detent
  * snapping, optional drag-to-dismiss, and modal or non-modal (modeless) presentation.
  *
- * Uses a native `<dialog>` top-layer element (`showModal()` when `modal` is true; `show()` when
- * `modal` is false so underlying maps or dashboards stay interactive) coordinated through Lyra's
+ * Uses a native `<dialog>` top-layer element (`showModal()` by default; `show()` when
+ * `non-modal` is set so underlying maps or dashboards stay interactive) coordinated through Lyra's
  * shared overlay stack for Escape ordering, focus trapping, focus return, and document scroll
  * locking.
  *
@@ -137,7 +137,7 @@ function safeText(value: unknown): string {
  * @csspart header - Header row containing title, `header-actions`, and close button.
  * @csspart title - Heading wrapper naming the sheet.
  * @csspart header-actions - Wrapper around the `header-actions` slot.
- * @csspart close-button - Built-in close button rendered when `dismissible` is true.
+ * @csspart close-button - Built-in close button rendered unless `without-dismiss` is set.
  * @csspart body - Scrollable wrapper around the default slot.
  * @csspart footer - Wrapper around the `footer` slot.
  * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-highest)] - Shared overlay surface fill inherited when `--lr-sheet-bg` is unset.
@@ -181,6 +181,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    modal: ['nonModal', (value) => !value, (value) => !value],
+    dismissible: ['withoutDismiss', (value) => !value, (value) => !value],
     showHandle: ['withoutHandle', (value) => !value, (value) => !value],
   };
 
@@ -292,17 +294,33 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   }
 
   /**
+   * Opens modelessly via `show()` so background content stays interactive, omitting the modal
+   * scrim, focus trap, and document scroll lock.
+   */
+  @property({ type: Boolean, attribute: 'non-modal', reflect: true })
+  nonModal = false;
+
+  /**
    * When `true` (default), opens modally via `showModal()` with a scrim, focus trap, and scroll
    * lock. When `false`, opens modelessly via `show()` so background content stays interactive.
+   * @deprecated Use `non-modal` (`nonModal`), which has the opposite meaning.
    */
-  @property({ type: Boolean, reflect: true, converter: trueDefaultBooleanConverter })
+  @property({ type: Boolean, converter: trueDefaultBooleanConverter })
   modal = true;
+
+  /**
+   * Disables built-in dismissal affordances (close button, backdrop click, Escape, and dragging
+   * below the lowest detent). Programmatic `hide()` always remains available.
+   */
+  @property({ type: Boolean, attribute: 'without-dismiss', reflect: true })
+  withoutDismiss = false;
 
   /**
    * Whether built-in affordances (close button, backdrop click, Escape, and dragging below the
    * lowest detent) may dismiss the sheet. Programmatic `hide()` always remains available.
+   * @deprecated Use `without-dismiss` (`withoutDismiss`), which has the opposite meaning.
    */
-  @property({ type: Boolean, reflect: true, converter: trueDefaultBooleanConverter })
+  @property({ type: Boolean, converter: trueDefaultBooleanConverter })
   dismissible = true;
 
   /** Visible title rendered in the header row when the `label` slot is empty. */
@@ -316,7 +334,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (old !== this._label) this.requestUpdate('label', old);
   }
 
-  /** Suppresses the header row even when `label`, `header-actions`, or `dismissible` are set. */
+  /** Suppresses the header row even when `label`, `header-actions`, or close controls are set. */
   @property({ type: Boolean, attribute: 'without-header', reflect: true })
   withoutHeader = false;
 
@@ -331,7 +349,6 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   @property({
     type: Boolean,
     attribute: 'show-handle',
-    reflect: true,
     converter: trueDefaultBooleanConverter,
   })
   showHandle = true;
@@ -426,7 +443,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
         if (generation !== this.connectionGeneration || !this.isConnected || !this._open) return;
         this.presentDialog();
         this.activateSheetOverlay();
-        if (this.modal) this.overlay?.focusInitial();
+        if (!this.nonModal) this.overlay?.focusInitial();
       });
     }
   }
@@ -473,7 +490,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       this._activeDetent = clamped;
       repairReflectedNumber(this, 'active-detent', clamped);
     }
-    if (this._open && !changed.has('open') && changed.has('modal') && this.modal && this.hasUpdated) {
+    if (this._open && !changed.has('open') && changed.has('nonModal') && !this.nonModal && this.hasUpdated) {
       this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
     }
     if (changed.has('open')) {
@@ -490,7 +507,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
           this.closeNativeDialog();
         }
         this.pendingScrollLockRelease = this.deactivateSheetOverlay({
-          restoreFocus: this.modal || focusInside,
+          restoreFocus: !this.nonModal || focusInside,
           deferScrollLockRelease: keepPresentation,
         });
         this.focusReturnOpener = null;
@@ -501,16 +518,16 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (!this.isConnected) return;
-    if (this._open && (changed.has('open') || changed.has('modal'))) {
+    if (this._open && (changed.has('open') || changed.has('nonModal'))) {
       this.presentDialog();
-      if (changed.has('modal') && !changed.has('open')) {
+      if (changed.has('nonModal') && !changed.has('open')) {
         this.deactivateSheetOverlay({ restoreFocus: false });
       }
       this.activateSheetOverlay();
       if (changed.has('open')) {
-        if (this.modal) this.overlay?.focusInitial();
+        if (!this.nonModal) this.overlay?.focusInitial();
         else this.overlay?.focusAutofocus();
-      } else if (changed.has('modal') && this.modal) {
+      } else if (changed.has('nonModal') && !this.nonModal) {
         this.overlay?.focusInitial();
       }
     }
@@ -572,7 +589,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private presentDialog(): void {
     const dialog = this.dialogEl;
     if (!dialog || !this.isConnected) return;
-    if (this.modal) {
+    if (!this.nonModal) {
       if (dialog.matches(':modal')) return;
       if (dialog.open) dialog.close();
       this.releaseModalContext();
@@ -631,14 +648,14 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       host: this,
       panel: () => this.panelEl,
       onEscape: () => {
-        if (this.dismissible) this.requestClose('escape');
+        if (!this.withoutDismiss) this.requestClose('escape');
       },
       onBackdrop: () => {
-        if (this.modal && this.dismissible) this.requestClose('backdrop');
+        if (!this.nonModal && !this.withoutDismiss) this.requestClose('backdrop');
       },
-      modal: this.modal,
-      trapFocus: this.modal,
-      lockScroll: this.modal,
+      modal: !this.nonModal,
+      trapFocus: !this.nonModal,
+      lockScroll: !this.nonModal,
       // Covers an opener the host disables or hides while it reacts to the close.
       deferredReturn: () => {
         const opener = this.focusReturnOpener;
@@ -721,7 +738,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       const showing = event === 'lr-after-show';
       const direction = this.effectiveDirection;
       const panel = this.panelEl;
-      const backdrop = this.modal ? this.backdropEl : null;
+      const backdrop = !this.nonModal ? this.backdropEl : null;
       const requests: RegisteredAnimationRequest[] = [];
       if (panel) requests.push({ target: panel, animationName: this.panelAnimationName(showing), spec: this.panelAnimationSpec(showing) });
       if (backdrop) {
@@ -747,7 +764,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   private onNativeCancel = (event: Event): void => {
     event.preventDefault();
-    if (!this._open || !this.dismissible) return;
+    if (!this._open || this.withoutDismiss) return;
     if (this.overlay && !this.overlay.isTopmost()) return;
     this.requestClose('escape');
   };
@@ -760,7 +777,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   };
 
   private onBackdropClick = (): void => {
-    if (!this.modal || !this.dismissible) return;
+    if (this.nonModal || this.withoutDismiss) return;
     this.overlay?.dismissBackdrop();
   };
 
@@ -876,7 +893,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       startIndex,
       detents: this._detents,
       growthVelocityPxPerMs,
-      dismissible: this.dismissible,
+      dismissible: !this.withoutDismiss,
     });
     this.clearDragInlineStyles();
     if (outcome.action === 'dismiss') {
@@ -918,7 +935,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const panel = this.panelEl;
     if (panel) panel.style.setProperty('--_lr-sheet-drag-size', `${clamp(ratio, 0, 1) * 100}%`);
     const backdrop = this.backdropEl;
-    if (backdrop && this.modal) {
+    if (backdrop && !this.nonModal) {
       const lowest = this._detents[0]!;
       const opacity = clamp(ratio / lowest, 0, 1);
       backdrop.style.setProperty('--_lr-sheet-backdrop-opacity', String(opacity));
@@ -959,7 +976,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const hasHeaderActions = this.slotPresence.has('header-actions');
     const hasFooter = this.slotPresence.has('footer');
     const hasTitle = !this.withoutHeader && (hasLabelSlot || this._label.length > 0);
-    const showClose = !this.withoutHeader && this.dismissible;
+    const showClose = !this.withoutHeader && !this.withoutDismiss;
     const showHeader = !this.withoutHeader && (hasTitle || hasHeaderActions || showClose);
 
     const explicitName = hostAriaLabel(this);
@@ -973,14 +990,14 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return html`<dialog
       part="base"
       ?open=${isServer && this._open}
-      aria-modal=${this.modal ? 'true' : nothing}
+      aria-modal=${!this.nonModal ? 'true' : nothing}
       aria-label=${ifDefined(dialogAriaLabel)}
       aria-labelledby=${ifDefined(dialogAriaLabelledBy)}
       @cancel=${this.onNativeCancel}
       @close=${this.onNativeClose}
     ><div
       part="backdrop"
-      ?hidden=${!this.modal}
+      ?hidden=${this.nonModal}
       @click=${this.onBackdropClick}
     ></div><div
       part="panel"

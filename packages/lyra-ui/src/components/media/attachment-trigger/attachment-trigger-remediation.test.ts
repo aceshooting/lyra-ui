@@ -197,3 +197,43 @@ it('defers menu nodes until opened and opens via ArrowDown and ArrowUp focusing 
     }, `${key} should focus ${expectedValue}`);
   }
 });
+
+it('suppresses spurious host blur and focus events when moving focus inside the capability menu', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-attachment-trigger .capabilities=${['files', 'camera']}></lr-attachment-trigger>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraAttachmentTrigger>('lr-attachment-trigger')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  const trigger = el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!;
+  trigger.click();
+  await waitUntil(() => {
+    const dropdown = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-dropdown');
+    return Boolean(dropdown?.open);
+  });
+  outside.focus();
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const liveTrigger = el.shadowRoot!.querySelector<HTMLElement>('[part="menu-trigger"]')!;
+  const items = el.shadowRoot!.querySelectorAll<HTMLElement>('lr-menu-item');
+  liveTrigger.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  items[0]!.focus();
+  items[1]!.focus();
+  liveTrigger.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

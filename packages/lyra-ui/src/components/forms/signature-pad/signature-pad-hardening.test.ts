@@ -267,3 +267,58 @@ describe('lr-signature-pad reflected closed-set attributes', () => {
     expect(invalid.getAttribute('appearance')).to.equal('outlined');
   });
 });
+
+describe('lr-signature-pad focus relay and SSR export guard', () => {
+  it('relays host focus and blur on boundary crossings while suppressing internal surface-to-clear moves', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-signature-pad
+          label="Sign"
+          .strokes=${[[[0.1, 0.1], [0.4, 0.2]]]}
+        ></lr-signature-pad>
+        <button id="outside" type="button">Outside</button>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraSignaturePad>('lr-signature-pad')!;
+    const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+    await el.updateComplete;
+
+    let hostFocus = 0;
+    let hostBlur = 0;
+    el.addEventListener('focus', () => { hostFocus += 1; });
+    el.addEventListener('blur', () => { hostBlur += 1; });
+
+    const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="surface"]')!;
+    const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+
+    surface.focus();
+    expect(hostFocus).to.equal(1);
+    expect(hostBlur).to.equal(0);
+
+    clearBtn.focus();
+    surface.focus();
+    expect(hostFocus).to.equal(1);
+    expect(hostBlur).to.equal(0);
+
+    outside.focus();
+    expect(hostBlur).to.equal(1);
+
+    // Disabled signature pad suppresses focus relay.
+    el.disabled = true;
+    await el.updateComplete;
+    surface.dispatchEvent(new FocusEvent('focus', { relatedTarget: outside }));
+    expect(hostFocus).to.equal(1);
+  });
+
+  it('guards exportPng when ownerDocument is absent during SSR', async () => {
+    const el = await fixture<LyraSignaturePad>(html`
+      <lr-signature-pad .strokes=${[[[0.1, 0.1], [0.5, 0.5]]]}></lr-signature-pad>
+    `);
+    Object.defineProperty(el, 'ownerDocument', { configurable: true, get: () => undefined });
+    try {
+      expect(el.exportPng()).to.equal('');
+    } finally {
+      Reflect.deleteProperty(el, 'ownerDocument');
+    }
+  });
+});

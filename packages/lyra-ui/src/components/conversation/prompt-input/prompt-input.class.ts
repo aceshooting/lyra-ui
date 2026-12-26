@@ -150,6 +150,8 @@ export interface LyraPromptInputEventMap {
   'lr-audio-request': CustomEvent<null>;
   'lr-attachment-retry': CustomEvent<LyraAttachmentIdDetail>;
   'lr-attachment-preview-request': CustomEvent<LyraAttachmentPreviewRequestDetail>;
+  'lr-preview-request': CustomEvent<{ voiceId: string; previewUrl?: string }>;
+  'lr-preview-change': CustomEvent<{ voiceId: string | null }>;
 }
 
 type LyraPromptInputCustomEventName = Exclude<
@@ -211,6 +213,10 @@ type LyraPromptInputCustomEventName = Exclude<
  * @event lr-attachment-retry - Retrying an attachment was requested. `detail: { attachmentId }`.
  * @event lr-attachment-preview-request - Cancelable preview request.
  *   `detail: { attachmentId, name, mimeType, src }`.
+ * @event lr-preview-request - Cancelable voice-preview request forwarded from `<lr-voice-picker>`.
+ *   `detail: { voiceId, previewUrl? }`.
+ * @event lr-preview-change - Voice-preview playback state changed in `<lr-voice-picker>`.
+ *   `detail: { voiceId }`.
  * @csspart base - The prompt surface.
  * @csspart limit - Suggestions or catalog loss at this wrapper's input boundary.
  * @csspart controls - Model, voice, and source controls.
@@ -270,6 +276,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     containShadowChildEvents(root, [
       ...CATALOG_PICKER_CHILD_EVENTS,
       'lr-input',
+      'lr-filter',
+      'lr-invalid',
+      'lr-clear',
       'lr-selection-change-request',
     ]);
     return root;

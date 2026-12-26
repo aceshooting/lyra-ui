@@ -63,7 +63,7 @@ export function createDiagramFenceRenderer(options: DiagramFenceOptions = {}): M
     viewer.addEventListener('lr-render-error', (event) => {
       event.stopPropagation();
       // Only a later change (a newly registered renderer) gets here: show the source, not the banner.
-      viewer.showSource = true;
+      viewer.withSource = true;
     });
     return viewer;
   };

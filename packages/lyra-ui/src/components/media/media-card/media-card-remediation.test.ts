@@ -342,3 +342,36 @@ it('reports the source as assigned when an image is opened before the change ren
   }
   expect(details).to.deep.equal(['', 'javascript:void 0']);
 });
+
+it('suppresses spurious host blur and focus events when moving focus between media card controls', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-media-card src="https://example.test/clip.mp4" mime-type="video/mp4" filename="clip.mp4"></lr-media-card>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraMediaCard>('lr-media-card')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await el.updateComplete;
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const media = el.shadowRoot!.querySelector<HTMLElement>('[part="media"]')!;
+  const openBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="open-button"]')!;
+
+  openBtn.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  // Moving between internal video and open-button surfaces emits no duplicate host blur or focus.
+  openBtn.dispatchEvent(new FocusEvent('blur', { relatedTarget: media }));
+  media.dispatchEvent(new FocusEvent('focus', { relatedTarget: openBtn }));
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

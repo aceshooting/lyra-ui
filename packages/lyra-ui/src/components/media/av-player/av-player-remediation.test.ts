@@ -532,3 +532,48 @@ it('preserves cue-current contrast, inset focus ring, and timeline/cue outlines 
     await setForcedColors('none');
   }
 });
+
+it('suppresses spurious host blur and focus events when moving focus across internal player controls', async () => {
+  const cues: LyraAvCue[] = [
+    { cueId: 'c1', start: 0, end: 10, text: 'First cue' },
+    { cueId: 'c2', start: 10, end: 20, text: 'Second cue' },
+  ];
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-av-player
+        kind="audio"
+        .cues=${cues}
+        .highlights=${[{ id: 'h1', anchor: { kind: 'time-range', start: 5, end: 8 }, label: 'Mark' }]}
+      ></lr-av-player>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrap.querySelector<Player>('lr-av-player')!;
+  const outside = wrap.querySelector<HTMLButtonElement>('#outside')!;
+  await loadMetadata(el, 30);
+  await waitUntil(() => cueRows(el).length === 2, 'cues render');
+
+  let hostFocus = 0;
+  let hostBlur = 0;
+  el.addEventListener('focus', () => { hostFocus += 1; });
+  el.addEventListener('blur', () => { hostBlur += 1; });
+
+  const rateSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="rate-select"]')!;
+  const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+  const marker = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="timeline-marker"]')!;
+  const cue = cueRows(el)[0] as HTMLButtonElement;
+
+  rateSelect.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  timeline.focus();
+  marker.focus();
+  cue.focus();
+  rateSelect.focus();
+  expect(hostFocus).to.equal(1);
+  expect(hostBlur).to.equal(0);
+
+  outside.focus();
+  expect(hostBlur).to.equal(1);
+});

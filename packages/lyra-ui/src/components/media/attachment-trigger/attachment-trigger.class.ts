@@ -9,6 +9,8 @@ import { HostDescription } from '../../../internal/host-description.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { appearanceConverter, requiredSizeConverter, type LyraAppearance, type LyraSize } from '../../../internal/variants.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
@@ -617,9 +619,19 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     this.hostDescription.adopted();
   }
   private onControlFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
   private onControlBlur = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (isElementNode(related) && composedContains(this, related)) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
   private stopInternalEvent = (event: Event): void => {
@@ -741,7 +753,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
           @focus=${this.onControlFocus}
           @blur=${this.onControlBlur}
         >${paperclipIcon()}<span part="expand-icon" aria-hidden="true">${chevronIcon()}</span></lr-icon-button
-        ><lr-menu label=${accessibleLabel} .strings=${this.strings} @lr-select=${this.onMenuSelect}
+        ><lr-menu label=${accessibleLabel} .strings=${this.strings} @lr-select=${this.onMenuSelect} @focus=${this.onControlFocus} @blur=${this.onControlBlur}
           >${this.effectiveCapabilities.map((capability) => {
             const meta = CAPABILITY_META[capability];
             return html`<lr-menu-item value=${capability} ?disabled=${this.disabled}

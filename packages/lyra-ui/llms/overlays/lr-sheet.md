@@ -4,8 +4,8 @@ Interactive multi-detent sheet overlay anchored to any logical viewport edge (`b
 `start`, or `end`) with pointer/touch drag physics, velocity-aware detent snapping, optional
 drag-to-dismiss, and modal or non-modal (modeless) presentation.
 
-Built on a native `<dialog>` top-layer element (`showModal()` when `modal` is `true`; `show()`
-when `modal` is `false` so underlying maps, canvases, or dashboards remain interactive) coordinated
+Built on a native `<dialog>` top-layer element (`showModal()` by default; `show()` when
+`non-modal` is set so underlying maps, canvases, or dashboards remain interactive) coordinated
 with Lyra's shared overlay stack for Escape ordering, focus trapping, focus return, and document
 scroll locking.
 
@@ -22,18 +22,21 @@ scroll locking.
   and sorted ascending (capped at 16 stops).
 - `activeDetent: number = 0` (attribute `active-detent`, reflected) — active 0-based index into
   `detents`. Blank attributes preserve `0`; out-of-range indices clamp to `[0, detents.length - 1]`.
-- `modal: boolean = true` (attribute `modal`, reflected; set `modal="false"` to opt out) — when
-  `true`, opens via `showModal()` with a backdrop scrim, focus trap, and document scroll lock; when
-  `false`, opens via `show()` without a scrim or scroll lock so background content stays clickable.
-- `dismissible: boolean = true` (attribute `dismissible`, reflected; set `dismissible="false"` to
-  disable built-in dismissal) — controls whether the close button, backdrop click, Escape key, and
-  dragging below the lowest detent can request dismissal. Programmatic `hide()` always works.
+- `nonModal: boolean = false` (attribute `non-modal`, reflected) — when `true`, opens modelessly
+  via `show()` without a scrim, focus trap, or scroll lock so background content stays clickable;
+  when `false` (default), opens modally via `showModal()`.
+- `modal: boolean = true` (attribute `modal`) — deprecated inverse of `non-modal`.
+- `withoutDismiss: boolean = false` (attribute `without-dismiss`, reflected) — disables built-in
+  dismissal affordances (close button, backdrop click, Escape key, and dragging below the lowest
+  detent). Programmatic `hide()` always works.
+- `dismissible: boolean = true` (attribute `dismissible`) — deprecated inverse of
+  `without-dismiss`.
 - `label: string = ''` (attribute `label`) — visible header title when the `label` slot is empty.
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) — suppresses the header
   row completely.
 - `withoutHandle: boolean = false` (attribute `without-handle`, reflected) — hides the draggable,
   keyboard-accessible detent handle (`role="slider"`).
-- `showHandle: boolean = true` (attribute `show-handle`, reflected) — deprecated; use
+- `showHandle: boolean = true` (attribute `show-handle`) — deprecated; use
   `without-handle`, which has the opposite meaning. When both are written, the later one wins.
 
 ### Methods
