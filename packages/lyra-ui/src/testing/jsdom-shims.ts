@@ -256,9 +256,14 @@ function jsdomWindow(window: BrowserApiWindow): boolean {
  * per missing or warning-logging method and returns an idempotent function that restores the prior
  * descriptors.
  */
-export function installJsdomBrowserApiShims(window: object | undefined = globalThis.window): () => void {
+/** @internal Installs browser API shims on `window` and mirrors them to a distinct `hostGlobal` when `hostGlobal.window === window`. */
+export function installJsdomBrowserApiShimsWithHost(
+  window: object | undefined,
+  hostGlobal: object = globalThis,
+): () => void {
   if (!window || !jsdomWindow(window as BrowserApiWindow)) return () => {};
   const view = window as BrowserApiWindow;
+  const host = hostGlobal as BrowserApiWindow;
   const OwnerEventTarget = view.EventTarget;
   if (!OwnerEventTarget) return () => {};
   const restore: Array<() => void> = [];
@@ -306,10 +311,10 @@ export function installJsdomBrowserApiShims(window: object | undefined = globalT
   install(view, 'matchMedia', matchMedia);
   install(view, 'ResizeObserver', InertResizeObserver);
   install(view, 'IntersectionObserver', InertIntersectionObserver);
-  if (globalThis.window === window && globalThis !== window) {
-    install(globalThis, 'matchMedia', view.matchMedia?.bind(view));
-    install(globalThis, 'ResizeObserver', view.ResizeObserver);
-    install(globalThis, 'IntersectionObserver', view.IntersectionObserver);
+  if (host.window === window && host !== window) {
+    install(host, 'matchMedia', view.matchMedia?.bind(view));
+    install(host, 'ResizeObserver', view.ResizeObserver);
+    install(host, 'IntersectionObserver', view.IntersectionObserver);
   }
   install(view.Element?.prototype, 'animate', () => {
     const animation = new OwnerEventTarget();
@@ -355,7 +360,7 @@ export function installJsdomBrowserApiShims(window: object | undefined = globalT
     if (this.open) this.open = false;
     if (returnValue !== undefined) this.returnValue = String(returnValue);
     if (typeof this.dispatchEvent === 'function') {
-      const OwnerEvent = view.Event ?? globalThis.Event;
+      const OwnerEvent = view.Event ?? host.Event;
       if (typeof OwnerEvent === 'function') this.dispatchEvent(new OwnerEvent('close'));
     }
   };
@@ -432,6 +437,22 @@ export function installJsdomBrowserApiShims(window: object | undefined = globalT
   return () => {
     for (const reset of restore.splice(0).reverse()) reset();
   };
+}
+
+/**
+ * Installs inert browser APIs on a jsdom window where they are missing. Media queries never
+ * match, observers deliver no entries, animations settle immediately without painting or
+ * dispatching animation events, and `HTMLDialogElement.prototype.{show, showModal, close}` toggle
+ * `open`/`returnValue` and dispatch `close` when absent. A missing canvas `getContext` or jsdom's
+ * warning-logging unimplemented `getContext` stub is replaced with a quiet `() => null`, while a
+ * real canvas backend (such as `@napi-rs/canvas`) or custom silent mock is preserved.
+ *
+ * Pass a jsdom window explicitly when it is separate from the test globals. Installs only once
+ * per missing or warning-logging method and returns an idempotent function that restores the prior
+ * descriptors.
+ */
+export function installJsdomBrowserApiShims(window: object | undefined = globalThis.window): () => void {
+  return installJsdomBrowserApiShimsWithHost(window, globalThis);
 }
 
 /** Options for {@link installJsdomShims}. */

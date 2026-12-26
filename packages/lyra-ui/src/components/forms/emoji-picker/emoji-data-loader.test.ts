@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
+  groupSnapshotLimits,
   importJsonWithJsFallback,
   importLocaleJsonWithFallback,
   loadEmojiData,
@@ -8,7 +9,9 @@ import {
   loadEmojiDataOutcomeCached,
   clearEmojiDataCache,
   resolveEmojiDataLocale,
+  snapshotEmojiGroups,
 } from './emoji-data-loader.js';
+import type { EmojiPickerItem } from './emoji-types.js';
 
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 beforeEach(() => rearmDevWarnings('lr-emoji-data:'));
@@ -467,7 +470,7 @@ describe('peer missing vs. peer failed', () => {
 });
 
 it('loads each bundled locale dataset through its own importer', async () => {
-  for (const locale of ['en-gb', 'ru', 'sv', 'zh']) {
+  for (const locale of ['en', 'en-gb', 'fr', 'ja', 'ru', 'sv', 'zh']) {
     const outcome = await loadEmojiDataOutcome(locale);
     expect(Array.isArray(outcome) && outcome.length > 0, locale).to.equal(true);
   }
@@ -475,9 +478,112 @@ it('loads each bundled locale dataset through its own importer', async () => {
   expect(Array.isArray(fallback) && fallback.length > 0).to.equal(true);
 });
 
-it('keeps the string shortcodes of an emoji entry', async () => {
+it('keeps the string shortcodes of an emoji entry, including an empty shortcode list', async () => {
   const outcome = await loadEmojiDataOutcome('en', () => Promise.resolve([
     { emoji: 'x', annotation: 'x', group: 0, order: 1, shortcodes: ['one', 2, 'two'] },
+    { emoji: 'y', annotation: 'y', group: 0, order: 2, shortcodes: [] },
   ]));
   expect(Array.isArray(outcome) && outcome[0]!.emojis[0]!.shortcodes).to.deep.equal(['one', 'two']);
+  expect(Array.isArray(outcome) && outcome[0]!.emojis[1]!.shortcodes).to.deep.equal([]);
+});
+
+it('rejects hostile array lengths and reports snapshot admission limits accurately', async () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const badLength of [-1, 1.5, 'not-a-number']) {
+      const hostileArray = new Proxy([] as unknown[], {
+        get(target, prop, receiver) {
+          if (prop === 'length') return badLength;
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+      const outcome = await loadEmojiDataOutcome('en', () => Promise.resolve(hostileArray));
+      expect(outcome).to.deep.equal({ reason: 'failed' });
+    }
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  const badLengthArray = (lengthValue: unknown): unknown[] => new Proxy([] as unknown[], {
+    get(target, prop, receiver) {
+      if (prop === 'length') return lengthValue;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const throwingLengthArray = new Proxy([] as unknown[], {
+    get(target, prop, receiver) {
+      if (prop === 'length') throw new Error('length blocked');
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+
+  const emptyBadSource = snapshotEmojiGroups(badLengthArray(-1), new WeakMap(), new Map());
+  expect(emptyBadSource).to.deep.equal([]);
+  expect(groupSnapshotLimits.get(emptyBadSource)).to.equal(false);
+
+  const emptyThrowingSource = snapshotEmojiGroups(throwingLengthArray, new WeakMap(), new Map());
+  expect(emptyThrowingSource).to.deep.equal([]);
+  expect(groupSnapshotLimits.get(emptyThrowingSource)).to.equal(false);
+
+  const partial = snapshotEmojiGroups(
+    [
+      { key: 'bad-emojis', label: 'Bad', emojis: badLengthArray(-1) },
+      {
+        key: 'good',
+        label: 'Good',
+        emojis: [
+          { emoji: '😀', name: 'bad shortcodes', shortcodes: badLengthArray(-1) },
+          { emoji: '🎉', name: 'valid', shortcodes: ['party'] },
+        ],
+      },
+    ],
+    new WeakMap<object, EmojiPickerItem>(),
+    new Map<EmojiPickerItem, EmojiPickerItem>(),
+  );
+  expect(partial.length).to.equal(1);
+  expect(partial[0]!.emojis.map((item) => item.emoji)).to.deep.equal(['🎉']);
+
+  const exactTwentyThousand = Array.from({ length: 20_000 }, (_, i) => ({ emoji: `e${i}`, name: `n${i}` }));
+  const exactSnapshot = snapshotEmojiGroups(
+    [{ key: 'all', label: 'All', emojis: exactTwentyThousand }],
+    new WeakMap(),
+    new Map(),
+  );
+  expect(groupSnapshotLimits.get(exactSnapshot)).to.equal(false);
+
+  const overflowSnapshot = snapshotEmojiGroups(
+    [
+      { key: 'first', label: 'First', emojis: exactTwentyThousand },
+      { key: 'second', label: 'Second', emojis: [{ emoji: '⭐', name: 'star' }] },
+    ],
+    new WeakMap(),
+    new Map(),
+  );
+  expect(overflowSnapshot.length).to.equal(1);
+  expect(groupSnapshotLimits.get(overflowSnapshot)).to.equal(true);
+
+  const singleGroupOverflow = snapshotEmojiGroups(
+    [{ key: 'over', label: 'Over', emojis: [...exactTwentyThousand, { emoji: '🔥', name: 'fire' }] }],
+    new WeakMap(),
+    new Map(),
+  );
+  expect(singleGroupOverflow[0]!.emojis.length).to.equal(20_000);
+  expect(groupSnapshotLimits.get(singleGroupOverflow)).to.equal(true);
+
+  const shortcodeOverflow = snapshotEmojiGroups(
+    [{
+      key: 'codes',
+      label: 'Codes',
+      emojis: [{
+        emoji: '🎯',
+        name: 'target',
+        shortcodes: Array.from({ length: 65 }, (_, i) => `code_${i}`),
+      }],
+    }],
+    new WeakMap(),
+    new Map(),
+  );
+  expect(shortcodeOverflow[0]!.emojis[0]!.shortcodes?.length).to.equal(64);
+  expect(groupSnapshotLimits.get(shortcodeOverflow)).to.equal(true);
 });

@@ -259,7 +259,6 @@ function resetChoicesFor(fields: readonly LyraStyleField[]): LyraStyleChoices {
   const defaults = parseLyraStyleRecord(null);
   const choices: Record<string, unknown> = {};
   for (const field of fields) {
-    if (!FOREIGN_STYLE_FIELDS.includes(field)) continue;
     choices[field] = defaults[field] ?? null;
   }
   return choices as LyraStyleChoices;

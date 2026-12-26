@@ -90,10 +90,6 @@ const EMPTY_TOKENS: readonly string[] = Object.freeze([]);
 const tokenInputFormValueAdapter: FormValueAdapter<readonly string[]> = {
   empty: EMPTY_TOKENS,
   toFormValue: () => null,
-  isEmpty: (value) => value.length === 0,
-  fromAttribute: (attribute) => stringArrayConverter.fromAttribute!(attribute) as readonly string[],
-  toAttribute: (value) => JSON.stringify(value),
-  fromFormState: (state) => readStringArrayFormDataState(state),
 };
 
 export interface LyraTokenInputEventMap {
@@ -533,14 +529,11 @@ export class LyraTokenInput extends FormAssociated(
   private tokenElement(index: number): HTMLElement | undefined {
     const start = this.renderedTokenEntries[0]?.index ?? 0;
     const candidate = this.tagsEl?.children[index - start] as HTMLElement | undefined;
-    if (candidate && this.tokenIndices.get(candidate) === index) return candidate;
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="token"]')].find(element => this.tokenIndices.get(element) === index);
+    return candidate && this.tokenIndices.get(candidate) === index ? candidate : undefined;
   }
   private syncTokenIndices(): void {
     this.tokenIndicesDirty = false;
-    const tags = this.tagsEl;
-    if (!tags) return;
-    const children = tags.children;
+    const children = this.tagsEl!.children;
     const count = Math.min(children.length, this.renderedTokenEntries.length);
     for (let i = 0; i < count; i++) {
       this.tokenIndices.set(children[i]!, this.renderedTokenEntries[i]!.index);
@@ -867,7 +860,6 @@ export class LyraTokenInput extends FormAssociated(
     this.draft = input.value;
   }
   protected override updateValidity(): void {
-    if (!this._tokens) return;
     // A barred control reports no violation at all, exactly like a native disabled input.
     const barred = this.validationBarred;
     const count = this._tokens.length;
@@ -914,7 +906,7 @@ export class LyraTokenInput extends FormAssociated(
     const data = new FormData();
     if (this.name) value.forEach((token) => data.append(this.name, token));
     this.internals.setFormValue(
-      this.name ? data : null,
+      this.name ? data : tokenInputFormValueAdapter.toFormValue(value),
       createStringArrayFormDataState(this.name, value)
     );
   }
@@ -1053,8 +1045,8 @@ export class LyraTokenInput extends FormAssociated(
       ? active.closest<HTMLElement>('[part~="token"]')
       : null;
     if (!active || !token) return;
-    const index = this.tokenIndices.get(token) ?? -1;
-    if (!Number.isInteger(index) || index < 0) return;
+    const index = this.tokenIndices.get(token);
+    if (index === undefined) return;
     if (next.length >= this.renderedTokenValues.length && next[index] === this.renderedTokenValues[index]) return;
     const repair = captureComposedFocusRepair(this, active);
     if (!repair) return;
@@ -1391,8 +1383,7 @@ export class LyraTokenInput extends FormAssociated(
           ? token?.querySelector<HTMLElement>('[part~="remove"]')
           : token?.querySelector<HTMLElement>('[part~="token-label"]')) ??
         token?.querySelector<HTMLElement>('[part~="remove"]') ??
-        this.inputEl ??
-        null;
+        this.inputEl!;
       if (applyComposedFocusRepair(pending.repair, target)) {
         target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }

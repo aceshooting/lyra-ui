@@ -1,5 +1,11 @@
 import { expect } from '@open-wc/testing';
-import { installJsdomAdoptedStyleSheetsShim, installJsdomBrowserApiShims, installJsdomFormAssociatedShim, installJsdomShims } from './jsdom-shims.js';
+import {
+  installJsdomAdoptedStyleSheetsShim,
+  installJsdomBrowserApiShims,
+  installJsdomBrowserApiShimsWithHost,
+  installJsdomFormAssociatedShim,
+  installJsdomShims,
+} from './jsdom-shims.js';
 
 interface FakeSheetPrototype {
   replaceSync?: (text: string) => void;
@@ -156,6 +162,10 @@ describe('installJsdomFormAssociatedShim', () => {
       expect(internals.validity.valid).to.equal(true);
       expect(internals.willValidate).to.equal(true);
       expect(internals.form === form).to.equal(true);
+      const outside = document.createElement('div');
+      const outsideInternals = targets.elementPrototype.attachInternals.call(outside) as Internals;
+      expect(outsideInternals.form === null).to.equal(true);
+      expect((Object.create(targets.internalsPrototype) as Internals).form === null).to.equal(true);
       internals.setValidity({ valueMissing: true }, 'Fill this in');
       expect(internals.validity.valueMissing && !internals.validity.valid).to.equal(true);
       expect(internals.validationMessage).to.equal('Fill this in');
@@ -201,9 +211,12 @@ describe('installJsdomFormAssociatedShim', () => {
     expect('setFormValue' in targets.internalsPrototype).to.equal(true);
 
     const customAttach = function (this: object): object { return Object.create(targets.internalsPrototype); };
+    const customSetFormValue = (): void => {};
     targets.elementPrototype.attachInternals = customAttach;
+    Object.defineProperty(targets.internalsPrototype, 'setFormValue', { configurable: true, value: customSetFormValue });
     secondRestore();
-    expect('setFormValue' in targets.internalsPrototype).to.equal(false);
+    expect('validity' in targets.internalsPrototype).to.equal(false);
+    expect(targets.internalsPrototype['setFormValue'] === customSetFormValue).to.equal(true);
     expect(targets.elementPrototype.attachInternals === customAttach).to.equal(true);
   });
 });
@@ -329,16 +342,32 @@ describe('installJsdomBrowserApiShims', () => {
       repeat();
       expect(media.matches).to.equal(false);
       expect(media.media).to.equal('(forced-colors: active)');
+      const noopListener = (): void => {};
+      expect(() => {
+        media.addListener(noopListener);
+        media.removeListener(noopListener);
+      }).to.not.throw();
       expect(typeof installed.matchMedia).to.equal('function');
       const element = new Element() as unknown as HTMLElement;
       const animation = element.animate([]);
       await animation.finished;
       expect(animation.playState).to.equal('finished');
+      expect(() => {
+        animation.cancel();
+        animation.finish();
+        animation.pause();
+        animation.play();
+        animation.reverse();
+        animation.updatePlaybackRate(1.5);
+      }).to.not.throw();
       expect(element.getAnimations()).to.deep.equal([]);
       const observer = new installed.IntersectionObserver(() => { throw new Error('No layout reports expected'); });
       expect(observer.takeRecords()).to.deep.equal([]);
       observer.disconnect();
-      new installed.ResizeObserver(() => { throw new Error('No layout reports expected'); }).disconnect();
+      const resizeObserver = new installed.ResizeObserver(() => { throw new Error('No layout reports expected'); });
+      resizeObserver.observe(element);
+      resizeObserver.unobserve(element);
+      resizeObserver.disconnect();
       expect(HTMLCanvasElement.prototype.getContext === context).to.equal(true);
     } finally {
       restore();
@@ -673,5 +702,73 @@ describe('installJsdomBrowserApiShims', () => {
       restoreInherited();
     }
     expect(Object.hasOwn(DerivedWarningCanvas.prototype, 'getContext')).to.equal(false);
+  });
+
+  it('mirrors browser APIs onto a distinct host global and falls back cleanly for dialog events and non-callable consoles', () => {
+    class FakeDialog extends EventTarget {
+      open = false;
+      returnValue = '';
+    }
+    const view = {
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLDialogElement: FakeDialog,
+      console: {} as unknown as Console,
+      HTMLCanvasElement: class { getContext(): null { return null; } },
+      document: { createElement: () => ({ getContext: () => null }) },
+    };
+    const hostGlobal: Record<string, unknown> = { window: view, Event };
+    const restore = installJsdomBrowserApiShimsWithHost(view, hostGlobal);
+    try {
+      expect(typeof hostGlobal['matchMedia']).to.equal('function');
+      expect((hostGlobal['matchMedia'] as (q: string) => MediaQueryList)('(prefers-color-scheme: dark)').matches).to.equal(false);
+      expect(typeof hostGlobal['ResizeObserver']).to.equal('function');
+      expect(typeof hostGlobal['IntersectionObserver']).to.equal('function');
+
+      const dialog = new FakeDialog() as unknown as HTMLDialogElement;
+      let closeEvents = 0;
+      dialog.addEventListener('close', () => { closeEvents += 1; });
+      dialog.showModal();
+      dialog.close('via-host-event');
+      expect(dialog.open).to.equal(false);
+      expect(dialog.returnValue).to.equal('via-host-event');
+      expect(closeEvents).to.equal(1);
+    } finally {
+      restore();
+    }
+    expect('matchMedia' in hostGlobal).to.equal(false);
+    expect('ResizeObserver' in hostGlobal).to.equal(false);
+    expect('IntersectionObserver' in hostGlobal).to.equal(false);
+
+    // Non-configurable undefined matchMedia and absent Event constructors do not throw.
+    class SilentDialog extends EventTarget {
+      open = false;
+      returnValue = '';
+    }
+    const lockedView = {
+      navigator: { userAgent: 'jsdom/31.0.1' },
+      EventTarget,
+      HTMLDialogElement: SilentDialog,
+    };
+    Object.defineProperty(lockedView, 'matchMedia', { value: undefined, configurable: false });
+    const bareHost: Record<string, unknown> = { window: lockedView };
+    const restoreLocked = installJsdomBrowserApiShimsWithHost(lockedView, bareHost);
+    try {
+      expect('matchMedia' in bareHost).to.equal(false);
+      expect(typeof bareHost['ResizeObserver']).to.equal('function');
+      const dialog = new SilentDialog() as unknown as HTMLDialogElement;
+      dialog.show();
+      dialog.close('silent');
+      expect(dialog.open).to.equal(false);
+      expect(dialog.returnValue).to.equal('silent');
+    } finally {
+      restoreLocked();
+    }
+
+    // Opting in to browserApis via installJsdomShims is a safe idempotent no-op in real browsers.
+    const restoreCombined = installJsdomShims({ browserApis: true });
+    restoreCombined();
+    restoreCombined();
+    expect(typeof window.matchMedia).to.equal('function');
   });
 });

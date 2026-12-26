@@ -238,13 +238,17 @@ export class LyraAudioVisualizer extends LyraElement {
     this.scheduleDraw();
   }
 
-  private get hasUsableAudioStream(): boolean {
-    if (!this.stream || typeof this.stream.getAudioTracks !== 'function') return false;
+  private isUsableAudioStream(stream: MediaStream | null): stream is MediaStream {
+    if (!stream || typeof stream.getAudioTracks !== 'function') return false;
     try {
-      return this.stream.getAudioTracks().some((track) => track.readyState !== 'ended');
+      return stream.getAudioTracks().some((track) => track.readyState !== 'ended');
     } catch {
       return false;
     }
+  }
+
+  private get hasUsableAudioStream(): boolean {
+    return this.isUsableAudioStream(this.stream);
   }
 
   private disconnectSourceNode(node: MediaStreamAudioSourceNode | undefined = this.sourceNode): void {
@@ -271,7 +275,8 @@ export class LyraAudioVisualizer extends LyraElement {
       this.wiredStream = undefined;
       this.wiredMode = undefined;
     }
-    if (!this.isConnected || !this.hasUsableAudioStream) {
+    const stream = this.stream;
+    if (!this.isConnected || !this.isUsableAudioStream(stream)) {
       this.disconnectSourceNode();
       this.sourceNode = undefined;
       this.analyser = undefined;
@@ -282,8 +287,6 @@ export class LyraAudioVisualizer extends LyraElement {
       return;
     }
 
-    const stream = this.stream;
-    if (!stream) return;
     const owner = this.ownerDocument.defaultView;
     if (!owner) return;
 

@@ -6,8 +6,18 @@ import {
   getLyraStyle,
   resetLyraStyle,
   setLyraStyle,
+  type LyraLookId,
   type LyraStyleChangeDetail,
+  type LyraStyleChoices,
 } from '../../../theme/theme.js';
+import {
+  applyOwnerDocumentStyle,
+  isForeignStyleDocument,
+  readOwnerDocumentStyle,
+  rememberOwnerDocumentStyle,
+  selectOwnerDocumentLookChange,
+  selectOwnerDocumentStyleChange,
+} from './style-panel-owner-document.js';
 import type { LyraSegmented } from '../../layout/segmented/segmented.class.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraSlider } from '../../forms/slider/slider.class.js';
@@ -336,4 +346,193 @@ it('handles custom and cleared accents plus superseded optional sheet loads in a
   swatchControl.dispatchEvent(new frameWin.CustomEvent('lr-change', { detail: { value: 'sapphire' }, bubbles: true, composed: true }));
   await waitUntil(() => frameDoc.documentElement.getAttribute('data-lr-accent') === 'sapphire');
   expect(frameDoc.documentElement.getAttribute('data-lr-accent')).to.equal('sapphire');
+});
+
+describe('style-panel-owner-document helpers', () => {
+  it('reads defaults from documents without documentElement, honors data-lr-look, and resolves system mode across views', () => {
+    expect(isForeignStyleDocument(document)).to.equal(false);
+    const xmlNoRoot = document.implementation.createDocument(null, null);
+    expect(isForeignStyleDocument(xmlNoRoot)).to.equal(true);
+    const fallbackStyle = readOwnerDocumentStyle(xmlNoRoot);
+    expect(fallbackStyle.mode).to.equal('system');
+    expect(fallbackStyle.resolvedMode).to.equal('light');
+
+    const detached = document.implementation.createHTMLDocument('detached');
+    detached.documentElement.setAttribute('data-lr-look', 'material');
+    detached.documentElement.setAttribute('data-lr-mode', 'system');
+    const detachedStyle = readOwnerDocumentStyle(detached);
+    expect(detachedStyle.look).to.equal('material');
+    expect(detachedStyle.resolvedMode).to.equal('light');
+
+    // View without matchMedia also falls back cleanly to light for mode="system".
+    const noMatchMediaRoot = document.createElement('html');
+    noMatchMediaRoot.setAttribute('data-lr-mode', 'system');
+    const noMatchMediaDoc = { documentElement: noMatchMediaRoot, defaultView: {} } as unknown as Document;
+    expect(readOwnerDocumentStyle(noMatchMediaDoc).resolvedMode).to.equal('light');
+
+    // View matchMedia dark vs light resolution for mode="system", plus fallback CustomEvent constructor.
+    const dispatched: LyraStyleChangeDetail[] = [];
+    const makeMockDoc = (dark: boolean) => {
+      const root = document.createElement('html');
+      root.setAttribute('data-lr-mode', 'system');
+      const view = {
+        matchMedia: () => ({ matches: dark }),
+        dispatchEvent: (event: Event) => {
+          dispatched.push((event as CustomEvent<LyraStyleChangeDetail>).detail);
+          return true;
+        },
+      };
+      return { documentElement: root, defaultView: view } as unknown as Document;
+    };
+    const darkDoc = makeMockDoc(true);
+    expect(readOwnerDocumentStyle(darkDoc).resolvedMode).to.equal('dark');
+    const lightDoc = makeMockDoc(false);
+    expect(readOwnerDocumentStyle(lightDoc).resolvedMode).to.equal('light');
+
+    // applyOwnerDocumentStyle on view without CustomEvent falls back to ambient CustomEvent; detached skips dispatch.
+    const detail = applyOwnerDocumentStyle(darkDoc, { mode: 'dark' });
+    expect(detail.style.mode).to.equal('dark');
+    expect(dispatched.length).to.equal(1);
+    const detachedDetail = applyOwnerDocumentStyle(detached, { mode: 'light' });
+    expect(detachedDetail.style.mode).to.equal('light');
+    rememberOwnerDocumentStyle(detached, detachedDetail.style);
+    expect(readOwnerDocumentStyle(detached).mode).to.equal('light');
+  });
+
+  it('merges explicit resets, object looks, and accentName overrides cleanly', () => {
+    const doc = document.implementation.createHTMLDocument('merge');
+    const setDetail = applyOwnerDocumentStyle(doc, {
+      look: { id: 'material' } as unknown as LyraLookId,
+      surface: 'glass',
+      surfaceOpacity: 0.8,
+      density: 'compact',
+      mode: 'dark',
+      contrast: 'more',
+      motion: 'reduce',
+      shape: 'square',
+      elevation: 'flat',
+      typography: 'arabic',
+      chartPalette: 'lyra',
+      accentName: 'ruby',
+    });
+    expect(setDetail.style.look).to.equal('material');
+    expect(setDetail.style.accentName).to.equal('ruby');
+    expect(setDetail.style.contrast).to.equal('more');
+    expect(setDetail.style.motion).to.equal('reduce');
+    expect(setDetail.style.shape).to.equal('square');
+    expect(setDetail.style.typography).to.equal('arabic');
+    expect(setDetail.style.chartPalette).to.equal('lyra');
+
+    // Unknown accentName leaves accent untouched; null accentName removes accentName while keeping color.
+    const keepAccent = applyOwnerDocumentStyle(doc, { accentName: 'not-a-gemstone' as never });
+    expect(keepAccent.style.accentName).to.equal('ruby');
+    const clearedName = applyOwnerDocumentStyle(doc, { accentName: null });
+    expect(clearedName.style.accentName).to.equal(null);
+
+    // Null resets every axis back to defaults (and deletes optional axes).
+    const resetDetail = applyOwnerDocumentStyle(doc, {
+      look: null,
+      surface: null,
+      surfaceOpacity: null,
+      density: null,
+      mode: null,
+      contrast: null,
+      motion: null,
+      shape: null,
+      elevation: null,
+      typography: null,
+      chartPalette: null,
+      accent: null,
+    } as unknown as LyraStyleChoices);
+    expect(resetDetail.style.contrast).to.equal(undefined);
+    expect(resetDetail.style.motion).to.equal(undefined);
+    expect(resetDetail.style.elevation).to.equal(undefined);
+    expect(resetDetail.style.typography).to.equal(undefined);
+    expect(resetDetail.style.accent).to.equal(null);
+  });
+
+  it('supports accentName selection, look-only loaders, retries, superseding failures, and no-op look picks', async () => {
+    const doc = document.implementation.createHTMLDocument('select');
+    const accentDetail = selectOwnerDocumentStyleChange(doc, { choices: { accentName: 'emerald' } }) as LyraStyleChangeDetail;
+    expect(accentDetail.style.accentName).to.equal('emerald');
+
+    // No-op look change returns null when already on that look.
+    const initialLook = readOwnerDocumentStyle(doc).look;
+    expect(selectOwnerDocumentLookChange(doc, initialLook)).to.equal(null);
+
+    // Loader without ensureField delegates look to ensure() and skips non-look fields.
+    const lookOnlyLoader = {
+      failed: 'material',
+      pending: '',
+      ensure: () => Promise.resolve(true),
+    };
+    (doc as unknown as Record<symbol, unknown>)[OPTIONAL_LOOK_LOADER_KEY] = lookOnlyLoader;
+    const lookRetry = await selectOwnerDocumentStyleChange(doc, {
+      choices: { look: 'material', density: 'compact' },
+    });
+    expect(lookRetry?.changed).to.include('look');
+    expect(lookRetry?.style.density).to.equal('compact');
+
+    // Retrying failedFields for look, surface, and density marks each recovered, and superseded failures do not reject.
+    let resolveFailingDensity: ((ok: boolean) => void) | undefined;
+    const fieldLoader = {
+      failed: '',
+      pending: '',
+      failedFields: new Map<string, string>([
+        ['look', 'lyra'],
+        ['surface', 'glass'],
+        ['density', 'comfortable'],
+      ]),
+      ensure: () => Promise.resolve(true),
+      ensureField(field: string, value: string): Promise<boolean> {
+        if (field === 'density' && value === 'compact') {
+          return new Promise<boolean>((resolve) => { resolveFailingDensity = resolve; });
+        }
+        return Promise.resolve(true);
+      },
+    };
+    (doc as unknown as Record<symbol, unknown>)[OPTIONAL_LOOK_LOADER_KEY] = fieldLoader;
+    const recoveredAll = await selectOwnerDocumentStyleChange(doc, {
+      choices: { look: 'lyra', surface: 'glass', density: 'comfortable' },
+    });
+    expect(recoveredAll?.changed).to.include('look');
+    expect(recoveredAll?.changed).to.include('surface');
+    expect(recoveredAll?.changed).to.include('density');
+
+    // Superseded failing density request resolves to null without throwing.
+    const stalePromise = selectOwnerDocumentStyleChange(doc, { choices: { density: 'compact' } });
+    const winningPromise = selectOwnerDocumentStyleChange(doc, { choices: { density: 'touch' } });
+    resolveFailingDensity?.(false);
+    expect(await stalePromise).to.equal(null);
+    expect((await winningPromise)?.style.density).to.equal('touch');
+
+    // Resetting fields (including non-sheet fields like mode) with a loader hits resetChoicesFor and the empty-sheet skip.
+    const resetWithLoader = await selectOwnerDocumentStyleChange(doc, { fields: ['look', 'mode'] });
+    expect(resetWithLoader?.changed).to.include('mode');
+
+    // Superseded selectOwnerDocumentLookChange resolves null whether the superseded promise resolves true or false.
+    let resolveFirstLook: ((ok: boolean) => void) | undefined;
+    let resolveSecondLook: ((ok: boolean) => void) | undefined;
+    let lookCalls = 0;
+    (doc as unknown as Record<symbol, unknown>)[OPTIONAL_LOOK_LOADER_KEY] = {
+      failed: '',
+      pending: '',
+      ensure: () => {
+        lookCalls += 1;
+        if (lookCalls === 1) return new Promise<boolean>((resolve) => { resolveFirstLook = resolve; });
+        if (lookCalls === 2) return new Promise<boolean>((resolve) => { resolveSecondLook = resolve; });
+        return Promise.resolve(true);
+      },
+    };
+    let failureCalls = 0;
+    const supersededTrue = selectOwnerDocumentLookChange(doc, 'shadcn', () => { failureCalls += 1; });
+    const supersededFalse = selectOwnerDocumentLookChange(doc, 'lyra', () => { failureCalls += 1; });
+    const winner = selectOwnerDocumentLookChange(doc, 'material', () => { failureCalls += 1; });
+    resolveFirstLook?.(true);
+    resolveSecondLook?.(false);
+    expect(await supersededTrue).to.equal(null);
+    expect(await supersededFalse).to.equal(null);
+    expect((await winner)?.style.look).to.equal('material');
+    expect(failureCalls).to.equal(0);
+  });
 });

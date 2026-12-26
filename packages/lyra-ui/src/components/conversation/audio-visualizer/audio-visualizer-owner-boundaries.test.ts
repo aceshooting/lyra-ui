@@ -192,3 +192,126 @@ for (const operation of ['mode change', 'stream replacement'] as const) {
     } finally { reject = false; el?.remove(); restore(); }
   });
 }
+
+describe('audio visualizer lifecycle rejections, same-mode updates, reduced-motion retry, and blank ambient duration', () => {
+  it('swallows rejected AudioContext resume, suspend, and close promises and skips redundant mode rewires', async () => {
+    let resumes = 0;
+    let suspends = 0;
+    let closes = 0;
+    let analyserCreates = 0;
+    let throwAnalyser = false;
+    class RejectingLifecycleContext extends EventTarget {
+      state = 'running';
+      createMediaStreamSource() {
+        return { connect() {}, disconnect() {} };
+      }
+      createAnalyser() {
+        analyserCreates += 1;
+        if (throwAnalyser) throw new Error('analyser creation failed');
+        return {
+          fftSize: 256,
+          frequencyBinCount: 128,
+          getByteTimeDomainData(data: Uint8Array) { data.fill(200); },
+        };
+      }
+      resume(): Promise<void> {
+        resumes += 1;
+        return Promise.reject(new Error('resume denied'));
+      }
+      suspend(): Promise<void> {
+        suspends += 1;
+        return Promise.reject(new Error('suspend denied'));
+      }
+      close(): Promise<void> {
+        closes += 1;
+        this.state = 'closed';
+        return Promise.reject(new Error('close denied'));
+      }
+    }
+    const stream = { getAudioTracks: () => [{ readyState: 'live' } as MediaStreamTrack] } as MediaStream;
+    const restore = replaceOwnProperty(window, 'AudioContext', RejectingLifecycleContext);
+    let el: LyraAudioVisualizer | undefined;
+    try {
+      el = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer style="width:120px;height:48px" .stream=${stream}></lr-audio-visualizer>`);
+      await waitUntil(() => resumes === 1, 'resume was attempted');
+
+      // Switch bars -> waveform -> bars on the live analyser so both fftSize branches execute.
+      el.mode = 'waveform';
+      await el.updateComplete;
+      el.mode = 'bars';
+      await el.updateComplete;
+
+      // Same-task mode round-trip hits the wiredStream/wiredMode no-op guard without rebuilding analyser.
+      el.mode = 'waveform';
+      el.mode = 'bars';
+      await el.updateComplete;
+      expect(analyserCreates).to.equal(1);
+
+      // Clearing stream suspends with a rejected promise cleanly.
+      el.stream = null;
+      await el.updateComplete;
+      expect(suspends).to.equal(1);
+
+      // Re-attaching stream and disconnecting closes via closeAudioContext() with a rejected promise.
+      el.stream = stream;
+      await el.updateComplete;
+      el.remove();
+      expect(closes).to.equal(1);
+
+      // Failed analyser construction closes via syncAnalyser()'s catch block with a rejected promise.
+      throwAnalyser = true;
+      const closesBeforeBroken = closes;
+      const broken = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer style="width:120px;height:48px" .stream=${stream}></lr-audio-visualizer>`);
+      await broken.updateComplete;
+      expect(closes).to.be.greaterThan(closesBeforeBroken);
+      broken.remove();
+    } finally {
+      el?.remove();
+      restore();
+    }
+  });
+
+  it('retries throttled reduced-motion ambient frames and falls back cleanly when ambient duration tokens are blank', async () => {
+    const origMatchMedia = window.matchMedia.bind(window);
+    const restoreMatchMedia = replaceOwnProperty(window, 'matchMedia', (query: string) => {
+      if (query.includes('prefers-reduced-motion')) {
+        return Object.assign(new EventTarget(), {
+          matches: true,
+          media: query,
+          onchange: null,
+          addListener() {},
+          removeListener() {},
+        }) as unknown as MediaQueryList;
+      }
+      return origMatchMedia(query);
+    });
+    let el: LyraAudioVisualizer | undefined;
+    try {
+      el = await fixture<LyraAudioVisualizer>(html`
+        <lr-audio-visualizer style="width:120px;height:48px" state="listening"></lr-audio-visualizer>
+      `);
+      await paintedCanvas(el);
+      // Trigger a second ambient draw immediately within the 500ms reduced-motion throttle window.
+      el.state = 'speaking';
+      await el.updateComplete;
+      // wait-reason: reduced-motion ambient redraws throttle on a 500ms retry timer before repainting.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const canvas = await paintedCanvas(el);
+      expect(canvas.width).to.be.greaterThan(0);
+    } finally {
+      el?.remove();
+      restoreMatchMedia();
+    }
+
+    // Blank ambient duration custom property falls through both CSS properties to DEFAULT_AMBIENT_DURATION_MS.
+    const blank = await fixture<LyraAudioVisualizer>(html`
+      <lr-audio-visualizer style="width:120px;height:48px;--lr-duration-ambient: ;" state="thinking"></lr-audio-visualizer>
+    `);
+    try {
+      const canvas = await paintedCanvas(blank);
+      expect(canvas.width).to.be.greaterThan(0);
+    } finally {
+      blank.remove();
+    }
+  });
+});

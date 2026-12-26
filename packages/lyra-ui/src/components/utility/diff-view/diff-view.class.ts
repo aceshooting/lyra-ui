@@ -483,14 +483,21 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     count: number;
   };
 
+  private loadVirtualList: () => Promise<unknown> = () => import('../../lr-virtual-list.js');
+
   private ensureVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.virtualListLoad) return;
-    const load = import('../../lr-virtual-list.js').then(() => {
-      if (this.virtualListLoad === load) this.virtualListLoad = undefined;
-      if (this.isConnected) this.requestUpdate();
-    }, () => {
-      if (this.virtualListLoad === load) this.virtualListLoad = undefined;
-    });
+    let load!: Promise<void>;
+    load = (async () => {
+      try {
+        await this.loadVirtualList();
+        if (this.isConnected) this.requestUpdate();
+      } catch {
+        // Chunk load failure falls back cleanly; a later render may retry.
+      } finally {
+        if (this.virtualListLoad === load) this.virtualListLoad = undefined;
+      }
+    })();
     this.virtualListLoad = load;
   }
 
@@ -549,17 +556,17 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  re-runs `renderUnified()`/`renderSplit()` or rebuilds virtual-list render callbacks. */
   private syncActiveMatch(): void {
     const activeOp = this.activeMatchOpIndex();
-    for (const previous of this.activeMatchElements) {
-      if (previous.isConnected && Number(previous.getAttribute('data-op-index')) !== activeOp) {
-        previous.removeAttribute('data-active-match');
-      }
-    }
     if (activeOp < 0) {
       for (const stale of this.renderRoot.querySelectorAll<HTMLElement>('[part="line"][data-active-match]')) {
         stale.removeAttribute('data-active-match');
       }
       this.activeMatchElements = [];
       return;
+    }
+    for (const previous of this.activeMatchElements) {
+      if (previous.isConnected && Number(previous.getAttribute('data-op-index')) !== activeOp) {
+        previous.removeAttribute('data-active-match');
+      }
     }
     const next = Array.from(
       this.renderRoot.querySelectorAll<HTMLElement>(`[part="line"][data-op-index="${activeOp}"]`),
@@ -971,7 +978,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const side = this.layout === 'split'
       ? bodies.find((body) => body.matches('[part="side"]') && body.contains(target))
       : undefined;
-    const base = this.baseElement ?? bodies.find((body) => body.matches('[part="base"]')) ?? null;
+    const base = this.baseElement;
     if (side) {
       revealInKnownScrollers(target, { horizontal: side, vertical: base });
     } else {
@@ -1127,7 +1134,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     this.emitSearchChange();
     if (!isCurrent()) return 0;
     if (active && !(await this.scrollOpIndexIntoView(active.opIndex, isCurrent))) return 0;
-    return isCurrent() ? count : 0;
+    return count;
   }
 
   /** Advances to the next match, wrapping to the first after the last. Resolves `true` once the
@@ -1232,7 +1239,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private readonly renderUnifiedVirtualRow = (row: DiffVirtualUnifiedRow): TemplateResult => {
     if (row.kind === 'fold') return this.foldMarker(row.count);
-    const context = this.currentLineContext ?? this.lineRenderContext();
+    const context = this.currentLineContext!;
     const marker = row.op.type === 'add' ? '+' : row.op.type === 'remove' ? '-' : ' ';
     const lines = row.op.type === 'add' ? this.highlightedNewLines : this.highlightedOldLines;
     return this.renderDiffLine(row.op, marker, this.renderInlineContent(row.op, lines?.[row.lineIndex]), context);
@@ -1242,7 +1249,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     if (row.kind === 'fold') {
       return html`<div class="split-virtual-row"><div class="split-virtual-cell">${this.foldMarker(row.count)}</div><div class="split-virtual-cell">${this.foldMarker(row.count)}</div></div>`;
     }
-    const context = this.currentLineContext ?? this.lineRenderContext();
+    const context = this.currentLineContext!;
     return html`<div class="split-virtual-row"><div class="split-virtual-cell">${this.renderSplitCell(row.left, row.leftLineIndex, this.highlightedOldLines, context)}</div><div class="split-virtual-cell">${this.renderSplitCell(row.right, row.rightLineIndex, this.highlightedNewLines, context, row.right?.type !== 'equal')}</div></div>`;
   };
 
@@ -1282,13 +1289,13 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const highlight = context.perOp.get(op);
     const owner = allowAction && highlight && context.owners.get(highlight) === op ? highlight : undefined;
     const ownerLabel = owner
-      ? this.highlightActionLabel(owner, context.order.get(owner) ?? 0, context.total)
+      ? this.highlightActionLabel(owner, context.order.get(owner)!, context.total)
       : '';
     const text = html`${marker} ${content}`;
     return html`<div
       part="line"
       data-type=${op.type}
-      data-op-index=${index ?? nothing}
+      data-op-index=${index!}
       ?data-match=${isMatch}
       ?data-active-match=${isActiveMatch}
       data-highlight=${highlight ? highlight.tone ?? 'accent' : nothing}
@@ -1357,7 +1364,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
             count: items.length,
             itemAt: (index) => items[index]!,
             keyAt: (index) => items[index]!.key,
-            indexOfKey: (key) => (typeof key === 'string' ? (rowIndexByKey.get(key) ?? -1) : -1),
+            indexOfKey: (key) => rowIndexByKey.get(String(key)) ?? -1,
           };
           cached = {
             ops: this.diffOps,
@@ -1486,7 +1493,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
             count: items.length,
             itemAt: (index) => items[index]!,
             keyAt: (index) => items[index]!.key,
-            indexOfKey: (key) => (typeof key === 'string' ? (rowIndexByKey.get(key) ?? -1) : -1),
+            indexOfKey: (key) => rowIndexByKey.get(String(key)) ?? -1,
           };
           cached = {
             ops: this.diffOps,
@@ -1580,7 +1587,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   ): TemplateResult {
     if (!op) return html`<div part="line" data-type="empty"></div>`;
     const marker = op.type === 'add' ? '+' : op.type === 'remove' ? '-' : ' ';
-    const highlighted = lineIndex >= 0 ? highlightedLines?.[lineIndex] : undefined;
+    const highlighted = highlightedLines?.[lineIndex];
     return this.renderDiffLine(op, marker, this.renderInlineContent(op, highlighted), context, allowAction);
   }
 
