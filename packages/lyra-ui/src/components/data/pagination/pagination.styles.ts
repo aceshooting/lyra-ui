@@ -2,7 +2,7 @@ import { visuallyHidden } from '../../../internal/a11y.js';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -519,9 +519,59 @@ export const styles = css`
   [part="live-region"].sr-only {
     ${visuallyHidden}
   }
+  ${forcedColorsPart('[part~="page-current"]:not(:disabled):not([aria-disabled="true"])')}
+  ${forcedColorsInteractiveOutline(
+    '[part~="first-button"]:not(:disabled):not([aria-disabled="true"]), [part~="previous-button"]:not(:disabled):not([aria-disabled="true"]), [part~="next-button"]:not(:disabled):not([aria-disabled="true"]), [part~="last-button"]:not(:disabled):not([aria-disabled="true"]), [part~="ellipsis"]:not(:disabled):not([aria-disabled="true"]), [part~="page"]:not([part~="page-current"]):not(:disabled):not([aria-disabled="true"]), input[part="page-input"]:not(:disabled), [part="page-size"]:not(:disabled)',
+  )}
   @media (forced-colors: active) {
-    [part~="page-current"] { forced-color-adjust: none; transition: none; }
+    :host(:is([appearance="filled"], [appearance="plain"])) :is(
+      [part~="first-button"],
+      [part~="previous-button"],
+      [part~="next-button"],
+      [part~="last-button"],
+      [part~="ellipsis"],
+      [part~="page"],
+      input[part="page-input"],
+      [part="page-size"]
+    ):not(:disabled):not([aria-disabled="true"]) {
+      border-color: ButtonText;
+    }
+    [part~="page-current"]:not(:disabled):not([aria-disabled="true"]),
+    [part~="page-current"]:not(:disabled):not([aria-disabled="true"]):is(:hover, :active) {
+      forced-color-adjust: none;
+      transition: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part~="page-current"]:not(:disabled):not([aria-disabled="true"]):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    input[part="page-input"]:where([aria-invalid="true"]) {
+      border-style: dashed;
+      border-width: var(--lr-border-width-medium);
+      border-color: LinkText;
+    }
+    [part~="first-button"]:where(:disabled),
+    [part~="previous-button"]:where(:disabled),
+    [part~="next-button"]:where(:disabled),
+    [part~="last-button"]:where(:disabled),
+    [part~="ellipsis"]:where(:disabled),
+    [part~="page"]:where(:disabled),
+    input[part="page-input"]:where(:disabled),
+    [part="page-size"]:where(:disabled),
+    [part~="button"]:where([aria-disabled="true"]) {
+      forced-color-adjust: auto;
+      opacity: 1;
+      background: Canvas;
+      border-color: GrayText;
+      color: GrayText;
+    }
+    [part~="page-current"]:is(:disabled, [aria-disabled="true"]):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
-  ${forcedColorsPart('[part~="page-current"]')}
   ${formControlTouchFontFloor(css`input[part="page-input"], [part="page-size"]`)}
 `;

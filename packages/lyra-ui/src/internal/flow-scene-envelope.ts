@@ -1,4 +1,4 @@
-import type { FlowEdge, FlowHandle, FlowNode } from '../components/data/flow-canvas/flow-types.js';
+import type { FlowEdge, FlowHandle, FlowNode } from './flow-types.js';
 import { readOwnDataValue } from './data-descriptors.js';
 import { normalizeFlowVariant } from './flow-model.js';
 import type { SceneDomain, SceneReader } from './graph-scene-controller.js';

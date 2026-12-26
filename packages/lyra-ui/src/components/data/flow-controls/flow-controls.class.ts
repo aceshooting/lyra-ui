@@ -7,7 +7,7 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { verticalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';
-import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
+import type { FlowStructureSnapshot } from '../../../internal/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { styles } from './flow-controls.styles.js';

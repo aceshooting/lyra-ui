@@ -138,12 +138,34 @@ export const styles = css`
   /* Forced colors repaint every author background as Canvas, which would erase the dot -- the only
      mark of the checked state -- against its Canvas circle. */
   @media (forced-colors: active) {
+    :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):hover [part~="circle"] {
+      border-color: Highlight;
+    }
+    :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):active:not(:focus-visible) [part~="circle"] {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host(:state(user-invalid)) [part~="circle"] {
+      border-style: dashed;
+      border-width: var(--lr-border-width-medium);
+      border-color: LinkText;
+    }
     [part~="dot"] {
       forced-color-adjust: none;
       background: Highlight;
     }
     /* A disabled radio keeps its checked mark, but in the system's disabled colour rather than the
        active Highlight an operable control uses. */
+    :host(:disabled) [part~="base"],
+    [part~="base"][part~="disabled"] {
+      opacity: 1;
+      color: GrayText;
+    }
+    :host(:disabled) [part="label"],
+    [part~="base"][part~="disabled"] [part="label"] {
+      color: GrayText;
+    }
     :host(:disabled) [part~="dot"],
     [part~="base"][part~="disabled"] [part~="dot"] {
       background: GrayText;

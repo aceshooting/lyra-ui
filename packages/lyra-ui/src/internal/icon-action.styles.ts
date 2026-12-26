@@ -89,30 +89,6 @@ export function iconActionStyles(selector: string, fallbacks: IconActionFallback
   ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }`);
 }
 
-/**
- * The complete bordered, surface-filled icon-action recipe for one or more comma-separated
- * `selector`s, combining {@link outlinedIconActionDefaults}, {@link iconAction}, hit-target floor,
- * optional {@link iconCentring} (on by default), hover/press states, focus ring, and disabled state.
- */
-export function outlinedIconActionStyles(
-  selector: string,
-  hoverBackground: string,
-  options: { readonly iconOnly?: boolean } = {},
-): CSSResult {
-  const parts = selector.split(',').map((part) => part.trim()).filter(Boolean);
-  const joinWith = (suffix: string): string => parts.map((part) => `${part}${suffix}`).join(', ');
-  const enabledHover = joinWith(":where(:not(:disabled):not([aria-disabled='true'])):hover");
-  const enabledActive = joinWith(":where(:not(:disabled):not([aria-disabled='true'])):active");
-  const focused = joinWith(':focus-visible');
-  const disabled = parts.map((part) => `${part}:disabled, ${part}[aria-disabled='true']`).join(', ');
-  const centring = options.iconOnly === false ? '' : iconCentring.cssText;
-  return unsafeCSS(`${parts.join(', ')} { ${outlinedIconActionDefaults(hoverBackground).cssText} ${iconHitTarget.cssText} ${iconAction.cssText} ${centring} }
-  ${enabledHover} { ${iconActionHover.cssText} }
-  ${enabledActive} { ${iconActionActive.cssText} }
-  ${focused} { ${focusRing.cssText} }
-  ${disabled} { ${disabledControl.cssText} }`);
-}
-
 /** Options for {@link outlinedActionStyles}; all are author-controlled CSS. */
 export interface OutlinedActionOptions {
   /** Padding of the action (default: the compact text-action padding); `false` leaves the native padding. */

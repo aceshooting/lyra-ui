@@ -1,4 +1,5 @@
 import { formControlActionRow, activeFill, activeTint, disabledControl, focusRing, formControlIconHitTarget, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
@@ -292,17 +293,15 @@ export const styles = css`
   [part~="tag"] [part="unknown-value"] {
     color: inherit;
   }
-  /* Same compact-chip-remove pattern as lr-chip's [part='remove-button']: the hit target meets the
-     --lr-icon-button-size floor while the visible glyph stays a compact 1rem close icon (font-size:
-     var(--lr-font-size-m), independent of --lr-combobox-tag-font-size, which shrinks below that at
-     size="xs"/"s") -- a small inline pill grown to 40px would balloon the tags row. The negative
-     margin pulls the enlarged hit area back into the tag's own padding, leaving the visible
-     footprint and the row's layout box unchanged. */
+  /* Keeps the full target inside the tag's layout box without overhanging adjacent tags or controls
+     under coarse pointers (matching lr-chip's [part='remove-button'] contract). */
   [part~="tag__remove-button"] {
+    flex: 0 0 auto;
     display: inline-flex;
     ${iconHitTarget}
-    margin: calc((var(--lr-icon-button-size) - var(--lr-size-1rem)) / -2);
+    margin: 0;
     border: none;
+    border-radius: var(--lr-combobox-tag-radius, var(--lr-radius));
     background: none;
     cursor: pointer;
     color: inherit;
@@ -554,6 +553,7 @@ export const styles = css`
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   ${dataStateRetryStyles}
+  ${forcedColorsInteractiveOutline('[part="clear-button"]:not(:disabled), [part~="tag__remove-button"]:not(:disabled)')}
 
   @media (forced-colors: active) {
     :host([appearance="filled"]) [part="combobox"],

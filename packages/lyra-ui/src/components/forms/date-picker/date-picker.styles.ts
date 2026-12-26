@@ -559,8 +559,11 @@ export const styles = css`
         [part="previous"],
         [part="next"],
         [part="title"],
+        [part="month-select"],
+        [part="year-select"],
         [part~="day"],
-        [part~="view-item"]
+        [part~="view-item"],
+        [part~="preset-button"]:not([data-active])
       ):hover:not(:disabled):not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: var(--lr-size-neg-1px);
@@ -569,8 +572,11 @@ export const styles = css`
         [part="previous"],
         [part="next"],
         [part="title"],
-        [part~="day"],
-        [part~="view-item"]
+        [part="month-select"],
+        [part="year-select"],
+        [part~="day"]:not([part~="day-selected"]):not([part~="day-range-start"]):not([part~="day-range-end"]),
+        [part~="view-item"]:not([part~="view-item-selected"]),
+        [part~="preset-button"]:not([data-active])
       ):active:not(:disabled):not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
     }
@@ -582,41 +588,71 @@ export const styles = css`
     :where([part~="day-range-preview"]):not(:focus-visible) {
       outline-style: dashed;
     }
-    [part~="day-selected"],
-    [part~="day-range-start"],
-    [part~="day-range-end"],
-    [part~="view-item-selected"],
+    [part~="day-selected"]:not(:disabled),
+    [part~="day-range-start"]:not(:disabled),
+    [part~="day-range-end"]:not(:disabled),
+    [part~="view-item-selected"]:not(:disabled):not([part~="view-item-disabled"]),
     [part~="day-selected"]:hover:not(:disabled),
     [part~="day-selected"]:active:not(:disabled),
     [part~="day-range-start"]:hover:not(:disabled),
     [part~="day-range-start"]:active:not(:disabled),
     [part~="day-range-end"]:hover:not(:disabled),
     [part~="day-range-end"]:active:not(:disabled),
-    [part~="view-item-selected"]:hover:not(:disabled),
-    [part~="view-item-selected"]:active:not(:disabled) {
+    [part~="view-item-selected"]:hover:not(:disabled):not([part~="view-item-disabled"]),
+    [part~="view-item-selected"]:active:not(:disabled):not([part~="view-item-disabled"]) {
       forced-color-adjust: none;
       background-color: Highlight;
       background-image: none;
       color: HighlightText;
     }
-    :where([part~="day-selected"], [part~="view-item-selected"]):not(:focus-visible) {
+    :where([part~="day-selected"], [part~="day-range-start"], [part~="day-range-end"], [part~="view-item-selected"]):not(:disabled):not([part~="view-item-disabled"]):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :where([part~="day-selected"], [part~="view-item-selected"]):not(:disabled):not([part~="view-item-disabled"]):not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
     }
     :where([part~="day-today"], [part~="view-item-today"]):not(:focus-visible) {
       outline-style: dotted;
     }
+    :host([disabled]) {
+      opacity: 1;
+    }
+    [part="month-select"]:disabled,
+    [part="year-select"]:disabled,
+    [part~="preset-button"]:disabled {
+      forced-color-adjust: auto;
+      opacity: 1;
+      border-color: GrayText;
+      background-color: Canvas;
+      color: GrayText;
+    }
     [part~="day"]:disabled,
     [part~="view-item-disabled"] {
+      forced-color-adjust: auto;
+      opacity: 1;
+      background-color: Canvas;
       color: GrayText;
-      forced-color-adjust: none;
     }
-    [part~="preset-button"][data-active],
+    [part~="day-selected"]:disabled:not(:focus-visible),
+    [part~="day-range-start"]:disabled:not(:focus-visible),
+    [part~="day-range-end"]:disabled:not(:focus-visible),
+    [part~="view-item-selected"][part~="view-item-disabled"]:not(:focus-visible),
+    [part~="preset-button"][data-active]:disabled:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part~="preset-button"][data-active]:not(:disabled),
     [part~="preset-button"][data-active]:hover:not(:disabled),
     [part~="preset-button"][data-active]:active:not(:disabled) {
       forced-color-adjust: none;
       background-color: Highlight;
       background-image: none;
       color: HighlightText;
+    }
+    [part~="preset-button"][data-active]:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
     }
   }
 `;

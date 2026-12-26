@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
@@ -27,4 +28,12 @@ export const styles = css`
     background-color: ${activeFill('var(--lr-color-surface)')};
   }
   [part='presets']:focus-visible { ${focusRing} }
+  ${forcedColorsInteractiveOutline("[part='presets']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='presets']:disabled {
+      opacity: 1;
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
 `;

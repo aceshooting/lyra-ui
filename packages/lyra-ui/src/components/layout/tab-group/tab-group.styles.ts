@@ -332,6 +332,7 @@ export const styles = css`
     border-block-end: var(--lr-border-width-medium) solid transparent;
     margin-block-end: calc(-1 * var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))));
     padding: var(--lr-tab-group-tab-padding, var(--lr-space-s) var(--lr-space-xs));
+    min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-tab-group-tab-min-block-size, auto);
     font: inherit;
     font-size: var(--lr-tab-group-tab-font-size, inherit);
@@ -567,7 +568,7 @@ export const styles = css`
      vertical tabs so selection toggles only paint its colour instead of shifting the box by 3px. */
   :host([placement="start"]) [part="tab"],
   :host([placement="end"]) [part="tab"] {
-    min-inline-size: 0;
+    min-inline-size: var(--lr-size-1-5rem);
     max-inline-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -638,6 +639,14 @@ export const styles = css`
   :host([placement="end"]) [part="panel"] {
     flex: 1 1 auto;
     min-inline-size: 0;
+  }
+  @media (hover: none), (pointer: coarse) {
+    [part="tab"],
+    :host([placement="start"]) [part="tab"],
+    :host([placement="end"]) [part="tab"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--lr-tab-group-tab-min-block-size, var(--_lr-touch-target-min));
+    }
   }
   ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"])', { insetFocus: true })}
   ${forcedColorsInteractiveOutline('[part="tab"]:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"]), [part="overflow-trigger"]:not([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:not(:disabled, [aria-checked="true"], [aria-current="page"]), [part~="scroll-button"]:not([data-inactive])')}

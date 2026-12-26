@@ -45,6 +45,12 @@ export const styles = css`
     min-inline-size: var(--lr-size-1-5rem);
     min-block-size: var(--lr-size-1-5rem);
   }
+  @media (hover: none), (pointer: coarse) {
+    :where(a, button)[part="base"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   [part~="start"],
   [part~="end"] {
     display: inline-flex;

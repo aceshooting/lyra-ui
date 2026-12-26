@@ -1,4 +1,5 @@
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -67,5 +68,14 @@ export const styles = css`
   }
   [part~='stepper-down'] slot > svg {
     transform: rotate(90deg);
+  }
+  ${forcedColorsInteractiveOutline("[part~='stepper-down']:not(:disabled), [part~='stepper-up']:not(:disabled)")}
+  @media (forced-colors: active) {
+    :host(:not(:disabled)) [part~='stepper']:disabled,
+    [part~='stepper-down']:disabled,
+    [part~='stepper-up']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
   }
 `;

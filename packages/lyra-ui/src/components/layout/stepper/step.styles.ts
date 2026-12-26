@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
@@ -77,6 +78,12 @@ export const stepStyles = css`
   }
   button.body {
     cursor: pointer;
+  }
+  @media (hover: none), (pointer: coarse) {
+    button.body {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
   }
   button.body:focus-visible {
     ${focusRing}
@@ -267,6 +274,7 @@ export const stepStyles = css`
       animation: none;
     }
   }
+  ${forcedColorsInteractiveOutline('button.body:not(:disabled)')}
   @media (forced-colors: active) {
     .marker {
       border-color: CanvasText;
@@ -274,11 +282,21 @@ export const stepStyles = css`
       color: CanvasText;
       background: Canvas;
     }
-    .step[data-active] .marker,
-    .step[data-completed] .marker {
+    .step[data-active]:not([data-disabled]) .marker,
+    .step[data-completed]:not([data-disabled]) .marker {
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
+    }
+    button.body:disabled,
+    .step[data-disabled] .body:not(button) {
+      color: GrayText;
+      opacity: 1;
+    }
+    .step[data-disabled] .marker {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
     }
     /* As specific as the resting connector rules, which would otherwise keep a non-system color
        that forced colors repaint as Canvas, so the line disappears. */

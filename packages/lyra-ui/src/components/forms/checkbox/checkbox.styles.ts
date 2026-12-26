@@ -175,6 +175,14 @@ export const styles = css`
      only from the glyph. Paint them with the system selection pair, as a native checkbox does, and
      grey a disabled box out with GrayText rather than opacity alone. */
   @media (forced-colors: active) {
+    :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"] {
+      border-color: Highlight;
+    }
+    :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active .checkbox-owner:not(:focus-visible) [part~="box"] {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: var(--lr-border-width-thin);
+    }
     [part~="box"]:is([part~="checked"], [part~="indeterminate"]),
     :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):is(:hover, :active)
       [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
@@ -183,13 +191,38 @@ export const styles = css`
       border-color: Highlight;
       color: HighlightText;
     }
+    :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover .checkbox-owner:not(:focus-visible)
+      [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active .checkbox-owner:not(:focus-visible)
+      [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host([data-invalid]) [part~="box"] {
+      border-style: dashed;
+      border-width: var(--lr-border-width-medium);
+      border-color: LinkText;
+    }
+    :host(:disabled) .checkbox-layout,
+    .checkbox-layout[data-disabled] {
+      opacity: 1;
+    }
+    :host(:disabled) [part="label"],
+    .checkbox-layout[data-disabled] [part="label"] {
+      color: GrayText;
+    }
     :host(:disabled) [part~="box"],
     .checkbox-layout[data-disabled] [part~="box"] {
       border-color: GrayText;
     }
     :host(:disabled) [part~="box"]:is([part~="checked"], [part~="indeterminate"]),
     .checkbox-layout[data-disabled] [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+      forced-color-adjust: none;
       background: GrayText;
+      border-color: GrayText;
       color: Canvas;
     }
   }

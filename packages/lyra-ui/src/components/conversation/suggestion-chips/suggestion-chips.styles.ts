@@ -38,6 +38,12 @@ export const styles = css`
     min-block-size: var(--lr-size-2-5rem);
     ${interactiveTransition}
   }
+  @media (hover: none), (pointer: coarse) {
+    [part~='chip'] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   .content {
     display: flex;
     flex-direction: column;

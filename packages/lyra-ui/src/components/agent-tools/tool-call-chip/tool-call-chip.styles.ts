@@ -62,6 +62,12 @@ export const styles = css`
     -webkit-tap-highlight-color: transparent;
     ${interactiveTransition}
   }
+  @media (hover: none), (pointer: coarse) {
+    [part="base"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   [part="base"]:hover {
     border-color: var(--lr-tool-call-chip-hover-border-color, var(--lr-color-brand));
   }

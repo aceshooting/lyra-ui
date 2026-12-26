@@ -209,11 +209,28 @@ export const styles = css`
     overflow-wrap: break-word;
   }
   @media (forced-colors: active) {
-    [part~="track"],
-    :host(:not(:disabled)) .switch-layout:is(:hover, :active) [part~="track"] {
+    [part~="track"] {
       forced-color-adjust: none;
       background: Canvas;
       border: var(--lr-border-width-thin) solid ButtonText;
+    }
+    :host(:not(:disabled)) .switch-layout:hover [part~="track"] {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: var(--lr-border-width-thin) solid Highlight;
+    }
+    :host(:not(:disabled)) .switch-layout:active [part~="track"] {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: var(--lr-border-width-thin) solid Highlight;
+    }
+    :host(:state(user-invalid)) .switch-owner:not(:focus-visible) [part~="track"] {
+      outline: var(--lr-border-width-medium) dashed LinkText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host(:not(:disabled)) .switch-layout:active .switch-owner:not(:focus-visible) [part~="track"] {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: var(--lr-border-width-thin);
     }
     [part="thumb"] {
       forced-color-adjust: none;
@@ -225,8 +242,22 @@ export const styles = css`
       background: Highlight;
       border: var(--lr-border-width-thin) solid Highlight;
     }
+    :host(:not(:disabled)) .switch-layout:hover .switch-owner:not(:focus-visible) [part~="track"][part~="checked"] {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host(:not(:disabled)) .switch-layout:active .switch-owner:not(:focus-visible) [part~="track"][part~="checked"] {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
     [part~="track"][part~="checked"] [part="thumb"] {
       background: HighlightText;
+    }
+    :host(:disabled) .switch-layout {
+      opacity: 1;
+    }
+    :host(:disabled) [part="label"] {
+      color: GrayText;
     }
     :host(:disabled) [part~="track"],
     :host(:disabled) [part~="track"][part~="checked"] {

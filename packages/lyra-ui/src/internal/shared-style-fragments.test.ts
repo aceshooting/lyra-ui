@@ -78,11 +78,33 @@ it('provides the shared host shapes', async () => {
   const container = await probe(`#t { ${containerHost.cssText} }`);
   expect(getComputedStyle(container).display).to.equal('block');
   expect(getComputedStyle(container).containerType).to.equal('inline-size');
+  expect(getComputedStyle(container).minInlineSize).to.equal('0px');
+  expect(getComputedStyle(container).maxInlineSize).to.equal('100%');
   const block = await probe(`#t { ${blockHost.cssText} }`);
   expect(getComputedStyle(block).minInlineSize).to.equal('0px');
   expect(getComputedStyle(block).maxInlineSize).to.equal('100%');
   const guard = await probe(`#t { ${wrapGuard.cssText} }`);
   expect(getComputedStyle(guard).overflowWrap).to.equal('break-word');
+});
+
+it('lets containerHost and inlineSizeContainer shrink below 320px in flex and grid tracks while preserving shrink-to-fit size', async () => {
+  const gridContainer = await probe(
+    `#r { display: grid; grid-template-columns: 1fr; inline-size: 240px; } #t { ${containerHost.cssText} }`,
+    '<div id="r"><div id="t"></div></div>',
+  );
+  expect(gridContainer.getBoundingClientRect().width).to.be.closeTo(240, 0.5);
+
+  const flexContainer = await probe(
+    `#r { display: flex; inline-size: 240px; } #t { flex: 1 1 auto; ${inlineSizeContainer.cssText} }`,
+    '<div id="r"><div id="t"></div></div>',
+  );
+  expect(flexContainer.getBoundingClientRect().width).to.be.closeTo(240, 0.5);
+
+  const shrinkToFit = await probe(
+    `#r { display: grid; place-items: center; inline-size: 480px; } #t { ${containerHost.cssText} }`,
+    '<div id="r"><div id="t"></div></div>',
+  );
+  expect(shrinkToFit.getBoundingClientRect().width).to.be.closeTo(320, 0.5);
 });
 
 it('pads a dialog host by the larger of the gutter and the safe area', async () => {

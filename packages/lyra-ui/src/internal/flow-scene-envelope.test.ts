@@ -1,7 +1,7 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraGraphSceneRequest, LyraGraphSource } from '../data-sources.js';
-import type { FlowNode, FlowEdge } from '../components/data/flow-canvas/flow-types.js';
+import type { FlowNode, FlowEdge } from './flow-types.js';
 import { GraphSceneController, type GraphSceneIntent } from './graph-scene-controller.js';
 import { flowSceneDomain } from './flow-scene-envelope.js';
 type FlowSource = LyraGraphSource<FlowNode, FlowEdge>;

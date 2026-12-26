@@ -4,6 +4,7 @@ import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlTextDirection, formControlFieldTransition, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -371,10 +372,33 @@ export const styles = css`
   ${formControlTouchFontFloor(css`[part="input"], [part="token-editor"]`)}
   /* Chips are told apart from the row only by their fill, which forced colors replace; a system
      colour edge keeps each one visible without changing its size. */
+  ${forcedColorsInteractiveOutline('[part="clear-button"]:not(:disabled), [part="previous-page"]:not([aria-disabled="true"]), [part="next-page"]:not([aria-disabled="true"]), [part~="remove"]:not(:disabled):not([aria-disabled="true"]), :host(:not(:disabled):not([readonly])) [part~="token-label"]')}
   @media (forced-colors: active) {
     [part~="token"] {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:state(user-invalid):where(:not([open]))) [part~="input-wrapper"]:where(:not(:focus-within)) {
+      border-style: dashed;
+      border-width: var(--lr-border-width-medium);
+      border-color: LinkText;
+    }
+    :host(:disabled) {
+      opacity: 1;
+    }
+    :host(:disabled) [part~="input-wrapper"] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    :host(:disabled) [part~="token"] {
+      outline-color: GrayText;
+      color: GrayText;
+    }
+    :is([part="previous-page"], [part="next-page"]):where([aria-disabled="true"]),
+    [part~="remove"]:is(:disabled, [aria-disabled="true"]),
+    [part="clear-button"]:disabled {
+      opacity: 1;
+      color: GrayText;
     }
   }
   ${formControlLabelPlacement}

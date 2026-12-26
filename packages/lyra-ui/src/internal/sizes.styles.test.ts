@@ -2,6 +2,7 @@ import { fixture, expect, html } from '@open-wc/testing';
 import { LitElement, css } from 'lit';
 import { tag } from './prefix.js';
 import { sizes } from './sizes.styles.js';
+import { sizeTiers, sizeTiersWithDefault } from './size-tiers.styles.js';
 import { contextualSizes } from './contextual-vocabulary.styles.js';
 import { tokens } from './tokens.styles.js';
 import { palette } from './tokens/palette.styles.js';
@@ -132,4 +133,10 @@ it('caps the contextual block padding against the tier height like the sizes lad
   };
   expect(await padding('size-ladder-probe')).to.equal('2px');
   expect(await padding('contextual-ladder-probe')).to.equal('2px');
+});
+
+it('derives sizeTiers from sizeTiersWithDefault while adding only the explicit m tier', () => {
+  expect(sizeTiers.cssText).to.include(sizeTiersWithDefault.cssText);
+  expect(sizeTiersWithDefault.cssText).to.not.include("[size='m']");
+  expect(sizeTiers.cssText).to.include("[size='m']");
 });

@@ -1,4 +1,5 @@
 import { anchoredPopupReveal, anchoredPopupOpen } from '../../../internal/overlay-surface.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -357,6 +358,10 @@ export const styles = css`
       background: Highlight;
       color: HighlightText;
     }
+    [part~='column-item-selected']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
   [part='now-button'] {
     inline-size: 100%;
@@ -402,5 +407,22 @@ export const styles = css`
   ${glassIndependentRootStyles}
   ${glassSurface('[part="popup"]', css`var(--lr-overlay-surface, var(--lr-color-surface-raised))`, undefined, true)}
   ${formControlInvalidBorder(css`[part~='time-input']`)}
+  ${forcedColorsInteractiveOutline("[part='clear-button']:not(:disabled), [part='expand-button']:not(:disabled), [part='now-button']:not(:disabled), :host(:not(:disabled)) [part='segment'], [part~='column-item']:not([part~='column-item-selected'])")}
+  @media (forced-colors: active) {
+    :host(:disabled) [part~='time-input'] {
+      opacity: 1;
+      border-color: GrayText;
+      color: GrayText;
+    }
+    [part='clear-button']:disabled,
+    [part='expand-button']:disabled,
+    [part='now-button']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+    [part='now-button']:disabled {
+      border-color: GrayText;
+    }
+  }
   ${formControlLabelPlacement}
 `;

@@ -2,6 +2,9 @@ import { expect, fixture, waitUntil } from '@open-wc/testing';
 import { css, html as litHtml } from 'lit';
 import { property } from 'lit/decorators.js';
 import { sendKeys } from '@web/test-runner-commands';
+import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
+import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../test/wtr-mouse.js';
 import '../components/lr-empty.js';
 import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_tableLoadFailed } from './default-strings/shared.generated.js';
 import {
@@ -559,4 +562,30 @@ it('emits only the canonical retry request and commits only when it is not vetoe
   expect(canonical).to.deep.equal(['lr-retry-request', 'lr-retry-request']);
   expect(oldAlias).to.deep.equal([]);
   expect(retries).to.equal(1);
+});
+
+it('enforces the 44px coarse-pointer touch floor and forced-colors hover/active cues on the retry button', async () => {
+  const element = await stub({ error: true });
+  const button = await laidOutRetryButton(element);
+  const fineRect = button.getBoundingClientRect();
+  expect(fineRect.width).to.be.at.least(36);
+  expect(fineRect.height).to.be.at.least(36);
+
+  const restore = forceCoarsePointer(element);
+  try {
+    const coarseRect = button.getBoundingClientRect();
+    expect(coarseRect.width).to.be.at.least(44);
+    expect(coarseRect.height).to.be.at.least(44);
+  } finally {
+    restore();
+  }
+
+  if (!(await enterForcedColors())) return;
+  try {
+    await hoverUntilMatched(button, 'retry button did not match :hover');
+    expect(getComputedStyle(button).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

@@ -1,4 +1,5 @@
 import { activeFill, focusRing, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -35,5 +36,12 @@ export const styles = css`
   }
   [part='password-toggle']:disabled {
     cursor: not-allowed;
+  }
+  ${forcedColorsInteractiveOutline("[part='password-toggle']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='password-toggle']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
   }
 `;

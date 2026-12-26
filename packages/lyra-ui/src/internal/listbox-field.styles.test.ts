@@ -5,7 +5,6 @@ import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import { activeFill } from './interactive-control.styles.js';
 import { listboxOptionChrome, listboxUnknownValueStyles } from './listbox-field.styles.js';
 import { formControlAdornments } from './form-control/chrome.styles.js';
-import { outlinedIconActionStyles } from './icon-action.styles.js';
 
 class TestListboxHost extends LitElement {
   static override styles: CSSResult[] = [
@@ -81,21 +80,16 @@ describe('listboxOptionChrome forced-colors contrast', () => {
     }
   });
 
-  it('provides shared unknown-value, adornment, and outlined icon-action mixins', async () => {
+  it('provides shared unknown-value and adornment mixins', async () => {
     const root = await fixture<HTMLDivElement>(html`<div>
       <style>
         ${listboxUnknownValueStyles('select').cssText}
         ${formControlAdornments('40%').cssText}
-        ${outlinedIconActionStyles("[part='zoom-in'], [part='zoom-out']", 'var(--lr-color-brand-quiet)').cssText}
       </style>
       <span part="tag" data-unknown-value><span part="tag__content" id="tag-text">Stale</span><span part="unknown-value" id="badge">Unavailable</span></span>
       <span part="start" id="adorn">Prefix</span>
-      <button type="button" part="zoom-in" id="zoom">+</button>
     </div>`);
     expect(getComputedStyle(root.querySelector('#tag-text')!).fontStyle).to.equal('italic');
     expect(getComputedStyle(root.querySelector('#adorn')!).maxInlineSize).to.equal('40%');
-    expect(getComputedStyle(root.querySelector('#zoom')!).display).to.equal('inline-flex');
-    expect(outlinedIconActionStyles("[part='reset']", 'var(--lr-color-brand-quiet)', { iconOnly: false }).cssText)
-      .to.include("[part='reset']:focus-visible");
   });
 });

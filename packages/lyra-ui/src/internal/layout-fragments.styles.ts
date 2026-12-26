@@ -28,16 +28,19 @@ export const panelListItem = css`
 
 /**
  * Makes the element an inline-size query container. Containment removes content-based intrinsic
- * sizing, so the tokenized fallback keeps a shrink-to-fit parent from collapsing it to a sliver.
+ * sizing, so the tokenized fallback keeps a shrink-to-fit parent from collapsing it to a sliver,
+ * while `min-inline-size: 0` allows flex and grid tracks narrower than 20rem to shrink cleanly.
  */
 export const inlineSizeContainer = css`
   container-type: inline-size;
   contain-intrinsic-inline-size: var(--lr-size-20rem);
+  min-inline-size: 0;
 `;
 
 /** Host that sizes to its own inline space and lets descendants answer container queries. */
 export const containerHost = css`
   display: block;
+  max-inline-size: 100%;
   ${inlineSizeContainer}
 `;
 

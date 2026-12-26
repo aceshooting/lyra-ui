@@ -134,6 +134,35 @@ describe('lr-recurrence-input presets', () => {
     expect(getComputedStyle(select).cursor).to.equal('not-allowed');
     expect(Number(getComputedStyle(select).opacity)).to.be.lessThan(1);
   });
+
+  it('labels the preset selector with the generic select string and describes every preset consistently', async () => {
+    const el = await fixture<LyraRecurrenceInput>(
+      html`<lr-recurrence-input with-presets label="Schedule" locale="en-US" preview-count="0"></lr-recurrence-input>`,
+    );
+    const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="presets"]')!;
+    expect(select.getAttribute('aria-label')).to.equal('Select');
+    expect(select.options[0]!.textContent!.trim()).to.equal('Select');
+    expect(select.getAttribute('aria-label')).to.not.equal('Select period');
+
+    const expressions = ['0 * * * *', '0 0 * * *', '0 0 * * MON-FRI', '0 0 * * MON', '0 0 1 * *'];
+    const labels = Array.from(select.options)
+      .slice(1)
+      .map((option) => option.textContent!.trim());
+    expect(labels).to.deep.equal(expressions.map((expr) => describeRecurrence(expr, 'en-US')));
+    expect(labels[0]).to.not.equal('1 hour');
+
+    el.strings = { select: 'Choose preset' };
+    await el.updateComplete;
+    expect(select.getAttribute('aria-label')).to.equal('Choose preset');
+    expect(select.options[0]!.textContent!.trim()).to.equal('Choose preset');
+
+    el.locale = 'fr-FR';
+    await el.updateComplete;
+    const frenchLabels = Array.from(select.options)
+      .slice(1)
+      .map((option) => option.textContent!.trim());
+    expect(frenchLabels).to.deep.equal(expressions.map((expr) => describeRecurrence(expr, 'fr-FR')));
+  });
 });
 
 it('restores UTC when time-zone is removed and refreshes the invalid presentation on a zone change', async () => {

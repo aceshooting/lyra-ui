@@ -13,7 +13,7 @@ import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
+import type { FlowStructureSnapshot } from '../../../internal/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
 import { flowStatusVariantPaint, normalizeFlowStatusVariant } from '../../../internal/flow-model.js';
 import { styleMap } from '../../../internal/style-map.js';

@@ -9,7 +9,7 @@ import {
   type LyraOrientation,
   type LyraToolStatus,
 } from '../../../internal/shared-unions.js';
-import type { FlowHandle } from '../flow-canvas/flow-types.js';
+import type { FlowHandle } from '../../../internal/flow-types.js';
 import {
   DEFAULT_FLOW_INPUTS,
   DEFAULT_FLOW_OUTPUTS,

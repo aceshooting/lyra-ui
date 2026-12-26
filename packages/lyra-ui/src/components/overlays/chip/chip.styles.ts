@@ -288,11 +288,20 @@ export const styles = css`
     }
   }
   ${forcedColorsPart(
-    ":host([toggleable][selected]:not([removable])) [part='base'], :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover, :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active",
+    ":host([toggleable][selected]:not([removable]):not([disabled])) [part='base'], :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover, :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active",
   )}
   ${forcedColorsInteractiveOutline(":host([toggleable]:not([selected]):not([removable]):not([disabled])) [part='base'], [part='remove-button']:not(:disabled)")}
   @media (forced-colors: active) {
-    :host([toggleable][selected]:not([removable])) [part='toggle-button'] {
+    :host([variant]:not([variant='neutral']):not([disabled])) [part='base'] {
+      border-color: CanvasText;
+    }
+    :host(:where([toggleable], [removable]):not([disabled])) [part='base'] {
+      border-color: ButtonText;
+    }
+    :host([toggleable][selected]:not([removable]):not([disabled])) [part='base'] {
+      border-color: Highlight;
+    }
+    :host([toggleable][selected]:not([removable]):not([disabled])) [part='toggle-button'] {
       color: inherit;
     }
     :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:hover:not(:focus-visible) {
@@ -302,6 +311,23 @@ export const styles = css`
     :host([toggleable][selected]:not([removable]):not([disabled])) [part='base']:active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: var(--lr-border-width-thin);
+    }
+    :host([disabled]) {
+      opacity: 1;
+    }
+    :host([disabled]) [part='base'],
+    :host([disabled][toggleable][selected]:not([removable])) [part='base'] {
+      forced-color-adjust: auto;
+      background: Canvas;
+      border-color: GrayText;
+      color: GrayText;
+    }
+    :host([disabled][toggleable][selected]:not([removable])) [part='base']:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='remove-button']:disabled {
+      color: GrayText;
     }
   }
 `;

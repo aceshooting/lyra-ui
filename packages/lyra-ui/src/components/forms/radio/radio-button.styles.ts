@@ -27,6 +27,12 @@ const buttonChromeStyles = css`
        corners instead of guessing from DOM sibling order. */
     border-radius: var(--lr-radio-radius, var(--_lr-radio-radius));
   }
+  @media (hover: none), (pointer: coarse) {
+    [part~="button"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: max(var(--lr-form-control-height), var(--_lr-touch-target-min));
+    }
+  }
   [part="label"] {
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -158,6 +164,16 @@ const buttonChromeStyles = css`
     ${disabledControl}
   }
   @media (forced-colors: active) {
+    :host(:where(:not(:disabled)):not(:focus-visible)) [part~="button"]:where(:not([part~="checked"]):not([part~="disabled"])):hover:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:where(:not(:disabled)):not(:focus-visible)) [part~="button"]:where(:not([part~="checked"]):not([part~="disabled"])):active:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
     [part~="button"][part~="checked"]:where(:not([part~="disabled"])),
     :host(:where(:not(:disabled))) [part~="button"][part~="checked"]:where(:not([part~="disabled"])):is(:hover, :active) {
       forced-color-adjust: none;
@@ -165,15 +181,30 @@ const buttonChromeStyles = css`
       border-color: Highlight;
       color: HighlightText;
     }
+    :host(:where(:not(:disabled)):not(:focus-visible)) [part~="button"][part~="checked"]:where(:not([part~="disabled"])):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    :host(:where(:not(:disabled)):not(:focus-visible)) [part~="button"][part~="checked"]:where(:not([part~="disabled"])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    :host(:state(user-invalid)) [part~="button"] {
+      border-style: dashed;
+      border-width: var(--lr-border-width-medium);
+      border-color: LinkText;
+    }
     /* Disabled segments, checked or not, read in the system's disabled colour, never Highlight. */
     :host(:disabled) [part~="button"],
     [part~="button"][part~="disabled"] {
+      opacity: 1;
       border-color: GrayText;
       color: GrayText;
     }
     :host(:disabled) [part~="button"][part~="checked"],
     [part~="button"][part~="checked"][part~="disabled"] {
       forced-color-adjust: none;
+      opacity: 1;
       background: GrayText;
       border-color: GrayText;
       color: Canvas;

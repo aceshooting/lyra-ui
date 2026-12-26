@@ -1,5 +1,6 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
-import { activeFill, focusRing } from './interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
+import { activeFill, focusRing, iconHitTarget } from './interactive-control.styles.js';
 
 /**
  * The retry control rendered by `renderDataState()`'s failure branch
@@ -24,6 +25,7 @@ export const dataStateRetryStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    ${iconHitTarget}
     padding: var(--lr-space-2xs) var(--lr-space-s);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
@@ -42,6 +44,7 @@ export const dataStateRetryStyles = css`
   [part='retry-button']:focus-visible {
     ${focusRing}
   }
+  ${forcedColorsInteractiveOutline("[part='retry-button']")}
 `;
 
 /**

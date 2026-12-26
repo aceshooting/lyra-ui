@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-minimap.js';
 import type { LyraFlowMinimap } from '../../lr-flow-minimap.js';
-import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
+import type { FlowStructureSnapshot } from '../../../internal/flow-types.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 it('keeps the map hover and pressed fills while pointing at its separate viewport layer', async () => {

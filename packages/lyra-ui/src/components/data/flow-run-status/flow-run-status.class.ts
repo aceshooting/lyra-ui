@@ -9,7 +9,7 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import type { FlowRunDecoration, FlowRunDecorations } from '../flow-canvas/flow-types.js';
+import type { FlowRunDecoration, FlowRunDecorations } from '../../../internal/flow-types.js';
 import { flowStatusVariantPaint, snapshotFlowDecorations } from '../../../internal/flow-model.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';

@@ -283,6 +283,12 @@ export const styles = css`
     }
   }
 
-  /* Forced colors replace the background the dot is painted with; a system colour keeps it. */
+  /* Forced colors replace the background the dot is painted with; a system colour keeps it, and a
+     filled badge retains a visible pill boundary when its fill flattens to Canvas. */
   ${forcedColorsDivider("[part='dot']")}
+  @media (forced-colors: active) {
+    :host([appearance='filled']) [part~='base'] {
+      border-color: CanvasText;
+    }
+  }
 `;

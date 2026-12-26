@@ -222,13 +222,32 @@ export const styles = css`
 
   @media (forced-colors: active) {
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {
-      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part~='granularity-pressed'],
-    [part~='granularity'][part~='granularity-pressed']:is(:hover, :active) {
+    :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity']:not([part~='granularity-pressed']), [part='apply']):active:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part~='granularity-pressed']:not(:disabled),
+    [part~='granularity'][part~='granularity-pressed']:not(:disabled):is(:hover, :active) {
       forced-color-adjust: none;
       color: HighlightText;
       background: Highlight;
+    }
+    [part~='granularity-pressed']:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):disabled {
+      forced-color-adjust: auto;
+      opacity: 1;
+      background: Canvas;
+      color: GrayText;
+    }
+    [part~='granularity-pressed']:disabled:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

@@ -114,6 +114,16 @@ export const styles = css`
      event's fill snaps while lr-button/lr-icon-button ease. */
   [part='agenda-event'] { padding: var(--lr-space-s); border: 0; border-inline-start: var(--lr-border-width-medium) solid var(--lr-color-brand); background: var(--_lr-calendar-agenda-event-background, var(--lr-color-surface)); color: var(--_lr-calendar-agenda-event-foreground, var(--lr-color-text)); font: inherit; text-align: start; cursor: pointer; ${interactiveTransition} }
   @container (max-inline-size: 28rem) { [part~='day'] { min-block-size: var(--lr-calendar-day-min-block-size-narrow, var(--lr-size-4rem)); } [part='event'] { font-size: var(--lr-font-size-xs); } }
+  @media (hover: none), (pointer: coarse) {
+    [part='event'] {
+      min-inline-size: min(100%, var(--_lr-touch-target-min));
+      min-block-size: var(--_lr-touch-target-min);
+    }
+    [part='agenda-event'] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   [part='year'] {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--lr-icon-button-size))), 1fr));
@@ -207,9 +217,14 @@ export const styles = css`
     button[part~='nav']:disabled {
       opacity: 1;
       color: GrayText;
+      border-color: GrayText;
     }
-    [part~='day'][data-selected='true']:not(:focus-visible) {
+    [part~='day'][data-selected='true']:not([aria-disabled='true']):not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
+      outline-offset: calc(var(--lr-border-width-medium) * -1);
+    }
+    [part~='day'][data-selected='true'][aria-disabled='true']:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid GrayText;
       outline-offset: calc(var(--lr-border-width-medium) * -1);
     }
     [part~='day'][data-today='true'] {
@@ -223,6 +238,15 @@ export const styles = css`
     [part='agenda-event']:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(var(--lr-border-width-thin) * -1);
+    }
+    [part~='day']:not([aria-disabled='true']):active:not(:focus-visible),
+    button[part~='nav']:not(:disabled):active:not(:focus-visible),
+    [part='month-select']:not(:disabled):active:not(:focus-visible),
+    [part='week-number']:active:not(:focus-visible),
+    [part='event']:active:not(:focus-visible),
+    [part='agenda-event']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(var(--lr-border-width-medium) * -1);
     }
     [part='event'] {
       forced-color-adjust: none;

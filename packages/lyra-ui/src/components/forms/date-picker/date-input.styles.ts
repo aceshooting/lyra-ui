@@ -228,9 +228,21 @@ export const styles = css`
   /* Forced colors drop the hover and press fills, so both states take system colours instead. */
   ${forcedColorsPart('[part="clear-button"]:hover:not(:disabled, :focus-visible), [part="expand-button"]:hover:not(:disabled, :focus-visible)')}
   @media (forced-colors: active) {
-    [part="clear-button"]:active:not(:disabled, :focus-visible),
-    [part="expand-button"]:active:not(:disabled, :focus-visible) {
-      outline: var(--lr-border-width-medium) double Highlight;
+    [part="clear-button"]:hover:active:not(:disabled):not(:focus-visible),
+    [part="clear-button"]:active:not(:disabled):not(:focus-visible),
+    [part="expand-button"]:hover:active:not(:disabled):not(:focus-visible),
+    [part="expand-button"]:active:not(:disabled):not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: var(--lr-border-width-thin);
+    }
+    :host(:disabled) [part="input-wrapper"],
+    [part="clear-button"]:disabled,
+    [part="expand-button"]:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+    :host(:disabled) [part="input-wrapper"] {
+      border-color: GrayText;
     }
   }
   [part="clear-button"]:disabled,

@@ -5,15 +5,14 @@ import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { describeRecurrence, MAX_PREVIEW_COUNT, nextRecurrences, parseRecurrence, recurrenceZone } from './recurrence.js';
 import { styles } from './recurrence-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_periodPickerDay, LYRA_DEFAULT_periodPickerMonth, LYRA_DEFAULT_periodPickerPlaceholder, LYRA_DEFAULT_periodPickerWeek } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_next, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_next, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -45,10 +44,7 @@ export class LyraRecurrenceInput extends LyraInputShared {
     inputTooLong: LYRA_DEFAULT_inputTooLong,
     inputTooShort: LYRA_DEFAULT_inputTooShort,
     next: LYRA_DEFAULT_next,
-    periodPickerDay: LYRA_DEFAULT_periodPickerDay,
-    periodPickerMonth: LYRA_DEFAULT_periodPickerMonth,
-    periodPickerPlaceholder: LYRA_DEFAULT_periodPickerPlaceholder,
-    periodPickerWeek: LYRA_DEFAULT_periodPickerWeek,
+    select: LYRA_DEFAULT_select,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -211,13 +207,16 @@ export class LyraRecurrenceInput extends LyraInputShared {
     ).filter((time) => !Number.isNaN(time.getTime()));
   }
 
-  private weekdayPresetMemo?: { locale: string; label: string | null };
+  private presetLabelsMemo?: { locale: string; labels: readonly string[] };
 
-  private weekdayPresetLabel(locale: string): string | null {
-    if (this.weekdayPresetMemo?.locale !== locale) {
-      this.weekdayPresetMemo = { locale, label: describeRecurrence('0 0 * * MON-FRI', locale) };
+  private presetLabels(locale: string): readonly string[] {
+    if (this.presetLabelsMemo?.locale !== locale) {
+      this.presetLabelsMemo = {
+        locale,
+        labels: presets.map((expression) => describeRecurrence(expression, locale)),
+      };
     }
-    return this.weekdayPresetMemo.label;
+    return this.presetLabelsMemo.labels;
   }
 
   private resolvedRecurrence(locale: string): { description: string | null; valid: boolean; times: readonly Date[] } {
@@ -247,7 +246,8 @@ export class LyraRecurrenceInput extends LyraInputShared {
   override render(): TemplateResult {
     const locale = this.effectiveLocale;
     const { description, valid, times } = this.resolvedRecurrence(locale);
-    const presetLabel = this.withPresets ? this.localize('periodPickerPlaceholder') : '';
+    const presetLabel = this.withPresets ? this.localize('select') : '';
+    const labels = this.withPresets ? this.presetLabels(locale) : undefined;
     const timeFormat = times.length && recurrenceZone(this.timeZone) ? getDateTimeFormat(locale, {
       year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
       timeZone: this.timeZone, timeZoneName: 'short',
@@ -262,9 +262,7 @@ export class LyraRecurrenceInput extends LyraInputShared {
         @input=${this.stopPresetInput}>
         <option value="" .selected=${liveBooleanProperty(!presets.includes(this.value))} disabled>${presetLabel}</option>
         ${presets.map((value, index) => html`<option value=${value} .selected=${liveBooleanProperty(this.value === value)}>
-          ${index === 0 ? getNumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(1)
-            : index === 1 ? this.localize('periodPickerDay') : index === 3 ? this.localize('periodPickerWeek')
-            : index === 4 ? this.localize('periodPickerMonth') : this.weekdayPresetLabel(locale)}
+          ${labels![index]}
         </option>`)}
       </select>` : nothing}
       ${this.value ? html`<div id="recurrence-description" part="description">${valid ? description : this.localize('valueInvalid')}</div>` : nothing}

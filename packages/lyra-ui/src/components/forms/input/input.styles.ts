@@ -1,4 +1,5 @@
 import { activeFill, focusRing, focusRingOffset, focusRingOutline, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlAdornments } from '../../../internal/form-control/chrome.styles.js';
@@ -100,6 +101,14 @@ export const styles = css`
   }
   :host(:not(:disabled)) [part='clear-button']:disabled {
     opacity: var(--lr-opacity-disabled);
+  }
+  ${forcedColorsInteractiveOutline("[part='clear-button']:not(:disabled)")}
+  @media (forced-colors: active) {
+    :host(:not(:disabled)) [part='clear-button']:disabled,
+    [part='clear-button']:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
   }
 `;
 

@@ -12,6 +12,7 @@ export const styles = css`
     min-inline-size: 0;
     ${inlineSizeContainer}
     --_lr-gantt-unit-default: var(--lr-size-2-5rem);
+    --_lr-gantt-hit: var(--lr-size-24px);
     --_row: var(--lr-gantt-row-block-size, var(--lr-icon-button-size));
     --_unit: var(--lr-gantt-unit-inline-size, var(--_lr-gantt-unit-default));
   }
@@ -61,7 +62,7 @@ export const styles = css`
   [data-grid] { position: relative; inline-size: max-content; min-inline-size: 100%; }
   /* Room for the last row's progress handle, whose target ends below its row in a compact chart. */
   :host([editable]) [data-grid] {
-    padding-block-end: max(var(--_row) * 0.2, var(--lr-size-24px) + var(--lr-size-2px) - var(--_row) * 0.5);
+    padding-block-end: max(var(--_row) * 0.2, var(--_lr-gantt-hit) + var(--lr-size-2px) - var(--_row) * 0.5);
   }
   .head {
     position: sticky; inset-block-start: 0; z-index: var(--lr-layer-sticky);
@@ -150,7 +151,7 @@ export const styles = css`
   }
   [part='toggle']::before {
     content: ''; position: absolute;
-    inset: calc((var(--lr-size-24px) - 100%) / -2);
+    inset: min(0px, calc((100% - var(--_lr-gantt-hit)) / 2));
   }
   [part='toggle']:hover { background: var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet)); }
   [part='toggle']:active { background: ${activeFill('var(--lr-gantt-button-hover-bg, var(--lr-color-brand-quiet))')}; }
@@ -234,21 +235,21 @@ export const styles = css`
      with the bar, and the progress target sits between them, from just below the bar's center (which
      stays free for moving) to the next row's bar. */
   :is([part='resize-handle-start'], [part='resize-handle-end'])::before {
-    content: ''; position: absolute; inset-block-start: 0; block-size: max(100%, var(--lr-size-24px));
+    content: ''; position: absolute; inset-block-start: 0; block-size: max(100%, var(--_lr-gantt-hit));
   }
   [part='resize-handle-start'] { inset-inline-start: 0; z-index: var(--lr-layer-content); cursor: ew-resize; }
   [part='resize-handle-start']::before {
-    inset-inline-start: calc((var(--lr-size-24px) - var(--lr-space-s)) * -1);
+    inset-inline-start: calc((var(--_lr-gantt-hit) - var(--lr-space-s)) * -1);
     inset-inline-end: calc(var(--lr-space-xs) * -1);
   }
   [part='resize-handle-end'] { inset-inline-end: 0; z-index: var(--lr-layer-content); cursor: ew-resize; }
   [part='resize-handle-end']::before {
     inset-inline-start: calc(var(--lr-space-xs) * -1);
-    inset-inline-end: calc((var(--lr-size-24px) - var(--lr-space-s)) * -1);
+    inset-inline-end: calc((var(--_lr-gantt-hit) - var(--lr-space-s)) * -1);
   }
   [part='progress-handle'] {
-    --_lr-gantt-handle-inset: min(50%, var(--lr-size-24px) / 2 + var(--lr-space-xs) * 2);
-    inset-block-start: max(var(--_row) * 0.3 + var(--lr-size-2px), var(--_row) - var(--lr-size-24px));
+    --_lr-gantt-handle-inset: min(50%, var(--_lr-gantt-hit) / 2 + var(--lr-space-xs) * 2);
+    inset-block-start: max(var(--_row) * 0.3 + var(--lr-size-2px), var(--_row) - var(--_lr-gantt-hit));
     inset-block-end: calc(var(--lr-space-2xs) * -1);
     inset-inline-start: calc(clamp(var(--_lr-gantt-handle-inset), var(--_lr-gantt-progress) * 100%, 100% - var(--_lr-gantt-handle-inset)) - var(--lr-space-2xs));
     z-index: var(--lr-layer-base);
@@ -256,8 +257,8 @@ export const styles = css`
   }
   [part='progress-handle']::before {
     content: ''; position: absolute;
-    inset-block-start: 0; block-size: var(--lr-size-24px);
-    inset-inline: calc((100% - var(--lr-size-24px)) / 2);
+    inset-block-start: 0; block-size: var(--_lr-gantt-hit);
+    inset-inline: calc((100% - var(--_lr-gantt-hit)) / 2);
   }
   :is([part='resize-handle-start'], [part='resize-handle-end'], [part='progress-handle']):hover { background: ${hoverFill('transparent')}; }
   :is([part='resize-handle-start'], [part='resize-handle-end'], [part='progress-handle']):active { background: ${activeFill('transparent')}; }
@@ -306,6 +307,28 @@ export const styles = css`
     :is([part='table'], [part='table-header']) { ${visuallyHidden} }
     [part='today-button'] .label { display: none; }
     [part='today-button'] { justify-content: center; ${iconCentring} }
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    :host {
+      --_lr-gantt-hit: var(--_lr-touch-target-min);
+    }
+    [part~='bar']::before {
+      content: '';
+      position: absolute;
+      inset-block-start: min(0px, calc((100% - var(--_lr-touch-target-min)) / 2));
+      inset-inline-start: min(0px, calc((100% - var(--_lr-touch-target-min)) / 2));
+      inline-size: max(100%, var(--_lr-touch-target-min));
+      block-size: max(100%, var(--_lr-touch-target-min));
+    }
+    [part~='milestone']::before {
+      content: '';
+      position: absolute;
+      inset-block-start: min(0px, calc((100% - var(--_lr-touch-target-min)) / 2));
+      inset-inline-start: min(0px, calc((100% - var(--_lr-touch-target-min)) / 2));
+      inline-size: max(100%, var(--_lr-touch-target-min));
+      block-size: max(100%, var(--_lr-touch-target-min));
+    }
   }
 
   @media (forced-colors: active) {

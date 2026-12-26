@@ -1,5 +1,5 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingOffset, focusRingOffsetInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { scrollOverflowFade } from '../../../internal/scroll-overflow.styles.js';
 import { css } from 'lit';
@@ -79,6 +79,15 @@ export const styles = css`
     padding: var(--lr-stepper-step-padding, var(--lr-space-2xs));
     border-radius: var(--lr-stepper-step-radius, var(--lr-radius));
     ${interactiveTransition}
+  }
+  button[part="step"] {
+    min-inline-size: var(--lr-size-1-5rem);
+  }
+  @media (hover: none), (pointer: coarse) {
+    button[part="step"] {
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--lr-stepper-step-min-block-size, var(--_lr-touch-target-min));
+    }
   }
   [part="step"][aria-disabled="true"] {
     ${disabledControl}
@@ -217,15 +226,39 @@ export const styles = css`
   :host([data-effective-orientation="horizontal"]) ::slotted(*) {
     flex: 1 1 0;
   }
-  ${forcedColorsPart('[part="step"][aria-current="step"]')}
+  ${forcedColorsPart('[part="step"][aria-current="step"]:not([aria-disabled="true"])')}
+  ${forcedColorsInteractiveOutline('button[part="step"]:not([aria-disabled="true"]):not([aria-current="step"])')}
   @media (forced-colors: active) {
-    :host(:where(:not([orientation="vertical"]))) [part="step"][aria-current="step"]:focus-visible,
-    :host(:where([data-effective-orientation="horizontal"])) [part="step"][aria-current="step"]:focus-visible {
+    button[part="step"][aria-current="step"]:not([aria-disabled="true"]):is(:hover, :active) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    button[part="step"][aria-current="step"]:not([aria-disabled="true"]):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part="step"][aria-current="step"]:not([aria-disabled="true"]) [part="step-index"] {
+      background: HighlightText;
+      color: Highlight;
+      border: var(--lr-border-width-thin) solid HighlightText;
+    }
+    [part="step"][aria-current="step"]:not([aria-disabled="true"]) [part="step-check"] {
+      color: inherit;
+    }
+    :host(:where(:not([orientation="vertical"]))) [part="step"][aria-current="step"]:not([aria-disabled="true"]):focus-visible,
+    :host(:where([data-effective-orientation="horizontal"])) [part="step"][aria-current="step"]:not([aria-disabled="true"]):focus-visible {
       outline-color: HighlightText;
     }
     [part="step"][aria-disabled="true"] {
+      forced-color-adjust: auto;
+      background: Canvas;
       color: GrayText;
       opacity: 1;
+    }
+    [part="step"][aria-current="step"][aria-disabled="true"]:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

@@ -8,7 +8,7 @@ import {
   snapshotFlowHandles,
   snapshotFlowNodes,
 } from './flow-model.js';
-import type { FlowEdge, FlowHandle, FlowNode } from '../components/data/flow-canvas/flow-types.js';
+import type { FlowEdge, FlowHandle, FlowNode } from './flow-types.js';
 
 describe('normalizeFlowStatus', () => {
   it('accepts every known status and rejects unknown strings and non-strings', () => {

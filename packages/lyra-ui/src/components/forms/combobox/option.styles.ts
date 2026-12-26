@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { activeFill } from '../../../internal/interactive-control.styles.js';
 
@@ -14,14 +14,23 @@ export const styles = css`
     max-inline-size: 100%;
     align-items: center;
     gap: var(--lr-space-xs);
-    min-block-size: max(var(--lr-form-control-height), var(--lr-size-24px));
-    padding-block: var(--lr-form-control-padding-block);
-    padding-inline: var(--lr-form-control-padding-inline);
-    border-radius: var(--lr-form-control-radius);
+    min-block-size: max(var(--lr-form-control-height, var(--lr-icon-button-size)), var(--lr-size-24px));
+    padding-block: var(--lr-form-control-padding-block, var(--lr-space-xs));
+    padding-inline: var(--lr-form-control-padding-inline, var(--lr-space-m));
+    border-radius: var(--lr-form-control-radius, var(--lr-theme-form-control-radius, var(--lr-radius)));
     color: var(--lr-color-text);
     font: inherit;
-    font-size: var(--lr-form-control-font-size);
+    font-size: var(--lr-form-control-font-size, var(--lr-theme-form-control-font-size, var(--lr-font-size-m)));
     line-height: var(--lr-line-height-snug);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    [part~='base'] {
+      min-block-size: max(
+        var(--lr-form-control-height, var(--lr-icon-button-size)),
+        var(--_lr-touch-target-min, var(--lr-icon-button-size))
+      );
+    }
   }
 
   :host(:state(hover)) [part~='base'],
@@ -130,21 +139,40 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  ${forcedColorsPart(':host(:state(current)) [part~="base"]')}
+  ${forcedColorsPart(':host(:state(current):not(:state(disabled)):not([disabled])) [part~="base"]')}
+  ${forcedColorsInteractiveOutline(":host(:not(:state(disabled)):not([disabled]):not(:state(current))) [part~='base']")}
   @media (forced-colors: active) {
-    :host(:state(current):state(hover)) [part~='base'],
-    :host(:state(current)) [part~='base']:hover,
-    :host(:state(current)) [part~='base']:active {
+    :host(:state(hover):not(:state(disabled)):not([disabled]):not(:state(current))) [part~='base']:not(:active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :host(:state(current):not(:state(disabled)):not([disabled]):state(hover)) [part~='base'],
+    :host(:state(current):not(:state(disabled)):not([disabled])) [part~='base']:hover,
+    :host(:state(current):not(:state(disabled)):not([disabled])) [part~='base']:active {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }
+    :host(:state(current):not(:state(disabled)):not([disabled])) [part~='base']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    :host(:state(current):not(:state(disabled)):not([disabled])) [part~='base'] [part~='checked-icon'] {
+      color: inherit;
+    }
+    :host(:state(disabled)) [part~='base'],
+    :host([disabled]) [part~='base'],
     :host(:state(disabled)) [part~='base']:hover,
     :host(:state(disabled)) [part~='base']:active,
     :host([disabled]) [part~='base']:hover,
     :host([disabled]) [part~='base']:active {
       forced-color-adjust: auto;
+      opacity: 1;
       background: Canvas;
+      color: GrayText;
+    }
+    :host(:state(disabled)) [part~='checked-icon'],
+    :host([disabled]) [part~='checked-icon'] {
       color: GrayText;
     }
   }

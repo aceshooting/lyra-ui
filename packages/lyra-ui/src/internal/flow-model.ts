@@ -8,7 +8,7 @@ import type {
   FlowNode,
   FlowRunDecoration,
   FlowRunDecorations,
-} from '../components/data/flow-canvas/flow-types.js';
+} from './flow-types.js';
 
 const FLOW_STATUSES = new Set<LyraToolStatus>([
   'pending',
