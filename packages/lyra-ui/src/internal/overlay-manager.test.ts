@@ -3,7 +3,12 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusAfterPointer } from '../../test/wtr-focus.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
-import { activateOverlay, suspendLyraModalsFor, type OverlayHandle } from './overlay-manager.js';
+import {
+  activateOverlay,
+  authoredOverlayInert,
+  suspendLyraModalsFor,
+  type OverlayHandle,
+} from './overlay-manager.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import { createOverlay, LateAutofocusProbe } from '../../test/overlay-manager-fixtures.js';
 
@@ -1001,5 +1006,185 @@ it('handles stacked modals, sibling inert bursts, unrelated open attributes, and
   } finally {
     for (const handle of handles) handle.deactivate({ restoreFocus: false });
     container.remove();
+  }
+});
+
+it('reports authoredOverlayInert accurately across active modals, synchronous mutations, and idle states', async () => {
+  const outside = document.createElement('button');
+  const preInert = document.createElement('button');
+  preInert.inert = true;
+  document.body.append(outside, preInert);
+  const overlay = createOverlay(document, 'authored-inert');
+  let handle: OverlayHandle | undefined;
+  try {
+    expect(authoredOverlayInert(outside)).to.equal(false);
+    expect(authoredOverlayInert(preInert)).to.equal(true);
+
+    handle = activateOverlay({ host: overlay.host, panel: () => overlay.panel, onEscape: () => undefined });
+    expect(outside.inert).to.equal(true);
+    expect(authoredOverlayInert(outside), 'manager-leased inertness does not alter authored state').to.equal(false);
+    expect(authoredOverlayInert(preInert)).to.equal(true);
+    expect(authoredOverlayInert(overlay.first), 'unmanaged inner control reads its own inert state').to.equal(false);
+
+    // Synchronous author inert write + DOM child addition flushed via authoredOverlayInert,
+    // then immediate deactivation before the queued microtask inert update fires.
+    outside.inert = true;
+    const extra = document.createElement('div');
+    document.body.append(extra);
+    expect(authoredOverlayInert(outside)).to.equal(true);
+    // Double inert flip before synchronous deactivation exercises multi-record absorption on close.
+    preInert.inert = false;
+    preInert.inert = true;
+    handle.deactivate({ restoreFocus: false });
+    await Promise.resolve();
+    expect(outside.inert).to.equal(true);
+    expect(preInert.inert).to.equal(true);
+    expect(authoredOverlayInert(outside)).to.equal(true);
+    extra.remove();
+  } finally {
+    handle?.deactivate({ restoreFocus: false });
+    outside.remove();
+    preInert.remove();
+    overlay.host.remove();
+  }
+});
+
+it('coexists with native modal dialogs, dialog open toggles, nested nonmodal popups, and observer constructor swaps', async () => {
+  const nativeDialog = document.createElement('dialog');
+  nativeDialog.textContent = 'Native modal';
+  const sibling = document.createElement('button');
+  sibling.textContent = 'Page button';
+  const lowerBox = document.createElement('div');
+  const lowerWrapper = document.createElement('div');
+  const externalModal = document.createElement('div');
+  lowerBox.append(lowerWrapper);
+  document.body.append(nativeDialog, sibling, lowerBox, externalModal);
+
+  const lower = createOverlay(document, 'buried-lower');
+  lowerWrapper.append(lower.host);
+  const upper = createOverlay(document, 'upper-modal');
+  const nestedPopup = createOverlay(document, 'nested-popup');
+  upper.panel.append(nestedPopup.host);
+
+  let lowerHandle: OverlayHandle | undefined;
+  let upperHandle: OverlayHandle | undefined;
+  let popupHandle: OverlayHandle | undefined;
+  let releaseExternal: (() => void) | undefined;
+  const NativeMutationObserver = window.MutationObserver;
+  class ReplacementMutationObserver extends NativeMutationObserver {}
+  try {
+    // Native modal dialog stays un-inerted during external modal suspension, and unrelated subtree
+    // childList churn with an empty Lyra stack is ignored.
+    nativeDialog.showModal();
+    releaseExternal = suspendLyraModalsFor(externalModal);
+    const note = document.createElement('span');
+    lowerWrapper.append(note);
+    await Promise.resolve();
+    expect(sibling.inert).to.equal(true);
+    expect(nativeDialog.inert).to.equal(false);
+    releaseExternal();
+    releaseExternal = undefined;
+
+    // Opening a Lyra modal while a native modal dialog is open preserves the native dialog path.
+    lowerHandle = activateOverlay({
+      host: lower.host,
+      panel: () => lower.panel,
+      onEscape: () => undefined,
+      suspendWhenUnrendered: true,
+    });
+    expect(lowerHandle.focusAutofocus()).to.equal(false);
+    upperHandle = activateOverlay({
+      host: upper.host,
+      panel: () => upper.panel,
+      onEscape: () => undefined,
+    });
+    // Nonmodal popup nested inside an already-allowed modal root keeps siblings interactive.
+    popupHandle = activateOverlay({
+      host: nestedPopup.host,
+      panel: () => nestedPopup.panel,
+      modal: false,
+      trapFocus: false,
+      onEscape: () => undefined,
+    });
+    expect(upper.first.inert).to.equal(false);
+    expect(nativeDialog.inert).to.equal(false);
+
+    // Closing the native dialog emits a `<dialog>` open-attribute mutation while Lyra modals are active.
+    nativeDialog.close();
+    await Promise.resolve();
+
+    // Removing an ancestor wrapper of a buried lower modal from a container outside allowedParents.
+    lowerWrapper.remove();
+    await Promise.resolve();
+
+    popupHandle.deactivate({ restoreFocus: false });
+    upperHandle.deactivate({ restoreFocus: false });
+    lowerHandle.deactivate({ restoreFocus: false });
+
+    // Reopening before the idle timer fires after window.MutationObserver changed replaces the retained observer.
+    window.MutationObserver = ReplacementMutationObserver;
+    upperHandle = activateOverlay({ host: upper.host, panel: () => upper.panel, onEscape: () => undefined });
+    expect(sibling.inert).to.equal(true);
+    upperHandle.deactivate({ restoreFocus: false });
+  } finally {
+    window.MutationObserver = NativeMutationObserver;
+    popupHandle?.deactivate({ restoreFocus: false });
+    upperHandle?.deactivate({ restoreFocus: false });
+    lowerHandle?.deactivate({ restoreFocus: false });
+    releaseExternal?.();
+    if (nativeDialog.open) nativeDialog.close();
+    nativeDialog.remove();
+    sibling.remove();
+    lowerBox.remove();
+    lower.host.remove();
+    upper.host.remove();
+    nestedPopup.host.remove();
+    externalModal.remove();
+  }
+});
+
+it('handles a document missing documentElement on modal start and detached or fragment-held external suspensions', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const frameDoc = frame.contentDocument!;
+  const root = frameDoc.documentElement;
+  const host = frameDoc.createElement('div');
+  const panel = frameDoc.createElement('div');
+  host.append(panel);
+  let handle: OverlayHandle | undefined;
+  let r1: (() => void) | undefined;
+  let r2: (() => void) | undefined;
+  let r3: (() => void) | undefined;
+  try {
+    root.remove();
+    // Starting modal state without documentElement skips root observation cleanly.
+    handle = activateOverlay({ host, panel: () => panel, onEscape: () => undefined });
+    frameDoc.append(root);
+    const ext1 = frameDoc.createElement('div');
+    const ext2 = frameDoc.createElement('div');
+    const ext3 = frameDoc.createElement('div');
+    frameDoc.body.append(ext1, ext2, ext3);
+    r1 = suspendLyraModalsFor(ext1);
+    r2 = suspendLyraModalsFor(ext2);
+    r3 = suspendLyraModalsFor(ext3);
+    // Detaching ext1 while frameDoc has no root observer exercises !parent in addAllowedPath.
+    ext1.remove();
+    r2();
+    r2 = undefined;
+    // Placing ext1 in a DocumentFragment exercises non-ShadowRoot parentPathElement fallback.
+    const frag = frameDoc.createDocumentFragment();
+    frag.append(ext1);
+    r3();
+    r3 = undefined;
+    r1();
+    r1 = undefined;
+    expect(handle.isActive()).to.equal(true);
+  } finally {
+    r3?.();
+    r2?.();
+    r1?.();
+    handle?.deactivate({ restoreFocus: false });
+    if (!root.isConnected) frameDoc.append(root);
+    frame.remove();
   }
 });

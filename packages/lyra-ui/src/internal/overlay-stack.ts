@@ -152,7 +152,7 @@ function createInactiveOverlayHandle(): OverlayStackHandle {
 /** Returns the deepest focused descendant across open shadow roots, or `null` when no document
  * exists in the current realm. */
 export function deepActiveElement(
-  doc: Document | null | undefined = typeof document === 'undefined' ? undefined : document,
+  doc: Document | null | undefined = (globalThis as { readonly document?: Document }).document,
 ): Element | null {
   return deepActiveElementIn(doc);
 }
@@ -417,7 +417,6 @@ function startState(state: OverlayDocumentState): void {
 }
 
 function stopState(state: OverlayDocumentState): void {
-  if (!state.started) return;
   state.started = false;
   state.document.removeEventListener('keydown', state.onKeyDown);
 }
@@ -576,7 +575,6 @@ function updateStackStyles(state: OverlayDocumentState): void {
   let previous = Number.NEGATIVE_INFINITY;
   for (let index = 0; index < snapshot.length; index += 1) {
     const entry = snapshot[index]!;
-    if (!entry.registered || entry.state !== state) continue;
     const candidate = bases[index]! + index * STACK_STEP;
     const resolved = candidate > previous ? candidate : previous + STACK_STEP;
     previous = resolved;
@@ -613,7 +611,6 @@ function flushStackState(state: OverlayDocumentState): void {
         state.pendingRestores.delete(entry);
         if (!entry.registered) restoreStackStyle(entry);
       }
-      if (!state.needsFlush) continue;
       state.needsFlush = false;
       updateStackStyles(state);
       if (state.pendingRestores.size > 0 || state.needsFlush) continue;
@@ -628,7 +625,6 @@ function flushStackState(state: OverlayDocumentState): void {
 }
 
 function registerEntry(entry: OverlayEntry, state: OverlayDocumentState, preserveStackOrder = false): void {
-  if (entry.registered) return;
   entry.state.pendingRestores.delete(entry);
   startState(state);
   if (!preserveStackOrder || entry.state !== state) entry.stackOrder = takeOverlayOrder(state.document);

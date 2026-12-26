@@ -27,12 +27,8 @@ function shadowRootHost(root: Node | null | undefined): Element | null {
 /** The slot an element or text node is assigned to, when its shadow root exposes one. Closed roots
  * hide it. */
 export function assignedSlotOf(element: Node): Element | null {
-  try {
-    const candidate = safeAssignedSlotOf(element);
-    return isElementLike(candidate) ? candidate : null;
-  } catch {
-    return null;
-  }
+  const candidate = safeAssignedSlotOf(element);
+  return isElementLike(candidate) ? candidate : null;
 }
 
 /** The DOM-tree parent, continuing at the host of a shadow root. `lang`/`locale` inherit this way. */

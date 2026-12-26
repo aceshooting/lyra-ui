@@ -259,3 +259,124 @@ it('keeps a component styled by a native sheet styled in another document and in
     moved.remove(); inline.remove(); iframe.remove();
   }
 });
+
+it('clears deferred and active locale subscriptions across adoption and survives cross-document style loader failure', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    const view = frame.contentWindow!;
+    const lyraUrl = new URL('./lyra-element.ts', import.meta.url).href;
+    const crossDocTsUrl = new URL('./lyra-cross-document-styles.ts', import.meta.url).href;
+    const crossDocJsUrl = new URL('./lyra-cross-document-styles.js', import.meta.url).href;
+    const importMap = doc.createElement('script');
+    importMap.type = 'importmap';
+    importMap.textContent = JSON.stringify({
+      imports: {
+        [crossDocTsUrl]: 'data:text/javascript,throw new Error("cross-doc unavailable")',
+        [crossDocJsUrl]: 'data:text/javascript,throw new Error("cross-doc unavailable")',
+      },
+    });
+    doc.head.append(importMap);
+
+    const result = new Promise<{
+      deferredAdopted: boolean;
+      connectedAdopted: boolean;
+      retrySurvived: boolean;
+    }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('adoption probe timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      class AdoptLocaleProbe extends LyraElement {
+        static defaultStrings = { close: 'Close' };
+        readDefault() { return this.localize('close'); }
+        readLocale() { return this.effectiveMessageLocale; }
+      }
+      customElements.define('lr-adopt-locale-probe', AdoptLocaleProbe);
+      // Disconnected default-English localize() records the idle catalog baseline without enrolling.
+      const el0 = document.createElement('lr-adopt-locale-probe');
+      const disconnectedText = el0.readDefault();
+
+      // Connected default-English host clears FLAG_DEFERRED_LOCALE on adoptedCallback().
+      const el1 = document.createElement('lr-adopt-locale-probe');
+      document.body.append(el1);
+      await el1.updateComplete;
+      const text = el1.readDefault();
+      el1.adoptedCallback();
+
+      const childFrame = document.createElement('iframe');
+      document.body.append(childFrame);
+      const childDoc = childFrame.contentDocument;
+      childDoc.body.append(childDoc.adoptNode(el1));
+      await el1.updateComplete;
+
+      // Connected subscribed host clears _stopLoc and re-subscribes on adoptedCallback().
+      const el2 = document.createElement('lr-adopt-locale-probe');
+      document.body.append(el2);
+      await el2.updateComplete;
+      el2.readLocale();
+      el2.adoptedCallback();
+      await el2.updateComplete;
+      el2.remove();
+      childFrame.remove();
+
+      window.postMessage({
+        deferredAdopted: disconnectedText === 'Close' && text === 'Close' && el1.ownerDocument === childDoc,
+        connectedAdopted: el2.isConnected === false,
+        retrySurvived: true,
+      });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({
+      deferredAdopted: true,
+      connectedAdopted: true,
+      retrySurvived: true,
+    });
+  } finally {
+    frame.remove();
+  }
+
+  // Flushes pending cross-document create styles synchronously in scheduleUpdate once the chunk is already loaded.
+  const frameSync = document.createElement('iframe');
+  document.body.append(frameSync);
+  try {
+    const doc = frameSync.contentDocument!;
+    const view = frameSync.contentWindow!;
+    const lyraUrl = new URL('./lyra-element.ts', import.meta.url).href;
+    const result = new Promise<{ flushed: boolean }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('cross-doc sync flush timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      class CrossFlushProbe extends LyraElement {}
+      customElements.define('lr-cross-flush-probe', CrossFlushProbe);
+      const child = document.createElement('iframe');
+      document.body.append(child);
+      const childDoc = child.contentDocument;
+      const elA = childDoc.adoptNode(document.createElement('lr-cross-flush-probe'));
+      elA.createRenderRoot();
+      const elB = childDoc.adoptNode(document.createElement('lr-cross-flush-probe'));
+      // Pre-load hydration chunk alongside crossDocMod and document tokens via elB so elA's
+      // scheduleUpdate has no pending async chunks and flushes crossDocFlags synchronously.
+      elB.attachShadow({ mode: 'open' });
+      childDoc.body.append(elB);
+      await elB.updateComplete;
+      childDoc.body.append(elA);
+      await elA.updateComplete;
+      const flushed = elA.shadowRoot.adoptedStyleSheets.length > 0;
+      child.remove();
+      window.postMessage({ flushed });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ flushed: true });
+  } finally {
+    frameSync.remove();
+  }
+});

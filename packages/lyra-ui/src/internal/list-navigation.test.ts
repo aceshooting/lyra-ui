@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
   isHandledOrComposingKey,
+  isModifiedLinkClick,
   isRepeatedActivationKey,
   shouldIgnoreActivationKey,
   shouldIgnoreNavigationKey,
@@ -10,11 +11,13 @@ import {
   isCatalogOptionAvailable,
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
+  isInertInComposedTree,
   isRovingTargetAvailable,
   resolveCatalogListboxRenderState,
   resolveListMove,
   syncReflectedOptionSelection,
 } from './list-navigation.js';
+import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
 
 describe('list navigation', () => {
   it('yields a key an earlier listener claimed, while a claiming caller can still resolve its move', () => {
@@ -112,6 +115,14 @@ describe('activation key guard', () => {
     expect(shouldIgnoreActivationKey(key({}))).to.equal(false);
     expect(shouldIgnoreActivationKey(key({ key: ' ', shiftKey: true }))).to.equal(false);
   });
+
+  it('detects modified and non-primary link clicks without flagging plain primary clicks', () => {
+    expect(isModifiedLinkClick(new MouseEvent('click', { button: 0 }))).to.equal(false);
+    expect(isModifiedLinkClick(new MouseEvent('click', { button: 1 }))).to.equal(true);
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      expect(isModifiedLinkClick(new MouseEvent('click', { button: 0, [modifier]: true }))).to.equal(true);
+    }
+  });
 });
 
 describe('roving target availability across shadow boundaries', () => {
@@ -150,6 +161,31 @@ describe('roving target availability across shadow boundaries', () => {
     widget.setAttribute('hidden', '');
     expect(isRovingTargetAvailable(target, widget)).to.equal(false);
     container.remove();
+  });
+
+  it('detects inertness on the element itself and across shadow-host and slot boundaries', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const wrapper = shadow.appendChild(document.createElement('section'));
+    const slot = wrapper.appendChild(document.createElement('slot'));
+    const slotted = host.appendChild(document.createElement('button'));
+    const inner = shadow.appendChild(document.createElement('button'));
+    try {
+      expect(isInertInComposedTree(slotted)).to.equal(false);
+      expect(isInertInComposedTree(inner)).to.equal(false);
+      slotted.setAttribute('inert', '');
+      expect(isInertInComposedTree(slotted)).to.equal(true);
+      slotted.removeAttribute('inert');
+      wrapper.setAttribute('inert', '');
+      expect(isInertInComposedTree(slotted), 'slot ancestor inertness reaches slotted child').to.equal(true);
+      expect(isInertInComposedTree(inner)).to.equal(false);
+      wrapper.removeAttribute('inert');
+      host.setAttribute('inert', '');
+      expect(isInertInComposedTree(inner), 'shadow host inertness reaches shadow descendant').to.equal(true);
+      expect(isInertInComposedTree(slot)).to.equal(true);
+    } finally {
+      host.remove();
+    }
   });
 });
 
@@ -312,9 +348,33 @@ describe('catalog option availability', () => {
       expect(standard.activeId).to.equal('');
       expect(standard.isAvailable(a)).to.equal(true);
       expect(standard.isAvailable(b)).to.equal(false);
+
+      const standardActive = resolveCatalogListboxRenderState({
+        owner, options: [a, b], listId: 'list', virtualize: false, needsListboxState: true,
+        activeIndex: 0, activeOption: undefined, getNavigable: () => [a],
+      });
+      expect(standardActive.active === a).to.equal(true);
+      expect(standardActive.activeId).to.equal('list-opt-0');
+
+      const standardIdle = resolveCatalogListboxRenderState({
+        owner, options: [a, b], listId: 'list', virtualize: false, needsListboxState: false,
+        activeIndex: 0, activeOption: undefined, getNavigable: () => [a],
+      });
+      expect(standardIdle.active === undefined).to.equal(true);
+      expect(standardIdle.isAvailable(a)).to.equal(false);
     } finally {
       owner.remove();
     }
+  });
+
+  it('enforces MAX_RENDERED_OPTION_ROWS when retained out-of-prefix items exceed the hard cap', () => {
+    const total = MAX_RENDERED_OPTION_ROWS + 4;
+    const items = Array.from({ length: total }, (_, index) => `opt-${index}`);
+    const positions = new Map(items.map((item, index) => [item, index]));
+    const retained = items.slice(1);
+    const capped = capIndexedOptionWindow(items, [], positions, 10, retained);
+    expect(capped.rows.length).to.equal(MAX_RENDERED_OPTION_ROWS);
+    expect(capped.overflow).to.equal(total - MAX_RENDERED_OPTION_ROWS);
   });
 });
 

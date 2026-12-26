@@ -123,16 +123,21 @@ it('shares one registry per key and falls back to the caller copy when none can 
   expect(sharedRealmRegistry(open, () => ({ counter: 99 }), fallback) === first, 'later callers share it').to.equal(true);
 
   const blocked = Symbol('unwritable registry');
+  const transient = Symbol('unpersisted registry');
   let created = 0;
   const defineProperty = Object.defineProperty;
   Object.defineProperty = (target, key, descriptor) => {
     if (target === host && key === blocked) throw new TypeError('Registry host is not writable');
+    if (target === host && key === transient) return target;
     return defineProperty(target, key, descriptor);
   };
   try {
     const result = sharedRealmRegistry(blocked, () => { created += 1; return { counter: 0 }; }, fallback);
     expect(result === fallback).to.equal(true);
     expect(created).to.equal(1);
+    const createdValue = { counter: 42 };
+    const unpersisted = sharedRealmRegistry(transient, () => createdValue, fallback);
+    expect(unpersisted === createdValue).to.equal(true);
   } finally {
     Object.defineProperty = defineProperty;
   }
@@ -145,6 +150,7 @@ describe('hasRealContent', () => {
 
   it('treats whitespace-only text nodes as having no real content', () => {
     expect(hasRealContent([document.createTextNode('   \n\t ')])).to.be.false;
+    expect(hasRealContent([{ nodeType: 3, textContent: null } as unknown as Node])).to.be.false;
   });
 
   it('treats a text node with non-whitespace content as real content', () => {

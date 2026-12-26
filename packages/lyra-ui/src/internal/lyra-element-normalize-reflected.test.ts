@@ -510,4 +510,76 @@ describe('LyraElement automatic normalizeReflected() on finalized reactive prope
     expect(issued.filter((warning) => warning.includes('no-override-get-property-descriptor'))).to.deep.equal([]);
     expect(issued.filter((warning) => warning.includes('no-override-create-property'))).to.deep.equal([]);
   });
+
+  it('skips attribute-less, symbol-keyed, and setterless properties and wraps inherited descriptors cleanly', async () => {
+    const attrFalseTag = nextTag('attr-false');
+    const symProp = Symbol('symProp');
+    class AttrLessAndSymbolProbe extends LyraElement {
+      static override properties = {
+        noAttr: { reflect: true, attribute: false, converter: requiredSizeConverter },
+        [symProp]: { reflect: true, converter: requiredSizeConverter },
+      };
+      declare noAttr: LyraSize;
+      declare [symProp]: LyraSize;
+    }
+    customElements.define(attrFalseTag, AttrLessAndSymbolProbe);
+    const attrLess = await fixture<AttrLessAndSymbolProbe>(`<${attrFalseTag}></${attrFalseTag}>`);
+    attrLess.noAttr = 'l';
+    attrLess[symProp] = 's';
+    expect(attrLess.noAttr).to.equal('l');
+    expect(attrLess[symProp]).to.equal('s');
+
+    const baseWrappedTag = nextTag('base-wrap');
+    class BaseWrapped extends LyraElement {
+      @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
+    }
+    customElements.define(baseWrappedTag, BaseWrapped);
+
+    const subRewrapTag = nextTag('sub-rewrap');
+    class SubRewrap extends BaseWrapped {
+      static override elementProperties = new Map(BaseWrapped.elementProperties);
+    }
+    SubRewrap.elementProperties.set('size', { reflect: true, converter: sizeConverter('s') });
+    customElements.define(subRewrapTag, SubRewrap);
+    const rewrapped = await fixture<SubRewrap>(`<${subRewrapTag}></${subRewrapTag}>`);
+    rewrapped.size = 'BOGUS' as never;
+    expect(rewrapped.size).to.equal('s');
+    expect(rewrapped.getAttribute('size')).to.equal('s');
+
+    const baseUnwrappedTag = nextTag('base-unwrap');
+    class BaseUnwrapped extends LyraElement {
+      @property({ reflect: false }) size: LyraSize = 'm';
+    }
+    customElements.define(baseUnwrappedTag, BaseUnwrapped);
+
+    const subWrapTag = nextTag('sub-wrap');
+    class SubWrap extends BaseUnwrapped {
+      static override elementProperties = new Map(BaseUnwrapped.elementProperties);
+    }
+    SubWrap.elementProperties.set('size', { reflect: true, converter: requiredSizeConverter });
+    customElements.define(subWrapTag, SubWrap);
+    const wrapped = await fixture<SubWrap>(`<${subWrapTag}></${subWrapTag}>`);
+    wrapped.setAttribute('size', 'l');
+    wrapped.size = 'BOGUS' as never;
+    expect(wrapped.size).to.equal('m');
+    expect(wrapped.getAttribute('size')).to.equal('m');
+
+    const baseReadonlyTag = nextTag('base-ro');
+    class BaseReadonly extends LyraElement {
+      get ro(): LyraSize {
+        return 'm';
+      }
+    }
+    customElements.define(baseReadonlyTag, BaseReadonly);
+
+    const subReadonlyTag = nextTag('sub-ro');
+    class SubReadonly extends BaseReadonly {
+      static override elementProperties = new Map<PropertyKey, Record<string, unknown>>([
+        ['ro', { reflect: true, converter: requiredSizeConverter }],
+      ]);
+    }
+    customElements.define(subReadonlyTag, SubReadonly);
+    const roEl = await fixture<SubReadonly>(`<${subReadonlyTag}></${subReadonlyTag}>`);
+    expect(roEl.ro).to.equal('m');
+  });
 });

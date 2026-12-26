@@ -77,6 +77,8 @@ describe('composed-tree walkers', () => {
       },
     } as unknown as Element;
     expect(ownerView(hostile) === undefined).to.equal(true);
+    expect(assignedSlotOf(hostile) === null).to.equal(true);
+    expect(assignedSlotOf(document.createComment('marker')) === null).to.equal(true);
   });
 
   it('walks past forms whose controls shadow parentElement, parentNode, assignedSlot, getAttribute, localName and nodeType', async () => {

@@ -5,10 +5,7 @@ const HOST_PREFERENCE_QUERY =
 
 // Capture the native binding once so CSS-engine media probes never trip consumer or test spies on
 // `window.matchMedia` while still evaluating against each document's own `defaultView`.
-const nativeMatchMedia = /* @__PURE__ */ (() =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia
-    : undefined)();
+const nativeMatchMedia = (globalThis as { readonly matchMedia?: typeof window.matchMedia }).matchMedia;
 
 type PreferenceRuntime = typeof import('./host-preference-runtime.js');
 
@@ -20,12 +17,10 @@ let runtimeLoad: Promise<void> | undefined;
 let pendingDocs: Set<Document> | undefined;
 
 function queryPreferences(view: Window): MediaQueryList | undefined {
-  if (nativeMatchMedia) {
-    try {
-      return nativeMatchMedia.call(view, HOST_PREFERENCE_QUERY);
-    } catch {
-      // Fall through for non-standard Window shims.
-    }
+  try {
+    return nativeMatchMedia!.call(view, HOST_PREFERENCE_QUERY);
+  } catch {
+    // Fall through for non-standard Window shims or realms without global matchMedia.
   }
   return typeof view.matchMedia === 'function' ? view.matchMedia(HOST_PREFERENCE_QUERY) : undefined;
 }

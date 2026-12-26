@@ -337,19 +337,16 @@ let crossDocMod: CrossDocStylesModule | undefined;
 let crossDocLoad: Promise<CrossDocStylesModule | undefined> | undefined;
 
 function loadCrossDocStyles(): Promise<CrossDocStylesModule | undefined> {
-  if (crossDocMod) return Promise.resolve(crossDocMod);
-  crossDocLoad ??= import('./lyra-cross-document-styles.js').then(
+  return (crossDocLoad ??= import('./lyra-cross-document-styles.js').then(
     (mod) => {
       crossDocMod = mod;
-      crossDocLoad = undefined;
       return mod;
     },
     () => {
       crossDocLoad = undefined;
       return undefined;
     },
-  );
-  return crossDocLoad;
+  ));
 }
 
 // --- Deferred pre-render focus state (allocated only when focus() is called before first render) ---
@@ -1304,9 +1301,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         invalidateLyraLocaleCache(this);
       } else {
         const channels = inheritedObserverMod.observedInheritedChannels(this);
-        const keepLocale =
-          (channels & 1) !== 0 &&
-          (this._stopLoc !== undefined || (this._lf & FLAG_DEFERRED_LOCALE) !== 0);
+        const keepLocale = (channels & 1) !== 0 && this._stopLoc !== undefined;
         const keepDirection = (channels & 2) !== 0;
         if (!keepLocale || !keepDirection) {
           invalidateLyraLocaleCache(this, !keepLocale, !keepDirection);
@@ -1439,10 +1434,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           if (inheritedObserverMod) {
             inheritedObserverMod.queueInheritedDirectionChange(this, name === 'slot');
           } else {
-            const map = (pendingInheritedBaselines ??= new WeakMap());
-            let baseline = map.get(this);
-            if (!baseline) map.set(this, (baseline = {}));
-            baseline.hostDirChanged = true;
+            pendingInheritedBaselines!.get(this)!.hostDirChanged = true;
           }
         }
       }
@@ -1606,8 +1598,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const direct = (trustedDefaults as Record<string, unknown>)[key];
       if (typeof direct === 'string' && !hasNonDefaultLocaleAncestor(this)) {
         this.lastLocalizedLocale = 'en';
-        if (this.isConnected) enrollDeferredLocale(this);
-        else this.lastLocalizedCatalogVersion = '';
+        enrollDeferredLocale(this);
         return direct;
       }
     }

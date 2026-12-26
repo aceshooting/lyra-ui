@@ -2,7 +2,12 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { css } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { tag } from './prefix.js';
-import { isHostPreferenceSheet } from './host-preference-tokens.js';
+import {
+  disconnectHostPreferenceTokens,
+  ensureHostPreferenceTokens,
+  hostPreferencePending,
+  isHostPreferenceSheet,
+} from './host-preference-tokens.js';
 import {
   enterForcedColors,
   setContrast,
@@ -199,6 +204,122 @@ describe('conditional host preference-arm adoption', () => {
       }
       container.remove();
       await setReducedMotion('no-preference');
+    }
+  });
+
+  it('handles non-standard window shims, torn-down document media listeners, and untracked fresh-document adoption', async () => {
+    const rootHost = document.createElement('div');
+    const root = rootHost.attachShadow({ mode: 'open' });
+
+    // Non-standard Window shim with custom matchMedia and listener teardown after defaultView clears.
+    let changeHandler: ((event: MediaQueryListEvent) => void) | undefined;
+    let removed = false;
+    const fakeMql = {
+      matches: false,
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        changeHandler = listener;
+      },
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (listener === changeHandler) removed = true;
+      },
+    };
+    const shimDoc = {
+      defaultView: {
+        CSSStyleSheet,
+        matchMedia: () => fakeMql,
+      },
+    } as unknown as Document;
+
+    ensureHostPreferenceTokens(root, shimDoc);
+    expect(typeof changeHandler).to.equal('function');
+    (shimDoc as unknown as { defaultView: Window | null }).defaultView = null;
+    changeHandler!({ matches: true } as MediaQueryListEvent);
+    expect(removed, 'media change listener detaches once the document loses its browsing context').to.equal(true);
+    disconnectHostPreferenceTokens(root);
+
+    // Non-standard Window shim without matchMedia falls through safely without throwing.
+    const bareDoc = {
+      defaultView: { CSSStyleSheet },
+    } as unknown as Document;
+    ensureHostPreferenceTokens(root, bareDoc);
+    expect(hostPreferencePending(bareDoc)).to.equal(undefined);
+    disconnectHostPreferenceTokens(root);
+
+    // Untracked adoption (track = false) into a fresh iframe while the preference runtime is loaded
+    // inserts the newly created document sheet directly onto the shadow root.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      await setReducedMotion('reduce');
+      await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const frameDoc = frame.contentDocument!;
+      const detachedHost = frameDoc.createElement('div');
+      const detachedRoot = detachedHost.attachShadow({ mode: 'open' });
+      ensureHostPreferenceTokens(detachedRoot, frameDoc, false);
+      expect(detachedRoot.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
+    } finally {
+      frame.remove();
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('clears pending load state so host preference adoption retries after a failed runtime import', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      const view = frame.contentWindow!;
+      const moduleUrl = new URL('./host-preference-tokens.ts', import.meta.url).href;
+      const runtimeTsUrl = new URL('./host-preference-runtime.ts', import.meta.url).href;
+      const runtimeJsUrl = new URL('./host-preference-runtime.js', import.meta.url).href;
+      const importMap = doc.createElement('script');
+      importMap.type = 'importmap';
+      importMap.textContent = JSON.stringify({
+        imports: {
+          [runtimeTsUrl]: 'data:text/javascript,throw new Error("pref runtime unavailable")',
+          [runtimeJsUrl]: 'data:text/javascript,throw new Error("pref runtime unavailable")',
+        },
+      });
+      doc.head.append(importMap);
+
+      const result = new Promise<{
+        firstWasPromise: boolean;
+        retryWasPromise: boolean;
+        distinctPromise: boolean;
+      }>((resolve, reject) => {
+        view.addEventListener('message', (event) => resolve(event.data), { once: true });
+        setTimeout(() => reject(new Error('host preference retry timed out')), 5000);
+      });
+      const script = doc.createElement('script');
+      script.type = 'module';
+      script.textContent = `
+        import { ensureHostPreferenceTokens, hostPreferencePending } from ${JSON.stringify(moduleUrl)};
+        const fakeDoc = {
+          defaultView: {
+            CSSStyleSheet: window.CSSStyleSheet,
+            matchMedia: () => ({ matches: true }),
+          },
+        };
+        const root = document.createElement('div').attachShadow({ mode: 'open' });
+        ensureHostPreferenceTokens(root, fakeDoc);
+        const first = hostPreferencePending(fakeDoc);
+        await first;
+        const retry = hostPreferencePending(fakeDoc);
+        await retry;
+        window.postMessage({
+          firstWasPromise: first instanceof Promise,
+          retryWasPromise: retry instanceof Promise,
+          distinctPromise: retry !== first,
+        });
+      `;
+      doc.head.append(script);
+      expect(await result).to.deep.equal({
+        firstWasPromise: true,
+        retryWasPromise: true,
+        distinctPromise: true,
+      });
+    } finally {
+      frame.remove();
     }
   });
 });

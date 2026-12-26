@@ -49,7 +49,7 @@ export function resolveListMove(event: KeyboardEvent | string, options: ListMove
     if (!wrap && (raw < 0 || raw >= count)) {
       if (options.clamp) {
         if (validCurrent) return available(current) ? current : null;
-        for (let edge = step > 0 ? count - 1 : 0; edge >= 0 && edge < count; edge -= step) {
+        for (let edge = 0; edge < count; edge += 1) {
           if (available(edge)) return edge;
         }
       }

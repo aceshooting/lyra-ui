@@ -363,4 +363,33 @@ describe('glass surface composition', () => {
     expect(railEl!.shadowRoot!.adoptedStyleSheets).to.include(hostStyleSheet);
     expect(railEl!.shadowRoot!.adoptedStyleSheets).to.include(scrollPanelSheet);
   });
+
+  it('compacts comma-separated non-host selectors into :is() and applies glass material to each surface', async function () {
+    if (!CSS.supports('backdrop-filter', 'blur(1px)')) this.skip();
+    const [surfaceSheet, hostSheet] = glassSurfaceFor('.panel-a, .panel-b');
+    expect(surfaceSheet.cssText).to.include(':is(.panel-a, .panel-b)');
+
+    const host = await fixture<HTMLDivElement>(html`<div data-lr-surface="glass"></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const customSheet = new CSSStyleSheet();
+    customSheet.replaceSync(css`
+      ${tokens}
+      .panel-a, .panel-b {
+        position: relative;
+        min-block-size: 20px;
+        --_lr-glass-surface-fill: rgb(250 250 250);
+      }
+    `.cssText);
+    shadow.adoptedStyleSheets = [surfaceSheet.styleSheet!, hostSheet.styleSheet!, customSheet];
+    const panelA = document.createElement('div');
+    panelA.className = 'panel-a';
+    const panelB = document.createElement('div');
+    panelB.className = 'panel-b';
+    shadow.append(panelA, panelB);
+
+    expect(backgroundPixel(panelA)[3]).to.be.within(152, 154);
+    expect(backgroundPixel(panelB)[3]).to.be.within(152, 154);
+    expect(getComputedStyle(panelA, '::before').backdropFilter).to.include('blur(');
+    expect(getComputedStyle(panelB, '::before').backdropFilter).to.include('blur(');
+  });
 });

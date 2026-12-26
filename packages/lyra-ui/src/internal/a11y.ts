@@ -38,9 +38,8 @@ export function sharedRealmRegistry<T>(
   fallback: T,
   isValid: (value: unknown) => boolean = (value) => value !== undefined && value !== null,
 ): T {
-  const host = (typeof window === 'undefined'
-    ? globalThis
-    : highestReachableWindow(window)) as typeof globalThis & Record<symbol, unknown>;
+  const host = highestReachableWindow(globalThis as unknown as Window) as unknown as typeof globalThis &
+    Record<symbol, unknown>;
   const existing = host[key];
   if (isValid(existing)) return existing as T;
   const created = create();

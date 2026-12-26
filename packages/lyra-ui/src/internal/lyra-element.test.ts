@@ -1,5 +1,5 @@
 import { collectionTruncationWarningKey } from './collection-snapshot.js';
-import { observeLyraHostAttribute } from './lyra-element.js';
+import { LyraElement, observeLyraHostAttribute } from './lyra-element.js';
 import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
@@ -1079,5 +1079,292 @@ it('keeps the previous strings when snapshotting a new bag throws, and reports e
     expect(reported[0] instanceof AggregateError).to.equal(true);
   } finally {
     window.queueMicrotask = original;
+  }
+});
+
+it('covers aria-labelledby observers, primitive/function strings, attribute-fallback construction, autofocus exclusions, non-NotAllowedError rethrows, and emit fallback', async () => {
+  // 1. observeLyraHostAttribute for aria-labelledby and primitive/function strings assignments.
+  const el = await fixture<Demo>(html`<lr-demo-base></lr-demo-base>`);
+  let labelledCalls = 0;
+  const stopLabelled = observeLyraHostAttribute(el, 'aria-labelledby', () => { labelledCalls += 1; })!;
+  el.setAttribute('aria-labelledby', 'lbl-1');
+  expect(labelledCalls).to.equal(1);
+  stopLabelled();
+
+  el.strings = null as unknown as Record<string, string>;
+  el.strings = null as unknown as Record<string, string>;
+  el.strings = (() => 'noop') as unknown as Record<string, string>;
+  expect(Object.keys(el.strings)).to.deep.equal([]);
+
+  // 2. hasExistingAttributes fallback when host.hasAttributes (and attributes) are absent.
+  class NoHasAttributesProbe extends LyraElement {}
+  Object.defineProperty(NoHasAttributesProbe.prototype, 'hasAttributes', { configurable: true, value: undefined });
+  customElements.define(tag('no-has-attributes-probe'), NoHasAttributesProbe);
+  const noHasAttrs = document.createElement(tag('no-has-attributes-probe'));
+  expect(noHasAttrs instanceof NoHasAttributesProbe).to.equal(true);
+
+  class NoAttributesMapProbe extends LyraElement {}
+  Object.defineProperty(NoAttributesMapProbe.prototype, 'hasAttributes', { configurable: true, value: undefined });
+  Object.defineProperty(NoAttributesMapProbe.prototype, 'attributes', { configurable: true, get: () => undefined });
+  customElements.define(tag('no-attributes-map-probe'), NoAttributesMapProbe);
+  const noAttrsMap = document.createElement(tag('no-attributes-map-probe'));
+  expect(noAttrsMap instanceof NoAttributesMapProbe).to.equal(true);
+
+  // 3. createRenderRoot rethrows non-NotAllowedError failures.
+  class ThrowingRenderRootProbe extends LyraElement {
+    override attachShadow(): ShadowRoot {
+      throw new Error('shadow-blocked');
+    }
+  }
+  customElements.define(tag('throwing-render-root-probe'), ThrowingRenderRootProbe);
+  const throwEl = document.createElement(tag('throwing-render-root-probe')) as ThrowingRenderRootProbe;
+  expect(() => (throwEl as unknown as { createRenderRoot(): void }).createRenderRoot()).to.throw(Error, 'shadow-blocked');
+
+  // 4. firstUpdated skips global autofocus when the class has no focus() override or owns its autofocus accessor.
+  class PlainAutoProbe extends LyraElement {}
+  customElements.define(tag('plain-auto-probe'), PlainAutoProbe);
+  const plainAuto = await fixture<PlainAutoProbe>(html`<lr-plain-auto-probe autofocus></lr-plain-auto-probe>`);
+  await plainAuto.updateComplete;
+  expect(plainAuto.autofocus).to.equal(true);
+
+  let ownAutoFocusCalls = 0;
+  class OwnAutofocusAccessorProbe extends LyraElement {
+    private _ownAutofocus = false;
+    override get autofocus(): boolean { return this._ownAutofocus; }
+    override set autofocus(v: boolean) { this._ownAutofocus = Boolean(v); }
+    override focus(): void { ownAutoFocusCalls += 1; }
+  }
+  customElements.define(tag('own-autofocus-accessor-probe'), OwnAutofocusAccessorProbe);
+  const ownAuto = await fixture<OwnAutofocusAccessorProbe>(html`<lr-own-autofocus-accessor-probe></lr-own-autofocus-accessor-probe>`);
+  ownAuto.autofocus = true;
+  const ownAuto2 = document.createElement(tag('own-autofocus-accessor-probe')) as OwnAutofocusAccessorProbe;
+  ownAuto2.autofocus = true;
+  document.body.append(ownAuto2);
+  try {
+    await ownAuto2.updateComplete;
+    await Promise.resolve();
+    expect(ownAutoFocusCalls, 'own autofocus accessor suppresses central autofocus scheduling').to.equal(0);
+  } finally {
+    ownAuto2.remove();
+  }
+
+  // 5. Detached deprecatedAliases elements run construct hook via microtask or performUpdate.
+  const { installDeprecatedAliases } = await import('./deprecated-aliases.js');
+  installDeprecatedAliases();
+  class DetachedAliasProbe extends LyraElement {
+    protected static override deprecatedAliases = { legacy: 'modern' };
+    legacy = '';
+    modern = '';
+  }
+  customElements.define(tag('detached-alias-probe'), DetachedAliasProbe);
+  const detachedMicro = document.createElement(tag('detached-alias-probe')) as DetachedAliasProbe;
+  await Promise.resolve();
+  expect(detachedMicro instanceof DetachedAliasProbe).to.equal(true);
+
+  const detachedSync = document.createElement(tag('detached-alias-probe')) as DetachedAliasProbe;
+  (detachedSync as unknown as { performUpdate(): void }).performUpdate();
+  expect(detachedSync instanceof DetachedAliasProbe).to.equal(true);
+
+  // 6. emit() falls back to globalThis.CustomEvent when a viewless ownerDocument.createEvent throws.
+  const inertDoc = document.implementation.createHTMLDocument('emit-fallback');
+  const emitProbe = inertDoc.adoptNode(document.createElement('lr-demo-base')) as Demo;
+  const origCreateEvent = inertDoc.createEvent.bind(inertDoc);
+  inertDoc.createEvent = (() => { throw new Error('createEvent blocked'); }) as typeof inertDoc.createEvent;
+  try {
+    const emitted = (emitProbe as unknown as { emit(name: string, detail?: unknown): CustomEvent }).emit('lr-test', { ok: true });
+    expect(emitted instanceof CustomEvent).to.equal(true);
+    expect(emitted.detail).to.deep.equal({ ok: true });
+  } finally {
+    inertDoc.createEvent = origCreateEvent;
+  }
+
+  // 7. upgradeDeferredLocaleSubscription exits cleanly when disconnected or in a viewless document.
+  const disconnectedEl = document.createElement('lr-demo-base') as unknown as {
+    upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void;
+  };
+  disconnectedEl.upgradeDeferredLocaleSubscription(true);
+  inertDoc.body.append(emitProbe);
+  (emitProbe as unknown as { upgradeDeferredLocaleSubscription(fromActiveLocale: boolean): void }).upgradeDeferredLocaleSubscription(true);
+});
+
+it('upgrades deferred English hosts on active-locale and catalog registration, handles inherited-observer load failure, and runs production DEV_DIAGNOSTICS=false paths', async () => {
+  const lyraUrl = new URL('./lyra-element.ts', import.meta.url).href;
+  const locUrl = new URL('./localization-runtime.ts', import.meta.url).href;
+  const convUrl = new URL('./variants.ts', import.meta.url).href;
+  const aliasUrl = new URL('./deprecated-aliases.ts', import.meta.url).href;
+
+  // 1. Fresh iframe: deferred English locale (both connected and disconnected), upgraded by setLyraLocale('fr').
+  const frameLocale = document.createElement('iframe');
+  document.body.append(frameLocale);
+  try {
+    const doc = frameLocale.contentDocument!;
+    const view = frameLocale.contentWindow!;
+    const result = new Promise<{ disconnectedText: string; upgraded: boolean }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('deferred locale iframe timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      import { setLyraLocale } from ${JSON.stringify(locUrl)};
+      class DefLocaleProbe extends LyraElement {
+        static defaultStrings = { close: 'Close' };
+        read() { return this.localize('close'); }
+      }
+      customElements.define('lr-def-locale-probe', DefLocaleProbe);
+      const disconnected = document.createElement('lr-def-locale-probe');
+      const disconnectedText = disconnected.read();
+      const connected = document.createElement('lr-def-locale-probe');
+      document.body.append(connected);
+      await connected.updateComplete;
+      connected.read();
+      setLyraLocale('fr');
+      await connected.updateComplete;
+      window.postMessage({ disconnectedText, upgraded: true });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ disconnectedText: 'Close', upgraded: true });
+  } finally {
+    frameLocale.remove();
+  }
+
+  // 2. Fresh iframe: deferred English host upgraded by registerLyraLocale('en', ...) (fromActiveLocale = false).
+  const frameCatalog = document.createElement('iframe');
+  document.body.append(frameCatalog);
+  try {
+    const doc = frameCatalog.contentDocument!;
+    const view = frameCatalog.contentWindow!;
+    const result = new Promise<{ updatedText: string }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('deferred catalog iframe timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      import { registerLyraLocale } from ${JSON.stringify(locUrl)};
+      class DefCatalogProbe extends LyraElement {
+        static defaultStrings = { close: 'Close' };
+        read() { return this.localize('close'); }
+      }
+      customElements.define('lr-def-catalog-probe', DefCatalogProbe);
+      const connected = document.createElement('lr-def-catalog-probe');
+      document.body.append(connected);
+      await connected.updateComplete;
+      connected.read();
+      registerLyraLocale('en', { close: 'Shut' });
+      await connected.updateComplete;
+      window.postMessage({ updatedText: connected.read() });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ updatedText: 'Shut' });
+  } finally {
+    frameCatalog.remove();
+  }
+
+  // 3. Fresh iframe: inherited-context-observer dynamic import failure clears loader state cleanly.
+  const frameFailCtx = document.createElement('iframe');
+  document.body.append(frameFailCtx);
+  try {
+    const doc = frameFailCtx.contentDocument!;
+    const view = frameFailCtx.contentWindow!;
+    const obsTsUrl = new URL('./inherited-context-observer.ts', import.meta.url).href;
+    const obsJsUrl = new URL('./inherited-context-observer.js', import.meta.url).href;
+    const importMap = doc.createElement('script');
+    importMap.type = 'importmap';
+    importMap.textContent = JSON.stringify({
+      imports: {
+        [obsTsUrl]: 'data:text/javascript,throw new Error("inherited observer unavailable")',
+        [obsJsUrl]: 'data:text/javascript,throw new Error("inherited observer unavailable")',
+      },
+    });
+    doc.head.append(importMap);
+    const result = new Promise<{ dir: string }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('inherited observer failure iframe timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      class DirFailProbe extends LyraElement {
+        readDir() { return this.effectiveDirection; }
+      }
+      customElements.define('lr-dir-fail-probe', DirFailProbe);
+      const el = document.createElement('lr-dir-fail-probe');
+      document.body.append(el);
+      await el.updateComplete;
+      const dir = el.readDir();
+      el.className = 'rtl-hint';
+      await new Promise((r) => setTimeout(r, 20));
+      window.postMessage({ dir });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ dir: 'ltr' });
+  } finally {
+    frameFailCtx.remove();
+  }
+
+  // 4. Fresh iframe in production mode (DEV_DIAGNOSTICS = false): exercises fast reflected normalizer & alias sync.
+  const frameProd = document.createElement('iframe');
+  document.body.append(frameProd);
+  try {
+    const doc = frameProd.contentDocument!;
+    const view = frameProd.contentWindow!;
+    const devWarnTsUrl = new URL('./dev-warning.ts', import.meta.url).href;
+    const devWarnJsUrl = new URL('./dev-warning.js', import.meta.url).href;
+    const prodWarnUrl = new URL('./dev-warning.production.ts', import.meta.url).href;
+    const devAttrTsUrl = new URL('./dev-mode-attribute-warning.ts', import.meta.url).href;
+    const devAttrJsUrl = new URL('./dev-mode-attribute-warning.js', import.meta.url).href;
+    const prodAttrUrl = new URL('./dev-mode-attribute-warning.production.ts', import.meta.url).href;
+    const importMap = doc.createElement('script');
+    importMap.type = 'importmap';
+    importMap.textContent = JSON.stringify({
+      imports: {
+        [devWarnTsUrl]: prodWarnUrl,
+        [devWarnJsUrl]: prodWarnUrl,
+        [devAttrTsUrl]: prodAttrUrl,
+        [devAttrJsUrl]: prodAttrUrl,
+      },
+    });
+    doc.head.append(importMap);
+    const result = new Promise<{ normalized: string; synced: string }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('production lyra-element iframe timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { LyraElement } from ${JSON.stringify(lyraUrl)};
+      import { requiredSizeConverter } from ${JSON.stringify(convUrl)};
+      import { installDeprecatedAliases } from ${JSON.stringify(aliasUrl)};
+      installDeprecatedAliases();
+      class ProdProbe extends LyraElement {
+        static deprecatedAliases = { oldSize: 'size' };
+        static properties = {
+          size: { reflect: true, converter: requiredSizeConverter },
+          oldSize: { reflect: true, attribute: 'old-size', converter: requiredSizeConverter },
+        };
+        constructor() {
+          super();
+          this.size = 'm';
+          this.oldSize = 'm';
+        }
+      }
+      customElements.define('lr-prod-probe', ProdProbe);
+      const el = document.createElement('lr-prod-probe');
+      document.body.append(el);
+      await el.updateComplete;
+      el.size = 'BOGUS';
+      const normalized = el.size;
+      el.oldSize = 'l';
+      await el.updateComplete;
+      window.postMessage({ normalized, synced: el.size });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({ normalized: 'm', synced: 'l' });
+  } finally {
+    frameProd.remove();
   }
 });

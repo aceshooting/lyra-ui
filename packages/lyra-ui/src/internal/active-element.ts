@@ -75,10 +75,7 @@ export function isUsableActiveElement(value: unknown): value is Element {
   try {
     const candidate = value as Node;
     if (candidate.nodeType !== 1) return false;
-    const NodeConstructor =
-      candidate.ownerDocument?.defaultView?.Node ??
-      (typeof Node === 'undefined' ? undefined : Node);
-    if (!NodeConstructor) return false;
+    const NodeConstructor = candidate.ownerDocument?.defaultView?.Node ?? globalThis.Node;
     NodeConstructor.prototype.getRootNode.call(candidate);
     return true;
   } catch {

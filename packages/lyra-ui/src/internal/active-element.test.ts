@@ -1,6 +1,15 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { activeElementIn, deepActiveElementIn, isUsableActiveElement, safeDeepActiveElement, shadowFocusTarget } from './active-element.js';
+import {
+  activeElementIn,
+  activeFocusFromHost,
+  captureFocusContinuity,
+  deepActiveElementIn,
+  isUsableActiveElement,
+  mayRestoreHostFocus,
+  safeDeepActiveElement,
+  shadowFocusTarget,
+} from './active-element.js';
 
 /** Replaces one root's `activeElement` with a getter that throws, exactly as happy-dom's does when
  *  the document has no active element. Returns a restore function: deleting the own property
@@ -202,4 +211,110 @@ it('rejects invalid nested focus answers instead of treating a structural lookal
 
 it('recognizes an element of a document without a window', () => {
   expect(isUsableActiveElement(document.implementation.createHTMLDocument('').body)).to.equal(true);
+});
+
+describe('activeFocusFromHost, mayRestoreHostFocus and captureFocusContinuity', () => {
+  it('falls back from an unfocused shadow root to document focus and reports null when document has no focus', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><button id="outside">Outside</button></div>`);
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const shell = document.createElement('div');
+    const shellRoot = shell.attachShadow({ mode: 'open' });
+    const host = document.createElement('div');
+    shellRoot.append(host);
+    wrapper.append(shell);
+
+    await focusByKeyboard(outside);
+    expect(activeFocusFromHost(host) === outside).to.equal(true);
+
+    const restore = breakActiveElement(document);
+    try {
+      expect(activeFocusFromHost(outside) === null).to.equal(true);
+      expect(activeFocusFromHost(host) === null).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('permits focus restoration while focus stays on origin, body, root, host, or nowhere, and refuses moved focus', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><button id="other">Other</button></div>`);
+    const other = wrapper.querySelector<HTMLButtonElement>('#other')!;
+    const host = document.createElement('div');
+    host.tabIndex = -1;
+    const shadow = host.attachShadow({ mode: 'open' });
+    const first = document.createElement('button');
+    const second = document.createElement('button');
+    shadow.append(first, second);
+    wrapper.append(host);
+
+    await focusByKeyboard(first);
+    expect(mayRestoreHostFocus(host)).to.equal(true);
+    expect(mayRestoreHostFocus(host, first)).to.equal(true);
+    expect(mayRestoreHostFocus(host, second)).to.equal(false);
+
+    host.focus();
+    expect(mayRestoreHostFocus(host, first)).to.equal(true);
+
+    await focusByKeyboard(other);
+    expect(mayRestoreHostFocus(host, first)).to.equal(false);
+
+    other.blur();
+    expect(mayRestoreHostFocus(host, first)).to.equal(true);
+
+    const prevRootTabIndex = document.documentElement.getAttribute('tabindex');
+    document.documentElement.tabIndex = -1;
+    try {
+      document.documentElement.focus();
+      expect(mayRestoreHostFocus(host, first)).to.equal(true);
+    } finally {
+      if (prevRootTabIndex === null) document.documentElement.removeAttribute('tabindex');
+      else document.documentElement.setAttribute('tabindex', prevRootTabIndex);
+    }
+
+    const restore = breakActiveElement(document);
+    try {
+      expect(mayRestoreHostFocus(host, first)).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('tracks focus continuity across body, documentElement, another control, disconnect, and document adoption', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><button id="origin">Origin</button><button id="other">Other</button></div>`);
+    const origin = wrapper.querySelector<HTMLButtonElement>('#origin')!;
+    const other = wrapper.querySelector<HTMLButtonElement>('#other')!;
+    const host = document.createElement('div');
+    wrapper.append(host);
+
+    await focusByKeyboard(origin);
+    const stillContinuous = captureFocusContinuity(host);
+    expect(stillContinuous()).to.equal(true);
+
+    await focusByKeyboard(other);
+    expect(stillContinuous()).to.equal(false);
+
+    other.blur();
+    expect(stillContinuous(), 'focus falling back to body preserves continuity').to.equal(true);
+
+    const prevRootTabIndex = document.documentElement.getAttribute('tabindex');
+    document.documentElement.tabIndex = -1;
+    try {
+      document.documentElement.focus();
+      expect(stillContinuous(), 'focus on documentElement preserves continuity').to.equal(true);
+    } finally {
+      if (prevRootTabIndex === null) document.documentElement.removeAttribute('tabindex');
+      else document.documentElement.setAttribute('tabindex', prevRootTabIndex);
+    }
+
+    host.remove();
+    expect(stillContinuous(), 'disconnected host ends continuity').to.equal(false);
+
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(host));
+      expect(stillContinuous(), 'adopted host in another document ends continuity').to.equal(false);
+    } finally {
+      frame.remove();
+    }
+  });
 });

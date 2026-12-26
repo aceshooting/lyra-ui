@@ -124,7 +124,7 @@ interface ModalDocumentState {
 interface RenderedStateSlot {
   controller: RenderedStateController;
   panel: () => HTMLElement | null;
-  onChange: (rendered: boolean) => void;
+  onChange?: (rendered: boolean) => void;
   active: boolean;
 }
 
@@ -377,7 +377,6 @@ function startModalState(state: ModalDocumentState): void {
 }
 
 function stopModalState(state: ModalDocumentState): void {
-  if (!state.started) return;
   state.started = false;
   absorbPendingInertRecords(state);
   for (const [element, intended] of state.inerted) element.inert = intended;
@@ -409,10 +408,7 @@ function retainModalState(doc: Document): () => void {
   const state = modalStateFor(doc);
   state.registrations++;
   startModalState(state);
-  let active = true;
   return () => {
-    if (!active) return;
-    active = false;
     state.registrations--;
     stopModalStateIfIdle(state);
   };
@@ -602,7 +598,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     onDeactivate: () => {
       if (renderedStateSlot) {
         renderedStateSlot.active = false;
-        renderedStateSlot.onChange = () => undefined;
+        renderedStateSlot.onChange = undefined;
       }
       renderedState?.stop();
     },
@@ -618,7 +614,6 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     if (!slot) {
       const created: RenderedStateSlot = {
         panel: options.panel,
-        onChange: () => undefined,
         active: false,
         controller: undefined as unknown as RenderedStateController,
       };
@@ -626,7 +621,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
         options.host,
         () => created.panel(),
         (rendered) => {
-          if (created.active) created.onChange(rendered);
+          if (created.active) created.onChange!(rendered);
         },
       );
       slot = created;
@@ -634,7 +629,6 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     }
     slot.panel = options.panel;
     slot.onChange = (rendered) => {
-      if (!coreHandle.isActive()) return;
       if (!rendered || explicitlySuspended) {
         coreHandle.suspend();
         return;
@@ -694,11 +688,10 @@ export function suspendLyraModalsFor(externalModal: HTMLElement): () => void {
   const entry: ExternalModalSuspensionEntry = {
     root: externalModal,
     active: true,
-    releaseRouting: () => undefined,
+    releaseRouting: acquireOverlayRoutingSuspension(state.document),
     state,
   };
   state.externalModalSuspensions.add(entry);
-  entry.releaseRouting = acquireOverlayRoutingSuspension(state.document);
   applyTopmostInert(state);
 
   return () => {

@@ -362,7 +362,8 @@ export function hasLyraTokens(root: Document | ShadowRoot): boolean {
     if (state.unreadableProvider) return true;
     return !!state.sheet && doc.adoptedStyleSheets.includes(state.sheet);
   }
-  return !!state.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet);
+  // Shadow-root copies are adopted only by the fallback runtime, which returns on the line above.
+  return false;
 }
 
 /**

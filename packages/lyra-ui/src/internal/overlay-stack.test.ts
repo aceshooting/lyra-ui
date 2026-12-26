@@ -1,6 +1,11 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
-import { activateOverlayStack, observeOverlayStack, type OverlayStackHandle } from './overlay-stack.js';
+import {
+  activateOverlayStack,
+  deepActiveElement as stackDeepActiveElement,
+  observeOverlayStack,
+  type OverlayStackHandle,
+} from './overlay-stack.js';
 
 function createPanelHost(doc: Document = document) {
   const host = doc.createElement('section');
@@ -892,6 +897,374 @@ describe('overlay-stack focus preservation and nested modal recovery', () => {
       for (const handle of handles) handle.deactivate({ restoreFocus: false });
       window.getComputedStyle = nativeComputed;
       for (const { host } of hosts) host.remove();
+    }
+  });
+
+  it('covers default deepActiveElement, synchronous and shadow-panel autofocus, rejecting updateComplete, and inactive guard paths', async () => {
+    class RejectingUpdateControl extends HTMLElement {
+      get updateComplete(): Promise<void> {
+        return Promise.reject(new Error('update failed'));
+      }
+    }
+    if (!customElements.get('stack-rejecting-update-control')) {
+      customElements.define('stack-rejecting-update-control', RejectingUpdateControl);
+    }
+
+    // Default-argument deepActiveElement() resolves against global document.
+    const probeBtn = document.body.appendChild(document.createElement('button'));
+    probeBtn.focus();
+    expect(stackDeepActiveElement() === probeBtn).to.equal(true);
+    probeBtn.remove();
+
+    // Synchronous [autofocus] target inside panel wins in focusInitial, and focusAutofocus returns
+    // false once focus already sits inside the panel.
+    const syncOverlay = createPanelHost();
+    syncOverlay.last.setAttribute('autofocus', '');
+    const syncHandle = activateOverlayStack({
+      host: syncOverlay.host,
+      panel: () => syncOverlay.panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      syncHandle.focusInitial();
+      expect(deepActiveElement(document) === syncOverlay.last).to.equal(true);
+      expect(syncHandle.focusAutofocus()).to.equal(false);
+    } finally {
+      syncHandle.deactivate({ restoreFocus: false });
+      syncOverlay.host.remove();
+    }
+    // updateRestoreFocusTo after deactivation is a safe no-op.
+    syncHandle.updateRestoreFocusTo(document.body);
+
+    // Native disabled [autofocus] candidate with no custom element skips pending retry cleanly.
+    const disabledHost = document.body.appendChild(document.createElement('section'));
+    const disabledPanel = disabledHost.appendChild(document.createElement('div'));
+    disabledPanel.tabIndex = -1;
+    const disabledAuto = disabledPanel.appendChild(document.createElement('button'));
+    disabledAuto.setAttribute('autofocus', '');
+    disabledAuto.disabled = true;
+    const disabledHandle = activateOverlayStack({
+      host: disabledHost,
+      panel: () => disabledPanel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      disabledHandle.focusInitial();
+      expect(deepActiveElement(document) === disabledPanel).to.equal(true);
+    } finally {
+      disabledHandle.deactivate({ restoreFocus: false });
+      disabledHost.remove();
+    }
+
+    // Panel with its own shadow root containing a deferred autofocus control plus a rejecting control.
+    const shadowHost = document.body.appendChild(document.createElement('section'));
+    const shadowPanel = shadowHost.appendChild(document.createElement('div'));
+    shadowPanel.tabIndex = -1;
+    const shadowRoot = shadowPanel.attachShadow({ mode: 'open' });
+    const rejecting = document.createElement('stack-rejecting-update-control');
+    const deferred = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+    shadowRoot.append(rejecting, deferred);
+    const shadowHandle = activateOverlayStack({
+      host: shadowHost,
+      panel: () => shadowPanel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      shadowHandle.focusInitial();
+      const readyBtn = deferred.finishRender();
+      await waitUntil(() => deepActiveElement(document) === readyBtn);
+    } finally {
+      shadowHandle.deactivate({ restoreFocus: false });
+      shadowHost.remove();
+    }
+  });
+
+  it('traps Tab on empty panels and auxiliary roots, respects native modal dialog boundaries, and handles missing documentElement', () => {
+    // Empty trapping panel keeps focus on the panel when Tab is pressed.
+    const emptyHost = document.body.appendChild(document.createElement('section'));
+    const emptyPanel = emptyHost.appendChild(document.createElement('div'));
+    emptyPanel.tabIndex = -1;
+    const emptyHandle = activateOverlayStack({
+      host: emptyHost,
+      panel: () => emptyPanel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      emptyPanel.focus();
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      document.dispatchEvent(tabEvent);
+      expect(tabEvent.defaultPrevented).to.equal(true);
+      expect(deepActiveElement(document) === emptyPanel).to.equal(true);
+    } finally {
+      emptyHandle.deactivate({ restoreFocus: false });
+      emptyHost.remove();
+    }
+
+    // Focus on a non-stop heading inside a panel with auxiliaryRoots advances to the next stop.
+    const auxHost = document.body.appendChild(document.createElement('section'));
+    const auxPanel = auxHost.appendChild(document.createElement('div'));
+    auxPanel.tabIndex = -1;
+    const heading = auxPanel.appendChild(document.createElement('h2'));
+    heading.tabIndex = -1;
+    const panelBtn = auxPanel.appendChild(document.createElement('button'));
+    const auxRoot = document.body.appendChild(document.createElement('div'));
+    const auxBtn = auxRoot.appendChild(document.createElement('button'));
+    const auxHandle = activateOverlayStack({
+      host: auxHost,
+      panel: () => auxPanel,
+      auxiliaryRoots: () => [auxRoot],
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      heading.focus();
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      document.dispatchEvent(tabEvent);
+      expect(tabEvent.defaultPrevented).to.equal(true);
+      expect(deepActiveElement(document) === panelBtn || deepActiveElement(document) === auxBtn).to.equal(true);
+    } finally {
+      auxHandle.deactivate({ restoreFocus: false });
+      auxHost.remove();
+      auxRoot.remove();
+    }
+
+    // Native <dialog> modal blocks Escape on an outside overlay and blocks Tab wrap into an outside trap.
+    const outsideTrap = createPanelHost();
+    const nativeDialog = document.body.appendChild(document.createElement('dialog'));
+    const insideHost = nativeDialog.appendChild(document.createElement('section'));
+    const insidePanel = insideHost.appendChild(document.createElement('div'));
+    insidePanel.tabIndex = -1;
+    const insideBtn = insidePanel.appendChild(document.createElement('button'));
+    let outsideEscapes = 0;
+    const outsideHandle = activateOverlayStack({
+      host: outsideTrap.host,
+      panel: () => outsideTrap.panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => { outsideEscapes += 1; },
+    });
+    let insideHandle: OverlayStackHandle | undefined;
+    try {
+      nativeDialog.showModal();
+      const escEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.dispatchEvent(escEvent);
+      expect(outsideEscapes, 'outside overlay does not claim Escape while native modal is active').to.equal(0);
+
+      insideHandle = activateOverlayStack({
+        host: insideHost,
+        panel: () => insidePanel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      insideBtn.focus();
+      const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      document.dispatchEvent(tabEvent);
+      expect(tabEvent.defaultPrevented, 'popup inside native dialog does not wrap into outside trap').to.equal(false);
+    } finally {
+      insideHandle?.deactivate({ restoreFocus: false });
+      outsideHandle.deactivate({ restoreFocus: false });
+      if (nativeDialog.open) nativeDialog.close();
+      nativeDialog.remove();
+      outsideTrap.host.remove();
+    }
+
+    // Disconnected host in a frame whose documentElement is temporarily absent resolves STACK_BASE.
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const frameDoc = frame.contentDocument!;
+    const root = frameDoc.documentElement;
+    const detachedHost = frameDoc.createElement('section');
+    const detachedPanel = frameDoc.createElement('div');
+    detachedHost.append(detachedPanel);
+    let detachedHandle: OverlayStackHandle | undefined;
+    try {
+      root.remove();
+      detachedHandle = activateOverlayStack({
+        host: detachedHost,
+        panel: () => detachedPanel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      expect(detachedHost.style.getPropertyValue('--lr-overlay-stack-index')).to.equal('1000');
+    } finally {
+      detachedHandle?.deactivate({ restoreFocus: false });
+      if (!root.isConnected) frameDoc.append(root);
+      frame.remove();
+    }
+  });
+
+  it('preserves focus moved by resolvers, excludes a closed owner host during ancestor lookup, reclaims traps, and handles delayed reclaim', async () => {
+    const outsideBtn = document.body.appendChild(document.createElement('button'));
+    const moverBtn = document.body.appendChild(document.createElement('button'));
+    const lower = createPanelHost();
+    const upper = createPanelHost();
+    let lowerHandle: OverlayStackHandle | undefined;
+    let upperHandle: OverlayStackHandle | undefined;
+    try {
+      // 1. Live function resolver on upper is untouched by rebaseReturnTargets when lower closes;
+      //    and a closed owner's resolver that moves focus is respected as 'preserved'.
+      lowerHandle = activateOverlayStack({
+        host: lower.host,
+        panel: () => lower.panel,
+        modal: false,
+        trapFocus: false,
+        restoreFocusTo: () => {
+          moverBtn.focus();
+          return null;
+        },
+        onEscape: () => undefined,
+      });
+      lower.first.focus();
+      upperHandle = activateOverlayStack({
+        host: upper.host,
+        panel: () => upper.panel,
+        modal: false,
+        trapFocus: false,
+        restoreFocusTo: () => lower.first,
+        onEscape: () => undefined,
+      });
+      upper.first.focus();
+      lowerHandle.deactivate({ restoreFocus: false });
+      lower.first.disabled = true;
+      upperHandle.deactivate({ restoreFocus: true });
+      expect(deepActiveElement(document) === moverBtn, 'focus moved by closed owner resolver is preserved').to.equal(true);
+      lower.first.disabled = false;
+
+      // 2. Direct restoreFocusTo resolver moving focus itself returns 'preserved' immediately.
+      const direct = createPanelHost();
+      const directHandle = activateOverlayStack({
+        host: direct.host,
+        panel: () => direct.panel,
+        modal: false,
+        trapFocus: false,
+        restoreFocusTo: () => {
+          outsideBtn.focus();
+          return null;
+        },
+        onEscape: () => undefined,
+      });
+      direct.first.focus();
+      directHandle.deactivate({ restoreFocus: true });
+      expect(deepActiveElement(document) === outsideBtn).to.equal(true);
+      direct.host.remove();
+
+      // 3. Closed owner whose own return target lives inside its own host exercises excludeHost.
+      const selfHost = document.body.appendChild(document.createElement('section'));
+      const selfTrigger = selfHost.appendChild(document.createElement('button'));
+      selfTrigger.disabled = true;
+      const selfPanel = selfHost.appendChild(document.createElement('div'));
+      const selfOpener = selfPanel.appendChild(document.createElement('button'));
+      const ownerHandle = activateOverlayStack({
+        host: selfHost,
+        panel: () => selfPanel,
+        modal: false,
+        trapFocus: false,
+        restoreFocusTo: selfTrigger,
+        onEscape: () => undefined,
+      });
+      const childOverlay = createPanelHost();
+      const childHandle = activateOverlayStack({
+        host: childOverlay.host,
+        panel: () => childOverlay.panel,
+        modal: false,
+        trapFocus: false,
+        restoreFocusTo: () => selfOpener,
+        onEscape: () => undefined,
+      });
+      selfOpener.disabled = true;
+      ownerHandle.deactivate({ restoreFocus: false });
+      childOverlay.first.focus();
+      childHandle.deactivate({ restoreFocus: true });
+      childOverlay.host.remove();
+      selfHost.remove();
+
+      // 4. Closing a nonmodal overlay while focus sits on an outside control lets an underlying trap reclaim it.
+      lowerHandle = activateOverlayStack({
+        host: lower.host,
+        panel: () => lower.panel,
+        modal: false,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      upperHandle = activateOverlayStack({
+        host: upper.host,
+        panel: () => upper.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      outsideBtn.focus();
+      upperHandle.deactivate({ restoreFocus: true });
+      expect(deepActiveElement(document) === lower.first, 'underlying trap reclaims outside focus').to.equal(true);
+
+      // 5. Closing a nonmodal overlay with restoreFocus: false while focus is momentarily on body
+      //    reclaims focus into the underlying trap on the next macrotask, and skips if trap closed.
+      upperHandle = activateOverlayStack({
+        host: upper.host,
+        panel: () => upper.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      (document.activeElement as HTMLElement | null)?.blur();
+      upperHandle.deactivate({ restoreFocus: false });
+      // wait-reason: wait for zero-delay reclaim timer scheduled by deactivateActiveEntry
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      expect(deepActiveElement(document) === lower.first).to.equal(true);
+
+      upperHandle = activateOverlayStack({
+        host: upper.host,
+        panel: () => upper.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      (document.activeElement as HTMLElement | null)?.blur();
+      upperHandle.deactivate({ restoreFocus: false });
+      lowerHandle.deactivate({ restoreFocus: false });
+      // wait-reason: wait for zero-delay reclaim timer to observe deactivated trap
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      expect(lowerHandle.isActive()).to.equal(false);
+
+      // 6. Delayed reclaim in a viewless document falls back to globalThis.setTimeout.
+      const inertDoc = document.implementation.createHTMLDocument('inert-reclaim');
+      const inertLower = createPanelHost(inertDoc);
+      const inertUpper = createPanelHost(inertDoc);
+      const inertLowerHandle = activateOverlayStack({
+        host: inertLower.host,
+        panel: () => inertLower.panel,
+        modal: false,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      const inertUpperHandle = activateOverlayStack({
+        host: inertUpper.host,
+        panel: () => inertUpper.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      inertUpperHandle.deactivate({ restoreFocus: false });
+      // wait-reason: wait for global setTimeout fallback in viewless document
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      inertLowerHandle.deactivate({ restoreFocus: false });
+    } finally {
+      upperHandle?.deactivate({ restoreFocus: false });
+      lowerHandle?.deactivate({ restoreFocus: false });
+      upper.host.remove();
+      lower.host.remove();
+      outsideBtn.remove();
+      moverBtn.remove();
     }
   });
 });
