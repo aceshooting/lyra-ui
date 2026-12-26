@@ -16,6 +16,12 @@ const EMPTY_FLOW_NODES: readonly FlowNode[] = Object.freeze([]);
 const EMPTY_FLOW_EDGES: readonly FlowEdge[] = Object.freeze([]);
 const EMPTY_LIST_ENTRIES: readonly FlowListEntry[] = Object.freeze([]);
 
+const defaultLoaders = {
+  source: (): Promise<FlowSourceModule> => import('./flow-source-controller.js'),
+  editing: (): Promise<FlowEditingModule> => import('./flow-editing.js'),
+  list: (): Promise<FlowListModule> => import('./flow-list.js'),
+};
+let loaders = defaultLoaders;
 let sourceModule: FlowSourceModule | undefined;
 let sourceModulePromise: Promise<FlowSourceModule> | undefined;
 let editingModule: FlowEditingModule | undefined;
@@ -23,9 +29,19 @@ let editingModulePromise: Promise<FlowEditingModule> | undefined;
 let listModule: FlowListModule | undefined;
 let listModulePromise: Promise<FlowListModule> | undefined;
 
+/** @internal Resets cached lazy modules and optionally overrides dynamic loaders for tests. */
+export function setFlowLazyBridgeLoadersForTest(overrides?: Partial<typeof defaultLoaders>): void {
+  sourceModule = undefined;
+  sourceModulePromise = undefined;
+  editingModule = undefined;
+  editingModulePromise = undefined;
+  listModule = undefined;
+  listModulePromise = undefined;
+  loaders = overrides ? { ...defaultLoaders, ...overrides } : defaultLoaders;
+}
+
 function loadFlowSourceModule(): Promise<FlowSourceModule> {
-  if (sourceModule) return Promise.resolve(sourceModule);
-  return (sourceModulePromise ??= import('./flow-source-controller.js').then(
+  return (sourceModulePromise ??= loaders.source().then(
     (mod) => {
       sourceModule = mod;
       return mod;
@@ -38,8 +54,7 @@ function loadFlowSourceModule(): Promise<FlowSourceModule> {
 }
 
 function loadFlowEditingModule(): Promise<FlowEditingModule> {
-  if (editingModule) return Promise.resolve(editingModule);
-  return (editingModulePromise ??= import('./flow-editing.js').then(
+  return (editingModulePromise ??= loaders.editing().then(
     (mod) => {
       editingModule = mod;
       return mod;
@@ -52,8 +67,7 @@ function loadFlowEditingModule(): Promise<FlowEditingModule> {
 }
 
 function loadFlowListModule(): Promise<FlowListModule> {
-  if (listModule) return Promise.resolve(listModule);
-  return (listModulePromise ??= import('./flow-list.js').then(
+  return (listModulePromise ??= loaders.list().then(
     (mod) => {
       listModule = mod;
       return mod;
@@ -301,10 +315,6 @@ export class FlowListBridge {
     private readonly onResize: () => void,
     private readonly onLoaded: () => Promise<unknown> | void,
   ) {}
-
-  get ready(): boolean {
-    return listModule !== undefined;
-  }
 
   ensureLoaded(): boolean {
     if (listModule) return true;

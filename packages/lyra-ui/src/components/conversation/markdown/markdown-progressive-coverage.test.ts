@@ -255,3 +255,275 @@ it('upgrades a streamed code block when its highlight completes and preserves th
   expect(value.blocks.map(block => block.html).join('')).to.contain('class="keyword"');
   expect(value.blocks[0]?.headings[0]).to.deep.equal(heading);
 });
+
+describe('MarkdownProgressiveSession boundary branches', () => {
+  it('distinguishes high-codepoint Unicode whitespace from non-whitespace text in line scanning', () => {
+    const value = session();
+    // Ideographic space (\u3000) is whitespace with code >= 0x1680; CJK text is non-whitespace >= 0x1680.
+    value.update('# Title\n\n\u3000\u2003\n');
+    drain(value);
+    expect(value.tail).to.equal(null);
+
+    value.update('# Title\n\n\u3000\u2003\n漢字\n\n');
+    drain(value);
+    value.step(true, true);
+    expect(value.blocks.map((block) => block.html).join('')).to.contain('漢字');
+  });
+
+  it('detects reference-map key replacements, title changes, and null href definitions', () => {
+    // 1. Same key & href with a title arriving on the next appended line hits definitionsEqual's title check (L220).
+    const titled = session();
+    titled.update('See [a].\n\n[a]: /one\n');
+    drain(titled);
+    titled.update('See [a].\n\n[a]: /one\n"Added title"\n\nNext');
+    drain(titled);
+    expect(titled.blocks.map((block) => block.html).join('')).to.contain(`title='Added title'`);
+
+    // 2. Same count of provisional definitions with a swapped key hits !Object.hasOwn(right, key) (L217),
+    //    and a non-string href exercises ownDefinition's fallback.
+    const baseParser = createMarkdownRenderContext(options()).instance;
+    let swapCall = 0;
+    const SwappingDefLexer = class extends baseParser.Lexer {
+      override blockTokens(...args: Parameters<InstanceType<typeof baseParser.Lexer>['blockTokens']>) {
+        const result = super.blockTokens(...args);
+        swapCall += 1;
+        if (swapCall === 1) this.tokens.links['alpha'] = { href: null as unknown as string, title: null };
+        else this.tokens.links['beta'] = { href: '/beta', title: null };
+        return result;
+      }
+    };
+    const custom = new MarkdownProgressiveSession({
+      parser: { ...baseParser, Lexer: SwappingDefLexer },
+      gfm: true,
+      tabSize: 4,
+      render: (source, rawContent, links, state, slugger) => {
+        const result = createMarkdownRenderContext({ ...options(source), rawContent, slugger }).render(source, { links, state });
+        return { ...result, rawHtml: result.html, headings: [], codeBlocks: [], pendingKeys: [] };
+      },
+    });
+    custom.update('First line\n');
+    drain(custom);
+    custom.update('First line\nSecond line\n');
+    drain(custom);
+    expect(custom.hasDefinitions).to.equal(true);
+  });
+
+  it('propagates heading-count, slug, and lexical-state changes across recomputed blocks', () => {
+    let pass = 0;
+    const value = new MarkdownProgressiveSession({
+      parser: createMarkdownRenderContext(options()).instance,
+      gfm: true,
+      tabSize: 4,
+      render: (source, _raw, _links, state, slugger) => {
+        if (source.includes('BLOCK0')) {
+          pass += 1;
+          const headings = pass === 1
+            ? [{ id: slugger.slug('Intro'), label: 'Intro', level: 1 }]
+            : [
+                { id: slugger.slug('Intro'), label: 'Intro', level: 1 },
+                { id: slugger.slug('Dup'), label: 'Dup', level: 2 },
+              ];
+          return {
+            html: `<p>${pass}</p>`,
+            rawHtml: `<p>${pass}</p>`,
+            state: { inLink: pass > 1, inRawBlock: false },
+            hasRawHtml: false,
+            hadMathFallback: true,
+            headings,
+            codeBlocks: [],
+            pendingKeys: [],
+          };
+        }
+        return {
+          html: `<p>${state.inLink ? 'in-link' : 'plain'}</p>`,
+          rawHtml: `<p>${state.inLink ? 'in-link' : 'plain'}</p>`,
+          state: { ...state },
+          hasRawHtml: false,
+          hadMathFallback: false,
+          headings: [{ id: slugger.slug('Dup'), label: 'Dup', level: 2 }],
+          codeBlocks: [],
+          pendingKeys: [],
+        };
+      },
+    });
+    const b0 = `BLOCK0 ${'a'.repeat(2100)}\n\n`;
+    const b1 = `BLOCK1 ${'b'.repeat(2100)}\n\n`;
+    value.update(`${b0}${b1}tail`);
+    drain(value);
+    expect(value.blocks).to.have.lengthOf(2);
+    expect(value.blocks[1]?.headings[0]?.id).to.equal('dup');
+
+    value.invalidateMath();
+    drain(value);
+    expect(value.blocks[0]?.headings).to.have.lengthOf(2);
+    expect(value.blocks[1]?.headings[0]?.id).to.equal('dup-1');
+    expect(value.blocks[1]?.html).to.equal('<p>in-link</p>');
+  });
+
+  it('prunes invalidated EOF blocks on resume while preserving earlier invalidations and handles trailing spaces at EOF', () => {
+    const b0 = `FIRST ${'a'.repeat(2100)}\n\n`;
+    const b1 = `SECOND ${'b'.repeat(2100)}`;
+    const make = (fallbackOnFirst: boolean) => new MarkdownProgressiveSession({
+      parser: createMarkdownRenderContext(options()).instance,
+      gfm: true,
+      tabSize: 4,
+      render: (source) => ({
+        html: `<p>${source.slice(0, 6)}</p>`,
+        rawHtml: `<p>${source.slice(0, 6)}</p>`,
+        state: { inLink: false, inRawBlock: false },
+        hasRawHtml: false,
+        hadMathFallback: fallbackOnFirst || source.includes('SECOND'),
+        headings: [],
+        codeBlocks: [],
+        pendingKeys: [],
+      }),
+    });
+
+    // Only the EOF block is invalidated -> recomputeFrom >= eofIndex clears recomputeFrom.
+    const eofOnly = make(false);
+    eofOnly.update(`${b0}${b1}`);
+    eofOnly.step(true, true);
+    expect(eofOnly.blocks).to.have.lengthOf(2);
+    eofOnly.invalidateMath();
+    eofOnly.resume();
+    expect(eofOnly.blocks).to.have.lengthOf(1);
+    expect(eofOnly.pending).to.equal(false);
+
+    // Both an earlier block and the EOF block are invalidated -> earlier invalidation survives resume.
+    const both = make(true);
+    both.update(`${b0}${b1}`);
+    both.step(true, true);
+    both.invalidateMath();
+    both.resume();
+    expect(both.blocks).to.have.lengthOf(1);
+    expect(both.pending).to.equal(true);
+    // Calling preview() while sluggerDirty is true re-syncs the slugger cleanly.
+    expect(both.preview((src) => src)?.html).to.contain('SECOND');
+
+    // Only whitespace remaining after the last committed block at EOF exercises eof && groupStart < source.length.
+    const spaced = session();
+    spaced.update('# End\n\n');
+    drain(spaced);
+    spaced.update('# End\n\n   \n   \n');
+    spaced.step(true, true);
+    expect(spaced.isComplete).to.equal(true);
+    expect(spaced.tail).to.equal(null);
+  });
+
+  it('skips lexer-omitted duplicate definitions and records a stall when token alignment diverges', () => {
+    const baseParser = createMarkdownRenderContext(options()).instance;
+
+    // Duplicate def omitted by lexer.tokens but present in tokens.links is skipped via tokenizer.def.
+    const DuplicateSkippingLexer = class extends baseParser.Lexer {
+      override blockTokens(...args: Parameters<InstanceType<typeof baseParser.Lexer>['blockTokens']>) {
+        const result = super.blockTokens(...args);
+        let skipped = false;
+        const filtered = (this.tokens as unknown[]).filter((tok) => {
+          const item = tok as { type?: string; raw?: string };
+          if (!skipped && item.type === 'def' && item.raw?.includes('/dup')) {
+            skipped = true;
+            return false;
+          }
+          return true;
+        });
+        this.tokens.length = 0;
+        this.tokens.push(...(filtered as typeof this.tokens));
+        return result;
+      }
+    };
+    const dupSession = new MarkdownProgressiveSession({
+      parser: { ...baseParser, Lexer: DuplicateSkippingLexer },
+      gfm: true,
+      tabSize: 4,
+      render: (source) => ({
+        html: `<p>${source.length}</p>`,
+        rawHtml: `<p>${source.length}</p>`,
+        state: { inLink: false, inRawBlock: false },
+        hasRawHtml: false,
+        hadMathFallback: false,
+        headings: [],
+        codeBlocks: [],
+        pendingKeys: [],
+      }),
+    });
+    dupSession.update('[ref]: /orig\n[ref]: /dup\n\nAfter\n\nNext');
+    drain(dupSession);
+    expect(dupSession.stats.stalls).to.equal(0);
+    expect(dupSession.blocks.length).to.be.greaterThan(0);
+
+    // Unaligned token raw without a matching duplicate definition increments stalls and exits safely.
+    const MisalignedLexer = class extends baseParser.Lexer {
+      override blockTokens(...args: Parameters<InstanceType<typeof baseParser.Lexer>['blockTokens']>) {
+        const result = super.blockTokens(...args);
+        if (this.tokens.length > 0) {
+          this.tokens[0] = { ...this.tokens[0]!, raw: 'UNMATCHED_RAW' };
+        }
+        return result;
+      }
+    };
+    const stallSession = new MarkdownProgressiveSession({
+      parser: { ...baseParser, Lexer: MisalignedLexer },
+      gfm: true,
+      tabSize: 4,
+      render: () => ({
+        html: '<p>x</p>',
+        rawHtml: '<p>x</p>',
+        state: { inLink: false, inRawBlock: false },
+        hasRawHtml: false,
+        hadMathFallback: false,
+        headings: [],
+        codeBlocks: [],
+        pendingKeys: [],
+      }),
+    });
+    stallSession.update('Hello\n\nWorld\n\n');
+    stallSession.step();
+    expect(stallSession.stats.stalls).to.equal(1);
+    expect(stallSession.blocks).to.have.lengthOf(0);
+  });
+
+  it('freezes at the 2000-block progressive cap and absorbs preview render failures', () => {
+    const failingPreview = new MarkdownProgressiveSession({
+      parser: createMarkdownRenderContext(options()).instance,
+      gfm: true,
+      tabSize: 4,
+      render: (source, _raw, _links, _state, _slugger, _prefix, preview) => {
+        if (preview) throw new Error('preview failed');
+        return {
+          html: `<p>${source.length}</p>`,
+          rawHtml: `<p>${source.length}</p>`,
+          state: { inLink: false, inRawBlock: false },
+          hasRawHtml: false,
+          hadMathFallback: false,
+          headings: [],
+          codeBlocks: [],
+          pendingKeys: [],
+        };
+      },
+    });
+    failingPreview.update('# Settled\n\nPending tail');
+    drain(failingPreview);
+    expect(failingPreview.preview((src) => src)).to.equal(undefined);
+
+    const capped = new MarkdownProgressiveSession({
+      parser: createMarkdownRenderContext(options()).instance,
+      gfm: true,
+      tabSize: 4,
+      render: () => ({
+        html: '<p>b</p>',
+        rawHtml: '<p>b</p>',
+        state: { inLink: false, inRawBlock: false },
+        hasRawHtml: false,
+        hadMathFallback: false,
+        headings: [],
+        codeBlocks: [],
+        pendingKeys: [],
+      }),
+    });
+    const block = `${'x'.repeat(2100)}\n\n`;
+    capped.update(block.repeat(2002));
+    capped.step(false, true);
+    expect(capped.blocks).to.have.lengthOf(2000);
+    expect(capped.failed).to.equal(true);
+  });
+});

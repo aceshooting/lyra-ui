@@ -34,9 +34,9 @@ export interface TreeBulkHost {
   bulkExpansionGeneration: number;
   bulkCollapseGeneration: number;
   syncRequested: boolean;
-  selectionSyncPending: boolean;
-  pendingFocusId: string | null;
   activeId: string | null;
+  setSelectionSyncPending(value: boolean): void;
+  setPendingFocusId(value: string | null): void;
   [TREE_ATTACHED_ITEM](id: string): LyraTreeItem | undefined;
   nodeElements(): LyraTreeItem[];
   allNodeElements(): LyraTreeItem[];
@@ -151,7 +151,7 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
       );
       if (host.window === window && host.treeSource === undefined) {
         window.invalidate();
-        host.selectionSyncPending = true;
+        host.setSelectionSyncPending(true);
         host.syncRequested = true;
         host.requestWindowUpdate();
       }
@@ -218,13 +218,13 @@ async function collapseWindowedTree(
     host.bulkExpansions -= 1;
   }
   window.invalidate();
-  host.selectionSyncPending = true;
+  host.setSelectionSyncPending(true);
   host.requestWindowUpdate();
   const active = window.get(host.activeId);
   if (!active || active.parent || !active.navigable) {
     host.setActive(window.roots.find((row) => !row.isDisabled));
   }
-  if (focused) host.pendingFocusId = host.activeId;
+  if (focused) host.setPendingFocusId(host.activeId);
   const generation = changed.size && priorCollapse === host.bulkCollapseGeneration
     ? ++host.bulkCollapseGeneration
     : undefined;
@@ -287,7 +287,7 @@ export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
     else host.activeId = mountedTopLevel ? null : firstEnabledTreeId(host.data);
   }
   if (focused) {
-    host.pendingFocusId = host.activeId;
+    host.setPendingFocusId(host.activeId);
     host.scheduleTreeSync();
   }
   // A repeated no-op collapse should not erase the first effective report.

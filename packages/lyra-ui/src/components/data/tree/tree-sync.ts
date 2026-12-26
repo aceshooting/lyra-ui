@@ -30,16 +30,16 @@ export interface TreeSyncHost {
   readonly onWindowExclusion: () => void;
   window?: TreeWindow;
   windowUnavailable: boolean;
-  activeId: string | null;
+  readonly activeId: string | null;
   activeNode?: LyraTreeItem;
-  lastFocusedNodeId: string | null;
+  readonly lastFocusedNodeId: string | null;
   pendingFocusId: string | null;
-  dataSyncPending: boolean;
-  selectionSyncPending: boolean;
   exclusionMutationPending: boolean;
   rovingResolvePending: boolean;
-  carriedSelection?: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }>;
-  owedMotions?: () => void;
+  setDataSyncPending(value: boolean): void;
+  setSelectionSyncPending(value: boolean): void;
+  setCarriedSelection(value: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }> | undefined): void;
+  setOwedMotions(value: (() => void) | undefined): void;
   nodeElements(): LyraTreeItem[];
   allNodeElements(): LyraTreeItem[];
   visibleNodes(): readonly TreeNode[];
@@ -161,15 +161,15 @@ export function syncTreeWindowMode(host: TreeSyncHost): void {
     );
   }
   if (wanted === Boolean(host.window)) return;
-  host.dataSyncPending = true;
-  host.selectionSyncPending = true;
+  host.setDataSyncPending(true);
+  host.setSelectionSyncPending(true);
   host.cancelReordersForModeSwitch();
   if (wanted) {
-    host.owedMotions = interruptMotions(
+    host.setOwedMotions(interruptMotions(
       host.allNodeElements(),
       (name, item) => host.emitWindowRow(name, item),
       () => host.element.isConnected && host.window,
-    );
+    ));
     host.window = new TreeWindow(host.element, {
       expansion: host.dataExpansion,
       declaredChildCount: host.readDeclaredChildCount,
@@ -190,7 +190,7 @@ export function syncTreeWindowMode(host: TreeSyncHost): void {
   } else {
     const keepRoots = !host.hasAuthoredItems;
     const retainedRootIds = keepRoots ? new Set(host.data.map((item) => item.id)) : undefined;
-    host.carriedSelection = host.window!.clear(keepRoots, retainedRootIds);
+    host.setCarriedSelection(host.window!.clear(keepRoots, retainedRootIds));
     host.window = undefined;
   }
   host.activeNode = undefined;

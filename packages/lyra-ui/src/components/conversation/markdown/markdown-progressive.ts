@@ -209,7 +209,6 @@ function cloneDefinitions(source: Definitions): Definitions {
 }
 
 function definitionsEqual(left: Definitions, right: Definitions): boolean {
-  if (left === right) return true;
   const leftKeys = Object.keys(left);
   const rightKeys = Object.keys(right);
   if (leftKeys.length !== rightKeys.length) return false;
@@ -677,11 +676,7 @@ export class MarkdownProgressiveSession {
       }
       while (this.recomputeFrom !== undefined && rendered < limit) {
         const index = this.recomputeFrom;
-        const old = this.blocks[index];
-        if (!old) {
-          this.recomputeFrom = undefined;
-          break;
-        }
+        const old = this.blocks[index]!;
         const previous = this.blocks[index - 1];
         const state = previous?.state ?? { inLink: false, inRawBlock: false };
         const slugger = this.slugger;

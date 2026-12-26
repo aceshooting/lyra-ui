@@ -93,6 +93,13 @@ type MarkdownQuoteRuntime = typeof import('./markdown-quote-runtime.js');
 type MarkdownCodeHeaderModule = typeof import('./markdown-code-header.js');
 type MarkdownFenceControllerModule = typeof import('./markdown-fence-controller.js');
 
+const defaultRuntimeLoaders = {
+  progressive: (): Promise<MarkdownProgressiveRuntime> => import('./markdown-progressive-runtime.js'),
+  quote: (): Promise<MarkdownQuoteRuntime> => import('./markdown-quote-runtime.js'),
+  codeHeader: (): Promise<MarkdownCodeHeaderModule> => import('./markdown-code-header.js'),
+  fenceController: (): Promise<MarkdownFenceControllerModule> => import('./markdown-fence-controller.js'),
+};
+let runtimeLoaders = defaultRuntimeLoaders;
 let progressiveRuntime: MarkdownProgressiveRuntime | undefined;
 let progressiveRuntimeLoad: Promise<MarkdownProgressiveRuntime> | undefined;
 let quoteRuntime: MarkdownQuoteRuntime | undefined;
@@ -101,6 +108,19 @@ let codeHeaderModule: MarkdownCodeHeaderModule | undefined;
 let codeHeaderModuleLoad: Promise<MarkdownCodeHeaderModule> | undefined;
 let fenceControllerModule: MarkdownFenceControllerModule | undefined;
 let fenceControllerModuleLoad: Promise<MarkdownFenceControllerModule> | undefined;
+
+/** @internal Resets cached lazy runtime modules and optionally overrides dynamic loaders for tests. */
+export function setMarkdownRuntimeLoadersForTest(overrides?: Partial<typeof defaultRuntimeLoaders>): void {
+  progressiveRuntime = undefined;
+  progressiveRuntimeLoad = undefined;
+  quoteRuntime = undefined;
+  quoteRuntimeLoad = undefined;
+  codeHeaderModule = undefined;
+  codeHeaderModuleLoad = undefined;
+  fenceControllerModule = undefined;
+  fenceControllerModuleLoad = undefined;
+  runtimeLoaders = overrides ? { ...defaultRuntimeLoaders, ...overrides } : defaultRuntimeLoaders;
+}
 
 interface MarkdownTextQuoteEntry {
   readonly root: Element;
@@ -111,7 +131,7 @@ interface MarkdownTextQuoteEntry {
 }
 
 function loadProgressiveRuntime(): Promise<MarkdownProgressiveRuntime> {
-  progressiveRuntimeLoad ??= import('./markdown-progressive-runtime.js').then(
+  progressiveRuntimeLoad ??= runtimeLoaders.progressive().then(
     (module) => (progressiveRuntime = module),
     (error: unknown) => { progressiveRuntimeLoad = undefined; throw error; },
   );
@@ -119,7 +139,7 @@ function loadProgressiveRuntime(): Promise<MarkdownProgressiveRuntime> {
 }
 
 function loadQuoteRuntime(): Promise<MarkdownQuoteRuntime> {
-  quoteRuntimeLoad ??= import('./markdown-quote-runtime.js').then(
+  quoteRuntimeLoad ??= runtimeLoaders.quote().then(
     (module) => (quoteRuntime = module),
     (error: unknown) => { quoteRuntimeLoad = undefined; throw error; },
   );
@@ -127,7 +147,7 @@ function loadQuoteRuntime(): Promise<MarkdownQuoteRuntime> {
 }
 
 function loadCodeHeaderModule(): Promise<MarkdownCodeHeaderModule> {
-  codeHeaderModuleLoad ??= import('./markdown-code-header.js').then(
+  codeHeaderModuleLoad ??= runtimeLoaders.codeHeader().then(
     (module) => (codeHeaderModule = module),
     (error: unknown) => { codeHeaderModuleLoad = undefined; throw error; },
   );
@@ -135,7 +155,7 @@ function loadCodeHeaderModule(): Promise<MarkdownCodeHeaderModule> {
 }
 
 function loadFenceControllerModule(): Promise<MarkdownFenceControllerModule> {
-  fenceControllerModuleLoad ??= import('./markdown-fence-controller.js').then(
+  fenceControllerModuleLoad ??= runtimeLoaders.fenceController().then(
     (module) => (fenceControllerModule = module),
     (error: unknown) => { fenceControllerModuleLoad = undefined; throw error; },
   );
@@ -433,7 +453,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   ): Promise<MarkdownHighlightAttempt>;
 
   /** Pre-warms Shiki and the grammar for a fenced language seen while streaming without rendering tokens. */
-  protected warmStreamingLanguage(_lang: string): void {}
+  protected abstract warmStreamingLanguage(lang: string): void;
 
   @state() private renderedHtml: string | null = null;
   @state() private renderedBlocks: Array<{ id: string; html: string }> = [];
@@ -471,7 +491,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   private fencesPending?: Promise<unknown>;
   private fencesLoadFailed = false;
   private markdownSelectionCleanup?: () => void;
-  private markdownSelectionRoot?: Element;
   private instanceNonce?: string;
   private untypedUpdateGeneration = 0;
   private textQuoteLocale?: string;
@@ -678,7 +697,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   private matchesConnectedRenderInputs(snapshot: readonly unknown[]): boolean {
     const current = this.renderInputSnapshot();
-    if (current.length !== snapshot.length) return false;
     for (let i = 0; i < current.length; i++) {
       if (!Object.is(current[i], snapshot[i])) return false;
     }
@@ -763,9 +781,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     this.teardown.cancel();
     this.releaseHighlightState();
     super.adoptedCallback();
-    if (this.markdownSelectionCleanup && this.markdownSelectionRoot) {
-      this.bindTextSelection(this.markdownSelectionRoot);
-    }
     this.codeHeader?.hostAdopted();
     this.cancelStreamingRender();
     if (this.isConnected && this.streaming && this.progressiveSession) this.scheduleStreamingRender();
@@ -783,7 +798,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   protected override bindTextSelection(contentRoot: Element): void {
     this.unbindTextSelection();
-    this.markdownSelectionRoot = contentRoot;
     this.markdownSelectionCleanup = observeTextSelection(
       this,
       contentRoot,
@@ -812,7 +826,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   protected override unbindTextSelection(): void {
     this.markdownSelectionCleanup?.();
     this.markdownSelectionCleanup = undefined;
-    this.markdownSelectionRoot = undefined;
     super.unbindTextSelection();
   }
 
@@ -856,7 +869,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     if (this.streaming) {
       if (this.progressiveAdopted) { this.progressiveSession?.resume(); this.progressiveAdopted = false; }
       this.progressiveSession?.update(this.content ?? '');
-      if (this.progressiveSession) this.syncProgressiveMarkdown();
+      if (this.progressiveSession) this.syncProgressiveMarkdown(this.progressiveSession);
       if (progressive) {
         this.ensureProgressiveRuntime();
         this.scheduleStreamingRender();
@@ -901,8 +914,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   }
 
   private runStreamingFrame(): void {
-    if (normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') this.renderProgressiveMarkdown();
-    else this.renderMarkdown();
+    this.renderProgressiveMarkdown();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -1075,7 +1087,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     if (session && this.canAdoptProgressiveSession(session, deps, mode)) {
       this.headingTree = [...session.headings];
       this.progressiveAdopted = true;
-      this.syncProgressiveMarkdown();
+      this.syncProgressiveMarkdown(session);
       this.renderedHtml = '';
       this.completedHighlights = new Map();
       const pending = session.drainHighlights();
@@ -1106,7 +1118,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     const adopt = session && !session.failed && session.blocks.map((block) => block.html).join('') === outcome.html &&
       (mode !== 'trusted' || !session.blocks.some((block) => block.hasRawHtml)) &&
       (mode === 'sanitize' || session.blocks.slice(0, -1).every((block) => block.balanced));
-    if (adopt) { this.progressiveAdopted = true; this.syncProgressiveMarkdown(); }
+    if (adopt) { this.progressiveAdopted = true; this.syncProgressiveMarkdown(session); }
     else this.resetProgressiveMarkdown();
     this.renderedHtml = outcome.html;
     this.completedHighlights = new Map();
@@ -1228,7 +1240,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     session.update(this.content ?? '');
     session.step();
     this.renderedHtml = '';
-    this.syncProgressiveMarkdown(true);
+    this.syncProgressiveMarkdown(session, runtime);
     if (!session.pending) this.completedHighlights = new Map();
     const pending = session.nextHighlight();
     this.requestHighlights(pending ? [pending] : []);
@@ -1236,9 +1248,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   }
 
   /** Between frames only what needs no parsing follows the source. */
-  private syncProgressiveMarkdown(inFrame = false): void {
-    const session = this.progressiveSession;
-    if (!session) return;
+  private syncProgressiveMarkdown(session: MarkdownProgressiveSession, runtime?: MarkdownProgressiveRuntime): void {
     const start = session.takeChangedFrom();
     if (start !== undefined) {
       this.progressiveChangedFrom = Math.min(this.progressiveChangedFrom, start);
@@ -1251,7 +1261,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.codeHeader?.setBlocks(session.records, session.recordOffset(start));
       if (this.provisionalCode.length) this.codeHeader?.setProvisional(session.records.length, this.provisionalCode);
     }
-    this.syncTail(session, session.tail, inFrame);
+    this.syncTail(session, session.tail, runtime);
   }
 
   private clearTail(): void {
@@ -1271,7 +1281,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     this.requestUpdate('livePreview', null);
   }
 
-  private syncTail(session: MarkdownProgressiveSession, tail: MarkdownTail | null, inFrame: boolean): void {
+  private syncTail(session: MarkdownProgressiveSession, tail: MarkdownTail | null, runtime?: MarkdownProgressiveRuntime): void {
     if (!tail) { this.clearTail(); return; }
     const shown = this.liveView.provisional;
     if (tail.kind === 'open-fence') {
@@ -1296,7 +1306,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.streamingTail = tail.text;
       return;
     }
-    if (!inFrame) {
+    if (!runtime) {
       if (this.streamingTail !== null) this.streamingTail = tail.text;
       return;
     }
@@ -1310,10 +1320,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       }
     }
     this.previewWaiting = false;
-    const runtime = progressiveRuntime;
-    const result = runtime
-      ? session.preview((source) => runtime.completeStreamingMarkdown(source, { gfm: !this.withoutGfm, math: this.math }))
-      : undefined;
+    const result = session.preview((source) => runtime.completeStreamingMarkdown(source, { gfm: !this.withoutGfm, math: this.math }));
     if (!result) {
       this.clearTail();
       this.streamingTail = tail.text;
