@@ -121,7 +121,8 @@ describe('<lr-action-bar>', () => {
     el.count = 1234.9;
     el.open = true;
     const showEvent = await showPromise;
-    expect(showEvent.cancelable).to.equal(false);
+    await el.updateComplete;
+    expect(showEvent.cancelable).to.equal(true);
     expect(el.hasAttribute('open')).to.equal(true);
     expect(el.shadowRoot!.querySelector('[part="count"]')?.textContent?.trim()).to.match(/1.?234 selected/);
 
@@ -144,8 +145,10 @@ describe('<lr-action-bar>', () => {
 
     const hidePromise = oneEvent(el, 'lr-hide');
     el.open = false;
-    const hideEvent = await hidePromise;
+    const hideEvent = (await hidePromise) as CustomEvent<{ reason: string }>;
+    await el.updateComplete;
     expect(hideEvent.cancelable).to.equal(false);
+    expect(hideEvent.detail).to.deep.equal({ reason: 'api' });
     expect(el.hasAttribute('open')).to.equal(false);
   });
 
@@ -264,7 +267,7 @@ describe('<lr-action-bar>', () => {
     expect(reopenedToolbar.hasAttribute('aria-label')).to.equal(false);
   });
 
-  it('emits cancelable lr-clear on clear button, Escape, and clear(), honoring preventDefault()', async () => {
+  it('emits cancelable lr-clear-request and non-cancelable lr-clear on clear button, Escape, and clear()', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div>
         <button type="button" id="trigger">Row checkbox</button>
@@ -281,27 +284,34 @@ describe('<lr-action-bar>', () => {
     await el.updateComplete;
     await flushMicrotasks();
 
-    // 1. Veto clear button click.
+    // 1. Veto clear button click on lr-clear-request (no lr-clear emitted).
+    let committedClears = 0;
+    const countCommitted = () => { committedClears += 1; };
+    el.addEventListener('lr-clear', countCommitted);
     const vetoOnce = (event: CustomEvent<LyraActionBarClearDetail>) => {
       expect(event.cancelable).to.equal(true);
       expect(event.detail.reason).to.equal('clear-button');
       event.preventDefault();
     };
-    el.addEventListener('lr-clear', vetoOnce, { once: true });
+    el.addEventListener('lr-clear-request', vetoOnce, { once: true });
     const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
     clearBtn.focus();
     clearBtn.click();
     await el.updateComplete;
     expect(el.open).to.equal(true);
+    expect(committedClears).to.equal(0);
+    el.removeEventListener('lr-clear', countCommitted);
 
-    // 2. Allow clear button click: closes bar, emits lr-hide, restores focus to trigger.
+    // 2. Allow clear button click: closes bar, emits non-cancelable lr-clear & lr-hide, restores focus to trigger.
     const clearPromise = oneEvent(el, 'lr-clear');
     const hidePromise = oneEvent(el, 'lr-hide');
     clearBtn.click();
     const clearEvent = (await clearPromise) as CustomEvent<LyraActionBarClearDetail>;
+    expect(clearEvent.cancelable).to.equal(false);
     expect(clearEvent.detail.reason).to.equal('clear-button');
     expect(Object.isFrozen(clearEvent.detail)).to.equal(true);
     await hidePromise;
+    await el.updateComplete;
     expect(el.open).to.equal(false);
     expect((deepActiveElementIn(document) as HTMLElement | null)?.id).to.equal('trigger');
 
@@ -952,9 +962,9 @@ it('exposes blur() matching focus(), emits lr-after-show/lr-after-hide, and guar
   el.blur();
   expect(deepActiveElementIn(document) === outside).to.equal(true);
 
-  // Reentrant clear() inside lr-clear emits once and does not double-clear.
+  // Reentrant clear() inside lr-clear-request emits once and does not double-clear.
   let clearEvents = 0;
-  el.addEventListener('lr-clear', () => {
+  el.addEventListener('lr-clear-request', () => {
     clearEvents += 1;
     el.clear();
     el.open = true; // explicit reopen inside listener must not be clobbered to false
@@ -963,7 +973,7 @@ it('exposes blur() matching focus(), emits lr-after-show/lr-after-hide, and guar
   expect(clearEvents).to.equal(1);
   expect(el.open).to.equal(true);
 
-  // Disconnect inside lr-clear aborts cleanly without closing or emitting lr-after-hide.
+  // Disconnect inside lr-clear-request aborts cleanly without closing or emitting lr-after-hide synchronously.
   const afterHidePromise = oneEvent(el, 'lr-after-hide');
   el.open = false;
   await afterHidePromise;
@@ -971,10 +981,57 @@ it('exposes blur() matching focus(), emits lr-after-show/lr-after-hide, and guar
 
   el.open = true;
   await oneEvent(el, 'lr-after-show');
-  let detachedHideCount = 0;
-  el.addEventListener('lr-hide', () => { detachedHideCount += 1; });
-  el.addEventListener('lr-clear', () => { el.remove(); }, { once: true });
+  const unmountEvents: string[] = [];
+  el.addEventListener('lr-hide', (event) => unmountEvents.push(`lr-hide:${(event as CustomEvent<{ reason: string }>).detail.reason}`));
+  el.addEventListener('lr-close', (event) => unmountEvents.push(`lr-close:${(event as CustomEvent<{ reason: string }>).detail.reason}`));
+  el.addEventListener('lr-after-hide', () => unmountEvents.push('lr-after-hide'));
+  el.addEventListener('lr-clear-request', () => { el.remove(); }, { once: true });
   expect(el.clear()).to.equal(false);
   expect(el.open).to.equal(true);
-  expect(detachedHideCount).to.equal(0);
+  expect(unmountEvents).to.deep.equal([]);
+  // Once the disconnect proves lasting, unmount teardown closes the bar non-cancelably.
+  await flushMicrotasks();
+  expect(el.open).to.equal(false);
+  expect(unmountEvents).to.deep.equal(['lr-hide:unmount', 'lr-close:unmount', 'lr-after-hide']);
+});
+
+it('supports cancelable lr-show/lr-close-request and non-cancelable lr-hide/lr-close with detail.reason', async () => {
+  const el = await fixture<LyraActionBar>(html`
+    <lr-action-bar count="2" data-lr-motion="reduce">
+      <button type="button">Archive</button>
+    </lr-action-bar>
+  `);
+  el.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+  el.show();
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  expect(el.hasAttribute('open')).to.equal(false);
+
+  const events: string[] = [];
+  el.addEventListener('lr-close-request', (event) => {
+    expect(event.cancelable).to.equal(true);
+    events.push(`close-request:${event.detail.reason}`);
+  });
+  el.addEventListener('lr-hide', (event) => {
+    expect(event.cancelable).to.equal(false);
+    events.push(`hide:${event.detail.reason}`);
+  });
+  el.addEventListener('lr-close', (event) => {
+    expect(event.cancelable).to.equal(false);
+    events.push(`close:${event.detail.reason}`);
+  });
+
+  el.show();
+  await oneEvent(el, 'lr-after-show');
+  el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
+  expect(el.close('custom')).to.equal(false);
+  expect(el.open).to.equal(true);
+  expect(events).to.deep.equal(['close-request:custom']);
+
+  events.length = 0;
+  const afterHide = oneEvent(el, 'lr-after-hide');
+  expect(el.close('custom')).to.equal(true);
+  await afterHide;
+  expect(el.open).to.equal(false);
+  expect(events).to.deep.equal(['close-request:custom', 'hide:custom', 'close:custom']);
 });

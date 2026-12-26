@@ -55,7 +55,7 @@ export type AlertCountdown = 'rtl' | 'ltr' | undefined;
 /** Alert tones; `primary` and `brand` resolve through Lyra's shared brand row. */
 export type AlertVariant = SemanticVariant;
 
-const ALERT_VARIANT = semanticVariantConverter('primary');
+const ALERT_VARIANT = semanticVariantConverter('brand');
 const ALERT_APPEARANCE = appearanceConverter('filled-outlined');
 // Same opt-in shape as `size` below -- an unsupported value is absent, not a fallback member.
 const ALERT_COUNTDOWN = optionalLiteralSetConverter<Exclude<AlertCountdown, undefined>>([
@@ -66,8 +66,8 @@ const ALERT_COUNTDOWN = optionalLiteralSetConverter<Exclude<AlertCountdown, unde
 export interface LyraAlertEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
   'lr-close-request': CustomEvent<{ reason: NotificationDismissReason }>;
+  'lr-hide': CustomEvent<{ reason: NotificationDismissReason }>;
   'lr-close': CustomEvent<{ reason: NotificationDismissReason }>;
   'lr-after-hide': CustomEvent<null>;
 }
@@ -85,10 +85,10 @@ interface AlertTransitionRequest {
 
 /**
  * `<lr-alert>` — a closed-by-default inline alert that can also move into the shared toast stack.
- * It mirrors the public `<sl-alert>` contract under the `lr-` prefix. `lr-show`/`lr-hide` are
- * cancelable veto points, matching every other Lyra component that emits them; the settled
- * `lr-after-*` notifications are not. Initial `open` markup establishes state without emitting a
- * transition event, so it is never vetoable. The light-DOM host owns `role="alert"`; its slotted
+ * It mirrors the public `<sl-alert>` contract under the `lr-` prefix. `lr-show` and
+ * `lr-close-request` are the single cancelable veto points before opening and closing; `lr-hide`,
+ * `lr-close`, and the settled `lr-after-*` notifications are non-cancelable. Initial `open` markup
+ * establishes state without emitting a transition event, so it is never vetoable. The light-DOM host owns `role="alert"`; its slotted
  * message is therefore the one assertive semantic surface for both static and later-open alerts,
  * without a duplicate shadow or shared live region. The optional icon wrapper remains visible as
  * decorative chrome while its flattened subtree is inert and hidden from the accessibility tree.
@@ -107,10 +107,11 @@ interface AlertTransitionRequest {
  * @event lr-show - The alert is about to open. Cancelable — `preventDefault()` leaves it
  *   closed and the reflected attribute untouched.
  * @event lr-after-show - Emitted after the alert's show motion completes. Noncancelable.
- * @event lr-hide - The alert is about to close, including an auto-hide expiry. Cancelable on
- *   the same terms as `lr-show`.
- * @event lr-close-request - Cancelable dismissal request after lr-hide. Detail contains the dismissal reason.
- * @event lr-close - Dismissal committed. Detail contains the same reason.
+ * @event lr-close-request - Single cancelable dismissal proposal before closing, including
+ *   auto-hide expiry. Detail contains `{ reason }`. `preventDefault()` keeps the alert open.
+ * @event lr-hide - Noncancelable notification emitted immediately after dismissal is accepted.
+ *   Detail contains `{ reason }`.
+ * @event lr-close - Dismissal committed. Noncancelable. Detail contains `{ reason }`.
  * @event lr-after-hide - Emitted after the alert's hide motion completes. Noncancelable.
  * @csspart base - The component's base wrapper.
  * @csspart close-button - The close button.
@@ -217,17 +218,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
         this.openRequest !== request ||
         this.preflight.superseded(normalized) ||
         (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
-      if (
-        this.emit(normalized ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented ||
-        interrupted()
-      ) {
-        return abort();
-      }
-      if (
-        !normalized &&
-        (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
-          interrupted())
-      ) {
+      const prevented = normalized
+        ? this.emit('lr-show', null, { cancelable: true }).defaultPrevented
+        : this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
+      if (prevented || interrupted()) {
         return abort();
       }
       this.preflight.finish();
@@ -241,7 +235,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       if (this.openRequest === request) this.openRequest = undefined;
       this.transitionRequest = request;
       void this.runTransition(request);
-      if (!normalized) this.emit('lr-close', { reason });
+      if (!normalized) {
+        this.emit('lr-hide', { reason });
+        this.emit('lr-close', { reason });
+      }
     }
     return true;
   }
@@ -305,9 +302,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
    * Removing the attribute restores persistence. A hidden document pauses the countdown. */
   @property({ converter: blankNumberConverter(Infinity), useDefault: true }) duration: number = Infinity;
 
-  private _variant: AlertVariant = 'primary';
+  private _variant: AlertVariant = 'brand';
 
-  /** Semantic alert tone. Unsupported values normalize to `primary`. */
+  /** Semantic alert tone. Unsupported values normalize to `brand`. */
   @property({ reflect: true, converter: ALERT_VARIANT })
   get variant(): AlertVariant {
     return this._variant;

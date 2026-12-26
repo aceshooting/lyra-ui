@@ -12,6 +12,8 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -55,7 +57,9 @@ export type LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid';
 const neutralEdit = snapshotEditorState(undefined);
 const defaultLooks: readonly LyraImageEditorBuiltinPreset[] = Object.freeze(['monochrome', 'vivid']);
 export type LyraImageEditorComparison = 'buttons' | 'split';
-export type LyraImageEditorDensity = 'default' | 'compact';
+type ImageEditorLegacyDensity = 'default' | 'compact';
+/** @deprecated Use {@linkcode LyraSize} with `size`. */
+export type LyraImageEditorDensity = ImageEditorLegacyDensity;
 /** A named built-in aspect mode or a positive [width, height] pair. */
 export type LyraImageEditorCropRatio = 'original' | 'free' | readonly [number, number];
 const defaultRatios: readonly LyraImageEditorCropRatio[] = Object.freeze([
@@ -213,6 +217,15 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    density: [
+      'size',
+      (value: unknown): LyraSize => (value === 'compact' ? 's' : 'm'),
+      (value: unknown): LyraImageEditorDensity => (isDenseSize(value as LyraSize | undefined) ? 'compact' : 'default'),
+    ],
+  };
+
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     containShadowChildEvents(root, IMAGE_EDITOR_CHILD_EVENTS);
@@ -254,10 +267,30 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   get comparison(): LyraImageEditorComparison { return this._comparison; }
   set comparison(value: LyraImageEditorComparison) { this._comparison = comparisonMode.normalize(value); }
   private _comparison: LyraImageEditorComparison = 'buttons';
-  /** Compact density places each adjustment label, slider and precise value in one row. */
-  @property({ reflect: true, converter: densityMode })
+  /** Control sizing tier. Dense tiers (`2xs`, `xs`, `s`, `small`) place each adjustment label, slider and precise value in one row. */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize { return this._size; }
+  set size(value: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', value);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+  private _size: LyraSize = 'm';
+  /**
+   * Compact density places each adjustment label, slider and precise value in one row.
+   * @deprecated Use `size` (`size="s"` for compact, `size="m"` for default).
+   */
+  @property({ converter: densityMode })
   get density(): LyraImageEditorDensity { return this._density; }
-  set density(value: LyraImageEditorDensity) { this._density = densityMode.normalizeReflected(this, 'density', value); }
+  set density(value: LyraImageEditorDensity) {
+    const normalized = densityMode.normalize(value);
+    const previous = this._density;
+    if (previous === normalized) return;
+    this._density = normalized;
+    this.requestUpdate('density', previous);
+  }
   private _density: LyraImageEditorDensity = 'default';
   /** Hide Monochrome and Vivid in the preset selector. Original and application presets stay available. */
   @property({ type: Boolean, attribute: 'without-builtin-presets' }) withoutBuiltinPresets = false;

@@ -22,7 +22,7 @@ export const Solid: Story = {
 export const Gradient: Story = {
   render: () => html`
     <lr-sparkline
-      appearance="gradient"
+      fill-style="gradient"
       data=${DATA}
       label="Gradient revenue trend"
     ></lr-sparkline>
@@ -32,7 +32,7 @@ export const Gradient: Story = {
 export const Line: Story = {
   render: () => html`
     <lr-sparkline
-      appearance="line"
+      fill-style="line"
       data=${DATA}
       style="--lr-sparkline-line-color: var(--lr-color-success); --lr-sparkline-line-width: var(--lr-border-width-thick)"
       label="Line-only revenue trend"
@@ -105,7 +105,7 @@ export const Trends: Story = {
 export const PublicCssHooks: Story = {
   render: () => html`
     <lr-sparkline
-      appearance="gradient"
+      fill-style="gradient"
       data=${DATA}
       label="Custom purple trend"
       style="

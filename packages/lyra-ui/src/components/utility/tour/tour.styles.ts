@@ -60,7 +60,6 @@ export const styles = css`
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: var(--lr-space-m);
     min-inline-size: 0;
     max-inline-size: min(
       var(--lr-popover-viewport-clamp),
@@ -68,7 +67,6 @@ export const styles = css`
       var(--lr-positioner-available-inline-size, 100vw)
     );
     max-block-size: var(--lr-positioner-available-block-size, 90vh);
-    padding: var(--lr-space-l);
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
     ${overlaySurface}
     color: var(--lr-color-text);
@@ -77,6 +75,17 @@ export const styles = css`
        unanchored, so it needs separation a menu beside live page content does not. */
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-l));
     pointer-events: auto;
+    overflow: clip;
+  }
+  .popover-content {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-m);
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: var(--lr-space-l);
     overflow: auto;
   }
   [part="popover"][data-unanchored] {
@@ -198,11 +207,22 @@ export const styles = css`
     }
   }
   ${glassScrollLayerStyles}
-  [part="popover"] > .glass-scroll-layer {
-    margin-block-end: calc(-1 * var(--lr-space-m));
-  }
   ${glassIndependentRootStyles}
   ${glassSurface('[part="popover"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`, undefined, true)}
+  [part="popover"] > .glass-scroll-layer {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    transform: none;
+  }
+  :host(:dir(rtl)) [part="popover"] > .glass-scroll-layer {
+    transform: none;
+  }
+  [part="popover"] > .glass-scroll-layer::before {
+    inline-size: 100%;
+    block-size: 100%;
+  }
   @media (forced-colors: active) {
     [part="spotlight"] {
       border-color: Highlight;

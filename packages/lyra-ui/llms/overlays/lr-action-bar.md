@@ -29,7 +29,10 @@ on initial mount.
 
 **Methods:**
 
-- `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear` event with `{ reason: 'programmatic' }`. Returns `true` when the clear proceeds and `false` when already closed or prevented.
+- `show(): void` — Opens the action bar through the cancelable `lr-show` lifecycle; no-op when already open.
+- `close(reason?: ActionBarCloseReason): boolean` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle, returning `true` when accepted.
+- `hide(): void` — Alias for `close('api')`.
+- `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event with `{ reason: 'programmatic' }`, followed by `close('programmatic')` and non-cancelable `lr-clear` once committed. Returns `true` when the clear proceeds and `false` when already closed or prevented.
 - `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).
 
 **TypeScript contracts:**
@@ -38,14 +41,25 @@ on initial mount.
 
 `ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'`
 
+`ActionBarCloseReason = ActionBarClearReason | 'api' | 'unmount' | (string & Record<never, never>)`
+
 `LyraActionBarClearDetail {
   readonly reason: ActionBarClearReason;
 }`
 
+`LyraActionBarCloseDetail {
+  readonly reason: ActionBarCloseReason;
+}`
+
 `LyraActionBarEventMap {
+  'lr-clear-request': CustomEvent<LyraActionBarClearDetail>;
   'lr-clear': CustomEvent<LyraActionBarClearDetail>;
   'lr-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-close-request': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-hide': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-close': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-after-hide': CustomEvent<null>;
 }`
 
 **Slots:**
@@ -56,9 +70,14 @@ on initial mount.
 
 **Events:**
 
-- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open without `without-escape-clears` (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
-- `lr-show` (`CustomEvent<null>`) — Fired after `open` transitions from `false` to `true` after initial mount.
-- `lr-hide` (`CustomEvent<null>`) — Fired after `open` transitions from `true` to `false` after initial mount.
+- `lr-clear-request` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired before clearing selection when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open without `without-escape-clears` (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
+- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`) — Non-cancelable notification emitted after a clear request is accepted and the bar commits closed, carrying the same `{ reason }` detail.
+- `lr-show` (`CustomEvent<null>`, cancelable) — Fired before the bar opens after initial mount; `preventDefault()` keeps it closed.
+- `lr-after-show` (`CustomEvent<null>`) — Fired after the show animation completes (or immediately under reduced motion).
+- `lr-close-request` (`CustomEvent<LyraActionBarCloseDetail>`, cancelable) — Single cancelable proposal before closing; detail is `{ reason }`. `preventDefault()` keeps the bar open.
+- `lr-hide` (`CustomEvent<LyraActionBarCloseDetail>`) — Non-cancelable notification emitted immediately after a close is accepted (or on lasting unmount with `{ reason: 'unmount' }`).
+- `lr-close` (`CustomEvent<LyraActionBarCloseDetail>`) — Non-cancelable notification emitted after a close is accepted (or on lasting unmount with `{ reason: 'unmount' }`).
+- `lr-after-hide` (`CustomEvent<null>`) — Fired after the bar finishes hiding (or on lasting unmount).
 
 **CSS parts:** `toolbar`, `count`, `actions`, `end`, `clear-button`, `clear-icon`.
 

@@ -132,9 +132,12 @@ describe('command palette native modal and result scrolling', () => {
     await nextFrame(); await nextFrame();
     expect(document.activeElement === outside).to.equal(true);
     expect(pageOverflow()).not.to.equal('hidden');
+    expect(palette.open).to.equal(false);
     wrapper.append(palette);
+    palette.openPalette();
     await palette.updateComplete;
-    await waitUntil(() => palette.shadowRoot!.activeElement === input);
+    const reconnectedInput = palette.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+    await waitUntil(() => palette.shadowRoot!.activeElement === reconnectedInput);
     const selected = oneEvent(palette, 'lr-select');
     await sendKeys({ press: 'Enter' });
     expect((await selected as CustomEvent<{ command: LyraCommand }>).detail.command.commandId).to.equal('save');

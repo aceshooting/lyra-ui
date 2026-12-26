@@ -58,7 +58,7 @@ export const PhotoPanel: StoryObj = {
         editor.editState = { ...initial, cropScale: 70, adjustments: { ...initial.adjustments, warmth: 25, contrast: 15 } };
       }
     })}
-      src=${original} alt="Mountain river" density="compact" comparison="split" crop-box
+      src=${original} alt="Mountain river" size="s" comparison="split" crop-box
       @lr-change=${() => { if (resetButton && editor) resetButton.disabled = !editor.hasEdits(); }}
       preview-max-edge="1800" without-builtin-presets
       .cropRatios=${['original', 'free', [4, 5], [3, 2], [1, 1]]}
@@ -89,7 +89,7 @@ export const ExternalPreviewAndFullResolutionExport: StoryObj = {
     let stage: HTMLCanvasElement | undefined;
     return html`<canvas ${ref(node => { stage = node as HTMLCanvasElement | undefined; })}
       hidden role="img" aria-label="Edited mountain river"></canvas>
-      <lr-image-editor src=${preview} export-src=${original} comparison="split" density="compact"
+      <lr-image-editor src=${preview} export-src=${original} comparison="split" size="s"
         .builtinPresets=${['vivid']}
         .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}
         ${ref(node => { if (node) (node as LyraImageEditor).previewCanvas = stage; })}

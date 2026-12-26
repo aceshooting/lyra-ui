@@ -11,12 +11,30 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 /** Edge of the viewport to which `<lr-sheet>` anchors. */
 export type LyraSheetPlacement = 'bottom' | 'top' | 'start' | 'end';
 
-/** Built-in affordance that asked `<lr-sheet>` to close, forwarded as `lr-close-request` detail.reason. */
-export type LyraSheetCloseSource = 'escape' | 'backdrop' | 'close-button' | 'drag';
+/** Reason `<lr-sheet>` closed or was asked to close. */
+export type LyraSheetCloseReason =
+  | 'escape'
+  | 'backdrop'
+  | 'close-button'
+  | 'drag'
+  | 'api'
+  | 'unmount'
+  | (string & Record<never, never>);
+
+/** Compatibility alias for {@linkcode LyraSheetCloseReason}. */
+export type LyraSheetCloseSource = LyraSheetCloseReason;
+
+/** Event detail emitted by `lr-close-request`, `lr-hide`, and `lr-close`. */
+export interface LyraSheetCloseDetail {
+  readonly reason: LyraSheetCloseReason;
+}
+
+/** Event detail emitted by `lr-hide`. */
+export type LyraSheetHideDetail = LyraSheetCloseDetail;
 
 /** Event detail emitted by cancelable `lr-close-request`. */
 export interface LyraSheetRequestCloseDetail {
-  readonly reason: LyraSheetCloseSource;
+  readonly reason: LyraSheetCloseReason;
 }
 
 /** Event detail emitted by `lr-snap-change` when the active detent changes. */

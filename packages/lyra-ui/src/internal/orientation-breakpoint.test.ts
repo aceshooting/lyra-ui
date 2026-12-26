@@ -3,10 +3,11 @@ import type { ReactiveControllerHost } from 'lit';
 import {
   CollapseBreakpointController,
   OrientationBreakpointController,
-  RelativeBreakpointUnitObserver,
-  breakpointBasisConverter,
-  relativeBreakpointUnit,
 } from './orientation-breakpoint.js';
+import {
+  RelativeBreakpointUnitObserver,
+  relativeBreakpointUnit,
+} from './relative-breakpoint-unit-observer.js';
 
 /** A minimal ReactiveControllerHost backed by a real element, so the controller
  *  can resolve `em` against a genuine computed font size. Mirrors
@@ -544,16 +545,12 @@ describe('OrientationBreakpointController with a foreign basis', () => {
   });
 });
 
-describe('breakpointBasisConverter and RelativeBreakpointUnitObserver', () => {
+describe('RelativeBreakpointUnitObserver and relativeBreakpointUnit', () => {
   afterEach(() => {
     document.documentElement.style.fontSize = '';
   });
 
-  it('normalizes breakpoint-basis values and extracts relative units', () => {
-    expect(breakpointBasisConverter.normalize('viewport')).to.equal('viewport');
-    expect(breakpointBasisConverter.normalize('container')).to.equal('container');
-    expect(breakpointBasisConverter.normalize('bogus')).to.equal('container');
-
+  it('extracts relative breakpoint units and ignores static lengths', () => {
     expect(relativeBreakpointUnit('40rem')).to.equal('rem');
     expect(relativeBreakpointUnit(' 20EM ')).to.equal('em');
     expect(relativeBreakpointUnit('50vw')).to.equal('vw');

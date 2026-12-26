@@ -245,6 +245,25 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
       next.dispatchEvent(plainTab);
       expect(plainTab.defaultPrevented).to.equal(true);
       expect(focusedDescriptor()).to.include('#tour-target-0');
+
+      // Ensure .glass-scroll-layer does not trigger unwanted scrollbar overflow on a short popover.
+      const popover = tour.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+      expect(popover.scrollHeight, 'short popover should not overflow vertically').to.be.at.most(popover.clientHeight + 1);
+      expect(popover.scrollWidth, 'short popover should not overflow horizontally').to.be.at.most(popover.clientWidth + 1);
+
+      // Even when the popover genuinely overflows (and becomes a focusable scroll container),
+      // Tab from the last button still wraps to the interactive target rather than matching the popover.
+      popover.style.maxBlockSize = '80px';
+      await focusByKeyboard(next, tour);
+      const overflowTab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      next.dispatchEvent(overflowTab);
+      expect(overflowTab.defaultPrevented).to.equal(true);
+      expect(focusedDescriptor()).to.include('#tour-target-0');
     } finally {
       tour.end('api');
     }
@@ -369,5 +388,70 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     tour2.end('skip');
     expect(endReasons).to.deep.equal([]);
     expect(tour2.open).to.equal(true);
+  });
+
+  it('emits standard cancelable lr-show/lr-close-request and non-cancelable lr-hide/lr-close/lr-after-* events', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      ${targetButtons(1)}
+      <lr-tour .steps=${makeSteps(1)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    tour.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+    tour.show();
+    await tour.updateComplete;
+    expect(tour.open).to.equal(false);
+
+    const events: string[] = [];
+    tour.addEventListener('lr-show', (event) => {
+      expect(event.cancelable).to.equal(true);
+      events.push('show');
+    });
+    tour.addEventListener('lr-after-show', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push('after-show');
+    });
+    tour.addEventListener('lr-close-request', (event) => {
+      expect(event.cancelable).to.equal(true);
+      events.push(`close-request:${event.detail.reason}`);
+    });
+    tour.addEventListener('lr-hide', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`hide:${event.detail.reason}`);
+    });
+    tour.addEventListener('lr-close', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`close:${event.detail.reason}`);
+    });
+    tour.addEventListener('lr-after-hide', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push('after-hide');
+    });
+
+    tour.show();
+    await tour.updateComplete;
+    expect(tour.open).to.equal(true);
+    expect(events).to.deep.equal(['show', 'after-show']);
+
+    tour.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
+    tour.close('api');
+    await tour.updateComplete;
+    expect(tour.open).to.equal(true);
+    expect(events).to.deep.equal(['show', 'after-show', 'close-request:api']);
+
+    events.length = 0;
+    tour.hide();
+    await tour.updateComplete;
+    expect(tour.open).to.equal(false);
+    expect(events).to.deep.equal(['close-request:api', 'hide:api', 'close:api', 'after-hide']);
+
+    // Unmount teardown emits non-cancelable lr-hide, lr-close, lr-tour-end, and lr-after-hide.
+    events.length = 0;
+    tour.show();
+    await tour.updateComplete;
+    events.length = 0;
+    tour.remove();
+    await Promise.resolve();
+    expect(tour.open).to.equal(false);
+    expect(events).to.deep.equal(['hide:unmount', 'close:unmount', 'after-hide']);
   });
 });

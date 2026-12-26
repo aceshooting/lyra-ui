@@ -2,6 +2,8 @@ import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dialogChrome, dialogOpenHost, dialogBackdrop } from '../../../internal/modal-surface.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { toolStatusKeyframes } from '../tool-status.styles.js';
 import { css } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -39,6 +41,7 @@ export const styles = css`
     min-inline-size: 0;
     max-block-size: 100%;
     box-sizing: border-box;
+    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
     overflow: hidden;
@@ -236,4 +239,6 @@ export const styles = css`
     }
   }
   ${toolStatusKeyframes}
+  ${glassIndependentRootStyles}
+  ${glassSurface('[part="panel"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`)}
 `;

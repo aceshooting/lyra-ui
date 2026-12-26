@@ -1,4 +1,7 @@
 import { css } from 'lit';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -203,4 +206,16 @@ export const styles = css`
   [part='footer'][hidden] {
     display: none;
   }
+
+  ${glassScrollLayerStyles}
+  [part='base']:not(.overlay) > [part='panel'] > .glass-scroll-layer {
+    display: none;
+  }
+  ${glassIndependentRootStyles}
+  ${glassSurface(
+    "[part='base'].overlay [part='panel']",
+    css`var(--lr-responsive-panel-overlay-panel-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-highest)))`,
+    undefined,
+    true,
+  )}
 `;

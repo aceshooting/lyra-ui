@@ -40,9 +40,8 @@ implementation. `LyraNativeTimeInput` is not a subclass of the public `LyraInput
 `help-text`, `hint-display`, `input-dir`, `inputmode`, `label`, `label-display`, `label-placement`, `match`, `maxlength`,
 `minlength`, `pattern`, `pill`, `placeholder`, `readonly`,
 `size`, `spellcheck`, `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`.
-They keep their `lr-input` meanings where applicable to a native time field; text constraints
-do not change its fixed `type="time"` behavior. One default differs:
-`appearance` is `'filled-outlined'` here (the Lyra 7 look), not `lr-input`'s `'outlined'`.
+They keep their `lr-input` meanings and defaults where applicable to a native time field (including
+`appearance="outlined"`); text constraints do not change its fixed `type="time"` behavior.
 
 **Inherited slots:** `clear-icon`, `help-text`, `prefix`, and `suffix`, alongside the
 label/hint/error/start/end slots.

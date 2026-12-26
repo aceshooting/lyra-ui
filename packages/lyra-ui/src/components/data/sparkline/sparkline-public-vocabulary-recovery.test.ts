@@ -6,19 +6,19 @@ function path(element: LyraSparkline): string | null {
   return element.shadowRoot!.querySelector('[part="line"]')?.getAttribute('d') ?? null;
 }
 
-it('renders an unsupported appearance as solid and recovers gradient and line presentations without changing data', async () => {
-  const element = await fixture<LyraSparkline>(html`<lr-sparkline data="1 3 2" appearance="solid"></lr-sparkline>`);
+it('renders an unsupported fill-style as solid and recovers gradient and line presentations without changing data', async () => {
+  const element = await fixture<LyraSparkline>(html`<lr-sparkline data="1 3 2" fill-style="solid"></lr-sparkline>`);
   const line = path(element), label = element.shadowRoot!.querySelector('svg')!.getAttribute('aria-label');
-  element.setAttribute('appearance', 'unsupported');
+  element.setAttribute('fill-style', 'unsupported');
   await element.updateComplete;
   expect(path(element)).to.equal(line);
   expect(element.shadowRoot!.querySelectorAll('[part="fill"]').length).to.equal(1);
   expect(element.shadowRoot!.querySelectorAll('linearGradient').length).to.equal(0);
-  element.appearance = 'gradient';
+  element.fillStyle = 'gradient';
   await element.updateComplete;
   expect(element.shadowRoot!.querySelectorAll('linearGradient').length).to.equal(1);
   expect(path(element)).to.equal(line);
-  element.appearance = 'line';
+  element.fillStyle = 'line';
   await element.updateComplete;
   expect(element.shadowRoot!.querySelectorAll('[part="fill"]').length).to.equal(0);
   expect(path(element)).to.equal(line);

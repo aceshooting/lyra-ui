@@ -1354,7 +1354,7 @@ test('local unique-symbol brands are fingerprinted without becoming authored fie
 test('the private unique-symbol menu protocols do not enter the public source-contract census', () => {
   const packageDir = fileURLToPath(new URL('../', import.meta.url));
   const census = sourceContractCensus(packageDir, {
-    componentModules: ['src/components/layout/menu/menu-shared.ts'],
+    componentModules: ['src/internal/menu-shared.ts'],
     utilityModules: [],
   });
 

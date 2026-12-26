@@ -2,6 +2,7 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import { defaultEditorSettings, normalizeEditorPreviewEdge, renderEditorComparison, renderEditorImage } from './image-editor-pixels.js';
 import '../../lr-image-editor.js';
@@ -64,12 +65,15 @@ for (const dir of ['ltr', 'rtl']) {
   });
 }
 
-it('places compact controls in one row and hides only built-in looks on request', async () => {
-  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor density="compact" without-builtin-presets
+it('places compact controls in one row under dense sizes and hides only built-in looks on request', async () => {
+  const editor = await fixture<LyraImageEditor>(html`<lr-image-editor size="s" without-builtin-presets
     style="inline-size:320px" .src=${source()}
     .presets=${[{ name: 'My grayscale', adjustments: { saturation: -100 } }]}></lr-image-editor>`);
   const root = editor.shadowRoot!;
   await waitUntil(() => !!root.querySelector('canvas'));
+  expect(editor.size).to.equal('s');
+  expect(editor.density).to.equal('compact');
+  expect(editor.hasAttribute('density')).to.equal(false);
   const values = () => [...root.querySelectorAll<HTMLOptionElement>('select[name="preset"] option')].map(option => option.value);
   expect(values()).to.deep.equal(['original', 'app:My grayscale', 'custom']);
   const slider = root.querySelector<HTMLInputElement>('[name="exposure"]')!;
@@ -82,6 +86,25 @@ it('places compact controls in one row and hides only built-in looks on request'
   editor.withoutBuiltinPresets = false;
   await editor.updateComplete;
   expect(values()).to.deep.equal(['original', 'monochrome', 'vivid', 'app:My grayscale', 'custom']);
+});
+
+it('maps deprecated density="compact" to size="s" without reflecting density', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-image-editor', kind: 'property', name: 'density' }],
+    async () => {
+      const editor = await fixture<LyraImageEditor>(html`<lr-image-editor density="compact" .src=${source()}></lr-image-editor>`);
+      expect(editor.size).to.equal('s');
+      expect(editor.getAttribute('size')).to.equal('s');
+      expect(editor.density).to.equal('compact');
+      editor.size = 'l';
+      await editor.updateComplete;
+      expect(editor.density).to.equal('default');
+      editor.density = 'compact';
+      await editor.updateComplete;
+      expect(editor.size).to.equal('s');
+    },
+  );
+  expect(warnings.length).to.be.greaterThan(0);
 });
 
 it('drags on an external stage and restores its touch action when split mode ends', async () => {

@@ -12,8 +12,8 @@ scroll locking.
 ### Attributes & properties
 
 - `open: boolean = false` (attribute `open`, reflected) — whether the sheet is open. Assigning after
-  initial render runs the cancelable `lr-show` / `lr-hide` lifecycle; initial markup `<lr-sheet open>`
-  opens silently.
+  initial render runs the cancelable `lr-show` / `lr-close-request` lifecycle; initial markup
+  `<lr-sheet open>` opens silently.
 - `placement: LyraSheetPlacement = 'bottom'` (`'bottom' | 'top' | 'start' | 'end'`, attribute
   `placement`, reflected) — viewport edge to anchor to. Logical `start` and `end` mirror
   automatically under RTL.
@@ -43,8 +43,10 @@ scroll locking.
 
 - `show(detentIndex?: number): Promise<void>` — opens the sheet (optionally snapping to
   `detentIndex`), resolving after `lr-after-show`.
-- `hide(): Promise<void>` — closes the sheet unless vetoed by `lr-hide`, resolving after
-  `lr-after-hide`.
+- `close(reason?: LyraSheetCloseReason): Promise<void>` — requests closing with `reason` (default
+  `'api'`) via cancelable `lr-close-request`, then commits `open = false`, emits non-cancelable
+  `lr-hide` and `lr-close` with `{ reason }`, and resolves after `lr-after-hide`.
+- `hide(): Promise<void>` — alias for `close('api')`.
 - `snapTo(detentIndex: number): void` — snaps to the clamped `detentIndex`, emitting `lr-snap-change`
   and announcing the new size when the active detent changes.
 
@@ -59,11 +61,14 @@ scroll locking.
 
 - `lr-show` — cancelable event fired before opening (`preventDefault()` keeps the sheet closed).
 - `lr-after-show` — fired after the open transition completes.
-- `lr-hide` — cancelable event fired before closing (`preventDefault()` keeps the sheet open), except when an open sheet is removed from the document, where it is non-cancelable.
+- `lr-close-request` — single cancelable proposal fired before closing, covering built-in affordances
+  (`'escape'`, `'backdrop'`, `'close-button'`, `'drag'`), `close()`, `hide()`, and `open = false`,
+  with detail `{ reason }`. `preventDefault()` keeps the sheet open.
+- `lr-hide` — non-cancelable notification emitted immediately after a close is accepted (or when an
+  open sheet unmounts) with detail `{ reason }`.
+- `lr-close` — non-cancelable notification emitted after a close is accepted (or when an open sheet
+  unmounts) with detail `{ reason }`.
 - `lr-after-hide` — fired after the close transition completes.
-- `lr-close-request` — cancelable event fired by built-in dismissal affordances, before `lr-hide`,
-  with detail `{ reason: 'escape' | 'backdrop' | 'close-button' | 'drag' }`. `preventDefault()` keeps
-  the sheet open. `hide()` and setting `open` do not fire it.
 - `lr-snap-change` — fired when the active detent changes via drag, keyboard navigation, or
   `snapTo()` with detail `{ index: number; detent: number }`.
 
@@ -89,10 +94,18 @@ scroll locking.
 
 `type LyraSheetPlacement = 'bottom' | 'top' | 'start' | 'end';`
 
-`type LyraSheetCloseSource = 'escape' | 'backdrop' | 'close-button' | 'drag';`
+`type LyraSheetCloseReason = 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | (string & Record<never, never>);`
+
+`type LyraSheetCloseSource = LyraSheetCloseReason;`
+
+`LyraSheetCloseDetail {
+  readonly reason: LyraSheetCloseReason;
+}`
+
+`type LyraSheetHideDetail = LyraSheetCloseDetail;`
 
 `LyraSheetRequestCloseDetail {
-  readonly reason: LyraSheetCloseSource;
+  readonly reason: LyraSheetCloseReason;
 }`
 
 `LyraSheetSnapChangeDetail {
@@ -103,9 +116,10 @@ scroll locking.
 `LyraSheetEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
-  'lr-after-hide': CustomEvent<null>;
   'lr-close-request': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-hide': CustomEvent<LyraSheetHideDetail>;
+  'lr-close': CustomEvent<LyraSheetCloseDetail>;
+  'lr-after-hide': CustomEvent<null>;
   'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
 }`
 

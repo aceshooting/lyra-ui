@@ -1,3 +1,4 @@
+import { toRgba } from '../../../../test/color-contrast.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -93,7 +94,7 @@ it('lets each body hover-outline longhand be retinted independently and keeps th
 
 it('keeps the pre-hook body hover outline when each scoped property is unset', async () => {
   const el = await fixture<LyraToolSelectDialog>(html`
-    <lr-tool-select-dialog open></lr-tool-select-dialog>
+    <lr-tool-select-dialog open data-lr-surface="solid"></lr-tool-select-dialog>
   `);
   const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
 
@@ -122,7 +123,7 @@ it('keeps the pre-hook body hover outline when each scoped property is unset', a
     const hovered = getComputedStyle(body);
     expect(hovered.outlineWidth).to.equal(expectedWidth);
     expect(hovered.outlineStyle).to.equal('solid');
-    expect(hovered.outlineColor).to.equal(expectedColor);
+    expect(toRgba(hovered.outlineColor)).to.deep.equal(toRgba(expectedColor));
     expect(hovered.outlineOffset).to.equal(expectedOffset);
   } finally {
     await resetMouse();
@@ -652,13 +653,15 @@ it("renders the search-input's placeholder with the live quiet color at full opa
   const el = (await fixture(html`
     <lr-tool-select-dialog
       open
-      style="--lr-color-text-quiet: rgb(1, 2, 3)"
+      data-lr-surface="solid"
+      data-lr-theme-scope
+      style="--lr-theme-color-text-quiet: rgb(1, 2, 3)"
       .tools=${TOOLS}
     ></lr-tool-select-dialog>
   `)) as LyraToolSelectDialog;
   const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
   const placeholder = getComputedStyle(input, '::placeholder');
-  expect(placeholder.color).to.equal('rgb(1, 2, 3)');
+  expect(toRgba(placeholder.color)).to.deep.equal([1, 2, 3, 255]);
   expect(placeholder.opacity).to.equal('1');
 });
 

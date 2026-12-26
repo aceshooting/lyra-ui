@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { toRgba } from '../../../../test/color-contrast.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-approval-queue.js';
@@ -22,11 +23,12 @@ describe('tool dialog surfaces', () => {
   ]) {
     it(`honors inherited overlay tokens on ${template.strings[0]}`, async () => {
       const el = await fixture<HTMLElement>(template);
+      el.setAttribute('data-lr-surface', 'solid');
       el.style.setProperty('--lr-overlay-surface', 'rgb(21, 32, 43)');
       el.style.setProperty('--lr-overlay-radius', '17px');
       el.style.setProperty('--lr-overlay-border', 'rgb(54, 65, 76)');
       const panel = getComputedStyle(part(el, 'panel'));
-      expect(panel.backgroundColor).to.equal('rgb(21, 32, 43)');
+      expect(toRgba(panel.backgroundColor)).to.deep.equal([21, 32, 43, 255]);
       expect(panel.borderTopColor).to.equal('rgb(54, 65, 76)');
       expect(panel.borderTopLeftRadius).to.equal('17px');
       expect(getComputedStyle(el).display).to.equal('flex');

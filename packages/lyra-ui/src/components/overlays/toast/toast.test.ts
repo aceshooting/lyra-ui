@@ -1276,30 +1276,30 @@ it('refuses foreign entries and repairs membership for stale or duplicate enqueu
   expect(region.querySelectorAll('lr-toast-item').length).to.equal(1);
 });
 
-it('aborts toast-item dismissal cleanly when removed inside lr-hide or lr-close-request', async () => {
+it('aborts toast-item dismissal cleanly when removed inside lr-close-request', async () => {
   const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
-  const item1 = await region.create('Remove during hide', { duration: 0 });
+  const item1 = await region.create('Remove during reentrant close-request', { duration: 0 });
   await waitUntil(() => item1.hasAttribute('data-visible'));
   const events1: string[] = [];
-  for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide'] as const) {
+  for (const name of ['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide'] as const) {
     item1.addEventListener(name, () => events1.push(name));
   }
-  item1.addEventListener('lr-hide', () => {
+  item1.addEventListener('lr-close-request', () => {
     void item1.hide();
     item1.remove();
   }, { once: true });
   await item1.hide();
-  expect(events1).to.deep.equal(['lr-hide']);
+  expect(events1).to.deep.equal(['lr-close-request']);
   expect(item1.hasAttribute('data-hiding')).to.equal(false);
 
   const item2 = await region.create('Remove during close-request', { duration: 0 });
   await waitUntil(() => item2.hasAttribute('data-visible'));
   const events2: string[] = [];
-  for (const name of ['lr-hide', 'lr-close-request', 'lr-close', 'lr-after-hide'] as const) {
+  for (const name of ['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide'] as const) {
     item2.addEventListener(name, () => events2.push(name));
   }
   item2.addEventListener('lr-close-request', () => { item2.remove(); }, { once: true });
   await item2.hide();
-  expect(events2).to.deep.equal(['lr-hide', 'lr-close-request']);
+  expect(events2).to.deep.equal(['lr-close-request']);
   expect(item2.hasAttribute('data-hiding')).to.equal(false);
 });

@@ -83,7 +83,7 @@ it("restarts the full normalized duration after a one-shot auto-dismiss veto", a
     >
   `)) as LyraToastItem;
   const hideTimes: number[] = [];
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideTimes.push(performance.now());
     if (hideTimes.length === 1) event.preventDefault();
   });
@@ -120,7 +120,7 @@ it("restarts the rendered progress animation with a vetoed timer countdown", asy
     '[part="progress-ring__indicator"]'
   )!;
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     event.preventDefault();
   });
@@ -155,7 +155,7 @@ it("keeps rearming a full duration while every timer dismissal is vetoed", async
     >
   `)) as LyraToastItem;
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     event.preventDefault();
   });
@@ -181,7 +181,7 @@ it("holds a restarted vetoed countdown while paused, then resumes from the full 
     '[part="toast-item"]'
   ) as HTMLElement;
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     if (hideCount === 1) {
       event.preventDefault();
@@ -214,7 +214,7 @@ it("keeps a vetoed countdown stopped while disconnected and restarts it on recon
   el.style.setProperty("--lr-toast-hide-duration", "0ms");
   el.textContent = "reconnected retry";
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     if (hideCount === 1) {
       event.preventDefault();
@@ -250,7 +250,7 @@ it("uses a duration changed by the veto listener and lets a manual retry dismiss
     >
   `)) as LyraToastItem;
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     if (hideCount === 1) {
       event.preventDefault();
@@ -452,14 +452,14 @@ it('completes one accepted hide after the toast is moved during its exit', async
   const destination = wrapper.querySelector('section')!;
   await waitUntil(() => item.hasAttribute('data-visible'), 'the toast shows before removal');
   const lifecycle: string[] = [];
-  for (const name of ['lr-hide', 'lr-close', 'lr-after-hide'] as const) {
+  for (const name of ['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide'] as const) {
     item.addEventListener(name, () => lifecycle.push(name));
   }
 
   const hiding = item.hide();
   destination.append(item);
   await hiding;
-  expect(lifecycle).to.deep.equal(['lr-hide', 'lr-close', 'lr-after-hide']);
+  expect(lifecycle).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
   expect(destination.childElementCount).to.equal(0);
 });
 
@@ -732,7 +732,7 @@ it("keeps the close button operable after a one-shot hide veto and allows a retr
   ) as HTMLButtonElement;
 
   let hideCount = 0;
-  el.addEventListener("lr-hide", (event) => {
+  el.addEventListener("lr-close-request", (event) => {
     hideCount += 1;
     if (hideCount === 1) event.preventDefault();
   });

@@ -100,8 +100,8 @@ function truncateGraphemes(
 export interface LyraToastItemEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
   'lr-close-request': CustomEvent<{ reason: NotificationDismissReason }>;
+  'lr-hide': CustomEvent<{ reason: NotificationDismissReason }>;
   'lr-close': CustomEvent<{ reason: NotificationDismissReason }>;
   'lr-after-hide': CustomEvent<null>;
 }
@@ -126,11 +126,13 @@ export interface LyraToastItemEventMap {
  * @event lr-show - The item is about to show. Cancelable — `preventDefault()` suppresses and
  *   releases the toast without starting its auto-dismiss timer.
  * @event lr-after-show - Fired after the show animation completes.
- * @event lr-hide - The item is about to hide, including an auto-dismiss expiry. Cancelable —
- *   `preventDefault()` leaves it visible. A vetoed auto-dismiss restarts the full current
- *   normalized duration; a vetoed manual `hide()` leaves any active countdown untouched.
- * @event lr-close-request - Cancelable dismissal request after lr-hide. Detail contains the dismissal reason.
- * @event lr-close - Dismissal committed. Detail contains the same reason.
+ * @event lr-close-request - Single cancelable dismissal proposal before hiding, including
+ *   auto-dismiss expiry. Detail contains `{ reason }`. `preventDefault()` leaves the item visible;
+ *   a vetoed auto-dismiss restarts the full current normalized duration, while a vetoed manual
+ *   `hide()` leaves any active countdown untouched.
+ * @event lr-hide - Non-cancelable notification emitted immediately after dismissal is accepted.
+ *   Detail contains `{ reason }`.
+ * @event lr-close - Dismissal committed. Non-cancelable. Detail contains `{ reason }`.
  * @event lr-after-hide - Fired after the hide animation completes (item then removes itself).
  * @csspart toast-item - The outer container.
  * @csspart accent - The colored accent bar.
@@ -1061,10 +1063,6 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     // instead of half-dismissed. A timeout has no remaining countdown once its callback runs, so
     // restart it from the full current duration after a veto; repeated vetoes therefore retry at
     // deterministic intervals instead of making the toast immortal.
-    if (this.emit('lr-hide', null, { cancelable: true }).defaultPrevented) {
-      return abortVeto();
-    }
-    if (interrupted()) return abortInterrupted();
     if (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
       return abortVeto();
     }
@@ -1088,6 +1086,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.removeAttribute('data-visible');
     this.bindMessageObserverTargets();
     this.setAttribute('data-hiding', '');
+    this.emit('lr-hide', { reason });
     this.emit('lr-close', { reason });
     void this.completeHide().then(
       () => {

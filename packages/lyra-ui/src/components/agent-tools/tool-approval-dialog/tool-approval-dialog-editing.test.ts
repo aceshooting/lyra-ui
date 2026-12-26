@@ -3,6 +3,7 @@ import '../../lr-tool-approval-dialog.js';
 import '../../lr-dialog.js';
 import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
+import { toRgba } from '../../../../test/color-contrast.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
@@ -154,23 +155,23 @@ describe('editing', () => {
 
   it('retints only the invalid raw-JSON editor border through its component CSS property and restores the resting border', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open data-lr-surface="solid" tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     el.style.setProperty('--lr-tool-approval-dialog-invalid-border-color', 'rgb(10, 20, 30)');
     el.setAttribute('data-lr-theme-scope', '');
-    el.style.setProperty('--lr-color-border', 'rgb(40, 50, 60)');
+    el.style.setProperty('--lr-theme-color-surface-border', 'rgb(40, 50, 60)');
     editButton(el).click();
     await el.updateComplete;
 
-    expect(getComputedStyle(textarea(el)).borderColor).to.equal('rgb(40, 50, 60)');
+    expect(toRgba(getComputedStyle(textarea(el)).borderTopColor)).to.deep.equal([40, 50, 60, 255]);
 
     setTextareaValue(el, '{ not valid json');
     await el.updateComplete;
-    expect(getComputedStyle(textarea(el)).borderColor).to.equal('rgb(10, 20, 30)');
+    expect(toRgba(getComputedStyle(textarea(el)).borderTopColor)).to.deep.equal([10, 20, 30, 255]);
 
     setTextareaValue(el, '{"query":"fixed"}');
     await el.updateComplete;
-    expect(getComputedStyle(textarea(el)).borderColor).to.equal('rgb(40, 50, 60)');
+    expect(toRgba(getComputedStyle(textarea(el)).borderTopColor)).to.deep.equal([40, 50, 60, 255]);
   });
 
   it('themes the args-editor hover border through a component hook when no decision is pending', async () => {
@@ -270,11 +271,11 @@ describe('editing', () => {
 
   it('does not apply the args-editor hover border tint while a decision is pending (gated on pending, not disabled)', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog data-lr-theme-scope
+      html`<lr-tool-approval-dialog data-lr-surface="solid" data-lr-theme-scope
         open
         tool-name="web_search"
         .args=${ARGS}
-        style="--lr-tool-approval-dialog-hover-border-color: rgb(1, 2, 3); --lr-color-border: rgb(40, 50, 60)"
+        style="--lr-tool-approval-dialog-hover-border-color: rgb(1, 2, 3); --lr-theme-color-surface-border: rgb(40, 50, 60)"
       ></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     editButton(el).click();
@@ -291,7 +292,7 @@ describe('editing', () => {
         type: 'move',
         position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)],
       });
-      expect(getComputedStyle(ta).borderTopColor).to.equal('rgb(40, 50, 60)');
+      expect(toRgba(getComputedStyle(ta).borderTopColor)).to.deep.equal([40, 50, 60, 255]);
     } finally {
       await resetMouse();
     }

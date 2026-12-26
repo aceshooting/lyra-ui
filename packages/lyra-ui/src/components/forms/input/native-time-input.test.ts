@@ -12,6 +12,8 @@ it('preserves the Lyra 7 browser-native time control under lr-native-time-input'
   expect(nativeInput(el).getAttribute('min')).to.equal('09:00');
   expect(nativeInput(el).getAttribute('max')).to.equal('17:00');
   expect(el.value).to.equal('09:30');
+  expect(el.appearance).to.equal('outlined');
+  expect(el.getAttribute('appearance')).to.equal('outlined');
   await expect(el).to.be.accessible();
 });
 

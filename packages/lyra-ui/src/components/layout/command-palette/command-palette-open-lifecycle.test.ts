@@ -291,7 +291,7 @@ it('aborts opening when lr-show disconnects the palette or reentrantly closes it
   expect(supersededAfterShows).to.equal(0);
 });
 
-it('aborts closing when lr-close-request or lr-hide disconnects or reentrantly reopens the palette', async () => {
+it('aborts closing on disconnect/reopen and emits unmount teardown on lasting disconnect', async () => {
   const host = await fixture<HTMLDivElement>(html`<div></div>`);
 
   const onCloseReq = document.createElement('lr-command-palette') as LyraCommandPalette;
@@ -301,11 +301,16 @@ it('aborts closing when lr-close-request or lr-hide disconnects or reentrantly r
   await onCloseReq.updateComplete;
   const reqEvents: string[] = [];
   onCloseReq.addEventListener('lr-close-request', () => { reqEvents.push('close-request'); onCloseReq.remove(); });
-  onCloseReq.addEventListener('lr-hide', () => { reqEvents.push('hide'); });
-  onCloseReq.addEventListener('lr-close', () => { reqEvents.push('close'); });
+  onCloseReq.addEventListener('lr-hide', (event) => { reqEvents.push(`hide:${event.detail.reason}`); });
+  onCloseReq.addEventListener('lr-close', (event) => { reqEvents.push(`close:${event.detail.reason}`); });
+  onCloseReq.addEventListener('lr-after-hide', () => { reqEvents.push('after-hide'); });
   onCloseReq.close('api');
-  await onCloseReq.updateComplete;
+  // Synchronously, disconnect inside lr-close-request aborted the 'api' close.
   expect(reqEvents).to.deep.equal(['close-request']);
+  // After the disconnect proves lasting, unmount teardown closes the palette non-cancelably.
+  await onCloseReq.updateComplete;
+  expect(onCloseReq.open).to.equal(false);
+  expect(reqEvents).to.deep.equal(['close-request', 'hide:unmount', 'close:unmount', 'after-hide']);
 
   const onHideDisconnect = document.createElement('lr-command-palette') as LyraCommandPalette;
   onHideDisconnect.commands = [{ commandId: 'b', label: 'B' }];

@@ -5,6 +5,7 @@ import type { LyraSparkline } from '../../lr-sparkline.js';
 import type { LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
@@ -15,6 +16,7 @@ expectStaleAttribute('lr-sparkline', 'values');
 
 it('publishes the documented Sparkline defaults and reflected closed sets', async () => {
   const el = (await fixture(html`<lr-sparkline></lr-sparkline>`)) as LyraSparkline;
+  expect(el.fillStyle).to.equal('solid');
   expect(el.appearance).to.equal('solid');
   expect(el.curve).to.equal('linear');
   expect(el.data).to.equal('');
@@ -22,14 +24,34 @@ it('publishes the documented Sparkline defaults and reflected closed sets', asyn
   expect(el.trend).to.equal(undefined);
   expect(el.mark).to.equal('line');
 
-  el.appearance = 'gradient';
+  el.fillStyle = 'gradient';
   el.curve = 'natural';
   el.trend = 'positive';
   await el.updateComplete;
-  expect(el.getAttribute('appearance')).to.equal('gradient');
+  expect(el.getAttribute('fill-style')).to.equal('gradient');
+  expect(el.hasAttribute('appearance')).to.equal(false);
+  expect(el.appearance).to.equal('gradient');
   expect(el.getAttribute('curve')).to.equal('natural');
   expect(el.getAttribute('trend')).to.equal('positive');
   expect(el.getAttribute('mark')).to.equal('line');
+});
+
+it('forwards deprecated appearance to fillStyle without reflecting appearance', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-sparkline', kind: 'property', name: 'appearance' }],
+    async () => {
+      const el = await fixture<LyraSparkline>(html`<lr-sparkline appearance="gradient" data="1 3 2"></lr-sparkline>`);
+      expect(el.fillStyle).to.equal('gradient');
+      expect(el.getAttribute('fill-style')).to.equal('gradient');
+      expect(el.shadowRoot!.querySelectorAll('linearGradient').length).to.equal(1);
+      el.appearance = 'line';
+      await el.updateComplete;
+      expect(el.fillStyle).to.equal('line');
+      expect(el.getAttribute('fill-style')).to.equal('line');
+      expect(el.shadowRoot!.querySelectorAll('[part~="fill"]').length).to.equal(0);
+    },
+  );
+  expect(warnings.length).to.be.greaterThan(0);
 });
 
 it('keeps values property-only and normalizes foreign runtime data safely', async () => {
@@ -44,7 +66,7 @@ it('keeps values property-only and normalizes foreign runtime data safely', asyn
 
 it('normalizes and reflects a foreign mark token to line', async () => {
   const el = (await fixture(html`
-    <lr-sparkline mark="area" appearance="solid" data="1 2 3"></lr-sparkline>
+    <lr-sparkline mark="area" fill-style="solid" data="1 2 3"></lr-sparkline>
   `)) as LyraSparkline;
   await el.updateComplete;
   expect(el.mark).to.equal('line');
@@ -73,15 +95,15 @@ it('requires at least two finite data values without emitting invalid SVG coordi
   expect(el.shadowRoot!.innerHTML.includes('Infinity')).to.equal(false);
 });
 
-it('renders solid, gradient, and line appearances distinctly', async () => {
+it('renders solid, gradient, and line fill styles distinctly', async () => {
   const solid = (await fixture(html`
     <lr-sparkline data="1 3 2" label="Solid"></lr-sparkline>
   `)) as LyraSparkline;
   const gradient = (await fixture(html`
-    <lr-sparkline appearance="gradient" data="1 3 2" label="Gradient"></lr-sparkline>
+    <lr-sparkline fill-style="gradient" data="1 3 2" label="Gradient"></lr-sparkline>
   `)) as LyraSparkline;
   const line = (await fixture(html`
-    <lr-sparkline appearance="line" data="1 3 2" label="Line"></lr-sparkline>
+    <lr-sparkline fill-style="line" data="1 3 2" label="Line"></lr-sparkline>
   `)) as LyraSparkline;
 
   expect(solid.shadowRoot!.querySelectorAll('[part~="fill"]').length).to.equal(1);
@@ -227,7 +249,7 @@ it('renders one bar per value in bar mode', async () => {
 });
 
 it('renders a filled area through line geometry and solid appearance', async () => {
-  const el = (await fixture(`<lr-sparkline mark="line" appearance="solid"></lr-sparkline>`)) as LyraSparkline;
+  const el = (await fixture(`<lr-sparkline mark="line" fill-style="solid"></lr-sparkline>`)) as LyraSparkline;
   el.values = [1, 2, 3];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part~="fill"]')).to.exist;
@@ -235,7 +257,7 @@ it('renders a filled area through line geometry and solid appearance', async () 
 });
 
 it('omits the retired area part while retaining the fill path', async () => {
-  const el = (await fixture(`<lr-sparkline mark="line" appearance="solid"></lr-sparkline>`)) as LyraSparkline;
+  const el = (await fixture(`<lr-sparkline mark="line" fill-style="solid"></lr-sparkline>`)) as LyraSparkline;
   el.values = [1, 2, 3];
   await el.updateComplete;
   const fill = el.shadowRoot!.querySelector('[part~="fill"]');
@@ -275,7 +297,7 @@ it('centers flat data instead of collapsing to the bottom edge', async () => {
     expect(Number(rect.getAttribute('height'))).to.be.greaterThan(0);
   }
 
-  const area = (await fixture(`<lr-sparkline mark="line" appearance="solid"></lr-sparkline>`)) as LyraSparkline;
+  const area = (await fixture(`<lr-sparkline mark="line" fill-style="solid"></lr-sparkline>`)) as LyraSparkline;
   area.values = [5, 5, 5, 5];
   await area.updateComplete;
   const areaPath = area.shadowRoot!.querySelector('[part~="fill"]')!;
@@ -664,7 +686,7 @@ describe('.strings overrides (every localize() key)', () => {
 it('renders the gradient fill without inline style attribute writes (style-src CSP)', async () => {
   let el!: LyraSparkline;
   const writes = await recordInlineStyleWrites(async () => {
-    el = (await fixture(html`<lr-sparkline appearance="gradient" data="1 3 2" label="Gradient"></lr-sparkline>`)) as LyraSparkline;
+    el = (await fixture(html`<lr-sparkline fill-style="gradient" data="1 3 2" label="Gradient"></lr-sparkline>`)) as LyraSparkline;
     await el.updateComplete;
   });
   expect(writes).to.deep.equal([]);
@@ -672,24 +694,24 @@ it('renders the gradient fill without inline style attribute writes (style-src C
   expect(fill.style.getPropertyValue('fill')).to.match(/^url\(/);
 });
 
-it('normalizes reflected appearance, curve, and trend attributes on removal and bogus tokens', async () => {
+it('normalizes reflected fill-style, curve, and trend attributes on removal and bogus tokens', async () => {
   const el = await fixture<LyraSparkline>(
-    html`<lr-sparkline appearance="gradient" curve="step" trend="positive" data="1 3 2"></lr-sparkline>`,
+    html`<lr-sparkline fill-style="gradient" curve="step" trend="positive" data="1 3 2"></lr-sparkline>`,
   );
-  el.removeAttribute('appearance');
+  el.removeAttribute('fill-style');
   el.removeAttribute('curve');
   el.removeAttribute('trend');
   await el.updateComplete;
-  expect(el.appearance).to.equal('solid');
+  expect(el.fillStyle).to.equal('solid');
   expect(el.curve).to.equal('linear');
   expect(el.trend).to.equal(undefined);
 
-  el.setAttribute('appearance', 'bogus');
+  el.setAttribute('fill-style', 'bogus');
   el.setAttribute('curve', 'bogus');
   el.setAttribute('trend', 'bogus');
   await el.updateComplete;
-  expect(el.appearance).to.equal('solid');
-  expect(el.getAttribute('appearance')).to.equal('solid');
+  expect(el.fillStyle).to.equal('solid');
+  expect(el.getAttribute('fill-style')).to.equal('solid');
   expect(el.curve).to.equal('linear');
   expect(el.getAttribute('curve')).to.equal('linear');
   expect(el.trend).to.equal(undefined);
@@ -697,13 +719,13 @@ it('normalizes reflected appearance, curve, and trend attributes on removal and 
 });
 
 
-it('falls back to the default appearance and curve for unknown values', async () => {
+it('falls back to the default fillStyle and curve for unknown values', async () => {
   const el = (await fixture(html`<lr-sparkline .data=${'1 2 3'}></lr-sparkline>`)) as LyraSparkline;
   el.values = [1, 3, 2];
-  el.appearance = 'wavy' as never;
+  el.fillStyle = 'wavy' as never;
   el.curve = 'zigzag' as never;
   await el.updateComplete;
-  expect([el.appearance, el.curve]).to.deep.equal(['solid', 'linear']);
+  expect([el.fillStyle, el.curve]).to.deep.equal(['solid', 'linear']);
   el.min = Number.NaN;
   el.max = Number.NaN;
   await el.updateComplete;

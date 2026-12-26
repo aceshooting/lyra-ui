@@ -517,10 +517,7 @@ export const SHARED_PROPERTY_BACKLOG = new Set([
 ]);
 export const OFF_VOCABULARY_ALIAS_BACKLOG = new Set([
   'src/components/data/data-grid/data-grid-types.ts:DataGridAppearance',
-  'src/components/data/sparkline/sparkline.class.ts:LyraSparklineAppearance',
   'src/components/forms/radio/radio.class.ts:RadioAppearance',
-  'src/components/layout/menu/menu-item.class.ts:MenuItemVariant',
-  'src/components/media/image-editor/image-editor.class.ts:LyraImageEditorDensity',
   'src/components/media/map/map-types.ts:LyraMapAnchorCloseAppearance',
 ]);
 

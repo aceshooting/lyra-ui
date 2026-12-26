@@ -50,7 +50,10 @@ import {
   resolveDragSnap,
   resolveHandleKeyAction,
   sheetAxis,
+  type LyraSheetCloseDetail,
+  type LyraSheetCloseReason,
   type LyraSheetCloseSource,
+  type LyraSheetHideDetail,
   type LyraSheetPlacement,
   type LyraSheetRequestCloseDetail,
   type LyraSheetSnapChangeDetail,
@@ -63,7 +66,10 @@ import { LYRA_DEFAULT_close } from '../../../internal/default-strings/shared.gen
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
+  LyraSheetCloseDetail,
+  LyraSheetCloseReason,
   LyraSheetCloseSource,
+  LyraSheetHideDetail,
   LyraSheetPlacement,
   LyraSheetRequestCloseDetail,
   LyraSheetSnapChangeDetail,
@@ -73,9 +79,10 @@ export type {
 export interface LyraSheetEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
-  'lr-after-hide': CustomEvent<null>;
   'lr-close-request': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-hide': CustomEvent<LyraSheetHideDetail>;
+  'lr-close': CustomEvent<LyraSheetCloseDetail>;
+  'lr-after-hide': CustomEvent<null>;
   'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
 }
 
@@ -125,9 +132,10 @@ function safeText(value: unknown): string {
  * @slot footer - Action controls rendered in the sheet footer row.
  * @event lr-show - Fired before the sheet opens. Cancelable (`preventDefault()` keeps it closed).
  * @event lr-after-show - Fired after the sheet finishes opening.
- * @event lr-hide - Fired before the sheet closes. Cancelable (`preventDefault()` keeps it open), except when an open sheet is removed from the document, where it is non-cancelable.
+ * @event lr-close-request - Single cancelable dismissal proposal before closing (`{ reason }`). Covers built-in controls (`'escape'`, `'backdrop'`, `'close-button'`, `'drag'`), `close()`, `hide()`, and setting `open = false`. `preventDefault()` keeps the sheet open.
+ * @event lr-hide - Non-cancelable notification emitted immediately after a close is accepted (or when an open sheet unmounts); detail is `{ reason }`.
+ * @event lr-close - Non-cancelable notification emitted after a close is accepted (or when an open sheet unmounts); detail is `{ reason }`.
  * @event lr-after-hide - Fired after the sheet finishes closing.
- * @event lr-close-request - Cancelable dismissal request from a built-in affordance (`{ reason: 'escape' | 'backdrop' | 'close-button' | 'drag' }`), before `lr-hide`. `preventDefault()` keeps the sheet open. Not fired by `hide()` or by setting `open`.
  * @event lr-snap-change - Fired when the active detent changes via drag, keyboard, or `snapTo()` (`{ index, detent }`).
  * @csspart base - Native `<dialog>` container (`showModal()` when modal, `show()` when non-modal).
  * @csspart backdrop - Full-viewport scrim rendered behind the panel in modal mode.
@@ -213,7 +221,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
 
   /**
    * Whether the sheet is open. Assigning after initial render runs the cancelable `lr-show` /
-   * `lr-hide` lifecycle; initial markup `<lr-sheet open>` opens silently.
+   * `lr-close-request` lifecycle; initial markup `<lr-sheet open>` opens silently.
    */
   @property({ type: Boolean, reflect: true })
   get open(): boolean {
@@ -228,7 +236,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       return;
     }
     if (normalized) void this.show();
-    else void this.hide();
+    else void this.close('api');
   }
 
   /** Edge of the viewport to anchor the sheet to (`bottom`, `top`, `start`, or `end`). */
@@ -373,11 +381,15 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
         ? this.transitionCompletion.promise
         : Promise.resolve();
     }
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     const finish = this.beginPreflight(true);
     const prevented = this.emit('lr-show', null, { cancelable: true }).defaultPrevented;
-    const superseded = this.openRequest.superseded(true);
+    const interrupted =
+      this.openRequest.superseded(true) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
     this.openRequest.finish();
-    if (prevented || superseded) {
+    if (prevented || interrupted) {
       this.toggleAttribute('open', this._open);
       return finish();
     }
@@ -395,21 +407,29 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return finish(this.settleTransition('lr-after-show'));
   }
 
-  /** Closes the sheet unless vetoed by `lr-hide`. */
-  hide(): Promise<void> {
+  /**
+   * Closes the sheet with the given `reason` (default `'api'`), emitting a single cancelable
+   * `lr-close-request` before committing `open = false`, non-cancelable `lr-hide` and `lr-close`,
+   * and `lr-after-hide` once the exit transition finishes.
+   */
+  close(reason: LyraSheetCloseReason = 'api'): Promise<void> {
     if (this.openRequest.coalesce(false)) {
-      return this.transitionCompletion!.promise;
+      return this.transitionCompletion?.promise ?? Promise.resolve();
     }
     if (!this._open) {
       return this.transitionCompletion?.opening === false
         ? this.transitionCompletion.promise
         : Promise.resolve();
     }
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
     const finish = this.beginPreflight(false);
-    const prevented = this.emit('lr-hide', null, { cancelable: true }).defaultPrevented;
-    const superseded = this.openRequest.superseded(false);
+    const prevented = this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
+    const interrupted =
+      this.openRequest.superseded(false) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
     this.openRequest.finish();
-    if (prevented || superseded) {
+    if (prevented || interrupted) {
       this.toggleAttribute('open', this._open);
       return finish();
     }
@@ -418,7 +438,15 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const animateExit = this.isConnected && !prefersReducedMotion(this);
     if (animateExit) this.setAttribute('data-closing', '');
     this.applyOpenState(false);
-    return finish(this.settleTransition('lr-after-hide'));
+    const settled = this.settleTransition('lr-after-hide');
+    this.emit('lr-hide', { reason });
+    this.emit('lr-close', { reason });
+    return finish(settled);
+  }
+
+  /** Closes the sheet with reason `'api'` unless vetoed by `lr-close-request`. */
+  hide(): Promise<void> {
+    return this.close('api');
   }
 
   /** Snaps the sheet to `detentIndex` (clamped to valid bounds), emitting `lr-snap-change` if changed. */
@@ -465,9 +493,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       queueMicrotask(() => {
         if (generation !== this.connectionGeneration || this.isConnected || !this._open) return;
         this.deactivateSheetOverlay({ restoreFocus: false });
-        this.emit('lr-hide');
         this.applyOpenState(false);
         this.toggleAttribute('open', false);
+        this.emit('lr-hide', { reason: 'unmount' });
+        this.emit('lr-close', { reason: 'unmount' });
         this.emit('lr-after-hide');
       });
     }
@@ -648,10 +677,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       host: this,
       panel: () => this.panelEl,
       onEscape: () => {
-        if (!this.withoutDismiss) this.requestClose('escape');
+        if (!this.withoutDismiss) void this.close('escape');
       },
       onBackdrop: () => {
-        if (!this.nonModal && !this.withoutDismiss) this.requestClose('backdrop');
+        if (!this.nonModal && !this.withoutDismiss) void this.close('backdrop');
       },
       modal: !this.nonModal,
       trapFocus: !this.nonModal,
@@ -674,14 +703,6 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const overlay = this.overlay;
     this.overlay = undefined;
     return overlay?.deactivate(options);
-  }
-
-  private requestClose(reason: LyraSheetCloseSource): boolean {
-    if (this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented) {
-      return false;
-    }
-    void this.hide();
-    return true;
   }
 
   private notifySnapChange(index: number): void {
@@ -766,7 +787,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     event.preventDefault();
     if (!this._open || this.withoutDismiss) return;
     if (this.overlay && !this.overlay.isTopmost()) return;
-    this.requestClose('escape');
+    void this.close('escape');
   };
 
   private onNativeClose = (): void => {
@@ -782,7 +803,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   };
 
   private onCloseButtonClick = (): void => {
-    this.requestClose('close-button');
+    void this.close('close-button');
   };
 
   private onHandleKeyDown = (event: KeyboardEvent): void => {
@@ -897,7 +918,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     });
     this.clearDragInlineStyles();
     if (outcome.action === 'dismiss') {
-      this.requestClose('drag');
+      void this.close('drag');
       return;
     }
     const prev = this.activeDetent;

@@ -67,13 +67,13 @@ it('keeps consumer-authored accessible names reactive and authoritative', async 
   }
 });
 
-it('defaults to value="", disabled=false, variant="default", type="normal", checked=false', async () => {
+it('defaults to value="", disabled=false, variant="neutral", type="normal", checked=false', async () => {
   const el = (await fixture(
     html`<lr-menu-item>Rename</lr-menu-item>`
   )) as LyraMenuItem;
   expect(el.value).to.equal('');
   expect(el.disabled).to.be.false;
-  expect(el.variant).to.equal('default');
+  expect(el.variant).to.equal('neutral');
   expect(el.type).to.equal('normal');
   expect(el.checked).to.be.false;
 });

@@ -40,7 +40,7 @@ import {
   type NavigationMenuMorph,
   type NavigationMenuOwnerContext,
   type NavigationMenuToggleSource,
-} from '../navigation-menu/navigation-menu-owner.js';
+} from '../../../internal/navigation-menu-owner.js';
 import { styles } from './navigation-menu-item.styles.js';
 
 /** Payload emitted with `lr-toggle` after an accepted disclosure change renders. */

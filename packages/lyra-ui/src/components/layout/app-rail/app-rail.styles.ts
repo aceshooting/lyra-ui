@@ -4,6 +4,7 @@ import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition 
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
@@ -660,6 +661,7 @@ export const styles = css`
     }
   }
 
+  ${glassIndependentRootStyles}
   ${glassScrollLayerStyles}
   ${glassSurface(':host(:not([frame="plain"])) [part="base"]', css`var(--lr-app-rail-bg, var(--lr-color-surface))`, undefined, true)}
   ${glassSurface('[part="panel"]', css`var(--lr-app-rail-panel-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-highest)))`, undefined, true)}

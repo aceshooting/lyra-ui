@@ -306,7 +306,7 @@ const commandHaystacks = createHaystackMemo<CanonicalCommand>((command, locale) 
   [command.label, command.description ?? '', command.group ?? '', ...command.keywords].join(' '),
   locale
 ));
-export type LyraCommandPaletteCloseReason = 'api' | 'escape' | 'backdrop' | 'select';
+export type LyraCommandPaletteCloseReason = 'api' | 'escape' | 'backdrop' | 'select' | 'unmount';
 
 /** The affordance that requested palette dismissal. */
 export interface LyraCommandPaletteCloseDetail {
@@ -349,10 +349,11 @@ export interface LyraCommandPaletteEventMap {
  * @event lr-show - Emitted before the palette opens. Cancelable: `preventDefault()` keeps it
  * closed.
  * @event lr-after-show - The palette is open and rendered.
- * @event lr-hide - The palette is about to close, after `lr-close-request` was not vetoed.
- * Non-cancelable, with `{ reason }` detail; veto the close through `lr-close-request`.
+ * @event lr-hide - Non-cancelable notification emitted immediately after a close is accepted
+ * (or when an open palette unmounts), with `{ reason }` detail; veto the close through
+ * `lr-close-request`.
  * @event lr-close-request - Cancelable proposal before dismissal, with `{ reason }` detail.
- * @event lr-close - Non-cancelable notification after closing, with `{ reason }` detail.
+ * @event lr-close - Non-cancelable notification after closing (or unmounting), with `{ reason }` detail.
  * @event lr-after-hide - The palette is closed and rendered closed.
  * @event {FocusEvent} focus - Re-dispatched when the search input receives focus. Native `focus` neither
  * bubbles nor crosses the shadow boundary, so a host listener on `<lr-command-palette>` itself
@@ -539,6 +540,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private resultModelGroupPitch?: number;
   private resultModelCache?: CommandResultModel;
   private readonly openRequest = new ModalOpenRequest();
+  private connectionGeneration = 0;
   private panelPressed = false;
   /** One controller for result and input-limit announcements: both use the polite channel, which
    *  is mounted when the palette opens so it is observed before its first message arrives. */
@@ -654,7 +656,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         field.setSelectionRange(start, end);
       }
     }
-    if (changed.has('open') && (this.open || this.hasShown)) {
+    if (changed.has('open') && this.isConnected && (this.open || this.hasShown)) {
       this.hasShown = this.open;
       this.emit(this.open ? 'lr-after-show' : 'lr-after-hide');
     }
@@ -743,6 +745,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.connectionGeneration += 1;
     const view = this.ownerDocument.defaultView;
     this.runtimeWindow = view ?? undefined;
     this.shortcutIsMac = detectPlatform(view?.navigator) === 'mac';
@@ -777,6 +780,22 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     this.listScrollFrame.cancel();
     this.rowPitchFrame.cancel();
     this.runtimeWindow = undefined;
+
+    if (this._open && !this.isConnected) {
+      const generation = ++this.connectionGeneration;
+      queueMicrotask(() => {
+        if (generation !== this.connectionGeneration || this.isConnected || !this._open) return;
+        this.overlay?.deactivate({ restoreFocus: false });
+        this.overlay = undefined;
+        this.query = '';
+        this.commitOpen(false);
+        this.hasShown = false;
+        this.toggleAttribute('open', false);
+        this.emit('lr-hide', { reason: 'unmount' });
+        this.emit('lr-close', { reason: 'unmount' });
+        this.emit('lr-after-hide');
+      });
+    }
   }
 
   private releaseResultsSink(): void {
@@ -847,18 +866,19 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       ? this.emit('lr-show', null, { cancelable: true }).defaultPrevented
       : this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
     if (prevented || interrupted()) return abort();
-    // The request stays pending through lr-hide and the commit, so a listener that closes (or
-    // reopens) the palette from lr-hide cannot start a second, duplicate lifecycle.
     if (next) {
       this.resetResultPosition();
     } else {
-      this.emit('lr-hide', { reason });
-      if (interrupted()) return abort();
       this.query = '';
     }
     this.commitOpen(next);
     this.openRequest.finish();
-    if (!next) this.emit('lr-close', { reason });
+    if (!next) {
+      this.emit('lr-hide', { reason });
+      if (!this._open && (!wasConnected || (this.isConnected && this.ownerDocument === startDocument))) {
+        this.emit('lr-close', { reason });
+      }
+    }
     return true;
   }
 

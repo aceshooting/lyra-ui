@@ -3,7 +3,6 @@ import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
-import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, svg, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -56,6 +55,16 @@ function hasActivationChange(changed: PropertyValues): boolean {
 
 function hasGeometryChange(changed: PropertyValues): boolean {
   return changed.has('placement') || changed.has('distance') || changed.has('spotlightPadding');
+}
+
+function findActiveIndex(list: readonly HTMLElement[], active: Element | null): number {
+  if (!active) return -1;
+  const exact = list.indexOf(active as HTMLElement);
+  if (exact >= 0) return exact;
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    if (composedContains(list[index]!, active)) return index;
+  }
+  return -1;
 }
 
 const MAX_TARGET_SELECTOR_LENGTH = 8_192;
@@ -162,6 +171,12 @@ export type LyraTourEndReason =
 type StepNavigation = 'next' | 'back' | 'goto';
 
 export interface LyraTourEventMap {
+  'lr-show': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-close-request': CustomEvent<{ reason: LyraTourEndReason }>;
+  'lr-hide': CustomEvent<{ reason: LyraTourEndReason }>;
+  'lr-close': CustomEvent<{ reason: LyraTourEndReason }>;
+  'lr-after-hide': CustomEvent<null>;
   'lr-tour-start': CustomEvent<{ readonly index: number }>;
   /** Cancelable proposal to move to another step, fired before `activeIndex` changes. */
   'lr-tour-step-change-request': CustomEvent<{
@@ -325,6 +340,12 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   consumer that needs different rich content per step swaps the slotted children (or listens
  *   for `lr-tour-step-change-request` and re-renders them) itself, the same "consumer owns slotted
  *   content" pattern `lr-dialog`'s default slot already uses.
+ * @event lr-show - Cancelable proposal before opening via `start()` or `open = true`. `preventDefault()` keeps the tour closed.
+ * @event lr-after-show - Fired after the tour opens and renders.
+ * @event lr-close-request - Cancelable proposal before an ordinary tour end (`{ reason }`). Preventing it keeps the tour open.
+ * @event lr-hide - Non-cancelable notification immediately after the tour closes (or unmounts); `detail: { reason }`.
+ * @event lr-close - Non-cancelable notification after the tour closes (or unmounts); `detail: { reason }`.
+ * @event lr-after-hide - Fired after the tour closes and renders closed (or unmounts).
  * @event lr-tour-start - Fired by `start()`. `detail: { index }`. Not cancelable.
  * @event lr-tour-step-activate - While open, after rendering a changed index (never for a closed tour), emits `{ previousIndex, index, step, via }`; direct writes use `via: "api"`.
  * @event lr-tour-step-change-request - Fired by `next()`/`back()`/`goToStep()` before
@@ -543,11 +564,6 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     },
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal, () => this);
-
-  constructor() {
-    super();
-    new GlassScrollLayer(this, '[part="popover"]', () => this.open);
-  }
   private placeCleanup?: DeferredOperationHandle;
   private spotlightCleanup?: () => void;
   private interactiveKeyboardTarget?: HTMLElement;
@@ -556,6 +572,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   private activeTargetSnapshot: HTMLElement | null = null;
   private focusReturnTarget: HTMLElement | null = null;
   private openAwaitingSteps = false;
+  private hasShown = false;
   private reconnectGeneration = 0;
   private escapedInset?: {
     previous: { property: string; value: string; priority: string }[];
@@ -600,7 +617,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     if (cannotOpen) {
       this.commitOpen(false);
       this.#deactivateOverlayInternal();
-      if (this.hasUpdated) this.emit('lr-tour-end', { reason: 'unavailable' });
+      if (this.hasUpdated) this.emitCloseNotifications('unavailable');
     } else if (changed.has('open') || stepsArrived) {
       if (this.open) {
         const active = deepActiveElement(this.ownerDocument);
@@ -639,6 +656,10 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       if (shouldFocus) this.#focusAfterPlacement(placement);
     } else if (this.open && changed.has('topLayer') && this.steps[this.activeIndex]?.interactiveTarget) {
       this.#escapeContainingBlock();
+    }
+    if (changed.has('open') && this.isConnected && ((this.open && this.steps.length > 0) || this.hasShown)) {
+      this.hasShown = this.open && this.steps.length > 0;
+      this.emit(this.hasShown ? 'lr-after-show' : 'lr-after-hide');
     }
     const previousIndex: unknown = changed.get('activeIndex');
     const step = this.steps[this.activeIndex];
@@ -682,7 +703,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.reconnectGeneration++;
+    const reconnect = ++this.reconnectGeneration;
     this.#disposePositioning();
     this.modalSurface.disconnect();
     this.#releaseContainingBlockEscape();
@@ -692,22 +713,42 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       // Deferred a microtask so a synchronous reparent (disconnect immediately followed by
       // reconnect) isn't mistaken for a real removal.
       queueMicrotask(() => {
-        if (!this.isConnected && this.open) {
-          this.commitOpen(false);
-          this.emit('lr-tour-end', { reason: 'unmount' });
-        }
+        if (reconnect !== this.reconnectGeneration || this.isConnected || !this.open) return;
+        this.commitOpen(false);
+        this.hasShown = false;
+        this.toggleAttribute('open', false);
+        this.emitCloseNotifications('unmount');
+        this.emit('lr-after-hide');
       });
     }
   }
 
-  /** Opens the tour at `index` (default `0`), clamped to `[0, steps.length - 1]`. Equivalent to
-   *  `this.activeIndex = index; this.open = true;` plus the `lr-tour-start` event. */
+  /** Opens the tour at `index` (default `0`), clamped to `[0, steps.length - 1]`. Emits cancelable
+   *  `lr-show` when opening from closed, then commits `open = true` and emits `lr-tour-start`. */
   start(index: number = 0): void {
     if (this.steps.length === 0) return;
+    if (!this._open) {
+      const wasConnected = this.isConnected;
+      const startDocument = this.ownerDocument;
+      if (
+        this.emit('lr-show', null, { cancelable: true }).defaultPrevented ||
+        this._open ||
+        (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument))
+      ) {
+        return;
+      }
+    }
     this.activeIndex = this.clampIndex(index);
     this.commitOpen(true);
     this.emit('lr-tour-start', Object.freeze({ index: this.activeIndex }));
   }
+
+  /** Alias for `start(index)`, matching the standard overlay `show()`/`hide()`/`close()` surface. */
+  show(index?: number): void { this.start(index); }
+  /** Alias for `end(reason)`. */
+  close(reason: LyraTourEndReason = 'api'): void { this.end(reason); }
+  /** Alias for `end('api')`. */
+  hide(): void { this.end('api'); }
 
   /** Advances to the next step. On the last step, ends the tour instead (`end('completed')`) --
    *  the built-in Next/Done button calls this same method, so a custom control wired to `next()`
@@ -747,17 +788,26 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   private ending = false;
   private transitioningStep = false;
 
+  private emitCloseNotifications(reason: LyraTourEndReason): void {
+    this.emit('lr-hide', { reason });
+    this.emit('lr-close', { reason });
+    this.emit('lr-tour-end', { reason });
+  }
+
   /** Requests an ordinary end, then closes and publishes the accepted reason. */
   end(reason: LyraTourEndReason = 'api'): void {
     if (!this.open || this.ending) return;
     const wasConnected = this.isConnected;
     const startDocument = this.ownerDocument;
+    const aborted = (): boolean =>
+      !this.open || (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
     this.ending = true;
     try {
       if (
+        this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented ||
+        aborted() ||
         this.emit('lr-tour-end-request', { reason }, { cancelable: true }).defaultPrevented ||
-        !this.open ||
-        (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument))
+        aborted()
       ) {
         return;
       }
@@ -765,7 +815,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       this.ending = false;
     }
     this.commitOpen(false);
-    this.emit('lr-tour-end', { reason });
+    this.emitCloseNotifications(reason);
   }
 
   private clampIndex(index: number): number {
@@ -924,7 +974,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       // cancelable end lifecycle just like losing the component itself does.
       this.commitOpen(false);
       this.#deactivateOverlayInternal();
-      this.emit('lr-tour-end', { reason: 'unavailable' });
+      this.emitCloseNotifications('unavailable');
     });
   }
 
@@ -1115,12 +1165,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     }
 
     const active = deepActiveElement(this.ownerDocument);
-    const panelIndex = panelFocusable.findIndex(
-      (candidate) => active === candidate || composedContains(candidate, active),
-    );
-    const targetIndex = targetFocusable.findIndex(
-      (candidate) => active === candidate || composedContains(candidate, active),
-    );
+    const panelIndex = findActiveIndex(panelFocusable, active);
+    const targetIndex = findActiveIndex(targetFocusable, active);
     const destination =
       panelIndex >= 0
         ? event.shiftKey && panelIndex === 0
@@ -1209,7 +1255,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         aria-describedby=${this.nativeModal.requested ? nothing : describedBy || nothing}
         ?data-unanchored=${this.unanchored}
         @keydown=${this.onPopoverKeyDown}
-      ><span class="glass-scroll-layer" aria-hidden="true"></span><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
+      ><span class="glass-scroll-layer" aria-hidden="true"></span><div class="popover-content"><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
         ? html`<div part="progress"><span part="progress-text" id=${this.progressTextId}>${fallbackName}</span><span class="dots">${this.steps.map(
             (_s, index) =>
               html`<span
@@ -1225,7 +1271,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
             ?disabled=${this.activeIndex === 0}
             @click=${this.back}
           >${this.localize('previous')}</button>`
-        : nothing}<button part="skip-button" type="button" @click=${this.skip}>${this.localize('tourSkip')}</button><button part="next-button" type="button" @click=${this.next}>${this.localize(isLastStep ? 'tourDone' : 'next')}</button></div>${this.nativeModal.renderHelperSlot()}</div>`,
+        : nothing}<button part="skip-button" type="button" @click=${this.skip}>${this.localize('tourSkip')}</button><button part="next-button" type="button" @click=${this.next}>${this.localize(isLastStep ? 'tourDone' : 'next')}</button></div></div>${this.nativeModal.renderHelperSlot()}</div>`,
     )}`, { label: useHeading ? null : panelName, labelledBy: useHeading ? this.headingId : null, describedBy });
   }
 }

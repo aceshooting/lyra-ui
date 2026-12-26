@@ -10,7 +10,7 @@ import { resolveListMove } from './list-navigation.js';
 import { getLyraLocaleDirection, registerLyraLocale } from './localization-runtime.js';
 import { LyraElement, observeLyraHostAttribute } from './lyra-element.js';
 import { observeReducedMotion } from './motion-observer.js';
-import { RelativeBreakpointUnitObserver } from './orientation-breakpoint.js';
+import { RelativeBreakpointUnitObserver } from './relative-breakpoint-unit-observer.js';
 import { suspendLyraModalsFor } from './overlay-manager.js';
 import { acquireOverlayRoutingSuspension } from './overlay-stack.js';
 import { PngSnapshotController } from './png-snapshot.js';

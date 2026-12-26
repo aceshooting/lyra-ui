@@ -7,10 +7,11 @@ import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
+import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
+import { RelativeBreakpointUnitObserver } from '../../../internal/relative-breakpoint-unit-observer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
@@ -45,7 +46,6 @@ const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
 const DEFAULT_OVERLAY_BREAKPOINT = '768px';
 /** `DEFAULT_OVERLAY_BREAKPOINT` in CSS pixels, for an `overlayBreakpoint` that does not resolve. */
 const DEFAULT_OVERLAY_BREAKPOINT_PX = 768;
-const RELATIVE_BREAKPOINT_RE = new RegExp(`^(?:${CSS_NUMBER_SOURCE})(r?em|v[wh])$`, 'i');
 
 export type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 
@@ -288,14 +288,15 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   @state() private headingText?: string;
 
   private readonly allocation = new AllocationObserverController(this, {
-    extra: () => this.allocationMetric ?? null,
-    onInlineSize: (size, target) => this.onAllocation(size, target),
+    onInlineSize: (size) => this.onAllocation(size),
   });
+  private readonly breakpointUnits = new RelativeBreakpointUnitObserver(
+    this,
+    () => this.onBreakpointUnitChange(),
+    { renderRoot: () => this.renderRoot },
+  );
   private readonly allocationFrame = new OwnedFrame(this);
   private allocationInlineSize?: number;
-  private allocationMetric?: HTMLElement;
-  private allocationMetricInlineSize?: number;
-  private resizeView?: Window;
   private connectionSerial = 0;
   private lastTrigger?: HTMLElement;
   private overlayHandle?: OverlayHandle;
@@ -461,13 +462,12 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   override connectedCallback(): void {
     this.connectionSerial += 1;
-    this.observeAllocationMetric(this.mode === 'auto' ? this.allocationBreakpointUnit : undefined);
     super.connectedCallback();
     // A server render has no allocation to measure, so a hydrating first render keeps its inline
     // presentation and measures right after it.
     if (this.hasUpdated) this.measureAllocation();
     else this.seedFirstRenderState(() => this.measureAllocation());
-    this.syncViewportResizeListener();
+    this.observeAllocation();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
     // disconnectedCallback then connectedCallback synchronously with no update in between, so
     // willUpdate never reruns to notice overlay chrome that is still engaged -- resume it and
@@ -515,91 +515,33 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   private resetOwnerRealmWork(): void {
     this.ownerRealmGeneration += 1;
     this.allocationFrame.cancel();
-    this.allocationMetric?.remove();
-    this.allocationMetric = undefined;
-    this.allocationMetricInlineSize = undefined;
+    this.breakpointUnits.adopted();
     this.allocationInlineSize = undefined;
-    this.resizeView?.removeEventListener('resize', this.onWindowResize);
-    this.resizeView = undefined;
     this.resetHeaderObserver();
-  }
-
-  private get allocationBreakpointUnit(): string | undefined {
-    return typeof this.overlayBreakpoint === 'string'
-      ? RELATIVE_BREAKPOINT_RE.exec(this.overlayBreakpoint.trim())?.[1]?.toLowerCase()
-      : undefined;
-  }
-
-  private observeAllocationMetric(unit: string | undefined): void {
-    const parent =
-      unit === 'rem'
-        ? this.ownerDocument.body ?? this.ownerDocument.documentElement
-        : unit === 'em'
-          ? this.renderRoot
-          : undefined;
-    if (this.allocationMetric?.parentNode === parent) return;
-    if (this.allocationMetric) {
-      this.allocationMetric.remove();
-      this.allocationMetric = undefined;
-    }
-    this.allocationMetricInlineSize = undefined;
-    if (parent) {
-      const metric = this.ownerDocument.createElement('span');
-      metric.setAttribute('aria-hidden', 'true');
-      metric.style.cssText =
-        'all:initial;position:fixed;inset-block-start:0;inset-inline-start:0;block-size:0;overflow:hidden;visibility:hidden;pointer-events:none;font-size:inherit';
-      metric.style.inlineSize = unit === 'rem' ? '1rem' : '1em';
-      parent.appendChild(metric);
-      this.allocationMetric = metric;
-    }
-  }
-
-  private syncViewportResizeListener(): void {
-    this.resizeView?.removeEventListener('resize', this.onWindowResize);
-    this.resizeView = undefined;
-    if (!this.isConnected || this.mode !== 'auto') return;
-    const view = this.ownerDocument.defaultView;
-    const unit = this.allocationBreakpointUnit;
-    if (view?.ResizeObserver && (unit === 'vw' || unit === 'vh')) {
-      this.resizeView = view;
-      view.addEventListener('resize', this.onWindowResize);
-    }
   }
 
   private observeAllocation(): void {
     if (!this.isConnected) return;
-    this.syncViewportResizeListener();
-    const prevMetric = this.allocationMetric;
-    this.observeAllocationMetric(this.mode === 'auto' ? this.allocationBreakpointUnit : undefined);
-    if (prevMetric !== this.allocationMetric) this.allocation.refresh();
+    this.breakpointUnits.configure(this.mode === 'auto' ? this.overlayBreakpoint : undefined);
   }
 
-  private readonly onWindowResize = (): void => {
+  private onBreakpointUnitChange(): void {
     if (this.mode !== 'auto') return;
     this.allocationFrame.schedule(() => {
       const width = this.allocationInlineSize ?? this.offsetWidth;
       if (width > 0) this.applyMeasuredInlineSize(width);
     });
-  };
+  }
 
-  private onAllocation(size: number, target: Element): void {
+  private onAllocation(size: number): void {
     if (this.mode !== 'auto') return;
     if (!this.ownerDocument.defaultView?.ResizeObserver) {
       this.measureAllocation();
       return;
     }
-    if (this.allocationMetric && target === this.allocationMetric) {
-      if (this.allocationMetricInlineSize === size) return;
-      this.allocationMetricInlineSize = size;
-      this.allocationFrame.schedule(() => {
-        const width = this.allocationInlineSize ?? this.offsetWidth;
-        if (width > 0) this.applyMeasuredInlineSize(width);
-      });
-    } else {
-      if (this.allocationInlineSize === size) return;
-      this.allocationInlineSize = size;
-      this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
-    }
+    if (this.allocationInlineSize === size) return;
+    this.allocationInlineSize = size;
+    this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
   }
 
   private queueOwnerMicrotask(callback: VoidFunction): void {
@@ -780,6 +722,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   constructor() {
     super();
+    new GlassScrollLayer(
+      this,
+      '[part="base"].overlay [part="panel"]',
+      () => this.open && this.effectiveMode === 'overlay',
+    );
     // The body is the scrollport between header and footer; text content has no tab stop of its own.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
@@ -810,7 +757,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
           aria-modal=${overlay && !this.nativeModal.requested ? 'true' : nothing}
           aria-label=${overlay && !this.nativeModal.requested ? accessibleName : nothing}
           tabindex=${overlay ? '-1' : nothing}
-        ><div part="header" ?hidden=${!this.slotPresence.has('header')}
+        ><span class="glass-scroll-layer" aria-hidden="true"></span><div part="header" ?hidden=${!this.slotPresence.has('header')}
             ><slot name="header" @slotchange=${this.onHeaderSlotChange}></slot
           ></div
           ><div part="body"><slot></slot></div

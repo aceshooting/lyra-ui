@@ -103,12 +103,11 @@ count through the shared polite announcement sink, which the palette mounts when
 first announcement is not lost; a query matching nothing announces
 `commandPaletteEmpty`. Unchanged results and the initial render are silent.
 
-**Events:** `lr-retry-request` (null detail) requests another attempt at the current manual query. Cancelable `lr-show` (`detail: null`) before opening; cancelable `lr-close-request`
+**Events:** `lr-retry-request` (null detail) requests another attempt at the current manual query. Cancelable `lr-show` (`detail: null`) before opening; single cancelable `lr-close-request`
 with `{ reason: 'api' | 'escape' | 'backdrop' | 'select' }` before dismissal; non-cancelable
-`lr-hide` with that same reason object once the close is accepted (the veto is
-`lr-close-request`, so `lr-hide` is not cancelable here, unlike `lr-dialog`); non-cancelable
-`lr-close` with that same reason object after closing; no-detail `lr-after-show` / `lr-after-hide`
-once the palette has rendered open / closed (it has no transition to wait for); `lr-select`
+`lr-hide` and `lr-close` with `{ reason }` emitted after the close commits (and on lasting unmount
+with `{ reason: 'unmount' }`); no-detail `lr-after-show` / `lr-after-hide`
+once the palette has rendered open / closed (or unmounted); `lr-select`
 (`detail: { command }`, fired before invoking the command’s `onSelect` and closing the palette);
 non-cancelable `lr-query-change` (`detail: { query }`) when typing or the clear button changes the
 search text, never for programmatic `query` writes.

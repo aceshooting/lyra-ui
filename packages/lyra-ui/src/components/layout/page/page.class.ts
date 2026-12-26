@@ -25,7 +25,7 @@ import {
 } from '../../../internal/aria-ownership.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
+import { RelativeBreakpointUnitObserver } from '../../../internal/relative-breakpoint-unit-observer.js';
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
@@ -47,7 +47,6 @@ import { LYRA_DEFAULT_skipToContent, LYRA_DEFAULT_toggleNavigation } from '../..
 import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const RELATIVE_BREAKPOINT_RE = new RegExp(`^(?:${CSS_NUMBER_SOURCE})(r?em|v[wh])$`, 'i');
 const STICKY_OFFSET_REGIONS = ['banner', 'header', 'subheader'] as const;
 
 /** The Page presentation derived from its allocated inline size. */
@@ -351,9 +350,13 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     | string
     | null = this.getAttribute('tabindex') ?? '-1';
   private readonly allocation = new AllocationObserverController(this, {
-    extra: () => this.allocationMetric ?? null,
-    onInlineSize: (size, target) => this.onAllocation(size, target),
+    onInlineSize: (size) => this.onAllocation(size),
   });
+  private readonly breakpointUnits = new RelativeBreakpointUnitObserver(
+    this,
+    () => this.onBreakpointUnitChange(),
+    { renderRoot: () => this.renderRoot },
+  );
   private readonly stickyOffsets = new OwnedResizeObserver(this, (entries) => {
     const style = this.pageElement.style;
     for (const entry of entries) {
@@ -367,14 +370,11 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   private allocationMeasured = false;
   private allocationInlineSize?: number;
   private allocationBreakpoint?: number;
-  private allocationMetric?: HTMLElement;
-  private allocationMetricInlineSize?: number;
   private readonly allocationFrame = new OwnedFrame(this);
   private readonly slotPresence = new SlotPresenceController(this);
   @state() private navWrapperHidden = true;
   private navHideToken = 0;
   private navHideSettle?: { cancel(): void };
-  private resizeView?: Window;
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
     onCancel: () => { if (this.overlayHandle?.isTopmost()) this.hideNavigation(); },
@@ -439,14 +439,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     const serial = this.connectionSerial;
     this.modalSurface.disconnect();
     this.clearStickyOffsets();
-    this.allocationMetric?.remove();
-    this.allocationMetric = undefined;
-    this.allocationMetricInlineSize = undefined;
     this.allocationInlineSize = undefined;
     this.allocationBreakpoint = undefined;
     this.allocationFrame.cancel();
-    this.resizeView?.removeEventListener('resize', this.onWindowResize);
-    this.resizeView = undefined;
     this.overlayHandle?.suspend();
     this.navHideToken++;
     this.cancelNavHideSettle();
@@ -467,6 +462,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.cancelNavHideSettle();
     this.navWrapperHidden = true;
     this.clearStickyOffsets();
+    this.breakpointUnits.adopted();
     this.hostDescription.adopted();
     // Openers belong to the previous document; returning focus there would reach across documents.
     this.forgetForeignOpeners();
@@ -594,66 +590,35 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     }
   }
 
-  private get allocationBreakpointUnit(): string | undefined {
-    return typeof this.mobileBreakpoint === 'string'
-      ? RELATIVE_BREAKPOINT_RE.exec(this.mobileBreakpoint.trim())?.[1]?.toLowerCase()
-      : undefined;
-  }
-
-  private observeAllocationMetric(unit: string | undefined): void {
-    // Measure rem in the document itself. A root font change need not invalidate rem styles
-    // inside a shadow tree whose host has an explicit font size.
-    const parent = unit === 'rem' ? this.ownerDocument.body ?? this.ownerDocument.documentElement
-      : unit === 'em' ? this.renderRoot : undefined;
-    if (this.allocationMetric?.parentNode === parent) return;
-    if (this.allocationMetric) {
-      this.allocationMetric.remove();
-      this.allocationMetric = undefined;
-    }
-    this.allocationMetricInlineSize = undefined;
-    if (parent) {
-      const metric = this.ownerDocument.createElement('span');
-      metric.setAttribute('aria-hidden', 'true');
-      metric.style.cssText = 'all:initial;position:fixed;inset-block-start:0;inset-inline-start:0;block-size:0;overflow:hidden;visibility:hidden;pointer-events:none;font-size:inherit';
-      metric.style.inlineSize = unit === 'rem' ? '1rem' : '1em';
-      parent.appendChild(metric);
-      this.allocationMetric = metric;
-    }
-  }
-
   private observeAllocation(): void {
     if (!this.isConnected) return;
-    this.resizeView?.removeEventListener('resize', this.onWindowResize);
-    this.resizeView = undefined;
-    const view = this.ownerDocument.defaultView;
-    const unit = this.allocationBreakpointUnit;
-    if (view?.ResizeObserver && (unit === 'vw' || unit === 'vh')) {
-      this.resizeView = view;
-      view.addEventListener('resize', this.onWindowResize);
-    }
-    this.observeAllocationMetric(unit);
+    this.breakpointUnits.configure(this.mobileBreakpoint);
     this.allocation.refresh();
   }
 
-  private onAllocation(size: number, target: Element): void {
+  private onBreakpointUnitChange(): void {
+    this.allocationBreakpoint = undefined;
     if (!this.ownerDocument.defaultView?.ResizeObserver) {
       this.measureAllocation();
       return;
     }
-    if (target === this) {
-      if (this.allocationInlineSize === size) return;
-      this.allocationInlineSize = size;
-    } else {
-      if (this.allocationMetricInlineSize === size) return;
-      this.allocationMetricInlineSize = size;
-      this.allocationBreakpoint = this.resolveAllocationBreakpoint();
+    this.allocationFrame.schedule(() => {
+      const width = this.allocationInlineSize ?? this.offsetWidth;
+      if (width > 0) this.applyMeasuredInlineSize(width);
+    });
+  }
+
+  private onAllocation(size: number): void {
+    if (!this.ownerDocument.defaultView?.ResizeObserver) {
+      this.measureAllocation();
+      return;
     }
+    if (this.allocationInlineSize === size) return;
+    this.allocationInlineSize = size;
     this.allocationFrame.schedule(() => {
       if (this.allocationInlineSize !== undefined) this.applyMeasuredInlineSize(this.allocationInlineSize, true);
     });
   }
-
-  private readonly onWindowResize = (): void => this.measureAllocation();
 
   private measureAllocation(): void {
     const width = this.offsetWidth;

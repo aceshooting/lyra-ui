@@ -62,21 +62,25 @@ strings to 8,192, and body content to 65,536. Per-step spotlight padding is fini
 and capped at 10,000px. Provider mutation after assignment cannot change rendering or event detail.
 `LyraTourEndReason = 'completed' | 'skip' | 'escape' | 'api' | 'unmount' | 'unavailable' | (string & {})`.
 
-**Methods:** `start(index = 0)` (clamps, opens, emits `lr-tour-start`), `next()` (on the last step
-ends with `'completed'` instead), `back()` (no-op on the first step), `goToStep(index)` (clamped),
-`skip()` (sugar for `end('skip')`), `end(reason: LyraTourEndReason = 'api')`.
+**Methods:** `start(index = 0)` / `show(index = 0)` (clamps, emits cancelable `lr-show` when closed,
+opens, emits `lr-tour-start`), `next()` (on the last step ends with `'completed'` instead),
+`back()` (no-op on the first step), `goToStep(index)` (clamped), `skip()` (sugar for `end('skip')`),
+`end(reason: LyraTourEndReason = 'api')` / `close(reason = 'api')` / `hide()`.
 
-**Events:** `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;
+**Events:** Standard overlay lifecycle events — cancelable `lr-show` (`detail: null`), non-cancelable
+`lr-after-show`, cancelable `lr-close-request` (`detail: { reason }`), non-cancelable `lr-hide` and
+`lr-close` (`detail: { reason }`), and non-cancelable `lr-after-hide` — fire alongside the tour
+events: `lr-tour-step-activate` fires after a changed step index renders. It carries `{ previousIndex, index, step, via }`. The source is `next`, `back`, `goto` or `api` for a direct write;
 `lr-tour-start` (`detail: { index }`, not cancelable); `lr-tour-step-change-request`
 (`detail: { index, previousIndex, step, via: 'next'|'back'|'goto' }`, **cancelable** — fires before
 `activeIndex` changes, so `preventDefault()` gates advancement on a real action; a deliberate
 departure from `lr-carousel`'s non-cancelable `lr-slide-change`); `lr-tour-end-request`
-(`detail: { reason }`, cancelable before ordinary completion); `lr-tour-end`
-(`detail: { reason }`, non-cancelable after closing). Forced removal still notifies with reason
+(`detail: { reason }`, cancelable before ordinary completion alongside `lr-close-request`); `lr-tour-end`
+(`detail: { reason }`, non-cancelable after closing alongside `lr-hide`/`lr-close`). Forced removal still notifies with reason
 `unmount`, without a request because removal cannot be vetoed. If deferred placement fails, or
 `steps` becomes empty while open, the tour closes with reason `unavailable`, also without a
-request; the host can use `lr-tour-end` to clear its own open state. Migrate old raw-detail reads to
-`detail.reason` and move end vetoes to `lr-tour-end-request`.
+request; the host can use `lr-close` or `lr-tour-end` to clear its own open state. Migrate old raw-detail reads to
+`detail.reason` and move end vetoes to `lr-close-request` / `lr-tour-end-request`.
 `lr-tour-target-missing` (`detail: { index, step }`, informational — the tour does **not** auto-end,
 it renders that step viewport-centered with no spotlight). If a target mounts while its step is already open, reassign the steps to resolve it.
 

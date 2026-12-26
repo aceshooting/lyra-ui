@@ -3,6 +3,7 @@ import '../../lr-tool-approval-dialog.js';
 import '../../lr-dialog.js';
 import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
+import { toRgba } from '../../../../test/color-contrast.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { ARGS, denyButton, editButton, approveButton, textarea, setTextareaValue } from '../../../../test/tool-approval-dialog-fixtures.js';
@@ -590,10 +591,11 @@ it('keeps focus inside the dialog panel when leaving edit mode while disabled, a
   const el = await fixture<LyraToolApprovalDialog>(html`
     <lr-tool-approval-dialog
       open
+      data-lr-surface="solid"
       data-lr-theme-scope
       tool-name="web_search"
       .args=${ARGS}
-      style="--lr-tool-approval-dialog-hover-border-color: rgb(1, 2, 3); --lr-color-border: rgb(40, 50, 60)"
+      style="--lr-tool-approval-dialog-hover-border-color: rgb(1, 2, 3); --lr-theme-color-surface-border: rgb(40, 50, 60)"
     ></lr-tool-approval-dialog>
   `);
   editButton(el).click();
@@ -604,7 +606,7 @@ it('keeps focus inside the dialog panel when leaving edit mode while disabled, a
   const ta = textarea(el);
   try {
     await hoverUntilMatched(ta, 'disabled editor hover check');
-    expect(getComputedStyle(ta).borderTopColor).to.equal('rgb(40, 50, 60)');
+    expect(toRgba(getComputedStyle(ta).borderTopColor)).to.deep.equal([40, 50, 60, 255]);
   } finally {
     await resetMouse();
   }

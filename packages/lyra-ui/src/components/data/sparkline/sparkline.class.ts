@@ -17,6 +17,7 @@ import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, 
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { styles } from './sparkline.styles.js';
 import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -46,11 +47,19 @@ type NumericTypedArray =
   | Uint8Array
   | Uint8ClampedArray;
 
+const NON_NUMERIC_BUFFER_VIEW_TAGS = new Set([
+  '[object DataView]',
+  '[object BigInt64Array]',
+  '[object BigUint64Array]',
+]);
+
 function isNumericTypedArray(value: unknown): value is NumericTypedArray {
-  if (!ArrayBuffer.isView(value) || value instanceof DataView) return false;
-  if (typeof BigInt64Array === 'function' && value instanceof BigInt64Array) return false;
-  if (typeof BigUint64Array === 'function' && value instanceof BigUint64Array) return false;
-  return true;
+  if (!ArrayBuffer.isView(value)) return false;
+  try {
+    return !NON_NUMERIC_BUFFER_VIEW_TAGS.has(Object.prototype.toString.call(value));
+  } catch {
+    return false;
+  }
 }
 
 /** An own data element of a caller array, without invoking accessors or inherited values. */
@@ -103,13 +112,16 @@ function scanValues(values: object, length: number, visit: (value: number, index
   } catch { /* A hostile enumeration trap ends the scan with the samples already admitted. */ }
 }
 
-export type LyraSparklineAppearance = 'gradient' | 'line' | 'solid';
+/** Fill treatment under the sparkline trend line. */
+export type LyraSparklineFillStyle = 'gradient' | 'line' | 'solid';
+/** @deprecated Use {@linkcode LyraSparklineFillStyle}. */
+export type LyraSparklineAppearance = LyraSparklineFillStyle;
 export type LyraSparklineCurve = 'linear' | 'natural' | 'step';
 export type LyraSparklineTrend = 'positive' | 'negative' | 'neutral';
 /** Geometry used to plot each sample. */
 export type LyraSparklineMark = 'line' | 'bar';
 
-const SPARKLINE_APPEARANCE = literalSetConverter<LyraSparklineAppearance>(['gradient', 'line', 'solid'], 'solid');
+const SPARKLINE_FILL_STYLE = literalSetConverter<LyraSparklineFillStyle>(['gradient', 'line', 'solid'], 'solid');
 const SPARKLINE_CURVE = literalSetConverter<LyraSparklineCurve>(['linear', 'natural', 'step'], 'linear');
 const SPARKLINE_TREND = optionalLiteralSetConverter<LyraSparklineTrend>(['positive', 'negative', 'neutral']);
 
@@ -359,7 +371,7 @@ function buildSampledLinePaths(
   return { path, fillPath: showFill ? `${path} L${lastX},${VIEW} L${firstX},${VIEW} Z` : '' };
 }
 
-function normalizeAppearance(value: unknown): LyraSparklineAppearance {
+function normalizeFillStyle(value: unknown): LyraSparklineFillStyle {
   return value === 'gradient' || value === 'line' ? value : 'solid';
 }
 
@@ -378,7 +390,7 @@ function normalizeCurve(value: unknown): LyraSparklineCurve {
  *
  * @customElement lr-sparkline
  * @csspart sparkline - The outer SVG wrapper.
- * @csspart fill - The filled area rendered by `appearance="solid"` and `appearance="gradient"`.
+ * @csspart fill - The filled area rendered by `fill-style="solid"` and `fill-style="gradient"`.
  * @csspart line - The stroked trend path.
  * @csspart status - The visible localized invalid-prepared-input message.
  * @csspart bar - Each rectangle rendered by the additive `mark="bar"` mode.
@@ -413,14 +425,34 @@ export class LyraSparkline extends LyraElement {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles];
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    appearance: 'fillStyle',
+  };
 
-  private _appearance: LyraSparklineAppearance = 'solid';
+  private _fillStyle: LyraSparklineFillStyle = 'solid';
 
   /** Fill treatment under the trend line. */
-  @property({ reflect: true, converter: SPARKLINE_APPEARANCE })
-  get appearance(): LyraSparklineAppearance { return this._appearance; }
-  set appearance(value: LyraSparklineAppearance) {
-    const normalized = SPARKLINE_APPEARANCE.normalizeReflected(this, 'appearance', value);
+  @property({ attribute: 'fill-style', reflect: true, converter: SPARKLINE_FILL_STYLE })
+  get fillStyle(): LyraSparklineFillStyle { return this._fillStyle; }
+  set fillStyle(value: LyraSparklineFillStyle) {
+    const normalized = SPARKLINE_FILL_STYLE.normalizeReflected(this, 'fill-style', value);
+    const previous = this._fillStyle;
+    if (previous === normalized) return;
+    this._fillStyle = normalized;
+    this.requestUpdate('fillStyle', previous);
+  }
+
+  private _appearance: LyraSparklineFillStyle = 'solid';
+
+  /**
+   * Fill treatment under the trend line.
+   * @deprecated Use `fill-style` (`fillStyle`).
+   */
+  @property({ converter: SPARKLINE_FILL_STYLE })
+  get appearance(): LyraSparklineFillStyle { return this._appearance; }
+  set appearance(value: LyraSparklineFillStyle) {
+    const normalized = SPARKLINE_FILL_STYLE.normalize(value);
     const previous = this._appearance;
     if (previous === normalized) return;
     this._appearance = normalized;
@@ -845,15 +877,15 @@ export class LyraSparkline extends LyraElement {
       const points = this.points(values);
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}>${this.renderBars(points)}</svg>`;
     }
-    const appearance = normalizeAppearance(this.appearance);
-    const showFill = appearance !== 'line' && values.length > 0;
+    const fillStyle = normalizeFillStyle(this.fillStyle);
+    const showFill = fillStyle !== 'line' && values.length > 0;
     const paths = this.preparedActive
       ? this.paths(this.points(values), showFill)
       : this.directPaths(values, showFill);
     if (!paths.path) {
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}></svg>`;
     }
-    if (showFill && appearance === 'gradient') {
+    if (showFill && fillStyle === 'gradient') {
       const id = this.#resolvedGradientId();
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient></defs><path part="fill" d=${paths.fillPath} style=${styleMap(this.#resolvedGradientStyle())}></path><path part="line" d=${paths.path}></path></svg>`;
     }

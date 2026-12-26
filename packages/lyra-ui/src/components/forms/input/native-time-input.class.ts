@@ -1,7 +1,6 @@
 import type { LyraFormValidator } from '../form-validator.js';
 import { property } from 'lit/decorators.js';
 import { LyraInputShared, createInputValidators } from './input-shared.js';
-import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
@@ -48,9 +47,6 @@ export class LyraNativeTimeInput extends LyraInputShared {
   static get validators(): LyraFormValidator<LyraNativeTimeInput>[] {
     return createInputValidators<LyraNativeTimeInput>();
   }
-  /** Lyra 7 visual default retained intentionally while the mapped `lr-input` default moves to
-   * outlined in v8. */
-  @property({ reflect: true, converter: appearanceConverter('filled-outlined') }) override appearance: LyraAppearance = 'filled-outlined';
 
   protected override get inputWrapperParts(): string {
     return `${super.inputWrapperParts} time-input`;

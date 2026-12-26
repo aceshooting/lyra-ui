@@ -96,10 +96,10 @@ export const styles = css`
   }
   button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible { ${focusRing} }
   .ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  :host([density='compact']) [part='controls'],
-  :host([density='compact']) .ranges { gap: var(--lr-space-xs); }
-  :host([density='compact']) .adjustment { align-items: center; }
-  :host([density='compact']) .adjustment > label {
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='controls'],
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .ranges { gap: var(--lr-space-xs); }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .adjustment { align-items: center; }
+  :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) .adjustment > label {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: var(--lr-space-xs);

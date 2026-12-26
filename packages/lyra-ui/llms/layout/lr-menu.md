@@ -145,7 +145,7 @@ A focusable action row owned by `<lr-menu>`. The host itself carries `role="menu
   removing the attribute restores `''`
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'`
 - `disabled: boolean = false`
-- `variant: 'default' | 'danger' = 'default'`
+- `variant: 'neutral' | 'danger' = 'neutral'` (legacy `'default'` normalizes to `'neutral'`)
 - `type: 'normal' | 'checkbox' | 'radio' = 'normal'` — for `size`, `variant` and `type`, an
   unsupported value or a removed attribute normalizes to the default, and an unsupported
   attribute is rewritten to it

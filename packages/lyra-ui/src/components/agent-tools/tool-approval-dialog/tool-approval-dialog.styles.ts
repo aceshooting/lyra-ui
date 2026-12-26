@@ -1,6 +1,8 @@
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dialogChrome, dialogOpenHost, dialogBackdrop } from '../../../internal/modal-surface.styles.js';
 import { focusRing, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { css } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 
@@ -26,6 +28,7 @@ export const styles = css`
     flex-direction: column;
     inline-size: min(var(--lr-size-32rem), 100%);
     max-block-size: min(var(--lr-size-36rem), 100%);
+    --_lr-overlay-surface: var(--lr-color-surface-container-highest);
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-xl));
     overflow: hidden;
@@ -140,4 +143,6 @@ export const styles = css`
     margin-inline-end: auto;
   }
 
+  ${glassIndependentRootStyles}
+  ${glassSurface('[part="panel"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`)}
 `;

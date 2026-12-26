@@ -148,23 +148,27 @@ describe('lr-menu-item attribute normalization', () => {
     item.removeAttribute('variant');
     item.removeAttribute('type');
     await item.updateComplete;
-    expect([item.value, item.size, item.variant, item.type]).to.deep.equal(['', 'm', 'default', 'normal']);
+    expect([item.value, item.size, item.variant, item.type]).to.deep.equal(['', 'm', 'neutral', 'normal']);
     item.setAttribute('size', 'huge');
     item.setAttribute('variant', 'loud');
     item.setAttribute('type', 'toggle');
     await item.updateComplete;
-    expect([item.size, item.variant, item.type]).to.deep.equal(['m', 'default', 'normal']);
-    expect(['size', 'variant', 'type'].map((name) => item.getAttribute(name))).to.deep.equal(['m', 'default', 'normal']);
+    expect([item.size, item.variant, item.type]).to.deep.equal(['m', 'neutral', 'normal']);
+    expect(['size', 'variant', 'type'].map((name) => item.getAttribute(name))).to.deep.equal(['m', 'neutral', 'normal']);
+    item.setAttribute('variant', 'default');
+    await item.updateComplete;
+    expect(item.variant).to.equal('neutral');
+    expect(item.getAttribute('variant')).to.equal('neutral');
     const loose = item as unknown as Record<'size' | 'variant' | 'type', unknown>;
     loose.size = 'enormous';
     loose.variant = 42;
     loose.type = null;
-    expect([item.size, item.variant, item.type]).to.deep.equal(['m', 'default', 'normal']);
+    expect([item.size, item.variant, item.type]).to.deep.equal(['m', 'neutral', 'normal']);
   });
 
   it('keeps the established initial reflection of size, variant and type', async () => {
     const item = await fixture<LyraMenuItem>(html`<lr-menu-item>Row</lr-menu-item>`);
-    expect(['size', 'variant', 'type'].map((name) => item.getAttribute(name))).to.deep.equal(['m', 'default', 'normal']);
+    expect(['size', 'variant', 'type'].map((name) => item.getAttribute(name))).to.deep.equal(['m', 'neutral', 'normal']);
     item.size = 's';
     await item.updateComplete;
     expect(item.getAttribute('size')).to.equal('s');

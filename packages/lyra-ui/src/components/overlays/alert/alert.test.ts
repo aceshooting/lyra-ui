@@ -32,7 +32,7 @@ it('is closed by default with the exact Shoelace-compatible property defaults', 
   expect(el.closable).to.be.false;
   expect(el.countdown).to.equal(undefined);
   expect(el.duration).to.equal(Infinity);
-  expect(el.variant).to.equal('primary');
+  expect(el.variant).to.equal('brand');
   expect(el.hasAttribute('open')).to.be.false;
   expect(getComputedStyle(el).display).to.equal('none');
 
@@ -79,10 +79,10 @@ it('admits and reasserts unfocused toast alerts without traversing document focu
   }
 });
 
-it('reflects the default primary variant and paints it like an explicit one', async () => {
+it('reflects the default brand variant and paints it like an explicit primary alias', async () => {
   const unset = (await fixture(html`<lr-alert open>Saved</lr-alert>`)) as LyraAlert;
   const explicit = (await fixture(html`<lr-alert open variant="primary">Saved</lr-alert>`)) as LyraAlert;
-  expect(unset.getAttribute('variant')).to.equal('primary');
+  expect(unset.getAttribute('variant')).to.equal('brand');
   const border = (el: LyraAlert): string =>
     getComputedStyle(el.shadowRoot!.querySelector('[part="base"]')!).borderTopColor;
   expect(border(unset)).to.equal(border(explicit));
@@ -150,8 +150,8 @@ it('normalizes unsupported closed-set attributes and untyped property writes', a
   `)) as LyraAlert;
   expect(el.countdown).to.equal(undefined);
   expect(el.hasAttribute('countdown')).to.be.false;
-  expect(el.variant).to.equal('primary');
-  expect(el.getAttribute('variant')).to.equal('primary');
+  expect(el.variant).to.equal('brand');
+  expect(el.getAttribute('variant')).to.equal('brand');
 
   el.countdown = 'rtl';
   el.variant = 'danger';
@@ -162,8 +162,8 @@ it('normalizes unsupported closed-set attributes and untyped property writes', a
   await el.updateComplete;
   expect(el.countdown).to.equal(undefined);
   expect(el.hasAttribute('countdown')).to.be.false;
-  expect(el.variant).to.equal('primary');
-  expect(el.getAttribute('variant')).to.equal('primary');
+  expect(el.variant).to.equal('brand');
+  expect(el.getAttribute('variant')).to.equal('brand');
 });
 
 it('renders exactly the documented slots and part aliases', async () => {
@@ -272,15 +272,14 @@ it('inherits the host font through the close control and its 1em glyph', async (
   expect(getComputedStyle(glyph).height).to.equal('20px');
 });
 
-it('show() and hide() emit the exact lifecycle in order, vetoable only at lr-show/lr-hide', async () => {
+it('show() and hide() emit the exact lifecycle in order, vetoable only at lr-show/lr-close-request', async () => {
   const el = (await fixture(html`<lr-alert style=${motionless}>Message</lr-alert>`)) as LyraAlert;
   const seen: string[] = [];
-  for (const name of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'] as const) {
+  for (const name of ['lr-show', 'lr-after-show', 'lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide'] as const) {
     el.addEventListener(name, (event) => {
       expect(event.bubbles).to.be.true;
       expect(event.composed).to.be.true;
-      // `lr-show`/`lr-hide` are veto points library-wide; the settled after-events are not.
-      expect(event.cancelable).to.equal(!name.startsWith('lr-after'));
+      expect(event.cancelable).to.equal(name === 'lr-show' || name === 'lr-close-request');
       seen.push(name);
     });
   }
@@ -293,7 +292,7 @@ it('show() and hide() emit the exact lifecycle in order, vetoable only at lr-sho
   await el.hide();
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
-  expect(seen).to.deep.equal(['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']);
+  expect(seen).to.deep.equal(['lr-show', 'lr-after-show', 'lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']);
 });
 
 it('runs the same lifecycle for direct open assignments without announcing initial open markup', async () => {
@@ -398,13 +397,13 @@ it('repairs focused close actions only after the hide lifecycle is accepted', as
   const after = host.querySelector<HTMLButtonElement>('#after-alert')!;
   const close = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!;
   const veto = (event: Event): void => event.preventDefault();
-  el.addEventListener('lr-hide', veto);
+  el.addEventListener('lr-close-request', veto);
   close.focus();
   close.click();
   expect(el.shadowRoot!.activeElement === close).to.equal(true);
   expect(el.open).to.equal(true);
 
-  el.removeEventListener('lr-hide', veto);
+  el.removeEventListener('lr-close-request', veto);
   close.click();
   expect(el.ownerDocument.activeElement === after).to.equal(true);
   await el.updateComplete;
@@ -542,7 +541,7 @@ it('is accessible while closed and when populated/open/closable', async () => {
   await expect(open).to.be.accessible();
 });
 
-it('honours preventDefault() on lr-show and lr-hide', async () => {
+it('honours preventDefault() on lr-show and lr-close-request', async () => {
   const el = (await fixture(html`<lr-alert style=${motionless}>Message</lr-alert>`)) as LyraAlert;
   el.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
   await el.show();
@@ -552,7 +551,7 @@ it('honours preventDefault() on lr-show and lr-hide', async () => {
   await el.show();
   expect(el.open, 'the veto was one-shot').to.be.true;
 
-  el.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
   await el.hide();
   expect(el.open, 'a vetoed close stays open').to.be.true;
   expect(el.hasAttribute('open')).to.be.true;
@@ -842,7 +841,7 @@ it('resolves a vetoed hide() or show() immediately instead of awaiting an opposi
   const showing = el.show().then(() => { showFinished = true; });
   await showStarted;
 
-  el.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
   await el.hide();
   expect(showFinished, 'vetoed hide() resolved before the in-flight show() finished').to.equal(false);
   expect(el.open).to.equal(true);
@@ -850,7 +849,7 @@ it('resolves a vetoed hide() or show() immediately instead of awaiting an opposi
   expect(showFinished).to.equal(true);
 
   let hideFinished = false;
-  const hideStarted = oneEvent(el, 'lr-hide');
+  const hideStarted = oneEvent(el, 'lr-close-request');
   const hiding = el.hide().then(() => { hideFinished = true; });
   await hideStarted;
 
@@ -882,7 +881,7 @@ it('keeps plaintext-isolated Latin messages aligned beside the leading icon unde
   expect(messageRect.right - textRect.right).to.be.at.most(4);
 });
 
-it('honors reentrant supersession and disconnect during lr-show, lr-hide, and lr-close-request', async () => {
+it('honors reentrant supersession and disconnect during lr-show and lr-close-request', async () => {
   // 1. Reentrant hide() inside lr-show supersedes opening and keeps alert closed.
   const el = await fixture<LyraAlert>(html`<lr-alert>Saved</lr-alert>`);
   let afterShowCount = 0;
@@ -894,33 +893,29 @@ it('honors reentrant supersession and disconnect during lr-show, lr-hide, and lr
   expect(el.hasAttribute('open')).to.equal(false);
   expect(afterShowCount).to.equal(0);
 
-  // 2. Reentrant show() inside lr-hide supersedes closing before lr-close-request fires.
+  // 2. Reentrant show() inside lr-close-request supersedes closing before lr-hide and lr-close fire.
   await el.show();
   expect(el.open).to.equal(true);
-  let closeRequests = 0;
+  let hides = 0;
   let closes = 0;
-  el.addEventListener('lr-close-request', () => { closeRequests += 1; });
+  el.addEventListener('lr-hide', () => { hides += 1; });
   el.addEventListener('lr-close', () => { closes += 1; });
-  el.addEventListener('lr-hide', () => { void el.show(); }, { once: true });
+  el.addEventListener('lr-close-request', () => { void el.show(); }, { once: true });
   await el.hide();
   await el.updateComplete;
   expect(el.open).to.equal(true);
-  expect(closeRequests).to.equal(0);
+  expect(hides).to.equal(0);
   expect(closes).to.equal(0);
 
-  // 3. Disconnect inside lr-hide aborts before lr-close-request and lr-close.
-  el.addEventListener('lr-hide', () => { el.remove(); }, { once: true });
-  await el.hide();
-  expect(el.open).to.equal(true);
-  expect(closeRequests).to.equal(0);
-  expect(closes).to.equal(0);
-
-  // 4. Disconnect inside lr-close-request aborts before committing open=false and emitting lr-close.
+  // 3. Disconnect inside lr-close-request aborts before committing open=false and emitting lr-hide/lr-close.
   const el2 = await fixture<LyraAlert>(html`<lr-alert open>Saved 2</lr-alert>`);
+  let el2Hides = 0;
   let el2Closes = 0;
+  el2.addEventListener('lr-hide', () => { el2Hides += 1; });
   el2.addEventListener('lr-close', () => { el2Closes += 1; });
   el2.addEventListener('lr-close-request', () => { el2.remove(); }, { once: true });
   await el2.hide();
   expect(el2.open).to.equal(true);
+  expect(el2Hides).to.equal(0);
   expect(el2Closes).to.equal(0);
 });

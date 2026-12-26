@@ -42,7 +42,7 @@ it('keeps data paint visible in forced colors', async () => {
   await setForcedColors('active');
   try {
     if (!matchMedia('(forced-colors: active)').matches) return;
-    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline appearance="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline fill-style="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
     const el = wrapper.firstElementChild!;
     const probe = getComputedStyle(wrapper.lastElementChild!);
     const line = getComputedStyle(el.shadowRoot!.querySelector('[part~="line"]')!);
@@ -53,7 +53,7 @@ it('keeps data paint visible in forced colors', async () => {
 });
 
 it('prefers scoped sparkline tokens while preserving the mirrored tokens', async () => {
-  const el = await fixture<LyraSparkline>(html`<lr-sparkline appearance="solid" .values=${[1, 5, 2]}
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline fill-style="solid" .values=${[1, 5, 2]}
     style="--line-color:red; --fill-color:green; --line-width:6px; --lr-sparkline-line-color:purple;
       --lr-sparkline-fill-color:orange; --lr-sparkline-line-width:4px"></lr-sparkline>`);
   const line = getComputedStyle(el.shadowRoot!.querySelector('[part~="line"]')!);
@@ -71,7 +71,7 @@ it('paints a gradient fill from the system highlight in forced colors', async ()
   }
   try {
     if (!matchMedia('(forced-colors: active)').matches) return;
-    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline appearance="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline fill-style="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
     const el = wrapper.firstElementChild!;
     const probe = getComputedStyle(wrapper.lastElementChild!);
     expect(getComputedStyle(el.shadowRoot!.querySelector('.gradient-start')!).stopColor).to.equal(probe.stroke);

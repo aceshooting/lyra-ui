@@ -1,3 +1,4 @@
+import { toRgba } from '../../../../test/color-contrast.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from "@open-wc/testing";
@@ -1296,7 +1297,7 @@ describe("overlay state cssprops", () => {
 
   it("keeps the pre-cssprop scrim and overlay-surface treatment when the props are unset", async () => {
     const el = (await fixture(
-      html`<lr-responsive-panel mode="overlay" shape="bottom-sheet" open label="Actions"
+      html`<lr-responsive-panel mode="overlay" shape="bottom-sheet" open data-lr-surface="solid" label="Actions"
         ><button>Share</button></lr-responsive-panel
       >`
     )) as LyraResponsivePanel;
@@ -1308,8 +1309,8 @@ describe("overlay state cssprops", () => {
       expect(getComputedStyle(backdrop).backgroundColor).to.equal(
         resolvedInShadow(el, "background: var(--lr-color-overlay)", "background-color")
       );
-      expect(getComputedStyle(panel).backgroundColor).to.equal(
-        resolvedInShadow(el, "background: var(--lr-color-surface-overlay)", "background-color")
+      expect(toRgba(getComputedStyle(panel).backgroundColor)).to.deep.equal(
+        toRgba(resolvedInShadow(el, "background: var(--lr-color-surface-overlay)", "background-color"))
       );
       expect(getComputedStyle(panel).boxShadow).to.equal(
         resolvedInShadow(el, "box-shadow: var(--lr-shadow-l)", "box-shadow")
@@ -1329,7 +1330,7 @@ describe("overlay state cssprops", () => {
           --lr-responsive-panel-overlay-panel-shadow: none;
         "
       >
-        <lr-responsive-panel mode="overlay" shape="bottom-sheet" open label="Actions"
+        <lr-responsive-panel mode="overlay" shape="bottom-sheet" open data-lr-surface="solid" label="Actions"
           ><button>Share</button></lr-responsive-panel
         >
       </div>
@@ -1341,7 +1342,7 @@ describe("overlay state cssprops", () => {
 
     try {
       expect(getComputedStyle(backdrop).backgroundColor).to.equal("rgb(0, 51, 102)");
-      expect(getComputedStyle(panel).backgroundColor).to.equal("rgb(255, 255, 255)");
+      expect(toRgba(getComputedStyle(panel).backgroundColor)).to.deep.equal([255, 255, 255, 255]);
       expect(getComputedStyle(panel).boxShadow).to.equal("none");
     } finally {
       el.open = false;
@@ -1486,14 +1487,14 @@ describe("scrollable body", () => {
 it("paints the overlay panel from the shared modal surface family", async () => {
   const wrapper = await fixture<HTMLElement>(html`
     <div style="--lr-overlay-surface: rgb(1, 2, 3); --lr-overlay-shadow-modal: 0 0 0 3px rgb(255, 0, 0);">
-      <lr-responsive-panel mode="overlay" shape="end" open label="Actions"><button>Share</button></lr-responsive-panel>
+      <lr-responsive-panel mode="overlay" shape="end" open data-lr-surface="solid" label="Actions"><button>Share</button></lr-responsive-panel>
     </div>
   `);
   const el = wrapper.querySelector("lr-responsive-panel") as LyraResponsivePanel;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
   try {
-    expect(getComputedStyle(panel).backgroundColor).to.equal("rgb(1, 2, 3)");
+    expect(toRgba(getComputedStyle(panel).backgroundColor)).to.deep.equal([1, 2, 3, 255]);
     expect(getComputedStyle(panel).boxShadow).to.equal(resolvedInShadow(el, "box-shadow: 0 0 0 3px rgb(255, 0, 0)", "box-shadow"));
   } finally {
     el.open = false;

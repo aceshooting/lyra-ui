@@ -262,7 +262,7 @@ it('coalesces a reentrant hide request so the outer veto remains authoritative',
     nestedHide = el.hide();
     event.preventDefault();
   };
-  el.addEventListener('lr-hide', vetoReentrantHide);
+  el.addEventListener('lr-close-request', vetoReentrantHide);
 
   const outerHide = el.hide();
   await Promise.all([outerHide, nestedHide]);
@@ -273,17 +273,17 @@ it('coalesces a reentrant hide request so the outer veto remains authoritative',
   const close = el.shadowRoot!.querySelector<HTMLElement>('[part="close-button"]')!;
   expect(close.getAttribute('aria-disabled')).to.equal('false');
 
-  el.removeEventListener('lr-hide', vetoReentrantHide);
+  el.removeEventListener('lr-close-request', vetoReentrantHide);
   await el.hide();
   expect(el.isConnected).to.be.false;
 });
 
-it('honours preventDefault() on lr-hide, leaving the toast up', async () => {
+it('honours preventDefault() on lr-close-request, leaving the toast up', async () => {
   const el = (await fixture(
     html`<lr-toast-item duration="0">stays</lr-toast-item>`,
   )) as LyraToastItem;
   await oneEvent(el, 'lr-show');
-  el.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+  el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
 
   await el.hide();
   // wait-reason: asserting a vetoed dismissal never removes the item
@@ -298,12 +298,12 @@ it('honours preventDefault() on lr-hide, leaving the toast up', async () => {
   expect(el.isConnected).to.be.false;
 });
 
-it('makes lr-show/lr-hide cancelable and the after-events not', async () => {
+it('makes lr-show/lr-close-request cancelable and lr-hide/lr-close/lr-after-* not', async () => {
   const el = (await fixture(
     html`<lr-toast-item duration="0">lifecycle</lr-toast-item>`,
   )) as LyraToastItem;
   const seen: CustomEvent[] = [];
-  for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) {
+  for (const type of ['lr-show', 'lr-after-show', 'lr-close-request', 'lr-hide', 'lr-close', 'lr-after-hide']) {
     el.addEventListener(type, (event) => seen.push(event as CustomEvent));
   }
   await oneEvent(el, 'lr-show');
@@ -312,7 +312,9 @@ it('makes lr-show/lr-hide cancelable and the after-events not', async () => {
 
   const byType = new Map(seen.map((event) => [event.type, event.cancelable]));
   expect(byType.get('lr-show')).to.equal(true);
-  expect(byType.get('lr-hide')).to.equal(true);
+  expect(byType.get('lr-close-request')).to.equal(true);
+  expect(byType.get('lr-hide')).to.equal(false);
+  expect(byType.get('lr-close')).to.equal(false);
   expect(byType.get('lr-after-hide')).to.equal(false);
 });
 

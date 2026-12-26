@@ -217,7 +217,18 @@ describe('<lr-sheet>', () => {
     const events: string[] = [];
     sheet.addEventListener('lr-show', () => events.push('lr-show'));
     sheet.addEventListener('lr-after-show', () => events.push('lr-after-show'));
-    sheet.addEventListener('lr-hide', () => events.push('lr-hide'));
+    sheet.addEventListener('lr-close-request', (event) => {
+      expect(event.cancelable).to.equal(true);
+      events.push(`lr-close-request:${event.detail.reason}`);
+    });
+    sheet.addEventListener('lr-hide', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`lr-hide:${event.detail.reason}`);
+    });
+    sheet.addEventListener('lr-close', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`lr-close:${event.detail.reason}`);
+    });
     sheet.addEventListener('lr-after-hide', () => events.push('lr-after-hide'));
 
     await sheet.show(1);
@@ -242,8 +253,8 @@ describe('<lr-sheet>', () => {
     inside.focus();
     expect(document.activeElement === inside).to.equal(true);
 
-    // Veto lr-hide keeps sheet open
-    sheet.addEventListener('lr-hide', (event) => event.preventDefault(), { once: true });
+    // Veto lr-close-request keeps sheet open without firing lr-hide or lr-close
+    sheet.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
     await sheet.hide();
     expect(sheet.open).to.equal(true);
     expect(sheet.hasAttribute('open')).to.equal(true);
@@ -251,7 +262,15 @@ describe('<lr-sheet>', () => {
     // Normal hide closes and returns focus to opener
     await sheet.hide();
     expect(sheet.open).to.equal(false);
-    expect(events).to.deep.equal(['lr-show', 'lr-after-show', 'lr-hide', 'lr-hide', 'lr-after-hide']);
+    expect(events).to.deep.equal([
+      'lr-show',
+      'lr-after-show',
+      'lr-close-request:api',
+      'lr-close-request:api',
+      'lr-hide:api',
+      'lr-close:api',
+      'lr-after-hide',
+    ]);
     expect(document.activeElement === opener).to.equal(true);
 
     // Calling hide() while already closed is a no-op
@@ -300,7 +319,7 @@ describe('<lr-sheet>', () => {
     expect(sheet.open).to.equal(true);
 
     sheet.addEventListener(
-      'lr-hide',
+      'lr-close-request',
       () => {
         void sheet.hide();
         void sheet.show();
@@ -416,9 +435,15 @@ describe('<lr-sheet>', () => {
     expect(events).to.deep.equal(['escape', 'backdrop', 'close-button', 'drag']);
     expect(sheet.open).to.equal(true);
 
-    // A programmatic close is not a request: only `lr-hide` can stop it.
+    // Programmatic hide() also routes through cancelable lr-close-request with reason 'api'.
     events.length = 0;
     await sheet.hide();
+    expect(events).to.deep.equal(['api']);
+    expect(sheet.open).to.equal(true);
+
+    sheet.removeEventListener('lr-close-request', veto);
+    events.length = 0;
+    await sheet.close('custom');
     expect(events).to.deep.equal(['lr-hide']);
     expect(sheet.open).to.equal(false);
   });
@@ -851,14 +876,22 @@ describe('<lr-sheet>', () => {
     dispatchPointer(handle, 'pointerdown', { pointerId: 30, clientY: 200 });
     expect(sheet.hasAttribute('data-dragging')).to.equal(true);
 
+    // Genuine disconnect resets open state and emits non-cancelable lr-hide / lr-close / lr-after-hide
     const events: string[] = [];
-    sheet.addEventListener('lr-hide', () => events.push('lr-hide'));
+    sheet.addEventListener('lr-hide', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`lr-hide:${event.detail.reason}`);
+    });
+    sheet.addEventListener('lr-close', (event) => {
+      expect(event.cancelable).to.equal(false);
+      events.push(`lr-close:${event.detail.reason}`);
+    });
     sheet.addEventListener('lr-after-hide', () => events.push('lr-after-hide'));
     sheet.remove();
     expect(sheet.hasAttribute('data-dragging')).to.equal(false);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(sheet.open).to.equal(false);
-    expect(events).to.deep.equal(['lr-hide', 'lr-after-hide']);
+    expect(events).to.deep.equal(['lr-hide:unmount', 'lr-close:unmount', 'lr-after-hide']);
 
     // Same-turn reparent keeps sheet open and restores modal dialog presentation
     const containerA = await fixture<HTMLDivElement>(html`<div></div>`);

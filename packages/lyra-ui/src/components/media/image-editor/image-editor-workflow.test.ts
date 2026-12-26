@@ -110,7 +110,7 @@ it('reveals a painted external preview and exports its edit from the configured 
   const override = photograph(600, 400);
   const panel = await fixture<HTMLElement>(html`<div>
     <canvas hidden role="img" aria-label="Edited photo"></canvas>
-    <lr-image-editor export-src=${original} density="compact" .builtinPresets=${['vivid']}
+    <lr-image-editor export-src=${original} size="s" .builtinPresets=${['vivid']}
       .presets=${[{ name: 'Silver', adjustments: { saturation: -100 } }]}></lr-image-editor>
   </div>`);
   const editor = panel.querySelector<LyraImageEditor>('lr-image-editor')!;

@@ -45,7 +45,7 @@ it('preserves original x positions and splits linear/natural/step lines and thei
   const element = await fixture<PreparedSparkline>(html`<lr-sparkline .preparedData=${prepared()}></lr-sparkline>`);
   expect(element.shadowRoot!.querySelector('[part="line"]')?.getAttribute('d')).to.equal('M0,100 L10,90 M90,80 L100,70');
   for (const curve of ['linear','natural','step'] as const) {
-    element.curve = curve; element.appearance = 'gradient'; await element.updateComplete;
+    element.curve = curve; element.fillStyle = 'gradient'; await element.updateComplete;
     const line = element.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d')!;
     const fill = element.shadowRoot!.querySelector('[part="fill"]')!.getAttribute('d')!;
     expect(line.match(/M/g)).to.have.length(2); expect(fill.match(/Z/g)).to.have.length(2);

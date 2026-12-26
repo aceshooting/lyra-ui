@@ -6,6 +6,7 @@ import type { mountTabOverflowMenu } from './tab-group-overflow-menu.js';
 import type { TabDef } from './tab-group-projection.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
+import { RelativeBreakpointUnitObserver } from '../../../internal/relative-breakpoint-unit-observer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -41,8 +42,6 @@ const drawerTag = unsafeStatic(tag('drawer'));
  *  landmark to tell you which way you moved. The leftover fifth is that landmark, and it matches
  *  `lr-scroller`'s own control step. */
 const SCROLL_STEP_RATIO = 0.8;
-
-const RELATIVE_BREAKPOINT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(rem|em|vw|vh)$/i;
 
 const NOOP_CONTROLLER_METHOD = (): void => {};
 
@@ -134,8 +133,7 @@ export class TabGroupOverflowController {
   private revealPasses = 0;
   private _scrollStartAvailable = false;
   private _scrollEndAvailable = false;
-  private breakpointMetric?: HTMLSpanElement;
-  private resizeView?: Window & typeof globalThis;
+  private readonly breakpointUnits: RelativeBreakpointUnitObserver;
   /** Shares its single `ResizeObserver` instance with the tab-scroll-edge bookkeeping below via
    *  `onResize`/`observeExtra` -- a separate second observer on the very same `[part~="tablist"]`
    *  element would double the observer count anything stubbing `ResizeObserver` globally sees, and
@@ -164,6 +162,11 @@ export class TabGroupOverflowController {
       (measure) => {
         if (this.hasVisibleTabs()) this.queueOverflowMeasurement(measure);
       },
+    );
+    this.breakpointUnits = new RelativeBreakpointUnitObserver(
+      this.host,
+      () => this.queueOverflowMeasurement(() => this.measureDrawerMode()),
+      { renderRoot: () => this.host.renderRoot },
     );
   }
 
@@ -251,14 +254,14 @@ export class TabGroupOverflowController {
     this._drawerExpanded = false;
     this._moreFocused = false;
     this._drawerRegistration = undefined;
-    this.clearRelativeBreakpointObservation();
+    this.breakpointUnits.configure(undefined);
   }
 
   onAdopted(): void {
     this.detachScrollOverflow();
     this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
-    this.clearRelativeBreakpointObservation();
+    this.breakpointUnits.adopted();
     if (this.host.isConnected) {
       this.scrollOverflow.syncObserver();
       this.scrollOverflowActive = true;
@@ -316,7 +319,7 @@ export class TabGroupOverflowController {
     if (!this.hasVisibleTabs()) {
       this.cancelScheduledSync?.();
       this.cancelScheduledSync = undefined;
-      this.clearRelativeBreakpointObservation();
+      this.breakpointUnits.configure(undefined);
       if (this._drawerMode) {
         this._drawerMode = false;
         this._drawerExpanded = false;
@@ -673,63 +676,13 @@ export class TabGroupOverflowController {
     >${strip}</${drawerTag}>`;
   }
 
-  private get relativeBreakpointUnit(): string | undefined {
-    if (this.host.overflow !== 'drawer' || this.deps.isVertical()) return undefined;
-    return RELATIVE_BREAKPOINT_RE.exec(this.host.mobileBreakpoint.trim())?.[1]?.toLowerCase();
-  }
-
-  private clearRelativeBreakpointObservation(): void {
-    this.breakpointMetric?.remove();
-    this.breakpointMetric = undefined;
-    this.resizeView?.removeEventListener('resize', this.onWindowResize);
-    this.resizeView = undefined;
-  }
-
   private syncRelativeBreakpointObservation(): void {
-    const unit = this.host.isConnected ? this.relativeBreakpointUnit : undefined;
-    const view = this.host.ownerDocument.defaultView;
-    if (this.resizeView && (this.resizeView !== view || (unit !== 'vw' && unit !== 'vh'))) {
-      this.resizeView.removeEventListener('resize', this.onWindowResize);
-      this.resizeView = undefined;
-    }
-    if (view && (unit === 'vw' || unit === 'vh') && this.resizeView !== view) {
-      this.resizeView = view;
-      view.addEventListener('resize', this.onWindowResize);
-    }
-    const parent =
-      unit === 'rem'
-        ? (this.host.ownerDocument.body ?? this.host.ownerDocument.documentElement)
-        : unit === 'em'
-          ? this.host.renderRoot
-          : undefined;
-    if (!parent) {
-      this.breakpointMetric?.remove();
-      this.breakpointMetric = undefined;
-      return;
-    }
-    const desiredSize = unit === 'rem' ? '1rem' : '1em';
-    if (
-      this.breakpointMetric &&
-      this.breakpointMetric.parentNode === parent &&
-      this.breakpointMetric.style.inlineSize === desiredSize
-    ) {
-      this.scrollOverflow.observeExtra([this.breakpointMetric]);
-      return;
-    }
-    this.breakpointMetric?.remove();
-    const metric = this.host.ownerDocument.createElement('span');
-    metric.setAttribute('aria-hidden', 'true');
-    metric.style.cssText =
-      'all:initial;position:fixed;inset-block-start:0;inset-inline-start:0;block-size:0;overflow:hidden;visibility:hidden;pointer-events:none;font-size:inherit';
-    metric.style.inlineSize = desiredSize;
-    parent.appendChild(metric);
-    this.breakpointMetric = metric;
-    this.scrollOverflow.observeExtra([metric]);
+    this.breakpointUnits.configure(
+      this.host.isConnected && this.host.overflow === 'drawer' && !this.deps.isVertical()
+        ? this.host.mobileBreakpoint
+        : undefined,
+    );
   }
-
-  private readonly onWindowResize = (): void => {
-    this.queueOverflowMeasurement(() => this.measureDrawerMode());
-  };
 
   private queueOverflowMeasurement(measure: () => void): void {
     if (this.overflowMeasurePending) return;

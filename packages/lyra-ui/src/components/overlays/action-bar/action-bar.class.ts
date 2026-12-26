@@ -22,6 +22,7 @@ import {
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
@@ -50,16 +51,31 @@ export type ActionBarPlacement = 'bottom' | 'top';
 /** Cause of a selection-clear request emitted by `<lr-action-bar>`. */
 export type ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic';
 
-/** Detail payload emitted with the cancelable `lr-clear` event. */
+/** Reason `<lr-action-bar>` closed or was asked to close. */
+export type ActionBarCloseReason =
+  | ActionBarClearReason
+  | 'api'
+  | 'unmount'
+  | (string & Record<never, never>);
+
+/** Detail payload emitted with `lr-clear-request` and `lr-clear`. */
 export interface LyraActionBarClearDetail {
   readonly reason: ActionBarClearReason;
 }
 
+/** Detail payload emitted with `lr-close-request`, `lr-hide`, and `lr-close`. */
+export interface LyraActionBarCloseDetail {
+  readonly reason: ActionBarCloseReason;
+}
+
 export interface LyraActionBarEventMap {
+  'lr-clear-request': CustomEvent<LyraActionBarClearDetail>;
   'lr-clear': CustomEvent<LyraActionBarClearDetail>;
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
+  'lr-close-request': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-hide': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-close': CustomEvent<LyraActionBarCloseDetail>;
   'lr-after-hide': CustomEvent<null>;
 }
 
@@ -118,15 +134,23 @@ function insideComposite(element: Element, root: Element): boolean {
  * @slot - Primary bulk-action controls participating in the toolbar's roving-focus group.
  * @slot count - Optional custom selection summary replacing the default localized "{count} selected" readout.
  * @slot end - Optional trailing controls rendered before the clear button inside the toolbar's roving-focus group.
- * @event {CustomEvent<LyraActionBarClearDetail>} lr-clear - Cancelable request to clear selection;
- *   detail is `{ reason: 'clear-button' | 'escape' | 'programmatic' }`. Call `preventDefault()`
- *   to keep the bar open.
- * @event {CustomEvent<null>} lr-show - Noncancelable notification emitted when `open` transitions
- *   from `false` to `true` after initial mount.
+ * @event {CustomEvent<LyraActionBarClearDetail>} lr-clear-request - Cancelable proposal to clear
+ *   selection; detail is `{ reason: 'clear-button' | 'escape' | 'programmatic' }`. Call
+ *   `preventDefault()` to keep the bar open.
+ * @event {CustomEvent<LyraActionBarClearDetail>} lr-clear - Noncancelable notification emitted
+ *   after a clear request is accepted and the bar commits closed; detail is
+ *   `{ reason: 'clear-button' | 'escape' | 'programmatic' }`.
+ * @event {CustomEvent<null>} lr-show - Cancelable proposal emitted before the bar opens after
+ *   initial mount. Call `preventDefault()` to keep it closed.
  * @event {CustomEvent<null>} lr-after-show - Noncancelable notification emitted after the bar's
  *   show animation completes (or immediately under reduced motion).
- * @event {CustomEvent<null>} lr-hide - Noncancelable notification emitted when `open` transitions
- *   from `true` to `false` after initial mount.
+ * @event {CustomEvent<LyraActionBarCloseDetail>} lr-close-request - Single cancelable proposal
+ *   emitted before the bar closes after initial mount; detail is `{ reason }`. Call
+ *   `preventDefault()` to keep it open.
+ * @event {CustomEvent<LyraActionBarCloseDetail>} lr-hide - Noncancelable notification emitted
+ *   immediately after a close is accepted (or when an open bar unmounts); detail is `{ reason }`.
+ * @event {CustomEvent<LyraActionBarCloseDetail>} lr-close - Noncancelable notification emitted
+ *   after a close is accepted (or when an open bar unmounts); detail is `{ reason }`.
  * @event {CustomEvent<null>} lr-after-hide - Noncancelable notification emitted after the bar
  *   finishes hiding.
  * @csspart toolbar - The floating or sticky `role="toolbar"` container.
@@ -193,10 +217,13 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   set open(next: boolean) {
     const normalized = Boolean(next);
     this.clearGeneration += 1;
-    const previous = this._open;
-    if (previous === normalized) return;
-    this._open = normalized;
-    this.requestUpdate('open', previous);
+    if (this.openRequest.coalesce(normalized)) return;
+    if (normalized === this._open) return;
+    if (!this.hasUpdated) {
+      this.commitOpen(normalized);
+      return;
+    }
+    this.requestOpen(normalized);
   }
 
   /**
@@ -260,6 +287,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     () => this.renderRoot.querySelector<HTMLElement>('[part="toolbar"][role="toolbar"]'),
   );
   private readonly rovingToolbar = new RovingToolbarController();
+  private readonly openRequest = new ModalOpenRequest();
 
   private overlay?: OverlayHandle;
   private stopObserver?: MutationObserver;
@@ -267,6 +295,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   private focusedStop?: StopFocusRepair;
   private activeStopIndex = 0;
   private lifecycleGeneration = 0;
+  private connectionGeneration = 0;
   private rovingGeneration = 0;
   private motionGeneration = 0;
   private clearGeneration = 0;
@@ -274,7 +303,23 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   private wasOpen = false;
   private lastAnnouncedCount?: number;
 
-  /** Programmatically requests clearing selection, emitting a cancelable `lr-clear` event. */
+  /** Opens the bar through the cancelable `lr-show` lifecycle; no-op when already open. */
+  show(): void {
+    this.requestOpen(true);
+  }
+
+  /** Requests closing the bar with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle. */
+  close(reason: ActionBarCloseReason = 'api'): boolean {
+    return this.requestOpen(false, reason);
+  }
+
+  /** Closes the bar with reason `'api'`. */
+  hide(): void {
+    this.close('api');
+  }
+
+  /** Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event
+   *  followed by non-cancelable `lr-clear` once committed. */
   clear(): boolean {
     return this.requestClear('programmatic');
   }
@@ -299,6 +344,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.connectionGeneration += 1;
     if (this.hasUpdated) {
       this.syncOverlay();
       if (this.open) void this.syncRovingStops();
@@ -312,6 +358,22 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.teardownRovingStops();
     this.overlay?.suspend();
     super.disconnectedCallback();
+
+    if (this._open && !this.isConnected) {
+      const generation = ++this.connectionGeneration;
+      queueMicrotask(() => {
+        if (generation !== this.connectionGeneration || this.isConnected || !this._open) return;
+        this.deactivateOverlay(false);
+        this.commitOpen(false);
+        this.wasOpen = false;
+        this.lastAnnouncedCount = undefined;
+        this.toggleAttribute('open', false);
+        const detail = Object.freeze({ reason: 'unmount' as const });
+        this.emit('lr-hide', detail);
+        this.emit('lr-close', detail);
+        this.emit('lr-after-hide', null);
+      });
+    }
   }
 
   override adoptedCallback(): void {
@@ -357,14 +419,12 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
       this.wasOpen = this.open;
       const motionGen = ++this.motionGeneration;
       if (this.open) {
-        this.emit('lr-show', null);
         const count = this.safeCount;
         this.lastAnnouncedCount = count;
         if (count > 0) this.announcements.announcePolite(this.formatCountSummary(count));
         void this.completeShowTransition(motionGen);
       } else {
         this.lastAnnouncedCount = undefined;
-        this.emit('lr-hide', null);
         void this.completeHideTransition(motionGen);
       }
       return;
@@ -444,14 +504,50 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.emit('lr-after-hide', null);
   }
 
+  private commitOpen(next: boolean): void {
+    const previous = this._open;
+    if (previous === next) return;
+    this._open = next;
+    this.requestUpdate('open', previous);
+  }
+
+  private requestOpen(next: boolean, reason: ActionBarCloseReason = 'api'): boolean {
+    if (this.openRequest.coalesce(next)) return false;
+    if (next === this._open) return false;
+    const wasConnected = this.isConnected;
+    const startDocument = this.ownerDocument;
+    this.openRequest.begin(next);
+    const abort = (): false => {
+      this.openRequest.finish();
+      this.toggleAttribute('open', this._open);
+      return false;
+    };
+    const interrupted = (): boolean =>
+      this.openRequest.superseded(next) ||
+      (wasConnected && (!this.isConnected || this.ownerDocument !== startDocument));
+    const prevented = next
+      ? this.emit('lr-show', null, { cancelable: true }).defaultPrevented
+      : this.emit('lr-close-request', Object.freeze({ reason }), { cancelable: true }).defaultPrevented;
+    if (prevented || interrupted()) return abort();
+    this.commitOpen(next);
+    this.openRequest.finish();
+    if (!next) {
+      const detail = Object.freeze({ reason });
+      this.emit('lr-hide', detail);
+      this.emit('lr-close', detail);
+    }
+    return true;
+  }
+
   private requestClear(reason: ActionBarClearReason): boolean {
     if (!this.open || !this.isConnected || this.clearing) return false;
     const generation = ++this.clearGeneration;
     const startDocument = this.ownerDocument;
+    const detail = Object.freeze({ reason });
     this.clearing = true;
     let prevented: boolean;
     try {
-      prevented = this.emit('lr-clear', Object.freeze({ reason }), { cancelable: true }).defaultPrevented;
+      prevented = this.emit('lr-clear-request', detail, { cancelable: true }).defaultPrevented;
     } finally {
       this.clearing = false;
     }
@@ -464,9 +560,10 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     ) {
       return false;
     }
+    if (!this.close(reason)) return false;
+    this.emit('lr-clear', detail);
     this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
     this.lastAnnouncedCount = 0;
-    this.open = false;
     return true;
   }
 

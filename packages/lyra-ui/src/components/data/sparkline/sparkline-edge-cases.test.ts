@@ -71,8 +71,8 @@ describe('lr-sparkline edge cases', () => {
     const scientificLabel = el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label') ?? '';
     expect(scientificLabel).to.match(/e-20/i);
 
-    // Single-point line appearance (no fill path).
-    el.appearance = 'line';
+    // Single-point line fill style (no fill path).
+    el.fillStyle = 'line';
     el.values = [42];
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="fill"]') === null).to.equal(true);
@@ -98,12 +98,12 @@ describe('lr-sparkline edge cases', () => {
     expect(el.shadowRoot!.querySelector('svg')!.hasAttribute('aria-label')).to.equal(false);
 
     el.mark = 'line';
-    el.appearance = 'gradient';
+    el.fillStyle = 'gradient';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('svg')!.hasAttribute('role')).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="fill"]') !== null).to.equal(true);
 
-    el.appearance = 'line';
+    el.fillStyle = 'line';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('svg')!.hasAttribute('role')).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part="fill"]') === null).to.equal(true);
@@ -206,4 +206,30 @@ it('reads a small list once, so one that fails afterwards still renders', async 
   el.curve = 'step';
   await el.updateComplete;
   expect(line()).to.not.equal(drawn);
+});
+
+it('handles cross-realm typed arrays and rejects cross-realm DataView and BigInt views safely', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const win = iframe.contentWindow as Window & typeof globalThis;
+    const el = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+
+    el.values = new win.Float64Array([1, 5, 2, 8]) as unknown as readonly number[];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="line"]')?.getAttribute('d')).to.match(/^M/);
+
+    const buffer = new win.ArrayBuffer(16);
+    for (const view of [
+      new win.DataView(buffer),
+      new win.BigInt64Array(buffer),
+      new win.BigUint64Array(buffer),
+    ]) {
+      el.values = view as unknown as readonly number[];
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="line"]') === null).to.equal(true);
+    }
+  } finally {
+    iframe.remove();
+  }
 });

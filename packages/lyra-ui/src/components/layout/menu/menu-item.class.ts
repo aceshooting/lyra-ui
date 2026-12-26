@@ -24,7 +24,7 @@ import { checkIcon, chevronIcon, spinnerIcon } from '../../../internal/icons.js'
 import { tag } from '../../../internal/prefix.js';
 import { safeDownloadHref, safeLinkHref } from '../../../internal/safe-url.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import type { LyraSize, LyraVariant } from '../../../internal/variants.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import {
@@ -40,10 +40,10 @@ import { styles } from './menu-item.styles.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 
 export type MenuItemType = 'normal' | 'checkbox' | 'radio';
-export type MenuItemVariant = 'default' | 'danger';
+export type MenuItemVariant = Extract<LyraVariant, 'neutral' | 'danger'>;
 
 const MENU_ITEM_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
-const MENU_ITEM_VARIANT = literalSetConverter<MenuItemVariant>(['default', 'danger'], 'default');
+const MENU_ITEM_VARIANT = literalSetConverter<MenuItemVariant>(['neutral', 'danger'], 'neutral');
 const MENU_ITEM_TYPE = literalSetConverter<MenuItemType>(['normal', 'checkbox', 'radio'], 'normal');
 
 const menuTag = unsafeStatic(tag('menu'));
@@ -300,10 +300,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   /** Disables selection and excludes this item from `<lr-menu>`'s roving-tabindex nav entirely. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Semantic treatment. `default` is the WA spelling of a normal action and `danger` is its
-   * mapped dangerous-action treatment. Unsupported values, and removing the attribute, normalize
-   * to `'default'`.
-   * @default 'default' */
+  /** Semantic treatment. `'neutral'` is the canonical normal action and `'danger'` is the
+   * destructive action treatment. Legacy `'default'`, unsupported values, and removing the
+   * attribute normalize to `'neutral'`.
+   * @default 'neutral' */
   @property({ reflect: true, converter: MENU_ITEM_VARIANT })
   get variant(): MenuItemVariant { return this._variant; }
   set variant(next: MenuItemVariant) {
@@ -313,7 +313,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this._variant = normalized;
     this.requestUpdate('variant', old);
   }
-  private _variant: MenuItemVariant = 'default';
+  private _variant: MenuItemVariant = 'neutral';
 
   /** `'checkbox'` renders `role="menuitemcheckbox"` with a toggleable `checked` state and a
    *  checkmark glyph, mirroring `wa-dropdown-item`'s identical `type` option. `'radio'` renders
