@@ -1,6 +1,6 @@
 import { css, type CSSResultGroup } from 'lit';
 import { hoverBridgeGeometry } from '../../../internal/hover-bridge.styles.js';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';

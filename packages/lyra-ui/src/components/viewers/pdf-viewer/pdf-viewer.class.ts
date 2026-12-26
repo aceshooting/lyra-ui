@@ -10,7 +10,7 @@ import {
   LyraUserFacingError,
   resolveOwnerFetchTarget,
 } from '../../../internal/resource-loader.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { safeFetchUrlFor } from '../../../internal/safe-url.js';
 import type { LyraViewerLinks } from '../../../internal/viewer-links.js';

@@ -8,7 +8,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';

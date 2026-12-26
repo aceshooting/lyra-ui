@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { downloadIcon, fileIcon } from '../../../internal/icons.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { safeDownloadHref, safeFetchUrlFor, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import {

@@ -1,7 +1,7 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import {

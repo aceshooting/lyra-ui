@@ -7,11 +7,18 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { isRovingTargetAvailable, isRepeatedActivationKey, shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import {
+  isRepeatedActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
-  activateNonmodalOverlay, composedContains, deepActiveElement, type OverlayHandle,
+  activateNonmodalOverlay,
+  type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { sizes } from '../../../internal/sizes.styles.js';

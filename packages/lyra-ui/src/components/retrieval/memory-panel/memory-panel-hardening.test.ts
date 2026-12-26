@@ -6,7 +6,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-memory-panel.js';
 import type { LyraMemoryPanel, LyraMemoryItem } from '../../lr-memory-panel.js';
 import type { LyraConfirmBar } from '../../agent-tools/confirm-bar/confirm-bar.class.js';
-import { deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { settleFocus, readyConfirmBar, shortTermItems, longTermItems, populated } from '../../../../test/memory-panel-fixtures.js';
 
 // Locale/numbering fixtures intentionally use English fallback text.

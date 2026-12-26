@@ -12,7 +12,7 @@ import { collectFocusableElements } from '../../../internal/focus-navigation.js'
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { styles } from './filter-bar.styles.js';

@@ -1,7 +1,7 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
@@ -18,7 +18,7 @@ import { guard } from 'lit/directives/guard.js';
 import { property, state, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';

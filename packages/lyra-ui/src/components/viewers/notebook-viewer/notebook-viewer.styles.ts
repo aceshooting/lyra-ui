@@ -1,6 +1,6 @@
 import { activeFill, focusRingOffsetInset, focusRingOutline, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 

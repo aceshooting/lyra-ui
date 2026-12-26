@@ -1,5 +1,5 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { isAccessibilityVisible } from '../../../internal/a11y.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { safeFetchUrl } from '../../../internal/safe-url.js';
 import { resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import type { ResourceCacheLease } from '../../../internal/safe-resource-cache.js';

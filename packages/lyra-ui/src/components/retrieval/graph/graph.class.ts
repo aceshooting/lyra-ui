@@ -10,7 +10,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './graph.styles.js';
 import type { D3Modules, D3PresetModules } from './graph-loader.js';

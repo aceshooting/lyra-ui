@@ -1,6 +1,6 @@
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';

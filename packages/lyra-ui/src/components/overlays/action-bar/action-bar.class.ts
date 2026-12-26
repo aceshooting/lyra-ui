@@ -1,7 +1,10 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { composedParentElement } from '../../../internal/active-element.js';
+import {
+  composedParentElement,
+  deepActiveElementIn as deepActiveElement,
+} from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
@@ -25,12 +28,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import {
-  activateOverlay,
-  composedContains,
-  deepActiveElement,
-  type OverlayHandle,
-} from '../../../internal/overlay-manager.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   leaseTabIndex,
   observeStopChanges,

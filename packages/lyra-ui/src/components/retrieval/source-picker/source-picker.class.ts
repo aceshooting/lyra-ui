@@ -3,7 +3,7 @@ export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation, writeNormalizedOwnedCollection } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -20,7 +20,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { styles } from './source-picker.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   optionalSizeConverter,
   type LyraSize,

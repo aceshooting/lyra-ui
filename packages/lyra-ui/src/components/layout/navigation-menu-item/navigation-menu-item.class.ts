@@ -3,7 +3,11 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import {
+  deepActiveElementIn as deepActiveElement,
+  mayRestoreHostFocus,
+  shadowFocusTarget,
+} from '../../../internal/active-element.js';
 import {
   deferredPlaceReady,
   loadAnchoredOverlayRuntime,
@@ -17,14 +21,13 @@ import { maxCssTime } from '../../../internal/css-motion-time.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';

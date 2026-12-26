@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import type { LyraAppRail } from './app-rail.class.js';
 import type { LyraAppRailItem } from './app-rail-item.class.js';
 import type { LyraCommandPalette } from '../command-palette/command-palette.class.js';

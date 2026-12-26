@@ -11,7 +11,7 @@ import {
   firstByRetrievalIdentity,
 } from '../retrieval-identity.js';
 import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './graph-legend.styles.js';
 import {
   retrievalSemanticLabel,

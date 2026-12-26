@@ -35,7 +35,7 @@ import {
   LyraResourceLimitError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';

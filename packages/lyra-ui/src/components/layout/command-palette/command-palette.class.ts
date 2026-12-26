@@ -19,7 +19,8 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { parseHotkey, matchesHotkey, hasNonShiftModifier, isEditableKeyEventTarget, registerHotkeyOwner, unregisterHotkeyOwner } from '../../../internal/hotkey.js';
 import { detectPlatform } from '../../../internal/platform.js';
-import { nextId, isAccessibilityVisible } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import {
   activateOverlay,
   type OverlayHandle,
@@ -34,7 +35,12 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { styles } from './command-palette.styles.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { isModifiedLinkClick, isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import {
+  isModifiedLinkClick,
+  isRepeatedActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { closeIcon, searchIcon } from '../../../internal/icons.js';

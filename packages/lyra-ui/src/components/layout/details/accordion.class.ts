@@ -1,7 +1,8 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';

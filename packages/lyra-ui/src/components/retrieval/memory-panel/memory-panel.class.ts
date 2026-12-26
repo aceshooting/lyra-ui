@@ -22,7 +22,8 @@ import {
   projectFrozenRows,
 } from '../../../internal/data-descriptors.js';
 import { nextId } from '../../../internal/a11y.js';
-import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type {
   LyraProvenance,
   LyraProvenancePanelDisclosureDetail,

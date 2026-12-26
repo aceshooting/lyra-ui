@@ -4,7 +4,7 @@ import {
   getOwnDataDescriptor,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
-import { isModifiedOrComposingKey } from '../../../internal/list-navigation.js';
+import { isModifiedOrComposingKey } from '../../../internal/key-guards.js';
 import { clamp, finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 

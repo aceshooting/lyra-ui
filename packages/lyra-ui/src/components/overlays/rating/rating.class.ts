@@ -35,7 +35,7 @@ import {
 } from '../../../internal/variants.js';
 import { styles } from './rating.styles.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   EXTERNAL_LABEL_HOST_SEMANTICS,
   type ExternalLabelHostSemanticOperation,

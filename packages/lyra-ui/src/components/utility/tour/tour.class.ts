@@ -14,10 +14,10 @@ import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-retu
 import {
   activateOverlay,
   collectFocusableElements,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { nextId } from '../../../internal/a11y.js';
 import {
   deferredPlaceReady as place,
@@ -29,7 +29,10 @@ import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import {
+  shouldIgnoreActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { hasTopLayerAncestor, needsTopLayerEscape, promoteToTopLayer, releaseTopLayer } from '../../../internal/top-layer-escape.js';

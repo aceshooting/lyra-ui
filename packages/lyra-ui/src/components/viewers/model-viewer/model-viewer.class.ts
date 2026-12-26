@@ -1,6 +1,7 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { isInertInComposedTree, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { html, nothing, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';

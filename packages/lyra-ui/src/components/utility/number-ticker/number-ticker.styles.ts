@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 
 export const styles = css`
   :host {

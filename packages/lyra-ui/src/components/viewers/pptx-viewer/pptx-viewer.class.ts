@@ -4,7 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { DocumentAnchorTargetBase } from '../../../internal/anchor-target-base.js';
 import type {
@@ -55,7 +55,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';

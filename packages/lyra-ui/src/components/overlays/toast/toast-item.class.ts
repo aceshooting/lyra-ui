@@ -4,7 +4,6 @@ import { html, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { composedParentElement } from '../../../internal/a11y.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import {
   composedAccessibilityTextResult,
@@ -19,7 +18,10 @@ import { iconFrame } from '../../../internal/icons.js';
 import { getSegmenter } from '../../../internal/intl-cache.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import {
+  composedParentElement,
+  deepActiveElementIn as deepActiveElement,
+} from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,

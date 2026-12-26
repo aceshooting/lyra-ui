@@ -35,7 +35,8 @@ import {
   LyraUserFacingError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,

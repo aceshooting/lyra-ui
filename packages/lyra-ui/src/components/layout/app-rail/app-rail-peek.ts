@@ -1,10 +1,7 @@
 import type { ReactiveControllerHost } from 'lit';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
-import {
-  activateOverlay,
-  composedContains,
-  type OverlayHandle,
-} from '../../../internal/overlay-manager.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';

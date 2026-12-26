@@ -12,7 +12,11 @@ import { maxPairedAnimationEndMs } from './highlight-layer-timing.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
-import { isInertInComposedTree, resolveListMove, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree, resolveListMove } from '../../../internal/list-navigation.js';
+import {
+  shouldIgnoreActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';

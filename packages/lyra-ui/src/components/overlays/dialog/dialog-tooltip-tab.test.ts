@@ -6,7 +6,8 @@ import '../../lr-tooltip.js';
 import '../../lr-popover.js';
 import '../../lr-drawer.js';
 import type { LyraDialog } from '../../lr-dialog.js';
-import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const ids = (dialog: LyraDialog) => ({

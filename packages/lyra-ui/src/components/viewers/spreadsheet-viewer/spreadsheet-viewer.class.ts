@@ -33,7 +33,8 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   assertTableDimensions,
   DEFAULT_MAX_RESOURCE_BYTES,

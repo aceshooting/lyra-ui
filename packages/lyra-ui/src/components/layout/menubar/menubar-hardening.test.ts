@@ -1,7 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import type { LyraMenubar } from './menubar.class.js';
 import type { LyraMenubarItem } from './menubar-item.class.js';
 import '../../lr-menubar.js';

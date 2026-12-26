@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 import { focusRingInset } from '../../../internal/interactive-control.styles.js';

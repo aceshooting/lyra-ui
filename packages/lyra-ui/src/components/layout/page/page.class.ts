@@ -16,7 +16,10 @@ import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { motionScrollBehavior, prefersReducedMotion } from '../../../internal/motion.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
-import { composedParentElement } from '../../../internal/active-element.js';
+import {
+  composedParentElement,
+  deepActiveElementIn as deepActiveElement,
+} from '../../../internal/active-element.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import {
@@ -35,12 +38,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
-import {
-  activateOverlay,
-  composedContains,
-  deepActiveElement,
-  type OverlayHandle,
-} from '../../../internal/overlay-manager.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './page.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

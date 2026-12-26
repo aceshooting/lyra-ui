@@ -1,7 +1,7 @@
 import type { DialogCloseReason } from './dialog.class.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';

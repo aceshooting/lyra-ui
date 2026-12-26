@@ -18,9 +18,7 @@ import {
   VALIDITY_ANCHOR,
   type IntrinsicValidityMessage,
 } from '../../../internal/anchored-validity.js';
-import {
-  isAccessibilityVisible,
-} from '../../../internal/a11y.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import {
   acquireResolvedAriaRelationship,
   type ResolvedAriaRelationshipLease,

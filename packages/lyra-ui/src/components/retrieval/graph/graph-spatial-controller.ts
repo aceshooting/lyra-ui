@@ -1,7 +1,10 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { activeElementIn } from '../../../internal/active-element.js';
-import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import {
+  isHandledOrComposingKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import type { admitGraphNodeRenderer } from './graph-node-renderer.js';
 import type { GraphEngineColumns } from './graph-engine-columns.js';
 import {

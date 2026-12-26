@@ -23,7 +23,11 @@ import {
   type BreakpointBasis,
 } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import {
+  isRepeatedActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import {
   observeScrollOverflow,
   SCROLL_OVERFLOW_ATTRIBUTE,

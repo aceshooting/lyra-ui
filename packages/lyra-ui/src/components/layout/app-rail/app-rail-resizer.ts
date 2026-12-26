@@ -4,7 +4,7 @@ import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteRange } from '../../../internal/numbers.js';

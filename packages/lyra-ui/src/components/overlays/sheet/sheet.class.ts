@@ -19,12 +19,9 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
 import { clamp, finiteCount, finiteInteger } from '../../../internal/numbers.js';
-import {
-  activateOverlay,
-  composedContains,
-  deepActiveElement,
-  type OverlayHandle,
-} from '../../../internal/overlay-manager.js';
+import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   armClickSuppression,
   capturePointer,

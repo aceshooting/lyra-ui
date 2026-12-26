@@ -1,6 +1,6 @@
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
 

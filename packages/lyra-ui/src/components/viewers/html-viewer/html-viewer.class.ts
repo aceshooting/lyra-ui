@@ -8,7 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import { LyraUserFacingError } from '../../../internal/resource-loader.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './html-viewer.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';

@@ -1,7 +1,8 @@
 import { guard } from 'lit/directives/guard.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';

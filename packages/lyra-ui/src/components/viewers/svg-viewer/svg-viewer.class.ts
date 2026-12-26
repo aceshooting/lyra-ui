@@ -8,7 +8,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { ref } from 'lit/directives/ref.js';
 import { RegionHitTargetsController } from '../../../internal/region-hit-targets.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
   prioritizedHighlightCandidates,

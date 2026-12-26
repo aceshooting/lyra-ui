@@ -5,10 +5,10 @@ import { ModalSurfaceController } from '../../../internal/modal-surface-controll
 import {
   activateOverlay,
   collectFocusableElements,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
   type DeferredFocusReturnPass,

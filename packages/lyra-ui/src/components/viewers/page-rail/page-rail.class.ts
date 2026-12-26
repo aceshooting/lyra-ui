@@ -22,7 +22,8 @@ import type {
 } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './page-rail.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { isInertInComposedTree, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';

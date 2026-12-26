@@ -18,7 +18,7 @@ import { defaultLabelForwardingSlots, isDefaultLabelNode } from '../../../intern
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { hasSlotContent, isSlotElement } from '../../../internal/slot-content.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
-import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { checkIcon, chevronIcon, spinnerIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';

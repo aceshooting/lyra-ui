@@ -2,7 +2,8 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../internal/style-map.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import { getNumberFormat } from '../../internal/intl-cache.js';
-import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove } from '../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../internal/key-guards.js';
 import type { RegionRect } from '../../internal/region-hit-targets.js';
 
 interface RegionHighlightItem {

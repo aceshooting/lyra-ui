@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import { isRtl } from '../../../internal/rtl.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   SeparatorDragController,
   separatorArrowDirection,

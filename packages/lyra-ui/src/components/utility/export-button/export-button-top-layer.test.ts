@@ -1,6 +1,6 @@
 import { expect, html, waitUntil } from '@open-wc/testing';
 import { headerFixture, hitBelongsTo, pointOverSibling } from '../../../../test/top-layer-header.js';
-import { deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-export-button.js';
 import type { LyraExportButton } from '../../lr-export-button.js';

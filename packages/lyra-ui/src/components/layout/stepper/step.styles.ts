@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
 import { wrapGuard } from '../../../internal/layout-fragments.styles.js';

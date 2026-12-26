@@ -22,8 +22,12 @@ import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { isModifiedOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
+import {
+  isModifiedOrComposingKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';

@@ -5,7 +5,8 @@ import { fixture, expect, html, oneEvent } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-memory-panel.js';
 import type { LyraMemoryPanel, LyraMemoryItem } from '../../lr-memory-panel.js';
-import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { settleFocus, readyConfirmBar, shortTermItems, longTermItems, populated } from '../../../../test/memory-panel-fixtures.js';
 
 it('roves each section primary action while preserving secondary row buttons', async () => {

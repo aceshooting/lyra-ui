@@ -1,7 +1,7 @@
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingInsetOffset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { formControlTextWrap } from '../../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 

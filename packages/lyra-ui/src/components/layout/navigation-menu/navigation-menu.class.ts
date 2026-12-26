@@ -1,6 +1,7 @@
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { AllocationObserverController, OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';

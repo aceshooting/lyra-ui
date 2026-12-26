@@ -4,11 +4,13 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import {
+  deepActiveElementIn as deepActiveElement,
+  shadowFocusTarget,
+} from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
@@ -20,7 +22,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
-import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';

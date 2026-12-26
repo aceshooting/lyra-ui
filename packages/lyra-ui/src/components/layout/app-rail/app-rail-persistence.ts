@@ -8,7 +8,7 @@ import {
   registerHotkeyOwner,
   unregisterHotkeyOwner,
 } from '../../../internal/hotkey.js';
-import { isAccessibilityVisible } from '../../../internal/a11y.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
 import { isPersistedPropertyExplicitlySet } from '../../../internal/persisted-restore.js';
 import type { LyraAppRailPreferredMode } from './app-rail-mode.js';

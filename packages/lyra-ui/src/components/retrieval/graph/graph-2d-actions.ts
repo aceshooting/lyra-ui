@@ -1,4 +1,4 @@
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activeElementIn } from '../../../internal/active-element.js';
 import type { EdgeDetail, GraphHost, GraphMessages, GraphSceneCore, GraphViewportCore, SimLink, SimNode } from './graph-host.js';
 

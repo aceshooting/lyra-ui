@@ -158,6 +158,15 @@ test('finds srOnly imported alone from a11y.js', () => {
   assert.equal(importsFromA11y(source, 'srOnly'), true);
 });
 
+test('finds srOnly imported directly from a11y.styles.js', () => {
+  const source = "import { srOnly } from '../../../internal/a11y.styles.js';";
+  assert.equal(importsFromA11y(source, 'srOnly'), true);
+  assert.equal(
+    composesSharedSrOnly(`${source}\nclass X { static override styles = [base, srOnly]; }`),
+    true,
+  );
+});
+
 test('finds srOnly imported alongside other named exports from a11y.js', () => {
   const source = "import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';";
   assert.equal(importsFromA11y(source, 'srOnly'), true);

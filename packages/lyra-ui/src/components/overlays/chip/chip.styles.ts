@@ -1,4 +1,4 @@
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeWash, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';

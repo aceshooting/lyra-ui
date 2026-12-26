@@ -20,12 +20,12 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { animationRegistry } from '../../../internal/animation-registry-state.js';
 import {
   activateOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayDeactivateOptions,
   type OverlayRestoreFocusTarget,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,

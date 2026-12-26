@@ -20,12 +20,14 @@ import { blankNumberConverter, lengthOrNumberConverter } from '../../../internal
 import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
-import { isAccessibilityVisible, nextId, srOnly } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import {
   Announcer,
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   isArrowKey,

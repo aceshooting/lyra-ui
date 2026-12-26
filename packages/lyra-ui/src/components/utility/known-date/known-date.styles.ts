@@ -1,4 +1,4 @@
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
 import {
   formControlLabelDisplay,

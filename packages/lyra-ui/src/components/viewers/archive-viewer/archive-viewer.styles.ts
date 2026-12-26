@@ -1,6 +1,6 @@
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 import { css, type CSSResultGroup } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { viewerEmptyNoteStyles, viewerErrorStyles } from '../viewer-frame.js';
 
 /** Highlight rules installed into the embedded virtual list's shadow root: archive entry rows

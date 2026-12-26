@@ -23,7 +23,7 @@ import {
   isRecord,
 } from '../retrieval-identity.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';

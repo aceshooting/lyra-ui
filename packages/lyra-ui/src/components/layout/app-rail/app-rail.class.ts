@@ -2,7 +2,7 @@ export type {} from './app-rail-item.class.js';
 import { AppRailFootprint } from './app-rail-footprint.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick } from '../../../internal/key-guards.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { modalHostStyles } from '../../../internal/modal-host.styles.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -20,7 +20,8 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../i
 import { styleMap } from '../../../internal/style-map.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import {
   applyComposedFocusRepair,

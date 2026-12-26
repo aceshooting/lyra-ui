@@ -5,7 +5,8 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion, setForcedColors } from '../../../../test/wtr-media.js';
 import { headerFixture, hitBelongsTo, pointOverSibling } from '../../../../test/top-layer-header.js';
-import { activateNonmodalOverlay, deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
+import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import type { LyraMenubar } from './menubar.class.js';
 import type { LyraMenubarItem } from './menubar-item.class.js';
 import type { LyraMenuItem } from '../menu/menu-item.class.js';

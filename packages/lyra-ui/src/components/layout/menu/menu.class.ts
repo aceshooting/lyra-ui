@@ -17,7 +17,11 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
-import { isRovingTargetAvailable, isRepeatedActivationKey, shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import {
+  isRepeatedActivationKey,
+  shouldIgnoreNavigationKey,
+} from '../../../internal/key-guards.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
