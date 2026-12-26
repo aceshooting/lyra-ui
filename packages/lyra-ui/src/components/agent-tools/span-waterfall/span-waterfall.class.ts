@@ -11,6 +11,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
+import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -429,9 +430,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   /** Trace extent measured before the projection cap, so a truncated tail cannot shrink the axis. */
   private sortedCacheExtentEndMs = 0;
   private axisSignature = '';
+  private readonly axisPassKey = {};
   private axisObserver?: ResizeObserver;
   private observedAxis?: Element;
   private observedAxisLabels = new Set<Element>();
+  private lastFittedWidths = new WeakMap<Element, number>();
   private legacyProjection?: LegacyBarProjection;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private limitAnnouncementInitialized = false;
@@ -446,7 +449,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     if (this.hasUpdated && this.treeSource === undefined) this.requestUpdate('sourceVersion');
     if (this.hasUpdated) {
       this.observeAxis();
-      this.fitAxisLabels();
+      this.fitAxisLabelsWhenStale();
     }
   }
 
@@ -465,6 +468,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.axisObserver = undefined;
     this.observedAxis = undefined;
     this.observedAxisLabels.clear();
+    this.lastFittedWidths = new WeakMap();
     this.axisSignature = '';
     super.disconnectedCallback();
   }
@@ -851,7 +855,15 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.fitAxisLabelsWhenStale();
   }
 
-  /** Remeasure content changes immediately. The observer handles later layout and font changes. */
+  /** Coalesces content, mount, and ResizeObserver axis-label measurements into the document's
+   *  shared read-then-write layout pass. */
+  private scheduleAxisLabelFit(knownRtl?: boolean): void {
+    if (!this.isConnected) return;
+    requestLayoutPass(this.ownerDocument, this.axisPassKey, () => this.fitAxisLabels(knownRtl));
+  }
+
+  /** Remeasure content changes in the next shared layout pass. The observer handles later layout
+   *  and font changes through the same coalesced pass key. */
   private fitAxisLabelsWhenStale(): void {
     if (!this.observedAxis) return;
     const view = this.viewWindow();
@@ -859,7 +871,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const axisSignature = `${view.start}|${view.end}|${this.effectiveLocale}|${rtl ? 'rtl' : 'ltr'}`;
     if (axisSignature === this.axisSignature) return;
     this.axisSignature = axisSignature;
-    this.fitAxisLabels(rtl);
+    this.scheduleAxisLabelFit(rtl);
   }
 
   private observeAxis(): void {
@@ -874,9 +886,16 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       const owner = this.ownerDocument.defaultView;
       const ResizeObserverCtor = owner?.ResizeObserver;
       if (axis && ResizeObserverCtor) {
-        const observer = new ResizeObserverCtor(() => {
+        const observer = new ResizeObserverCtor((entries) => {
           if (!this.isConnected || this.ownerDocument.defaultView !== owner || this.axisObserver !== observer) return;
-          this.fitAxisLabels();
+          if (entries.length > 0 && entries.every((entry) => {
+            if (!entry?.target) return false;
+            const previous = this.lastFittedWidths.get(entry.target);
+            if (previous === undefined) return false;
+            const current = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect?.width;
+            return current !== undefined && Math.abs(current - previous) <= 0.5;
+          })) return;
+          this.scheduleAxisLabelFit();
         });
         this.axisObserver = observer;
         observer.observe(axis);
@@ -892,53 +911,94 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   /** Re-anchors a tick label that would leave the axis at its inline-end edge and hides any label
    *  that would overprint its neighbour; the terminal label wins over the interior label it collides
-   *  with. */
-  private fitAxisLabels(knownRtl?: boolean): void {
-    if (!this.isConnected) return;
+   *  with. Reads all geometry once before returning the batched attribute writes, so clamping never
+   *  forces a second layout pass. */
+  private fitAxisLabels(knownRtl?: boolean): (() => void) | undefined {
+    if (!this.isConnected) return undefined;
     const axis = this.renderRoot.querySelector<HTMLElement>('[part="axis"]');
-    if (!axis) return;
+    if (!axis) return undefined;
     const ticks = Array.from(axis.querySelectorAll<HTMLElement>('[part="tick"]'));
     const labels = ticks.map((tick) => tick.querySelector<HTMLElement>('[part="tick-label"]')!);
-    for (const tick of ticks) tick.removeAttribute('data-fit');
-    for (const label of labels) label.removeAttribute('data-collapsed');
     const axisRect = axis.getBoundingClientRect();
-    if (axisRect.width <= 0) return;
+    if (axisRect.width <= 0 || ticks.length === 0) return undefined;
     const rtl = knownRtl ?? (this.effectiveDirection === 'rtl');
     // Inline position runs right-to-left under rtl; normalise so start <= end along the inline axis.
     const span = (rect: DOMRect) => (rtl ? { start: -rect.right, end: -rect.left } : { start: rect.left, end: rect.right });
     const axisSpan = span(axisRect);
-    const rects = labels.map((label) => label.getBoundingClientRect());
-    let movedAny = false;
-    ticks.forEach((tick, index) => {
-      if (span(rects[index]!).end > axisSpan.end + 0.5) {
-        tick.setAttribute('data-fit', 'end');
-        movedAny = true;
-      }
-    });
-    const placed = labels
-      .map((label, index) => {
-        const { start, end } = span(movedAny ? label.getBoundingClientRect() : rects[index]!);
-        return { label, start, end };
-      })
-      .sort((a, b) => a.start - b.start);
+    const tickRects = ticks.map((tick) => tick.getBoundingClientRect());
+    const labelRects = labels.map((label) => label.getBoundingClientRect());
+    this.lastFittedWidths.set(axis, axisRect.width);
+    for (let index = 0; index < labels.length; index += 1) {
+      this.lastFittedWidths.set(labels[index]!, labelRects[index]!.width);
+    }
     const sampleStyle = labels[0] ? this.ownerDocument.defaultView?.getComputedStyle(labels[0]) : undefined;
     const fontSize = finiteNumber(Number.parseFloat(sampleStyle?.fontSize ?? ''), 10);
     // Require at least 1.5em between adjacent tick labels so an edge-clamped terminal label and
     // its neighbour inside the same compartment never visually merge into one compound timestamp.
     const minGap = Math.max(0, fontSize * 1.5);
+
+    const nextFit = new Array<boolean>(ticks.length);
+    const placed: Array<{ index: number; start: number; end: number }> = new Array(ticks.length);
+    for (let index = 0; index < ticks.length; index += 1) {
+      const tick = ticks[index]!;
+      const tickSpan = span(tickRects[index]!);
+      const labelSpan = span(labelRects[index]!);
+      const labelWidth = labelSpan.end - labelSpan.start;
+      const staticEnd = tick.getAttribute('data-edge') === 'end';
+      if (staticEnd) {
+        nextFit[index] = false;
+        placed[index] = { index, start: labelSpan.start, end: labelSpan.end };
+        continue;
+      }
+      // The tick's padding box sits at `tickSpan.end` (border-inline-start only, width 0).
+      // Recover the rendered inset padding from whichever side the label currently anchors to,
+      // then project both natural and end-fitted spans arithmetically without a second layout read.
+      const hadFit = tick.getAttribute('data-fit') === 'end';
+      const pad = Math.max(0, hadFit ? tickSpan.end - labelSpan.end : labelSpan.start - tickSpan.end);
+      const naturalStart = tickSpan.end + pad;
+      const naturalEnd = naturalStart + labelWidth;
+      if (naturalEnd > axisSpan.end + 0.5) {
+        nextFit[index] = true;
+        const fittedEnd = tickSpan.end - pad;
+        placed[index] = { index, start: fittedEnd - labelWidth, end: fittedEnd };
+      } else {
+        nextFit[index] = false;
+        placed[index] = { index, start: naturalStart, end: naturalEnd };
+      }
+    }
+    placed.sort((a, b) => a.start - b.start);
+    const nextCollapsed = new Array<boolean>(labels.length).fill(false);
     const kept: typeof placed = [];
     placed.forEach((entry, index) => {
       const isTerminal = index === placed.length - 1;
       while (kept.length > 1 && isTerminal && entry.start < kept[kept.length - 1]!.end + minGap) {
-        kept.pop()!.label.setAttribute('data-collapsed', '');
+        nextCollapsed[kept.pop()!.index] = true;
       }
       const previous = kept[kept.length - 1];
       if (previous && entry.start < previous.end + minGap) {
-        entry.label.setAttribute('data-collapsed', '');
+        nextCollapsed[entry.index] = true;
       } else {
         kept.push(entry);
       }
     });
+
+    return () => {
+      if (!this.isConnected) return;
+      for (let index = 0; index < ticks.length; index += 1) {
+        const tick = ticks[index]!;
+        if (nextFit[index]) {
+          if (tick.getAttribute('data-fit') !== 'end') tick.setAttribute('data-fit', 'end');
+        } else if (tick.hasAttribute('data-fit')) {
+          tick.removeAttribute('data-fit');
+        }
+        const label = labels[index]!;
+        if (nextCollapsed[index]) {
+          if (!label.hasAttribute('data-collapsed')) label.setAttribute('data-collapsed', '');
+        } else if (label.hasAttribute('data-collapsed')) {
+          label.removeAttribute('data-collapsed');
+        }
+      }
+    };
   }
 
   private renderAxis(view: ViewWindow): TemplateResult {

@@ -91,6 +91,9 @@ export class ScrollOverflowController implements ReactiveController {
   #ownerWindow?: Window;
   #scrollTarget?: Element;
   #rtl?: boolean;
+  #pendingResizeNotify = false;
+  #measuredTargets = new WeakSet<Element>();
+  #observedSizes = new WeakMap<Element, string>();
   #extras = new Map<Element, ResizeObserverBoxOptions>();
   #onScroll = (): void => {
     this.measureEdges(false);
@@ -148,20 +151,55 @@ export class ScrollOverflowController implements ReactiveController {
       }
       const ResizeObserverConstructor = ownerWindow?.ResizeObserver;
       if (element && ResizeObserverConstructor) {
-        const measure = (): void => {
-          if (
-            this.#observer !== observer ||
-            this.#observed !== element ||
-            element.ownerDocument.defaultView !== ownerWindow
-          ) {
-            return;
-          }
+        const isCurrent = (): boolean =>
+          this.#observer === observer &&
+          this.#observed === element &&
+          element.ownerDocument.defaultView === ownerWindow;
+        const runScheduled = (): void => {
+          if (!isCurrent()) return;
           this.measure();
           this.onResize?.();
         };
-        const observer = new ResizeObserverConstructor(() => {
-          if (this.scheduleResize) this.scheduleResize(measure);
-          else measure();
+        const observer = new ResizeObserverConstructor((entries) => {
+          if (!isCurrent()) return;
+          if (entries.length > 0 && !this.onResize) {
+            let changed = false;
+            for (const entry of entries) {
+              const box = entry?.borderBoxSize?.[0] ?? entry?.contentBoxSize?.[0];
+              const rawWidth = box ? box.inlineSize : entry?.contentRect?.width;
+              const rawHeight = box ? box.blockSize : entry?.contentRect?.height;
+              if (!entry?.target || rawWidth === undefined || rawHeight === undefined) {
+                changed = true;
+                continue;
+              }
+              const sizeKey = `${Math.round(rawWidth)}x${Math.round(rawHeight)}`;
+              const previous = this.#observedSizes.get(entry.target);
+              if (previous === undefined) {
+                this.#observedSizes.set(entry.target, sizeKey);
+                // Initial baseline observations for targets already covered by a completed layout
+                // pass do not need a redundant follow-up pass when there is no `onResize` hook.
+                if (!this.#measuredTargets.has(entry.target)) changed = true;
+              } else if (previous !== sizeKey) {
+                this.#observedSizes.set(entry.target, sizeKey);
+                changed = true;
+              }
+            }
+            if (!changed) return;
+          }
+          if (this.scheduleResize) {
+            // A synchronous `scheduleResize` gate (which invokes `measure` inline) still batches
+            // into the document layout pass; an asynchronous one (already deferred to its own
+            // animation frame) executes directly when that frame lands.
+            let inline = true;
+            this.scheduleResize(() => {
+              if (!isCurrent()) return;
+              if (inline) this.requestPass(element, true);
+              else runScheduled();
+            });
+            inline = false;
+          } else {
+            this.requestPass(element, true);
+          }
         });
         this.#observer = observer;
         observer.observe(element);
@@ -170,14 +208,24 @@ export class ScrollOverflowController implements ReactiveController {
       }
     }
     if (!element || !measure) return;
+    this.requestPass(element, false);
+  }
+
+  private requestPass(element: Element, notifyResize: boolean): void {
+    if (notifyResize) this.#pendingResizeNotify = true;
     requestLayoutPass(element.ownerDocument, this, () => {
-      if (this.#observed !== element) return undefined;
+      if (this.#observed !== element) {
+        this.#pendingResizeNotify = false;
+        return undefined;
+      }
       const edges = this.readEdges(element, true);
+      const forceNotify = this.#pendingResizeNotify;
+      this.#pendingResizeNotify = false;
       return () => {
         if (this.#observed !== element) return;
         const changed = element.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE) !== edges.overflows;
         this.writeEdges(element, edges);
-        if (changed) this.onResize?.();
+        if (forceNotify || changed) this.onResize?.();
       };
     });
   }
@@ -192,6 +240,9 @@ export class ScrollOverflowController implements ReactiveController {
     this.#observed = undefined;
     this.#ownerWindow = undefined;
     this.#rtl = undefined;
+    this.#pendingResizeNotify = false;
+    this.#measuredTargets = new WeakSet<Element>();
+    this.#observedSizes = new WeakMap<Element, string>();
     this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
     this.#scrollTarget = undefined;
   }
@@ -210,6 +261,8 @@ export class ScrollOverflowController implements ReactiveController {
   }
 
   private readEdges(element: Element, refreshRtl: boolean): ScrollEdges {
+    this.#measuredTargets.add(element);
+    for (const extra of this.#extras.keys()) this.#measuredTargets.add(extra);
     const extent = Math.max(0, element.scrollWidth - element.clientWidth);
     const overflows = extent > TOLERANCE_PX;
     let hasStart = false;
@@ -272,6 +325,7 @@ export class ScrollOverflowController implements ReactiveController {
     for (const extra of this.#extras.keys()) {
       if (next.has(extra)) continue;
       this.#extras.delete(extra);
+      this.#observedSizes.delete(extra);
       this.#observer?.unobserve(extra);
     }
     for (const element of next) {
@@ -285,6 +339,7 @@ export class ScrollOverflowController implements ReactiveController {
     for (const extra of this.#extras.keys()) {
       if (extra.isConnected) continue;
       this.#extras.delete(extra);
+      this.#observedSizes.delete(extra);
       this.#observer?.unobserve(extra);
     }
   }

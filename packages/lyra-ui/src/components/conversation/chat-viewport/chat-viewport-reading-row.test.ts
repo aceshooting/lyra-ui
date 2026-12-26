@@ -233,4 +233,22 @@ describe('findReadingRow', () => {
     const found = findReadingRow([wrapper], host.getBoundingClientRect());
     expect(found!.element.id).to.equal('m');
   });
+
+  it('descends into a short shadow transcript wrapper beside a style tag and hidden sibling', async () => {
+    const host = await fixture<HTMLElement>(html`<div style="display:block;height:300px"></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = '.row { display: block; height: 40px; }';
+    const hiddenSibling = document.createElement('div');
+    hiddenSibling.hidden = true;
+    const rows = [box('lr-chat-message', 40, 'First'), box('lr-chat-message', 40, 'Second')];
+    rows[0]!.id = 'first-msg';
+    rows[1]!.id = 'second-msg';
+    const listWrapper = wrap(rows);
+    listWrapper.id = 'transcript-wrapper';
+    root.append(style, hiddenSibling, listWrapper);
+    await nextFrame();
+    const found = findReadingRow([host], host.getBoundingClientRect());
+    expect(found?.element.id).to.equal('first-msg');
+  });
 });

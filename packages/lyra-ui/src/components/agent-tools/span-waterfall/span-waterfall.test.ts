@@ -1,5 +1,6 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import '../../lr-span-waterfall.js';
 import type { LyraSpanWaterfall, TraceTreeSource } from '../../lr-span-waterfall.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
@@ -469,6 +470,7 @@ describe('lr-span-waterfall', () => {
       { parentNode: container },
     )) as LyraSpanWaterfall;
     await el.updateComplete;
+    await layoutPassDone();
     const axis = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!;
     const labels = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick-label"]')];
     const terminal = labels[labels.length - 1]!;
@@ -489,6 +491,7 @@ describe('lr-span-waterfall', () => {
         parentNode: container,
       })) as LyraSpanWaterfall;
       await el.updateComplete;
+      await layoutPassDone();
       const axisRect = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!.getBoundingClientRect();
       const shown = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick-label"]')]
         .filter((label) => getComputedStyle(label).visibility !== 'hidden')
@@ -514,6 +517,7 @@ describe('lr-span-waterfall', () => {
       parentNode: container,
     })) as LyraSpanWaterfall;
     await el.updateComplete;
+    await layoutPassDone();
     const axisRect = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!.getBoundingClientRect();
     const shown = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick-label"]')]
       .filter((label) => getComputedStyle(label).visibility !== 'hidden')
@@ -541,6 +545,7 @@ describe('lr-span-waterfall', () => {
         { parentNode: container },
       )) as LyraSpanWaterfall;
       await el.updateComplete;
+      await layoutPassDone();
       const axisRect = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!.getBoundingClientRect();
       const visible = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick-label"]')]
         .filter((label) => !label.hasAttribute('data-collapsed') && getComputedStyle(label).visibility !== 'hidden');
@@ -1061,15 +1066,18 @@ describe('lr-span-waterfall remediation', () => {
 
   it('re-fits axis labels only when the ticks change, not on every same-data re-bind', async () => {
     const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${SPANS}></lr-span-waterfall>`);
-    const internals = el as unknown as { fitAxisLabels: () => void };
+    await layoutPassDone();
+    const internals = el as unknown as { fitAxisLabels: () => (() => void) | undefined };
     const original = internals.fitAxisLabels.bind(el);
     let fits = 0;
-    internals.fitAxisLabels = () => { fits++; original(); };
+    internals.fitAxisLabels = () => { fits++; return original(); };
     el.spans = [...SPANS];
     await el.updateComplete;
+    await layoutPassDone();
     expect(fits).to.equal(0);
     el.spans = [...SPANS, { id: 'late', name: 'Late', kind: 'tool', startMs: 900, endMs: 1000, status: 'success' }];
     await el.updateComplete;
+    await layoutPassDone();
     expect(fits).to.equal(1);
   });
 
@@ -1143,6 +1151,8 @@ it('rejects a retired geometry observer after adoption into a new owner window',
     iframe.contentDocument!.body.append(el);
     await el.updateComplete;
     await waitUntil(() => state.axisObserver !== undefined && state.axisObserver !== retired.observer);
+    await new Promise<void>((resolve) => nextWindow.requestAnimationFrame(() => nextWindow.requestAnimationFrame(() => resolve())));
+    await layoutPassDone(iframe.contentDocument!);
     const current = records.find(record => record.observer === state.axisObserver)!;
     expect(current.owner === nextWindow).to.equal(true);
     const target = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]')!;
@@ -1151,8 +1161,10 @@ it('rejects a retired geometry observer after adoption into a new owner window',
     target.getBoundingClientRect = () => { measurements++; return originalRect.call(target); };
     try {
       retired.callback([], retired.observer);
+      await layoutPassDone(iframe.contentDocument!);
       expect(measurements, 'retired observer must not fit the adopted axis').to.equal(0);
       current.callback([], current.observer);
+      await layoutPassDone(iframe.contentDocument!);
       expect(measurements, 'current owner observer must still fit labels').to.be.greaterThan(0);
     } finally {
       target.getBoundingClientRect = originalRect;
@@ -1327,4 +1339,79 @@ it('suppresses the native button outline on keyboard focus so only the ::before 
   expect(bar.matches(':focus-visible')).to.equal(true);
   expect(getComputedStyle(bar).outlineStyle).to.equal('none');
   expect(getComputedStyle(bar, '::before').outlineStyle).to.equal('solid');
+});
+
+it('batches axis-label geometry reads ahead of attribute writes and coalesces ResizeObserver bursts', async () => {
+  const OriginalRO = window.ResizeObserver;
+  const callbacks: ResizeObserverCallback[] = [];
+  window.ResizeObserver = class StubResizeObserver {
+    constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof ResizeObserver;
+  const order: Array<'read' | 'write'> = [];
+  const origGetComputedStyle = window.getComputedStyle;
+  let el: LyraSpanWaterfall | undefined;
+  let axis: HTMLElement | null = null;
+  let ticks: HTMLElement[] = [];
+  try {
+    el = await fixture<LyraSpanWaterfall>(html`
+      <lr-span-waterfall style="display:block;inline-size:280px" .spans=${SPANS}></lr-span-waterfall>
+    `);
+    await el.updateComplete;
+    await layoutPassDone();
+    axis = el.shadowRoot!.querySelector<HTMLElement>('[part="axis"]');
+    ticks = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick"]'));
+    expect(axis).to.not.equal(null);
+    expect(ticks.length).to.be.greaterThan(1);
+
+    const origAxisRect = axis!.getBoundingClientRect.bind(axis);
+    axis!.getBoundingClientRect = () => {
+      order.push('read');
+      return origAxisRect();
+    };
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      if (target === axis || ticks.includes(target as HTMLElement)) order.push('read');
+      return origGetComputedStyle.call(window, target, pseudo);
+    }) as typeof window.getComputedStyle;
+    for (const tick of ticks) {
+      const label = tick.querySelector<HTMLElement>('[part="tick-label"]')!;
+      const origLabelRect = label.getBoundingClientRect.bind(label);
+      label.getBoundingClientRect = () => {
+        order.push('read');
+        return origLabelRect();
+      };
+      const origSetAttr = tick.setAttribute.bind(tick);
+      const origRemoveAttr = tick.removeAttribute.bind(tick);
+      tick.setAttribute = (name: string, value: string): void => {
+        if (name === 'data-fit' || name === 'data-collapsed') order.push('write');
+        origSetAttr(name, value);
+      };
+      tick.removeAttribute = (name: string): void => {
+        if (name === 'data-fit' || name === 'data-collapsed') order.push('write');
+        origRemoveAttr(name);
+      };
+      tick.removeAttribute('data-fit');
+      tick.removeAttribute('data-collapsed');
+    }
+    order.length = 0;
+
+    // Trigger a burst of ResizeObserver notifications in one turn.
+    for (let burst = 0; burst < 4; burst += 1) {
+      for (const cb of callbacks) cb([], {} as ResizeObserver);
+    }
+    await layoutPassDone();
+    const axisReads = order.filter((step) => step === 'read').length;
+    expect(axisReads).to.be.greaterThan(0);
+    // Single pass over the axis instead of 4x burst work.
+    expect(axisReads).to.be.at.most(ticks.length * 2 + 2);
+    const firstWrite = order.indexOf('write');
+    if (firstWrite !== -1) {
+      expect(order.lastIndexOf('read'), 'all axis reads precede any data-fit/data-collapsed write').to.be.lessThan(firstWrite);
+    }
+  } finally {
+    window.getComputedStyle = origGetComputedStyle;
+    window.ResizeObserver = OriginalRO;
+  }
 });

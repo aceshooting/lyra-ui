@@ -1046,4 +1046,23 @@ describe('roving stop, focus continuity and source states', () => {
     expect(rect.width).to.be.at.least(24);
     expect(rect.height).to.be.at.least(24);
   });
+
+  it('avoids computed-style reads when mounting an empty neighbor list', async () => {
+    const origGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+      styleReads += 1;
+      return origGetComputedStyle.apply(window, args);
+    }) as typeof window.getComputedStyle;
+    try {
+      const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list></lr-neighbor-list>`);
+      await el.updateComplete;
+      const empty = el.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>('lr-empty');
+      await empty?.updateComplete;
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(styleReads, 'empty neighbor list seeds its empty state without getComputedStyle').to.equal(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
 });

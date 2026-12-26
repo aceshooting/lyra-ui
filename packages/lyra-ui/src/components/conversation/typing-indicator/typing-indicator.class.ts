@@ -193,6 +193,8 @@ export class LyraTypingIndicator extends LyraElement {
   private explicitAriaLabel: string | null = null;
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcedLabel?: string;
+  private pendingAnnouncementLabel?: string;
+  private announcementGeneration = 0;
   private serverRendered = false;
 
   override connectedCallback(): void {
@@ -202,7 +204,15 @@ export class LyraTypingIndicator extends LyraElement {
     if (this.hasUpdated) this.announce();
   }
 
+  override disconnectedCallback(): void {
+    this.announcementGeneration += 1;
+    this.pendingAnnouncementLabel = undefined;
+    super.disconnectedCallback();
+  }
+
   override adoptedCallback(): void {
+    this.announcementGeneration += 1;
+    this.pendingAnnouncementLabel = undefined;
     super.adoptedCallback();
     this.sink.adopted();
   }
@@ -217,8 +227,21 @@ export class LyraTypingIndicator extends LyraElement {
     // unannounced so revealing, reconnecting, or updating later says it once.
     if (!this.isConnected) return;
     const label = this.accessibleLabel;
-    if (label === this.announcedLabel) return;
-    if (this.sink.announcePolite(label)) this.announcedLabel = label;
+    if (label === this.announcedLabel || label === this.pendingAnnouncementLabel) return;
+    const generation = ++this.announcementGeneration;
+    this.pendingAnnouncementLabel = label;
+    this.sink.announceBatched(
+      label,
+      'polite',
+      (accepted) => {
+        if (generation !== this.announcementGeneration) return;
+        this.pendingAnnouncementLabel = undefined;
+        if (accepted && this.isConnected && this.accessibleLabel === label) {
+          this.announcedLabel = label;
+        }
+      },
+      () => generation === this.announcementGeneration && this.isConnected && this.accessibleLabel === label,
+    );
   }
 
   private get accessibleLabel(): string {
@@ -228,7 +251,7 @@ export class LyraTypingIndicator extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.setAttribute('role', 'status');
+    if (this.getAttribute('role') !== 'status') this.setAttribute('role', 'status');
     const currentAriaLabel = this.getAttribute('aria-label');
     // A server-rendered name equal to the generated one is this component's own output.
     if (!this.hasUpdated && this.serverRendered &&
@@ -238,8 +261,9 @@ export class LyraTypingIndicator extends LyraElement {
     if (currentAriaLabel !== this.appliedAriaLabel) {
       this.explicitAriaLabel = currentAriaLabel;
     }
-    this.setAttribute('aria-label', this.accessibleLabel);
-    this.appliedAriaLabel = this.accessibleLabel;
+    const nextAriaLabel = this.accessibleLabel;
+    if (currentAriaLabel !== nextAriaLabel) this.setAttribute('aria-label', nextAriaLabel);
+    this.appliedAriaLabel = nextAriaLabel;
   }
 
   override render(): TemplateResult {

@@ -15,7 +15,9 @@ const MAX_WRAPPERS = 8;
 /** A box with more element children than this is a wrapper whatever text it also holds. */
 const MAX_TEXT_CHECK = 32;
 
-const childrenOf = (row: ParentNode): HTMLElement[] => Array.from(row.children) as HTMLElement[];
+const NON_RENDERED_TAGS = new Set(['style', 'link', 'script', 'template']);
+const childrenOf = (row: ParentNode): HTMLElement[] =>
+  (Array.from(row.children) as HTMLElement[]).filter(child => !NON_RENDERED_TAGS.has(child.localName));
 const styleOf = (row: Element): CSSStyleDeclaration | undefined => row.ownerDocument.defaultView?.getComputedStyle(row);
 
 /** Replaces wrappers without a box of their own (a slot, `display: contents`) by what they hold. */
@@ -93,7 +95,19 @@ export function findReadingRow(rows: readonly HTMLElement[], view: DOMRect, dept
   }
   if (!content) return list[first] && { element: list[first], above: [], isMessage: false };
   const { element } = content;
-  const alone = list.length === content.above.length + 1;
+  let alone = list.length === content.above.length + 1;
+  if (!alone && list.length <= MAX_WRAPPERS) {
+    // Ignore hidden or zero-height siblings (such as an empty slot wrapper or hidden banner) so a
+    // single rendered transcript wrapper still descends cleanly.
+    alone = true;
+    for (const row of list) {
+      if (row === element || content.above.includes(row)) continue;
+      if (row.getBoundingClientRect().height > 0) {
+        alone = false;
+        break;
+      }
+    }
+  }
   const inside = contentOf(element);
   if (depth < MAX_DEPTH && (alone || element.getBoundingClientRect().height > view.height) && isWrapper(element, inside)) {
     const inner = findReadingRow(childrenOf(inside), view, depth + 1);

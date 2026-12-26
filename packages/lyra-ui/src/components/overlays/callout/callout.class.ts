@@ -7,7 +7,7 @@ import { composedParentElement } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
-import { SlottedAnnouncementController } from '../../../internal/announcement-text.js';
+import { fastPlainAnnouncementText, SlottedAnnouncementController } from '../../../internal/announcement-text.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -299,6 +299,9 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     feeds: node => this.isAnnouncementSlotNode(node),
     isRelevantMutation: record => this.isAnnouncementMutation(record),
     text: controller => this.announcementText(controller),
+    seedText: controller => this.announce
+      ? this.announcementText(controller)
+      : this.seedAnnouncementText(controller),
     announce: text => this.announcements.announce(text, this.effectiveContextualVariant === 'danger' ? 'assertive' : 'polite'),
     canAnnounce: () => this.open && this.ownerDocument.defaultView !== null,
     waitForFrame: true,
@@ -365,6 +368,37 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   private resolvedAccessibleLabel(): string {
     const hostLabel = this.hostAriaLabel;
     return this.normalizedText(hostLabel);
+  }
+
+  /** Baseline text for a silent mount (`announce === false`): avoids ancestor and plain-text
+   *  `getComputedStyle()` walks while still entering complex/custom nodes to discover shadow roots
+   *  and pending element upgrades. */
+  private seedAnnouncementText(controller: SlottedAnnouncementController): string {
+    controller.resetRoots();
+    const collectSeed = (node: Node): string =>
+      fastPlainAnnouncementText([node]) ?? controller.collect(node);
+    const context = this.normalizedText(this.hostAriaLabel);
+    const heading = [
+      this.heading,
+      ...Array.from(this.childNodes)
+        .filter(
+          (node) =>
+            node.nodeType === 1 &&
+            (node as Element).getAttribute('slot') === 'heading'
+        )
+        .map(collectSeed),
+    ];
+    const message = Array.from(this.childNodes)
+      .filter(isDefaultLabelNode)
+      .map(collectSeed);
+    const content = this.normalizedText([...heading, ...message].join(' '));
+    if (!context || context === content) return content;
+    return content
+      ? this.localize('calloutAnnouncementWithContext', undefined, {
+          context,
+          content,
+        })
+      : context;
   }
 
   private announcementText(controller: SlottedAnnouncementController): string {
@@ -462,15 +496,16 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
         </div>
         <div part="actions" ?hidden=${!this.slotPresence.has('actions')}><slot name="actions"></slot></div>
       </div>
-      <lr-icon-button
-        part="close-button"
-        exportparts="button:close-button-control"
-        ?hidden=${!this.closable}
-        aria-label=${this.localize('close')}
-        @click=${this.close}
-      >
-        <span part="close-icon" aria-hidden="true" inert>${closeIcon()}</span>
-      </lr-icon-button>
+      ${this.closable
+        ? html`<lr-icon-button
+            part="close-button"
+            exportparts="button:close-button-control"
+            aria-label=${this.localize('close')}
+            @click=${this.close}
+          >
+            <span part="close-icon" aria-hidden="true" inert>${closeIcon()}</span>
+          </lr-icon-button>`
+        : nothing}
     </div>`;
   }
 }

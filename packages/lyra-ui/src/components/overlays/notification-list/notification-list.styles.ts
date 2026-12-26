@@ -86,7 +86,7 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  :is([part='excerpt'], [part='metadata'], [part='empty']) {
+  :is([part='excerpt'], [part='metadata'], [part='empty'], .limit) {
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
@@ -97,6 +97,12 @@ export const styles = css`
 
   [part='empty'] {
     padding: var(--lr-space-s) var(--lr-space-m);
+  }
+
+  .limit {
+    margin: 0;
+    padding: var(--lr-space-s) var(--lr-space-m);
+    border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
 
   :host([row-activation]) [part~='item'] {

@@ -1170,4 +1170,46 @@ describe('focusHeading() and the heading wrapper element', () => {
     await el.updateComplete;
     expect(el.headingLevel).to.equal('3');
   });
+
+  it('avoids computed-style reads and content observers on silent mounts and non-content updates', async () => {
+    const origGetComputedStyle = window.getComputedStyle;
+    const origObserve = MutationObserver.prototype.observe;
+    let styleReads = 0;
+    let contentObservations = 0;
+    window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+      styleReads += 1;
+      return origGetComputedStyle.apply(window, args);
+    }) as typeof window.getComputedStyle;
+    MutationObserver.prototype.observe = function (this: MutationObserver, target: Node, options?: MutationObserverInit): void {
+      if (target instanceof HTMLElement && target.localName === 'lr-empty' && (options?.childList || options?.characterData || options?.subtree)) {
+        contentObservations += 1;
+      }
+      return origObserve.call(this, target, options);
+    };
+    try {
+      const propOnly = await fixture<LyraEmpty>(html`
+        <lr-empty heading="No results" description="Try another query"></lr-empty>
+      `);
+      await propOnly.updateComplete;
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(styleReads, 'property-only silent mount avoids getComputedStyle').to.equal(0);
+      expect(contentObservations, 'property-only mount attaches no content MutationObserver').to.equal(0);
+
+      propOnly.size = 's';
+      propOnly.headingLevel = '2';
+      await propOnly.updateComplete;
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(styleReads, 'layout/heading-level updates avoid getComputedStyle').to.equal(0);
+
+      const slotted = await fixture<LyraEmpty>(html`
+        <lr-empty><span slot="heading">No neighbors</span></lr-empty>
+      `);
+      await slotted.updateComplete;
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(styleReads, 'plain slotted silent mount seeds without getComputedStyle').to.equal(0);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+      MutationObserver.prototype.observe = origObserve;
+    }
+  });
 });

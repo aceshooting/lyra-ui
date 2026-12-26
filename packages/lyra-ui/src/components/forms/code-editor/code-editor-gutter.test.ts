@@ -1,5 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame } from '@open-wc/testing';
 import '../../lr-code-editor.js';
 import type { LyraCodeEditor } from '../../lr-code-editor.js';
 
@@ -125,6 +125,7 @@ it("shifts the rendered gutter window in step with the editor's scroll position"
   for (const index of [100, 300]) {
     editor.scrollTop = lineHeight * index;
     editor.dispatchEvent(new Event('scroll'));
+    await nextFrame();
     await el.updateComplete;
 
     const rows = el.shadowRoot!.querySelectorAll<HTMLElement>('.gutter-line');

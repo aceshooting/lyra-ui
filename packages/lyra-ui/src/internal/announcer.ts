@@ -282,6 +282,30 @@ export class AnnouncementSinkController implements ReactiveController {
     return this.sink(politeness).announce(message);
   }
 
+  /**
+   * Queues `message` into the document's shared microtask batch so concurrent component updates
+   * validate visibility together before any light-DOM live-region write occurs.
+   */
+  announceBatched(
+    message: string,
+    politeness: AnnouncementPoliteness = 'polite',
+    onResult?: (accepted: boolean) => void,
+    isCurrent?: () => boolean,
+  ): void {
+    if (!message || !this.host.isConnected) {
+      onResult?.(false);
+      return;
+    }
+    this.syncSinks();
+    const sink = this.sink(politeness);
+    const batcher = batchedSinks.get(sink);
+    if (!batcher) {
+      onResult?.(false);
+      return;
+    }
+    batcher(message, onResult, isCurrent);
+  }
+
   /** Shorthand for `announce(message, 'polite')`. */
   announcePolite(message: string): boolean { return this.announce(message, 'polite'); }
   /** Shorthand for `announce(message, 'assertive')`. */
@@ -433,6 +457,41 @@ interface SinkRecord {
 // Per interaction context so a native modal never leaves its live region in the inert background.
 // Weak keys let a removed document or modal be collected after its handles release.
 const sinksByParent = new WeakMap<HTMLElement, Map<AnnouncementPoliteness, SinkRecord>>();
+
+interface BatchedAnnouncementItem {
+  canDeliver: (modal: HTMLDialogElement | null) => boolean;
+  deliver: (modal: HTMLDialogElement | null) => boolean;
+  onResult?: ((accepted: boolean) => void) | undefined;
+}
+
+const batchedSinks = new WeakMap<
+  AnnouncementSink,
+  (text: string, onResult?: (accepted: boolean) => void, isCurrent?: () => boolean) => void
+>();
+const pendingAnnouncementBatches = new WeakMap<Document, BatchedAnnouncementItem[]>();
+
+function enqueueBatchedAnnouncement(doc: Document, item: BatchedAnnouncementItem): void {
+  const existing = pendingAnnouncementBatches.get(doc);
+  if (existing) {
+    existing.push(item);
+    return;
+  }
+  const queue = [item];
+  pendingAnnouncementBatches.set(doc, queue);
+  queueMicrotask(() => {
+    pendingAnnouncementBatches.delete(doc);
+    // Phase 1 (read-only): resolve active modal once and check visibility for every queued source
+    // with zero light-DOM writes in between, avoiding N interleaved forced layouts.
+    const modal = getActiveNativeModal(doc);
+    const eligible = queue.map((entry) => entry.canDeliver(modal));
+    // Phase 2 (write-only): commit all eligible DOM additions together.
+    const results = queue.map((entry, index) => (eligible[index] ? entry.deliver(modal) : false));
+    // Phase 3: notify callers after all DOM writes have settled.
+    for (let index = 0; index < queue.length; index += 1) {
+      queue[index]!.onResult?.(results[index]!);
+    }
+  });
+}
 
 function removePendingAnnouncement(record: SinkRecord, pending: PendingAnnouncement): void {
   record.pending.delete(pending.element);
@@ -597,6 +656,79 @@ export function acquireAnnouncementSink(
     if (byPoliteness?.get(politeness) === record) byPoliteness.delete(politeness);
   };
 
+  const canDeliver = (text: string, modal: HTMLDialogElement | null): boolean => {
+    if (
+      released ||
+      text === '' ||
+      (options.source && !isSourceAccessibilityVisible(options.source, doc))
+    ) {
+      return false;
+    }
+    if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
+    return true;
+  };
+
+  const deliver = (text: string, modal: HTMLDialogElement | null): boolean => {
+    if (released || text === '') return false;
+    const parent = modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
+    if (!parent) return false;
+    if (record.parent !== parent) {
+      releaseRecord();
+      record = sinkRecord(doc, politeness, parent);
+      record.refs += 1;
+      // Mount the new region before adding text in a later task, so assistive technology can
+      // observe it. Keep this transition queue bounded like ordinary pending additions.
+      deferredMessages = [];
+      if (deferredTimer !== undefined) record.timerHost.clearTimeout(deferredTimer);
+      deferredTimer = record.timerHost.setTimeout(() => {
+        deferredTimer = undefined;
+        const messages = deferredMessages;
+        deferredMessages = [];
+        for (const message of messages) sink.announce(message);
+      }, 0);
+    }
+    if (deferredTimer !== undefined) {
+      deferredMessages.push(text);
+      if (deferredMessages.length > MAX_PENDING_MESSAGES_PER_HANDLE) deferredMessages.shift();
+      return true;
+    }
+    // A still-held handle must recover if application-level body reconciliation detached the
+    // shared marker since acquisition; otherwise every later message would land off-document.
+    mountSink(record);
+    const message = doc.createElement('div');
+    message.textContent = text;
+    record.element.appendChild(message);
+    const ttl = finiteDuration(sink.messageTtlMs, DEFAULT_MESSAGE_TTL_MS);
+    const pending: PendingAnnouncement = {
+      element: message,
+      owner: ownMessages,
+      deadline: Date.now() + ttl,
+    };
+    ownMessages.add(message);
+    record.pending.set(message, pending);
+
+    // A live-region addition is observable when it arrives; retaining every old addition in the
+    // DOM does not make it more truthful. Under a hostile burst, keep the latest bounded window
+    // for this producer and then the latest bounded window across all producers. Never synthesize
+    // or concatenate text: every retained node is exactly a message a caller supplied.
+    let evicted = false;
+    while (ownMessages.size > MAX_PENDING_MESSAGES_PER_HANDLE) {
+      const oldest = ownMessages.values().next().value!;
+      const entry = record.pending.get(oldest);
+      if (entry) {
+        removePendingAnnouncement(record, entry);
+        evicted = true;
+      }
+    }
+    while (record.pending.size > MAX_PENDING_MESSAGES_PER_SINK) {
+      const oldest = record.pending.values().next().value!;
+      removePendingAnnouncement(record, oldest);
+      evicted = true;
+    }
+    scheduleSinkSweep(record, evicted ? undefined : pending.deadline);
+    return true;
+  };
+
   const sink: AnnouncementSink = {
     get element() { return record.element; },
     politeness,
@@ -611,63 +743,7 @@ export function acquireAnnouncementSink(
       }
       const modal = getActiveNativeModal(doc);
       if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
-      const parent = modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
-      if (!parent) return false;
-      if (record.parent !== parent) {
-        releaseRecord();
-        record = sinkRecord(doc, politeness, parent);
-        record.refs += 1;
-        // Mount the new region before adding text in a later task, so assistive technology can
-        // observe it. Keep this transition queue bounded like ordinary pending additions.
-        deferredMessages = [];
-        if (deferredTimer !== undefined) record.timerHost.clearTimeout(deferredTimer);
-        deferredTimer = record.timerHost.setTimeout(() => {
-          deferredTimer = undefined;
-          const messages = deferredMessages;
-          deferredMessages = [];
-          for (const message of messages) sink.announce(message);
-        }, 0);
-      }
-      if (deferredTimer !== undefined) {
-        deferredMessages.push(text);
-        if (deferredMessages.length > MAX_PENDING_MESSAGES_PER_HANDLE) deferredMessages.shift();
-        return true;
-      }
-      // A still-held handle must recover if application-level body reconciliation detached the
-      // shared marker since acquisition; otherwise every later message would land off-document.
-      mountSink(record);
-      const message = doc.createElement('div');
-      message.textContent = text;
-      record.element.appendChild(message);
-      const ttl = finiteDuration(sink.messageTtlMs, DEFAULT_MESSAGE_TTL_MS);
-      const pending: PendingAnnouncement = {
-        element: message,
-        owner: ownMessages,
-        deadline: Date.now() + ttl,
-      };
-      ownMessages.add(message);
-      record.pending.set(message, pending);
-
-      // A live-region addition is observable when it arrives; retaining every old addition in the
-      // DOM does not make it more truthful. Under a hostile burst, keep the latest bounded window
-      // for this producer and then the latest bounded window across all producers. Never synthesize
-      // or concatenate text: every retained node is exactly a message a caller supplied.
-      let evicted = false;
-      while (ownMessages.size > MAX_PENDING_MESSAGES_PER_HANDLE) {
-        const oldest = ownMessages.values().next().value!;
-        const entry = record.pending.get(oldest);
-        if (entry) {
-          removePendingAnnouncement(record, entry);
-          evicted = true;
-        }
-      }
-      while (record.pending.size > MAX_PENDING_MESSAGES_PER_SINK) {
-        const oldest = record.pending.values().next().value!;
-        removePendingAnnouncement(record, oldest);
-        evicted = true;
-      }
-      scheduleSinkSweep(record, evicted ? undefined : pending.deadline);
-      return true;
+      return deliver(text, modal);
     },
     release(): void {
       if (released) return;
@@ -678,5 +754,12 @@ export function acquireAnnouncementSink(
       releaseRecord();
     },
   };
+  batchedSinks.set(sink, (text, onResult, isCurrent) => {
+    enqueueBatchedAnnouncement(doc, {
+      canDeliver: (modal) => (isCurrent ? isCurrent() : true) && canDeliver(text, modal),
+      deliver: (modal) => deliver(text, modal),
+      onResult,
+    });
+  });
   return sink;
 }

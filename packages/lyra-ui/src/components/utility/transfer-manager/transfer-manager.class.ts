@@ -16,6 +16,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraPaginationChangeDetail } from '../../data/pagination/pagination.class.js';
 import { rowFocusTarget, safeAction, staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
@@ -254,8 +255,15 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private summary = totalTransferMetrics(this.rows, this.samples);
   private bulkActions: readonly TransferBulkAction[] = [];
   private enabledBulkActions: ReadonlySet<TransferBulkAction> = new Set();
+  /** Whether any row contributes to the overall progress percentage (not error/cancelled). */
+  private hasMeasuredRows = false;
   /** Whether any row action names an `lr-icon`, so its registration is needed. */
   private namesIcons = false;
+  /** IDs rendered on the latest list pass, shared with `TransferRowFocusController` to avoid DOM queries. */
+  private renderedRowIds: readonly string[] = [];
+  private readonly lightChildrenObserver = new OwnedMutationObserver(this, () => {
+    this.requestUpdate();
+  });
   @state() private rateStale = false;
   private staleTimer?: number;
   /** The window that scheduled `staleTimer`, so an adopted host clears it in the same realm. */
@@ -297,6 +305,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }, { siblings: false });
     this.rowFocus = new TransferRowFocusController(this, {
       has: id => this.rows.some(row => row.id === id),
+      previousIds: () => this.renderedRowIds,
       named: id => this.focusAfterRemoval?.(id),
       resting: () => this.restingTarget,
     });
@@ -328,6 +337,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.lightChildrenObserver.observe(this, { childList: true });
     if (this.hasUpdated) {
       this.observeRows();
       this.sample();
@@ -337,6 +347,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.lightChildrenObserver.clear();
     this.samples = new Map();
     this.seen = undefined;
     this.clearStaleTimer();
@@ -407,20 +418,57 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   }
 
   private sample(): void {
+    const rows = this.rows;
     const now = this.ownerDocument?.defaultView?.performance.now();
-    if (this.isConnected && now !== undefined) this.samples = sampleTransfers(this.rows, this.samples, now);
+    if (this.isConnected && now !== undefined) this.samples = sampleTransfers(rows, this.samples, now);
     this.rateStale = false;
     this.clearStaleTimer();
+    let hasActive = false;
+    let hasMeasured = false;
+    let namesIcons = false;
+    let canMask = 0;
+    let enabledMask = 0;
+    const allActionsMask = (1 << BULK_ACTIONS.length) - 1;
+    // Fuse active/measured/icon/bulk-action checks into one early-exiting pass over the queue.
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex]!;
+      if (!hasActive && row.status === 'active') hasActive = true;
+      if (!hasMeasured && row.status !== 'error' && row.status !== 'cancelled') hasMeasured = true;
+      if (!namesIcons && row.actions) {
+        for (let actionIndex = 0; actionIndex < row.actions.length; actionIndex += 1) {
+          if (row.actions[actionIndex]!.iconName !== undefined) {
+            namesIcons = true;
+            break;
+          }
+        }
+      }
+      if (canMask !== allActionsMask || enabledMask !== allActionsMask) {
+        for (let i = 0; i < BULK_ACTIONS.length; i += 1) {
+          const bit = 1 << i;
+          if ((canMask & bit) !== 0 && (enabledMask & bit) !== 0) continue;
+          const action = BULK_ACTIONS[i]!;
+          if ((canMask & bit) === 0 && canTransferRowAction(row, action)) canMask |= bit;
+          if ((enabledMask & bit) === 0 && isTransferRowActionEnabled(row, action)) {
+            canMask |= bit;
+            enabledMask |= bit;
+          }
+        }
+      }
+      if (hasActive && hasMeasured && namesIcons && canMask === allActionsMask && enabledMask === allActionsMask) {
+        break;
+      }
+    }
     const view = this.ownerDocument?.defaultView;
-    if (this.isConnected && view && this.rows.some(row => row.status === 'active')) {
+    if (this.isConnected && view && hasActive) {
       const delay = finiteDuration((this.constructor as typeof LyraTransferManager).staleRateMs, 10_000);
       this.staleTimerHost = view;
       this.staleTimer = view.setTimeout(() => { this.staleTimer = undefined; this.staleTimerHost = undefined; this.rateStale = true; }, delay);
     }
-    this.summary = totalTransferMetrics(this.rows, this.samples);
-    this.bulkActions = BULK_ACTIONS.filter(action => this.rows.some(row => canTransferRowAction(row, action)));
-    this.enabledBulkActions = new Set(this.bulkActions.filter(action => this.rows.some(row => isTransferRowActionEnabled(row, action))));
-    this.namesIcons = this.rows.some(row => row.actions?.some(action => action.iconName !== undefined));
+    this.summary = totalTransferMetrics(rows, this.samples);
+    this.hasMeasuredRows = hasMeasured;
+    this.bulkActions = BULK_ACTIONS.filter((_, i) => (canMask & (1 << i)) !== 0);
+    this.enabledBulkActions = new Set(BULK_ACTIONS.filter((_, i) => (enabledMask & (1 << i)) !== 0));
+    this.namesIcons = namesIcons;
   }
 
   private requestAction(action: TransferBulkAction, id?: string): void {
@@ -516,12 +564,33 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }</div>`;
   }
 
-  private renderRow(row: LyraTransfer, index: number): TemplateResult {
+  private activeSlottedNames(): ReadonlySet<string> | undefined {
+    if (this.childElementCount === 0) return undefined;
+    const names = new Set<string>();
+    const children = this.children;
+    for (let index = 0; index < children.length; index += 1) {
+      const slotName = children[index]!.getAttribute('slot');
+      if (slotName) names.add(slotName);
+    }
+    return names.size > 0 ? names : undefined;
+  }
+
+  private renderRow(
+    row: LyraTransfer,
+    index: number,
+    slottedNames: ReadonlySet<string> | undefined,
+  ): TemplateResult {
     const value = transferMetrics(row, this.samples.get(row.id));
     const content = this.renderContent?.(row) ?? nothing;
+    const iconSlot = `icon-${row.id}`;
+    const contentSlot = `content-${row.id}`;
+    const hasIconSlot = slottedNames?.has(iconSlot) === true;
+    const hasContentSlot = slottedNames?.has(contentSlot) === true;
+    const fallbackContent =
+      content === nothing || content === '' ? nothing : html`<div part="content">${content}</div>`;
     return html`<li part="item" data-id=${row.id} data-status=${row.status}
       aria-posinset=${index + 1} aria-setsize=${this.rows.length}
-    ><div class="title"><slot name=${`icon-${row.id}`} aria-hidden="true"></slot><bdi part="name">${row.name}</bdi></div><span part="status" data-status-variant=${row.statusVariant ?? nothing}>${
+    ><div class="title">${hasIconSlot ? html`<slot name=${iconSlot} aria-hidden="true"></slot>` : nothing}<bdi part="name">${row.name}</bdi></div><span part="status" data-status-variant=${row.statusVariant ?? nothing}>${
       row.statusText === undefined ? this.localize(STATUS_LABEL[row.status]) : bdi(row.statusText)
     }</span>${
       row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing
@@ -529,9 +598,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       row.showMetrics === false ? nothing : this.metrics(value)
     }<div part="item-actions">${repeat(this.rowBuiltInActions(row), action => action,
       action => this.actionButton(action, row))}${row.actions ? repeat(row.actions, custom => custom.id,
-      custom => this.customActionButton(custom, row)) : nothing}</div><slot name=${`content-${row.id}`}>${
-      content === nothing || content === '' ? nothing : html`<div part="content">${content}</div>`
-    }</slot></li>`;
+      custom => this.customActionButton(custom, row)) : nothing}</div>${
+      hasContentSlot ? html`<slot name=${contentSlot}>${fallbackContent}</slot>` : fallbackContent
+    }</li>`;
   }
 
   private renderList(): TemplateResult {
@@ -540,8 +609,11 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const start = this.withPagination ? (this.shownPage - 1) * size : 0;
     const end = this.withPagination ? start + size : this.visibleCount;
     const more = this.withPagination ? 0 : Math.min(size, count - this.visibleCount);
+    const slice = count ? this.rows.slice(start, end) : [];
+    this.renderedRowIds = slice.map(row => row.id);
+    const slottedNames = count ? this.activeSlottedNames() : undefined;
     return html`${count ? html`<ul part="list" role="list" @focusin=${this.rowFocus.onFocusin} @focusout=${this.rowFocus.onFocusout}>${
-      repeat(this.rows.slice(start, end), row => row.id, (row, index) => this.renderRow(row, start + index))
+      repeat(slice, row => row.id, (row, index) => this.renderRow(row, start + index, slottedNames))
     }</ul>` : this.embedded ? nothing : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
       more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += size; }}>${
         this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
@@ -568,7 +640,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const count = this.rows.length;
     const countLabel = this.localize('transferManagerCount', undefined, { count: this.formatLocaleNumber(count), pluralCount: count });
     // Failed and cancelled rows leave the aggregate, so a queue of only those has no percentage.
-    const measured = this.rows.some(row => row.status !== 'error' && row.status !== 'cancelled');
+    const measured = this.hasMeasuredRows;
+    if (this.collapsed) this.renderedRowIds = [];
     const percent = this.summary.progress === undefined || !measured ? undefined
       // Round down so an unfinished queue never reads 100 %.
       : this.formatLocaleNumber(Math.floor(this.summary.progress) / 100, { style: 'percent', maximumFractionDigits: 0 });

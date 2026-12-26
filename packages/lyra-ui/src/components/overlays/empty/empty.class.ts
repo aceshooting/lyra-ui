@@ -6,6 +6,7 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from '../../../internal/heading-semantics.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText, isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
+import { fastPlainAnnouncementText } from '../../../internal/announcement-text.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -146,7 +147,7 @@ export class LyraEmpty extends LyraElement {
   // real slot assignment in JS instead and key the CSS off these instead.
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly contentText = new AccessibleTextController(
-    this, ['heading', 'description'], () => this.announceCurrentContent(), [], true, false, false,
+    this, ['heading', 'description'], () => this.announceCurrentContent(), [], false, false, false,
   );
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcementsArmed = false;
@@ -164,8 +165,10 @@ export class LyraEmpty extends LyraElement {
     // for that update and seed it as the new baseline before treating later mutations as live.
     void this.updateComplete.then(() => {
       if (!this.isConnected || generation !== this.announcementGeneration) return;
-      this.lastAnnouncementText = this.announcementText();
-      this.contentText.bind();
+      this.syncContentTextObserver();
+      this.lastAnnouncementText = this.announce
+        ? this.announcementText()
+        : this.seedAnnouncementText();
       this.announcementsArmed = true;
       // Opted-in initial content goes through the one existing announcement path, so accessibility
       // visibility and slot-flattened text resolve exactly as they do for a later change. `force`
@@ -182,6 +185,7 @@ export class LyraEmpty extends LyraElement {
     this.announcementGeneration += 1;
     this.announcementsArmed = false;
     this.lastAnnouncementText = '';
+    this.contentText.setEnabled(false);
     super.disconnectedCallback();
   }
 
@@ -193,21 +197,54 @@ export class LyraEmpty extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.announceCurrentContent();
+    if (changed.has('heading') || changed.has('description')) {
+      this.announceCurrentContent();
+    }
   }
 
-  private slotContent(name: 'heading' | 'description'): { assigned: boolean; text: string } {
+  private hasSlottedAnnouncementContent(): boolean {
+    const root = this.shadowRoot;
+    if (!root) return false;
+    const heading = root.querySelector<HTMLSlotElement>('slot[name="heading"]');
+    if (heading && heading.assignedNodes().length > 0) return true;
+    const description = root.querySelector<HTMLSlotElement>('slot[name="description"]');
+    return Boolean(description && description.assignedNodes().length > 0);
+  }
+
+  private syncContentTextObserver(): void {
+    this.contentText.setEnabled(this.hasSlottedAnnouncementContent());
+  }
+
+  private slotContent(name: 'heading' | 'description', allowStyleFreeFastPath = false): { assigned: boolean; text: string } {
     const selector = `slot[name="${name}"]`;
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(selector);
+    const direct = slot?.assignedNodes() ?? [];
+    if (direct.length === 0) return { assigned: false, text: '' };
+    const flattened = slot!.assignedNodes({ flatten: true });
+    if (allowStyleFreeFastPath) {
+      const fast = fastPlainAnnouncementText(flattened);
+      if (fast !== undefined) return { assigned: true, text: fast };
+    }
     return {
       // Native slot fallback is suppressed by direct assignment, even when the assigned branch is
       // empty or accessibility-hidden. Keep that fact separate from the flattened text extractor.
-      assigned: (slot?.assignedNodes() ?? []).length > 0,
-      text: (slot?.assignedNodes({ flatten: true }) ?? [])
+      assigned: true,
+      text: flattened
         // The wrapper's `hidden` lags the slot assignment by a render, so it must not gate the text.
         .map((node) => composedAccessibilityText(node, { skipRootAncestorValidation: true, requireRendered: false }))
         .join(' '),
     };
+  }
+
+  /** Baseline text for a silent mount (`announce === false`): skips ancestor computed-style walks
+   *  and reads plain slotted content without forcing `getComputedStyle()`. */
+  private seedAnnouncementText(): string {
+    const headingSlot = this.slotContent('heading', true);
+    const descriptionSlot = this.slotContent('description', true);
+    return [
+      headingSlot.assigned ? headingSlot.text : this.heading,
+      descriptionSlot.assigned ? descriptionSlot.text : this.description,
+    ].join(' ').replace(/\s+/g, ' ').trim();
   }
 
   private announcementText(): string {
@@ -230,6 +267,13 @@ export class LyraEmpty extends LyraElement {
 
   private readonly onHeadingSlotChange = (): void => {
     if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
+    this.syncContentTextObserver();
+    this.announceCurrentContent();
+  };
+
+  private readonly onDescriptionSlotChange = (): void => {
+    this.syncContentTextObserver();
+    this.announceCurrentContent();
   };
 
   /**
@@ -279,7 +323,7 @@ export class LyraEmpty extends LyraElement {
           ><slot name="heading" @slotchange=${this.onHeadingSlotChange}>${this.heading}</slot></div
         >
         <p part="description" ?hidden=${!hasDescription}
-          ><slot name="description">${this.description}</slot></p
+          ><slot name="description" @slotchange=${this.onDescriptionSlotChange}>${this.description}</slot></p
         >
         <div part="actions" ?hidden=${!this.slotPresence.has('actions')}
           ><slot name="actions"></slot></div

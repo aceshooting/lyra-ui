@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-video.js';
 import type { LyraVideo } from '../../lr-video.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -259,10 +259,12 @@ it('withdraws a scrub preview while the duration is unknown and restores it when
     await waitUntil(() => { move(); return preview()?.src === POSTER; }, 'the VTT cue supplies the preview');
     await setDuration(NaN);
     move();
+    await nextFrame();
     await el.updateComplete;
     expect(preview() === null).to.equal(true);
     await setDuration(10);
     move();
+    await nextFrame();
     await el.updateComplete;
     expect(preview()?.src).to.equal(POSTER);
   } finally { URL.revokeObjectURL(url); }
@@ -408,5 +410,77 @@ it('paints forced-colors hover and press outlines on poster play and toolbar con
   } finally {
     await resetMouse();
     await setForcedColors('none');
+  }
+});
+
+it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders and reads geometry before writing styles', async () => {
+  const sheet = new Blob([`WEBVTT\n\n00:00.000 --> 00:10.000\n${POSTER}\n`], { type: 'text/vtt' });
+  const url = URL.createObjectURL(sheet);
+  try {
+    const el = await fixture<LyraVideo>(html`<lr-video thumbnails=${url} style="inline-size: 400px"></lr-video>`);
+    const media = el.getVideoElement()!;
+    Object.defineProperty(media, 'duration', { configurable: true, value: 10 });
+    media.dispatchEvent(new Event('durationchange'));
+    await el.updateComplete;
+
+    const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+    const track = timeline.getBoundingClientRect();
+    const preview = (): HTMLImageElement | null => el.shadowRoot!.querySelector('[part="thumbnail"] img');
+    await waitUntil(() => {
+      timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: track.left + track.width * 0.2 }));
+      return preview()?.src === POSTER;
+    }, 'the initial thumbnail cue renders');
+    await nextFrame();
+    await el.updateComplete;
+
+    const thumbnail = el.shadowRoot!.querySelector<HTMLElement>('[part="thumbnail"]')!;
+    let litUpdates = 0;
+    const origRequestUpdate = el.requestUpdate.bind(el);
+    el.requestUpdate = ((...args: Parameters<typeof el.requestUpdate>) => {
+      litUpdates += 1;
+      return origRequestUpdate(...args);
+    }) as typeof el.requestUpdate;
+
+    // 20 rapid intra-cue pointermove events must coalesce per frame and trigger 0 Lit renders.
+    const beforeInset = thumbnail.style.insetInlineStart;
+    for (let step = 1; step <= 20; step += 1) {
+      const ratio = 0.25 + (step / 20) * 0.5;
+      timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: track.left + track.width * ratio }));
+    }
+    await nextFrame();
+    await el.updateComplete;
+    expect(litUpdates, 'intra-cue pointermove updates position imperatively without Lit renders').to.equal(0);
+    expect(thumbnail.style.insetInlineStart).to.not.equal(beforeInset);
+
+    // positionThumbnail reads geometry/computed style before writing inline styles.
+    const order: Array<'read' | 'write'> = [];
+    const origGetComputedStyle = window.getComputedStyle;
+    const origTimelineRect = timeline.getBoundingClientRect.bind(timeline);
+    const origSetProp = thumbnail.style.setProperty.bind(thumbnail.style);
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      if (target === el || target === thumbnail) order.push('read');
+      return origGetComputedStyle.call(window, target, pseudo);
+    }) as typeof window.getComputedStyle;
+    timeline.getBoundingClientRect = () => {
+      order.push('read');
+      return origTimelineRect();
+    };
+    thumbnail.style.setProperty = (name: string, value: string | null, priority?: string): void => {
+      order.push('write');
+      origSetProp(name, value, priority);
+    };
+    try {
+      (el as unknown as { positionThumbnail(): void }).positionThumbnail();
+      expect(order.filter((step) => step === 'read').length).to.be.greaterThan(0);
+      expect(order.filter((step) => step === 'write').length).to.be.greaterThan(0);
+      expect(order.lastIndexOf('read'), 'all thumbnail reads finish before any style write').to.be.lessThan(order.indexOf('write'));
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+      delete (timeline as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+      thumbnail.style.setProperty = origSetProp;
+      el.requestUpdate = origRequestUpdate;
+    }
+  } finally {
+    URL.revokeObjectURL(url);
   }
 });

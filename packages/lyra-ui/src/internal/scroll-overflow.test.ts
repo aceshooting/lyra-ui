@@ -410,11 +410,13 @@ describe('ScrollOverflowController', () => {
 
       scrollWidth = 400;
       stale.callback([], stale.observer);
+      await layoutPassDone();
       expect(
         track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE),
         'a callback retained by the old owner must not measure the new binding',
       ).to.be.false;
       ambient.records[0]!.callback([], ambient.records[0]!.observer);
+      await layoutPassDone();
       expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
     } finally {
       host.disconnect();
@@ -570,6 +572,7 @@ describe('ScrollOverflowController', () => {
     controller.observeExtra([child]);
     child.style.inlineSize = '400px';
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await layoutPassDone();
     expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.be.true;
   });
 });
@@ -644,5 +647,63 @@ describe('scrollEdgePosition', () => {
     expect(scrollEdgePosition(tall, false, true)).to.deep.equal({ atStart: false, atEnd: true });
     const fits = await fixture<HTMLElement>(html`<div style="overflow:auto"><p>short</p></div>`);
     expect(scrollEdgePosition(fits, true, false)).to.deep.equal({ atStart: true, atEnd: true });
+  });
+
+  it('batches concurrent ResizeObserver deliveries so all scrollWidth reads precede attribute writes', async () => {
+    const OriginalRO = window.ResizeObserver;
+    const callbacks: ResizeObserverCallback[] = [];
+    window.ResizeObserver = class StubResizeObserver {
+      constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver;
+    const hosts: Array<ReturnType<typeof makeHost>> = [];
+    const tracks: HTMLElement[] = [];
+    const order: Array<'read' | 'write'> = [];
+    const scrollWidthDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+    try {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        ${Array.from({ length: 4 }, () => html`
+          <div style="inline-size:80px;overflow:auto"><div style="inline-size:300px;block-size:10px"></div></div>
+        `)}
+      </div>`);
+      tracks.push(...Array.from(wrapper.children) as HTMLElement[]);
+      for (const el of tracks) {
+        const host = makeHost();
+        hosts.push(host);
+        new ScrollOverflowController(host, () => el);
+        host.connect();
+      }
+      await layoutPassDone();
+      for (const el of tracks) {
+        el.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
+        el.removeAttribute(SCROLL_END_ATTRIBUTE);
+        Object.defineProperty(el, 'scrollWidth', {
+          configurable: true,
+          get() {
+            order.push('read');
+            return scrollWidthDesc.get!.call(this) as number;
+          },
+        });
+        const origToggle = el.toggleAttribute.bind(el);
+        el.toggleAttribute = (name: string, force?: boolean): boolean => {
+          order.push('write');
+          return origToggle(name, force);
+        };
+      }
+      for (const cb of callbacks) cb([], {} as ResizeObserver);
+      await layoutPassDone();
+      expect(order.filter((step) => step === 'read').length).to.equal(4);
+      expect(order.filter((step) => step === 'write').length).to.be.at.least(4);
+      expect(order.lastIndexOf('read')).to.be.lessThan(order.indexOf('write'));
+      for (const el of tracks) {
+        expect(el.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(true);
+      }
+    } finally {
+      for (const host of hosts) host.disconnect();
+      for (const el of tracks) delete (el as Partial<Record<string, unknown>>)['scrollWidth'];
+      window.ResizeObserver = OriginalRO;
+    }
   });
 });

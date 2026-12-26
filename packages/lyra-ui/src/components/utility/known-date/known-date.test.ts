@@ -419,7 +419,9 @@ it('recreates its error observer in the adopted owner realm', async () => {
     configurable: true,
     value: TrackingMutationObserver,
   });
-  const el = (await fixture(html` <lr-known-date error-text="Initial frame error"></lr-known-date> `)) as LyraKnownDate;
+  const el = (await fixture(
+    html`<lr-known-date><span slot="error">Initial frame error</span></lr-known-date>`,
+  )) as LyraKnownDate;
   el.remove();
   try {
     frameDocument.body.append(frameDocument.adoptNode(el));
@@ -1002,4 +1004,33 @@ it('freezes parts snapshots, contains throwing field coercions, removes blank mi
   el.readonly = true;
   expect(validityCalls).to.equal(1);
   expect(el.hasAttribute('readonly')).to.equal(true);
+});
+
+it('defers the error-slot MutationObserver until an error slot is present and still announces dynamically slotted errors', async () => {
+  const origObserve = MutationObserver.prototype.observe;
+  let contentObservations = 0;
+  MutationObserver.prototype.observe = function (this: MutationObserver, target: Node, options?: MutationObserverInit): void {
+    if (target instanceof HTMLElement && target.localName === 'lr-known-date' && (options?.childList || options?.characterData || options?.subtree)) {
+      contentObservations += 1;
+    }
+    return origObserve.call(this, target, options);
+  };
+  try {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date label="Birth date"></lr-known-date>`);
+    await el.updateComplete;
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(contentObservations, 'plain known-date without error slot attaches no error content MutationObserver').to.equal(0);
+
+    const err = document.createElement('span');
+    err.slot = 'error';
+    err.textContent = 'Date required';
+    el.append(err);
+    await el.updateComplete;
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(contentObservations, 'slotting an error child arms the error MutationObserver').to.be.at.least(1);
+    const sink = document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`)!;
+    expect(sink.lastElementChild?.textContent).to.equal('Date required');
+  } finally {
+    MutationObserver.prototype.observe = origObserve;
+  }
 });

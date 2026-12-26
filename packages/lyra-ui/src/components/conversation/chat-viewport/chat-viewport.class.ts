@@ -517,7 +517,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     super.updated(changed);
     if (changed.has('live')) this.announcements.setExclusiveChannel(this.livePoliteness);
     if (!this.livePoliteness || this.effectiveLiveSettle === null) this.clearSettlingNodes();
-    this.unreadBoundaryEl?.setAttribute('aria-label', this.localize('newMessages'));
+    if (this.unreadBoundaryEl) {
+      const unreadLabel = this.localize('newMessages');
+      if (this.unreadBoundaryEl.getAttribute('aria-label') !== unreadLabel) {
+        this.unreadBoundaryEl.setAttribute('aria-label', unreadLabel);
+      }
+    }
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (changed.has('follow')) {
@@ -805,19 +810,21 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private updateUnreadDividerPosition(): void {
     const unreadStartIndex = this.effectiveUnreadStartIndex;
     if (this.listenedVirtualList || unreadStartIndex == null) {
-      this.unreadDividerTop = null;
-      this.syncSemanticUnreadBoundary();
+      if (this.unreadDividerTop !== null) this.unreadDividerTop = null;
+      if (this.unreadBoundaryEl) this.syncSemanticUnreadBoundary();
       return;
     }
     const content = this.contentEl;
     const children = this.messageElements;
     const target = children[unreadStartIndex];
     if (!target || !content) {
-      this.unreadDividerTop = null;
-      this.syncSemanticUnreadBoundary();
+      if (this.unreadDividerTop !== null) this.unreadDividerTop = null;
+      if (this.unreadBoundaryEl) this.syncSemanticUnreadBoundary();
       return;
     }
-    this.syncSemanticUnreadBoundary(target);
+    // Read all geometry before inserting or updating the out-of-flow semantic separator so light-DOM
+    // mutations never invalidate layout ahead of the getBoundingClientRect() calls.
+    //
     // `offsetTop`/`offsetParent` don't cross the shadow boundary the way this needs: a slotted
     // (light-DOM) row's offsetParent search only walks its light-DOM ancestors, which stops at
     // this host element itself -- it never reaches the shadow-side [part="content"] this divider
@@ -831,11 +838,14 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // edge. Rows that touch keep the previous position exactly, since both edges then coincide.
     const targetTop = target.getBoundingClientRect().top;
     const previousBottom = children[unreadStartIndex - 1]?.getBoundingClientRect().bottom;
+    const contentTop = content.getBoundingClientRect().top;
     const boundaryTop =
       previousBottom !== undefined && previousBottom < targetTop
         ? finiteMidpoint(previousBottom, targetTop)
         : targetTop;
-    this.unreadDividerTop = boundaryTop - content.getBoundingClientRect().top;
+    const nextTop = boundaryTop - contentTop;
+    if (this.unreadDividerTop !== nextTop) this.unreadDividerTop = nextTop;
+    this.syncSemanticUnreadBoundary(target);
   }
 
   private syncSemanticUnreadBoundary(target?: HTMLElement): void {
@@ -847,12 +857,22 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const parent = target.parentNode;
     if (!parent) return;
     const boundary = this.unreadBoundaryEl ?? this.ownerDocument.createElement('div');
-    boundary.setAttribute('data-lr-chat-viewport-unread-boundary', '');
-    boundary.setAttribute('role', 'separator');
-    boundary.setAttribute('aria-label', this.localize('newMessages'));
+    if (!boundary.hasAttribute('data-lr-chat-viewport-unread-boundary')) {
+      boundary.setAttribute('data-lr-chat-viewport-unread-boundary', '');
+    }
+    if (boundary.getAttribute('role') !== 'separator') {
+      boundary.setAttribute('role', 'separator');
+    }
+    const label = this.localize('newMessages');
+    if (boundary.getAttribute('aria-label') !== label) {
+      boundary.setAttribute('aria-label', label);
+    }
     const targetSlot = target.getAttribute('slot');
-    if (targetSlot === null) boundary.removeAttribute('slot');
-    else boundary.setAttribute('slot', targetSlot);
+    if (targetSlot === null) {
+      if (boundary.hasAttribute('slot')) boundary.removeAttribute('slot');
+    } else if (boundary.getAttribute('slot') !== targetSlot) {
+      boundary.setAttribute('slot', targetSlot);
+    }
     if (boundary.parentNode !== parent || boundary.nextSibling !== target) parent.insertBefore(boundary, target);
     this.unreadBoundaryEl = boundary;
     this.knownProjectedNodes.add(boundary);
@@ -1050,8 +1070,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.reachedEdges = edges;
       return;
     }
-    // Before the reach events: a listener may prepend history synchronously.
-    this.trackReadingAnchor();
+    // Before the reach events: a listener may prepend history synchronously. Skip while actively
+    // following at the bottom (and not at the start edge), where the next follow scroll would
+    // immediately discard the anchor anyway.
+    if (!this.follow || !atBottom || edges.start) this.trackReadingAnchor();
     this.trackReachedEdges(edges.start, atBottom);
     // Any move away from the divider the transcript opened at, without a layout change, is a reader's.
     const landing = this.landing ? this.landingPosition : undefined;
@@ -1108,7 +1130,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.growthFrame.schedule(() => {
       this.updateUnreadDividerPosition();
       if (this.follow) this.followLayout();
-      this.requestUpdate();
+      if (!this.follow || this.effectiveUnreadStartIndex !== null) this.requestUpdate();
     });
   }
 
@@ -1157,6 +1179,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       if (hasContentChange) break;
     }
     if (hasContentChange) {
+      this.messageElementsCache = null;
       if (this.landed) this.landing = false;
       this.scheduleGrowthTick();
     }

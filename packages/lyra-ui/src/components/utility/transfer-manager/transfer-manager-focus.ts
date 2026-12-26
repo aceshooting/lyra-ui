@@ -6,6 +6,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 
 interface HeldRowFocus {
   readonly id: string;
+  readonly row: HTMLElement;
   readonly target: Element;
   /** Selector of the same action in another row, when focus was on one that is safe to repeat. */
   readonly action?: string;
@@ -14,6 +15,8 @@ interface HeldRowFocus {
 export interface TransferRowFocusOptions {
   /** Whether the transfer is still in the queue, shown or not. */
   readonly has: (id: string) => boolean;
+  /** Rendered row IDs from the previous render, avoiding a DOM query on every progress tick. */
+  readonly previousIds?: () => readonly string[];
   /** Application-chosen target for a removed transfer. */
   readonly named: (id: string) => HTMLElement | null | undefined;
   /** Where focus rests when no row is left to take it. */
@@ -96,17 +99,28 @@ export class TransferRowFocusController implements ReactiveController {
     const active = shadowFocusTarget(this.host);
     const row = active?.closest<HTMLElement>('[part="item"]');
     if (active && row && this.held?.target !== active) this.hold(row, active);
-    if (this.held) this.order = this.rows().map(item => item.dataset['id']!);
+    if (this.held) {
+      this.order = this.options.previousIds
+        ? this.options.previousIds()
+        : this.rows().map(item => item.dataset['id']!);
+    }
   }
 
   hostUpdated(): void {
     const held = this.held;
     if (!held) return;
-    const rows = new Map(this.rows().map(row => [row.dataset['id']!, row]));
-    const kept = rows.get(held.id);
     // Slotted controls belong to the application, which may disable one only for a moment.
     const disabled = held.target.getRootNode() === this.host.renderRoot && held.target.matches(':disabled');
-    if (kept && held.target.isConnected && !disabled) return;
+    // Fast path: when the held row and control are still mounted and enabled, skip scanning rows.
+    if (held.row.isConnected && held.row.dataset['id'] === held.id && held.target.isConnected && !disabled) {
+      return;
+    }
+    const rows = new Map(this.rows().map(row => [row.dataset['id']!, row]));
+    const kept = rows.get(held.id);
+    if (kept && held.target.isConnected && !disabled) {
+      this.held = { ...held, row: kept };
+      return;
+    }
     this.held = undefined;
     const doc = this.host.ownerDocument;
     const active = deepActiveElementIn(doc);
@@ -134,7 +148,7 @@ export class TransferRowFocusController implements ReactiveController {
   }
 
   private hold(row: HTMLElement, target: Element): void {
-    this.held = { id: row.dataset['id']!, target, action: actionSelector(target) };
+    this.held = { id: row.dataset['id']!, row, target, action: actionSelector(target) };
   }
 
   private rows(): HTMLElement[] {

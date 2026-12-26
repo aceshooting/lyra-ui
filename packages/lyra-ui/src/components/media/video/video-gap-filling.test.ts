@@ -1,5 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { aTimeout, fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-video.js';
 import '../../lr-video-playlist.js';
 import type { LyraVideo } from '../../lr-video.js';
@@ -636,6 +636,7 @@ describe('lr-video remediation', () => {
       const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
       const left = timeline.getBoundingClientRect().left;
       timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: left + 1, bubbles: true }));
+      await nextFrame();
       await el.updateComplete;
       const thumb = el.shadowRoot!.querySelector<HTMLElement>('[part="thumbnail"]')!;
       const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part~="video-wrapper"]')!;

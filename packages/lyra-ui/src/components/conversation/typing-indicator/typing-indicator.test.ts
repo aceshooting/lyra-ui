@@ -1,5 +1,6 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-typing-indicator.js';
 import type { LyraTypingIndicator } from '../../lr-typing-indicator.js';
@@ -569,4 +570,48 @@ it('normalizes invalid or removed reflected shape, size, and label-placement att
   expect(el.shape).to.equal('dots');
   expect(el.size).to.equal('m');
   expect(el.labelPlacement).to.equal('none');
+});
+
+it('batches live-region visibility checks ahead of DOM appends when mounting multiple indicators', async () => {
+  const order: Array<'read' | 'write'> = [];
+  const origGetComputedStyle = window.getComputedStyle;
+  const origAppendChild = Node.prototype.appendChild;
+  const hostSet = new Set<Element>();
+  try {
+    window.getComputedStyle = ((el: Element, pseudo?: string | null) => {
+      if (hostSet.has(el)) order.push('read');
+      return origGetComputedStyle.call(window, el, pseudo);
+    }) as typeof window.getComputedStyle;
+    Node.prototype.appendChild = function <T extends Node>(this: Node, child: T): T {
+      if (this instanceof HTMLElement && this.hasAttribute(ANNOUNCEMENT_SINK_ATTRIBUTE)) {
+        order.push('write');
+      }
+      return origAppendChild.call(this, child) as T;
+    };
+    const wrapper = await fixture<HTMLDetailsElement>(html`
+      <details open>
+        <summary>Indicators</summary>
+        ${Array.from({ length: 5 }, (_, index) => html`
+          <lr-typing-indicator label="Agent ${index} typing"></lr-typing-indicator>
+        `)}
+      </details>
+    `);
+    const indicators = Array.from(wrapper.querySelectorAll<LyraTypingIndicator>('lr-typing-indicator'));
+    for (const indicator of indicators) hostSet.add(indicator);
+    order.length = 0;
+    for (const [index, indicator] of indicators.entries()) {
+      indicator.label = `Agent ${index} drafting`;
+    }
+    await Promise.all(indicators.map((indicator) => indicator.updateComplete));
+    const announced = sinkTexts('polite');
+    for (let index = 0; index < indicators.length; index += 1) {
+      expect(announced).to.include(`Agent ${index} drafting`);
+    }
+    expect(order.filter((step) => step === 'read').length).to.be.at.least(indicators.length);
+    expect(order.filter((step) => step === 'write').length).to.be.at.least(indicators.length);
+    expect(order.lastIndexOf('read')).to.be.lessThan(order.indexOf('write'));
+  } finally {
+    window.getComputedStyle = origGetComputedStyle;
+    Node.prototype.appendChild = origAppendChild;
+  }
 });

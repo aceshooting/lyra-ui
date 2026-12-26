@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-code-editor.js';
 import type { LyraCodeEditor } from '../../lr-code-editor.js';
@@ -186,10 +186,12 @@ it('reads a live textarea line height without reacquiring computed styles on eve
     // The line height calculations use the text origin inside the padded track.
     editor.scrollTop = blockStartPadding + 1200;
     for (let i = 0; i < 4; i++) editor.dispatchEvent(new Event('scroll'));
+    await nextFrame();
     await el.updateComplete;
     expect(firstRow()).to.equal(41);
     field.style.lineHeight = '24px';
     editor.dispatchEvent(new Event('scroll'));
+    await nextFrame();
     await el.updateComplete;
     expect(firstRow()).to.equal(31);
     expect(reads).to.be.at.most(1);

@@ -3,6 +3,7 @@ import '../../lr-button.js';
 import { expectOutlineInsideClip } from '../../../../test/focus-outline.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import '../../lr-widget.js';
 import '../../lr-switch.js';
 import type { LyraWidget } from '../../lr-widget.js';
@@ -237,5 +238,91 @@ it('keeps the focus rings of the first and last slotted actions inside the scrol
     const base = button.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
     await focusByKeyboard(base);
     expectOutlineInsideClip(base, actions);
+  }
+});
+
+it('defers action-slot overflow measurement and batches ResizeObserver reads ahead of writes across widgets', async () => {
+  const OriginalRO = window.ResizeObserver;
+  const callbacks: ResizeObserverCallback[] = [];
+  window.ResizeObserver = class StubResizeObserver {
+    constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof ResizeObserver;
+  const scrollWidthDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')!;
+  const tracks: HTMLElement[] = [];
+  try {
+    const wrapper = await fixture<HTMLElement>(html`<div style="inline-size:180px">
+      ${Array.from({ length: 12 }, (_, index) => html`
+        <lr-widget label="Widget ${index}" collapsible>
+          <button slot="actions" type="button" style="min-inline-size:260px">Long action ${index}</button>
+          Body ${index}
+        </lr-widget>
+      `)}
+    </div>`);
+    const widgets = Array.from(wrapper.querySelectorAll<LyraWidget>('lr-widget'));
+    await Promise.all(widgets.map((widget) => widget.updateComplete));
+    await layoutPassDone();
+
+    // Dynamic slotchange must not synchronously read scrollWidth on the actions row.
+    const first = widgets[0]!;
+    const firstActions = first.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+    let syncReads = 0;
+    Object.defineProperty(firstActions, 'scrollWidth', {
+      configurable: true,
+      get() {
+        syncReads += 1;
+        return scrollWidthDesc.get!.call(this) as number;
+      },
+    });
+    const extra = document.createElement('button');
+    extra.slot = 'actions';
+    extra.textContent = 'Extra';
+    first.append(extra);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(syncReads, 'slotchange schedules a layout pass instead of reading synchronously').to.equal(0);
+    delete (firstActions as Partial<Record<string, unknown>>)['scrollWidth'];
+    await layoutPassDone();
+
+    // Concurrent ResizeObserver deliveries across all widgets batch every read before the first write.
+    const order: Array<'read' | 'write'> = [];
+    for (const widget of widgets) {
+      const actions = widget.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+      tracks.push(actions);
+      actions.removeAttribute('data-scroll-overflow');
+      actions.removeAttribute('data-scroll-end');
+      Object.defineProperty(actions, 'scrollWidth', {
+        configurable: true,
+        get() {
+          order.push('read');
+          return scrollWidthDesc.get!.call(this) as number;
+        },
+      });
+      const origToggle = actions.toggleAttribute.bind(actions);
+      actions.toggleAttribute = (name: string, force?: boolean): boolean => {
+        order.push('write');
+        return origToggle(name, force);
+      };
+    }
+    for (const cb of callbacks) cb([], {} as ResizeObserver);
+    await layoutPassDone();
+    expect(order.filter((step) => step === 'read').length).to.be.at.least(widgets.length);
+    expect(order.filter((step) => step === 'write').length).to.be.at.least(widgets.length);
+    expect(order.lastIndexOf('read')).to.be.lessThan(order.indexOf('write'));
+    for (const actions of tracks) {
+      expect(actions.hasAttribute('data-scroll-overflow')).to.equal(true);
+    }
+
+    first.collapsed = true;
+    await first.updateComplete;
+    await layoutPassDone();
+    first.collapsed = false;
+    await first.updateComplete;
+    await layoutPassDone();
+    expect(firstActions.hasAttribute('data-scroll-overflow')).to.equal(true);
+  } finally {
+    for (const actions of tracks) delete (actions as Partial<Record<string, unknown>>)['scrollWidth'];
+    window.ResizeObserver = OriginalRO;
   }
 });

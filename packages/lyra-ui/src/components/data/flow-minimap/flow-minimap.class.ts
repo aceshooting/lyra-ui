@@ -11,6 +11,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
@@ -203,18 +204,48 @@ export class LyraFlowMinimap extends LyraElement {
   private invalidateDragGeometry = (): void => {
     if (this.dragState) this.dragState.geometryDirty = true;
   };
-  /** Host box last seen by the geometry observer, so a resize or a hidden-to-visible reveal
-   *  re-floors the viewport hit area without waiting for an unrelated canvas snapshot. */
+  /** Host box last seen by the geometry observer or render pass, so a resize or a hidden-to-visible
+   *  reveal re-floors the viewport hit area without waiting for an unrelated canvas snapshot, while
+   *  unchanged initial ResizeObserver deliveries skip redundant style reads and re-renders. */
   private observedClientSize = '';
-  private readonly geometryObserver = new OwnedResizeObserver(this, () => this.onGeometryResize());
-  private onGeometryResize(): void {
+  private observedWidth?: number;
+  private observedHeight?: number;
+  private metricsResolved = false;
+  private pendingObservedBox?: { readonly width: number; readonly height: number };
+  private readonly geometryFrame = new OwnedFrame(this);
+  private readonly geometryObserver = new OwnedResizeObserver(this, (entries) => this.onGeometryResize(entries));
+  private onGeometryResize(entries: readonly ResizeObserverEntry[]): void {
     this.invalidateDragGeometry();
-    const size = `${this.clientWidth}x${this.clientHeight}`;
-    if (size === this.observedClientSize) return;
+    const entry = entries.at(-1);
+    const box = entry?.contentBoxSize?.[0];
+    const width = box ? Math.round(box.inlineSize) : entry?.contentRect ? Math.round(entry.contentRect.width) : undefined;
+    const height = box ? Math.round(box.blockSize) : entry?.contentRect ? Math.round(entry.contentRect.height) : undefined;
+    this.pendingObservedBox =
+      width !== undefined && height !== undefined && Number.isFinite(width) && Number.isFinite(height)
+        ? { width, height }
+        : undefined;
+    if (!this.geometryFrame.pending) {
+      this.geometryFrame.schedule(() => this.flushGeometryResize());
+    }
+  }
+  private flushGeometryResize(): void {
+    const measured = this.pendingObservedBox;
+    this.pendingObservedBox = undefined;
+    const width = measured ? measured.width : this.clientWidth;
+    const height = measured ? measured.height : this.clientHeight;
+    const size = `${width}x${height}`;
+    const sizeChanged = size !== this.observedClientSize;
+    this.observedWidth = width;
+    this.observedHeight = height;
     this.observedClientSize = size;
     if (this.snapshot === null) return;
+    if (!sizeChanged && this.metricsResolved) return;
+    const prevMin = this.viewportMinSizePx;
+    const prevBorder = this.baseBorderPx;
     this.refreshViewportMetrics();
-    this.requestUpdate();
+    if (sizeChanged || this.viewportMinSizePx !== prevMin || this.baseBorderPx !== prevBorder) {
+      this.requestUpdate();
+    }
   }
   /** A completed pointer drag makes the
    *  browser synthesize a `click` on the captured element afterward, which bubbles up into the
@@ -275,6 +306,7 @@ export class LyraFlowMinimap extends LyraElement {
       { host: this },
     );
     this.baseBorderPx = Math.max(0, finiteNumber(border as number, 0));
+    this.metricsResolved = true;
   }
 
   override disconnectedCallback(): void {
@@ -284,12 +316,23 @@ export class LyraFlowMinimap extends LyraElement {
     this.liveText = '';
     this.clearClickSuppression();
     this.companionController.disconnect();
+    this.geometryFrame.cancel();
     this.geometryObserver.disconnect();
     this.observedClientSize = '';
+    this.observedWidth = undefined;
+    this.observedHeight = undefined;
+    this.pendingObservedBox = undefined;
+    this.metricsResolved = false;
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.geometryFrame.cancel();
+    this.observedClientSize = '';
+    this.observedWidth = undefined;
+    this.observedHeight = undefined;
+    this.pendingObservedBox = undefined;
+    this.metricsResolved = false;
     this.announcements.adopted();
     this.hostDescription.adopted();
     this.companionController.adopt();
@@ -391,9 +434,14 @@ export class LyraFlowMinimap extends LyraElement {
   private mapSizePx(): { width: number; height: number } {
     // frame="plain" removes the wrapper border, so nothing insets the map.
     const inset = this.frame === 'plain' ? 0 : 2 * this.baseBorderPx;
+    const width = this.observedWidth ?? this.clientWidth;
+    const height = this.observedHeight ?? this.clientHeight;
+    if (this.observedClientSize === '') {
+      this.observedClientSize = `${width}x${height}`;
+    }
     return {
-      width: Math.max(0, this.clientWidth - inset),
-      height: Math.max(0, this.clientHeight - inset),
+      width: Math.max(0, width - inset),
+      height: Math.max(0, height - inset),
     };
   }
 

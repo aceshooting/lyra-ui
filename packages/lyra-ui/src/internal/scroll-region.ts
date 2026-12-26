@@ -72,7 +72,7 @@ export function makeScrollRegionFocusable(
     return false;
   };
   const write = (attribute: string, value: string): void => {
-    el.setAttribute(attribute, value);
+    if (el.getAttribute(attribute) !== value) el.setAttribute(attribute, value);
     added.set(attribute, value);
   };
   const add = (attribute: string, value: string): void => {
@@ -101,11 +101,10 @@ export function makeScrollRegionFocusable(
     return (overflowY && cachedScrollableY) || (overflowX && cachedScrollableX);
   };
   let disposed = false;
-  // A stop kept only for the focused body is re-checked once focus leaves it.
+  // A stop kept only for the focused body is re-checked once focus leaves it, batched with other
+  // pending scroll-region reads so sibling focusout/resize transitions never thrash layout.
   const onFocusOut = (): void => {
-    queueMicrotask(() => {
-      if (!disposed) sync();
-    });
+    if (!disposed) requestSync();
   };
   const clear = (keepFocus: boolean): void => {
     active = false;
@@ -128,7 +127,6 @@ export function makeScrollRegionFocusable(
       if (label) add('aria-label', label);
     } else clear(true);
   };
-  const sync = (): void => apply(overflows());
   const passKey = {};
   const requestSync = (): void => requestLayoutPass(el.ownerDocument, passKey, () => {
     if (disposed) return undefined;
@@ -195,7 +193,7 @@ export function makeScrollRegionFocusable(
   };
   if (Observer) {
     const own = new Observer(() => {
-      if (observer === own) sync();
+      if (observer === own) requestSync();
     });
     observer = own;
   }

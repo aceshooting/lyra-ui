@@ -26,6 +26,7 @@ import {
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { countLines } from '../../../internal/text-lines.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
@@ -572,12 +573,16 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private highlightedFor?: { highlighter: CodeEditorHighlighter; value: string };
   private highlightThemeWatcher?: InstanceType<CodeEditorHighlightRuntime['ThemeWatcher']>;
   private highlightGeometryObserver?: OwnedResizeObserver;
+  private readonly highlightGeometryFrame = new OwnedFrame(this);
   @state() private gutterWindowStart = 0;
   @state() private caretOffset = 0;
   private readonly description = new HostDescriptionController(this, () => this.textarea ?? null);
   /** Whether gutter rows carry measured wrapped positions the unwrapped template must replace. */
   private gutterRowsMeasured = false;
   private textGeometryObserver?: OwnedResizeObserver;
+  private readonly textGeometryFrame = new OwnedFrame(this);
+  private readonly scrollFrame = new OwnedFrame(this);
+  private pendingAutoFit = false;
   private textareaStyle?: CSSStyleDeclaration;
   private logicalLineCount?: { value: string; count: number };
   private wrappedLineStarts?: { value: string; offsets: number[] };
@@ -599,6 +604,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   override disconnectedCallback(): void {
     this.textareaStyle = undefined;
     this.fittedInputValue = undefined;
+    this.pendingAutoFit = false;
+    this.textGeometryFrame.cancel();
+    this.highlightGeometryFrame.cancel();
+    this.scrollFrame.cancel();
     this.textGeometryObserver?.disconnect();
     this.textGeometryObserver = undefined;
     this.highlightGeometryObserver?.disconnect();
@@ -612,6 +621,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
 
   override adoptedCallback(): void {
     this.textareaStyle = undefined;
+    this.pendingAutoFit = false;
+    this.textGeometryFrame.cancel();
+    this.highlightGeometryFrame.cancel();
+    this.scrollFrame.cancel();
     super.adoptedCallback();
     this.description.adopted();
     this.textGeometryObserver?.disconnect();
@@ -1031,7 +1044,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       this.refreshHighlightTheme();
     }
     if (!this.highlightGeometryObserver) {
-      const observer = new OwnedResizeObserver(this, () => this.syncHighlightLayer());
+      const observer = new OwnedResizeObserver(this, () => {
+        if (!this.highlightGeometryFrame.pending) {
+          this.highlightGeometryFrame.schedule(() => this.syncHighlightLayer());
+        }
+      });
       this.highlightGeometryObserver = observer;
       observer.observe(textarea, { box: 'border-box' });
     }
@@ -1208,13 +1225,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     });
   }
 
-  private syncGutterGeometry(): void {
-    const plan = this.readGutterGeometry();
-    if (plan) this.applyGutterGeometry(plan);
-  }
-
   private observeTextGeometry(): void {
     if ((this.withoutLineNumbers && this.resize !== 'auto') || !this.isConnected) {
+      this.pendingAutoFit = false;
+      this.textGeometryFrame.cancel();
       this.textGeometryObserver?.disconnect();
       this.textGeometryObserver = undefined;
       return;
@@ -1225,17 +1239,16 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     let observedInlineSize: number | undefined;
     let observedBlockSize: number | undefined;
     const observer = new OwnedResizeObserver(this, entries => {
-      if (!this.withoutLineNumbers) {
-        this.onEditorScroll();
-        this.syncGutterGeometry();
-      }
       const entry = entries.at(-1);
       const inlineSize = readInlineSize(entry);
       const blockSize = entry?.borderBoxSize?.[0]?.blockSize;
       if (inlineSize !== undefined && (inlineSize !== observedInlineSize || blockSize !== observedBlockSize)) {
         observedInlineSize = inlineSize;
         observedBlockSize = blockSize;
-        if (this.resize === 'auto') this.fitToContent();
+        if (this.resize === 'auto') this.pendingAutoFit = true;
+      }
+      if (!this.textGeometryFrame.pending) {
+        this.textGeometryFrame.schedule(() => this.flushTextGeometryResize());
       }
     });
     this.textGeometryObserver = observer;
@@ -1243,13 +1256,51 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     observer.observe(measure, { box: 'border-box' });
   }
 
-  private onEditorScroll = (): void => {
-    this.syncGutterInlinePosition();
-    if (this.withoutLineNumbers || !this.editor || !this.textarea) return;
+  /** Runs coalesced resize geometry reads in one phase before writing gutter/textarea styles. */
+  private flushTextGeometryResize(): void {
+    const runAutoFit = this.pendingAutoFit && this.resize === 'auto';
+    this.pendingAutoFit = false;
+    if (runAutoFit && this.textarea && this.textarea.value !== '') {
+      const textarea = this.textarea;
+      const computed = this.ownerDocument.defaultView?.getComputedStyle(textarea);
+      const border = computed
+        ? Number.parseFloat(computed.borderBlockStartWidth) + Number.parseFloat(computed.borderBlockEndWidth)
+        : 0;
+      textarea.style.blockSize = 'auto';
+      textarea.style.overflowY = 'hidden';
+      // Read textarea height, scroll window, and gutter geometry together in one layout pass.
+      const contentBlockSize = computed ? textarea.scrollHeight + (Number.isFinite(border) ? border : 0) : undefined;
+      const scrollState = !this.withoutLineNumbers ? this.readEditorScrollState() : null;
+      const gutterPlan = !this.withoutLineNumbers ? this.readGutterGeometry() : null;
+      if (contentBlockSize !== undefined) {
+        textarea.style.blockSize = `${contentBlockSize}px`;
+        if (computed && computed.maxBlockSize !== 'none') {
+          textarea.style.overflowY = textarea.scrollHeight > textarea.clientHeight ? 'auto' : 'hidden';
+        }
+      }
+      if (scrollState) this.applyEditorScrollState(scrollState);
+      if (gutterPlan) this.applyGutterGeometry(gutterPlan);
+      return;
+    }
+    if (runAutoFit) this.fitToContent();
+    if (this.withoutLineNumbers) return;
+    const scrollState = this.readEditorScrollState();
+    const gutterPlan = this.readGutterGeometry();
+    if (scrollState) this.applyEditorScrollState(scrollState);
+    if (gutterPlan) this.applyGutterGeometry(gutterPlan);
+  }
+
+  private readEditorScrollState(): { readonly scrollLeft: number; readonly nextWindowStart: number | undefined } | null {
+    const editor = this.editor;
+    if (!editor) return null;
+    const scrollLeft = finiteNumber(editor.scrollLeft, 0);
+    if (this.withoutLineNumbers || !this.textarea) {
+      return { scrollLeft, nextWindowStart: undefined };
+    }
     this.textareaStyle ??= this.ownerDocument.defaultView?.getComputedStyle(this.textarea);
     // The line offsets start at the text, after the block-start padding.
     const paddingStart = Number.parseFloat(this.textareaStyle?.paddingBlockStart ?? '');
-    const scrollTop = Math.max(0, this.editor.scrollTop - finiteNumber(paddingStart, 0));
+    const scrollTop = Math.max(0, editor.scrollTop - finiteNumber(paddingStart, 0));
     let firstVisible: number;
     if (this.wrapsText) {
       const offsets = this.lineStarts();
@@ -1264,11 +1315,33 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       firstVisible = low;
     } else {
       const lineHeight = Number.parseFloat(this.textareaStyle?.lineHeight ?? '');
-      if (!Number.isFinite(lineHeight) || lineHeight <= 0) return;
+      if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
+        return { scrollLeft, nextWindowStart: undefined };
+      }
       firstVisible = Math.floor(scrollTop / lineHeight);
     }
-    const next = Math.max(0, firstVisible - 20);
-    if (next !== this.gutterWindowStart) this.gutterWindowStart = next;
+    return { scrollLeft, nextWindowStart: Math.max(0, firstVisible - 20) };
+  }
+
+  private applyEditorScrollState(state: { readonly scrollLeft: number; readonly nextWindowStart: number | undefined }): void {
+    if (this.gutter) {
+      const nextTranslation = `${state.scrollLeft}px`;
+      if (this.gutter.style.getPropertyValue('--_lr-code-editor-gutter-scroll-translation') !== nextTranslation) {
+        this.gutter.style.setProperty('--_lr-code-editor-gutter-scroll-translation', nextTranslation);
+      }
+    }
+    if (state.nextWindowStart !== undefined && state.nextWindowStart !== this.gutterWindowStart) {
+      this.gutterWindowStart = state.nextWindowStart;
+    }
+  }
+
+  private onEditorScroll = (): void => {
+    if (!this.scrollFrame.pending) {
+      this.scrollFrame.schedule(() => {
+        const state = this.readEditorScrollState();
+        if (state) this.applyEditorScrollState(state);
+      });
+    }
   };
   private gutterRows(lineCount: number): TemplateResult {
     const start = Math.min(this.gutterWindowStart, Math.max(0, lineCount - 1));
@@ -1356,8 +1429,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     // (and may preserve calc expressions), so parsing its text would turn 50% into 50px. Writing
     // the desired size lets layout resolve every supported unit against the right containing block.
     textarea.style.blockSize = `${contentBlockSize}px`;
-    textarea.style.overflowY =
-      textarea.scrollHeight > textarea.clientHeight ? 'auto' : 'hidden';
+    if (computed.maxBlockSize !== 'none') {
+      textarea.style.overflowY =
+        textarea.scrollHeight > textarea.clientHeight ? 'auto' : 'hidden';
+    }
   }
   override render(): TemplateResult {
     const lineCount = this.countLines();

@@ -1,5 +1,6 @@
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import '../../lr-split-panel.js';
 import { SNAP_NONE, type LyraSplitPanel } from '../../lr-split-panel.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -358,6 +359,7 @@ it('preserves percentages without a primary panel and pixels with either primary
     fixedStart.style.inlineSize = '600px';
     fixedEnd.style.inlineSize = '600px';
     for (const callback of observer.callbacks) callback([], {} as ResizeObserver);
+    await layoutPassDone();
     await Promise.all([
       proportional.updateComplete,
       fixedStart.updateComplete,
@@ -417,6 +419,7 @@ it('observes live CSS constraint changes even when the host allocation is unchan
 
     element.style.setProperty('--max', '100px');
     observer.callbacks[0]!([], {} as ResizeObserver);
+    await layoutPassDone();
     expect(element.positionInPixels).to.be.closeTo(100, 1);
     expect(base(element).style.getPropertyValue('--_lr-split-panel-start-position')).to.equal('25%');
   } finally {
@@ -609,6 +612,7 @@ it('updates the localized percentage when ResizeObserver synchronizes a primary 
 
     element.style.inlineSize = '600px';
     observer.callbacks[0]!([], {} as ResizeObserver);
+    await layoutPassDone();
 
     expect(element.position).to.be.closeTo(100 / 6, 0.5);
     expect(element.positionInPixels).to.be.closeTo(100, 1);

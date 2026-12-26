@@ -95,14 +95,16 @@ describe('lr-callout: composed close lr-icon-button', () => {
     expect(el.open, 'the callout closed').to.equal(false);
   });
 
-  it('still collapses the close control when closable is unset', async () => {
+  it('omits the close control when closable is unset and unmounts it when cleared', async () => {
     const el = (await fixture(html`<lr-callout>Message</lr-callout>`)) as LyraCallout;
     await el.updateComplete;
-    const host = closeButton(el);
-    expect(host.hasAttribute('hidden')).to.equal(true);
-    // An outer-tree rule has to beat lr-icon-button's own `:host { display: inline-flex }`, which
-    // would otherwise out-rank the UA [hidden] rule and leave a dead 40px box in the grid.
-    expect(getComputedStyle(host).display).to.equal('none');
+    expect(el.shadowRoot!.querySelector('[part="close-button"]') === null).to.equal(true);
+    el.closable = true;
+    await el.updateComplete;
+    expect(closeButton(el).localName).to.equal('lr-icon-button');
+    el.closable = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="close-button"]') === null).to.equal(true);
   });
 
   it('is accessible with the composed close control', async () => {

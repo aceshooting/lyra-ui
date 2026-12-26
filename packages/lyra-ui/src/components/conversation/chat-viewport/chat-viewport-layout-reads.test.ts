@@ -179,3 +179,77 @@ it('reads no geometry for the reading position of an empty transcript', async ()
   await el.updateComplete;
   expect(reads).to.equal(0);
 });
+
+it('skips host updates and reading-row walks while following a growing stream with no unread boundary', async () => {
+  const el = await mount();
+  const growing = document.createElement('div');
+  growing.style.blockSize = '40px';
+  el.append(growing);
+  for (let i = 0; i < 4; i += 1) await twoFrames();
+
+  let updates = 0;
+  const origRequestUpdate = el.requestUpdate.bind(el);
+  el.requestUpdate = ((...args: Parameters<typeof el.requestUpdate>) => {
+    updates += 1;
+    return origRequestUpdate(...args);
+  }) as typeof el.requestUpdate;
+  let childRectReads = 0;
+  const origRect = Element.prototype.getBoundingClientRect;
+  const children = new Set<Element>(Array.from(el.children));
+  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+    if (children.has(this)) childRectReads += 1;
+    return origRect.call(this);
+  };
+  try {
+    for (let frame = 1; frame <= 5; frame += 1) {
+      growing.style.blockSize = `${40 + frame * 24}px`;
+      await twoFrames();
+    }
+    expect(updates, 'steady follow streaming triggers no Lit host updates').to.equal(0);
+    expect(childRectReads, 'steady follow streaming at bottom does not walk message rows').to.equal(0);
+  } finally {
+    el.requestUpdate = origRequestUpdate;
+    Element.prototype.getBoundingClientRect = origRect;
+  }
+});
+
+it('reads all unread-divider geometry before writing the unread boundary attribute', async () => {
+  const el = await mount();
+  el.unreadStartIndex = 10;
+  await el.updateComplete;
+  await twoFrames();
+
+  const msgs = Array.from(el.children).filter(
+    (child) => !child.hasAttribute('data-lr-chat-viewport-unread-boundary'),
+  ) as HTMLElement[];
+  const target = msgs[11]!;
+  const previous = msgs[10]!;
+  const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+  const order: Array<'read' | 'write'> = [];
+
+  const origTargetRect = target.getBoundingClientRect.bind(target);
+  const origPrevRect = previous.getBoundingClientRect.bind(previous);
+  const origContentRect = content.getBoundingClientRect.bind(content);
+  const origInsertBefore = el.insertBefore.bind(el);
+  target.getBoundingClientRect = () => { order.push('read'); return origTargetRect(); };
+  previous.getBoundingClientRect = () => { order.push('read'); return origPrevRect(); };
+  content.getBoundingClientRect = () => { order.push('read'); return origContentRect(); };
+  el.insertBefore = (<T extends Node>(node: T, child: Node | null): T => {
+    if (node instanceof HTMLElement && node.hasAttribute('data-lr-chat-viewport-unread-boundary')) {
+      order.push('write');
+    }
+    return origInsertBefore(node, child);
+  }) as typeof el.insertBefore;
+  try {
+    el.unreadStartIndex = 11;
+    await el.updateComplete;
+    expect(order.filter((step) => step === 'read').length).to.be.at.least(3);
+    expect(order.filter((step) => step === 'write').length).to.be.at.least(1);
+    expect(order.lastIndexOf('read'), 'all unread-divider geometry reads precede boundary DOM mutation').to.be.lessThan(order.indexOf('write'));
+  } finally {
+    delete (target as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+    delete (previous as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+    delete (content as Partial<Record<string, unknown>>)['getBoundingClientRect'];
+    el.insertBefore = origInsertBefore;
+  }
+});

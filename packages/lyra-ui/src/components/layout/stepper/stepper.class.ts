@@ -2,7 +2,8 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { checkIcon } from '../../../internal/icons.js';
-import { HostChildrenObserver, OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
+import { OwnedMutationObserver, OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
+import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -581,7 +582,21 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private stepChangeVersion = 0;
   private readonly stepperInternals = attachInternalsSafely(this);
   @state() private childCount = 0;
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly announcements = new AnnouncementSinkController(this);
+  /** Light-DOM observer for `<lr-step>` children, armed only while `steps` is empty so data-driven
+   *  steppers pay zero MutationObserver cost. */
+  private readonly childStepsObserver = new OwnedMutationObserver(this, (records) => {
+    const own = records.some((record) => {
+      const target = record.target as Element;
+      if (record.attributeName === 'hidden')
+        return target.parentElement === this && target.localName === tag('step');
+      return target === this || target.closest?.(tag('stepper')) === this;
+    });
+    if (own) this.updateBrowserDerivedState(this.syncChildStepsNow);
+  });
+  private readonly autoOrientationPassKey = {};
+  private autoFontSize?: number;
+  private autoGap?: number;
   /** ARIA idrefs do not cross a shadow boundary, so a host-authored `aria-describedby` is carried
    *  onto `[part="base"]`'s own `role="list"`, and follows later changes to it or its targets. */
   private readonly hostDescription = new HostDescriptionController(
@@ -607,26 +622,32 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     this.addEventListener('keydown', this.onChildKeyDown);
     this.addEventListener('focusin', this.onChildFocusIn);
     this.addEventListener('focusout', this.onChildFocusOut);
-    // Keeps the child list current; the controller registers itself with the host.
-    new HostChildrenObserver(this, {
-      subtree: true,
-      attributeFilter: ['name', 'completed', 'loading', 'disabled', 'variant', 'hidden', 'inert'],
-      onChange: (records) => {
-        const own = records.some((record) => {
-          const target = record.target as Element;
-          if (record.attributeName === 'hidden')
-            return target.parentElement === this && target.localName === tag('step');
-          return target === this || target.closest?.(tag('stepper')) === this;
+  }
+
+  private syncChildStepsObserver(): void {
+    if (this.isConnected && this.steps.length === 0) {
+      if (!this.childStepsObserver.active) {
+        this.childStepsObserver.observe(this, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['name', 'completed', 'loading', 'disabled', 'variant', 'hidden', 'inert'],
         });
-        if (own) this.updateBrowserDerivedState(this.syncChildStepsNow);
-      },
-    });
+      }
+    } else if (this.childStepsObserver.active) {
+      this.childStepsObserver.clear();
+    }
   }
 
   private _effectiveOrientation: LyraOrientation = 'horizontal';
   private readonly resizeFrame = new OwnedFrame(this);
   private readonly resizeObserver = new OwnedResizeObserver(this, entries => {
-    const width = readInlineSize(entries[0]) ?? this.orientationInlineSize();
+    const entryWidth = readInlineSize(entries[0]);
+    if (this.orientation === 'auto' && !this.orientationBreakpoints.containerObservationEnabled) {
+      this.scheduleAutoOrientationPass(true, entryWidth);
+      return;
+    }
+    const width = entryWidth ?? this.orientationInlineSize();
     // A stepper hidden by display: none (its own or an ancestor's) measures 0; that is no
     // allocation to classify, so the current axis holds until it renders again.
     if (!(width > 0)) return;
@@ -689,15 +710,20 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated && this.observesContainer)
+    if (this.hasUpdated && this.orientationBreakpoints.containerObservationEnabled)
       this.seedInlineSize();
     if (this.observesContainer)
       this.armResizeObserver();
     this.registerInvokers();
     // The server renders no light DOM, so a hydrating first render must reproduce that markup;
     // the child steps are read and projected right after it instead of before it.
-    if (this.hasUpdated) this.syncChildSteps();
-    else this.seedFirstRenderState(this.seedChildStepsNow);
+    if (this.hasUpdated) {
+      this.syncChildStepsObserver();
+      this.syncChildSteps();
+      if (this.orientation === 'auto') this.scheduleAutoOrientationPass(false);
+    } else {
+      this.seedFirstRenderState(this.seedChildStepsNow);
+    }
   }
 
   private readonly syncChildStepsNow = (): void => this.syncChildSteps();
@@ -738,6 +764,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.focusedChildStep = undefined;
+    this.autoFontSize = undefined;
+    this.autoGap = undefined;
+    this.childStepsObserver.clear();
     this.stepUpgrades.disconnect();
     this.resetResizeObserver();
     this.unregisterInvokers();
@@ -745,16 +774,19 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.childStepsObserver.clear();
     this.stepUpgrades.disconnect();
     this.resetResizeObserver();
     this.unregisterInvokers();
     this.hostDescription.adopted();
+    if (this.isConnected && this.hasUpdated) this.syncChildStepsObserver();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (this.observesContainer)
       this.armResizeObserver();
+    if (this.orientation === 'auto') this.scheduleAutoOrientationPass(false);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -798,9 +830,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     }
     // Property bindings can be committed after connection in the same turn. Resolve them before
     // taking the first container measurement so the initial layout uses the authored breakpoint.
+    // `orientation="auto"` without a breakpoint measures in a batched layout pass after first
+    // render instead of forcing `getBoundingClientRect()`/`getComputedStyle()` in `willUpdate()`.
     // Deferred past a hydrating first render, which must keep the server's unmeasured axis; the
     // late seed then re-derives the axis itself, since this update's pass below has already run.
-    if (!this.hasUpdated && this.isConnected && this.observesContainer)
+    if (!this.hasUpdated && this.isConnected && this.orientationBreakpoints.containerObservationEnabled)
       this.seedFirstRenderState(this.seedInlineSizeNow);
     if (
       changed.has('orientation') ||
@@ -828,19 +862,30 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.syncChildStepsObserver();
+    if (this.childMode && this.isConnected) this.announcements.current('polite');
+    else this.announcements.releaseChannel('polite');
     this.syncCustomStates();
     this.registerInvokers();
     // Each step's own intrinsic geometry (a label, image, font, or slot change) can alter scroll
     // reachability without [part="base"]'s own border box changing at all -- the primary observer
     // above only watches that one container, so every current step rides along on its single
     // ResizeObserver instance instead of a second one of its own.
-    this.scrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="step"]')
-    );
+    if (this.scrollTrack) {
+      this.scrollOverflow.observeExtra(
+        this.renderRoot.querySelectorAll('[part="step"]')
+      );
+    }
     // Runs after the controller's own `hostUpdated()` measurement (Lit drives every controller's
     // `hostUpdated` before the host's `updated`), so the overflow attribute it reads is this
     // render's, not the previous one's.
     this.syncScrollTabStop();
+    if (
+      this.orientation === 'auto' &&
+      (changed.has('orientation') || changed.has('steps') || changed.has('childCount'))
+    ) {
+      this.scheduleAutoOrientationPass(false);
+    }
     if (this.readonlyFocusLost) {
       this.readonlyFocusLost = false;
       restoreComposedFocus(
@@ -911,9 +956,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const scrollable =
       this.effectiveOrientation === 'horizontal' &&
       base.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
-    if (this.readonly && scrollable) base.setAttribute('tabindex', '0');
-    else if (this.readonly && (this.readonlyFocusLost || shadowFocusTarget(this) === base)) base.tabIndex = -1;
-    else base.removeAttribute('tabindex');
+    if (this.readonly && scrollable) {
+      if (base.getAttribute('tabindex') !== '0') base.setAttribute('tabindex', '0');
+    } else if (this.readonly && (this.readonlyFocusLost || shadowFocusTarget(this) === base)) {
+      if (base.getAttribute('tabindex') !== '-1') base.setAttribute('tabindex', '-1');
+    } else if (base.hasAttribute('tabindex')) {
+      base.removeAttribute('tabindex');
+    }
   }
 
   /** Classifies a measured inline size into the effective layout/navigation axis and, only on an
@@ -952,6 +1001,28 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     }
   }
 
+  /** Batches width and typography reads for `orientation="auto"` across sibling steppers so mount
+   *  and resize never interleave style/layout reads with `data-effective-orientation` writes. */
+  private scheduleAutoOrientationPass(emitOnChange: boolean, observedWidth?: number): void {
+    if (!this.isConnected || this.orientation !== 'auto') return;
+    requestLayoutPass(this.ownerDocument, this.autoOrientationPassKey, () => {
+      if (!this.isConnected || this.orientation !== 'auto') return undefined;
+      const baseWidth = this.baseEl?.clientWidth;
+      const liveWidth = observedWidth ?? (baseWidth && baseWidth > 0 ? baseWidth : this.getBoundingClientRect().width);
+      if (!(liveWidth > 0)) return undefined;
+      const view = this.ownerDocument.defaultView;
+      const fontSize = view ? Number.parseFloat(view.getComputedStyle(this).fontSize) || 16 : 16;
+      const gap = view && this.baseEl ? Number.parseFloat(view.getComputedStyle(this.baseEl).columnGap) || 0 : 0;
+      return () => {
+        if (!this.isConnected || this.orientation !== 'auto') return;
+        this.measuredInlineSize = liveWidth;
+        this.autoFontSize = fontSize;
+        this.autoGap = gap;
+        this.updateEffectiveOrientation(liveWidth, emitOnChange);
+      };
+    });
+  }
+
   /** Whether an `orientation="auto"` stepper stacks at this inline size: each step needs about
    *  6em to keep a short label on one line, plus the gaps between them. An unmeasured (infinite
    *  or zero) width never stacks, so the first paint is a row. */
@@ -961,8 +1032,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (count < 2) return false;
     const view = this.ownerDocument.defaultView;
     if (!view) return false;
-    const fontSize = Number.parseFloat(view.getComputedStyle(this).fontSize) || 16;
-    const gap = this.baseEl ? Number.parseFloat(view.getComputedStyle(this.baseEl).columnGap) || 0 : 0;
+    const fontSize = this.autoFontSize ?? (Number.parseFloat(view.getComputedStyle(this).fontSize) || 16);
+    const gap = this.autoGap ?? (this.baseEl ? Number.parseFloat(view.getComputedStyle(this.baseEl).columnGap) || 0 : 0);
     return width < count * fontSize * 6 + (count - 1) * gap;
   }
 

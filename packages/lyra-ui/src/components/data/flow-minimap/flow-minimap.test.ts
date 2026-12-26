@@ -1538,3 +1538,69 @@ it('keeps an empty canvas, a detached minimap and a zero-sized map harmless', as
   await frames();
   expect(minimap.isConnected).to.equal(true);
 });
+
+it('skips redundant re-renders on unchanged ResizeObserver deliveries and coalesces resize bursts per frame', async () => {
+  const OriginalRO = window.ResizeObserver;
+  const observed = new Map<Element, ResizeObserverCallback[]>();
+  window.ResizeObserver = class TrackingResizeObserver extends OriginalRO {
+    private readonly cb: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      this.cb = callback;
+    }
+    override observe(target: Element, options?: ResizeObserverOptions): void {
+      const list = observed.get(target) ?? [];
+      list.push(this.cb);
+      observed.set(target, list);
+      super.observe(target, options);
+    }
+  };
+  try {
+    const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:400px;height:300px" .nodes=${nodes}>
+      <lr-flow-minimap slot="bottom-end"></lr-flow-minimap>
+    </lr-flow-canvas>`);
+    const minimap = canvas.querySelector<LyraFlowMinimap>('lr-flow-minimap')!;
+    await canvas.updateComplete;
+    await minimap.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await minimap.updateComplete;
+
+    const callbacks = observed.get(minimap) ?? [];
+    expect(callbacks.length).to.be.greaterThan(0);
+
+    let updates = 0;
+    const origRequestUpdate = minimap.requestUpdate.bind(minimap);
+    minimap.requestUpdate = ((...args: Parameters<typeof minimap.requestUpdate>) => {
+      updates += 1;
+      return origRequestUpdate(...args);
+    }) as typeof minimap.requestUpdate;
+    try {
+      const sameEntry = {
+        target: minimap,
+        contentBoxSize: [{ inlineSize: minimap.clientWidth, blockSize: minimap.clientHeight }],
+        contentRect: new DOMRectReadOnly(0, 0, minimap.clientWidth, minimap.clientHeight),
+      } as unknown as ResizeObserverEntry;
+      for (let i = 0; i < 4; i += 1) {
+        for (const cb of callbacks) cb([sameEntry], {} as ResizeObserver);
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(updates, 'unchanged ResizeObserver deliveries trigger no re-render').to.equal(0);
+
+      // A burst of changing sizes in one turn coalesces into a single frame update.
+      for (let step = 1; step <= 5; step += 1) {
+        const entry = {
+          target: minimap,
+          contentBoxSize: [{ inlineSize: minimap.clientWidth + step * 10, blockSize: minimap.clientHeight + step * 5 }],
+          contentRect: new DOMRectReadOnly(0, 0, minimap.clientWidth + step * 10, minimap.clientHeight + step * 5),
+        } as unknown as ResizeObserverEntry;
+        for (const cb of callbacks) cb([entry], {} as ResizeObserver);
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(updates, '5 resize deliveries in one turn coalesce into 1 update').to.equal(1);
+    } finally {
+      minimap.requestUpdate = origRequestUpdate;
+    }
+  } finally {
+    window.ResizeObserver = OriginalRO;
+  }
+});

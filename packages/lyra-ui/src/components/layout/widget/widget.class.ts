@@ -1082,12 +1082,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       }
       return;
     }
-    if (!this.actionsOverflowActive) {
-      this.actionsScrollOverflow.hostUpdated();
-      this.actionsOverflowActive = true;
-    }
-    this.actionsScrollOverflow.replaceExtras(assigned);
-    this.actionsScrollOverflow.measure();
+    this.scheduleActionsOverflowSync();
   };
 
   private onLabelSlotChange = (e: Event): void => {

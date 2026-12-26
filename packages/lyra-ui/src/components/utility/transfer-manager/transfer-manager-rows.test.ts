@@ -69,6 +69,8 @@ describe('lr-transfer-manager rows', () => {
     own.slot = 'content-a';
     own.textContent = 'Own';
     el.append(own);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    await el.updateComplete;
     expect(own.getClientRects().length).to.be.greaterThan(0);
     expect(part(row(el, 'a'), 'content')!.getClientRects().length).to.equal(0);
   });
@@ -373,5 +375,35 @@ describe('lr-transfer-manager embedded and admission limit', () => {
     el.transfers = many.slice(0, 3);
     await el.updateComplete;
     expect([el.omittedCount, notice()]).to.deep.equal([0, undefined]);
+  });
+
+  it('omits unused per-row slots and skips full-list item scans while a row holds focus across progress updates', async () => {
+    const batch = Array.from({ length: 100 }, (_, index) =>
+      file(`row-${index}`, { status: 'active', bytesDone: 100, bytesTotal: 1000 }),
+    );
+    const el = await mount(batch);
+    expect(count(el.shadowRoot!, 'slot')).to.equal(0);
+
+    const cancelBtn = row(el, 'row-0').querySelector<HTMLButtonElement>('[data-action="cancel"]')!;
+    await focusByKeyboard(cancelBtn);
+    expect(focused(el)).to.equal('action:row-0:cancel');
+
+    const root = el.shadowRoot!;
+    const origQsa = root.querySelectorAll.bind(root);
+    let itemScans = 0;
+    root.querySelectorAll = (<K extends keyof HTMLElementTagNameMap>(selectors: K | string) => {
+      if (selectors === '[part="item"]') itemScans += 1;
+      return origQsa(selectors as string);
+    }) as typeof root.querySelectorAll;
+    try {
+      for (let tick = 1; tick <= 5; tick += 1) {
+        el.transfers = batch.map((item, idx) => (idx === 0 ? { ...item, bytesDone: 100 + tick * 100 } : item));
+        await el.updateComplete;
+      }
+      expect(itemScans, 'steady focused row avoids scanning all [part="item"] nodes').to.equal(0);
+      expect(focused(el)).to.equal('action:row-0:cancel');
+    } finally {
+      root.querySelectorAll = origQsa;
+    }
   });
 });

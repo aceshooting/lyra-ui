@@ -398,3 +398,61 @@ it('reveals content above and below the scrollport', async () => {
   revealWithinScrollParent(first!);
   expect(body.scrollTop).to.equal(0);
 });
+
+it('batches concurrent ResizeObserver deliveries so all geometry reads finish before attribute writes', async () => {
+  const OriginalRO = window.ResizeObserver;
+  const callbacks: ResizeObserverCallback[] = [];
+  window.ResizeObserver = class StubResizeObserver {
+    constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof ResizeObserver;
+  const disposes: Array<() => void> = [];
+  const regions: HTMLElement[] = [];
+  const order: Array<'read' | 'write'> = [];
+  const scrollHeightDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!;
+  try {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      ${Array.from({ length: 5 }, () => html`
+        <div style="block-size:40px;overflow:auto"><div style="block-size:200px"></div></div>
+      `)}
+    </div>`);
+    regions.push(...Array.from(wrapper.children) as HTMLElement[]);
+    for (const region of regions) {
+      disposes.push(makeScrollRegionFocusable(region, 'Overflow'));
+    }
+    await layoutPassDone();
+    for (const region of regions) {
+      region.removeAttribute('tabindex');
+      region.removeAttribute('role');
+      region.removeAttribute('aria-label');
+      Object.defineProperty(region, 'scrollHeight', {
+        configurable: true,
+        get() {
+          order.push('read');
+          return scrollHeightDesc.get!.call(this) as number;
+        },
+      });
+      const origSet = region.setAttribute.bind(region);
+      region.setAttribute = (name: string, value: string): void => {
+        order.push('write');
+        origSet(name, value);
+      };
+    }
+    for (const cb of callbacks) cb([], {} as ResizeObserver);
+    await layoutPassDone();
+    expect(order.filter((step) => step === 'read').length).to.be.at.least(5);
+    expect(order.filter((step) => step === 'write').length).to.be.at.least(5);
+    const firstWrite = order.indexOf('write');
+    const lastRead = order.lastIndexOf('read');
+    expect(lastRead, 'every layout read precedes the first attribute write').to.be.lessThan(firstWrite);
+    for (const region of regions) {
+      expect(region.getAttribute('tabindex')).to.equal('0');
+    }
+  } finally {
+    for (const dispose of disposes) dispose();
+    for (const region of regions) delete (region as Partial<Record<string, unknown>>)['scrollHeight'];
+    window.ResizeObserver = OriginalRO;
+  }
+});

@@ -395,15 +395,17 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   private lastEditedField: LyraKnownDateField = 'day';
   private readonly errorAnnouncementSink = new AnnouncementSinkController(this, { eager: ['assertive'] });
   private readonly errorTextObserver = new AccessibleTextController(
-    this, ['error'], () => this.announceVisibleError(), ['slot'],
+    this, ['error'], () => this.announceVisibleError(), ['slot'], false,
   );
   private externalDescriptionLease?: ResolvedAriaRelationshipLease;
   private errorAnnouncementsArmed = false;
+  private hasPendingHiddenError = false;
   private lastVisibleError = '';
   private connectionGeneration = 0;
   private readonly onForwardedSlotChange = (event: Event): void => {
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
+    this.syncErrorTextObserver();
     this.errorTextObserver.bind();
     this.announceVisibleError();
   };
@@ -431,35 +433,45 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     if (this.hasUpdated) this.syncExternalDescription();
     this.addEventListener('slotchange', this.onForwardedSlotChange);
     this.errorAnnouncementsArmed = false;
+    this.hasPendingHiddenError = false;
+    this.syncErrorTextObserver();
     const generation = ++this.connectionGeneration;
-    void this.updateComplete
-      .then(() => {
-        const view = this.ownerDocument.defaultView;
-        if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
-          return new Promise<void>((resolve) =>
-            view.requestAnimationFrame(() => resolve())
-          );
-        }
-        return view
+    const finishArming = (): void => {
+      if (!this.isConnected || generation !== this.connectionGeneration) return;
+      this.syncErrorTextObserver();
+      this.lastVisibleError = this.visibleErrorText();
+      this.errorAnnouncementsArmed = true;
+    };
+    void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.connectionGeneration) return;
+      // Only a slotted error (or forwarding slot) needs a post-paint slot distribution settle.
+      if (!this.slotPresence.has('error') && !this.querySelector('slot')) {
+        finishArming();
+        return;
+      }
+      const view = this.ownerDocument.defaultView;
+      const settleFrame = view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function'
+        ? new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()))
+        : view
           ? new Promise<void>((resolve) => view.setTimeout(() => resolve(), 0))
           : Promise.resolve();
-      })
-      .then(() => this.updateComplete)
-      .then(() => {
-        if (!this.isConnected || generation !== this.connectionGeneration)
-          return;
-        this.lastVisibleError = this.visibleErrorText();
-        this.errorAnnouncementsArmed = true;
-      });
+      void settleFrame.then(() => this.updateComplete).then(finishArming);
+    });
   }
 
   override disconnectedCallback(): void {
     this.releaseExternalDescription();
     this.connectionGeneration += 1;
     this.errorAnnouncementsArmed = false;
+    this.hasPendingHiddenError = false;
+    this.errorTextObserver.setEnabled(false);
     this.lastVisibleError = '';
     this.removeEventListener('slotchange', this.onForwardedSlotChange);
     super.disconnectedCallback();
+  }
+
+  private syncErrorTextObserver(): void {
+    this.errorTextObserver.setEnabled(this.slotPresence.has('error') || this.hasPendingHiddenError);
   }
 
   override adoptedCallback(): void {
@@ -815,6 +827,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // Unconditional for the same reason: disablement, custom validity and partial field edits
     // change validity without changing any one tracked property.
     this.toggleAttribute('data-invalid', !barred && this.touched && !this.internals.validity.valid);
+    this.syncErrorTextObserver();
     this.announceVisibleError();
   }
 
@@ -882,8 +895,25 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   private announceVisibleError(): void {
     if (!this.errorAnnouncementsArmed) return;
     const message = this.visibleErrorText();
+    if (message === this.lastVisibleError) {
+      if (this.hasPendingHiddenError) {
+        this.hasPendingHiddenError = false;
+        this.syncErrorTextObserver();
+      }
+      return;
+    }
     // The visibility check reads computed style, so only a changed message pays for it.
-    if (message === this.lastVisibleError || !isAccessibilityVisible(this)) return;
+    if (!isAccessibilityVisible(this)) {
+      if (!this.hasPendingHiddenError) {
+        this.hasPendingHiddenError = true;
+        this.syncErrorTextObserver();
+      }
+      return;
+    }
+    if (this.hasPendingHiddenError) {
+      this.hasPendingHiddenError = false;
+      this.syncErrorTextObserver();
+    }
     this.lastVisibleError = message;
     if (message) this.errorAnnouncementSink.announceAssertive(message);
   }

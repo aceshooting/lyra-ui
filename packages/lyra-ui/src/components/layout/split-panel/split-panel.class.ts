@@ -18,6 +18,7 @@ import { OrientationBreakpointController, type BreakpointBasis } from '../../../
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -337,9 +338,10 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private preservedPrimaryPixels?: number;
   /** True while the measurement path writes the reflected `position` attribute itself. */
   private reflectingPosition = false;
+  private readonly resizePassKey = {};
   private readonly sizeObserver = new OwnedResizeObserver(this, () => {
     this.scheduleStackSync();
-    this.measureAndSynchronize(false);
+    this.scheduleResizeMeasurement();
   });
   private resizeView?: Window;
   private drag?: DragState;
@@ -773,8 +775,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     return finiteRange(measured, 0, 0, Number.MAX_VALUE);
   }
 
-  private constraintBounds(): { min: number; max: number } {
-    const size = this.availableSize;
+  private constraintBounds(size = this.availableSize): { min: number; max: number } {
     const min = finiteRange(this.axisSize(this.minProbe), 0, 0, size);
     // Zero is a valid authored maximum (`--max: 0` collapses the controlled pane), so only a
     // genuinely absent probe falls back to the full axis size.
@@ -899,36 +900,54 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     return true;
   }
 
-  private measureAndSynchronize(initial: boolean): void {
-    if (this._stacked) return;
+  /** Batches ResizeObserver geometry reads across nested/sibling split panels before any CSSOM or
+   *  attribute writes run. */
+  private scheduleResizeMeasurement(): void {
+    if (!this.isConnected) return;
+    requestLayoutPass(this.ownerDocument, this.resizePassKey, () => {
+      if (!this.isConnected) return undefined;
+      const plan = this.readMeasurement();
+      if (!plan) return undefined;
+      return () => {
+        if (this.isConnected) this.commitMeasurement(plan, false);
+      };
+    });
+  }
+
+  private readMeasurement(): { readonly nextSize: number; readonly nextBounds: { min: number; max: number } } | null {
+    if (this._stacked) return null;
     const nextSize = this.baseAxisSize();
-    if (nextSize <= 0) return;
+    if (nextSize <= 0) return null;
+    const nextBounds = this.constraintBounds(nextSize);
+    return { nextSize, nextBounds };
+  }
+
+  private commitMeasurement(
+    plan: { readonly nextSize: number; readonly nextBounds: { min: number; max: number } },
+    initial: boolean,
+  ): void {
+    if (this._stacked) return;
+    const { nextSize, nextBounds } = plan;
     const oldPosition = this.position;
     const oldPixels = this.positionInPixels;
     const pending = this.pendingPositionInPixels;
     const preserved = this.preservedPrimaryPixels;
     const sizeChanged = !nearlyEqual(this.availableSize, nextSize);
     this.availableSize = nextSize;
-    const nextBounds = this.constraintBounds();
     if (
       this.drag &&
       (sizeChanged || !nearlyEqual(nextBounds.min, this.drag.bounds.min) || !nearlyEqual(nextBounds.max, this.drag.bounds.max))
     ) this.stopDragging();
     this.measuredConstraintBounds = nextBounds;
 
-    if (pending != null) {
-      this.applyPrimaryPixels(pending, false, oldPosition, oldPixels, false);
-    } else if (!initial && sizeChanged && this.primary && preserved != null) {
-      this.applyPrimaryPixels(preserved, false, oldPosition, oldPixels, false);
-    } else {
-      this.applyPrimaryPixels(
-        (this.position / 100) * nextSize,
-        false,
-        oldPosition,
-        oldPixels,
-        false,
-      );
-    }
+    const requestedPixels =
+      pending != null
+        ? pending
+        : !initial && sizeChanged && this.primary && preserved != null
+          ? preserved
+          : (this.position / 100) * nextSize;
+    const resolvedPixels = this.resolvePrimaryPixels(requestedPixels, false, oldPixels, nextBounds);
+    this.applyPrimaryPixels(requestedPixels, false, oldPosition, oldPixels, false, resolvedPixels);
     // Measurements run from firstUpdated/updated/ResizeObserver. Scheduling another Lit update
     // from those lifecycle phases produces a dev-mode warning and an avoidable second render, so
     // synchronize the three measurement-owned DOM values directly. Property assignments and user
@@ -936,16 +955,36 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.synchronizeMeasuredDom();
   }
 
+  private measureAndSynchronize(initial: boolean): void {
+    const plan = this.readMeasurement();
+    if (plan) this.commitMeasurement(plan, initial);
+  }
+
   private synchronizeMeasuredDom(): void {
     const startPosition = finiteRange(this._startPosition, DEFAULT_POSITION, 0, 100);
-    this.baseElement?.style.setProperty('--_lr-split-panel-start-position', `${startPosition}%`);
+    const startPositionCss = `${startPosition}%`;
+    if (this.baseElement && this.baseElement.style.getPropertyValue('--_lr-split-panel-start-position') !== startPositionCss) {
+      this.baseElement.style.setProperty('--_lr-split-panel-start-position', startPositionCss);
+    }
     if (this.dividerElement) {
       const bounds = this.ariaBounds;
       const position = Math.round(this.position);
-      this.dividerElement.setAttribute('aria-valuenow', String(position));
-      this.dividerElement.setAttribute('aria-valuetext', this.resizeValueText(position));
-      this.dividerElement.setAttribute('aria-valuemin', String(Math.round(bounds.min)));
-      this.dividerElement.setAttribute('aria-valuemax', String(Math.round(bounds.max)));
+      const valueNow = String(position);
+      const valueText = this.resizeValueText(position);
+      const valueMin = String(Math.round(bounds.min));
+      const valueMax = String(Math.round(bounds.max));
+      if (this.dividerElement.getAttribute('aria-valuenow') !== valueNow) {
+        this.dividerElement.setAttribute('aria-valuenow', valueNow);
+      }
+      if (this.dividerElement.getAttribute('aria-valuetext') !== valueText) {
+        this.dividerElement.setAttribute('aria-valuetext', valueText);
+      }
+      if (this.dividerElement.getAttribute('aria-valuemin') !== valueMin) {
+        this.dividerElement.setAttribute('aria-valuemin', valueMin);
+      }
+      if (this.dividerElement.getAttribute('aria-valuemax') !== valueMax) {
+        this.dividerElement.setAttribute('aria-valuemax', valueMax);
+      }
     }
     const reflectedPosition = String(this.position);
     if (this.getAttribute('position') !== reflectedPosition) {

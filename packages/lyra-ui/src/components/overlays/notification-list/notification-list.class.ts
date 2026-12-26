@@ -21,7 +21,7 @@ import { styles } from './notification-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_notificationListEmpty, LYRA_DEFAULT_notificationListMarkAllRead, LYRA_DEFAULT_notificationListMarkRead, LYRA_DEFAULT_notificationListMarkReadFor, LYRA_DEFAULT_notificationListUnread, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -61,6 +61,34 @@ export interface LyraNotificationListEventMap {
 }
 
 const notificationId = (item: NotificationListItem): unknown => item.id;
+const projectedNotificationId = (entry: ProjectedNotification): unknown => entry.item.id;
+
+/** Caps the rendered row count so an oversized feed stays bounded in DOM nodes and child upgrades. */
+const MAX_RENDERED_NOTIFICATIONS = 200;
+
+interface ProjectedNotification {
+  readonly item: NotificationListItem;
+  readonly href: string | null;
+  readonly avatarSrc: string | null;
+  readonly iconName: string | undefined;
+  readonly avatarInitials: string | undefined;
+  readonly hasAvatar: boolean;
+  readonly dateMs: number | undefined;
+}
+
+interface NotificationProjectionCache {
+  readonly rows: readonly NotificationListItem[];
+  readonly baseUri: string;
+  readonly visible: readonly ProjectedNotification[];
+  readonly anyAvatar: boolean;
+  readonly truncated: boolean;
+}
+
+interface NotificationRowCopy {
+  readonly openText: string;
+  readonly readText: string;
+  readonly unreadText: string;
+}
 
 /**
  * Displays an inbox of controlled notification records in their supplied order.
@@ -112,6 +140,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     notificationListUnread: LYRA_DEFAULT_notificationListUnread,
     open: LYRA_DEFAULT_open,
     toastRegion: LYRA_DEFAULT_toastRegion,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -135,9 +164,44 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
 
   private focusRepair: ComposedFocusRepairSnapshot | null = null;
   private focusedRowId?: string | undefined;
+  private projectionCache?: NotificationProjectionCache;
 
   private get rows(): readonly NotificationListItem[] {
     return firstByIdentityMemo(this.items, notificationId);
+  }
+
+  private projectedRows(): NotificationProjectionCache {
+    const rows = this.rows;
+    const baseUri = this.ownerDocument?.baseURI ?? '';
+    const cached = this.projectionCache;
+    if (cached && cached.rows === rows && cached.baseUri === baseUri) return cached;
+    const truncated = rows.length > MAX_RENDERED_NOTIFICATIONS;
+    const limit = truncated ? MAX_RENDERED_NOTIFICATIONS : rows.length;
+    const visible = new Array<ProjectedNotification>(limit);
+    let anyAvatar = false;
+    for (let index = 0; index < limit; index += 1) {
+      const item = rows[index]!;
+      const avatarSrc = safeMediaSrcFor(this, item.avatarSrc);
+      const iconName = normalizeLabel(item.iconName);
+      const avatarInitials = normalizeLabel(item.avatarInitials);
+      const hasAvatar = avatarSrc !== null || iconName !== undefined || avatarInitials !== undefined;
+      if (hasAvatar) anyAvatar = true;
+      const source = item.createdAt;
+      const epoch = source && typeof source === 'object' ? getCollectionDateTime(source) : source;
+      const dateMs = epoch == null ? undefined : resolveDateSource(epoch)?.getTime();
+      visible[index] = {
+        item,
+        href: safeLinkHref(item.href),
+        avatarSrc,
+        iconName,
+        avatarInitials,
+        hasAvatar,
+        dateMs,
+      };
+    }
+    const next: NotificationProjectionCache = { rows, baseUri, visible, anyAvatar, truncated };
+    this.projectionCache = next;
+    return next;
   }
 
   /** Number of unread notifications in the displayed snapshot. */
@@ -147,6 +211,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
     if (!this.renderRoot) return;
     const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     if (changed.has('items')) this.repairItemFocus(heading);
@@ -213,17 +278,12 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     if (request.defaultPrevented || !this.isConnected || !destinationStillCurrent) event.preventDefault();
   }
 
-  private hasAvatar(item: NotificationListItem): boolean {
-    return safeMediaSrcFor(this, item.avatarSrc) !== null ||
-      (normalizeLabel(item.iconName) ?? normalizeLabel(item.avatarInitials)) !== undefined;
-  }
-
-  private renderAvatar(item: NotificationListItem): TemplateResult {
-    const iconName = normalizeLabel(item.iconName);
-    return html`<span part="avatar" aria-hidden="true">${this.hasAvatar(item) ? html`
+  private renderAvatar(entry: ProjectedNotification): TemplateResult {
+    const { item, avatarSrc, iconName, avatarInitials, hasAvatar } = entry;
+    return html`<span part="avatar" aria-hidden="true">${hasAvatar ? html`
       <lr-avatar size="xs" loading="lazy" .variant=${item.variant ?? 'neutral'}
-        image=${safeMediaSrcFor(this, item.avatarSrc) ?? nothing}
-        initials=${normalizeLabel(item.avatarInitials) ?? nothing}>${iconName === undefined ? nothing : html`
+        image=${avatarSrc ?? nothing}
+        initials=${avatarInitials ?? nothing}>${iconName === undefined ? nothing : html`
           <lr-icon slot="icon" .strings=${this.strings} name=${iconName} library=${ifDefined(item.iconLibrary)}></lr-icon>`}</lr-avatar>` : nothing}</span>`;
   }
 
@@ -244,24 +304,24 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
           aria-describedby=${describedBy || nothing} @click=${activate}>${title}</a>`;
   }
 
-  private renderItem(item: NotificationListItem, index: number, avatars: boolean): TemplateResult {
-    const source = item.createdAt;
-    const epoch = source && typeof source === 'object' ? getCollectionDateTime(source) : source;
-    const date = epoch == null ? undefined : resolveDateSource(epoch);
-    const href = safeLinkHref(item.href);
+  private renderItem(
+    entry: ProjectedNotification,
+    index: number,
+    avatars: boolean,
+    copy: NotificationRowCopy,
+  ): TemplateResult {
+    const { item, href, dateMs } = entry;
     const open = (event: MouseEvent): void => this.requestOpen(event, item.id, href);
     // Caller titles are bounded so a long record never makes each action announce all of it, and
     // the visible action text always leads the name (label in name) whatever a catalog does.
     const context = boundedAccessibleContext(item.title) || item.id;
-    const openText = this.localize('open');
-    const readText = this.localize('notificationListMarkRead');
     const readable = !item.read && !this.withoutReadActions;
-    const metadata = Boolean(item.actor || date);
+    const metadata = Boolean(item.actor || dateMs !== undefined);
     const unreadId = this.rowActivation && !item.read ? `unread-${index}` : undefined;
     const metadataId = this.rowActivation && metadata ? `metadata-${index}` : undefined;
     return html`
       <li part=${item.read ? 'item' : 'item item-unread'} data-notification-id=${item.id}>
-        ${avatars ? this.renderAvatar(item) : nothing}
+        ${avatars ? this.renderAvatar(entry) : nothing}
         <div class="body">
           <div class="summary">
             <div class="subject">
@@ -269,12 +329,12 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
                 ? this.renderRowAction(item, href, [unreadId, metadataId].filter(Boolean).join(' '), open)
                 : html`<bdi part="title">${item.title}</bdi>`}
               ${item.read ? nothing : html`
-                <lr-badge part="unread-marker" id=${ifDefined(unreadId)} size="s" appearance="filled" .variant=${item.variant ?? 'brand'} wrap>${this.localize('notificationListUnread')}</lr-badge>`}
+                <lr-badge part="unread-marker" id=${ifDefined(unreadId)} size="s" appearance="filled" .variant=${item.variant ?? 'brand'} wrap>${copy.unreadText}</lr-badge>`}
             </div>
             ${metadata ? html`
               <div part="metadata" id=${ifDefined(metadataId)}>
                 ${item.actor ? html`<bdi>${item.actor}</bdi>` : nothing}
-                ${date ? html`<lr-relative-time .date=${date.getTime()} .locale=${this.renderMessageLocale} sync></lr-relative-time>` : nothing}
+                ${dateMs !== undefined ? html`<lr-relative-time .date=${dateMs} .locale=${this.renderMessageLocale} sync></lr-relative-time>` : nothing}
               </div>` : nothing}
             ${item.excerpt ? html`<p part="excerpt"><bdi>${item.excerpt}</bdi></p>` : nothing}
           </div>
@@ -283,12 +343,12 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
               ${this.rowActivation ? nothing : html`
                 <lr-button data-open size="s" appearance="plain" .href=${href ?? undefined}
                   .variant=${item.variant ?? 'neutral'}
-                  aria-label=${contextualActionName(openText, this.localize('mediaCardOpenName', undefined, { name: context }))}
-                  @click=${open} @auxclick=${open} wrap>${openText}</lr-button>`}
+                  aria-label=${contextualActionName(copy.openText, this.localize('mediaCardOpenName', undefined, { name: context }))}
+                  @click=${open} @auxclick=${open} wrap>${copy.openText}</lr-button>`}
               ${readable ? html`
                 <lr-button data-read-one size="s" appearance="plain"
-                  aria-label=${contextualActionName(readText, this.localize('notificationListMarkReadFor', undefined, { title: context }))}
-                  @click=${() => this.requestRead(item.id)} wrap>${readText}</lr-button>` : nothing}
+                  aria-label=${contextualActionName(copy.readText, this.localize('notificationListMarkReadFor', undefined, { title: context }))}
+                  @click=${() => this.requestRead(item.id)} wrap>${copy.readText}</lr-button>` : nothing}
             </div>`}
         </div>
       </li>`;
@@ -299,7 +359,12 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
     // A host aria-label names the region; a blank visible label falls back to the localized name.
     const name = normalizeLabel(hostAriaLabel(this)) ??
       (normalizeLabel(label) === undefined ? this.localize('toastRegion') : undefined);
-    const avatars = this.rows.some(item => this.hasAvatar(item));
+    const projection = this.projectedRows();
+    const copy: NotificationRowCopy = {
+      openText: this.localize('open'),
+      readText: this.localize('notificationListMarkRead'),
+      unreadText: this.localize('notificationListUnread'),
+    };
     return html`
       <section part="base" aria-labelledby=${name === undefined ? 'notification-label' : nothing}
         aria-label=${name ?? nothing}>
@@ -309,10 +374,11 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
             <lr-button data-read-all size="s" appearance="plain"
               @click=${() => this.requestRead()} wrap>${this.localize('notificationListMarkAllRead')}</lr-button>` : nothing}
         </div>
-        ${this.rows.length ? html`
-          <ul part="list" role="list" ?data-avatars=${avatars}>
-            ${repeat(this.rows, notificationId, (item, index) => this.renderItem(item, index, avatars))}
-          </ul>` : html`
+        ${projection.visible.length ? html`
+          <ul part="list" role="list" ?data-avatars=${projection.anyAvatar}>
+            ${repeat(projection.visible, projectedNotificationId, (entry, index) => this.renderItem(entry, index, projection.anyAvatar, copy))}
+          </ul>${projection.truncated ? html`
+            <p class="limit" role="note">${this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(MAX_RENDERED_NOTIFICATIONS) })}</p>` : nothing}` : html`
           <div part="empty"><slot name="empty">${this.localize('notificationListEmpty')}</slot></div>`}
       </section>`;
   }

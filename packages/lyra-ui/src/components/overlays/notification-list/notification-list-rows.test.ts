@@ -235,4 +235,38 @@ describe('lr-notification-list rows', () => {
       });
     }
   }
+
+  it('caps rendered notifications at 200 with a localized limit notice and caches row URL parsing across unrelated updates', async () => {
+    const many: NotificationListItem[] = Array.from({ length: 500 }, (_, index) => ({
+      id: `n-${index}`,
+      title: `Alert ${index}`,
+      createdAt,
+      read: index % 2 === 0,
+      href: `#alert-${index}`,
+      avatarSrc: index < 5 ? PIXEL : undefined,
+    }));
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list .items=${many}></lr-notification-list>`);
+    await host.updateComplete;
+    expect(all(host, '[part~="item"]').length).to.equal(200);
+    const limit = host.shadowRoot!.querySelector<HTMLElement>('.limit');
+    expect(limit?.textContent?.trim()).to.equal('Only the first 200 items are shown.');
+
+    const OrigURL = globalThis.URL;
+    let urlConstructions = 0;
+    globalThis.URL = class CountingURL extends OrigURL {
+      constructor(url: string | URL, base?: string | URL) {
+        super(url, base);
+        urlConstructions += 1;
+      }
+    } as typeof URL;
+    try {
+      host.withoutReadActions = true;
+      await host.updateComplete;
+      host.rowActivation = true;
+      await host.updateComplete;
+      expect(urlConstructions, 'unrelated re-renders reuse the cached row projection').to.equal(0);
+    } finally {
+      globalThis.URL = OrigURL;
+    }
+  });
 });

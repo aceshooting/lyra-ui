@@ -1001,3 +1001,49 @@ it('fast-paths authored exclusions with zero getComputedStyle calls and skips an
     sink.release();
   }
 });
+
+it('batches announceBatched visibility checks ahead of live-region DOM appends and respects cancellation', async () => {
+  const details = await fixture<HTMLDetailsElement>(html`
+    <details open>
+      <summary>Live batch</summary>
+      <div class="source">One</div>
+      <div class="source">Two</div>
+      <div class="source">Three</div>
+      <div class="source">Cancelled</div>
+    </details>
+  `);
+  const sources = Array.from(details.querySelectorAll<HTMLElement>('.source'));
+  const controllers = sources.map((source) => new AnnouncementSinkController(source, { register: false }));
+  const order: Array<'read' | 'write'> = [];
+  const results: boolean[] = [];
+  const origGetComputedStyle = window.getComputedStyle;
+  const origAppendChild = Node.prototype.appendChild;
+  try {
+    for (const controller of controllers) controller.connect();
+    window.getComputedStyle = ((el: Element, pseudo?: string | null) => {
+      if (sources.includes(el as HTMLElement)) order.push('read');
+      return origGetComputedStyle.call(window, el, pseudo);
+    }) as typeof window.getComputedStyle;
+    Node.prototype.appendChild = function <T extends Node>(this: Node, child: T): T {
+      if (this instanceof HTMLElement && this.hasAttribute(ANNOUNCEMENT_SINK_ATTRIBUTE)) {
+        order.push('write');
+      }
+      return origAppendChild.call(this, child) as T;
+    };
+    controllers[0]!.announceBatched('Batch one', 'polite', (ok) => results.push(ok));
+    controllers[1]!.announceBatched('Batch two', 'polite', (ok) => results.push(ok));
+    controllers[2]!.announceBatched('Batch three', 'polite', (ok) => results.push(ok));
+    controllers[3]!.announceBatched('Cancelled', 'polite', (ok) => results.push(ok), () => false);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(results).to.deep.equal([true, true, true, false]);
+    expect(sinkTexts('polite').slice(-3)).to.deep.equal(['Batch one', 'Batch two', 'Batch three']);
+    expect(sinkTexts('polite')).to.not.include('Cancelled');
+    expect(order.filter((step) => step === 'read').length).to.be.at.least(3);
+    expect(order.filter((step) => step === 'write').length).to.be.at.least(3);
+    expect(order.lastIndexOf('read')).to.be.lessThan(order.indexOf('write'));
+  } finally {
+    window.getComputedStyle = origGetComputedStyle;
+    Node.prototype.appendChild = origAppendChild;
+    for (const controller of controllers) controller.disconnect();
+  }
+});

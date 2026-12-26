@@ -39,6 +39,50 @@ class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
 
 }
 
+const NON_SIMPLE_TEXT_TAGS = new Set([
+  'area', 'details', 'img', 'input', 'map', 'meter', 'progress', 'script', 'select', 'slot', 'style', 'template', 'textarea',
+]);
+const STYLE_OR_A11Y_ATTRIBUTES = [
+  'alt', 'aria-hidden', 'aria-label', 'aria-labelledby', 'class', 'hidden', 'inert', 'style',
+];
+const FAST_PLAIN_TEXT_MAX_NODES = 512;
+const FAST_PLAIN_TEXT_MAX_DEPTH = 16;
+
+/**
+ * Extracts normalized plain text from simple light-DOM nodes without calling `getComputedStyle()`.
+ * Returns `undefined` when any node carries CSS/ARIA visibility attributes, a shadow root, a
+ * custom-element tag, a slot, or a special replaced/control element so callers fall back to the
+ * full `composedAccessibilityText()` traversal.
+ */
+export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undefined {
+  let visited = 0;
+  const parts: string[] = [];
+  const walk = (node: Node, depth: number): boolean => {
+    if (depth > FAST_PLAIN_TEXT_MAX_DEPTH || ++visited > FAST_PLAIN_TEXT_MAX_NODES) return false;
+    if (node.nodeType === 3) {
+      const value = node.textContent;
+      if (value) parts.push(value);
+      return true;
+    }
+    if (node.nodeType === 8) return true;
+    if (node.nodeType !== 1) return false;
+    const element = node as Element;
+    const name = element.localName;
+    if (element.shadowRoot || name.includes('-') || NON_SIMPLE_TEXT_TAGS.has(name)) return false;
+    for (let index = 0; index < STYLE_OR_A11Y_ATTRIBUTES.length; index += 1) {
+      if (element.hasAttribute(STYLE_OR_A11Y_ATTRIBUTES[index]!)) return false;
+    }
+    for (let child = element.firstChild; child; child = child.nextSibling) {
+      if (!walk(child, depth + 1)) return false;
+    }
+    return true;
+  };
+  for (const node of nodes) {
+    if (!walk(node, 0)) return undefined;
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /** Attributes whose change can alter the announced text or its exposure. */
 const ANNOUNCEMENT_ATTRIBUTES = [
   'alt', 'aria-hidden', 'aria-label', 'aria-labelledby', 'class', 'hidden', 'id', 'inert', 'open', 'slot', 'style',
@@ -49,6 +93,8 @@ export interface SlottedAnnouncementOptions {
   feeds: (top: Node) => boolean;
   /** Builds the announcement text; call `controller.collect(node)` for each fed child. */
   text: (controller: SlottedAnnouncementController) => string;
+  /** Optional style-free baseline builder used once when arming on initial/reconnect mount. */
+  seedText?: (controller: SlottedAnnouncementController) => string;
   /** Called with the changed text once the controller is armed (never for the first mount). */
   announce: (text: string) => void;
   /** Extra gate (for example `open`); announcements are skipped while false (the initial mount still seeds the baseline). */
@@ -116,9 +162,9 @@ export class SlottedAnnouncementController implements ReactiveController {
       .then(() => this.host.updateComplete)
       .then(() => {
         if (!live()) return;
-        this.lastText = this.options.text(this);
-        // Seeding can discover shadow roots of late-rendering children.
-        this.observe();
+        this.lastText = (this.options.seedText ?? this.options.text)(this);
+        // Rebind only when seeding discovered shadow roots or forwarding slots beyond the host.
+        if (this.roots.size > 0 || this.forwardingSlots().length > 0) this.observe();
         this.armed = true;
         this.options.armed?.(this);
       })

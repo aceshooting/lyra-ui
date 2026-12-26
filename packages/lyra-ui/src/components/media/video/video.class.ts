@@ -1,6 +1,8 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { OwnedIntersectionObserver, OwnedResizeObserver, readIntersecting } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
 import { panoramaStyles } from '../../../internal/media-panorama.styles.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -396,7 +398,21 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   @state() private pictureInPicture = false;
   @state() private thumbnailCues: ThumbnailCue[] = [];
   @state() private activeThumbnail?: ThumbnailCue;
-  @state() private thumbnailPosition = 50;
+  /** Latest scrub offset as a percentage of the timeline track; updated imperatively without
+   *  re-rendering the host while the pointer stays within the same thumbnail cue. */
+  private thumbnailPosition = 50;
+  private pendingThumbnailClientX?: number;
+  private lastThumbnailAvailable?: number;
+  private thumbnailGeometry?: {
+    readonly trackLeft: number;
+    readonly trackWidth: number;
+    readonly boundsLeft: number;
+    readonly boundsRight: number;
+    readonly scale: number;
+    readonly half: number;
+  };
+  private readonly thumbnailMoveFrame = new OwnedFrame(this);
+  private readonly thumbnailResizeFrame = new OwnedFrame(this);
   private posterHadFocus = false;
 
   @query('[part~="video-wrapper"]') private wrapperEl?: HTMLElement;
@@ -420,7 +436,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[data-control="play"]'));
     }
     this.syncSelectValues();
-    this.positionThumbnail();
+    if (this.activeThumbnail || changed.has('activeThumbnail') || this.thumbnailResize.active) {
+      this.positionThumbnail();
+    }
   }
 
   /** Whether the poster overlay, and with it the poster play action, is rendered. */
@@ -440,8 +458,28 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   /** Keeps the scrub preview inside the player: the timeline sits inset from the player edge,
-   *  and the wrapper clips anything that overhangs it. */
-  private readonly thumbnailResize = new OwnedResizeObserver(this, () => this.positionThumbnail());
+   *  and the wrapper clips anything that overhangs it. Coalesced per frame so resize bursts do not
+   *  thrash layout. */
+  private readonly thumbnailResize = new OwnedResizeObserver(this, () => {
+    this.thumbnailGeometry = undefined;
+    if (!this.thumbnailResizeFrame.pending) {
+      this.thumbnailResizeFrame.schedule(() => this.positionThumbnail());
+    }
+  });
+
+  private onThumbnailImageLoad = (): void => {
+    this.thumbnailGeometry = undefined;
+    this.positionThumbnail();
+  };
+
+  private writeThumbnailOffset(thumbnail: HTMLElement): void {
+    const geometry = this.thumbnailGeometry;
+    if (!geometry) return;
+    const { trackLeft, trackWidth, boundsLeft, boundsRight, scale, half } = geometry;
+    const centre = trackLeft + (this.thumbnailPosition / 100) * trackWidth;
+    const clamped = Math.min(Math.max(centre, boundsLeft + half), Math.max(boundsLeft + half, boundsRight - half));
+    thumbnail.style.setProperty('inset-inline-start', `${(clamped - trackLeft) / scale}px`);
+  }
 
   private positionThumbnail = (): void => {
     const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
@@ -449,31 +487,71 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const wrapper = this.wrapperEl;
     if (!thumbnail || !timeline || !wrapper) {
       this.thumbnailResize.clear();
+      this.thumbnailGeometry = undefined;
+      this.lastThumbnailAvailable = undefined;
       return;
     }
+    // Phase 1 (read-only): gather all box, style, and transform measurements before any style
+    // mutation so positioning never triggers intermediate forced style/layout flushes.
     const available = wrapper.clientWidth;
     if (available <= 0) return;
     if (!this.thumbnailResize.active) this.thumbnailResize.observe(wrapper);
-    thumbnail.style.setProperty('--_lr-video-thumbnail-available-inline-size', `${available}px`);
     const cueWidth = this.activeThumbnail?.width;
-    if (cueWidth !== undefined) {
-      const style = this.ownerDocument.defaultView?.getComputedStyle(thumbnail);
-      const maximum = parseFloat(style?.maxInlineSize ?? '');
-      const border = parseFloat(style?.borderInlineStartWidth ?? '') + parseFloat(style?.borderInlineEndWidth ?? '');
-      const contentWidth = Math.max(0, finiteNumber(maximum, available) - finiteNumber(border, 0));
-      thumbnail.style.setProperty('--_lr-video-thumbnail-scale', String(Math.min(1, contentWidth / cueWidth)));
+    const view = this.ownerDocument.defaultView;
+    const style = view?.getComputedStyle(thumbnail);
+    const parsedMax = parseFloat(style?.maxInlineSize ?? '');
+    let cap = parsedMax;
+    if (
+      this.lastThumbnailAvailable !== undefined &&
+      available > this.lastThumbnailAvailable &&
+      Number.isFinite(parsedMax) &&
+      parsedMax <= this.lastThumbnailAvailable + 0.5
+    ) {
+      const tokenCap = resolveCssTokenLength(style?.getPropertyValue('--lr-size-16rem').trim() ?? '', {
+        host: thumbnail,
+      });
+      if (tokenCap !== undefined) cap = tokenCap;
     }
-    const width = thumbnail.offsetWidth;
+    const maximum = Math.min(available, finiteNumber(cap, available));
+    const border =
+      finiteNumber(parseFloat(style?.borderInlineStartWidth ?? ''), 0) +
+      finiteNumber(parseFloat(style?.borderInlineEndWidth ?? ''), 0);
+    const thumbnailScale =
+      cueWidth !== undefined
+        ? Math.min(1, Math.max(0, maximum - border) / cueWidth)
+        : undefined;
+    const width =
+      thumbnailScale !== undefined && cueWidth !== undefined
+        ? cueWidth * thumbnailScale + border
+        : Math.min(thumbnail.offsetWidth, maximum);
     const track = timeline.getBoundingClientRect();
     const bounds = wrapper.getBoundingClientRect();
+    const scale = layoutScale(timeline).x;
+
+    // Phase 2 (write-only): apply computed custom properties and clamped inline offset together.
+    const availableCss = `${available}px`;
+    if (this.lastThumbnailAvailable !== available) {
+      thumbnail.style.setProperty('--_lr-video-thumbnail-available-inline-size', availableCss);
+      this.lastThumbnailAvailable = available;
+    }
+    if (thumbnailScale !== undefined) {
+      const scaleCss = String(thumbnailScale);
+      if (thumbnail.style.getPropertyValue('--_lr-video-thumbnail-scale') !== scaleCss) {
+        thumbnail.style.setProperty('--_lr-video-thumbnail-scale', scaleCss);
+      }
+    }
     if (width <= 0 || track.width <= 0) return;
     // Rects are visual pixels and offsetWidth/inset are layout pixels: clamp in visual pixels,
     // then divide the offset by the ancestor scale before writing it.
-    const scale = layoutScale(timeline).x;
-    const half = (width * scale) / 2;
-    const centre = track.left + (this.thumbnailPosition / 100) * track.width;
-    const clamped = Math.min(Math.max(centre, bounds.left + half), Math.max(bounds.left + half, bounds.right - half));
-    thumbnail.style.insetInlineStart = `${(clamped - track.left) / scale}px`;
+    this.thumbnailGeometry = {
+      trackLeft: track.left,
+      trackWidth: track.width,
+      boundsLeft: bounds.left,
+      boundsRight: bounds.right,
+      scale,
+      half: (width * scale) / 2,
+    };
+    this.writeThumbnailOffset(thumbnail);
   };
 
   override adoptedCallback(): void {
@@ -590,6 +668,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private releaseConnection(): void {
+    this.thumbnailMoveFrame.cancel();
+    this.thumbnailResizeFrame.cancel();
+    this.thumbnailGeometry = undefined;
+    this.lastThumbnailAvailable = undefined;
+    this.pendingThumbnailClientX = undefined;
     this.thumbnailResize.clear();
     this.panorama.disconnect();
     this.mediaController.disconnect();
@@ -1227,24 +1310,70 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private onTimelinePointerMove = (event: PointerEvent): void => {
-    // Without thumbnails nothing follows the pointer: skip the layout read and the render.
-    if (this.thumbnailCues.length === 0) {
-      if (this.activeThumbnail) this.activeThumbnail = undefined;
+    // Without thumbnails or a valid duration nothing follows the pointer: skip the layout read
+    // and the render.
+    if (this.thumbnailCues.length === 0 || this.duration <= 0) {
+      this.thumbnailMoveFrame.cancel();
+      this.pendingThumbnailClientX = undefined;
+      if (this.activeThumbnail) {
+        this.thumbnailGeometry = undefined;
+        this.activeThumbnail = undefined;
+      }
       return;
     }
-    const timeline = event.currentTarget as HTMLElement;
-    const rect = timeline.getBoundingClientRect();
-    if (rect.width <= 0 || this.duration <= 0) {
+    this.pendingThumbnailClientX = event.clientX;
+    // Entering thumbnail preview resolves immediately so the preview cue renders in the current
+    // update; continuous pointer movement while a preview is open coalesces per animation frame.
+    if (!this.activeThumbnail) {
+      this.thumbnailMoveFrame.cancel();
+      this.applyThumbnailPointerMove();
+      return;
+    }
+    if (!this.thumbnailMoveFrame.pending) {
+      this.thumbnailMoveFrame.schedule(() => this.applyThumbnailPointerMove());
+    }
+  };
+
+  private applyThumbnailPointerMove(): void {
+    const clientX = this.pendingThumbnailClientX;
+    this.pendingThumbnailClientX = undefined;
+    if (clientX === undefined || this.thumbnailCues.length === 0 || this.duration <= 0) {
+      if (this.activeThumbnail) {
+        this.thumbnailGeometry = undefined;
+        this.activeThumbnail = undefined;
+      }
+      return;
+    }
+    const timeline = this.renderRoot.querySelector<HTMLElement>('[part="timeline"]');
+    if (!timeline) return;
+    const cached = this.thumbnailGeometry;
+    const trackLeft = cached ? cached.trackLeft : timeline.getBoundingClientRect().left;
+    const trackWidth = cached ? cached.trackWidth : timeline.getBoundingClientRect().width;
+    if (trackWidth <= 0) {
+      this.thumbnailGeometry = undefined;
       this.activeThumbnail = undefined;
       return;
     }
-    const ratio = finiteRange((event.clientX - rect.left) / rect.width, 0, 0, 1);
+    const ratio = finiteRange((clientX - trackLeft) / trackWidth, 0, 0, 1);
     const time = ratio * this.duration;
-    this.activeThumbnail = this.thumbnailCues.find((cue) => time >= cue.start && time < cue.end);
-    if (this.activeThumbnail) this.thumbnailPosition = ratio * 100;
-  };
+    const nextCue = this.thumbnailCues.find((cue) => time >= cue.start && time < cue.end);
+    this.thumbnailPosition = ratio * 100;
+    if (nextCue !== this.activeThumbnail) {
+      this.thumbnailGeometry = undefined;
+      this.activeThumbnail = nextCue;
+      return;
+    }
+    if (!nextCue) return;
+    const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
+    if (!thumbnail) return;
+    if (this.thumbnailGeometry) this.writeThumbnailOffset(thumbnail);
+    else this.positionThumbnail();
+  }
 
   private onTimelinePointerLeave = (): void => {
+    this.thumbnailMoveFrame.cancel();
+    this.pendingThumbnailClientX = undefined;
+    this.thumbnailGeometry = undefined;
     this.activeThumbnail = undefined;
   };
 
@@ -1289,7 +1418,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         part="thumbnail"
         ?data-sprite=${crop}
         aria-hidden="true"
-      ><div style=${styleMap(frameStyle)}><img src=${cue.src} alt="" style=${styleMap(imageStyle)} @load=${this.positionThumbnail}></div></div>`;
+      ><div style=${styleMap(frameStyle)}><img src=${cue.src} alt="" style=${styleMap(imageStyle)} @load=${this.onThumbnailImageLoad}></div></div>`;
   }
 
   private renderControls(posterActive: boolean): TemplateResult | typeof nothing {

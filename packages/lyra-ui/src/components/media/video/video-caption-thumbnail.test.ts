@@ -1,5 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { aTimeout, fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-video.js';
 import '../../lr-video-playlist.js';
@@ -666,6 +666,7 @@ it('scales a wide sprite crop to the player allocation at both scrub endpoints',
     const track = timeline.getBoundingClientRect();
     for (const x of [track.left + 1, track.right - 1]) {
       timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: x, bubbles: true }));
+      await nextFrame();
       await el.updateComplete;
       const thumb = el.shadowRoot!.querySelector<HTMLElement>('[part="thumbnail"]')!;
       const frame = thumb.firstElementChild!.getBoundingClientRect();

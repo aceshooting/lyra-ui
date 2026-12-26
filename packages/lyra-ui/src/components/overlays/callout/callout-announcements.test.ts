@@ -726,4 +726,26 @@ describe('lazy custom-element announcement content', () => {
       el.remove();
     }
   });
+
+  it('seeds plain silent callout mounts without getComputedStyle and omits the close button unless closable', async () => {
+    const origGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+      styleReads += 1;
+      return origGetComputedStyle.apply(window, args);
+    }) as typeof window.getComputedStyle;
+    try {
+      const el = await fixture<LyraCallout>(html`<lr-callout>Plain status message</lr-callout>`);
+      await el.updateComplete;
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(styleReads, 'silent plain mount avoids getComputedStyle').to.equal(0);
+      expect(el.shadowRoot!.querySelector('[part="close-button"]')).to.equal(null);
+
+      el.closable = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="close-button"]')).to.not.equal(null);
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
 });

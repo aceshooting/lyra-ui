@@ -1,4 +1,4 @@
-import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-code-editor.js';
 import type { LyraCodeEditor } from '../../lr-code-editor.js';
 import {
@@ -643,5 +643,52 @@ describe('unsized host in a stretched grid row', () => {
       480,
       1,
     );
+  });
+
+  it('coalesces rapid scroll bursts per frame and reads scroll position ahead of gutter transform writes', async () => {
+    const lines = Array.from({ length: 80 }, (_, index) => `const line_${index} = '${'x'.repeat(120)}';`).join('\n');
+    const el = await fixture<LyraCodeEditor>(html`
+      <lr-code-editor wrap="off" style="display:block;inline-size:240px;block-size:180px" .value=${lines}></lr-code-editor>
+    `);
+    await el.updateComplete;
+    await nextFrame();
+
+    const editor = el.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
+    const gutter = el.shadowRoot!.querySelector<HTMLElement>('[part="gutter"]')!;
+    const order: Array<'read' | 'write'> = [];
+    const scrollLeftDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')!;
+    let gutterWrites = 0;
+    Object.defineProperty(editor, 'scrollLeft', {
+      configurable: true,
+      get() {
+        order.push('read');
+        return scrollLeftDesc.get!.call(this) as number;
+      },
+      set(value: number) {
+        scrollLeftDesc.set!.call(this, value);
+      },
+    });
+    const origSetProp = gutter.style.setProperty.bind(gutter.style);
+    gutter.style.setProperty = (name: string, value: string | null, priority?: string): void => {
+      if (name === '--_lr-code-editor-gutter-scroll-translation') {
+        gutterWrites += 1;
+        order.push('write');
+      }
+      origSetProp(name, value, priority);
+    };
+    try {
+      for (let step = 1; step <= 10; step += 1) {
+        editor.scrollLeft = step * 12;
+        editor.dispatchEvent(new Event('scroll'));
+      }
+      expect(gutterWrites, 'scroll burst defers writes to the animation frame').to.equal(0);
+      await nextFrame();
+      await el.updateComplete;
+      expect(gutterWrites, '10 scroll events in one turn coalesce into a single gutter write').to.equal(1);
+      expect(order.lastIndexOf('read'), 'scroll geometry reads finish before gutter writes').to.be.lessThan(order.indexOf('write'));
+    } finally {
+      delete (editor as Partial<Record<string, unknown>>)['scrollLeft'];
+      gutter.style.setProperty = origSetProp;
+    }
   });
 });

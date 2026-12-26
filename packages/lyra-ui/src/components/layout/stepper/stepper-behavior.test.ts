@@ -1,4 +1,6 @@
 import { fixture, expect, html, nextFrame, oneEvent, elementUpdated, waitUntil } from '@open-wc/testing';
+import { layoutPassDone } from '../../../../test/layout-pass.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-stepper.js';
 import type { LyraStepper } from '../../lr-stepper.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -1301,6 +1303,62 @@ describe("lr-stepper", () => {
       `)) as LyraStepper;
       await elementUpdated(el);
       await expect(el).to.be.accessible();
+    });
+  });
+
+  describe('data-driven lazy observers and batched auto orientation', () => {
+    it('avoids child MutationObservers, eager announcement sinks, and synchronous willUpdate layout reads', async () => {
+      const origObserve = MutationObserver.prototype.observe;
+      const origGetComputedStyle = window.getComputedStyle;
+      let childObserverCalls = 0;
+      let styleReadsDuringUpdate = 0;
+      let rectReadsDuringUpdate = 0;
+      const origRect = HTMLElement.prototype.getBoundingClientRect;
+      try {
+        // Ensure no stray polite sink exists before mounting a data-driven stepper.
+        const existingSink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
+        let inWillUpdate = false;
+        window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+          if (inWillUpdate) styleReadsDuringUpdate += 1;
+          return origGetComputedStyle.apply(window, args);
+        }) as typeof window.getComputedStyle;
+        HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
+          if (inWillUpdate) rectReadsDuringUpdate += 1;
+          return origRect.call(this);
+        };
+        const el = document.createElement('lr-stepper') as LyraStepper;
+        el.orientation = 'auto';
+        el.steps = steps();
+        MutationObserver.prototype.observe = function (this: MutationObserver, target: Node, options?: MutationObserverInit): void {
+          if (target === el && (options?.childList || options?.subtree)) childObserverCalls += 1;
+          return origObserve.call(this, target, options);
+        };
+        const protoWillUpdate = Object.getPrototypeOf(el).willUpdate as (changed: Map<PropertyKey, unknown>) => void;
+        (el as unknown as { willUpdate: (changed: Map<PropertyKey, unknown>) => void }).willUpdate = function (changed) {
+          inWillUpdate = true;
+          try {
+            protoWillUpdate.call(this, changed);
+          } finally {
+            inWillUpdate = false;
+          }
+        };
+        const host = await fixture<HTMLElement>(html`<div style="inline-size:200px"></div>`);
+        host.append(el);
+        await el.updateComplete;
+        expect(childObserverCalls, 'data-driven stepper attaches no child MutationObserver').to.equal(0);
+        if (!existingSink) {
+          expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`), 'no eager polite sink for data-driven stepper').to.equal(null);
+        }
+        expect(styleReadsDuringUpdate, 'orientation="auto" does not call getComputedStyle in willUpdate').to.equal(0);
+        expect(rectReadsDuringUpdate, 'orientation="auto" does not call getBoundingClientRect in willUpdate').to.equal(0);
+        await layoutPassDone();
+        await el.updateComplete;
+        expect(el.effectiveOrientation).to.equal('vertical');
+      } finally {
+        MutationObserver.prototype.observe = origObserve;
+        window.getComputedStyle = origGetComputedStyle;
+        HTMLElement.prototype.getBoundingClientRect = origRect;
+      }
     });
   });
 });
