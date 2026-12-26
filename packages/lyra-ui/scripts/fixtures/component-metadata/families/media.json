@@ -2,6 +2,7 @@
   "family": "media",
   "assignments": {
     "new-component-experimental": [
+      "lr-audio-player",
       "lr-barcode-scanner"
     ],
     "published-stable": [
