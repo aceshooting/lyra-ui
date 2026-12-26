@@ -26,7 +26,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { styles } from './input.styles.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   appearanceConverter,
   labelDisplayConverter,

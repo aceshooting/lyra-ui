@@ -27,10 +27,8 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
-import {
-  isHandledOrComposingKey,
-  resolveListMove,
-} from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import {

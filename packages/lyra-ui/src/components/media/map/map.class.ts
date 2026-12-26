@@ -6,7 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { loadMaplibre, loadModularMap } from './map-loader.js';
 import { styles } from './map.styles.js';

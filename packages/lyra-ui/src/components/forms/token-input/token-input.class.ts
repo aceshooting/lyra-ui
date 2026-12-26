@@ -6,7 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
-import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';

@@ -4,7 +4,7 @@ import { LyraInputShared, createInputValidators, type LyraInputType } from './in
 import { eyeIcon, eyeOffIcon } from '../../../internal/icons.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
-import { keypadStyles } from '../../../internal/keypad.styles.js';
+import { keypadStyles } from './keypad.styles.js';
 import { keypadOverrides } from './input.styles.js';
 import { styles as passwordToggleStyles } from './password-toggle.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';

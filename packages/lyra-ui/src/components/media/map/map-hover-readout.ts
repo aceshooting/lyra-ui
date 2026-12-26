@@ -3,7 +3,7 @@ import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { isFiniteCoordinate, wrapLongitude } from './map-fit.js';

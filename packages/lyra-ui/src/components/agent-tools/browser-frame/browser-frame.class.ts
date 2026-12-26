@@ -4,7 +4,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './browser-frame.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { literalSetConverter } from '../../../internal/converters.js';

@@ -3,7 +3,7 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -14,7 +14,8 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   deferredPlaceReady as place,
   loadAnchoredOverlayRuntime,
@@ -30,9 +31,9 @@ import type { PlaceStrategy } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter, resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';

@@ -11,11 +11,11 @@ import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import {
   isRepeatedActivationKey,
-  resolveListMove,
   shouldIgnoreNavigationKey,
-} from '../../../internal/list-navigation.js';
+} from '../../../internal/key-guards.js';
 import { isHostLayoutRendered } from '../../../internal/accessibility-exposure.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { chevronIcon, menuIcon } from '../../../internal/icons.js';

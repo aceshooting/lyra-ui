@@ -5,11 +5,15 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { create, ts } from '@custom-elements-manifest/analyzer';
+import { litPlugin } from '@custom-elements-manifest/analyzer/src/features/framework-plugins/lit/lit.js';
+
 import cemConfig, {
   ACCESSOR_RUNTIME_CONTRACTS,
   ACCESSOR_WRITE_TYPE_CONTRACTS,
   assertAccessorDefaults,
 } from '../custom-elements-manifest.config.js';
+import { formAssociatedMixinMembersPlugin } from './cem/surface-plugins.mjs';
 import {
   expandTypeText,
   htmlDataValues,
@@ -677,4 +681,85 @@ test('the terminal sort plugin deterministically orders all manifest collections
   const once = structuredClone(manifest);
   sortPlugin.packageLinkPhase({ customElementsManifest: manifest });
   assert.deepEqual(manifest, once, 'the terminal sort plugin is idempotent');
+});
+
+test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute: false, and custom defaultValue attributes', () => {
+  const manifest = create({
+    modules: [
+      ts.createSourceFile(
+        'src/components/forms/synthetic-form-controls.ts',
+        `
+        const SelectLikeBase = FormAssociated(LyraElement);
+        export class SelectLike extends SelectLikeBase {
+          static override properties = {
+            value: { noAccessor: true },
+            defaultValue: { attribute: 'default-value', reflect: false, noAccessor: true },
+          };
+        }
+
+        const ComboboxLikeBase = FormAssociated(LyraElement);
+        export class ComboboxLike extends ComboboxLikeBase {
+          static override properties = {
+            value: { noAccessor: true },
+            defaultValue: { attribute: 'default-value', noAccessor: true },
+          };
+        }
+
+        export class SameAttrNoReflect extends FormAssociated(LyraElement) {
+          static override properties = {
+            defaultValue: { attribute: 'value', reflect: false, noAccessor: true },
+          };
+        }
+
+        export class AttrFalse extends FormAssociated(LyraElement) {
+          static override properties = {
+            defaultValue: { attribute: false, noAccessor: true },
+          };
+        }
+
+        export class PlainInput extends FormAssociated(LyraElement) {}
+        `,
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+    ],
+    plugins: [...litPlugin(), formAssociatedMixinMembersPlugin()],
+  });
+
+  const decls = new Map(
+    manifest.modules[0].declarations.map((declaration) => [declaration.name, declaration]),
+  );
+
+  for (const name of ['SelectLike', 'ComboboxLike']) {
+    const decl = decls.get(name);
+    const defaultValue = decl.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
+    assert.equal(defaultValue.attribute, 'default-value', `${name}.defaultValue keeps custom attribute`);
+    assert.equal(defaultValue.reflects, undefined, `${name}.defaultValue must not claim reflects: true`);
+    const valueAttr = decl.attributes.find((a) => a.name === 'value');
+    assert.equal(valueAttr.fieldName, 'value', `${name}[value] stays bound to value`);
+    assert.equal(valueAttr.default, undefined, `${name}[value] is not overwritten by defaultValue default`);
+    const defaultAttr = decl.attributes.find((a) => a.name === 'default-value');
+    assert.equal(defaultAttr.fieldName, 'defaultValue', `${name}[default-value] stays bound to defaultValue`);
+  }
+
+  const sameAttr = decls.get('SameAttrNoReflect');
+  const sameAttrDefault = sameAttr.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
+  assert.equal(sameAttrDefault.attribute, 'value');
+  assert.equal(sameAttrDefault.reflects, undefined, 'explicit reflect: false suppresses mixin reflection even on value attribute');
+
+  const attrFalse = decls.get('AttrFalse');
+  const attrFalseDefault = attrFalse.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
+  assert.equal(attrFalseDefault.attribute, undefined, 'attribute: false suppresses defaultValue attribute binding');
+  assert.equal(attrFalseDefault.reflects, undefined, 'attribute: false suppresses defaultValue reflection');
+  assert.equal(
+    attrFalse.attributes.some((a) => a.name === 'value' && a.fieldName === 'defaultValue'),
+    false,
+    'attribute: false does not synthesize a value attribute',
+  );
+
+  const plain = decls.get('PlainInput');
+  const plainDefault = plain.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
+  assert.equal(plainDefault.attribute, 'value');
+  assert.equal(plainDefault.reflects, true, 'plain FormAssociated subclasses keep reflected value default');
+  assert.equal(plain.attributes.find((a) => a.name === 'value')?.fieldName, 'defaultValue');
 });

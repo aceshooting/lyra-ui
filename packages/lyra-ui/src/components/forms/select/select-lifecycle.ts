@@ -14,9 +14,9 @@ import { futureSlotElements } from '../../../internal/initial-slot-collection.js
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { emitPopupEvent, outsidePressHandler, PopupController } from '../../../internal/popup-controller.js';

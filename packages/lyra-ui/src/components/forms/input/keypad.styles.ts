@@ -1,5 +1,5 @@
-import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
-import { activeFill, hoverFill, interactiveTransition, focusRing, iconHitTarget } from './interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
+import { activeFill, hoverFill, interactiveTransition, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 /**

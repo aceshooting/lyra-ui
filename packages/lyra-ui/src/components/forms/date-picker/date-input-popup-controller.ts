@@ -8,10 +8,10 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';

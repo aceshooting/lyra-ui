@@ -1,4 +1,4 @@
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   blankNumberConverter,
   declaredDefaultConverter,

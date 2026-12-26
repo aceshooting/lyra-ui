@@ -1,4 +1,4 @@
-import { composedContains } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
 
 /** Monotonic connection order makes initial same-root ownership deterministic even when several

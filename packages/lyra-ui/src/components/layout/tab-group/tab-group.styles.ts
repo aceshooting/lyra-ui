@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import {
   forcedColorsInteractiveOutline,
   forcedColorsPart,

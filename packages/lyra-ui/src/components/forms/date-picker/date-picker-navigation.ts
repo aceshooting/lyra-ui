@@ -1,5 +1,5 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import {
   addMonths,

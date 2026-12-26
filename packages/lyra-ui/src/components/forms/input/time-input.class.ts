@@ -15,11 +15,12 @@ import {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled, REPLACE_VALUE } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
@@ -37,9 +38,9 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   dispatchNativeEvent,
   dispatchNativeInputEvent,

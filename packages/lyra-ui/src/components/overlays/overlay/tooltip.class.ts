@@ -48,9 +48,9 @@ import {
 } from '../../../internal/positioning-strategy.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { animateRegistered } from '../../../internal/registered-animation.js';
 import { applyOverlayArrow, type LyraArrowPlacement } from '../../../internal/overlay-arrow.js';
 import {

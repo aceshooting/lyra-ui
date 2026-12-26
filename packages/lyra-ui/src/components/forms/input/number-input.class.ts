@@ -1,7 +1,7 @@
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -18,7 +18,7 @@ import {
 } from '../../../internal/deprecated-aliases.js';
 import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
 import { keypadOverrides } from './input.styles.js';
-import { keypadStyles } from '../../../internal/keypad.styles.js';
+import { keypadStyles } from './keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';

@@ -1,4 +1,4 @@
-import { isPopupOpenShortcut } from '../../../internal/list-navigation.js';
+import { isPopupOpenShortcut } from '../../../internal/key-guards.js';
 import {
   dispatchNativeEvent,
   dispatchNativeInputEvent,

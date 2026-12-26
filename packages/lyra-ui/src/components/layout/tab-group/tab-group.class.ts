@@ -8,12 +8,12 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import {
   isModifiedLinkClick,
   isRepeatedActivationKey,
-  resolveListMove,
   shouldIgnoreNavigationKey,
-} from '../../../internal/list-navigation.js';
+} from '../../../internal/key-guards.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';

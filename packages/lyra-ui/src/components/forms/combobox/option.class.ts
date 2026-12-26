@@ -16,7 +16,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import {
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
-} from '../../../internal/a11y.js';
+} from '../../../internal/accessibility-exposure.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { isClosedDetailsBranchBounded } from '../../../internal/dom-guards.js';
 import {

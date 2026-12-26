@@ -6,8 +6,8 @@ import {
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
   resolveListMove,
-  shouldIgnoreNavigationKey,
 } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import {

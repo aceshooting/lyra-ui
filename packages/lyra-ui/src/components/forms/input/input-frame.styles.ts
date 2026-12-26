@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { disabledControl } from '../../../internal/interactive-control.styles.js';
 import {
   formControlFocusHalo, formControlFieldTransition,

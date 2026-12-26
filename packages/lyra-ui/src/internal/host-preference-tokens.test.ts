@@ -128,4 +128,77 @@ describe('conditional host preference-arm adoption', () => {
       override.remove();
     }
   });
+
+  it('mounts 1,200 elements in O(1) per root under active preference mode without re-scanning existing roots', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    let firstRoot: ShadowRoot | null = null;
+    let instrumented = false;
+    try {
+      await setReducedMotion('reduce');
+      const first = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+      container.append(first);
+      await waitUntil(
+        () => first.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet),
+        'initial element did not adopt host preference sheet',
+      );
+      expect(read(first, '--lr-duration-fast')).to.equal('0.001ms');
+
+      // Instrument `adoptedStyleSheets` on the already-mounted root: re-scanning `state.roots`
+      // on each mount would read `firstRoot.adoptedStyleSheets` ~2N times, whereas O(1) per-root
+      // adoption never touches previously mounted roots.
+      firstRoot = first.shadowRoot!;
+      const descriptor = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets');
+      expect(typeof descriptor?.get, 'ShadowRoot.prototype.adoptedStyleSheets getter exists').to.equal('function');
+      let existingRootReads = 0;
+      if (descriptor?.get && descriptor.configurable) {
+        Object.defineProperty(firstRoot, 'adoptedStyleSheets', {
+          configurable: true,
+          get() {
+            existingRootReads += 1;
+            return descriptor.get!.call(this);
+          },
+          set(value: CSSStyleSheet[]) {
+            descriptor.set?.call(this, value);
+          },
+        });
+        instrumented = true;
+      }
+
+      const count = 1200;
+      const fragment = document.createDocumentFragment();
+      const probes: HostPrefProbe[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const probe = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+        probes.push(probe);
+        fragment.append(probe);
+      }
+      container.append(fragment);
+      await probes[count - 1]!.updateComplete;
+
+      if (instrumented) {
+        delete (firstRoot as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets;
+        instrumented = false;
+      }
+
+      expect(
+        existingRootReads,
+        'mounting additional elements must not re-scan already-mounted shadow roots',
+      ).to.equal(0);
+
+      const sharedSheet = firstRoot.adoptedStyleSheets.find(isHostPreferenceSheet);
+      expect(sharedSheet).to.be.instanceOf(CSSStyleSheet);
+      expect(
+        probes.every((probe) => probe.shadowRoot!.adoptedStyleSheets.includes(sharedSheet!)),
+        'every mounted root shares the document host preference sheet',
+      ).to.equal(true);
+      expect(read(probes[count - 1]!, '--lr-duration-fast')).to.equal('0.001ms');
+    } finally {
+      if (instrumented && firstRoot) {
+        delete (firstRoot as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets;
+      }
+      container.remove();
+      await setReducedMotion('no-preference');
+    }
+  });
 });

@@ -126,8 +126,13 @@ export function ensureHostPreferenceTokens(
     state.roots.add(root);
   }
   if (preferenceMatches(doc, state)) {
-    activateDocument(doc, state);
-    if (runtime && state.sheet) runtime.insertPreferenceSheet(root, state.sheet);
+    if (runtime && state.sheet) {
+      state.active = true;
+      runtime.insertPreferenceSheet(root, state.sheet);
+    } else {
+      activateDocument(doc, state);
+      if (!track && runtime && state.sheet) runtime.insertPreferenceSheet(root, state.sheet);
+    }
   }
 }
 

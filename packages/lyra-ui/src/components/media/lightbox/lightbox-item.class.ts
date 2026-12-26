@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { slotConsumerNodes, slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { playIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';

@@ -1,8 +1,8 @@
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import {
-  hostAriaLabel,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
-} from '../../../internal/a11y.js';
+} from '../../../internal/accessibility-exposure.js';
 import {
   accessibleTextRecordsMatter,
   bindAccessibleTextObserver,

@@ -5,7 +5,7 @@ import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
-import { composedContains } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import { isHovered, OverlayDelayTimer } from '../../../internal/overlay-shared.js';
 

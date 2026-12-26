@@ -1,4 +1,4 @@
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { ComboboxSourceRow } from './combobox-types.js';
 

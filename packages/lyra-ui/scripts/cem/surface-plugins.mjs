@@ -98,6 +98,9 @@ export function internalBaseClassCleanupPlugin() {
 
 export function formAssociatedMixinMembersPlugin() {
   const composedFormAssociatedBases = new Map();
+  const declaredPropertyOptions = new Map();
+  const classKey = (modulePath, className) =>
+    `${normalizeSourcePath(modulePath)}#${className}`;
   const unwrap = (ts, expression) => {
     let current = expression;
     while (
@@ -111,6 +114,115 @@ export function formAssociatedMixinMembersPlugin() {
     }
     return current;
   };
+  const propertyNameText = (ts, name) => {
+    if (
+      ts.isIdentifier(name) ||
+      ts.isStringLiteral(name) ||
+      ts.isNoSubstitutionTemplateLiteral(name)
+    ) {
+      return name.text;
+    }
+    return undefined;
+  };
+  const extractPropertyOption = (ts, initializer) => {
+    const objectLiteral = unwrap(ts, initializer);
+    if (!objectLiteral || !ts.isObjectLiteralExpression(objectLiteral))
+      return undefined;
+    const option = {};
+    for (const entry of objectLiteral.properties) {
+      if (!ts.isPropertyAssignment(entry)) continue;
+      const key = propertyNameText(ts, entry.name);
+      const value = unwrap(ts, entry.initializer);
+      if (!value) continue;
+      if (key === 'reflect') {
+        if (value.kind === ts.SyntaxKind.FalseKeyword) option.reflect = false;
+        else if (value.kind === ts.SyntaxKind.TrueKeyword)
+          option.reflect = true;
+      } else if (key === 'attribute') {
+        if (value.kind === ts.SyntaxKind.FalseKeyword)
+          option.attribute = false;
+        else if (
+          ts.isStringLiteral(value) ||
+          ts.isNoSubstitutionTemplateLiteral(value)
+        ) {
+          option.attribute = value.text;
+        }
+      }
+    }
+    return option;
+  };
+  const hasStaticModifier = (ts, member) =>
+    (
+      (ts.canHaveModifiers?.(member)
+        ? ts.getModifiers(member)
+        : member.modifiers) ?? []
+    ).some((modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword);
+  const recordDeclaredOptions = (ts, node, modulePath) => {
+    if (!node.name) return;
+    const optionsByMember = new Map();
+    const recordObject = (objectLiteral) => {
+      if (!objectLiteral || !ts.isObjectLiteralExpression(objectLiteral))
+        return;
+      for (const property of objectLiteral.properties) {
+        if (!ts.isPropertyAssignment(property)) continue;
+        const memberName = propertyNameText(ts, property.name);
+        if (!memberName) continue;
+        const parsed = extractPropertyOption(ts, property.initializer);
+        if (parsed) optionsByMember.set(memberName, parsed);
+      }
+    };
+    for (const member of node.members ?? []) {
+      if (
+        hasStaticModifier(ts, member) &&
+        propertyNameText(ts, member.name) === 'properties'
+      ) {
+        if (ts.isPropertyDeclaration(member) && member.initializer) {
+          recordObject(unwrap(ts, member.initializer));
+        } else if (ts.isGetAccessorDeclaration(member)) {
+          const statements = member.body?.statements ?? [];
+          if (
+            statements.length === 1 &&
+            ts.isReturnStatement(statements[0]) &&
+            statements[0].expression
+          ) {
+            recordObject(unwrap(ts, statements[0].expression));
+          }
+        }
+        continue;
+      }
+      if (
+        !ts.isPropertyDeclaration(member) &&
+        !ts.isGetAccessorDeclaration(member) &&
+        !ts.isSetAccessorDeclaration(member)
+      ) {
+        continue;
+      }
+      const memberName = propertyNameText(ts, member.name);
+      if (!memberName) continue;
+      const decorators = ts.getDecorators?.(member) ?? member.decorators ?? [];
+      for (const decorator of decorators) {
+        const call = decorator.expression;
+        if (
+          !call ||
+          !ts.isCallExpression(call) ||
+          !ts.isIdentifier(call.expression) ||
+          call.expression.text !== 'property'
+        ) {
+          continue;
+        }
+        const parsed = call.arguments?.[0]
+          ? extractPropertyOption(ts, call.arguments[0])
+          : {};
+        if (parsed) optionsByMember.set(memberName, parsed);
+      }
+    }
+    if (optionsByMember.size > 0) {
+      declaredPropertyOptions.set(
+        classKey(modulePath, node.name.text),
+        optionsByMember
+      );
+    }
+  };
   return {
     name: 'lr-form-associated-mixin-members',
     // `FormAssociated<T>` (`src/internal/form-associated.ts`) is a mixin *function* whose
@@ -122,7 +234,11 @@ export function formAssociatedMixinMembersPlugin() {
     // bind `const XBase = FormAssociated(...)` before `class X extends XBase` are also detected in
     // `analyzePhase` so CEM metadata matches the runtime inheritance chain. This is CEM metadata
     // only: subclasses do not need fake fields that would shadow the real accessors.
-    analyzePhase({ ts, node }) {
+    analyzePhase({ ts, node, moduleDoc }) {
+      if (ts.isClassDeclaration(node)) {
+        if (moduleDoc?.path) recordDeclaredOptions(ts, node, moduleDoc.path);
+        return;
+      }
       if (!ts.isVariableStatement(node)) return;
       for (const declaration of node.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
@@ -338,7 +454,21 @@ export function formAssociatedMixinMembersPlugin() {
         }
       }
 
-      for (const { declaration } of declarationEntries) {
+      const resolveDeclaredPropertyOption = (declaration, module, memberName) => {
+        let current = { declaration, module };
+        const visited = new Set();
+        while (current && !visited.has(current.declaration)) {
+          visited.add(current.declaration);
+          const own = declaredPropertyOptions
+            .get(classKey(current.module.path, current.declaration.name))
+            ?.get(memberName);
+          if (own) return own;
+          current = declarationByName.get(current.declaration.superclass?.name);
+        }
+        return undefined;
+      };
+
+      for (const { declaration, module } of declarationEntries) {
         if (!formAssociated.has(declaration)) continue;
         // `scripts/manifest-compact.mjs`'s `compactManifest()` runs as a separate pass AFTER
         // every `packageLinkPhase` here (see `scripts/generate-manifest.mjs`), and it prunes any
@@ -376,6 +506,11 @@ export function formAssociatedMixinMembersPlugin() {
           ? { ...MIXIN_METHODS, ...CHECKED_MIXIN_METHODS }
           : MIXIN_METHODS;
         for (const [name, metadata] of Object.entries(fields)) {
+          const declaredOption = resolveDeclaredPropertyOption(
+            declaration,
+            module,
+            name
+          );
           let member = declaration.members.find(
             (candidate) =>
               candidate.kind === 'field' && candidate.name === name
@@ -407,11 +542,32 @@ export function formAssociatedMixinMembersPlugin() {
           }
           if (metadata.description)
             member.description ??= metadata.description;
-          if (metadata.attribute && member.attribute === undefined) {
+          const suppressesAttribute = declaredOption?.attribute === false;
+          if (
+            metadata.attribute &&
+            !suppressesAttribute &&
+            member.attribute === undefined
+          ) {
             member.attribute = metadata.attribute;
           }
-          if (metadata.reflects && member.reflects === undefined)
+          // Lit's static-properties plugin leaves `member.reflects` undefined for non-reflecting
+          // declarations (both explicit `reflect: false` and omitted `reflect`). Do not overwrite
+          // that with the mixin's reflected default when a subclass explicitly suppresses
+          // reflection, disables attribute binding, or rebinds the property to a different
+          // attribute name without opting into `reflect: true`.
+          const suppressesReflection =
+            declaredOption?.reflect === false ||
+            suppressesAttribute ||
+            (member.attribute !== undefined &&
+              metadata.attribute !== undefined &&
+              member.attribute !== metadata.attribute);
+          if (
+            metadata.reflects &&
+            member.reflects === undefined &&
+            !suppressesReflection
+          ) {
             member.reflects = true;
+          }
           if (metadata.readonly && member.readonly === undefined)
             member.readonly = true;
           if (
@@ -421,13 +577,16 @@ export function formAssociatedMixinMembersPlugin() {
             member.default = metadata.default;
           }
 
-          if (metadata.attribute) {
+          const attributeName = suppressesAttribute
+            ? undefined
+            : member.attribute ?? metadata.attribute;
+          if (metadata.attribute && attributeName) {
             let attribute = declaration.attributes.find(
-              (candidate) => candidate.name === metadata.attribute
+              (candidate) => candidate.name === attributeName
             );
             if (!attribute) {
               attribute = {
-                name: metadata.attribute,
+                name: attributeName,
                 type: { text: metadata.type },
                 fieldName: name,
               };
