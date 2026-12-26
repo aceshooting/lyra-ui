@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusAfterPointer } from '../../test/wtr-focus.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
-import { activateOverlay, suspendLyraModalsFor } from './overlay-manager.js';
+import { activateOverlay, suspendLyraModalsFor, type OverlayHandle } from './overlay-manager.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import { createOverlay, LateAutofocusProbe } from '../../test/overlay-manager-fixtures.js';
 

@@ -222,6 +222,12 @@ component section instead of assuming every peer user renders an `<lr-skeleton>`
 degraded state. `lr-phone-input` is the exception to dynamic peer import: it takes a consumer-built
 adapter (`loadLibphonenumberAdapter()`) rather than importing `libphonenumber-js` itself.
 
+`@aceshooting/lyra-3d` declares `three` (`>=0.188.0 <1`) as its own optional peer dependency:
+zero-Three entries (`@aceshooting/lyra-3d/graph-gl2`, `@aceshooting/lyra-3d/graph-layout`,
+`@aceshooting/lyra-3d/xr`) install with `pnpm add @aceshooting/lyra-3d` alone, while
+Three.js-backed entries (`/core`, `/graph`, `/points`, `/panorama`, `/model`, `/map`) also require
+`three` (`pnpm add @aceshooting/lyra-3d three`). See `llms/peers.md` for component mappings.
+
 ### Bundling without an optional peer
 
 A peer you do not install needs no bundler configuration: published peer imports build without it.

@@ -572,6 +572,11 @@ assert.doesNotMatch(
   /rendering an `<lr-skeleton>` placeholder[\s\S]*`console\.warn`/u,
   'peer guidance must not promise one loading and failure shape for every component',
 );
+assert.match(
+  focusedPeersReference,
+  /\*\*Lyra 3D \(`@aceshooting\/lyra-3d`\)\.\*\*[\s\S]*`three` \(`>=0\.188\.0 <1`\)[\s\S]*`@aceshooting\/lyra-3d\/graph-gl2`[\s\S]*`pnpm add @aceshooting\/lyra-3d three`/u,
+  'peer guidance must document @aceshooting/lyra-3d optional three peer split',
+);
 
 const totalPeerCount = Object.keys(packageMetadata.peerDependencies ?? {}).length;
 const componentPeerCount = totalPeerCount - Object.keys(TYPE_ONLY_DECLARATION_PEERS).length;

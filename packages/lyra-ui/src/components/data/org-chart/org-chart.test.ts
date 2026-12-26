@@ -109,6 +109,10 @@ function keyOnTree(el: LyraOrgChart, key: string, options: KeyboardEventInit = {
   tree.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...options }));
 }
 
+function flushSyncUpdate(el: LyraOrgChart): void {
+  (el as unknown as { performUpdate(): void }).performUpdate();
+}
+
 describe('<lr-org-chart>', () => {
   it('renders an accessible empty state with built-in copy and custom empty slot', async () => {
     const el = await fixture<LyraOrgChart>(html`<lr-org-chart></lr-org-chart>`);
@@ -1392,14 +1396,14 @@ describe('<lr-org-chart>', () => {
     // Schedule pending focus on collapsed branch, flush synchronously via performUpdate() so
     // scheduleAfterUpdate queues its microtask, then supersede focusGeneration AND clear nodes before microtask.
     depthEl.focusNode('b1');
-    depthEl.performUpdate();
+    flushSyncUpdate(depthEl);
     depthEl.focusNode('r');
     await depthEl.updateComplete;
     await nextFrame();
     depthEl.collapseAll();
     await depthEl.updateComplete;
     depthEl.focusNode('b1');
-    depthEl.performUpdate();
+    flushSyncUpdate(depthEl);
     depthEl.nodes = [];
     await depthEl.updateComplete;
     await nextFrame();
