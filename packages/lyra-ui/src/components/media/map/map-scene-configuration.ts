@@ -3,7 +3,9 @@ import type { LyraMapFeatureRequirements } from './map-loader.js';
 import { admitMapTerrain, normalizeMapProjection, type LyraMapProjection, type LyraMapTerrain } from './map-readers.js';
 import { safeValue, type LyraMapStyleValue } from './map-style-value.js';
 
-export { admitMapTerrain, normalizeMapProjection };
+export { admitMapTerrain };
+/** @internal */
+export { normalizeMapProjection };
 export type { LyraMapProjection, LyraMapTerrain };
 /** Complete detached native projection specification, retained for replay. */
 export type LyraMapSceneProjection = { readonly [key: string]: LyraMapStyleValue };

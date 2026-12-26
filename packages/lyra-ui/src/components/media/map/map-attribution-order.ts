@@ -8,7 +8,7 @@ import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 export type LyraMapAttributionOrder = 'length' | 'declared';
 
 /** Credits in declared order: `visible` in display order, `suppressed` dropped as duplicates. */
-export interface MapAttributionCredits {
+interface MapAttributionCredits {
   readonly visible: readonly string[];
   readonly suppressed: readonly string[];
 }
@@ -31,6 +31,7 @@ function inspect(markup: string, document: Document): { readonly text: string; r
  * Declared credit order: custom credits in array order, then source credits in the given order.
  * Exact-markup duplicates and credits whose normalized text repeats an earlier credit are dropped.
  * A source credit that leaves an element open follows the closed ones, so it cannot absorb them.
+ * @internal
  */
 export function orderMapAttributions(custom: readonly string[], sources: readonly string[], document: Document): MapAttributionCredits {
   const visible: string[] = [], open: string[] = [], suppressed: string[] = [];

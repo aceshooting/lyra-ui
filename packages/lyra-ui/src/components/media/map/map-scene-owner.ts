@@ -11,6 +11,7 @@ import {
   type SceneRenderInputHelpers,
 } from './map-scene-owner-core.js';
 
+/** @internal */
 export { nextPaintFrameSerial };
 export type { SceneAcceptedSnapshot, SceneOwnerView };
 

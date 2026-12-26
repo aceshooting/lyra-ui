@@ -18,7 +18,9 @@ import {
   type MapLibreSourceDataDiff,
 } from '../../../internal/maplibre-loader.js';
 
-export { createMapEngineLoader, loadMaplibre, loadMaplibreModule };
+export { loadMaplibre };
+/** @internal */
+export { createMapEngineLoader, loadMaplibreModule };
 export type {
   LyraMapFeatureRequirements,
   MapLibreGeoJsonDiff,

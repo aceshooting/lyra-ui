@@ -399,6 +399,7 @@ function projectGeoJsonFeature(
 /**
  * Captures bounded descriptor metadata and comparable geometry snapshots. Raw geometry/bbox
  * identities are retained only for identity checks; caller data is never read through accessors.
+ * @internal
  */
 export function projectGeoJson(
   value: unknown,
@@ -735,7 +736,9 @@ export function projectAdmittedGeoJson(
 }
 
 /** {@link buildProjectedGeoJsonPropertyDiff} over two raw GeoJSON values, keeping `newGeometry`
- * in the result type. */
+ * in the result type.
+ * @internal
+ */
 export function buildGeoJsonUpdateDiff(previous: unknown, next: unknown): GeoJsonUpdateDiff | null {
   const comparableValues = new WeakMap<object, unknown>();
   const aliasedSnapshots = new WeakSet<object>();

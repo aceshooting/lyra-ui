@@ -133,7 +133,7 @@ const DATE_PICKER_EXPORT_PARTS = [
   'weeknumbers:date-picker__weeknumbers',
 ].join(', ');
 
-export interface DateInputRenderProps {
+interface DateInputRenderProps {
   readonly host: HTMLElement;
   readonly inputId: string;
   readonly popupId: string;
@@ -213,7 +213,7 @@ export interface DateInputRenderProps {
   readonly onPickerChange: (event: Event) => void;
 }
 
-export function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult {
+function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult {
   const pickerTag = unsafeStatic(tag('date-picker'));
   return html`
     <div part="date-input">

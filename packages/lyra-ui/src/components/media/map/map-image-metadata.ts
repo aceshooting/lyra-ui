@@ -1,6 +1,7 @@
 import { crc32 } from '../../../internal/crc32.js';
 import { MAP_IMAGE_MAX_DIMENSION, MAP_IMAGE_MAX_ENCODED_BYTES, MAP_IMAGE_MAX_PIXELS } from './map-image-admission.js';
 
+/** @internal */
 export { MAP_IMAGE_MAX_ENCODED_BYTES };
 const MAX_ITEMS = 4096;
 

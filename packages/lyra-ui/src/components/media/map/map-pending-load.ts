@@ -54,6 +54,7 @@ function subscribePromise<T>(
 /**
  * Observes `promise` through a detachable slot. Calling the returned cancel function clears both
  * callbacks and removes the slot from the shared pending set immediately.
+ * @internal
  */
 export function observePromise<T>(
   promise: PromiseLike<T>,

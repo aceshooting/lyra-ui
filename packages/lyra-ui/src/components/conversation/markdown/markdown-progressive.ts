@@ -233,7 +233,7 @@ function headingsEqual(left: readonly MarkdownHeadingItem[], right: readonly Mar
   return true;
 }
 
-/** A conservative HTML tokenizer used before sanitizing independently-rendered groups. */
+/** @internal A conservative HTML tokenizer used before sanitizing independently-rendered groups. */
 export function markdownHtmlBalanced(html: string): boolean {
   const stack: string[] = [];
   let cursor = 0;

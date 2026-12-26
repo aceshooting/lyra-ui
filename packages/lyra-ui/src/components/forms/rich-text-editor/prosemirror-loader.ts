@@ -51,14 +51,14 @@ function normalizeModule(module: unknown, names: readonly string[]): unknown {
   return hasMembers(fallback, names) ? fallback : null;
 }
 
-/** Whether `value` is a complete, normalized ProseMirror kit. */
+/** @internal Whether `value` is a complete, normalized ProseMirror kit. */
 export function isProseMirrorKit(value: unknown): value is ProseMirrorKit {
   if (!isPeerObject(value)) return false;
   const record = value as Record<string, unknown>;
   return (Object.keys(REQUIRED) as (keyof ProseMirrorKit)[]).every((key) => hasMembers(record[key], REQUIRED[key]));
 }
 
-/** Normalizes raw imported modules into a kit, or `null` when any package lacks its capability. */
+/** @internal Normalizes raw imported modules into a kit, or `null` when any package lacks its capability. */
 export function normalizeProseMirrorModules(modules: KitModules): ProseMirrorKit | null {
   const kit: Partial<Record<keyof ProseMirrorKit, unknown>> = {};
   for (const key of Object.keys(REQUIRED) as (keyof ProseMirrorKit)[]) {
@@ -99,12 +99,12 @@ export function loadProseMirror(importer?: () => Promise<unknown>): Promise<Pros
   return importer ? prosemirror.loadWith(importer) : prosemirror.get();
 }
 
-/** Test seam: makes the shared ProseMirror import fail (or resolve) like missing peers. */
+/** @internal Test seam: makes the shared ProseMirror import fail (or resolve) like missing peers. */
 export function __setProseMirrorImporterForTesting(importer?: () => Promise<unknown>): void {
   prosemirror.override(importer);
 }
 
-/** Forgets the shared load (tests). */
+/** @internal Forgets the shared load (tests). */
 export function clearProseMirrorCache(): void {
   prosemirror.clear();
 }

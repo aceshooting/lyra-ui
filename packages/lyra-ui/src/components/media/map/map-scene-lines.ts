@@ -24,7 +24,7 @@ export interface SceneLineData {
 
 /** Generated vertices shared by every path and arc of one scene. */
 const SCENE_LINE_VERTEX_LIMIT = 262_144;
-/** Arcs always sample their height profile, even across short ground distances. */
+/** @internal Arcs always sample their height profile, even across short ground distances. */
 export const SCENE_ARC_MIN_SEGMENTS = 32;
 const radians = Math.PI / 180;
 const FINEST_STEP = radians;
@@ -53,6 +53,7 @@ function angle(a: Vector, b: Vector): number {
 /**
  * Arc altitude in meters at fraction `t` of the ground track: the endpoint altitudes interpolate
  * linearly and `height` adds a parabolic rise, `4t(1 - t)`, that peaks at the midpoint.
+ * @internal
  */
 export function sceneArcAltitude(start: number, end: number, height: number, t: number): number {
   return start + (end - start) * t + height * (4 * t * (1 - t));
@@ -172,7 +173,7 @@ export function sceneLineDataFrom(objects: readonly SceneLineObject[], geometry:
   return Object.freeze({ type: 'FeatureCollection', features: Object.freeze(features) });
 }
 
-/** One frozen GeoJSON feature per line; every object needs a resolved native color. */
+/** @internal One frozen GeoJSON feature per line; every object needs a resolved native color. */
 export function buildSceneLineData(objects: readonly SceneLineObject[], colors: ReadonlyMap<string, string>,
   limit = SCENE_LINE_VERTEX_LIMIT): SceneLineData | undefined {
   if (objects.some(object => !colors.has(object.id))) return undefined;

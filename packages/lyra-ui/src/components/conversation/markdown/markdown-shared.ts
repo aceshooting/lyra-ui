@@ -44,7 +44,7 @@ import {
 } from './markdown-loader.js';
 import { getKatex, type KatexApi } from './katex-loader.js';
 
-/** Creates a parser owned by one component instance. */
+/** @internal Creates a parser owned by one component instance. */
 export function createMarkdownParser(marked: MarkedModule | undefined): LyraMarkedParser | undefined {
   if (!marked || (typeof marked !== 'object' && typeof marked !== 'function') || typeof marked.Marked !== 'function') {
     return undefined;
@@ -165,8 +165,6 @@ export class MarkdownOwnedAnimationFrameController {
   }
 }
 
-export { escapeHtml };
-
 /** Marked preserves existing character references in prose. */
 function escapeMarkdownText(text: string): string {
   return escapeHtml(text).replace(/&amp;((?:#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, '&$1');
@@ -183,7 +181,7 @@ function escapeMarkdownText(text: string): string {
  * markdown link) — without it, every existing `%XX` escape would become
  * `%25XX`, double-encoding it.
  */
-export function cleanHref(href: string): string | null {
+function cleanHref(href: string): string | null {
   try {
     return encodeURI(href).replace(/%25/g, '%');
   } catch {
@@ -212,12 +210,16 @@ export interface MarkdownHeadingItem {
 /** Page-wide LRU entry bound, also the per-document distinct highlight admission ceiling. */
 export const HIGHLIGHT_CACHE_MAX = 100;
 const MARKDOWN_HIGHLIGHT_SOURCE_MAX = 8192;
+/** @internal */
 export const HIGHLIGHT_CACHE_MAX_BYTES = 2 * 1024 * 1024;
 const HIGHLIGHT_CACHE_ENTRY_MAX_BYTES = 512 * 1024;
+/** @internal */
 export const FAILED_HIGHLIGHT_MAX = 256;
 
 /** Bounded content key: raw source never remains retained merely because it was used as a cache
- * key. Two 32-bit FNV streams plus source length make accidental collisions vanishingly unlikely. */
+ * key. Two 32-bit FNV streams plus source length make accidental collisions vanishingly unlikely.
+ * @internal
+ */
 export function markdownHighlightKey(language: string, code: string): string {
   let a = 0x811c9dc5;
   let b = 0x9e3779b9;
@@ -475,7 +477,7 @@ export interface MarkdownLexToken {
   [key: string]: unknown;
 }
 type MarkdownLexTokens = MarkdownLexToken[] & { links: Record<string, MarkdownDefinition> };
-export interface MarkdownBlockLexer {
+interface MarkdownBlockLexer {
   tokens: MarkdownLexTokens;
   state: MarkdownLexicalState;
   options: { tokenizer?: { def?: (source: string) => MarkdownLexToken | undefined } };
@@ -967,7 +969,7 @@ export function createMarkdownKatexState(): MarkdownKatexState {
  * from `code-block-shared.ts`'s own `codeBlockLineTransformer` -- that one targets
  * `<lr-code-block>`'s `part="pre"`/`part="code"`/line-numbers contract, which doesn't apply here.
  */
-export function markdownCodeTransformer(lang: string): ShikiTransformer {
+function markdownCodeTransformer(lang: string): ShikiTransformer {
   return {
     name: 'lr-markdown-code-block',
     pre(node) {
@@ -1189,7 +1191,7 @@ export function markdownHighlightConfigChanged(changed: Map<PropertyKey, unknown
   return changed.has('withoutSyntaxHighlighting') || markdownLanguageSetChanged(changed) || changed.has('codeBlockHeader');
 }
 
-/** Whether the *grammar set* changed, additionally invalidating already-highlighted output. */
+/** @internal Whether the *grammar set* changed, additionally invalidating already-highlighted output. */
 export function markdownLanguageSetChanged(changed: Map<PropertyKey, unknown>): boolean {
   return changed.has('languages') || changed.has('languageLoaders');
 }

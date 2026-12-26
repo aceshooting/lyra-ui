@@ -76,7 +76,7 @@ export interface LyraBarcodeScannerEventMap {
 }
 
 /** Structural subset of the platform Shape Detection `DetectedBarcode` object. */
-export interface NativeBarcodeDetectionLike {
+interface NativeBarcodeDetectionLike {
   readonly rawValue?: unknown;
   readonly format?: unknown;
   readonly boundingBox?: DOMRectReadOnly;
@@ -88,7 +88,7 @@ export interface NativeBarcodeDetectorLike {
   detect(source: ImageBitmapSource): Promise<readonly NativeBarcodeDetectionLike[]>;
 }
 
-/** Structural subset of the platform `BarcodeDetector` constructor. */
+/** @internal Structural subset of the platform `BarcodeDetector` constructor. */
 export interface NativeBarcodeDetectorConstructorLike {
   new (options?: { formats?: string[] }): NativeBarcodeDetectorLike;
   getSupportedFormats?: () => Promise<string[]>;
@@ -139,7 +139,7 @@ export const formatsAttributeConverter: ComplexAttributeConverter<readonly strin
   },
 };
 
-/** Returns the platform `BarcodeDetector` constructor from `win` (or `globalThis`), if available. */
+/** @internal Returns the platform `BarcodeDetector` constructor from `win` (or `globalThis`), if available. */
 export function getNativeBarcodeDetectorCtor(
   win: (Window & { BarcodeDetector?: unknown }) | typeof globalThis | null = globalThis,
 ): NativeBarcodeDetectorConstructorLike | null {

@@ -42,6 +42,14 @@ export default {
       // an optional peer that components import lazily once their engines exist.
       ignoreDependencies: ['jscpd'],
       entry: [
+        // Per-mode token records read as codegen inputs by scripts/generate-design-tokens.mjs
+        // and scripts/generate-style-axes.mjs (not imported at component runtime).
+        'src/internal/tokens.styles.ts!',
+        'src/internal/tokens/palette.styles.ts!',
+        'src/internal/tokens/specialist-tokens.styles.ts!',
+        // Private generated look-input bridge consumed by Storybook's theme builder and
+        // scripts/optional-looks.test.mjs (re-exports src/internal/portable-look-resolver.ts).
+        'src/theme/look-inputs.ts!',
         'src/**/*.test.ts',
         'src/**/*.stories.ts',
         'type-tests/**/*.ts',
@@ -56,7 +64,10 @@ export default {
         '*.config.js',
       ],
       project: [
-        'src/**/*.ts',
+        'src/**/*.ts!',
+        '!src/**/*.test.ts!',
+        '!src/**/*.stories.ts!',
+        '!src/**/fixtures/**/*.ts!',
         'scripts/**/*.mjs',
         'scripts/fixtures/migrate-wa/*.{svelte,vue}',
         'type-tests/**/*.ts',
@@ -167,7 +178,10 @@ export default {
     'packages/lyra-3d/test/browser/fixture.mjs': ['unresolved'],
     // The scene entry's native frame and terrain authorities are reached through the renderer source
     // registry the build patches into MapLibre, and its declaration file documents the full contract.
-    'packages/lyra-map/src/scene/{completion,completion-observation,geographic,native-frame-authority,native-terrain-authority,projection,resource-ledger}.mjs': ['exports'],
+    'packages/lyra-map/src/scene/{completion,completion-observation,geographic,native-frame-authority,native-frame-hook,native-terrain-authority,projection,resource-ledger}.mjs': ['exports'],
+    // createSceneGlEnvelope dispatches the three-model and profile envelopes for companion tests while
+    // production bridge callers import the tree-shakeable per-profile factories directly.
+    'packages/lyra-map/src/scene/gl-state.mjs': ['exports'],
     'packages/lyra-map/src/scene/geometry-chart.mjs': ['files'],
     'packages/lyra-map/types/scene.d.ts': ['exports', 'types'],
   },

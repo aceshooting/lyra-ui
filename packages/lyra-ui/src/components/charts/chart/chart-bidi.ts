@@ -2,6 +2,7 @@ import { css, html, type TemplateResult } from 'lit';
 import {
   EMBEDDING_INITIATORS, firstStrongDirection, POP_DIRECTIONAL_FORMATTING, type TextDirection,
 } from './first-strong-direction.js';
+/** @internal */
 export { firstStrongDirection } from './first-strong-direction.js';
 
 /**
@@ -173,6 +174,7 @@ function isolateLines(lines: unknown, context: ChartTextDirection): void {
  * string, so each line is judged by its own first strong character. Mutating the tooltip model is
  * safe: Chart.js rebuilds every one of these arrays on its next update, and the embedding is
  * idempotent across the repeated draws of one update.
+ * @internal
  */
 export function isolateTooltipLines(
   tooltip: {

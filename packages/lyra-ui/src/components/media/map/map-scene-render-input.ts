@@ -5,7 +5,7 @@ import type { SceneAcceptedSnapshot, ScenePresentationPhase, SceneRenderInput, S
 const MAX_MARKERS = 2000;
 const EMPTY_MARKERS: readonly SceneRenderMarker[] = Object.freeze([]);
 
-/** Revision exhaustion is a refusal, never a wrapped or imprecise counter. */
+/** @internal Revision exhaustion is a refusal, never a wrapped or imprecise counter. */
 export function nextSceneRenderRevision(value: number): number | undefined {
   return Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER ? value + 1 : undefined;
 }
@@ -64,7 +64,7 @@ function allocation(viewport: SceneViewportNotice | undefined): SceneRenderInput
 }
 
 /** Callback-free composition from an owner's already validated scalar snapshots. */
-export function emptySceneRenderInput(
+function emptySceneRenderInput(
   acceptedSceneRevision: number, presentationRevision: number, viewport: SceneViewportNotice | undefined,
 ): SceneRenderInput {
   return Object.freeze({ acceptedSceneRevision, presentationRevision, allocation: allocation(viewport),

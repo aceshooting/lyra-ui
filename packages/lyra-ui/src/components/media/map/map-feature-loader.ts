@@ -2,7 +2,9 @@ import { resolveOptionalPeerCapability } from '../../../internal/optional-peer-c
 import type { MapSceneBridgeRuntime } from './map-scene-render-controller.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 
+/** @internal */
 export type { MapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
+/** @internal */
 export { loadMapImageRuntime, loadMapStyleOverrideRuntime } from './map-resource-feature-loaders.js';
 
 /** Placement, focus return and closable Escape ownership for the `anchor` slot. */
@@ -25,7 +27,7 @@ export const loadMapOwnedFeatureRuntime = /* @__PURE__ */ mapFeatureLoader(() =>
 /** Optional geographic scene connection; unset maps never load this controller. */
 export const loadMapSceneRenderRuntime = /* @__PURE__ */ mapFeatureLoader(() => import('./map-scene-render-controller.js'));
 
-/** Validates the optional scene bridge namespace before it enters the shared cache. */
+/** @internal Validates the optional scene bridge namespace before it enters the shared cache. */
 export function resolveMapSceneBridge(namespace: unknown): MapSceneBridgeRuntime {
   const runtime = resolveOptionalPeerCapability(namespace, (value): value is MapSceneBridgeRuntime =>
     typeof value === 'object' && value !== null && 'createSceneBridge' in value && typeof value.createSceneBridge === 'function');

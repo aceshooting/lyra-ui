@@ -59,6 +59,7 @@ export function binValues(
   return histogramBucketsInDomain(finite, normalizeHistogramBinCount(binCount), histogramDomain(finite), locale, closure);
 }
 
+/** @internal */
 export function histogramDomain(finite: readonly number[]): readonly [number, number] {
   let lo = Infinity;
   let hi = -Infinity;

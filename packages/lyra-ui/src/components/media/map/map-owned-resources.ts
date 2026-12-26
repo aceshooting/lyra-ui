@@ -5,6 +5,7 @@ import { isIdentityGeoJsonData, type LyraMapOverlayLayer, type LyraMapOverlaySou
 import { planMapLayerOrder, type MapLayerOrderGroup } from './map-layer-order.js';
 import { MAP_IMAGE_LIMITS } from './map-image-admission.js';
 
+/** @internal */
 export { admitMapOverlays } from './map-overlay-admission.js';
 export type { MapOwnedOverlaySnapshot } from './map-overlay-admission.js';
 

@@ -4,7 +4,7 @@ export const TILE_EXTENT = 8192;
 export const MERCATOR_LATITUDE_LIMIT = 85.0511287798066;
 const radians = Math.PI / 180;
 
-export interface TileOrigin { readonly z: number; readonly x: number; readonly y: number }
+interface TileOrigin { readonly z: number; readonly x: number; readonly y: number }
 
 /** The equivalent longitude in [-180, 180). */
 export function canonicalLongitude(value: number): number {
@@ -17,6 +17,7 @@ export function canonicalLongitude(value: number): number {
  * Tile-local `[x, y, meters]` relative to `tile`. Longitude is not wrapped, so an unwrapped line
  * that crosses the antimeridian stays continuous in the origin's world copy; latitude is clamped
  * to the Mercator limit.
+ * @internal
  */
 export function encodeTileVertex(longitude: number, latitude: number, altitude: number,
   tile: TileOrigin): readonly [number, number, number] {

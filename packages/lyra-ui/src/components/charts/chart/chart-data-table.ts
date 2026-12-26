@@ -6,6 +6,7 @@ export function hasSlottedChartDataTable(element: Element): boolean {
   return hasSlotContent(element, 'data-table');
 }
 
+/** @internal */
 export function hasArraySeriesData(value: unknown): boolean {
   try {
     return typeof value === 'object' && value !== null && !Array.isArray(value) &&

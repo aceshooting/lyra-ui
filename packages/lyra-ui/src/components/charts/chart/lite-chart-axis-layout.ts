@@ -99,7 +99,7 @@ function anchorAwareCategoryLabelPicks(
   return [0, last];
 }
 
-/** Computes the largest deterministic per-character estimate among sampled labels. */
+/** @internal Computes the largest deterministic per-character estimate among sampled labels. */
 export function widestEstimatedCategoryLabel(
   labels: readonly string[],
   renderedIndexes: readonly number[],
@@ -126,7 +126,7 @@ function automaticMaxCategoryLabels(
   return Math.min(count, Math.max(2, fits));
 }
 
-/** Automatic selection against sampled tick coordinates; returns null for unsorted positions. */
+/** @internal Automatic selection against sampled tick coordinates; returns null for unsorted positions. */
 export function automaticCategoryLabelIndexes(
   count: number,
   renderedIndexes: readonly number[],

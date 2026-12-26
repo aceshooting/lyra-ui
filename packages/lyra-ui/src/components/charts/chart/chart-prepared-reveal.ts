@@ -12,7 +12,7 @@ import type {
   LyraSourceValue,
 } from '../../../utilities/data-preparation.js';
 
-/** Overlays one exact observation without reconnecting an omitted path segment. */
+/** @internal Overlays one exact observation without reconnecting an omitted path segment. */
 export function withPreparedPoint(model: PreparedChartModel, ref: LyraSeriesPointRef, point: LyraSeriesObservation): PreparedChartModel {
   if (model.kind !== 'series') throw new TypeError('Exact points require prepared series');
   const index = model.series.findIndex(entry => entry.id === ref.seriesId);
@@ -25,7 +25,7 @@ export function withPreparedPoint(model: PreparedChartModel, ref: LyraSeriesPoin
   return finishPreparedModel({ ...model, series });
 }
 
-/** Resolves promptly on cancellation even when a host reader ignores its signal. */
+/** @internal Resolves promptly on cancellation even when a host reader ignores its signal. */
 export async function preparedResponse<T>(response: LyraSourceValue<T>, signal: AbortSignal): Promise<T> {
   let abort: (() => void) | undefined;
   try {
@@ -40,11 +40,11 @@ export async function preparedResponse<T>(response: LyraSourceValue<T>, signal: 
   }
 }
 
-export type PreparedPointRevealResult =
+type PreparedPointRevealResult =
   | { readonly status: 'ready'; readonly model: PreparedChartModel }
   | { readonly status: 'absent' | 'stale' };
 
-/** Resolves one exact point and optional bounded refinement without owning renderer effects. */
+/** @internal Resolves one exact point and optional bounded refinement without owning renderer effects. */
 export async function revealPreparedSourcePoint(
   model: PreparedChartModel,
   ref: LyraSeriesPointRef,
@@ -82,7 +82,7 @@ export async function revealPreparedSourcePoint(
   return { status: 'ready', model: overlay };
 }
 
-/** Validates a bounded indexed refinement while preserving the snapshot's full domains/counts. */
+/** @internal Validates a bounded indexed refinement while preserving the snapshot's full domains/counts. */
 export function withPreparedRange(model: PreparedChartModel, request: LyraSeriesRangeRequest, values: readonly LyraSeriesSample[]): PreparedChartModel {
   if (model.kind !== 'series' || model.source.kind !== 'series') throw new TypeError('Refinement requires prepared series');
   const index = model.series.findIndex(series => series.id === request.seriesId);

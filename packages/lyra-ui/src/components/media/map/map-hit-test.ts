@@ -7,6 +7,7 @@ export interface MapHitRule {
   readonly priority?: number;
 }
 export type LyraMapFeatureValue = null | boolean | number | string | readonly LyraMapFeatureValue[] | { readonly [key: string]: LyraMapFeatureValue };
+/** @internal */
 export interface MapHit {
   readonly layerId: string;
   readonly owner: MapHitRule['owner'];
@@ -211,7 +212,9 @@ function queryCurrentMapHit(service: MapHitQueryService, point: { readonly x: nu
 
 /** Numeric value of a constant or a zoom-driven `interpolate`/`step` paint value; undefined
  *  otherwise. A malformed curve (a non-finite or non-numeric stop or output, or a stop without its
- *  output) is unknown, as is a non-finite zoom. */
+ *  output) is unknown, as is a non-finite zoom.
+ *  @internal
+ */
 export function zoomPaintValue(value: unknown, zoom: number): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (!Number.isFinite(zoom)) return undefined;

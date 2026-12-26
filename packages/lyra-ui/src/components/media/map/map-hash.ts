@@ -114,7 +114,7 @@ export function removeMapHash(fragment: string, option: unknown): MapHashWriteRe
   const owned = new Set(parsed.owned), tokens = parsed.tokens.filter((_token, index) => !owned.has(index));
   return written(tokens.length ? `${parsed.prefix}${tokens.join('&')}` : '');
 }
-/** A fit request, independent of the component's maxBounds camera constraint. */
+/** @internal A fit request, independent of the component's maxBounds camera constraint. */
 export function normalizeMapInitialBounds(value: unknown): MapInitialBounds | undefined {
   const corners = pair(value); if (!corners) return undefined;
   const southWest = pair(corners[0]), northEast = pair(corners[1]); if (!southWest || !northEast) return undefined;

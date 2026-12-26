@@ -154,6 +154,7 @@ let resolvedDeps: MarkdownDeps | undefined;
  * addition to the cached `loadMarkdownDeps()` below) so both failure paths —
  * and their development diagnostics — are directly testable without
  * needing to actually uninstall either package.
+ * @internal
  */
 export async function loadMarkdownAndSanitizer(
   importMarked?: () => Promise<unknown>,

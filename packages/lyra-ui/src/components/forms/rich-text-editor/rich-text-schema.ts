@@ -305,6 +305,7 @@ type MarkSerializer = (mark: Mark, inline: boolean) => DOMOutputSpec;
 /**
  * Serializer for the form value: the view's rules without its view-only attributes (`dir`, image
  * loading hints), plus the link policy's `target` and guarded `rel`.
+ * @internal
  */
 export function createRichTextValueSerializer(kit: ProseMirrorKit, schema: Schema, settings: RichTextSchemaSettings) {
   const nodes: Record<string, NodeSerializer> = {

@@ -12,6 +12,7 @@ import { projectMapInteractionOptions, type LyraMapInteractionOptions, type Cano
 import { escapeHtml } from '../../../internal/escape-html.js';
 import { isFetchableProtocolUrl, optionLocation, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 import { invalidDataLayer as invalid, numeric, type CanonicalMapLabel, type LyraMapLabelAnchor, type LyraMapLabelValue } from './map-label-layer.js';
+/** @internal */
 export { buildMapLabelLayer } from './map-label-layer.js';
 export type { CanonicalMapLabel, LyraMapLabelAnchor, LyraMapLabelValue } from './map-label-layer.js';
 export type { CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';

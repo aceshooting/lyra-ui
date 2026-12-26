@@ -157,7 +157,9 @@ function registerCore(mod: ChartJsModule): void {
 
 /** Loads and registers the validated Chart.js core, failing closed for either phase. The
  * registration dependency is injectable solely so the rejection path can be exercised without
- * perturbing the page-global registration cache. */
+ * perturbing the page-global registration cache.
+ * @internal
+ */
 export async function loadAndRegisterChartModule(
   importChart: () => Promise<unknown> = () => import('chart.js'),
   register: (mod: ChartJsModule) => void = registerCore,

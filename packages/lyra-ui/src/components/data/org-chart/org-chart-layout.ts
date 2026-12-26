@@ -35,7 +35,7 @@ export interface OrgChartPositionedNode {
 }
 
 /** Orthogonal SVG connector joining two placed nodes. */
-export interface OrgChartConnector {
+interface OrgChartConnector {
   readonly id: string;
   readonly from: string;
   readonly to: string;
@@ -75,7 +75,7 @@ interface SubtreeBox {
   slices: DepthSlice[];
 }
 
-export const EMPTY_ORG_CHART_LAYOUT: OrgChartLayout = Object.freeze({
+const EMPTY_ORG_CHART_LAYOUT: OrgChartLayout = Object.freeze({
   nodes: Object.freeze([]),
   byId: new Map<string, OrgChartPositionedNode>(),
   connectors: Object.freeze([]),

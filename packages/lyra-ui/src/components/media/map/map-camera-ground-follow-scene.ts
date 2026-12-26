@@ -1,6 +1,7 @@
 import type { MapCameraFollowTarget, MapCameraFollowTargets } from '../../../internal/map-camera-follow-controller.js';
 import type { MapSceneSessionState, SceneTargetEntry, SceneTargetLookup } from '../../../internal/map-scene-contract.js';
 
+/** @internal */
 export function followTarget(lookup: SceneTargetLookup): MapCameraFollowTarget {
   if (lookup.status === 'absent') return Object.freeze({ kind: 'absent' });
   if (lookup.status === 'unsupported-kind') return Object.freeze({ kind: 'unsupported', objectKind: lookup.kind });

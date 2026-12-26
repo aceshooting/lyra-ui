@@ -60,7 +60,7 @@ import type {
   LyraMapViewChangeDetail,
 } from './map-types.js';
 
-export interface MapViewEventMap {
+interface MapViewEventMap {
   'lr-map-scene-state': CustomEvent<LyraMapSceneStateDetail>;
   'lr-map-scene-activate': CustomEvent<LyraMapSceneActivateDetail>;
   'lr-map-projection-change': CustomEvent<LyraMapProjectionChangeDetail>;

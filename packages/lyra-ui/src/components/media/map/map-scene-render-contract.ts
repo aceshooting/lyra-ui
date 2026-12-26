@@ -50,6 +50,7 @@ export interface SceneRenderPublication {
   readonly input: SceneRenderInput;
 }
 
+/** @internal */
 export interface SceneCompletionTarget {
   readonly token: object;
   readonly acceptedPositionRevision: number;
@@ -61,6 +62,7 @@ interface SceneCompletionMember {
   readonly rowToken: object;
   readonly target: SceneCompletionTarget | undefined;
 }
+/** @internal */
 export interface SceneCompletionInput {
   readonly publicationToken: object;
   readonly stateToken: object;
@@ -69,14 +71,17 @@ export interface SceneCompletionInput {
   readonly renderInput: SceneRenderInput;
   readonly members: readonly SceneCompletionMember[];
 }
+/** @internal */
 export type SceneCompletionCameraFacts = Omit<SceneCameraProfile,
   'width' | 'height' | 'padding' | 'nativeControlTransition'>;
+/** @internal */
 export interface SceneCompletionHost {
   captureInput(): SceneCompletionInput;
   subscribeInput(listener: () => void): () => void;
   claimPaintSerial(expected: SceneCompletionInput): number | undefined;
   captureCameraFacts(expected: SceneCompletionInput): SceneCompletionCameraFacts | undefined;
 }
+/** @internal */
 export interface SceneCompletionPort {
   watchTarget(id: string): () => void;
   subscribeCompletedFrames(listener: (frame: SceneCompletedFrame) => void): () => void;

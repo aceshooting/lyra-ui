@@ -1,4 +1,4 @@
-import { css, unsafeCSS, type CSSResult, type CSSResultGroup } from 'lit';
+import { css, unsafeCSS, type CSSResult } from 'lit';
 import {
   chartDataTableBaseStyles,
   chartDataTableToggleStyles,
@@ -14,11 +14,6 @@ import {
 } from '../../../internal/interactive-control.styles.js';
 import { composeStyleGroup, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { forcedColorLegendSwatchStyles } from './chart-forced-colors.js';
-
-export const chartDataTableStyles: CSSResultGroup = [
-  chartDataTableBaseStyles,
-  chartDataTableToggleStyles,
-];
 
 export const chartLegendButtonStyles = css`
   [part~='legend-item'] {

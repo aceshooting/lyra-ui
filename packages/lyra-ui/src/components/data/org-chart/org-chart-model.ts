@@ -144,7 +144,7 @@ export interface OrgChartEntry {
 }
 
 /** Normalized dotted-line edge between two admitted nodes. */
-export interface OrgChartDottedEdge {
+interface OrgChartDottedEdge {
   readonly id: string;
   readonly from: string;
   readonly to: string;
@@ -181,7 +181,7 @@ const VALID_STATUSES: ReadonlySet<string> = new Set<LyraOrgChartNodeStatus>([
 
 const MAX_SCAN_CANDIDATES = 50_000;
 
-export const EMPTY_ORG_CHART_MODEL: OrgChartModel = Object.freeze({
+const EMPTY_ORG_CHART_MODEL: OrgChartModel = Object.freeze({
   roots: Object.freeze([]),
   byId: new Map<string, OrgChartEntry>(),
   ordered: Object.freeze([]),
@@ -196,7 +196,7 @@ function trimString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Derives up to two uppercase initials from a display name, or uses an explicit override. */
+/** @internal Derives up to two uppercase initials from a display name, or uses an explicit override. */
 export function deriveInitials(name: string, explicit?: string): string {
   const override = trimString(explicit);
   if (override) return override.slice(0, 3).toUpperCase();

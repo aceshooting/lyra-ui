@@ -75,7 +75,7 @@ export function liteChartDataTruncationMessage(
   return model.generatedDataIsSampled(model.recordSample()) ? localize('chartPlotSampled') : '';
 }
 
-export type LiteChartTemplateHost = LiteChartHost & {
+type LiteChartTemplateHost = LiteChartHost & {
   readonly label: string | null;
   readonly withLegend: boolean;
   readonly legendPosition: LyraChartChromeLegendPosition;
