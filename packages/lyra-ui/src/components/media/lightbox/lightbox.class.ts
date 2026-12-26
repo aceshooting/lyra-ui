@@ -30,6 +30,7 @@ import { LightboxSourceController, SOURCE_THUMBNAIL_WINDOW } from './lightbox-so
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { isElement } from '../../../internal/rendered-tree-traversal.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -1208,6 +1209,26 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     return [start, Math.min(count, start + size)];
   }
 
+  private onThumbnailsClick = (event: MouseEvent): void => {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const button = element?.closest<HTMLButtonElement>('[part~="thumbnail"]');
+    if (!button || button.getRootNode() !== this.renderRoot || button.disabled) return;
+    const rawIndex = button.dataset['index'];
+    if (rawIndex === undefined) return;
+    const index = Number(rawIndex);
+    if (!Number.isInteger(index) || index < 0) return;
+    this.goTo(index);
+  };
+
+  private onSourceRetryClick = (): void => {
+    this.sourceController.retry(this.currentIndex());
+  };
+
+  private stopFrameFocusEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
   private renderThumbnails(count: number, current: number): TemplateResult | typeof nothing {
     if (!this.withThumbnails || count < 2) return nothing;
     const sourceMode = this.imageSource !== undefined;
@@ -1232,12 +1253,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       thumbs.push(html`<button
         type="button"
         part=${active ? 'thumbnail thumbnail-active' : 'thumbnail'}
+        data-index=${i}
         aria-label=${image?.alt || position}
         aria-current=${active ? 'true' : 'false'}
-        @click=${() => this.goTo(i)}
       >${content}</button>`);
     }
-    return html`<div part="thumbnails">${thumbs}</div>`;
+    return html`<div part="thumbnails" @click=${this.onThumbnailsClick}>${thumbs}</div>`;
   }
 
   override render(): TemplateResult {
@@ -1319,7 +1340,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
             @lostpointercapture=${this.motion.onSwipeLostCapture}
           >
             ${sourceState === 'loading' ? html`<p part="source-loading">${this.localize('loading')}</p>` : nothing}
-            ${sourceState === 'error' ? html`<div part="source-error">${this.localize('imageViewerFailedToLoad')}<button part="source-retry" type="button" @click=${() => this.sourceController.retry(this.currentIndex())}>${this.localize('retry')}</button></div>` : nothing}
+            ${sourceState === 'error' ? html`<div part="source-error">${this.localize('imageViewerFailedToLoad')}<button part="source-retry" type="button" @click=${this.onSourceRetryClick}>${this.localize('retry')}</button></div>` : nothing}
             ${count > 1 && !this.withoutNavigation
               ? html`
                   <button
@@ -1361,8 +1382,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                 .withoutControls=${this.withoutZoom}
                 .strings=${this.strings}
                 .accessibleLabel=${positionText || null}
-                @focus=${(event: Event) => event.stopPropagation()}
-                @blur=${(event: Event) => event.stopPropagation()}
+                @focus=${this.stopFrameFocusEvent}
+                @blur=${this.stopFrameFocusEvent}
                 @lr-zoom-change=${this.onZoomChange}
               ></lr-pan-zoom>
             </div>

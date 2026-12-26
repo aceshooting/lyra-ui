@@ -710,19 +710,49 @@ it("cycles the format with the format toggle and reports the active format on th
   expect(part(el, "format-button").textContent!.trim()).to.equal("RGB");
 });
 
-it("omits the format toggle when without-format-toggle is set", async () => {
+it('omits the format toggle when without-format-toggle is set and reflects only without-format-toggle', async () => {
   const el = await opened(
     html`<lr-color-picker label="A" without-format-toggle></lr-color-picker>`
   );
-  expect(count(el, "format-button")).to.equal(0);
+  expect(count(el, 'format-button')).to.equal(0);
+  expect([
+    el.withoutFormatToggle,
+    el.noFormatToggle,
+    el.hasAttribute('without-format-toggle'),
+    el.hasAttribute('no-format-toggle'),
+  ]).to.deep.equal([true, true, true, false]);
 });
 
-it("also omits the format toggle for Shoelace no-format-toggle", async () => {
+it('also omits the format toggle for Shoelace no-format-toggle and syncs without reflecting a second attribute', async () => {
   const el = await opened(
     html`<lr-color-picker label="A" no-format-toggle></lr-color-picker>`
   );
-  expect(el.noFormatToggle).to.equal(true);
-  expect(count(el, "format-button")).to.equal(0);
+  expect([el.withoutFormatToggle, el.noFormatToggle, el.hasAttribute('without-format-toggle')]).to.deep.equal([
+    true, true, true,
+  ]);
+  expect(count(el, 'format-button')).to.equal(0);
+
+  const fresh = await opened(html`<lr-color-picker label="B"></lr-color-picker>`);
+  expect(count(fresh, 'format-button')).to.equal(1);
+  fresh.noFormatToggle = true;
+  await fresh.updateComplete;
+  expect([
+    fresh.withoutFormatToggle,
+    fresh.noFormatToggle,
+    fresh.hasAttribute('without-format-toggle'),
+    fresh.hasAttribute('no-format-toggle'),
+  ]).to.deep.equal([true, true, true, false]);
+  expect(count(fresh, 'format-button')).to.equal(0);
+
+  fresh.withoutFormatToggle = false;
+  await fresh.updateComplete;
+  expect([
+    fresh.withoutFormatToggle,
+    fresh.noFormatToggle,
+    fresh.hasAttribute('without-format-toggle'),
+    fresh.hasAttribute('no-format-toggle'),
+  ]).to.deep.equal([false, false, false, false]);
+  expect(count(fresh, 'format-button')).to.equal(1);
 });
 
 it("exposes the upstream button subparts and unprefixed sizing hooks", async () => {

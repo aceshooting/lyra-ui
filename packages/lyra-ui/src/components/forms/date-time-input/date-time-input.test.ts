@@ -579,13 +579,36 @@ it('forwards size, appearance, pill, clearable, labelDisplay, and labelPlacement
     'l', 'filled', true, true,
   ]);
 
-  // with-clear attribute alias and invalid closed-set normalization
+  // with-clear canonical reflection, synced clearable alias, and invalid closed-set normalization
+  expect(el.hasAttribute('with-clear')).to.equal(true);
   el.withClear = false;
   await el.updateComplete;
-  expect([el.clearable, el.withClear, dateField.clearable, timeField.clearable]).to.deep.equal([false, false, false, false]);
+  expect([el.clearable, el.withClear, el.hasAttribute('with-clear'), dateField.clearable, timeField.clearable]).to.deep.equal([
+    false, false, false, false, false,
+  ]);
   el.setAttribute('with-clear', '');
   await el.updateComplete;
-  expect(el.clearable).to.equal(true);
+  expect([el.clearable, el.withClear, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
+
+  const clearSync = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="Sync"></lr-date-time-input>
+  `);
+  clearSync.clearable = true;
+  await clearSync.updateComplete;
+  expect([
+    clearSync.withClear,
+    clearSync.clearable,
+    clearSync.hasAttribute('with-clear'),
+    clearSync.hasAttribute('clearable'),
+  ]).to.deep.equal([true, true, true, false]);
+  clearSync.withClear = false;
+  await clearSync.updateComplete;
+  expect([
+    clearSync.withClear,
+    clearSync.clearable,
+    clearSync.hasAttribute('with-clear'),
+    clearSync.hasAttribute('clearable'),
+  ]).to.deep.equal([false, false, false, false]);
 
   el.setAttribute('size', 'bogus');
   el.setAttribute('appearance', 'bogus');

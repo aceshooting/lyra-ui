@@ -1,4 +1,5 @@
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { projectFrozenRows, projectStringList, readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -1145,9 +1146,10 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   };
 
   private readonly onSavedListClick = (event: MouseEvent): void => {
-    const target = event.target as Element | null;
-    const button = target?.closest?.<HTMLElement>('[part="saved-load-button"], [part="saved-delete-button"]');
-    if (!button) return;
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const button = element?.closest<HTMLButtonElement>('[part="saved-load-button"], [part="saved-delete-button"]');
+    if (!button || button.getRootNode() !== this.renderRoot || button.disabled) return;
     const queryId = button.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'];
     if (!queryId) return;
     const item = this.savedQueries.find((candidate) => candidate.id === queryId);
@@ -1172,15 +1174,23 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     el.value = '';
   };
 
+  private chipValueFromRemoveEvent(event: Event): string | null {
+    const rawTarget = event.target as Partial<Node> | null;
+    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
+    const chip = element?.closest<HTMLElement>(tag('chip'));
+    if (!chip || chip.getRootNode() !== this.renderRoot || chip.hasAttribute('disabled')) return null;
+    return chip.getAttribute('value');
+  }
+
   private readonly onRelationshipChipRemove = (event: Event): void => {
     event.stopPropagation();
-    const value = (event.currentTarget as HTMLElement | null)?.getAttribute('value');
+    const value = this.chipValueFromRemoveEvent(event);
     if (value) this.removeRelationshipType(value);
   };
 
   private readonly onNodeTypeChipRemove = (event: Event): void => {
     event.stopPropagation();
-    const value = (event.currentTarget as HTMLElement | null)?.getAttribute('value');
+    const value = this.chipValueFromRemoveEvent(event);
     if (value) this.removeNodeType(value);
   };
 
@@ -1222,14 +1232,13 @@ export class LyraGraphQueryBuilder extends FormAssociated(
           ?disabled=${disabled}
           @change=${onSelectChange}
         >${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}</lr-select>${selectedValues.size > 0
-          ? html`<lr-chip-group .strings=${this.strings} part=${chipsPart}>${repeat(
+          ? html`<lr-chip-group .strings=${this.strings} part=${chipsPart} @lr-remove=${onRemove}>${repeat(
               selectedValues,
               (t) => t,
               (t) => html`<lr-chip
                 .strings=${this.strings}
                 ?removable=${!disabled}
                 value=${t}
-                @lr-remove=${onRemove}
                 >${selectedLabels.get(t) ?? t}</lr-chip
               >`
             )}</lr-chip-group>`

@@ -590,25 +590,44 @@ describe("native input surface", () => {
     expect(input.spellcheck).to.equal(false);
   });
 
-  it("supports clearable while retaining with-clear as a compatibility alias", async () => {
+  it('reflects canonical with-clear while keeping clearable synced as a non-reflected compatibility alias', async () => {
     const clearable = (await fixture(html`
       <lr-combobox clearable>
         <lr-option value="a" selected>Apple</lr-option>
       </lr-combobox>
     `)) as LyraCombobox;
     await clearable.updateComplete;
-    expect(
-      clearable.shadowRoot!.querySelector('[part="clear-button"]') !== null
-    ).to.be.true;
+    expect(clearable.shadowRoot!.querySelector('[part="clear-button"]') !== null).to.equal(true);
+    expect([clearable.withClear, clearable.clearable, clearable.hasAttribute('with-clear')]).to.deep.equal([
+      true, true, true,
+    ]);
 
-    const legacy = (await fixture(html`
+    const canonical = (await fixture(html`
       <lr-combobox with-clear>
         <lr-option value="a" selected>Apple</lr-option>
       </lr-combobox>
     `)) as LyraCombobox;
-    await legacy.updateComplete;
-    expect(legacy.shadowRoot!.querySelector('[part="clear-button"]') !== null)
-      .to.be.true;
+    await canonical.updateComplete;
+    expect(canonical.shadowRoot!.querySelector('[part="clear-button"]') !== null).to.equal(true);
+    expect([canonical.withClear, canonical.clearable, canonical.hasAttribute('with-clear'), canonical.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+
+    const synced = (await fixture(html`
+      <lr-combobox>
+        <lr-option value="a" selected>Apple</lr-option>
+      </lr-combobox>
+    `)) as LyraCombobox;
+    synced.clearable = true;
+    await synced.updateComplete;
+    expect([synced.withClear, synced.clearable, synced.hasAttribute('with-clear'), synced.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    synced.withClear = false;
+    await synced.updateComplete;
+    expect([synced.withClear, synced.clearable, synced.hasAttribute('with-clear'), synced.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
   });
 
   it("forwards focus, blur, selection, and range editing to the internal input", async () => {

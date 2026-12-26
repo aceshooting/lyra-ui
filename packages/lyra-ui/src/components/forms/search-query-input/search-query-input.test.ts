@@ -637,7 +637,19 @@ describe('<lr-search-query-input>', () => {
 
     el.clearable = true;
     await el.updateComplete;
-    expect(el.hasAttribute('clearable')).to.equal(true);
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    el.withClear = false;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
+    el.withClear = true;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
 
     // Mutating and reassigning the same array re-snapshots without retaining caller references.
     const mutableFacets: LyraSearchFacet[] = [{ key: 'status', label: 'Status' }];

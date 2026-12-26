@@ -129,9 +129,8 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   both are silent. The same two names exist on `lr-input`, `lr-time-input`, `lr-date-input` and
   `lr-date-picker`, so code that moves values between them can pick one convention explicitly
 - `weekdayFormat: 'narrow'|'short'|'long' = 'short'` (reflected)
-- `withClear: boolean = false`, `withHint: boolean = false`, and `withLabel: boolean = false`
-- `clearable: boolean = false` (reflected) — the spelling `lr-input`, `lr-select` and `lr-combobox`
-  use for the clear action; equivalent to `withClear`, and either one renders it
+- `withClear: boolean = false` (attribute `with-clear`, reflected), `withHint: boolean = false`, and `withLabel: boolean = false`
+- `clearable: boolean = false` — synced non-reflected Shoelace alias of `withClear`; either one renders the clear action
 - `withOutsideDays: boolean = false` and `withWeekNumbers: boolean = false` (reflected)
 
 Lyra retains additive native-wrapper and form-chrome properties: `placeholder`, `locale`,

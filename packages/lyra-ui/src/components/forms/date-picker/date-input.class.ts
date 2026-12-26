@@ -428,10 +428,17 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   set open(next: boolean) {
     void this.popup.changeOpen(Boolean(next), false);
   }
-  /** Shows the clear action while there is a value; same as `withClear`. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-  /** Alias of {@link clearable}. */
-  @property({ type: Boolean, attribute: 'with-clear' }) withClear = false;
+  /** Shows the clear action while there is a value; same as `clearable`. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Shoelace-compatible alias of {@link withClear}, kept in sync without reflecting a second attribute.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   private _size: LyraSize = 'm';

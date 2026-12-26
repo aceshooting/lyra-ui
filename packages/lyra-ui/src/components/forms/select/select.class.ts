@@ -735,9 +735,17 @@ export class LyraSelect<
   /** Show a button that empties the selection while there is anything selected. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' })
   withClear = false;
-  /** Shoelace's spelling of {@link withClear}, accepted so a mechanical `sl-` → `lr-` rename does
-   *  not silently drop the clear button. Prefer `with-clear` in new code. */
-  @property({ type: Boolean }) clearable = false;
+  /** Shoelace's spelling of {@link withClear}, kept in sync without reflecting a second attribute
+   *  so a mechanical `sl-` → `lr-` rename does not silently drop the clear button. Prefer
+   *  `with-clear` in new code.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   /** Renders a selected option's chip in `multiple` mode; see `LyraSelectTagRenderer`. */
   @property({ attribute: false }) getTag?: LyraSelectTagRenderer;
   /**

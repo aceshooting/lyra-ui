@@ -484,9 +484,17 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    *  accessible-name fallback remains. */
   @property() swatches: string | string[] | LyraColorPickerSwatch[] = '';
   /** Removes the button that cycles between formats. */
-  @property({ type: Boolean, attribute: 'without-format-toggle' }) withoutFormatToggle = false;
-  /** Shoelace spelling for `withoutFormatToggle`; either property removes the same button. */
-  @property({ type: Boolean, attribute: 'no-format-toggle', reflect: true }) noFormatToggle = false;
+  @property({ type: Boolean, attribute: 'without-format-toggle', reflect: true }) withoutFormatToggle = false;
+  /** Shoelace spelling for {@link withoutFormatToggle}, kept in sync without reflecting a second
+   *  attribute; either property removes the same button.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'no-format-toggle' })
+  get noFormatToggle(): boolean {
+    return this.withoutFormatToggle;
+  }
+  set noFormatToggle(next: boolean) {
+    this.withoutFormatToggle = Boolean(next);
+  }
   /** Renders the full picker panel in normal flow instead of behind a popup trigger. */
   @property({ type: Boolean, reflect: true }) inline = false;
   /** Container treatment of the `inline` panel — the shared `frame` vocabulary, not a fill.
@@ -1469,7 +1477,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
           @change=${this.onFieldChange}
           @keydown=${this.onFieldKeyDown}
         />
-        ${this.withoutFormatToggle || this.noFormatToggle
+        ${this.withoutFormatToggle
           ? nothing
           : html`<button
               type="button"

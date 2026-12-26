@@ -32,6 +32,11 @@ import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.j
 import { styles } from './copy-button.styles.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import type { PlaceStrategy } from '../../../internal/positioner.js';
+import {
+  PositioningStrategyState,
+  positioningStrategyConverter,
+} from '../../../internal/positioning-strategy.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
@@ -48,6 +53,7 @@ export type {
   LyraClipboardWriteSuccess,
   LyraCopyErrorReason,
 } from '../../../internal/clipboard.js';
+export type { PlaceStrategy };
 
 /** When the copy button's tooltip is available. */
 export type LyraCopyButtonTooltip = 'full' | 'copy' | 'none';
@@ -153,6 +159,9 @@ export interface LyraCopyButtonEventMap {
  * @csspart tooltip__body - The nested tooltip's content wrapper.
  * @cssprop [--error-color=var(--lr-color-danger)] - Error-state icon color.
  * @cssprop [--success-color=var(--lr-color-success)] - Success-state icon color.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for
+ *   {@link positioningStrategy}/`hoist`, read by the composed tooltip when neither instance
+ *   property is explicitly set.
  * @cssstate success - The clipboard write completed.
  * @cssstate error - Source resolution or clipboard writing failed.
  * @status stable
@@ -227,8 +236,40 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     this.requestUpdate('tooltipPlacement', old);
   }
 
-  /** Use fixed positioning for the tooltip so it can escape clipped containers. */
-  @property({ type: Boolean, reflect: true }) hoist = false;
+  private readonly strategy = new PositioningStrategyState(this);
+
+  /**
+   * CSS positioning scheme the tooltip is laid out with (`'absolute'` or `'fixed'`), matching
+   * `<lr-popover>`, `<lr-dropdown>`, and `<lr-tooltip>`. `'absolute'` (the default) keeps the
+   * tooltip in its local scrolling context; `'fixed'` escapes clipped containers. Unsupported
+   * values normalize to `'absolute'`. When unset on the instance, `--lr-positioning-strategy`
+   * cascades to the composed tooltip.
+   * @default 'absolute'
+   */
+  @property({
+    attribute: 'positioning-strategy',
+    reflect: true,
+    converter: positioningStrategyConverter,
+  })
+  get positioningStrategy(): PlaceStrategy {
+    return this.strategy.value;
+  }
+  set positioningStrategy(next: PlaceStrategy) {
+    this.strategy.set(next);
+  }
+
+  /**
+   * Retained boolean alias of {@link positioningStrategy} (`hoist` === `positioningStrategy === 'fixed'`).
+   * Use fixed positioning for the tooltip so it can escape clipped containers.
+   * @default false
+   */
+  @property({ type: Boolean, reflect: true })
+  get hoist(): boolean {
+    return this.strategy.hoist;
+  }
+  set hoist(next: boolean) {
+    this.strategy.setHoist(next);
+  }
 
   /** Accessible name forwarded from the host to the internal button. When unset or blank, the
    * localized Copy/Copied/failure state provides the name so the icon-only trigger never becomes
@@ -728,7 +769,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
         .strings=${this.strings}
         .trigger=${this.tooltip === 'full' ? 'hover focus' : 'manual'}
         .placement=${this.tooltipPlacement}
-        .hoist=${this.hoist}
+        .positioningStrategy=${this.strategy.authored as PlaceStrategy}
         .disabled=${tooltipDisabled}
         .open=${tooltipOpen}
         @lr-show=${this.stopInternalTooltipEvent}

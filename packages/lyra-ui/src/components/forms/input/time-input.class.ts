@@ -467,10 +467,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
   /** Hides the column picker trigger button and prevents opening the popup. */
   @property({ type: Boolean, attribute: 'without-picker', reflect: true }) withoutPicker = false;
-  /** Shows the clear action while there is a value; same as `withClear`. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-  /** Alias of {@link clearable}. */
-  @property({ type: Boolean, attribute: 'with-clear' }) withClear = false;
+  /** Shows the clear action while there is a value; same as `clearable`. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Shoelace-compatible alias of {@link withClear}, kept in sync without reflecting a second attribute.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   /** Shows a `Now` button in the popup footer that sets the current time, unless a `footer` slot is supplied. */
@@ -1645,7 +1652,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const invalid = hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid);
     const hostAccessibleName = hostAriaLabel(this);
     const accessibleName = hostAccessibleName ?? visibleName ?? this.localize('timeInputLabel');
-    const showClear = (this.clearable || this.withClear) && (this.value !== '' || this.draftHasAny);
+    const showClear = this.withClear && (this.value !== '' || this.draftHasAny);
     const nativeStep = this.step === 'any' ? 'any' : String(this.step);
 
     return html`

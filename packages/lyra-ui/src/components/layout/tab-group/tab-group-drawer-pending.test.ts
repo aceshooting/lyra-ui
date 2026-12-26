@@ -15,7 +15,7 @@ it('discards a pending route drawer opening after a desktop crossing and reuses 
   const wrapper = await fixture<HTMLElement>(html`<div></div>`);
   const group = document.createElement('lr-tab-group');
   group.innerHTML = '<lr-tab panel="one" href="#one">One</lr-tab><lr-tab panel="two" href="#two">Two</lr-tab>';
-  group.noPanels = true;
+  group.withoutPanels = true;
   group.overflow = 'drawer';
   group.mobileBreakpoint = '400px';
   group.style.inlineSize = '320px';

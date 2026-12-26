@@ -1158,20 +1158,32 @@ it('keeps date rows on the shared height ladder with calendar and clear targets 
   }
 });
 
-it("accepts `clearable` as the library-wide spelling of `with-clear`", async () => {
+it('accepts `clearable` as a synced non-reflected alias of canonical `with-clear`', async () => {
   const el = (await fixture(html`<lr-date-input clearable value="2026-07-15"></lr-date-input>`)) as LyraDateInput;
   await el.updateComplete;
-  expect(el.clearable).to.equal(true);
+  expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
   const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]');
-  expect(clear, "the clear action renders").to.exist;
+  expect(clear !== null, 'the clear action renders').to.equal(true);
   clear!.click();
   await el.updateComplete;
-  expect(el.value).to.equal("");
+  expect(el.value).to.equal('');
   el.clearable = false;
-  el.value = "2026-07-15";
+  el.value = '2026-07-15';
   await el.updateComplete;
-  expect(el.hasAttribute("clearable")).to.equal(false);
-  expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null, "neither spelling set").to.equal(true);
+  expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([false, false, false]);
+  expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null, 'neither spelling set').to.equal(true);
+
+  const fresh = (await fixture(html`<lr-date-input value="2026-07-15"></lr-date-input>`)) as LyraDateInput;
+  fresh.clearable = true;
+  await fresh.updateComplete;
+  expect([fresh.withClear, fresh.clearable, fresh.hasAttribute('with-clear'), fresh.hasAttribute('clearable')]).to.deep.equal([
+    true, true, true, false,
+  ]);
+  fresh.withClear = false;
+  await fresh.updateComplete;
+  expect([fresh.withClear, fresh.clearable, fresh.hasAttribute('with-clear'), fresh.hasAttribute('clearable')]).to.deep.equal([
+    false, false, false, false,
+  ]);
 });
 
 it("closes on an outside press even when the pressed element stops pointerdown propagation", async () => {

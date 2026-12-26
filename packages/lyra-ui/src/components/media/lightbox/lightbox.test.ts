@@ -1590,4 +1590,57 @@ describe('lr-lightbox close and frame lifecycle', () => {
     expect(el.shadowRoot!.activeElement?.getAttribute('part') ?? null).to.equal('close-button');
     await el.close();
   });
+
+  it('delegates thumbnail clicks on the strip container across nested targets, gaps, disabled buttons, and keyboard navigation', async () => {
+    const images: LyraLightboxImage[] = [
+      { src: image.src, alt: 'First' },
+      { src: image.src, alt: 'Second' },
+      { src: '', alt: 'Third' },
+    ];
+    const el = await fixture<LyraLightbox>(html`<lr-lightbox .images=${images} with-thumbnails></lr-lightbox>`);
+    await el.show();
+    const strip = el.shadowRoot!.querySelector<HTMLElement>('[part="thumbnails"]')!;
+    const thumbs = Array.from(strip.querySelectorAll<HTMLButtonElement>('[part~="thumbnail"]'));
+    expect(thumbs.map((btn) => btn.dataset['index'])).to.deep.equal(['0', '1', '2']);
+
+    // Clicking a nested <img> inside a thumbnail button navigates to its data-index.
+    const nestedImg = thumbs[1]!.querySelector('img')!;
+    nestedImg.click();
+    await el.updateComplete;
+    expect(el.index).to.equal(1);
+
+    // Clicking a nested fallback <span> inside a thumbnail button navigates too.
+    const nestedSpan = thumbs[2]!.querySelector('span')!;
+    nestedSpan.click();
+    await el.updateComplete;
+    expect(el.index).to.equal(2);
+
+    // Clicking a gap directly on the container does nothing.
+    strip.click();
+    await el.updateComplete;
+    expect(el.index).to.equal(2);
+
+    // Clicking a disabled thumbnail button (or its child) does nothing.
+    thumbs[0]!.disabled = true;
+    thumbs[0]!.querySelector('img')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.index).to.equal(2);
+    thumbs[0]!.disabled = false;
+
+    // Keyboard navigation on the panel and Enter on a focused thumbnail continue working.
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.index).to.equal(0);
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.index).to.equal(1);
+
+    await focusAfterPointer(thumbs[2]!, strip);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(el.index).to.equal(2);
+
+    await el.close();
+  });
 });

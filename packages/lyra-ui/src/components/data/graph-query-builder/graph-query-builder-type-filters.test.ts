@@ -41,7 +41,7 @@ describe('lr-graph-query-builder', () => {
     )) as LyraGraphQueryBuilder;
     await el.updateComplete;
     const chip = el.shadowRoot!.querySelector('[part="relationship-chips"] lr-chip') as HTMLElement;
-    setTimeout(() => chip.dispatchEvent(new CustomEvent('lr-remove', { detail: { value: 'works_for' } })));
+    setTimeout(() => chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'works_for' } })));
     await oneEvent(el, 'lr-input');
     expect(el.value.relationshipTypes).to.deep.equal(['founded_by']);
   });
@@ -103,7 +103,7 @@ describe('lr-graph-query-builder', () => {
     expect(el.value.nodeTypes).to.deep.equal(['person']);
 
     const chip = el.shadowRoot!.querySelector('[part="node-type-chips"] lr-chip') as HTMLElement;
-    setTimeout(() => chip.dispatchEvent(new CustomEvent('lr-remove', { detail: { value: 'person' } })));
+    setTimeout(() => chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'person' } })));
     await oneEvent(el, 'lr-input');
     expect(el.value.nodeTypes).to.deep.equal([]);
   });
@@ -165,4 +165,83 @@ describe('lr-graph-query-builder', () => {
     expect(fired).to.be.false;
     expect(el.value.relationshipTypes).to.deep.equal(['works_for']);
     expect(el.value.nodeTypes).to.deep.equal(['person']);
-  });});
+  });
+
+  it('delegates saved-list clicks and chip-group removals across nested targets, gaps, and disabled guards', async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`
+      <lr-graph-query-builder
+        .relationshipTypeOptions=${RELATIONSHIP_OPTIONS}
+        .nodeTypeOptions=${NODE_TYPE_OPTIONS}
+        .value=${query({ relationshipTypes: ['works_for'], nodeTypes: ['person'] })}
+        .savedQueries=${[
+          {
+            id: 'q1',
+            name: 'Org paths',
+            query: query({
+              startId: 'org-1',
+              relationshipTypes: ['works_for'],
+              nodeTypes: ['person'],
+              minHops: 1,
+              maxHops: 2,
+            }),
+          },
+          { id: 'q2', name: 'People', query: query({ startId: 'person-1', minHops: 1, maxHops: 3 }) },
+        ]}
+      ></lr-graph-query-builder>
+    `);
+    await el.updateComplete;
+
+    const loaded: string[] = [];
+    const deleted: string[] = [];
+    el.addEventListener('lr-query-load', (event) => loaded.push((event as CustomEvent<{ queryId: string }>).detail.queryId));
+    el.addEventListener('lr-query-delete', (event) => deleted.push((event as CustomEvent<{ queryId: string }>).detail.queryId));
+
+    const savedList = el.shadowRoot!.querySelector<HTMLElement>('[part="saved-list"]')!;
+    const savedItems = Array.from(savedList.querySelectorAll<HTMLElement>('[part="saved-item"]'));
+
+    // Clicking list or item gaps is a no-op.
+    savedList.click();
+    savedItems[0]!.click();
+    expect([loaded, deleted]).to.deep.equal([[], []]);
+
+    // Clicking nested <bdi> inside saved-load-button and nested <svg> inside saved-delete-button delegates cleanly.
+    const loadBtn = savedItems[0]!.querySelector<HTMLButtonElement>('[part="saved-load-button"]')!;
+    const loadBdi = loadBtn.querySelector('bdi')!;
+    loadBdi.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    expect(loaded).to.deep.equal(['q1']);
+    expect(el.value.startId).to.equal('org-1');
+
+    const deleteBtn = savedItems[1]!.querySelector<HTMLButtonElement>('[part="saved-delete-button"]')!;
+    const deleteSvg = deleteBtn.querySelector('svg')!;
+    deleteSvg.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    expect(deleted).to.deep.equal(['q2']);
+
+    // Clicking a disabled saved-list button (or its child) is ignored.
+    loadBtn.disabled = true;
+    loadBdi.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    deleteBtn.disabled = true;
+    deleteSvg.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    expect([loaded, deleted]).to.deep.equal([['q1'], ['q2']]);
+    await el.updateComplete;
+
+    // Delegated chip-group @lr-remove ignores stray container events and disabled chips, then removes live chips.
+    const relGroup = el.shadowRoot!.querySelector<HTMLElement>('[part="relationship-chips"]')!;
+    const relChip = relGroup.querySelector<HTMLElement>('lr-chip')!;
+    relGroup.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'works_for' } }));
+    expect(el.value.relationshipTypes).to.deep.equal(['works_for']);
+
+    relChip.setAttribute('disabled', '');
+    relChip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true, detail: { value: 'works_for' } }));
+    expect(el.value.relationshipTypes).to.deep.equal(['works_for']);
+    relChip.removeAttribute('disabled');
+
+    relChip.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!.click();
+    await el.updateComplete;
+    expect(el.value.relationshipTypes).to.deep.equal([]);
+
+    const nodeChip = el.shadowRoot!.querySelector<HTMLElement>('[part="node-type-chips"] lr-chip')!;
+    nodeChip.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!.click();
+    await el.updateComplete;
+    expect(el.value.nodeTypes).to.deep.equal([]);
+  });
+});

@@ -615,6 +615,33 @@ describe('lr-input mapped Input parity surface', () => {
     await el.updateComplete;
     expect(el.defaultValue).to.equal('');
   });
+
+  it('reflects canonical with-clear while keeping clearable synced without reflecting both', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Search" value="abc"></lr-input>`);
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
+
+    el.clearable = true;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    expect(el.shadowRoot!.querySelector('[part="clear-button"]') !== null).to.equal(true);
+
+    el.withClear = false;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
+    expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null).to.equal(true);
+
+    const fromAttr = await fixture<LyraInput>(html`<lr-input label="Search" clearable value="abc"></lr-input>`);
+    expect([fromAttr.withClear, fromAttr.clearable, fromAttr.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
+    fromAttr.removeAttribute('clearable');
+    await fromAttr.updateComplete;
+    expect([fromAttr.withClear, fromAttr.clearable, fromAttr.hasAttribute('with-clear')]).to.deep.equal([false, false, false]);
+  });
 });
 
 const matchShadowHostTag = 'lr-input-match-shadow-host-fixture';

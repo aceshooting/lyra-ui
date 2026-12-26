@@ -752,12 +752,20 @@ export class LyraCombobox<
    *  mode — a closed single-select shows the selected label, not the query, so a stale query alone
    *  never surfaces the button). Clearing a selection emits `input`/`change`/`lr-clear`; clearing
    *  filter text emits `lr-filter` with an empty `query`; each fires only for the axis that
-   *  actually changed. Named after Shoelace's `clearable`; Web Awesome spells the same idea
-   *  `with-clear`, which is accepted as an alias so either migration keeps working. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-  /** Web Awesome's spelling of {@link clearable}, accepted so a mechanical `wa-` → `lr-` rename
-   *  does not silently drop the clear button. Prefer `clearable` in new code. */
-  @property({ type: Boolean, attribute: 'with-clear' }) withClear = false;
+   *  actually changed. Web Awesome spells this `with-clear`; Shoelace spells the same idea
+   *  `clearable`, which is kept in sync as a non-reflected alias so either migration keeps working. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Shoelace's spelling of {@link withClear}, kept in sync without reflecting a second attribute
+   *  so a mechanical `sl-` → `lr-` rename does not silently drop the clear button. Prefer
+   *  `with-clear` in new code.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   /** Omits the trailing `[part="expand-icon"]` dropdown chevron from the combobox row. */
   @property({ type: Boolean, attribute: 'without-expand-icon', reflect: true }) withoutExpandIcon = false;
   /** SSR slot-presence hint for label content. */

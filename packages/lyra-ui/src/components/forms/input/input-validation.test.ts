@@ -70,6 +70,57 @@ describe('shared input validation messages', () => {
     expect(el.validationMessage).to.equal('');
   });
 
+  it('formats minlength and maxlength counts with the effective locale while preserving numeric pluralCount', async () => {
+    registerLyraLocale('de-DE', { ...LYRA_DEFAULT_STRINGS });
+    registerLyraLocale('ar-EG', { ...LYRA_DEFAULT_STRINGS });
+    const deExpectedMin = new Intl.NumberFormat('de-DE').format(1200);
+    const deExpectedMax = new Intl.NumberFormat('de-DE').format(2500);
+    const arExpectedMin = new Intl.NumberFormat('ar-EG').format(1200);
+    const arExpectedMax = new Intl.NumberFormat('ar-EG').format(2500);
+
+    const el = await fixture<LyraInput>(html`<lr-input label="Bio" locale="de-DE" minlength="1200" value="short"></lr-input>`);
+    expect(el.validity.tooShort).to.equal(true);
+    expect(el.validationMessage).to.equal(`Minimum length: ${deExpectedMin}.`);
+
+    el.locale = 'ar-EG';
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal(`Minimum length: ${arExpectedMin}.`);
+
+    el.minlength = undefined;
+    el.maxlength = 2500;
+    el.value = 'x'.repeat(2501);
+    el.locale = 'de-DE';
+    await el.updateComplete;
+    expect(el.validity.tooLong).to.equal(true);
+    expect(el.validationMessage).to.equal(`Maximum length: ${deExpectedMax}.`);
+
+    el.locale = 'ar-EG';
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal(`Maximum length: ${arExpectedMax}.`);
+
+    // Pluralized overrides still resolve CLDR plural forms from the raw numeric pluralCount.
+    el.locale = 'en-US';
+    el.strings = {
+      inputTooShort: { one: 'Need {min} char', other: 'Need {min} chars' },
+      inputTooLong: { one: 'At most {max} char', other: 'At most {max} chars' },
+    };
+    el.maxlength = 1;
+    el.value = 'ab';
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal('At most 1 char');
+
+    el.maxlength = 1200;
+    el.value = 'x'.repeat(1201);
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal('At most 1,200 chars');
+
+    el.maxlength = undefined;
+    el.minlength = 2;
+    el.value = 'a';
+    await el.updateComplete;
+    expect(el.validationMessage).to.equal('Need 2 chars');
+  });
+
   it('reports the effective step, including invalid or omitted step and fractional increments', async () => {
     const el = await fixture<LyraInput>(html`<lr-input type="number" value="0.5"></lr-input>`);
     for (const step of [undefined, -2, 0, Number.NaN, Infinity]) {

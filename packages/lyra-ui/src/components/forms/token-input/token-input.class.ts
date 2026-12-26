@@ -531,8 +531,16 @@ export class LyraTokenInput extends FormAssociated(
   /** Shows a button that removes every token while there is at least one and the control is neither
    *  disabled nor readonly. Same as `clearable`. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
-  /** Same as {@link withClear}; accepted so either upstream spelling works. */
-  @property({ type: Boolean }) clearable = false;
+  /** Same as {@link withClear}, kept in sync without reflecting a second attribute so either
+   *  upstream spelling works.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   /** The uncommitted draft text in the input. Assigning it replaces the draft without committing it. */
   @property({ attribute: false })
   get inputValue(): string { return this.draft; }
@@ -1479,7 +1487,7 @@ export class LyraTokenInput extends FormAssociated(
     const entries = this.visibleTokenEntries;
     this.renderedTokenValues = this.value;
     const overflow = this.value.length - entries.length;
-    const showClear = (this.withClear || this.clearable) && !this.effectiveDisabled && !this.readonly && this.value.length > 0;
+    const showClear = this.withClear && !this.effectiveDisabled && !this.readonly && this.value.length > 0;
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const hostLabel = hostAriaLabel(this);

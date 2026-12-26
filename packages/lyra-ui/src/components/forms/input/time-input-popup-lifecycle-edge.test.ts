@@ -790,19 +790,31 @@ describe('lr-time-input selected-option reveal', () => {
 });
 
 describe('lr-time-input clearable', () => {
-  it('accepts `clearable` as the library-wide spelling of `with-clear`', async () => {
+  it('accepts `clearable` as a synced non-reflected alias of canonical `with-clear`', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input clearable value="09:30"></lr-time-input>`);
-    expect(el.clearable).to.equal(true);
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
     const clear = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]');
-    expect(clear, 'the clear action renders').to.exist;
+    expect(clear !== null, 'the clear action renders').to.equal(true);
     clear!.click();
     await el.updateComplete;
     expect(el.value).to.equal('');
     el.clearable = false;
     el.value = '09:30';
     await el.updateComplete;
-    expect(el.hasAttribute('clearable')).to.equal(false);
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([false, false, false]);
     expect(el.shadowRoot!.querySelector('[part="clear-button"]') === null, 'neither spelling set').to.equal(true);
+
+    const fresh = await fixture<LyraTimeInput>(html`<lr-time-input value="09:30"></lr-time-input>`);
+    fresh.clearable = true;
+    await fresh.updateComplete;
+    expect([fresh.withClear, fresh.clearable, fresh.hasAttribute('with-clear'), fresh.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    fresh.withClear = false;
+    await fresh.updateComplete;
+    expect([fresh.withClear, fresh.clearable, fresh.hasAttribute('with-clear'), fresh.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
   });
 });
 

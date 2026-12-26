@@ -84,9 +84,9 @@ field has no label, accessible-name override, or nonblank placeholder.
 intrinsic validator catalog, reporting the current `required`/`min-tags`/`max-tags` validity under the
 native `ValidityState` keys.
 
-More properties: `withClear` (attribute `with-clear`, default `false`): Shows a button that removes
-every token while there is at least one and the control is neither disabled nor readonly. Same as
-`clearable`.
+More properties: `withClear` (attribute `with-clear`, reflected, default `false`): Shows a button that removes
+every token while there is at least one and the control is neither disabled nor readonly. Synced
+with the non-reflected `clearable` alias.
 
 **Slots:** `label`, `hint`, `error`, `start` (adornment before the tokens), `end` (adornment after
 the draft input) — both wrapped in a `hidden`-toggling span, mirroring `lr-combobox`'s identical

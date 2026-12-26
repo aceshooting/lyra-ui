@@ -250,13 +250,13 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   `sync` exists for, and `lr-popup` never applied it either. It still applies with `sync` unset.
   A change applies live while the listbox is open: setting it sizes the open listbox, and unsetting
   it releases the copied width. An unsupported value, or removing the attribute, unsets it
-- `clearable: boolean = false` (reflected) — displays the clear button while there is something to
-  clear on **either** axis this control owns: a committed selection, or _visible_ filter text. See
-  "the clear button covers two axes" below
-- `withClear: boolean = false` (attribute `with-clear`) — Web Awesome's spelling of `clearable`;
-  either one enables the same clear button. Not deprecated: Web Awesome names this attribute
-  `with-clear` and Shoelace names it `clearable`, so honouring both is what keeps a mechanical tag
-  rename from silently dropping the control
+- `withClear: boolean = false` (attribute `with-clear`, reflected) — displays the clear button
+  while there is something to clear on **either** axis this control owns: a committed selection, or
+  _visible_ filter text. See "the clear button covers two axes" below
+- `clearable: boolean = false` — Shoelace's spelling of `withClear`, kept in sync without
+  reflecting a second attribute; either one enables the same clear button. Not deprecated: Web
+  Awesome names this attribute `with-clear` and Shoelace names it `clearable`, so honouring both is
+  what keeps a mechanical tag rename from silently dropping the control
 - `withoutExpandIcon: boolean = false` (attribute `without-expand-icon`, reflected) — omits the
   trailing `[part="expand-icon"]` dropdown chevron from the combobox row
 - `selectedOptions: ComboboxSourceRow[]` (attribute: false) — pre-selected `{ value, label, ... }`

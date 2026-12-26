@@ -321,10 +321,17 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
 
   /** Shows a clear button while the query is non-empty and editable. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-
-  /** Reflected alias for {@link clearable}. */
   @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+
+  /** Synced non-reflected alias for {@link withClear}.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
 
   private _size: LyraSize = 'm';
   /** Visual size from the shared `2xs`–`xl` form-control ladder (`small`/`medium`/`large` accepted). */
@@ -511,7 +518,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   private get isShowClearButton(): boolean {
     return (
-      (this.clearable || this.withClear) &&
+      this.withClear &&
       !this.effectiveDisabled &&
       !this.readonly &&
       (this._committedTokens.length > 0 || this.draft.length > 0)

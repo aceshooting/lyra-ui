@@ -39,8 +39,13 @@ buttons.
   hover or keyboard focus (the focused control matches `:focus-visible` and no pointer press preceded it) and feedback after activation, `copy` shows feedback only, and `none` disables it.
 - `tooltipPlacement: 'top' | 'right' | 'bottom' | 'left' = 'top'` (attribute
   `tooltip-placement`, reflected).
-- `hoist: boolean = false` (reflected) — uses fixed tooltip positioning to escape clipped
-  containers.
+- `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) —
+  CSS positioning scheme for the composed tooltip (`'absolute' | 'fixed'`), matching `lr-popover`,
+  `lr-dropdown`, and `lr-tooltip`. `'absolute'` stays in the local scrolling context; `'fixed'`
+  escapes clipped containers. When unset on the instance, `--lr-positioning-strategy` cascades to
+  the tooltip.
+- `hoist: boolean = false` (reflected) — retained boolean alias of `positioningStrategy`
+  (`hoist` ⇔ `positioning-strategy="fixed"`).
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the localized
   built-in button name while leaving tooltip/feedback labels unchanged; retained Lyra alias.
   An empty or whitespace-only value falls back to the localized state label so the built-in
@@ -112,9 +117,10 @@ the built-in button. Exactly one named icon is rendered at a time.
 **CSS custom states:** `success` and `error`. The retained `base-success`/`base-error` part names
 remain available for shadow-part styling.
 
-**Themeable custom properties:** `--success-color` (default `var(--lr-color-success)`) and
-`--error-color` (default `var(--lr-color-danger)`), plus shared hit-area, text, focus, transition,
-and disabled-opacity tokens.
+**Themeable custom properties:** `--success-color` (default `var(--lr-color-success)`),
+`--error-color` (default `var(--lr-color-danger)`), and `--lr-positioning-strategy` (cascading
+`'absolute'`/`'fixed'` override for `positioningStrategy`/`hoist`), plus shared hit-area, text,
+focus, transition, and disabled-opacity tokens.
 
 **Optional peer deps:** none.
 

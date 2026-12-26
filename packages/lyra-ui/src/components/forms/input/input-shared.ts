@@ -388,10 +388,17 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   /** Placeholder text forwarded to the native input; also the accessible-name fallback when there is no label. */
   @property() placeholder = '';
   /** Shows a built-in clear action for non-empty `text` and `search` inputs. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-  /** Web Awesome's spelling of {@link clearable}, accepted so a mechanical `wa-` → `lr-` rename
-   *  does not silently drop the clear action. Prefer `clearable` in new code. */
-  @property({ type: Boolean, attribute: 'with-clear' }) withClear = false;
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Shoelace's spelling of {@link withClear}, kept in sync without reflecting a second attribute
+   *  so a mechanical `sl-` → `lr-` rename keeps working.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   /** How long (ms) to wait after the last keystroke before emitting one `lr-input-settled`,
    *  coalescing a burst of rapid edits into a single downstream commit -- the same predicate and
    *  `DebounceController` primitive `<lr-filter-bar>`'s own per-filter `debounce` uses. Omitted,
@@ -1084,11 +1091,21 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     }
     if (flags.tooShort) {
       const min = normalizeLengthLimit(this.minlength);
-      if (min !== undefined) return this.localize('inputTooShort', undefined, { min });
+      if (min !== undefined) {
+        return this.localize('inputTooShort', undefined, {
+          min: this.formatLocaleNumber(min),
+          pluralCount: min,
+        });
+      }
     }
     if (flags.tooLong) {
       const max = normalizeLengthLimit(this.maxlength);
-      if (max !== undefined) return this.localize('inputTooLong', undefined, { max });
+      if (max !== undefined) {
+        return this.localize('inputTooLong', undefined, {
+          max: this.formatLocaleNumber(max),
+          pluralCount: max,
+        });
+      }
     }
     const fmt = (val: string): string => this.formatBound(native.type, val);
     if (native.type === 'time' && flags.rangeUnderflow && flags.rangeOverflow) {
@@ -1181,7 +1198,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   protected get hasExtraValidation(): boolean { return false; }
 
   private get canClear(): boolean {
-    return (this.clearable || this.withClear) && (this.type === 'text' || this.type === 'search') && this.value !== '';
+    return this.withClear && (this.type === 'text' || this.type === 'search') && this.value !== '';
   }
 
   protected override shouldUpdate(changed: PropertyValues): boolean {

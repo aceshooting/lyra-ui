@@ -104,9 +104,10 @@ and:
   behind the `swatch-icon` part -- inert and `aria-hidden`, matching `<lr-swatch-picker>`'s
   identical `SwatchPickerItem.icon` field. The palette container renders only while the normalized
   list is non-empty
-- `withoutFormatToggle: boolean = false` (attribute `without-format-toggle`) — removes the button
-  that cycles between formats. `noFormatToggle` (`no-format-toggle`) is the Shoelace spelling and
-  reaches the same behavior; either one wins
+- `withoutFormatToggle: boolean = false` (attribute `without-format-toggle`, reflected) — removes
+  the button that cycles between formats. `noFormatToggle: boolean = false` (`no-format-toggle`) is
+  the Shoelace spelling, kept in sync without reflecting a second attribute; either one reaches the
+  same behavior
 - `inline: boolean = false` (reflected) — renders the full panel in normal flow and omits the popup
   trigger. In this mode `focus()` targets the grid handle and `click()` targets the value field.
   The panel stays visible regardless of `open`; `show()`/`hide()` still update that lifecycle state

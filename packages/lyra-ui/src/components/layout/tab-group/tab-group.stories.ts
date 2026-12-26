@@ -698,7 +698,7 @@ export const DrawerOverflow: Story = {
 };
 
 export const RouteNavigation: Story = {
-  render: () => html`<lr-tab-group no-panels aria-label="Settings" active="account">
+  render: () => html`<lr-tab-group without-panels aria-label="Settings" active="account">
     <lr-tab panel="account" href="#account">Account</lr-tab>
     <lr-tab panel="appearance" href="#appearance">Appearance</lr-tab>
     <lr-tab panel="privacy" href="#privacy">Privacy</lr-tab>

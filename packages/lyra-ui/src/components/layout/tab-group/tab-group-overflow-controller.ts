@@ -70,7 +70,7 @@ const TAB_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
   'overflow',
   'placement',
   'mobileBreakpoint',
-  'noPanels',
+  'withoutPanels',
   'withoutScrollControls',
   'noScrollControls',
   'fixedScrollControls',
@@ -84,7 +84,7 @@ export interface TabGroupOverflowHost extends HTMLElement, ReactiveControllerHos
   readonly overflow: string;
   readonly placement: string;
   readonly mobileBreakpoint: string;
-  readonly noPanels: boolean;
+  readonly withoutPanels: boolean;
   readonly withoutScrollControls: boolean;
   readonly noScrollControls: boolean;
   readonly fixedScrollControls: boolean;
@@ -576,14 +576,14 @@ export class TabGroupOverflowController {
     const shown = this._collapsedTabs.size > 0;
     const selected = this.isCollapsed(this.host.active);
     return html`<button type="button" part="overflow-trigger"
-      role=${shown ? (this.host.noPanels ? nothing : 'tab') : 'presentation'}
+      role=${shown ? (this.host.withoutPanels ? nothing : 'tab') : 'presentation'}
       ?hidden=${!shown}
       aria-hidden=${shown ? nothing : 'true'}
       aria-haspopup="menu" aria-expanded=${String(this._menuOpen)}
-      aria-selected=${this.host.noPanels ? nothing : String(selected)}
-      ?data-current-overflow=${this.host.noPanels && selected}
-      aria-controls=${this._menuOpen ? this.deps.baseId + '-overflow' : selected && !this.host.noPanels ? this.deps.panelId(this.host.active) : nothing}
-      tabindex=${shown && (this.host.noPanels || this._moreFocused || this.isCollapsed(rovingTab)) ? 0 : -1}
+      aria-selected=${this.host.withoutPanels ? nothing : String(selected)}
+      ?data-current-overflow=${this.host.withoutPanels && selected}
+      aria-controls=${this._menuOpen ? this.deps.baseId + '-overflow' : selected && !this.host.withoutPanels ? this.deps.panelId(this.host.active) : nothing}
+      tabindex=${shown && (this.host.withoutPanels || this._moreFocused || this.isCollapsed(rovingTab)) ? 0 : -1}
       @click=${() => { if (this._menuOpen || this._pendingMenu) this.closeOverflow(true); else void this.openOverflow(); }}
     >${this.deps.localize('tabGroupMore')}${selected ? html`<span part="active-tab-indicator" aria-hidden="true"></span>` : nothing}</button>`;
   }
@@ -599,9 +599,9 @@ export class TabGroupOverflowController {
         (tab) => {
           const href = this.deps.isNavigable(tab) && tab.href;
           const control = href ? literal`a` : literal`button`;
-          return staticHtml`<${control} type=${href ? nothing : 'button'} href=${href || nothing} part="overflow-item" role=${this.host.noPanels ? 'menuitem' : 'menuitemradio'} tabindex="-1"
-          data-slot=${tab.slotName} aria-checked=${this.host.noPanels ? nothing : String(tab.slotName === this.host.active)}
-          aria-current=${this.host.noPanels && tab.slotName === this.host.active ? 'page' : nothing}
+          return staticHtml`<${control} type=${href ? nothing : 'button'} href=${href || nothing} part="overflow-item" role=${this.host.withoutPanels ? 'menuitem' : 'menuitemradio'} tabindex="-1"
+          data-slot=${tab.slotName} aria-checked=${this.host.withoutPanels ? nothing : String(tab.slotName === this.host.active)}
+          aria-current=${this.host.withoutPanels && tab.slotName === this.host.active ? 'page' : nothing}
           aria-keyshortcuts=${this.deps.isNavigable(tab) && tab.closable ? 'Delete' : nothing}
           aria-disabled=${String(!this.deps.isNavigable(tab))} ?disabled=${!this.deps.isNavigable(tab)}
           @click=${(event: MouseEvent) => this.deps.onControlClick(event, tab, true)}

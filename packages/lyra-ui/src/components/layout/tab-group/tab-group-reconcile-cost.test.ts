@@ -119,7 +119,7 @@ it('skips tablist scrollWidth reads for empty groups and fill-body toggles', asy
     get() { emptyReads += 1; return scrollWidth.get!.call(this); },
   });
   try {
-    for (const attr of ['fill-body', 'fixed-scroll-controls', 'no-panels', 'no-scroll-controls'] as const) {
+    for (const attr of ['fill-body', 'fixed-scroll-controls', 'without-panels', 'no-scroll-controls'] as const) {
       empty.toggleAttribute(attr);
       await empty.updateComplete;
     }

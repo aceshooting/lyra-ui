@@ -51,7 +51,7 @@ describe('lr-tab-group overflow controller edge cases', () => {
     await waitUntil(() => trigger()?.getAttribute('aria-expanded') === 'true', 'drawer expanded');
 
     // Trigger a pending sync frame and hide all tabs before the frame fires.
-    el.noPanels = true;
+    el.withoutPanels = true;
     for (const tab of el.querySelectorAll('lr-tab')) tab.hidden = true;
     await el.updateComplete;
     await twoFrames();

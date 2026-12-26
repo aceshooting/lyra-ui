@@ -532,6 +532,69 @@ describe('lr-copy-button', () => {
     expect(tip.open).to.be.false;
   });
 
+  it('syncs positioning-strategy and hoist with the composed tooltip and honors --lr-positioning-strategy when unset', async () => {
+    const el = await fixture<LyraCopyButton>(html`<lr-copy-button value="hello"></lr-copy-button>`);
+    const tip = tooltip(el) as HTMLElement & { hoist: boolean; positioningStrategy: string; updateComplete: Promise<unknown> };
+    expect([el.positioningStrategy, el.hoist, tip.positioningStrategy, tip.hoist]).to.deep.equal([
+      'absolute', false, 'absolute', false,
+    ]);
+
+    el.positioningStrategy = 'fixed';
+    await el.updateComplete;
+    await tip.updateComplete;
+    expect([
+      el.positioningStrategy,
+      el.hoist,
+      el.getAttribute('positioning-strategy'),
+      el.hasAttribute('hoist'),
+      tip.positioningStrategy,
+      tip.hoist,
+    ]).to.deep.equal(['fixed', true, 'fixed', true, 'fixed', true]);
+
+    el.hoist = false;
+    await el.updateComplete;
+    await tip.updateComplete;
+    expect([
+      el.positioningStrategy,
+      el.hoist,
+      el.getAttribute('positioning-strategy'),
+      el.hasAttribute('hoist'),
+      tip.positioningStrategy,
+      tip.hoist,
+    ]).to.deep.equal(['absolute', false, 'absolute', false, 'absolute', false]);
+
+    const fromAttr = await fixture<LyraCopyButton>(
+      html`<lr-copy-button value="hello" positioning-strategy="fixed"></lr-copy-button>`,
+    );
+    const fromAttrTip = tooltip(fromAttr) as HTMLElement & { hoist: boolean; positioningStrategy: string };
+    expect([fromAttr.positioningStrategy, fromAttr.hoist, fromAttrTip.positioningStrategy, fromAttrTip.hoist]).to.deep.equal([
+      'fixed', true, 'fixed', true,
+    ]);
+
+    const bogus = await fixture<LyraCopyButton>(
+      html`<lr-copy-button value="hello" positioning-strategy="sticky"></lr-copy-button>`,
+    );
+    expect([bogus.positioningStrategy, bogus.hoist]).to.deep.equal(['absolute', false]);
+
+    // Unset instance lets --lr-positioning-strategy cascade into the tooltip; explicit strategy wins.
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="--lr-positioning-strategy: fixed">
+        <lr-copy-button id="cascaded" value="hello"></lr-copy-button>
+        <lr-copy-button id="explicit" value="hello" positioning-strategy="absolute"></lr-copy-button>
+      </div>
+    `);
+    const cascaded = wrapper.querySelector<LyraCopyButton>('#cascaded')!;
+    const explicit = wrapper.querySelector<LyraCopyButton>('#explicit')!;
+    const cascadedTip = tooltip(cascaded) as HTMLElement & { show(): Promise<void>; hide(): Promise<void>; shadowRoot: ShadowRoot };
+    const explicitTip = tooltip(explicit) as HTMLElement & { show(): Promise<void>; hide(): Promise<void>; shadowRoot: ShadowRoot };
+    await cascadedTip.show();
+    await explicitTip.show();
+    expect(getComputedStyle(cascadedTip.shadowRoot.querySelector<HTMLElement>('[part~="popup"]')!).position).to.equal('fixed');
+    expect(getComputedStyle(explicitTip.shadowRoot.querySelector<HTMLElement>('[part~="popup"]')!).position).to.equal('absolute');
+    await cascadedTip.hide();
+    await explicitTip.hide();
+  });
+
   it('renders copy, success, and error icon slots in their corresponding states', async () => {
     const el = (await fixture(html`
       <lr-copy-button value="hello" feedback-duration="10000">

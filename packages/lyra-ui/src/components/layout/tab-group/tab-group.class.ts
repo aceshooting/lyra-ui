@@ -6,6 +6,7 @@ import { html as staticHtml, literal } from 'lit/static-html.js';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import {
   isModifiedLinkClick,
@@ -115,7 +116,7 @@ export interface LyraTabGroupEventMap {
  * `defaultSlot` exposes the real unnamed shadow slot expected by mapped integrations. Lyra keeps
  * it hidden because every accepted child is assigned to a deterministic named projection slot.
  *
- * With `no-panels`, the strip becomes a navigation landmark. Enabled links participate in native
+ * With `without-panels`, the strip becomes a navigation landmark. Enabled links participate in native
  * Tab order, Enter follows a link, and arrow keys move focus without changing the route.
  *
  * With `overflow="drawer"`, a horizontal group at or below its mobile breakpoint moves the
@@ -277,6 +278,10 @@ export interface LyraTabGroupEventMap {
  * @since 8.0.0
  */
 export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    noPanels: 'withoutPanels',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -376,7 +381,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private _overflow: LyraTabGroupOverflow = 'scroll';
 
   /** Render a navigation landmark with native links and actions, omitting the panel region. */
-  @property({ attribute: 'no-panels', type: Boolean, reflect: true }) noPanels = false;
+  @property({ attribute: 'without-panels', type: Boolean, reflect: true }) withoutPanels = false;
+
+  /**
+   * Render a navigation landmark with native links and actions, omitting the panel region.
+   * @deprecated Use `without-panels` (`withoutPanels`) instead.
+   */
+  @property({ attribute: 'no-panels', type: Boolean }) noPanels = false;
 
   /** Maximum allocated inline size for drawer overflow on horizontal strips. */
   @property({ attribute: 'mobile-breakpoint', converter: declaredDefaultConverter('48rem') }) mobileBreakpoint = '48rem';
@@ -556,7 +567,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (changed.has('active') && !this.overflowController.isCollapsed(this.active)) {
       this.overflowController.moreFocused = false;
     }
-    if (!changed.has('tabs') && !changed.has('active') && !changed.has('noPanels')) return;
+    if (!changed.has('tabs') && !changed.has('active') && !changed.has('withoutPanels')) return;
     // A programmatic selection (a "Next" button inside the panel calling `show()`) hides the panel
     // that holds focus; capture it so `updated()` can hand focus to the newly selected tab.
     if (this.hasUpdated) {
@@ -648,7 +659,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         candidates.find((t) => t && this.projection.isNavigable(t)) ??
         this.tabs.find((t) => this.projection.isNavigable(t))
       )?.slotName ?? '';
-    // Manual and no-panels focus may rest on another surviving tab; only a lost one follows.
+    // Manual and without-panels focus may rest on another surviving tab; only a lost one follows.
     const remembered = this.tabs.find((tab) => tab.slotName === this.focusedTab);
     if (this.rehomeTabFocus || !remembered || !this.projection.isNavigable(remembered)) {
       this.focusedTab = this.active;
@@ -764,7 +775,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const selected = this.tabs.find(
       (tab) => tab.slotName === this.active && this.projection.isNavigable(tab),
     );
-    if (!this.noPanels && this.activation !== 'manual' && selected) return selected.slotName;
+    if (!this.withoutPanels && this.activation !== 'manual' && selected) return selected.slotName;
     const remembered = this.tabs.find(
       (tab) => tab.slotName === this.focusedTab && this.projection.isNavigable(tab),
     );
@@ -864,7 +875,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // Two collapsed tabs can share the same More button. A nested successful request owns the state.
     if (revision !== this.tabFocusRevision) return true;
     this.tabFocusRevision += 1;
-    if (this.noPanels || this.activation === 'manual') this.focusedTab = tab.slotName;
+    if (this.withoutPanels || this.activation === 'manual') this.focusedTab = tab.slotName;
     else this.selectTab(tab);
     return true;
   }
@@ -910,7 +921,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // RTL. Manual activation commits the focused tab on demand.
     if (origin?.href && e.key === 'Enter' && e.shiftKey) return;
     if (
-      !this.noPanels &&
+      !this.withoutPanels &&
       (this.activation === 'manual' || (origin?.href && e.key !== 'Enter')) &&
       (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')
     ) {
@@ -935,7 +946,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       return;
     }
     const target = navigable[targetIndex]!;
-    if (this.noPanels || this.activation === 'manual') {
+    if (this.withoutPanels || this.activation === 'manual') {
       this.focusOnly(target);
       return;
     }
@@ -996,18 +1007,18 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       part="tab"
       id=${this.tabId(tab.slotName)}
       data-slot=${tab.slotName}
-      role=${collapsed ? 'presentation' : this.noPanels ? nothing : 'tab'}
+      role=${collapsed ? 'presentation' : this.withoutPanels ? nothing : 'tab'}
       ?data-measure-only=${collapsed}
       aria-hidden=${collapsed ? 'true' : nothing}
       ?inert=${tab.inert || collapsed}
-      aria-selected=${this.noPanels ? nothing : String(selected)}
-      aria-current=${this.noPanels && selected && !collapsed ? 'page' : nothing}
-      ?disabled=${this.noPanels && !href && tab.disabled}
+      aria-selected=${this.withoutPanels ? nothing : String(selected)}
+      aria-current=${this.withoutPanels && selected && !collapsed ? 'page' : nothing}
+      ?disabled=${this.withoutPanels && !href && tab.disabled}
       aria-disabled=${tab.disabled ? 'true' : 'false'}
       aria-label=${tab.label}
-      aria-controls=${this.noPanels ? nothing : this.panelId(tab.slotName)}
+      aria-controls=${this.withoutPanels ? nothing : this.panelId(tab.slotName)}
       aria-keyshortcuts=${closable ? 'Delete' : nothing}
-      tabindex=${!collapsed && (this.noPanels ? this.projection.isNavigable(tab) : !this.overflowController.moreFocused && tab.slotName === rovingTab) ? '0' : '-1'}
+      tabindex=${!collapsed && (this.withoutPanels ? this.projection.isNavigable(tab) : !this.overflowController.moreFocused && tab.slotName === rovingTab) ? '0' : '-1'}
       @click=${(event: MouseEvent) => this.onControlClick(event, tab)}
     >
       <span data-tab-label><slot name=${this.projection.tabSlotName(tab.slotName)} @slotchange=${this.queueProjectionReconciliation}></slot></span><span hidden aria-hidden="true">${tab.label}</span>${selected && !collapsed
@@ -1043,9 +1054,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             part="tablist tabs"
             ?hidden=${this.tabs.length > 0 && !stripTabs.length}
             ?data-menu-mode=${menuMode}
-            role=${this.noPanels ? 'navigation' : 'tablist'}
+            role=${this.withoutPanels ? 'navigation' : 'tablist'}
             aria-label=${hostAriaLabel(this) === '' || (hostAriaLabel(this) === null && this.accessibleLabel === '') ? '' : (resolveAccessibleName(this, this.label) ?? nothing)}
-            aria-orientation=${this.noPanels ? nothing : this.isVertical || drawerMode ? 'vertical' : 'horizontal'}
+            aria-orientation=${this.withoutPanels ? nothing : this.isVertical || drawerMode ? 'vertical' : 'horizontal'}
             ?data-horizontal=${!this.isVertical && !drawerMode}
             @focusin=${menuMode ? this.overflowController.onMenuStripFocus : nothing}
             @focusout=${menuMode ? this.overflowController.onMenuStripFocusOut : nothing}
@@ -1058,7 +1069,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             )
             }${menuMode ? this.overflowController.renderMore(rovingTab) : nothing
           }</div>`;
-    return html`<slot ?hidden=${this.tabs.length > 0}></slot
+    return html`<slot ?hidden=${this.tabs.length > 0 || this.withoutPanels}></slot
       ><div part="base tab-group"
         ><div part="nav"
           ><div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div
@@ -1078,7 +1089,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             @click=${() => tab.element.requestCloseFromOwner()}
           >${closeIcon()}</button>`,
         )
-        }${this.noPanels
+        }${this.withoutPanels
           ? nothing
           : html`<div part="body">${repeat(
               this.tabs,

@@ -107,6 +107,16 @@ describe('with-clear and clearable', () => {
   it('renders no button by default or when there are no tokens', async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['a']}></lr-token-input>`);
     expect(clearButton(el) === null).to.equal(true);
+    el.clearable = true;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    el.withClear = false;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
     const empty = await fixture<LyraTokenInput>(html`<lr-token-input with-clear></lr-token-input>`);
     expect(clearButton(empty) === null).to.equal(true);
   });
@@ -116,6 +126,7 @@ describe('with-clear and clearable', () => {
       const el = await fixture<LyraTokenInput>(
         html`<lr-token-input ?with-clear=${attribute === 'with-clear'} ?clearable=${attribute === 'clearable'} .value=${['a', 'b']}></lr-token-input>`
       );
+      expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
       const order: string[] = [];
       for (const name of ['input', 'change', 'lr-clear']) el.addEventListener(name, () => order.push(name));
       const button = clearButton(el)!;

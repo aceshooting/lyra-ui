@@ -463,10 +463,17 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   @property({ type: Boolean, reflect: true }) searchable = false;
 
   /** Shows a clear button while a selection is present. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-
-  /** Dual alias for `clearable`. */
   @property({ type: Boolean, attribute: 'with-clear', reflect: true }) withClear = false;
+
+  /** Synced non-reflected alias for {@link withClear}.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
 
   /** Placeholder text shown when nothing is selected. */
   @property() placeholder = '';
@@ -1349,7 +1356,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         : '';
 
     const showClear =
-      (this.clearable || this.withClear) &&
+      this.withClear &&
       hasSelection &&
       !this.effectiveDisabled &&
       !this._readonly;

@@ -141,8 +141,9 @@ selection.
   Vertical strips use native scrolling.
 - `mobileBreakpoint: string = '48rem'` (attribute `mobile-breakpoint`) — maximum allocated inline size
   at which a horizontal drawer-enabled strip moves into its drawer.
-- `noPanels: boolean = false` (attribute `no-panels`, reflected) — renders a navigation landmark
-  with native route links, omits the body and panels, and marks the active route with `aria-current="page"`.
+- `withoutPanels: boolean = false` (attribute `without-panels`, reflected) — renders a navigation
+  landmark with native route links, omits the body and panels, and marks the active route with
+  `aria-current="page"`. Deprecated alias: `noPanels: boolean = false` (`no-panels`, non-reflected).
 - `fixedScrollControls: boolean = false` (reflected, attribute `fixed-scroll-controls`) —
   keeps both controls laid out across an overflowing range. Without it, the start control is hidden
   at the logical start and the end control is hidden at the logical end; an exhausted control is a
@@ -171,7 +172,7 @@ group.show("activity");
 group.focusTab("activity");
 ```
 
-**Navigation without panels.** For routes whose content lives outside the group, set `no-panels`, give each `lr-tab` a route key in `panel` and a destination in `href`, and bind `active` to the current route. The strip becomes a navigation landmark. Its links have native Tab order, Enter and modified-click behavior, and the active route has `aria-current="page"`. Arrow keys and Home/End move focus without changing routes. The group omits the body and panel relationships. Both drawer and More-menu overflow work with these links.
+**Navigation without panels.** For routes whose content lives outside the group, set `without-panels` (legacy alias `no-panels`), give each `lr-tab` a route key in `panel` and a destination in `href`, and bind `active` to the current route. The strip becomes a navigation landmark. Its links have native Tab order, Enter and modified-click behavior, and the active route has `aria-current="page"`. Arrow keys and Home/End move focus without changing routes. The group omits the body and panel relationships. Both drawer and More-menu overflow work with these links.
 
 **Responsive drawer.** Set `overflow="drawer"` on a horizontal tab group to replace the strip with a navigation button at or below its allocated `mobile-breakpoint` (default `48rem`). For example, `<lr-tab-group overflow="drawer" mobile-breakpoint="900px" aria-label="Sections">` names both the button and the drawer. The drawer uses the original tab labels, icons, links, disabled states and selected panel. Choosing a tab follows the usual selection request and events, then returns focus to the button. Above the breakpoint the usual horizontal strip returns. Side placements keep their vertical strip.
 

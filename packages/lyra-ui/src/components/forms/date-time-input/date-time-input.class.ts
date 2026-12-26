@@ -180,12 +180,17 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   }
   /** Rounds both editors to full pill shapes. */
   @property({ type: Boolean, reflect: true }) pill = false;
-  /** Shows the clear action on both editors while populated; same as `withClear`. */
-  @property({ type: Boolean, reflect: true }) clearable = false;
-  /** Alias of {@link clearable}. */
-  @property({ type: Boolean, attribute: 'with-clear' })
-  get withClear(): boolean { return this.clearable; }
-  set withClear(next: boolean) { this.clearable = Boolean(next); }
+  /** Shows the clear action on both editors while populated; same as `clearable`. */
+  @property({ type: Boolean, reflect: true, attribute: 'with-clear' }) withClear = false;
+  /** Alias of {@link withClear}, kept in sync without reflecting a second attribute.
+   *  @default false */
+  @property({ type: Boolean })
+  get clearable(): boolean {
+    return this.withClear;
+  }
+  set clearable(next: boolean) {
+    this.withClear = Boolean(next);
+  }
   private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Controls whether the caption renders visibly (`'visible'`) or stays screen-reader-only (`'hidden'`).
    * @attr label-display
@@ -480,14 +485,14 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
           .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
           .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
-          ?clearable=${this.clearable}
+          ?with-clear=${this.withClear}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('date')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${dateTag}>
         <${timeTag} part="time"
           exportparts="input-wrapper:time-input-wrapper,input:time-input,segment:time-segment,clear-button:time-clear-button,expand-button:time-expand-button,popup:time-popup"
           .value=${parts?.time ?? ''} .step=${this.step}
           .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
-          ?clearable=${this.clearable}
+          ?with-clear=${this.withClear}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${timeTag}>
       </div>${renderFormControlHintError({ ...support, ...state })}${requiredTextId

@@ -12,7 +12,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
 - `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
 - `searchable: boolean` — show a search box inside the popup that filters nodes while preserving and auto-expanding ancestor paths. Default `false`.
-- `clearable: boolean` / `with-clear` (`withClear: boolean`) — show a clear button while a selection is present. Default `false`.
+- `with-clear` (`withClear: boolean`, reflected) / `clearable: boolean` (synced non-reflected alias) — show a clear button while a selection is present. Default `false`.
 - `placeholder: string` — placeholder text when nothing is selected. Default `''`.
 - `open: boolean` — popup open state. Default `false`.
 - `max-tag-count` / `maxTagCount: number` — visible chips before collapsing into `+N more` (`0` = unlimited). Default `3`.

@@ -37,7 +37,7 @@ host, and its calendar and time editor render when the browser upgrades the elem
 - `size: LyraSize = 'm'` (reflected) — visual size forwarded to both the date and time editors.
 - `appearance: LyraAppearance = 'outlined'` (reflected) — visual appearance forwarded to both editors.
 - `pill: boolean = false` (reflected) — pill corners forwarded to both editors.
-- `clearable: boolean = false` (reflected, alias `with-clear` / `withClear`) — shows clear controls on both editors when populated.
+- `withClear: boolean = false` (attribute `with-clear`, reflected; synced non-reflected alias `clearable: boolean = false`) — shows clear controls on both editors when populated.
 - `labelDisplay: LyraLabelDisplay = 'visible'` (attribute `label-display`, reflected) — controls whether the label renders visibly or screen-reader-only (`'hidden'`).
 - `labelPlacement: LyraLabelPlacement = 'top'` (attribute `label-placement`, reflected) — places the label above (`'top'`) or inline-start beside (`'start'`) the editors.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the

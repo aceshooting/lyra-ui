@@ -313,6 +313,7 @@ describe('<lr-tree-select>', () => {
       );
       const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
       expect(clearBtn !== null).to.equal(true);
+      expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
 
       const clearEventPromise = oneEvent(el, 'lr-clear');
       const changeEventPromise = oneEvent(el, 'lr-change');
@@ -323,6 +324,20 @@ describe('<lr-tree-select>', () => {
       expect(el.value).to.equal('');
       expect(sinkTexts('polite').some((t) => t.includes('Selection cleared'))).to.equal(true);
     }
+
+    const synced = await fixture<LyraTreeSelect>(
+      html`<lr-tree-select label="Dept" value="eng-be" .nodes=${SAMPLE_NODES}></lr-tree-select>`,
+    );
+    synced.clearable = true;
+    await synced.updateComplete;
+    expect([synced.withClear, synced.clearable, synced.hasAttribute('with-clear'), synced.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    synced.withClear = false;
+    await synced.updateComplete;
+    expect([synced.withClear, synced.clearable, synced.hasAttribute('with-clear'), synced.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
   });
 
   it('normalizes closed-set reflected attributes, blank max-tag-count, and attribute removal', async () => {

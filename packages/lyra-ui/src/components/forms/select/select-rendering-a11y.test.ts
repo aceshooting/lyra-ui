@@ -1310,14 +1310,26 @@ describe("lr-select clear-button spelling parity", () => {
   // Mirror of the lr-input parity test: `with-clear` is Web Awesome's spelling and `clearable`
   // Shoelace's, so a select that honours only one silently loses the control for half the
   // migrations the README promises are mechanical.
-  it("renders the clear button for either upstream spelling", async () => {
-    for (const attribute of ["with-clear", "clearable"]) {
+  it('renders the clear button for either upstream spelling and reflects only with-clear', async () => {
+    for (const attribute of ['with-clear', 'clearable']) {
       const el = (await fixture(basic())) as LyraSelect;
-      el.setAttribute(attribute, "");
-      el.value = "b";
+      el.setAttribute(attribute, '');
+      el.value = 'b';
       await el.updateComplete;
       expect(clearButton(el) !== null, attribute).to.equal(true);
+      expect([el.withClear, el.clearable, el.hasAttribute('with-clear')]).to.deep.equal([true, true, true]);
     }
+    const el = (await fixture(basic())) as LyraSelect;
+    el.clearable = true;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      true, true, true, false,
+    ]);
+    el.withClear = false;
+    await el.updateComplete;
+    expect([el.withClear, el.clearable, el.hasAttribute('with-clear'), el.hasAttribute('clearable')]).to.deep.equal([
+      false, false, false, false,
+    ]);
   });
 
   it("leaves the clear button absent when neither spelling is set", async () => {

@@ -18,7 +18,7 @@ submit button emits `lr-search`.
 - `tokens: readonly LyraSearchQueryToken[]` — Reactive frozen array of parsed facet and free-text tokens; assigning `tokens` serializes synchronously to `value`.
 - `facets: readonly LyraSearchFacet[]` — Facet schema definitions powering contextual autocomplete, operator validation, and negation rules. Sanitized through the shared bounded collection snapshot boundary.
 - `placeholder?: string` — Placeholder displayed in the inline draft `<input>`.
-- `clearable: boolean = false` (reflected) / `withClear: boolean = false` (attribute `with-clear`, reflected) — Shows a clear button while the query is non-empty and editable.
+- `withClear: boolean = false` (attribute `with-clear`, reflected) / `clearable: boolean = false` (synced non-reflected alias) — Shows a clear button while the query is non-empty and editable.
 - `size: LyraSize = 'm'` (reflected) — Shared `2xs`–`xl` size ladder (`small`, `medium`, `large` accepted).
 - `appearance: LyraAppearance = 'outlined'` (reflected) — `'outlined'`, `'filled-outlined'`, `'filled'`, `'plain'`, or `'accent'`.
 - `pill: boolean = false` (reflected) — Rounds the query bar and facet chips into pill shapes.
