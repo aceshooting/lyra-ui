@@ -46,6 +46,8 @@ const strings: LyraLocaleStrings = {
   barcodeScannerErrorPermissionDenied: 'Se denegó el acceso a la cámara. Permita el acceso a la cámara o escanee desde una imagen.',
   barcodeScannerErrorOverconstrained: 'Este dispositivo no admite la configuración de cámara solicitada.',
   barcodeScannerErrorUnsupported: 'El escaneo con cámara en vivo no es compatible con este navegador.',
+  audioPlayerErrorLoad: 'No se pudo cargar el audio.',
+  audioPlayerErrorPlayback: 'No se pudo iniciar la reproducción de audio.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

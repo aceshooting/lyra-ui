@@ -15,6 +15,8 @@ const strings: LyraLocaleStrings = {
   mapSquareMeters: '{value}平方米',
   barcodeScannerTorchOn: '開啟電筒',
   barcodeScannerTorchOff: '關閉電筒',
+  audioPlayerSkipBackward: '倒退 {seconds} 秒',
+  audioPlayerSkipForward: '快進 {seconds} 秒',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });
