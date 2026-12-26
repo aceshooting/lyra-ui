@@ -50,6 +50,11 @@ import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 //                           margin-inline-*, text-align: start/end, ...) instead of physical
 //                           left/right ones, except inside `:dir()` rules, in rule blocks that
 //                           pin `direction: ltr`, or at explicitly suppressed declarations.
+//   redundant-box-sizing    *.styles.ts outside host-tokens.styles.ts / tokens.styles.ts must not
+//                           re-declare `box-sizing: border-box` on shadow DOM elements (hostTokens
+//                           already sets it on :host and *, *::before, *::after), except inside
+//                           `::slotted(...)` rules, in files that reset to `box-sizing: content-box`,
+//                           or at explicitly suppressed declarations.
 //   shipped-review-token    Private C-###/O-### review identifiers must not ship in source
 //                           comments or package documentation; use a public technical rationale.
 //   json-import-attribute   A `.json` module import (static or dynamic) must carry
@@ -62,7 +67,7 @@ import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 //                           literal style attributes in html/svg templates, non-styleMap() style
 //                           bindings, Lit's own styleMap (its first commit is an attribute write),
 //                           or markup strings carrying inline styles.
-// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / inline-style only): a comment on the
+// Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / redundant-box-sizing / inline-style only): a comment on the
 // flagged line, or in the contiguous comment block immediately above it, of the form
 //   policy-allow(rule-id): specific reason
 // Ratchets (frozen baselines in scripts/source-policy-baselines.json; new code must comply):
@@ -848,12 +853,33 @@ function cssBlocks(stripped) {
   let lastBoundary = 0;
   for (let i = 0; i < stripped.length; i++) {
     const c = stripped[i];
+    if (c === '$' && stripped[i + 1] === '{') {
+      let depth = 1;
+      let quote = '';
+      i += 2;
+      while (i < stripped.length && depth > 0) {
+        const ch = stripped[i];
+        if (quote) {
+          if (ch === '\\') i++;
+          else if (ch === quote) quote = '';
+        } else if (ch === "'" || ch === '"') {
+          quote = ch;
+        } else if (ch === '{') {
+          depth++;
+        } else if (ch === '}') {
+          depth--;
+        }
+        if (depth > 0) i++;
+      }
+      continue;
+    }
     if (c === '{') {
       const selector = stripped.slice(lastBoundary, i);
       blocks.push({
         start: i,
         end: stripped.length,
         dirScoped: (stack[stack.length - 1]?.dirScoped ?? false) || selector.includes(':dir('),
+        slottedScoped: (stack[stack.length - 1]?.slottedScoped ?? false) || selector.includes('::slotted('),
         ltrPinned: false,
         children: [],
       });
@@ -878,6 +904,40 @@ function cssBlocks(stripped) {
     block.ltrPinned = /direction\s*:\s*ltr\b/.test(direct);
   }
   return blocks;
+}
+
+const BOX_SIZING_EXEMPT_FILES = new Set([
+  'src/internal/host-tokens.styles.ts',
+  'src/internal/tokens.styles.ts',
+]);
+
+function checkRedundantBoxSizing(file, rawSource, findings) {
+  if (BOX_SIZING_EXEMPT_FILES.has(rel(file))) return;
+  const rawLines = rawSource.split('\n');
+  const stripped = stripCssComments(rawSource);
+  if (/\bbox-sizing\s*:\s*content-box\b/i.test(stripped)) return;
+  const blocks = cssBlocks(stripped);
+  const lines = stripped.split('\n');
+  let offset = 0;
+  lines.forEach((lineText, index) => {
+    const isRedundant = [...lineText.matchAll(/\bbox-sizing\s*:\s*border-box\b/gi)].some((match) => {
+      const position = offset + match.index;
+      const innermost = blocks.filter((b) => b.start < position && position < b.end).at(-1);
+      return !innermost?.slottedScoped;
+    });
+    if (isRedundant) {
+      const line = index + 1;
+      if (!isSuppressed(rawLines, lines, line, 'redundant-box-sizing')) {
+        findings.push(
+          `${rel(file)}:${line} [redundant-box-sizing] redundant 'box-sizing: border-box' -- ` +
+            'hostTokens already sets border-box across every shadow root (keep it only inside ' +
+            '::slotted(...) rules, in files that reset to box-sizing: content-box, or with a ' +
+            'policy-allow(redundant-box-sizing) suppression)',
+        );
+      }
+    }
+    offset += lineText.length + 1;
+  });
 }
 
 function checkPhysicalCss(file, rawSource, findings) {
@@ -1263,6 +1323,7 @@ export function collectSourcePolicyFindings({
   const rawLines = source.split('\n');
   if (file.endsWith('.styles.ts')) {
     checkPhysicalCss(file, source, findings);
+    checkRedundantBoxSizing(file, source, findings);
     return findings;
   }
 

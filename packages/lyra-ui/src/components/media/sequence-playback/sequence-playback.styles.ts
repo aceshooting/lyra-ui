@@ -1,8 +1,11 @@
 import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  nativeSelectChevronStyles,
+  css`
   :host {
     display: inline-flex;
     align-items: center;
@@ -66,18 +69,10 @@ export const styles = css`
     direction: ltr;
     unicode-bidi: isolate;
   }
-  .rate-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
   [part="rate"] {
     min-inline-size: min(100%, var(--lr-icon-button-size));
     min-block-size: var(--lr-icon-button-size);
     max-inline-size: 100%;
-    appearance: none;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
@@ -106,17 +101,6 @@ export const styles = css`
   }
   [part="rate"]:focus-visible {
     ${focusRingShorthand}
-  }
-  .rate-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-  .rate-chevron svg {
-    transform: rotate(90deg);
   }
   @media (forced-colors: active) {
     [part="rate"]:where(:not(:focus-visible)):hover {
@@ -214,4 +198,5 @@ export const styles = css`
   [part="slider"]:focus-visible {
     ${focusRingShorthand}
   }
-`;
+`,
+];

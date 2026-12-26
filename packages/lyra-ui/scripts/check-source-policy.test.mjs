@@ -554,3 +554,68 @@ test('inline-style policy honours a policy-allow(inline-style) marker', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('redundant-box-sizing policy rejects shadow-DOM border-box while allowing host-tokens, slotted rules, content-box files, and suppressions', () => {
+  const check = (relativePath, css) =>
+    collectSourcePolicyFindings({
+      file: path.join(packageDir, relativePath),
+      source: css,
+    }).filter((finding) => finding.includes('[redundant-box-sizing]'));
+
+  assert.equal(
+    check('src/components/utility/probe/probe.styles.ts', "export const styles = css`.box { box-sizing: border-box; }`;").length,
+    1,
+  );
+  assert.equal(
+    check('src/internal/probe.styles.ts', 'export const frag = css`box-sizing: border-box;`;').length,
+    1,
+  );
+  assert.equal(
+    check('src/internal/host-tokens.styles.ts', 'export const hostTokens = css`:host { box-sizing: border-box; } *, *::before, *::after { box-sizing: border-box; }`;').length,
+    0,
+  );
+  assert.equal(
+    check('src/internal/tokens.styles.ts', 'export const tokens = css`:host { box-sizing: border-box; } *, *::before, *::after { box-sizing: border-box; }`;').length,
+    0,
+  );
+  assert.equal(
+    check('src/components/utility/probe/probe.styles.ts', 'export const styles = css`::slotted(*) { box-sizing: border-box; }`;').length,
+    0,
+  );
+  assert.equal(
+    check(
+      'src/components/utility/probe/probe.styles.ts',
+      "export const styles = css`:host([fill]) [part='panel'] ::slotted(${unsafeCSS(tag('tab-panel'))}) { box-sizing: border-box; }`;",
+    ).length,
+    0,
+  );
+  assert.equal(
+    check(
+      'src/components/utility/probe/probe.styles.ts',
+      'export const styles = css`::slotted(*) { box-sizing: border-box; } .inner { box-sizing: border-box; }`;',
+    ).length,
+    1,
+  );
+  assert.equal(
+    check(
+      'src/components/utility/probe/probe.styles.ts',
+      'export const styles = css`.track { box-sizing: content-box; } .thumb { box-sizing: border-box; }`;',
+    ).length,
+    0,
+  );
+  assert.equal(
+    check(
+      'src/components/utility/probe/probe.styles.ts',
+      [
+        'export const styles = css`',
+        '  /* box-sizing: border-box in a comment is prose, not a declaration. */',
+        '  .override {',
+        '    /* policy-allow(redundant-box-sizing): local override inside third-party markup */',
+        '    box-sizing: border-box;',
+        '  }',
+        '`;',
+      ].join('\n'),
+    ).length,
+    0,
+  );
+});

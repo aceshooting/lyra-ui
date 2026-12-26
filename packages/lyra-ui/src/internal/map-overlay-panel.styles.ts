@@ -8,7 +8,6 @@ import { activeFill } from './interactive-control.styles.js';
  * differ per surface.
  */
 export const mapOverlayPanel = css`
-  box-sizing: border-box;
   inline-size: max-content;
   max-inline-size: var(--lr-positioner-available-inline-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)));
   max-block-size: var(--lr-positioner-available-block-size, calc(100% - var(--lr-space-s) - var(--lr-space-s)));

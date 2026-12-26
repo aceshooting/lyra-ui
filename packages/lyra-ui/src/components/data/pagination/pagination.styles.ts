@@ -1,11 +1,14 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  nativeSelectChevronStyles,
+  css`
   :host {
     ${blockHost}
     /* Both knobs read the shared control ladder -- every tier, both the s/m/l and
@@ -341,12 +344,6 @@ export const styles = css`
   lr-number-input[part="page-input"]::part(error) {
     display: none;
   }
-  .page-size-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    max-inline-size: 100%;
-  }
   [part="page-size"] {
     max-inline-size: 100%;
     block-size: var(--_lr-pg-size);
@@ -359,8 +356,6 @@ export const styles = css`
     background: var(--_lr-pg-bg);
     color: var(--_lr-pg-color);
     font: inherit;
-    appearance: none;
-    -webkit-appearance: none;
     cursor: pointer;
     ${interactiveTransition}
   }
@@ -382,17 +377,6 @@ export const styles = css`
   }
   [part="page-size"]:where(:disabled) {
     ${disabledControl}
-  }
-  .page-size-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-  .page-size-chevron svg {
-    transform: rotate(90deg);
   }
   [part="page-error"] {
     color: var(--lr-color-danger);
@@ -458,4 +442,5 @@ export const styles = css`
     }
   }
   ${formControlTouchFontFloor(css`input[part="page-input"], [part="page-size"]`)}
-`;
+`,
+];

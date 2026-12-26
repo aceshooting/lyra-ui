@@ -6,7 +6,6 @@ import { iconCentring } from './icon-centring.styles.js';
 /** Filter fields share input theme hooks without registering a form control. */
 export const nativeSearchStyles = css`
   .native-search-input {
-    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--_search-height);

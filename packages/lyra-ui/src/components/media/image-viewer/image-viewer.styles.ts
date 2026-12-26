@@ -1,10 +1,13 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRingOffsetFrom, focusRingOutline, focusRingShorthand, focusRingShorthandInsetPastFrame, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { blockHost, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  nativeSelectChevronStyles,
+  css`
   [part='panorama-engine'] { inline-size: 100%; block-size: 100%; }
   .panorama-stack { display: contents; }
   .panorama-stack:where([data-panorama]) { display: grid; flex: 1 1 auto; min-block-size: var(--lr-size-20rem); min-inline-size: 0; }
@@ -38,13 +41,6 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
-  }
-  .fit-control-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-inline-size: 0;
-    max-inline-size: 100%;
   }
   [part="fit-control"],
   [part="rotate-button"],
@@ -93,7 +89,6 @@ export const styles = css`
     transform: rotate(180deg);
   }
   [part="fit-control"] {
-    appearance: none;
     max-inline-size: 100%;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
     overflow: hidden;
@@ -128,17 +123,6 @@ export const styles = css`
   [part="previous-page"]:focus-visible,
   [part="next-page"]:focus-visible {
     ${focusRingShorthand}
-  }
-  .fit-control-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-  .fit-control-chevron svg {
-    transform: rotate(90deg);
   }
   [part="annotate-toggle"][aria-pressed="true"] {
     background: var(
@@ -427,4 +411,5 @@ export const styles = css`
   [part="error"] {
     color: var(--lr-color-danger);
   }
-`;
+`,
+];

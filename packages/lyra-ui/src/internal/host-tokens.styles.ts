@@ -57,8 +57,13 @@ export const hostTokens = css`
   :host([hidden]) {
     display: none !important;
   }
-  :where([hidden]:not([hidden='until-found' i]):not([data-auto])) {
+  :where([hidden]:not([hidden='until-found' i]):not([data-auto]):not([part~='scroll-button'])) {
     display: none !important;
+  }
+  /* Scroll controls keep normal priority so consumer ::part(scroll-button) rules can override the
+     internal hidden state while staying hidden against :where([part~='scroll-button']) internally. */
+  [part~='scroll-button'][hidden] {
+    display: none;
   }
   *,
   *::before,

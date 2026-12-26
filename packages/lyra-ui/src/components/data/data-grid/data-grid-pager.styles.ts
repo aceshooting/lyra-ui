@@ -1,15 +1,18 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { nativeSelectChevron, nativeSelectReset } from '../../../internal/data-search-chrome.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { activeTint, focusRingOffset } from '../../../internal/interactive-control.styles.js';
+import { composeStyleGroup } from '../../../internal/layout-fragments.styles.js';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
 /**
  * Pager and page-size selector styles for `<lr-data-grid>`, adopted on demand only when
  * `paginate` is enabled.
  */
-export const dataGridPagerStyles = css`
+export const dataGridPagerStyles = composeStyleGroup(
+  nativeSelectChevronStyles,
+  css`
   :where([part="page-size"]) {
     transition: var(--lr-transition-interactive);
   }
@@ -22,11 +25,6 @@ export const dataGridPagerStyles = css`
     padding: var(--lr-space-s);
     border-block-start: var(--_lr-dg-border);
   }
-  .page-size-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-  }
   [part="page-size"] {
     min-block-size: var(--lr-icon-button-size);
     padding-inline: var(--lr-space-s) var(--lr-space-l);
@@ -35,7 +33,7 @@ export const dataGridPagerStyles = css`
     background: var(--_lr-dg-bg);
     color: var(--_lr-dg-text);
     font: inherit;
-    ${nativeSelectReset}
+    cursor: pointer;
   }
   [part="page-size"] option {
     background: var(--_lr-dg-bg);
@@ -56,12 +54,6 @@ export const dataGridPagerStyles = css`
     outline: var(--_lr-dg-focus);
     ${focusRingOffset}
   }
-  .page-size-chevron {
-    ${nativeSelectChevron}
-  }
-  .page-size-chevron svg {
-    transform: rotate(90deg);
-  }
   @container ${compactContainerQuery} {
     [part="pager"] {
       justify-content: center;
@@ -69,4 +61,5 @@ export const dataGridPagerStyles = css`
   }
   ${forcedColorsInteractiveOutline('[part="page-size"]')}
   ${formControlTouchFontFloor(css`[part="page-size"]`)}
-`;
+`,
+);

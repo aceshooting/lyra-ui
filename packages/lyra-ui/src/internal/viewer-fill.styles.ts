@@ -11,7 +11,7 @@ import { unsafeCSS, type CSSResult } from 'lit';
  */
 export function viewerFillStyles(scroller: string, host = '[fill]'): CSSResult {
   return unsafeCSS(`:host(${host}) { block-size: 100%; min-block-size: 0; }
-  :host(${host}) [part="base"] { display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; box-sizing: border-box; }
+  :host(${host}) [part="base"] { display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; }
   :host(${host}) [part="base"] > * { flex: none; }
   :host(${host}) [part="base"] > ${scroller} { flex: 1 1 0; min-block-size: 0; max-block-size: none; }`);
 }

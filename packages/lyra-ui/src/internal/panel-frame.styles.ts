@@ -8,7 +8,6 @@ import { css } from 'lit';
  * surface so a row of them reads as one family on a tinted background.
  */
 export const panelFrame = css`
-  box-sizing: border-box;
   min-inline-size: 0;
   max-inline-size: 100%;
   margin: 0;
@@ -38,7 +37,6 @@ export const panelFramePlain = css`
 export const panelFrameLegend = css`
   [part='legend'] {
     display: block;
-    box-sizing: border-box;
     inline-size: fit-content;
     max-inline-size: 100%;
     font-size: var(--lr-decision-legend-font-size, var(--lr-font-size-lg));

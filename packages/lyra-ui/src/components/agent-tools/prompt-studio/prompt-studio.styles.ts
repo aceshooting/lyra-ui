@@ -1,11 +1,14 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { wideContainerQuery, compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [
+  nativeSelectChevronStyles,
+  css`
   :host { ${containerHost} }
   [part='base'] { display: flex; flex-direction: column; gap: var(--lr-space-m); }
   [part='size-notice'] { margin: 0; color: var(--lr-color-text-quiet); overflow-wrap: anywhere; }
@@ -25,27 +28,13 @@ export const styles = css`
     ${interactiveTransition}
   }
   [part='message-content'] { min-block-size: var(--lr-size-6rem); padding: var(--lr-space-s); resize: vertical; }
-  .message-role-wrapper { position: relative; display: inline-flex; align-items: center; }
   [part='message-role'] {
-    appearance: none;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
     cursor: pointer;
   }
   /* The browser paints the select's popup from these options; without an explicit surface/text
      pairing it falls back to UA colors -- a white panel in dark themes. */
   [part='message-role'] option { background: var(--lr-color-surface); color: var(--lr-color-text); }
-  /* appearance: none strips the native dropdown affordance, so this chevron replaces it, matching
-     av-player's [part='rate-select'] / image-viewer's [part='fit-control']; without one a visible,
-     functional <select> would read as a plain bordered box. */
-  .message-role-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-  .message-role-chevron svg { transform: rotate(90deg); }
   /* no-pressed-state: these three are field surfaces, not push targets -- pointer-down places a
      caret in the textarea and the text input, and hands the role select to the UA's own native
      option list, which paints its own pressed feedback for as long as the popup is open.
@@ -123,4 +112,5 @@ export const styles = css`
     [part='remove-message'] { justify-self: end; }
   }
   ${forcedColorsPart("[part='version'][aria-pressed='true']")}
-`;
+`,
+];

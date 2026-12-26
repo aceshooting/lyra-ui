@@ -1,11 +1,12 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { css, LitElement, type CSSResult } from 'lit';
+import { hostTokens } from './host-tokens.styles.js';
 import {
   mapOverlayCloseButton, mapOverlayCloseButtonActive, mapOverlayCloseButtonHover, mapOverlayPanel, mapOverlayPanelLayer,
 } from './map-overlay-panel.styles.js';
 
 class TestMapOverlay extends LitElement {
-  static override styles: CSSResult[] = [css`
+  static override styles: CSSResult[] = [hostTokens, css`
     :host { --lr-border-width-thin: 1px; --lr-shadow-m: 0 1px 2px rgb(0 0 0 / 50%); --lr-layer-content: 3; --lr-color-border-subtle: gray; display: block; position: relative; inline-size: 400px; block-size: 300px; }
     [part='panel'] { ${mapOverlayPanelLayer} ${mapOverlayPanel} overflow: auto; }
     button { ${mapOverlayCloseButton} }

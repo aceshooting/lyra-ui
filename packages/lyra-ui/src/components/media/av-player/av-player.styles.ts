@@ -4,8 +4,9 @@ import { compactContainerQuery } from '../../../internal/container-breakpoints.s
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
+import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
-export const styles: CSSResultGroup = [css`
+export const styles: CSSResultGroup = [nativeSelectChevronStyles, css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -35,13 +36,6 @@ export const styles: CSSResultGroup = [css`
     --_lr-glass-surface-fill: var(--lr-color-surface);
     --_lr-glass-surface-resting-fill: transparent;
   }
-  .rate-select-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
   [part='rate-select'] {
     /* A flex item's default min-width:auto floors it at min-content -- for a native <select>, its
        widest <option> text, which localized playback-rate labels make long.
@@ -55,7 +49,6 @@ export const styles: CSSResultGroup = [css`
     min-block-size: var(--lr-icon-button-size);
     inline-size: 100%;
     max-inline-size: 100%;
-    appearance: none;
     padding-inline: var(--lr-space-s) var(--lr-space-l);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
@@ -88,17 +81,6 @@ export const styles: CSSResultGroup = [css`
   }
   [part='rate-select']:focus-visible {
     ${focusRingShorthand}
-  }
-  .rate-select-chevron {
-    position: absolute;
-    inset-inline-end: var(--lr-space-xs);
-    display: inline-flex;
-    color: var(--lr-color-text-quiet);
-    line-height: var(--lr-line-height-none);
-    pointer-events: none;
-  }
-  .rate-select-chevron svg {
-    transform: rotate(90deg);
   }
   .timeline-positioner {
     position: relative;

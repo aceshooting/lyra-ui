@@ -24,7 +24,6 @@ export const nativeModalCarrierStyles = css`
     display: flex;
     position: fixed;
     inset: 0;
-    box-sizing: border-box;
     margin: 0;
     border: 0;
     padding: inherit;

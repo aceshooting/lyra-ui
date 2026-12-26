@@ -45,7 +45,6 @@ export const formControlLabelPlacement = css`
   }
   :host([label-placement='start']:not([label-display='hidden'])) [part~='form-control'] > [part~='form-control-label'] {
     flex: 0 0 var(--_lr-label-column);
-    box-sizing: border-box;
     min-inline-size: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, 100%);
     max-inline-size: 100%;
     margin-block-end: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, var(--lr-form-control-label-gap, var(--lr-space-xs)));
@@ -57,7 +56,6 @@ export const formControlLabelPlacement = css`
   }
   :host([label-placement='start']) [part~='form-control'] > :is([part~='hint'], [part~='error'], [data-form-control-row]) {
     flex: 0 0 100%;
-    box-sizing: border-box;
   }
   :host([label-placement='start']:not([label-display='hidden']))
     [part~='form-control']:has(> [part~='form-control-label']:not([hidden]))
