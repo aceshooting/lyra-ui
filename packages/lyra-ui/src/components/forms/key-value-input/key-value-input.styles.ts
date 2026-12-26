@@ -273,13 +273,20 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-brand);
   }
 
-  ${forcedColorsPart("[part='secret-button'][aria-pressed='true']")}
+  ${forcedColorsPart("[part='secret-button'][aria-pressed='true']:not(:disabled)")}
 
   @media (forced-colors: active) {
     [part='secret-button'][aria-pressed='true']:where(:not(:disabled)):hover,
     [part='secret-button'][aria-pressed='true']:where(:not(:disabled)):active {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
+    }
+    [part='secret-button']:disabled {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
     }
     [part='secret-button'][aria-pressed='true']:where(:not(:disabled)):hover:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid CanvasText;

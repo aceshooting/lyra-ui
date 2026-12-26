@@ -1,9 +1,9 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { formControlFocusHalo, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
@@ -27,7 +27,7 @@ const checkerboard = css`conic-gradient(
       transparent 270deg 360deg
     )`;
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: inline-block;
     /* Square swatch whose edge IS the shared form-control height, so it reads the one ladder
@@ -282,6 +282,7 @@ export const styles = css`
     /* Fill and edge from the shared overlay-surface family
        (internal/overlay-surface.styles.ts). The radius arm stays this component's own hook, with
        the family only as its middle fallback, so a component-scoped override still wins. */
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
     border-radius: var(
@@ -722,10 +723,6 @@ export const styles = css`
     overflow-wrap: break-word;
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface(':host(:not([inline])) [part~="panel"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
-
   ${forcedColorsPart(':host(:not(:disabled):not([readonly])) [part~="trigger"]:hover:not(:focus-visible)')}
   @media (forced-colors: active) {
     :host(:not(:disabled):not([readonly])) [part~="trigger"]:active:not(:focus-visible) {
@@ -772,4 +769,4 @@ export const styles = css`
   }
   ${formControlTouchFontFloor(css`[part~="input"]`, css`var(--lr-font-size-sm)`)}
   ${formControlLabelPlacement}
-`;
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];

@@ -173,6 +173,7 @@ export function renderSearchQueryInput(model: SearchQueryInputRenderModel): Temp
         ><slot name="submit-icon">${searchIcon()}</slot></button></span></div><div
       id=${model.listboxId}
       part="listbox"
+      data-lr-glass-surface
       role="listbox"
       aria-label=${model.suggestionsLabel}
       ?hidden=${!showListbox}

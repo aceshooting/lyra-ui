@@ -1,6 +1,6 @@
 import { activeFill, disabledControl, focusRing, focusRingOutlineFrom, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   formControlFocusHalo,
   formControlFieldTransition,
@@ -12,11 +12,12 @@ import { formControlChrome, formControlLabelPlacement } from '../../../internal/
 import { anchoredPopupOpen, anchoredPopupReveal } from '../../../internal/overlay-surface.styles.js';
 import {
   listboxControlCommon,
+  listboxGlassStyles,
   listboxOptionChrome,
   listboxPopupBase,
 } from '../../../internal/listbox-field.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     /* Geometry from the shared form-control ladder (internal/sizes.styles.ts, loaded by
@@ -672,4 +673,4 @@ export const styles = css`
 
   ${formControlInvalidBorder(css`[part="trigger"]`)}
   ${formControlTouchFontFloor(css`[part="trigger"]`, css`var(--lr-select-font-size, var(--_lr-select-font-size))`)}
-`;
+`, listboxGlassStyles];

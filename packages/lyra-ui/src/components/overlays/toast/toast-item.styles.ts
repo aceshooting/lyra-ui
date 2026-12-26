@@ -1,11 +1,11 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { overlaySurfaceFill } from '../../../internal/overlay-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     --_lr-toast-accent-width: var(--accent-width, var(--lr-size-4px));
@@ -73,6 +73,7 @@ export const styles = css`
     /* Modal-layer surface: a toast floats over arbitrary page content and cannot share the page
        surface token -- in dark mode both resolve to the same near-black and it loses its edges.
        */
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-container-high));
     ${overlaySurfaceFill}
     color: var(--lr-color-text);
     border-radius: var(--lr-toast-item-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
@@ -335,6 +336,4 @@ export const styles = css`
       stroke: Highlight;
     }
   }
-
-  ${glassSurface('[part="toast-item"]', css`var(--lr-overlay-surface, var(--lr-color-surface-container-high))`)}
-`;
+`, ...glassSurfaceSheet];

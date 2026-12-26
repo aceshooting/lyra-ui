@@ -1,10 +1,11 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { catalogPickerStyles } from '../catalog-picker-trigger.styles.js';
 
-export const styles = css`
-  ${catalogPickerStyles('voice-picker', css`flex: 1 1 auto;`, css``)}
+export const styles: CSSResultGroup = [
+  catalogPickerStyles('voice-picker', css`flex: 1 1 auto;`, css``),
+  css`
 
   :host {
     --_lr-voice-picker-gap-default: var(--lr-space-xs);
@@ -172,4 +173,4 @@ export const styles = css`
       color: inherit;
     }
   }
-`;
+`];

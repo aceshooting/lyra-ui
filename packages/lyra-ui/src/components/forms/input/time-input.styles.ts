@@ -2,9 +2,9 @@ import { anchoredPopupReveal, anchoredPopupOpen } from '../../../internal/overla
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
@@ -18,7 +18,7 @@ import {
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
     --_lr-time-input-border-color-default: var(--_lr-form-control-border-color);
@@ -238,6 +238,7 @@ export const styles = css`
   }
   [part='popup'] {
     position: fixed;
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--lr-color-surface-raised));
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
     box-sizing: border-box;
     inline-size: max-content;
@@ -403,9 +404,7 @@ export const styles = css`
     }
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="popup"]', css`var(--lr-overlay-surface, var(--lr-color-surface-raised))`, undefined, true)}
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part~="popup"]', true), css`
   ${formControlInvalidBorder(css`[part~='time-input']`)}
   ${forcedColorsInteractiveOutline("[part='clear-button']:not(:disabled), [part='expand-button']:not(:disabled), [part='now-button']:not(:disabled), :host(:not(:disabled)) [part='segment'], [part~='column-item']:not([part~='column-item-selected'])")}
   @media (forced-colors: active) {
@@ -425,4 +424,4 @@ export const styles = css`
     }
   }
   ${formControlLabelPlacement}
-`;
+`];

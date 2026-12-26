@@ -1,13 +1,13 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: contents;
     --_lr-command-palette-z-index: var(
@@ -66,6 +66,7 @@ export const styles = css`
     /* Modal-panel surface, not the page surface -- in dark mode the two are the same near-black
        and the palette would read as a scrim with a floating list on it. */
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
     ${overlaySurface}
     /* Modal layer, top step: the palette floats free on all four edges over its own scrim,
        exactly like a centered lr-dialog. */
@@ -282,9 +283,7 @@ export const styles = css`
     gap: var(--lr-space-s);
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="dialog"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`)}
-
+`, glassIndependentRootStyles, ...glassSurfaceFor('[part="dialog"]'), css`
   @media (forced-colors: active) {
     [part="command"][data-active="true"] {
       outline: var(--lr-border-width-medium) solid currentColor;
@@ -303,4 +302,4 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   ${formControlTouchFontFloor(css`[part="input"]`, css`var(--lr-command-palette-search-font-size, 100%)`)}
-`;
+`];

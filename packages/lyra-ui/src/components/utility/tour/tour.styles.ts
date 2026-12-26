@@ -1,12 +1,12 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     /* Backdrop scrim color, component-specific so a host can retheme it without a raw literal in
        the public API -- same rationale as lr-dialog's own --lr-dialog-overlay-color. */
@@ -68,6 +68,7 @@ export const styles = css`
     );
     max-block-size: var(--lr-positioner-available-block-size, 90vh);
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)));
     ${overlaySurface}
     color: var(--lr-color-text);
     /* Modal tier, not the anchored-panel tier the popover name suggests: it sits on the modal
@@ -206,9 +207,7 @@ export const styles = css`
       animation: none;
     }
   }
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="popover"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`, undefined, true)}
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   [part="popover"] > .glass-scroll-layer {
     position: absolute;
     inset: 0;
@@ -231,6 +230,7 @@ export const styles = css`
       border: var(--lr-border-width-thin) solid CanvasText;
     }
     [part="progress-dot"][data-current] {
+      forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
     }
@@ -262,4 +262,4 @@ export const styles = css`
       transform: scale(1);
     }
   }
-`;
+`];

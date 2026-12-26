@@ -1,9 +1,9 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   /* A flex-row header allocates the menu its remaining space instead of its content size: a
      content-sized collapsed menu shrinks to its toggle and can never measure wider than the
      breakpoint again. Outside a flex parent the declaration is inert. */
@@ -19,6 +19,8 @@ export const styles = css`
     flex-direction: column;
     align-items: stretch;
     min-inline-size: 0;
+    --_lr-glass-surface-fill: var(--lr-color-surface);
+    --_lr-glass-surface-resting-fill: transparent;
   }
 
   [part='base']:where([data-actions]) {
@@ -220,5 +222,4 @@ export const styles = css`
     }
   }
   ${forcedColorsInteractiveOutline('[part="toggle"]')}
-  ${glassSurface('[part="base"]', css`var(--lr-color-surface)`, css`transparent`)}
-`;
+`, ...glassSurfaceSheet];

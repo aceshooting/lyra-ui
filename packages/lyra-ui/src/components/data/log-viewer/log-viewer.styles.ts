@@ -807,6 +807,7 @@ export const styles = css`
     [part~='wrap-toggle-active'],
     [part~='follow-toggle-active'],
     [part~='match-active'] {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
       border-color: Highlight;
@@ -838,6 +839,7 @@ export const styles = css`
     [part='copy-button']:where(:not(:disabled)):hover,
     [part='expand-button']:hover,
     [part='jump-to-latest']:hover {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
       border-color: Highlight;
@@ -854,9 +856,21 @@ export const styles = css`
     [part='copy-button']:where(:not(:disabled)):active,
     [part='expand-button']:active,
     [part='jump-to-latest']:active {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
       border-color: HighlightText;
+    }
+
+    [part~='level-filter-active'] [part='level-count'],
+    [part~='level-filter']:where(:not(:disabled)):is(:hover, :active) [part='level-count'],
+    [part='expand-button']:is(:hover, :active) [part='expand-icon'] {
+      color: HighlightText;
+    }
+
+    [part~='level-filter-active'] .level-dot,
+    [part~='level-filter']:where(:not(:disabled)):is(:hover, :active) .level-dot {
+      background: HighlightText;
     }
 
     /* Outlined, not filled: a fill would hide the reader's text selection. */
@@ -886,8 +900,10 @@ export const styles = css`
     [part='prev-match']:disabled,
     [part='next-match']:disabled,
     [part='export-button']:disabled {
+      background: Canvas;
       color: GrayText;
       border-color: GrayText;
+      opacity: 1;
     }
   }
 `;

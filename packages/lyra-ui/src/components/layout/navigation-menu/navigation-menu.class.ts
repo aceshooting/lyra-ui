@@ -1415,7 +1415,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       (hostLabel === '' || (hostLabel === null && this.accessibleLabel === '')) ? '' : resolveAccessibleName(this, this.label, this.localize('navigation'));
     const collapsed = this.collapsedLayout;
     const box = this.indicatorBox;
-    return html`<nav part="base" aria-label=${label} ?data-actions=${this.hasActions} ?data-collapsed=${collapsed}>
+    return html`<nav part="base" data-lr-glass-surface aria-label=${label} ?data-actions=${this.hasActions} ?data-collapsed=${collapsed}>
       ${collapsed
         ? html`<button
             type="button"

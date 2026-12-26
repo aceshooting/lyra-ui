@@ -1,14 +1,14 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsDivider, forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css, unsafeCSS } from 'lit';
+import { css, unsafeCSS, type CSSResultGroup } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassHostStyles, glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     /* Containing block for the SIBLING [part="resizer"], which [part="base"]'s own
@@ -150,6 +150,7 @@ export const styles = css`
       --lr-app-rail-bg,
       var(--lr-color-surface)
     );
+    --_lr-glass-surface-fill: var(--lr-app-rail-bg, var(--lr-color-surface));
     box-shadow: var(--lr-app-rail-shadow, none);
     padding-block-end: var(--lr-safe-area-bottom);
     overflow-y: auto;
@@ -346,6 +347,10 @@ export const styles = css`
        [part="base"] keeps --lr-color-surface: resting chrome, not an overlay. The shared modal
        surface family sits behind the component hook, like lr-drawer. */
     background: var(
+      --lr-app-rail-panel-bg,
+      var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
+    );
+    --_lr-glass-surface-fill: var(
       --lr-app-rail-panel-bg,
       var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
     );
@@ -661,8 +666,4 @@ export const styles = css`
     }
   }
 
-  ${glassIndependentRootStyles}
-  ${glassScrollLayerStyles}
-  ${glassSurface(':host(:not([frame="plain"])) [part="base"]', css`var(--lr-app-rail-bg, var(--lr-color-surface))`, undefined, true)}
-  ${glassSurface('[part="panel"]', css`var(--lr-app-rail-panel-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-highest)))`, undefined, true)}
-`;
+`, glassIndependentRootStyles, glassScrollLayerStyles, glassSurfaceRules(':host(:not([frame="plain"])) [part="base"]', true), glassSurfaceRules('[part~="panel"]', true), glassHostStyles];

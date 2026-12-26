@@ -407,8 +407,10 @@ export function renderDensity(data) {
 /** The native utility consumes the same protected material template as shadow chrome. */
 export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../tokens/surfaces/glass.json', import.meta.url), 'utf8'))) {
   const helper = readFileSync(new URL('../src/internal/glass-surface.styles.ts', import.meta.url), 'utf8');
-  const template = helper.split('return css`')[1]?.split('\n  `;\n}')[0];
-  if (!template) throw new Error('Shared glass template boundary changed');
+  const hostTemplate = helper.split('export const glassHostStyles: CSSResult = css`')[1]?.split('\n`;')[0];
+  const surfaceTemplate = helper.split('return css`')[1]?.split('\n  `;\n}')[0];
+  if (!hostTemplate || !surfaceTemplate) throw new Error('Shared glass template boundary changed');
+  const template = `${surfaceTemplate}${hostTemplate}`;
   const selector = ':where(.lr-surface-chrome)';
   const fill = 'var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas)))';
   const placeholders = new Map([
@@ -416,8 +418,10 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
     ['captureSurface', selector], ['captureScope', ":where(.lr-surface-chrome[data-lr-surface='glass'])"],
     ['captureChildren', ":where(.lr-surface-chrome[data-lr-surface='glass'] > *)"],
     ['fill', fill], ['restingFill', fill],
-    ["scrolling ? css`var(--_lr-glass-viewport-width, 100%)` : css`auto`", 'auto'],
-    ["scrolling ? css`var(--_lr-glass-viewport-height, 100%)` : css`auto`", 'auto'],
+    ['resetRestingFill', ''],
+    ['scrollLayerSize', ''],
+    ["scrolling === true ? css`var(--_lr-glass-viewport-width, 100%)` : css`auto`", 'auto'],
+    ["scrolling === true ? css`var(--_lr-glass-viewport-height, 100%)` : css`auto`", 'auto'],
     // The glass host restates the focus ring against its qualified colour, inheriting --lr-focus-ring-width
     // and --_lr-glass-original-focus-ring-color from the document token layer with Shadcn fallbacks.
     ['glassFocusRing', '--lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color, var(--lr-theme-color-focus, Highlight))); --lr-focus-ring: var(--lr-focus-ring-width, max(var(--lr-theme-focus-ring-width, 3px), var(--_lr-preference-focus-min, 0px))) solid var(--lr-focus-ring-color)'],
@@ -425,7 +429,7 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
   const recipe = template.replace(/\$\{([^}]+)\}/g, (_, expression) => {
     if (!placeholders.has(expression)) throw new Error(`Unrecognized shared glass placeholder ${expression}`);
     return placeholders.get(expression);
-  }).replaceAll(":host([data-lr-surface='solid'])", `${selector}[data-lr-surface='solid']`)
+  }).replace(/\n[ \t]+\n/g, '\n').replaceAll(":host([data-lr-surface='solid'])", `${selector}[data-lr-surface='solid']`)
     .replaceAll(":host([data-lr-surface='glass'])", `${selector}[data-lr-surface='glass']`).replaceAll(':host', selector)
     .replaceAll('calc(var(--lr-layer-base) - var(--lr-layer-content))', '-1')
     .replaceAll('var(--lr-border-width-thin)', 'var(--lr-border-width-thin, 1px)')

@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
@@ -27,11 +27,11 @@ import {
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 import { listboxPopupBase } from '../../../internal/listbox-field.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   ${formControlTextDirection}
   ${formControlAppearance}
   :host {
@@ -258,6 +258,7 @@ export const styles = css`
   ${listboxPopupBase}
   [part='listbox'] {
     position: fixed;
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     box-shadow: var(--lr-search-query-input-shadow, var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)));
     visibility: hidden;
     transition: var(--_lr-motion-animation, initial);
@@ -337,12 +338,7 @@ export const styles = css`
     }
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface(
-    "[part='listbox']",
-    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
-  )}
-
+`, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   ${formControlInvalidBorder(css`[part='input-wrapper']`, css`--lr-search-query-input-invalid-border-color`)}
   ${formControlTouchFontFloor(css`[part='input']`)}
 
@@ -383,4 +379,4 @@ export const styles = css`
       background-color: transparent;
     }
   }
-`;
+`];

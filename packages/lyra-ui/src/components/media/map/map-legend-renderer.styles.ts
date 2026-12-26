@@ -1,6 +1,5 @@
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
 export const mapLegendRendererStyles = css`
@@ -36,7 +35,7 @@ export const mapLegendRendererStyles = css`
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     gap: var(--lr-map-legend-gap, var(--lr-space-xs));
     padding: var(--lr-map-legend-padding, var(--lr-space-xs) var(--lr-space-s));
-    background: var(--lr-map-legend-bg, var(--lr-color-surface));
+    --_lr-glass-surface-fill: var(--lr-map-legend-bg, var(--lr-color-surface));
     color: var(--lr-map-legend-color, var(--lr-color-text));
     border: var(--lr-map-legend-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-map-legend-radius, var(--lr-radius));
@@ -383,7 +382,6 @@ export const mapLegendRendererStyles = css`
   [part='legend'] > .glass-scroll-layer {
     margin-block-end: calc(-1 * var(--lr-map-legend-gap, var(--lr-space-xs)));
   }
-  ${glassSurface('[part="legend"]', css`var(--lr-map-legend-bg, var(--lr-color-surface))`, css`var(--lr-map-legend-bg, var(--lr-color-surface))`, true)}
   @media (forced-colors: active) {
     [part='legend-swatch'] {
       background: Canvas !important;

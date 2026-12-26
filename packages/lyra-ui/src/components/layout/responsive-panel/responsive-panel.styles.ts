@@ -1,11 +1,11 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -83,7 +83,7 @@ export const styles = css`
        this selector, so it inherits both declarations. */
     /* The shared modal surface family (internal/overlay-surface.styles.ts) behind the component
        hook, so one --lr-overlay-surface retints this panel together with lr-dialog. */
-    background: var(
+    --_lr-glass-surface-fill: var(
       --lr-responsive-panel-overlay-panel-bg,
       var(--lr-overlay-surface, var(--lr-color-surface-container-highest))
     );
@@ -207,15 +207,8 @@ export const styles = css`
     display: none;
   }
 
-  ${glassScrollLayerStyles}
+`, glassScrollLayerStyles, css`
   [part='base']:not(.overlay) > [part='panel'] > .glass-scroll-layer {
     display: none;
   }
-  ${glassIndependentRootStyles}
-  ${glassSurface(
-    "[part='base'].overlay [part='panel']",
-    css`var(--lr-responsive-panel-overlay-panel-bg, var(--lr-overlay-surface, var(--lr-color-surface-container-highest)))`,
-    undefined,
-    true,
-  )}
-`;
+`, glassIndependentRootStyles, ...glassSurfaceSheet];

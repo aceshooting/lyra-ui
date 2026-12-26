@@ -1,6 +1,6 @@
 import { css, html, type TemplateResult } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
@@ -79,13 +79,14 @@ export const mapAnchorSurfaceStyles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-button);
     background: var(--lr-color-surface);
+    --_lr-glass-surface-fill: var(--_lr-map-action-fill, var(--lr-color-surface));
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
   }
   [part='anchor-close']:focus-visible { ${focusRing} }
   [part='anchor-close']:where(:disabled) { ${disabledControl} }
-  ${glassSurface('[part="anchor-close"]:not([data-appearance="icon"])', css`var(--_lr-map-action-fill, var(--lr-color-surface))`)}
+  ${glassSurfaceRules('[part="anchor-close"]:not([data-appearance="icon"])')}
   [part='anchor-close']:where(:not(:disabled):hover) {
     --_lr-map-action-fill: var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)));
     color: var(--lr-map-popup-close-button-hover-color, var(--lr-color-brand));

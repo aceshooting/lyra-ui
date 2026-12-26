@@ -1,10 +1,10 @@
 import { focusRingRoom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: contents;
     --_lr-selection-toolbar-placement-gap-default: var(--lr-space-s);
@@ -30,6 +30,7 @@ export const styles = css`
     padding: max(var(--lr-space-2xs), ${focusRingRoom});
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): a floating surface
        retints with every other popup, not with the page behind it. */
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     /* Anchored overlay: a floating toolbar pinned to the current selection, not a modal layer. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -75,7 +76,6 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  ${glassScrollLayerStyles}
+`, glassScrollLayerStyles, css`
   .glass-scroll-layer { margin-inline-end: calc(-1 * var(--lr-space-2xs)); }
-  ${glassSurface('[part=\'toolbar\']', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
-`;
+`, ...glassSurfaceFor("[part='toolbar']", true)];

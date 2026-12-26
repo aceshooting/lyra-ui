@@ -1374,6 +1374,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     return html`
       <div
         part="listbox"
+        data-lr-glass-surface="scroll"
         ?hidden=${this.listboxHidden}
         id=${this._listId}
         role="listbox"

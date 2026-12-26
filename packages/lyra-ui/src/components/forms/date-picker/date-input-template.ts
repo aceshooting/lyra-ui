@@ -300,6 +300,7 @@ export function renderDateInputTemplate(p: DateInputRenderProps): TemplateResult
           <div
             id=${p.popupId}
             part="popup"
+            data-lr-glass-surface="scroll"
             ?data-two-months=${p.months === 2}
             ?data-side-presets=${p.hasSidePresets}
             ?hidden=${p.popupHidden}

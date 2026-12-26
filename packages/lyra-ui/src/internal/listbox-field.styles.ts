@@ -1,7 +1,7 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { forcedColorsPart } from './forced-colors.styles.js';
 import { disabledControl } from './interactive-control.styles.js';
-import { glassSurface } from './glass-surface.styles.js';
+import { glassSurfaceFor } from './glass-surface.styles.js';
 import { glassScrollLayerStyles } from './glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from './glass-independent-root.styles.js';
 import { formControlListboxOptionSizes, formControlTextWrap } from './form-control.styles.js';
@@ -54,6 +54,7 @@ export const listboxPopupBase = css`
     scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
     scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     inline-size: max-content;
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -145,9 +146,6 @@ export const listboxOptionChrome = css`
   [part="error"] {
     ${formControlTextWrap}
   }
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="listbox"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
   ${forcedColorsPart(
     "[part='option']:is([aria-selected='true'], [data-active]), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
   )}
@@ -158,3 +156,10 @@ export const listboxOptionChrome = css`
     }
   }
 `;
+
+/** Shared glass Constructable Stylesheet group for scrolling `[part="listbox"]` popups. */
+export const listboxGlassStyles: CSSResultGroup = [
+  glassScrollLayerStyles,
+  glassIndependentRootStyles,
+  ...glassSurfaceFor('[part="listbox"]', true),
+];

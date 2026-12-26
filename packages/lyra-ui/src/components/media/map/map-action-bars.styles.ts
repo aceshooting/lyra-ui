@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 
 export const mapActionBarsStyles = css`
@@ -26,6 +26,7 @@ export const mapActionBarsStyles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-button);
     background: var(--lr-color-surface);
+    --_lr-glass-surface-fill: var(--_lr-map-action-fill, var(--lr-color-surface));
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
@@ -41,6 +42,7 @@ export const mapActionBarsStyles = css`
   [part='drawing-summary'], [part='drawing-status'], [part='drawing-measurement'] {
     color: var(--lr-color-text);
     background: var(--lr-color-surface);
+    --_lr-glass-surface-fill: var(--_lr-map-action-fill, var(--lr-color-surface));
     font-variant-numeric: var(--lr-map-tabular-nums, tabular-nums);
   }
   [part='drawing-summary'] { position: relative; align-self: center; unicode-bidi: plaintext; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-radius-button); }
@@ -71,7 +73,7 @@ export const mapActionBarsStyles = css`
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) { align-self: center; }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { justify-self: end; }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='top'], [data-placement='bottom']) { justify-self: center; }
-  ${glassSurface('[part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--lr-color-surface))`)}
+  ${glassSurfaceRules('[part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button')}
   @media (forced-colors: active) {
     :is(
       [part='scene-toggle'],

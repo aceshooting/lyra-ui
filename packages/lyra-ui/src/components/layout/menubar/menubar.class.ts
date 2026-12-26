@@ -1,5 +1,5 @@
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -438,7 +438,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     // An explicitly empty name stays empty; the property's empty value applies only while no host
     // attribute, which outranks it, is present.
     const empty = hostAriaLabel(this) === '' || (!this.hasAttribute('aria-label') && this.accessibleLabel === '');
-    return html`<div part="base" role="menubar" aria-label=${empty ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
+    return html`<div part="base" data-lr-glass-surface=${this._frame === 'plain' ? nothing : ''} role="menubar" aria-label=${empty ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
   }
 }
 

@@ -1,9 +1,9 @@
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   /* --_lr-menu-max-inline-size is the ceiling hook's sanitising indirection. It is REGISTERED, as
      <length-percentage> with a 100% initial value and inherits: false, by registerMenuWidthScale()
      in menu.class.ts -- from script, because an @property rule inside a shadow-root stylesheet
@@ -42,6 +42,7 @@ export const styles = css`
     );
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): a standalone menu is
        a floating surface, and it now retints with every other popup instead of with the page. */
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
   }
   /* A dropdown supplies the visible surface; a submenu supplies the private surface below. */
@@ -84,6 +85,7 @@ export const styles = css`
       var(--lr-menu-max-block-size, var(--lr-size-20rem)),
       var(--lr-positioner-available-block-size, var(--lr-menu-max-block-size, var(--lr-size-20rem)))
     );
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     /* Anchored overlay: a positioner-placed submenu floating over page content, on the same
        elevation tier as every other anchored popup. */
@@ -170,6 +172,4 @@ export const styles = css`
     margin: var(--lr-space-xs) var(--lr-space-xs);
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface(':host(:not([data-contained]):not([data-submenu])), .submenu-surface', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`)}
-`;
+`, glassIndependentRootStyles, ...glassSurfaceFor(':host(:not([data-contained]):not([data-submenu])), .submenu-surface')];

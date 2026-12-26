@@ -1,8 +1,8 @@
 import { activeFill, focusRingInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassHostStyles, glassSurfaceRules, glassSurfaceStyles } from '../../../internal/glass-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     position: relative;
@@ -149,14 +149,15 @@ export const styles = css`
   /* Placement and close state must survive consumer display rules on the public part. */
   [part='anchor']:where([hidden]) { display: none !important; }
 
-  ${glassSurface('[part~="initialization-control"]', css`var(--_lr-map-control-fill, var(--lr-color-surface))`)}
   [part~='initialization-control'] {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));
+    --_lr-glass-surface-fill: var(--_lr-map-control-fill, var(--lr-color-surface));
   }
+`, glassSurfaceStyles, glassSurfaceRules('[part~="initialization-control"]'), glassHostStyles, css`
   @media (forced-colors: active) {
     [part='initialization-activate']:where(:not(:disabled):not(:focus-visible)):is(:hover, :active) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-`;
+`];

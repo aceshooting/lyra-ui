@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import {
   activeFill,
   disabledControl,
@@ -427,9 +427,10 @@ export const mapEngineChromeStyles = css`
   }
 
   /* One material for chrome: only control surfaces read the public control fill. */
-  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control', css`var(--_lr-map-control-fill, var(--lr-color-surface))`)}
+  ${glassSurfaceRules('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control')}
   .maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, .map-layers-control {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));
+    --_lr-glass-surface-fill: var(--_lr-map-control-fill, var(--lr-color-surface));
   }
   .maplibregl-ctrl-group {
     --_lr-map-control-fill: var(--lr-map-control-group-bg, var(--lr-map-control-bg, var(--lr-color-surface)));

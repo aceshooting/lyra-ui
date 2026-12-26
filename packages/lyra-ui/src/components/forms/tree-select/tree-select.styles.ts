@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   activeFill,
   disabledControl,
@@ -9,7 +9,7 @@ import {
   iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   forcedColorsInteractiveOutline,
@@ -33,7 +33,7 @@ import {
   overlaySurfaceControlEdge,
 } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -452,6 +452,7 @@ export const styles = css`
       var(--lr-tree-select-popup-max-height, var(--lr-size-20rem)),
       var(--lr-positioner-available-block-size, var(--lr-size-20rem))
     );
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -767,12 +768,7 @@ export const styles = css`
     }
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface(
-    "[part='popup']",
-    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
-  )}
-
+`, glassIndependentRootStyles, ...glassSurfaceFor("[part='popup']"), css`
   ${formControlInvalidBorder(css`[part='trigger']`)}
   ${formControlTouchFontFloor(
     css`[part='trigger']`,
@@ -858,4 +854,4 @@ export const styles = css`
       background-color: transparent;
     }
   }
-`;
+`];

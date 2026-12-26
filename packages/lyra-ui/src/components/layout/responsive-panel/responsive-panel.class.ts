@@ -753,6 +753,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
           ? html`<div part="backdrop" @click=${this.onBackdropClick}></div>`
           : nothing}<div
           part="panel"
+          data-lr-glass-surface=${overlay ? 'scroll' : nothing}
           role=${overlay && !this.nativeModal.requested ? 'dialog' : nothing}
           aria-modal=${overlay && !this.nativeModal.requested ? 'true' : nothing}
           aria-label=${overlay && !this.nativeModal.requested ? accessibleName : nothing}

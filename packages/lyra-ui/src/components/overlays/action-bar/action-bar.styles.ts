@@ -1,5 +1,5 @@
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
@@ -11,7 +11,7 @@ import {
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: none;
     box-sizing: border-box;
@@ -77,6 +77,7 @@ export const styles = css`
     min-inline-size: 0;
     gap: var(--lr-action-bar-gap, var(--lr-space-s));
     padding: var(--lr-action-bar-padding, max(var(--lr-space-xs), ${focusRingRoom}) var(--lr-space-s));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     color: var(--lr-color-text);
@@ -245,11 +246,7 @@ export const styles = css`
     }
   }
 
-  ${glassSurface(
-    "[part='toolbar']",
-    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
-  )}
-
+`, ...glassSurfaceFor("[part='toolbar']"), css`
   @media (forced-colors: active) {
     [part='toolbar'] {
       border: var(--lr-border-width-thin) solid CanvasText;
@@ -274,4 +271,4 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
-`;
+`];

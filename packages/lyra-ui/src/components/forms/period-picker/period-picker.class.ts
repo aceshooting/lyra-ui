@@ -742,7 +742,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   private renderPopup(name: string): TemplateResult {
     const draft = this.draftGranularity;
-    return html`<div part="popup" id=${this.popupId} role="dialog" aria-label=${name}>
+    return html`<div part="popup" data-lr-glass-surface id=${this.popupId} role="dialog" aria-label=${name}>
       <div part="granularities">
         ${this.offered.map((granularity) => {
           const pressed = granularity === draft;

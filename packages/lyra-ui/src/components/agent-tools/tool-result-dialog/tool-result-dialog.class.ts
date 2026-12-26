@@ -424,6 +424,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
       <div part="backdrop" @click=${this.onBackdropClick}></div>
       <div
         part="panel"
+        data-lr-glass-surface
         role=${panelSemantics.role}
         aria-modal=${panelSemantics.modal}
         aria-label=${panelSemantics.label}

@@ -20,6 +20,11 @@ import '../components/lr-tab-panel.js';
 import '../components/lr-app-rail-item.js';
 import '../components/lr-conversation-item.js';
 import '../components/lr-push-to-talk.js';
+import '../components/lr-log-viewer.js';
+import '../components/lr-key-value-input.js';
+import '../components/lr-dialog.js';
+import '../components/lr-tour.js';
+import '../components/lr-tool-approval-dialog.js';
 import type { LyraStepper } from '../components/lr-stepper.js';
 import type { LyraTree } from '../components/lr-tree.js';
 import type { LyraTreeItem } from '../components/lr-tree-item.js';
@@ -32,6 +37,11 @@ import type { LyraTabGroup } from '../components/lr-tab-group.js';
 import type { LyraAppRailItem } from '../components/lr-app-rail-item.js';
 import type { LyraConversationItem } from '../components/lr-conversation-item.js';
 import type { LyraPushToTalk } from '../components/lr-push-to-talk.js';
+import type { LyraLogViewer } from '../components/lr-log-viewer.js';
+import type { LyraKeyValueInput } from '../components/lr-key-value-input.js';
+import type { LyraDialog } from '../components/lr-dialog.js';
+import type { LyraTour } from '../components/lr-tour.js';
+import type { LyraToolApprovalDialog } from '../components/lr-tool-approval-dialog.js';
 
 interface SystemProbes {
   readonly highlightBg: string;
@@ -337,6 +347,144 @@ describe('systemic forced-colors contrast, descendant reset, and disabled exclus
       checkDisabled(root.querySelector<HTMLElement>('#dis-preset')!, 'disabled active preset-button');
       checkDisabled(root.querySelector<HTMLElement>('#dis-hier')!, 'disabled selected hierarchy row');
     } finally {
+      await setColorScheme('no-preference');
+      await setForcedColors('none');
+    }
+  });
+
+  it('preserves forced-colors contrast, adjust opt-outs, descendant resets, and disabled exclusion across log-viewer, key-value-input, dialog, tour, and tool-approval-dialog', async () => {
+    if (!(await enterForcedColors())) return;
+    try {
+      await setColorScheme('dark');
+      const root = await fixture<HTMLDivElement>(html`
+        <div style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-duration-base: 0ms; --lr-border-width-thin: 1px; display: grid; gap: 12px; padding: 16px;">
+          ${probeMarkup}
+          <lr-log-viewer
+            id="lv"
+            search="Boot"
+            .entries=${[{ level: 'info', message: 'Boot completed', fields: { pid: 42 } }]}
+          ></lr-log-viewer>
+          <lr-log-viewer id="lv-empty" .entries=${[]}></lr-log-viewer>
+          <lr-key-value-input
+            id="kv"
+            allow-secret
+            .entries=${[{ key: 'API_KEY', value: 'secret-token', secret: true }]}
+          ></lr-key-value-input>
+          <lr-dialog id="dlg" label="Confirm">Dialog body</lr-dialog>
+          <button id="tour-target" type="button">Tour target</button>
+          <lr-tour
+            id="tour"
+            .steps=${[
+              { stepId: 'one', target: '#tour-target', heading: 'Step 1', content: 'Intro' },
+              { stepId: 'two', target: '#tour-target', heading: 'Step 2', content: 'Next' },
+            ]}
+          ></lr-tour>
+          <lr-tool-approval-dialog
+            id="tad"
+            tool-name="run"
+            .arguments=${{ cmd: 'ls' }}
+          ></lr-tool-approval-dialog>
+        </div>
+      `);
+
+      const probes = readProbes(root);
+      const supportsAdjust = CSS.supports('forced-color-adjust', 'none');
+      const lv = root.querySelector<LyraLogViewer>('#lv')!;
+      const lvEmpty = root.querySelector<LyraLogViewer>('#lv-empty')!;
+      const kv = root.querySelector<LyraKeyValueInput>('#kv')!;
+      const dlg = root.querySelector<LyraDialog>('#dlg')!;
+      const tour = root.querySelector<LyraTour>('#tour')!;
+      const tad = root.querySelector<LyraToolApprovalDialog>('#tad')!;
+      await Promise.all([
+        lv.updateComplete,
+        lvEmpty.updateComplete,
+        kv.updateComplete,
+        dlg.updateComplete,
+        tour.updateComplete,
+        tad.updateComplete,
+      ]);
+
+      // Log viewer: active level filter + descendant level-count, active match, hovered expand-button, disabled export.
+      const infoFilter = lv.shadowRoot!.querySelector<HTMLButtonElement>('[part~="level-filter-info"]')!;
+      infoFilter.click();
+      await lv.updateComplete;
+      const activeFilterStyle = getComputedStyle(infoFilter);
+      expect(activeFilterStyle.backgroundColor, 'log-viewer active level filter bg').to.equal(probes.highlightBg);
+      expect(activeFilterStyle.color, 'log-viewer active level filter color').to.equal(probes.highlightText);
+      if (supportsAdjust) expect(activeFilterStyle.forcedColorAdjust, 'log-viewer active level filter adjust').to.equal('none');
+      const levelCount = infoFilter.querySelector<HTMLElement>('[part="level-count"]')!;
+      expect(getComputedStyle(levelCount).color, 'log-viewer active level-count color').to.equal(probes.highlightText);
+
+      const activeMatch = lv.shadowRoot!.querySelector<HTMLElement>('[part~="match-active"]')!;
+      const matchStyle = getComputedStyle(activeMatch);
+      expect(matchStyle.backgroundColor, 'log-viewer active match bg').to.equal(probes.highlightBg);
+      expect(matchStyle.color, 'log-viewer active match color').to.equal(probes.highlightText);
+      if (supportsAdjust) expect(matchStyle.forcedColorAdjust, 'log-viewer active match adjust').to.equal('none');
+
+      const expandBtn = lv.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!;
+      await hoverUntilMatched(expandBtn, 'log-viewer expand-button never hovered');
+      await waitUntil(() => getComputedStyle(expandBtn).backgroundColor === probes.highlightBg, 'expand-button hover fill');
+      expect(getComputedStyle(expandBtn).color, 'expand-button hover color').to.equal(probes.highlightText);
+      if (supportsAdjust) expect(getComputedStyle(expandBtn).forcedColorAdjust, 'expand-button hover adjust').to.equal('none');
+      const expandIcon = expandBtn.querySelector<HTMLElement>('[part="expand-icon"]')!;
+      expect(getComputedStyle(expandIcon).color, 'expand-icon hover color').to.equal(probes.highlightText);
+      await resetMouse();
+
+      const disabledExport = lvEmpty.shadowRoot!.querySelector<HTMLButtonElement>('[part="export-button"]')!;
+      expect(disabledExport.disabled).to.equal(true);
+      expect(getComputedStyle(disabledExport).color, 'disabled export color').to.equal(probes.grayText);
+      expect(getComputedStyle(disabledExport).backgroundColor, 'disabled export bg').to.not.equal(probes.highlightBg);
+      expect(getComputedStyle(disabledExport).opacity, 'disabled export opacity').to.equal('1');
+
+      // Key-value input: pressed secret button paints Highlight when enabled, GrayText when disabled.
+      const secretBtn = kv.shadowRoot!.querySelector<HTMLButtonElement>('[part="secret-button"]')!;
+      secretBtn.click();
+      await kv.updateComplete;
+      expect(secretBtn.getAttribute('aria-pressed')).to.equal('true');
+      expect(getComputedStyle(secretBtn).backgroundColor, 'enabled pressed secret-button bg').to.equal(probes.highlightBg);
+      expect(getComputedStyle(secretBtn).color, 'enabled pressed secret-button color').to.equal(probes.highlightText);
+      if (supportsAdjust) expect(getComputedStyle(secretBtn).forcedColorAdjust, 'secret-button adjust').to.equal('none');
+      kv.disabled = true;
+      await kv.updateComplete;
+      expect(secretBtn.disabled).to.equal(true);
+      expect(getComputedStyle(secretBtn).backgroundColor, 'disabled pressed secret-button must not paint Highlight').to.not.equal(probes.highlightBg);
+      expect(getComputedStyle(secretBtn).color, 'disabled pressed secret-button color').to.equal(probes.grayText);
+      expect(getComputedStyle(secretBtn).opacity, 'disabled pressed secret-button opacity').to.equal('1');
+
+      // Dialog: panel uses Canvas/CanvasText and disabled close-button never paints Highlight on hover.
+      dlg.open = true;
+      await dlg.updateComplete;
+      const dlgPanel = dlg.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+      expect(getComputedStyle(dlgPanel).backgroundColor, 'dialog panel bg').to.equal(probes.canvasBg);
+      expect(getComputedStyle(dlgPanel).color, 'dialog panel color').to.equal(probes.canvasText);
+      const closeBtn = dlg.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!;
+      closeBtn.disabled = true;
+      await hoverUntilMatched(closeBtn, 'disabled dialog close-button never hovered');
+      expect(getComputedStyle(closeBtn).backgroundColor, 'disabled close-button must not paint Highlight').to.not.equal(probes.highlightBg);
+      await resetMouse();
+      dlg.open = false;
+      await dlg.updateComplete;
+
+      // Tour: current progress-dot opts out of forced-color-adjust with Highlight fill.
+      tour.start();
+      await tour.updateComplete;
+      const currentDot = tour.shadowRoot!.querySelector<HTMLElement>('[part="progress-dot"][data-current]')!;
+      expect(getComputedStyle(currentDot).backgroundColor, 'tour current progress-dot bg').to.equal(probes.highlightBg);
+      if (supportsAdjust) expect(getComputedStyle(currentDot).forcedColorAdjust, 'tour current progress-dot adjust').to.equal('none');
+      tour.end('api');
+      await tour.updateComplete;
+
+      // Tool approval dialog: panel paints Canvas/CanvasText with CanvasText border in forced colors.
+      tad.open = true;
+      await tad.updateComplete;
+      const tadPanel = tad.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+      expect(getComputedStyle(tadPanel).backgroundColor, 'tool-approval-dialog panel bg').to.equal(probes.canvasBg);
+      expect(getComputedStyle(tadPanel).color, 'tool-approval-dialog panel color').to.equal(probes.canvasText);
+      expect(getComputedStyle(tadPanel).borderTopColor, 'tool-approval-dialog panel border').to.equal(probes.canvasText);
+      tad.open = false;
+      await tad.updateComplete;
+    } finally {
+      await resetMouse();
       await setColorScheme('no-preference');
       await setForcedColors('none');
     }

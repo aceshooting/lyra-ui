@@ -1,7 +1,7 @@
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { dialogOpenHost } from '../../../internal/modal-surface.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
@@ -9,7 +9,7 @@ import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     --_lr-dialog-overlay-color: var(--lr-color-overlay);
     --_lr-dialog-max-width: var(--lr-size-32rem);
@@ -108,6 +108,10 @@ export const styles = css`
       --lr-dialog-panel-bg,
       var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
     );
+    --_lr-glass-surface-fill: var(
+      --_lr-dialog-panel-fill,
+      var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
+    );
     ${overlaySurface}
     color: var(--lr-dialog-color, var(--lr-overlay-color, inherit));
     /* Top step of the elevation scale: a centered dialog floats free on all four edges over a
@@ -192,7 +196,7 @@ export const styles = css`
     hoverColor: 'var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-color-brand)))',
     activeColor: 'var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand))))',
   })}
-  ${forcedColorsPart('[part~="close-button"]:hover:not(:focus-visible)')}
+  ${forcedColorsPart('[part~="close-button"]:where(:not(:disabled)):hover:not(:focus-visible)')}
   [part~="close-button"] {
     flex: 0 0 auto;
     margin-inline-start: auto;
@@ -297,21 +301,19 @@ export const styles = css`
     padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part~="panel"]', css`var(--_lr-dialog-panel-fill, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))))`, undefined, true)}
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part~="panel"]', true), css`
   @media (forced-colors: active) {
     [part~="panel"] {
       background: Canvas;
       color: CanvasText;
       border: var(--lr-border-width-thin) solid CanvasText;
     }
-    [part~="close-button"]:is(:hover, :active) {
+    [part~="close-button"]:where(:not(:disabled)):is(:hover, :active) {
       forced-color-adjust: none;
     }
-    [part~="close-button"]:active:not(:focus-visible) {
+    [part~="close-button"]:where(:not(:disabled)):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
-`;
+`];

@@ -1,6 +1,6 @@
 import { activeFill, activeFillTowardText, disabledControl, focusRing, focusRingInset, hoverFill, hoverFillTowardText, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
@@ -20,7 +20,7 @@ import {
 } from '../../../internal/overlay-surface.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   ${formControlTextDirection}
   [part='limit'] {
     margin: 0;
@@ -293,6 +293,7 @@ export const styles = css`
     ${overlaySurfaceFill}
     ${overlaySurfaceControlEdge}
     background: var(--lr-locale-picker-listbox-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high))));
+    --_lr-glass-surface-fill: var(--lr-locale-picker-listbox-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high))));
     border-color: var(--lr-locale-picker-listbox-border-color, var(--lr-overlay-border, var(--_lr-overlay-edge, var(--lr-color-border))));
     border-radius: var(
       --lr-locale-picker-radius,
@@ -487,9 +488,6 @@ export const styles = css`
     ${formControlTextWrap}
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="listbox"]', css`var(--lr-locale-picker-listbox-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high))))`, undefined, true)}
   ${formControlInvalidBorder(css`[part='trigger']`)}
   ${formControlTouchFontFloor(css`[part='search-input']`)}
-`;
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part="listbox"]', true)];

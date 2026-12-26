@@ -1222,6 +1222,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     return html`
       <div
         part="toast-item"
+        data-lr-glass-surface
         ?hidden=${!this.surfaceMounted}
         ?inert=${!this.interactionReady}
         @pointerenter=${this.onPointerEnter}

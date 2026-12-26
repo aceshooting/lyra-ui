@@ -275,6 +275,7 @@ export function renderLegendRegion(
   const legendCard = hasLegendCard
     ? html`<div
         part="legend"
+        data-lr-glass-surface="scroll"
         id="map-legend"
         role="group"
         aria-label=${panel.legendLabel()}

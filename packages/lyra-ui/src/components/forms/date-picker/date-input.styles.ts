@@ -1,9 +1,9 @@
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { anchoredPopupOpen, anchoredPopupReveal, overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
@@ -17,7 +17,7 @@ import { formControlChrome, formControlLabelPlacement } from '../../../internal/
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     --_lr-date-input-padding-block: var(--lr-form-control-padding-block);
@@ -258,6 +258,7 @@ export const styles = css`
   }
   [part="popup"] {
     position: fixed;
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -308,9 +309,6 @@ export const styles = css`
     ${formControlTextWrap}
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="popup"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
   ${formControlInvalidBorder(css`[part="input-wrapper"]`)}
   ${formControlTouchFontFloor(css`[part="input"]`, css`var(--lr-date-input-font-size, var(--_lr-date-input-font-size))`)}
-`;
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];

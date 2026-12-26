@@ -1,10 +1,10 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   forcedColorsDivider,
   forcedColorsInteractiveOutline,
 } from '../../../internal/forced-colors.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
@@ -15,7 +15,7 @@ import {
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurfaceFill } from '../../../internal/overlay-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: none;
     position: fixed;
@@ -116,6 +116,10 @@ export const styles = css`
     min-inline-size: 0;
     min-block-size: 0;
     --_lr-overlay-surface: var(--lr-color-surface-container-highest);
+    --_lr-glass-surface-fill: var(
+      --lr-sheet-bg,
+      var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))
+    );
     ${overlaySurfaceFill}
     background: var(
       --lr-sheet-bg,
@@ -373,16 +377,12 @@ export const styles = css`
     }
   }
 
-  ${glassIndependentRootStyles}
+`, glassIndependentRootStyles, css`
   dialog[part='base']:modal {
     --_lr-glass-parent-opacity: initial !important;
     --_lr-glass-blocker: var(--_lr-surface-root-filter, initial) !important;
   }
-  ${glassSurface(
-    "[part='panel']",
-    css`var(--lr-sheet-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))))`,
-  )}
-
+`, ...glassSurfaceSheet, css`
   ${forcedColorsDivider(
     "[part='handle-bar']",
     "[part='handle']:is(:hover, :active, :focus-visible) [part='handle-bar']",
@@ -396,4 +396,4 @@ export const styles = css`
       border-color: CanvasText;
     }
   }
-`;
+`];

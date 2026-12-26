@@ -1,11 +1,11 @@
 import { activeFill, focusRingShorthand, focusRingShorthandInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: block;
     min-inline-size: 0;
@@ -32,6 +32,8 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
+    --_lr-glass-surface-fill: var(--lr-color-surface);
+    --_lr-glass-surface-resting-fill: transparent;
   }
   .rate-select-wrapper {
     position: relative;
@@ -333,8 +335,7 @@ export const styles = css`
     }
   }
 
-  ${glassSurface('[part=\'toolbar\']', css`var(--lr-color-surface)`, css`transparent`)}
-
+`, ...glassSurfaceFor("[part='toolbar']"), css`
   :host([controls-surface='clear']) [part='toolbar'] {
     /* The gradient and translucent fill are painted by the same owned control surface. */
     background-image: linear-gradient(
@@ -407,4 +408,4 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid CanvasText;
     }
   }
-`;
+`];

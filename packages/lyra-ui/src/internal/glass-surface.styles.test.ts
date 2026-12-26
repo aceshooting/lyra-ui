@@ -3,9 +3,19 @@ import { css } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { tokens } from './tokens.styles.js';
 import { GlassScrollLayer } from './glass-scroll-layer.js';
-import { glassSurface } from './glass-surface.styles.js';
+import {
+  glassHostStyles,
+  glassSurface,
+  glassSurfaceFor,
+  glassSurfaceSheet,
+  glassSurfaceStyles,
+} from './glass-surface.styles.js';
 import { glassScrollLayerStyles } from './glass-scroll-layer.styles.js';
 import { setForcedColors } from '../../test/wtr-media.js';
+import '../components/lr-sheet.js';
+import '../components/lr-toast-item.js';
+import '../components/lr-dialog.js';
+import '../components/lr-app-rail.js';
 
 class GlassScrollFixture extends LyraElement {
   constructor() { super(); new GlassScrollLayer(this, '.surface'); }
@@ -321,5 +331,36 @@ describe('glass surface composition', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+
+  it('shares one Constructable Stylesheet instance across glass components via adoptedStyleSheets', async () => {
+    const [surfaceSheetA, hostSheetA] = glassSurfaceSheet;
+    expect(hostSheetA).to.equal(glassHostStyles);
+    expect(surfaceSheetA).to.equal(glassSurfaceStyles);
+    expect(glassSurfaceFor('[part~="panel"]', true)[0]).to.equal(glassSurfaceFor('[part~="panel"]', true)[0]);
+
+    const root = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-sheet label="Sheet"></lr-sheet>
+        <lr-toast-item>Toast</lr-toast-item>
+        <lr-dialog label="Dialog"></lr-dialog>
+        <lr-app-rail label="Rail"></lr-app-rail>
+      </div>
+    `);
+    const [sheetEl, toastEl, dialogEl, railEl] = [...root.children] as Array<LyraElement>;
+    await Promise.all([sheetEl!.updateComplete, toastEl!.updateComplete, dialogEl!.updateComplete, railEl!.updateComplete]);
+
+    const hostStyleSheet = glassHostStyles.styleSheet!;
+    const surfaceStyleSheet = glassSurfaceStyles.styleSheet!;
+    const scrollPanelSheet = glassSurfaceFor('[part~="panel"]', true)[0].styleSheet!;
+
+    expect(sheetEl!.shadowRoot!.adoptedStyleSheets).to.include(hostStyleSheet);
+    expect(sheetEl!.shadowRoot!.adoptedStyleSheets).to.include(surfaceStyleSheet);
+    expect(toastEl!.shadowRoot!.adoptedStyleSheets).to.include(hostStyleSheet);
+    expect(toastEl!.shadowRoot!.adoptedStyleSheets).to.include(surfaceStyleSheet);
+    expect(dialogEl!.shadowRoot!.adoptedStyleSheets).to.include(hostStyleSheet);
+    expect(dialogEl!.shadowRoot!.adoptedStyleSheets).to.include(scrollPanelSheet);
+    expect(railEl!.shadowRoot!.adoptedStyleSheets).to.include(hostStyleSheet);
+    expect(railEl!.shadowRoot!.adoptedStyleSheets).to.include(scrollPanelSheet);
   });
 });

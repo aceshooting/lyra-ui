@@ -1,7 +1,7 @@
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host { display: block; min-inline-size: 0; }
   /* The shared ladder writes a unitless 0 block padding at these tiers. The item row subtracts the
      padding from the control height inside calc(), where a unitless number cannot mix with a
@@ -20,6 +20,7 @@ export const styles = css`
     padding: var(--lr-menubar-padding, var(--lr-form-control-padding-block));
     min-block-size: var(--lr-form-control-height);
     background: var(--lr-menubar-bg, var(--lr-color-surface));
+    --_lr-glass-surface-fill: var(--lr-menubar-bg, var(--lr-color-surface));
     border: var(--lr-menubar-border, var(--lr-border-width-thin) solid var(--lr-color-border-subtle));
     border-radius: var(--lr-menubar-radius, var(--lr-radius));
     box-shadow: var(--lr-menubar-shadow, var(--lr-shadow-xs));
@@ -29,5 +30,4 @@ export const styles = css`
     border-color: transparent;
     box-shadow: none;
   }
-  ${glassSurface(':host(:not([frame="plain"])) [part="base"]', css`var(--lr-menubar-bg, var(--lr-color-surface))`)}
-`;
+`, ...glassSurfaceSheet];

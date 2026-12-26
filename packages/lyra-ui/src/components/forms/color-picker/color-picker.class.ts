@@ -1426,6 +1426,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       id=${this.panelId}
       part="panel"
       role="dialog"
+      data-lr-glass-surface=${this.inline ? nothing : 'scroll'}
       aria-label=${name || nothing}
       aria-labelledby=${labelledBy || nothing}
       aria-describedby=${describedBy || nothing}

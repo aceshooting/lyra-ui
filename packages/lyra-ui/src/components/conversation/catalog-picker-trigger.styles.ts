@@ -1,7 +1,7 @@
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../internal/interactive-control.styles.js';
 import { forcedColorsPart } from '../../internal/forced-colors.styles.js';
-import { css, unsafeCSS, type CSSResult } from 'lit';
-import { glassSurface } from '../../internal/glass-surface.styles.js';
+import { css, unsafeCSS, type CSSResult, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../internal/glass-independent-root.styles.js';
 import {
@@ -56,7 +56,7 @@ export function catalogPickerStyles(
   component: 'model-select' | 'voice-picker',
   triggerLayout: CSSResult,
   localStyles: CSSResult,
-): CSSResult {
+): CSSResultGroup {
   // Public hooks are written with the picker's own `--lr-<component>-` prefix directly.
   const hook = unsafeCSS(`--lr-${component}-`);
   const styles = css`
@@ -211,6 +211,7 @@ export function catalogPickerStyles(
       min-inline-size: min(var(--lr-size-12rem), var(--lr-positioner-available-inline-size, var(--lr-size-12rem)));
       max-inline-size: min(var(--lr-popover-viewport-clamp), var(--lr-size-28rem), var(--lr-positioner-available-inline-size, 100vw));
       padding: var(--lr-space-xs);
+      --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
       ${overlaySurfaceFill}
       ${overlaySurfaceControlEdge}
       border-radius: var(--lr-overlay-radius, var(--lr-radius-container));
@@ -292,9 +293,8 @@ export function catalogPickerStyles(
     ${localStyles}
 
     ${listboxOptionTouchFloor}
-    ${glassScrollLayerStyles}
-    ${glassIndependentRootStyles}
-    ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
+  `;
+  const forcedColors = css`
     /* Scoped to the option part so it outranks the resting option state rules above. */
     ${forcedColorsPart(
       "[part='option']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
@@ -346,7 +346,13 @@ export function catalogPickerStyles(
   `;
   const minimumHeight = component === 'voice-picker' ? 'trigger-min-height-default' : 'trigger-min-height';
   // Replace only the shared template's private placeholder namespace, leaving local hooks intact.
-  return unsafeCSS(styles.cssText
-    .replaceAll('--_lr-picker-trigger-min-height', `--_lr-${component}-${minimumHeight}`)
-    .replaceAll('--_lr-picker-', `--_lr-${component}-`));
+  return [
+    unsafeCSS(styles.cssText
+      .replaceAll('--_lr-picker-trigger-min-height', `--_lr-${component}-${minimumHeight}`)
+      .replaceAll('--_lr-picker-', `--_lr-${component}-`)),
+    glassScrollLayerStyles,
+    glassIndependentRootStyles,
+    ...glassSurfaceFor('[part="listbox"]', true),
+    forcedColors,
+  ];
 }

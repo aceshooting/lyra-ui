@@ -207,6 +207,8 @@ export const PURE_STYLE_HELPERS = new Set([
   'formControlLabelTypography',
   'formControlTouchFontFloor',
   'glassSurface',
+  'glassSurfaceFor',
+  'glassSurfaceRules',
   'highlightToneStyles',
   'hoverFill',
   'iconActionStyles',

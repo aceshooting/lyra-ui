@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import {
   activeFill,
   disabledControl,
@@ -10,10 +10,10 @@ import {
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface, overlaySurfaceControlEdge } from '../../../internal/overlay-surface.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: inline-block;
     min-inline-size: 0;
@@ -143,6 +143,7 @@ export const styles = css`
     max-block-size: var(--lr-positioner-available-block-size, 100vb);
     overflow: auto;
     color: var(--lr-color-text);
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -222,12 +223,7 @@ export const styles = css`
     }
   }
 
-  ${glassIndependentRootStyles}
-  ${glassSurface(
-    "[part='popup']",
-    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
-  )}
-
+`, glassIndependentRootStyles, ...glassSurfaceSheet, css`
   @media (forced-colors: active) {
     :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
@@ -258,4 +254,4 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-`;
+`];

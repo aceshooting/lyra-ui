@@ -1,12 +1,12 @@
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { css, type CSSResultGroup } from 'lit';
+import { glassSurfaceFor } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { anchoredPopupOpen, anchoredPopupReveal, overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     display: inline-block;
     position: relative;
@@ -184,6 +184,7 @@ export const styles = css`
     padding: var(--lr-space-xs);
     /* The shared overlay-surface family (internal/overlay-surface.styles.ts): a floating surface
        retints with every other popup, not with the page behind it. */
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     /* Anchored overlay: a positioner-placed menu floating over page content, not a modal layer. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
@@ -253,9 +254,7 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="menu"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceFor('[part="menu"]', true), css`
   ${forcedColorsPart('[part~="trigger"]:not(:disabled):is(:hover, :active), [part="menu-item"]:not(:disabled):is(:hover, :active)')}
   @media (forced-colors: active) {
     [part~='trigger']:not(:disabled):active:not(:focus-visible),
@@ -277,4 +276,4 @@ export const styles = css`
       color: inherit;
     }
   }
-`;
+`];

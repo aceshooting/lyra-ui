@@ -839,6 +839,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
         id=${this.panelId}
         ?hidden=${!panelVisible}
         data-layout=${floating ? 'floating' : 'flow'}
+        data-lr-glass-surface=${floating ? 'scroll' : nothing}
       ><span class="glass-scroll-layer" aria-hidden="true"></span><div class="panel-content"><slot name="panel"></slot></div></div
       >${floating && this._open && panelVisible
         ? html`<span class="hover-bridge" aria-hidden="true"></span>`

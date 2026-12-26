@@ -1,7 +1,7 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { hoverBridgeGeometry } from '../../../internal/hover-bridge.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { glassSurfaceSheet } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
@@ -9,7 +9,7 @@ import { activeFill, focusRingShorthand, hoverFill, interactiveTransition } from
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
@@ -176,6 +176,7 @@ export const styles = css`
        through style.left; a logical inset would leave the opposite edge active under RTL. */
     left: 0;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
+    --_lr-glass-surface-fill: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
     ${overlaySurface}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     padding: var(--lr-navigation-menu-panel-padding, var(--lr-space-s));
@@ -238,8 +239,4 @@ export const styles = css`
     }
   }
   ${forcedColorsInteractiveOutline('[part~="base"]')}
-
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="panel"]:where([data-layout="floating"])', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
-`;
+`, glassScrollLayerStyles, glassIndependentRootStyles, ...glassSurfaceSheet];

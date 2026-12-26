@@ -1,6 +1,6 @@
 import { formControlActionRow, activeFill, activeTint, disabledControl, focusRing, formControlIconHitTarget, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   formControlTextDirection,
@@ -14,11 +14,12 @@ import { formControlChrome, formControlLabelPlacement } from '../../../internal/
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 import {
   listboxControlCommon,
+  listboxGlassStyles,
   listboxOptionChrome,
   listboxPopupBase,
 } from '../../../internal/listbox-field.styles.js';
 
-export const styles = css`
+export const styles: CSSResultGroup = [css`
   ${formControlTextDirection}
   :host {
     display: block;
@@ -612,4 +613,4 @@ export const styles = css`
 
   ${formControlInvalidBorder(css`[part="combobox"]`)}
   ${formControlTouchFontFloor(css`[part="combobox-input"]`)}
-`;
+`, listboxGlassStyles];

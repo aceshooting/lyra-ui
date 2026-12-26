@@ -1022,6 +1022,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       @click=${this.onBackdropClick}
     ></div><div
       part="panel"
+      data-lr-glass-surface
       tabindex="-1"
       style=${styleMap(sizeStyle)}
     >${!this.withoutHandle && handleBeforeContent ? this.renderHandle() : nothing}<div class="sheet-content">${showHeader

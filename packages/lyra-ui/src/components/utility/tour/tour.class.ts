@@ -1247,6 +1247,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       JSON.stringify([this.activeIndex, step.stepId]),
       html`<div
         part="popover"
+        data-lr-glass-surface="scroll"
         role=${this.nativeModal.requested ? nothing : 'dialog'}
         aria-modal=${this.nativeModal.requested ? nothing : step.interactiveTarget ? 'false' : 'true'}
         tabindex="-1"
