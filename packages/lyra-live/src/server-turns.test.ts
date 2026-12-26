@@ -497,3 +497,30 @@ test('/config caps listed models to 200 preserving defaultModel and truncating l
   assert.equal(config.providers[0]!.defaultModel, 'model-204');
   assert.equal(models.some(m => m.id === 'model-204'), true);
 });
+
+test('a late non-terminal event emitted after turn timeout does not reschedule keepAlive', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let releaseSave!: () => void;
+  const saveGate = new Promise<void>(resolve => { releaseSave = resolve; });
+  const slowStore = transcripts();
+  const origSave = slowStore.save.bind(slowStore);
+  let firstSave = true;
+  slowStore.save = async (...args) => {
+    if (firstSave) {
+      firstSave = false;
+      await saveGate;
+    }
+    return origSave(...args);
+  };
+  const h = harness([textRound('never')], { transcripts: slowStore, limits: { timeoutMs: 1_000 } });
+  const response = await h.handler(post('/chat', chat({ history: undefined })));
+  const pending = lines(response);
+  await settled();
+  t.mock.timers.tick(1_000);
+  await settled();
+  // Resolving initial transcript save after timeout emits `start` while timedOut=true -> keepAlive() exits early (server-turn.ts:156).
+  releaseSave();
+  const events = await pending;
+  assert.equal(events.some(e => e['type'] === 'start'), true);
+  assert.deepEqual(events.at(-1), { type: 'error', code: 'timeout' });
+});

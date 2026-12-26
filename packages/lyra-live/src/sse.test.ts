@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSse, SseLimitError } from './sse.js';
 import type { SseEvent } from './sse.js';
+import { readBoundedBytes } from './utf8.js';
 
 const encoder = new TextEncoder();
 
@@ -205,4 +206,17 @@ test('a stalling cancel() never blocks early exit or abort, and the reader lock 
   assert.deepEqual(seen, ['first']);
   assert.equal(cancelCalled, true);
   assert.equal(body.locked, false, 'reader lock released even when cancel() stalls');
+});
+
+test('a line whose terminator lands right at maxEventBytes trips applyLine SseLimitError, and readBoundedBytes swallows rejecting cancel()', async () => {
+  // 'data: 1234' is 10 bytes == limit; applyLine adds +1 for the newline and throws SseLimitError (sse.ts:46).
+  await assert.rejects(collect(parseSse(streamOf(['data: 1234\n']), { maxEventBytes: 10 })), SseLimitError);
+
+  // readBoundedBytes early overflow when reader.cancel() rejects still releases the lock cleanly.
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) { controller.enqueue(encoder.encode('0123456789')); },
+    cancel() { return Promise.reject(new Error('cancel boom')); },
+  });
+  assert.deepEqual(await readBoundedBytes(body, 4), { ok: false, reason: 'too-large' });
+  assert.equal(body.locked, false);
 });

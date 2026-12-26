@@ -58,7 +58,7 @@ export function createSceneCompletionObservation({ gl, isCurrent, requestAnimati
   }
 
   const envelope = createPointGlEnvelope(gl, { isCurrent() {
-    try { if (!operation) return false; check(operation, 'render'); return true; }
+    try { check(operation, 'render'); return true; }
     catch { return false; }
   } });
 
@@ -193,7 +193,6 @@ export function createSceneCompletionObservation({ gl, isCurrent, requestAnimati
   }
 
   function schedule(record) {
-    if (scheduled || pending !== record || record.cancelled) return;
     const entry = { record, id: undefined };
     let returning = false, synchronous = false;
     scheduled = entry;

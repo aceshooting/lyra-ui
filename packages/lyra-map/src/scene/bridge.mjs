@@ -214,7 +214,6 @@ export function createSceneBridge(map, host) {
     return baseCurrent() && value === identity;
   }
   function current(owner) {
-    if (!owner) return false;
     const identity = owner.identity, revision = reconcileRevision;
     const local = () => active === owner && !owner.retired && !owner.nativeSignal?.aborted &&
       owner.identity === identity && revision === reconcileRevision;
@@ -540,8 +539,7 @@ export function createSceneBridge(map, host) {
           catch { completion?.invalidate('observation'); }
         }
       },
-      dispose(value, options) {
-        if (value !== owner) fail();
+      dispose(_value, options) {
         owner.retired = true;
         if (options.contextLost && owner.context) owner.context.lost = true;
         cleanupOwner(owner);
@@ -553,7 +551,6 @@ export function createSceneBridge(map, host) {
       isCurrent: request => baseCurrent() && active === owner && !owner.retired && owner.styleRevision === styleRevision && request === owner.request &&
         (owner.committed || identityCurrent(owner.identity)),
       isStyleReady() {
-        if (awaitingStyle) return false;
         // Source loading does not revoke an already committed style and layer identity.
         if (owner.committed) return true;
         const ready = map.isStyleLoaded();

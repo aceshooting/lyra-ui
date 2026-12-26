@@ -351,6 +351,13 @@ test('mcpTools extended validator enforces union types, const, anyOf, oneOf, bou
           properties: { a: { type: 'string' } },
         },
       },
+      {
+        name: 'strict_subset',
+        inputSchema: {
+          type: 'object',
+          properties: { a: { type: 'string' } },
+        },
+      },
     ],
     () => ({ content: [{ type: 'text', text: 'ok' }] }),
   );
@@ -360,6 +367,7 @@ test('mcpTools extended validator enforces union types, const, anyOf, oneOf, bou
   const rich = byName.get('rich')!;
   const deep = byName.get('deep')!;
   const strictRoot = byName.get('strict_root')!;
+  const strictSubset = byName.get('strict_subset')!;
   const ctx = { signal: new AbortController().signal, conversation: [] };
 
   // Non-object rejected by extended validator.
@@ -415,8 +423,11 @@ test('mcpTools extended validator enforces union types, const, anyOf, oneOf, bou
   assert.equal(rich.validate!({ tag: 'x', minPropsObj: { k: 1 } }).ok, true);
   // Nesting depth limit >= MAX_SCHEMA_DEPTH (20).
   assert.equal(deep.validate!(deepValue(20)).ok, false);
-  // Strict-subset root diagnostic (empty diagnostic path on root enum mismatch).
+  // Strict-subset root diagnostic (empty diagnostic path on non-plain object prototype in admitJson).
   const strictRes = await runTool(strictRoot, { a: 'wrong' }, ctx, 2000);
   assert.equal(strictRes.isError, true);
   assert.match(String(strictRes.output), /^invalid input: /u);
+  const subsetRoot = strictSubset.validate!(new Map());
+  assert.equal(subsetRoot.ok, false);
+  assert.match(subsetRoot.ok ? '' : subsetRoot.message, /^invalid input: /u);
 });

@@ -70,3 +70,10 @@ test('cell names and areas', () => {
   assert.deepEqual(['B2:A1', 'C3', 'A:B', '2:1', '$A:$B'].map(text => areaName(parseArea(text)!)), ['A1:B2', 'C3', 'A1:B1048576', 'A1:XFD2', 'A1:B1048576']);
   assert.deepEqual(['A', 'A1:', 'A1:B2:C3', 'A:1', '1048577:1', '1'].map(parseArea), [null, null, null, null, null, null]);
 });
+
+test('tokenizer handles sheet-qualified errors and invalid quoted-sheet operands', () => {
+  const errTokens = tokenizeFormula('Data!#REF!');
+  assert.equal(errTokens.some(t => t.kind === 'error'), true);
+  const badQuoted = tokenizeFormula("'My Sheet'!+1");
+  assert.equal(badQuoted[0]?.kind, 'unknown');
+});

@@ -571,6 +571,19 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       await select(page, 'B2');
       await page.keyboard.press('Alt+F10');
       assert.equal(await editor(page).evaluate(element => element.shadowRoot.activeElement?.getAttribute('part')), 'tool open-button');
+      // Browser coverage for date save on non-self-closing <xf>, whole-row formula, dimension growth, and refused setCells.
+      const savedChecks = await editor(page).evaluate(async element => {
+        const badEdit = element.setCells([{ sheet: 0, row: 0, column: 0, value: Number.NaN }]);
+        const wholeRowEdit = element.setCells([{ sheet: 0, row: 0, column: 5, value: { formula: 'SUM(1:2)' } }]);
+        const dateEdit = element.setCells([{ sheet: 2, row: 0, column: 1, value: { date: '2026-01-15' } }]);
+        const savedDate = await element.save();
+        await element.open(window.__xlsxTest.fixture('macros'), { name: 'macros.xlsm' });
+        await element.updateComplete;
+        const growEdit = element.setCells([{ sheet: 0, row: 14, column: 7, value: 99 }]);
+        const savedGrow = await element.save();
+        return { bad: badEdit.code, wholeRow: wholeRowEdit.ok, date: dateEdit.ok, savedDate: savedDate.ok, grow: growEdit.ok, savedGrow: savedGrow.ok };
+      });
+      assert.deepEqual(savedChecks, { bad: 'invalid-option', wholeRow: true, date: true, savedDate: true, grow: true, savedGrow: true });
       assert.deepEqual(await page.evaluate(() => window.__leaked), []);
       assert.deepEqual(await page.evaluate(() => window.__xlsxTest.violations), [], 'content security policy');
     });

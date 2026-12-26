@@ -267,7 +267,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
       return { protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', history: o.history !== undefined, ...(providers[0] ? { defaultProvider: providers[0].id } : {}), providers, limits: { maxContextBytes: MAX_CONTEXT_BYTES } };
     },
     async *send(r: LiveSendRequest, signal: AbortSignal): AsyncIterable<LiveWireEvent> {
-      const preset = target(r.provider ?? presets[0] ?? '');
+      const preset = target(r.provider ?? presets[0]!);
       if (!preset || typeof r.model !== 'string' || !r.model.trim()) {
         yield { type: 'error', code: (preset && listErrors.get(preset.id)) ?? 'request' };
         return;

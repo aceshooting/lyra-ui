@@ -3,7 +3,7 @@ import test from 'node:test';
 import { changedCells, changedParts, partText, readSheet } from '../../test/xlsx-compare.js';
 import { formula, GENERAL, MAIN, number, row, workbook, zip, workbookParts } from '../../test/xlsx-fixtures.js';
 import { cellAt, commit, edit, editedBytes, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
-import { applySplices, rewriteTag } from './sheet-patch.js';
+import { applySplices, patchSheet, rewriteTag } from './sheet-patch.js';
 import { readXlsxPackage } from './package-reader.js';
 import { readWorkbook } from './workbook-reader.js';
 import { saveWorkbook } from './workbook-patch.js';
@@ -191,4 +191,10 @@ test('workbook-patch XML scans stop immediately when cancelled', async () => {
     { code: 'aborted' },
   );
   assert.equal(enteredWritePackage, false, 'calculateOnLoad scanXml must abort before writePackage');
+
+  // patchSheet refuses a scan lacking sheetData.
+  assert.throws(
+    () => patchSheet('', { ...model.sheets[0]!, data: null }, { writes: [], stale: [] }),
+    { code: 'save-failed' },
+  );
 });

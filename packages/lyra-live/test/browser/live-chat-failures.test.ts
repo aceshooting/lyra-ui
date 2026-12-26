@@ -277,4 +277,44 @@ describe('lr-live-chat history failures', () => {
     await sendAndWait(element, 'Q');
     await waitUntil(() => shadow(element, 'lr-gen-view')?.shadowRoot?.textContent?.includes('Shown'), 'dashboard shown');
   });
+
+  it('ignores unrelated body nodes during delete confirmation and reports failed when observer setup throws', async () => {
+    const store = memoryStore([item]);
+    const { element, codes } = await open(store);
+    await waitFor(element, '[data-delete]');
+    const decoy = document.createElement('span');
+    // Append an unrelated node right after MutationObserver starts observing doc.body so it skips non-matching nodes (live-chat-history.ts:214).
+    const origObserve = MutationObserver.prototype.observe;
+    let appended = false;
+    MutationObserver.prototype.observe = function (target: Node, options?: MutationObserverInit) {
+      origObserve.call(this, target, options);
+      if (!appended && target === document.body) {
+        appended = true;
+        document.body.append(decoy);
+      }
+    };
+    try {
+      shadow(element, '[data-delete]')!.click();
+      await waitUntil(() => document.querySelector('lr-dialog[open] [data-lr-confirm-action="cancel"]') !== null, 'confirmation shown', { timeout: 3000 });
+      const dialog = document.querySelector<HTMLElement & { open: boolean; updateComplete?: Promise<unknown> }>('lr-dialog[open]')!;
+      const cancelBtn = dialog.querySelector<HTMLElement>('[data-lr-confirm-action="cancel"]')!;
+      if (dialog.updateComplete) await dialog.updateComplete;
+      await elementUpdated(cancelBtn);
+      decoy.remove();
+      cancelBtn.click();
+      await waitUntil(() => !dialog.open, 'confirmation closed', { timeout: 3000 });
+    } finally {
+      decoy.remove();
+      MutationObserver.prototype.observe = origObserve;
+    }
+
+    // When MutationObserver.observe throws during delete confirmation, live-chat-history catches and reports 'failed' (lines 226-229).
+    MutationObserver.prototype.observe = function () { throw new Error('observe boom'); };
+    try {
+      shadow(element, '[data-delete]')!.click();
+      await waitUntil(() => codes.includes('failed'), 'failed error reported from catch');
+    } finally {
+      MutationObserver.prototype.observe = origObserve;
+    }
+  });
 });

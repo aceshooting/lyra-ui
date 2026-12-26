@@ -364,10 +364,11 @@ async function runSaveChecks(page, check, { editor, record }) {
       element.setAttribute('lang', 'fr');
       element.setAttribute('dir', 'rtl');
       element.setAttribute('data-lr-theme', 'dark');
+      element.setAttribute('zoom', '1.25');
       await element.updateComplete;
-      return { sameMount: mount === element.querySelector('[slot="document"]'), samePages: pages === element.querySelector('.docx-pages'), sameRevision: revision === element.snapshot().revision };
+      return { sameMount: mount === element.querySelector('[slot="document"]'), samePages: pages === element.querySelector('.docx-pages'), sameRevision: revision === element.snapshot().revision, zoom: element.zoom };
     });
-    assert.deepEqual(result, { sameMount: true, samePages: true, sameRevision: true });
+    assert.deepEqual(result, { sameMount: true, samePages: true, sameRevision: true, zoom: 1.25 });
     await editor.locator('.docx-pages').click();
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.press('Alt+F10');

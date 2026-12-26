@@ -623,4 +623,29 @@ test('streamRound retries once on a network error before any event and error ret
   assert.equal(failed.ok, false);
   assert.equal(failed.costUsd, 0.01);
   assert.equal(failed.refusalCategory, 'policy');
+
+  // Aborting synchronously when the closing iterator result's done flag is inspected ends as aborted (loop.ts:213).
+  const ac = new AbortController();
+  let step = 0;
+  const closingAbort: AgentTurnOptions['connector'] = {
+    provider: 'fake',
+    stream() {
+      return {
+        [Symbol.asyncIterator]() {
+          return {
+            async next() {
+              if (step++ === 0) return { done: false, value: { type: 'stop', reason: 'end' } as LiveStreamEvent };
+              return {
+                get done() { ac.abort(); return true as const; },
+                value: undefined,
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  const lateAbort = await turn([], { connector: closingAbort, signal: ac.signal }).run();
+  assert.equal(lateAbort.ok, false);
+  assert.equal(lateAbort.error, 'aborted');
 });

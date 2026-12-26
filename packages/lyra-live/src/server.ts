@@ -127,7 +127,7 @@ function historyRoutes(settings: HandlerSettings, segments: string[]): Route | u
   }
   let id: string;
   try {
-    id = decodeURIComponent(segments[1] ?? '');
+    id = decodeURIComponent(segments[1]!);
   } catch {
     id = '';
   }

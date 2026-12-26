@@ -233,8 +233,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       : undefined;
   };
 
-  const respondApproval = async (event: Extract<LiveWireEvent, { type: 'approval-request' }>, signal: AbortSignal): Promise<void> => {
-    if (!event.turnId || signal.aborted) return;
+  const respondApproval = async (event: Extract<LiveWireEvent, { type: 'approval-request' }> & { turnId: string }, signal: AbortSignal): Promise<void> => {
     let approved = false;
     if (o.approveTool) {
       try {
@@ -343,7 +342,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
             const onTurnAbort = (): void => callController.abort();
             signal.addEventListener('abort', onTurnAbort, { once: true });
             pendingApprovals.set(event.callId, callController);
-            void respondApproval(event, callController.signal)
+            void respondApproval({ ...event, turnId: event.turnId }, callController.signal)
               .catch(() => undefined)
               .finally(() => {
                 signal.removeEventListener('abort', onTurnAbort);

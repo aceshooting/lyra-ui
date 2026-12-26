@@ -6,6 +6,7 @@ import { everything, formula, GENERAL, MAIN, number, relations, row, WORKBOOK_TY
 import { cellAt, commit, edit, editedBytes, openCode, openSession, savedBytes, setCells } from '../../test/xlsx-session.js';
 import { XLSX_LIMITS } from './limits.js';
 import { createXlsxSession, inspectXlsxPackage } from './index.js';
+import { readXlsxPackage } from './package-reader.js';
 import { InternalXlsxSession } from './session.js';
 
 const simple: WorkbookInput = { sheets: [row(1, number('A1', 1))] }, BOOK = 'xl/workbook.xml', SHEET = 'xl/worksheets/sheet1.xml', TYPES = '[Content_Types].xml';
@@ -201,4 +202,10 @@ test('an unexpected failure ends with a code, not a message', async () => {
   } finally { globalThis.setTimeout = original; }
   assert.equal(broken.value.snapshot().error?.code, 'open-failed');
   assert.equal((await session.exportBytes()).ok, true);
+});
+
+test('readXlsxPackage rejects oversized bytes directly and XlsxPackage.read refuses missing parts', async () => {
+  await assert.rejects(readXlsxPackage(new Uint8Array(20), 10), { code: 'resource-limit' });
+  const pkg = await readXlsxPackage(workbook(simple), XLSX_LIMITS.bytes);
+  await assert.rejects(pkg.read('xl/does-not-exist.xml'), { code: 'invalid-document' });
 });

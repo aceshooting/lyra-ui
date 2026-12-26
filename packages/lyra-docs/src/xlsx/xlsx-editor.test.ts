@@ -521,6 +521,257 @@ test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focu
   let stopped = false;
   rootListeners.get('lr-input')?.({ stopPropagation() { stopped = true; } } as unknown as Event);
   assert.equal(stopped, true);
+  // Second connectedCallback removes prior boundView clipboard listeners before re-binding (line 181).
+  extras.connectedCallback();
+  // connectedCallback with undefined defaultView sets boundView to null (line 183).
+  Object.defineProperty(editor, 'ownerDocument', { value: { activeElement: null, defaultView: undefined }, configurable: true });
+  extras.connectedCallback();
   extras.disconnectedCallback();
   await flush();
+
+  // open(file) rejects a File whose arrayBuffer grows past limits.bytes (line 320),
+  // and handles non-string file.name without throwing (line 321).
+  const editorFile = new LyraXlsxEditor();
+  Object.defineProperty(editorFile, 'isConnected', { value: true, writable: true, configurable: true });
+  Object.defineProperty(editorFile, 'ownerDocument', { value: { activeElement: null }, configurable: true });
+  Object.defineProperty(editorFile, 'updateComplete', { get: () => Promise.resolve(true), configurable: true });
+  editorFile.maxBytes = 1024;
+  const overgrown = await editorFile.open({
+    size: 16,
+    name: 'lie.xlsx',
+    arrayBuffer: async () => new ArrayBuffer(2048),
+  } as unknown as File);
+  assert.deepEqual(overgrown, { ok: false, code: 'resource-limit' });
+
+  const validBytes = workbook({ sheets: [row(1, number('A1', 1))] });
+  editorFile.maxBytes = undefined;
+  const namelessFile = await editorFile.open({
+    size: validBytes.byteLength,
+    name: 123,
+    arrayBuffer: async () => validBytes.buffer.slice(validBytes.byteOffset, validBytes.byteOffset + validBytes.byteLength),
+  } as unknown as File);
+  assert.equal(namelessFile.ok, true);
+  editorFile.close();
+});
+
+test('EditorCells covers edge guards across applied, commitChanges, propose, selectRange, timers, clipboard, and keyboard activation', async () => {
+  const openStyle = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1"><protection locked="0"/></xf>';
+  const hiddenFormulaStyle = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyProtection="1"><protection locked="0" hidden="1"/></xf>';
+  const bytes = workbook({
+    styles: [openStyle, hiddenFormulaStyle],
+    sheets: [
+      {
+        rows:
+          row(1, number('A1', 1) + number('B1', 2)) +
+          row(500, number('A500', 1)),
+      },
+      {
+        rows: row(1, number('A1', 1, ' s="1"') + formula('B1', 'A1*2', 2, ' s="2"')),
+        after: '<sheetProtection sheet="1"/>',
+      },
+    ],
+  });
+  const session = await openSession(bytes);
+  const h = makeCellsHarness(session);
+  const priv = h.cells as unknown as {
+    range: unknown;
+    view: unknown;
+    clipboard: unknown;
+    rem: number;
+    propose(source: 'editor' | 'formula-bar', texts: readonly { row: number; column: number; text: string }[]): boolean;
+    applyBatch(source: 'paste' | 'cut' | 'clear', s: XlsxSession, view: unknown, revision: unknown, entries: readonly unknown[]): void;
+    clearPositions(source: 'cut' | 'clear', s: XlsxSession, view: unknown, revision: unknown, rows: readonly number[], columns: readonly number[]): void;
+    buildCopyData(view: unknown, rows: readonly number[], columns: readonly number[]): { tsv: string; values: readonly (readonly unknown[])[]; texts: readonly (readonly string[])[] };
+    pasteEntries(view: unknown, textRows: readonly (readonly string[])[], valueRows?: readonly (readonly unknown[])[]): unknown;
+    ownsClipboard(event: ClipboardEvent): boolean;
+    onClipboardEvent(event: ClipboardEvent): void;
+    onGridActivate(event: KeyboardEvent | MouseEvent): void;
+    onFormulaKeyDown(event: KeyboardEvent): void;
+    onGridFocus(event: FocusEvent): void;
+    onCellClick(event: CustomEvent<{ columnId: string; rowKey: number }>): void;
+    onGridEditInvalid(event: CustomEvent<{ rejected: readonly { message: string }[] }>): void;
+  };
+
+  // applied(undefined) returns not-ready (line 111).
+  assert.deepEqual(h.cells.applied(undefined), { ok: false, code: 'not-ready', index: null });
+
+  // propose with > XLSX_LIMITS.edits refuses resource-limit (line 148).
+  const tooManyTexts = Array.from({ length: XLSX_LIMITS.edits + 1 }, () => ({ row: 0, column: 0, text: '1' }));
+  assert.equal(priv.propose('editor', tooManyTexts), false);
+
+  // onFormulaKeyDown Alt+Enter with null selectionStart/selectionEnd defaults to value.length (line 214 x2).
+  let val = 'ab';
+  priv.onFormulaKeyDown({
+    key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false,
+    defaultPrevented: false, isComposing: false, keyCode: 0,
+    preventDefault() {},
+    currentTarget: {
+      get value() { return val; },
+      readonly: false,
+      selectionStart: null,
+      selectionEnd: null,
+      setRangeText(insert: string, start: number, end: number) { val = val.slice(0, start) + insert + val.slice(end); },
+    },
+  } as unknown as KeyboardEvent);
+  assert.equal(val, 'ab\n');
+
+  // rem getter with defaultView === null falls back to 16 (line 227).
+  const origDefaultView = h.element.ownerDocument.defaultView;
+  Object.defineProperty(h.element.ownerDocument, 'defaultView', { value: null, configurable: true });
+  assert.equal(priv.rem, 16);
+  Object.defineProperty(h.element.ownerDocument, 'defaultView', { value: origDefaultView, configurable: true });
+
+  // Two rapid row-heading clicks exercise cancelClick() with an active clickTimer (line 348).
+  priv.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
+  priv.onCellClick(new CustomEvent('lr-cell-click', { detail: { columnId: 'row', rowKey: 0 } }));
+  await flush();
+
+  // onGridEditInvalid with empty rejected array defaults reason to '' (line 394).
+  priv.onGridEditInvalid(new CustomEvent('lr-cell-edit-invalid', { detail: { rejected: [] } }));
+  assert.equal(h.cells.editError, '');
+
+  // applyBatch guards: !canEditSheet (line 413), > XLSX_LIMITS.edits (line 414), invalid entry.text (line 424).
+  const rev = session.snapshot().revision!;
+  h.element.readOnly = true;
+  priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '1' }]);
+  h.element.readOnly = false;
+  priv.applyBatch('paste', session, h.cells.view!, rev, tooManyTexts);
+  priv.applyBatch('paste', session, h.cells.view!, rev, [{ row: 0, column: 0, text: '=SUM(' }]);
+
+  // clearPositions with > XLSX_LIMITS.edits refuses resource-limit (line 454).
+  priv.clearPositions('clear', session, h.cells.view!, rev, Array.from({ length: 200 }, (_, i) => i), Array.from({ length: 51 }, (_, i) => i));
+
+  // buildCopyData on hidden formula cell pushes undefined into valueRow (line 472).
+  h.cells.showSheet(1, false);
+  const hiddenCopy = priv.buildCopyData(h.cells.view!, [0], [1]);
+  assert.deepEqual(hiddenCopy.values, [[undefined]]);
+  h.cells.showSheet(0, false);
+
+  // pasteEntries: multi-row past end of visible rows breaks cleanly (line 502); multi-row exceeding XLSX_LIMITS.edits returns null (line 507).
+  const rowCount = h.cells.view!.rows.length;
+  h.cells.active = { row: rowCount - 1, column: 0 };
+  const clipped = priv.pasteEntries(h.cells.view!, [['a'], ['b'], ['c']]) as unknown[];
+  assert.equal(clipped.length, 1);
+  h.cells.active = { row: 0, column: 0 };
+  const hugeMatrix = Array.from({ length: 400 }, () => Array.from({ length: 26 }, () => '1'));
+  assert.equal(priv.pasteEntries(h.cells.view!, hugeMatrix), null);
+
+  // ownsClipboard: defaultPrevented / editingCell (line 516), active text selection on copy (line 523).
+  const preventedCopy = clipboardEvent('copy', {}, [h.grid]);
+  preventedCopy.preventDefault();
+  assert.equal(priv.ownsClipboard(preventedCopy), false);
+  h.setGridEditing(true);
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [h.grid])), false);
+  h.setGridEditing(false);
+  const origGetSel = h.element.ownerDocument.getSelection;
+  h.element.ownerDocument.getSelection = (() => ({ toString: () => 'selected' })) as unknown as typeof origGetSel;
+  assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [h.grid])), false);
+  h.element.ownerDocument.getSelection = origGetSel;
+
+  // onClipboardEvent: unowned or missing clipboardData returns early (line 530).
+  priv.onClipboardEvent({ type: 'copy', defaultPrevented: false, composedPath: () => [h.grid], clipboardData: null } as unknown as ClipboardEvent);
+
+  // onClipboardEvent: single-cell internal paste (line 540), plain text paste (line 547), and HTML paste (line 556)
+  // onto an oversized range (> XLSX_LIMITS.edits) refuse resource-limit.
+  priv.clipboard = { tsv: '1', values: [[1]], texts: [['1']] };
+  priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
+  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': '1' }, [h.grid]));
+  priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': '9' }, [h.grid]));
+  const oneCellHtml = clipboardEvent('paste', { 'text/plain': '', 'text/html': 'ONE_CELL' }, [h.grid]);
+  const origParser = h.element.ownerDocument.defaultView!.DOMParser;
+  (h.element.ownerDocument.defaultView as unknown as { DOMParser: unknown }).DOMParser = class {
+    parseFromString() {
+      const td = { localName: 'td', textContent: '1', querySelectorAll: () => [] };
+      const tr = { closest: () => table, children: [td] };
+      const table = { querySelectorAll: () => [tr] };
+      return { querySelector: () => table };
+    }
+  };
+  priv.onClipboardEvent(oneCellHtml);
+  (h.element.ownerDocument.defaultView as unknown as { DOMParser: unknown }).DOMParser = origParser;
+
+  // onGridActivate: Ctrl+C on oversized range refuses resource-limit (line 600);
+  // Ctrl+X and Delete on readOnly refuse read-only (lines 597, 621);
+  // Ctrl+C, Delete, and plain key on row header (column < 0) without range return early (lines 591 x2, 616 x2, 627);
+  // typing on readOnly editor while session itself is editable hits shown.refusal ?? 'read-only' (line 632).
+  const targetAt = (r: number, colIndex: number) => ({
+    getAttribute: (name: string) => (name === 'role' ? 'gridcell' : name === 'aria-colindex' ? String(colIndex) : null),
+    closest: (sel: string) => (sel === '[role="row"]' ? { getAttribute: (n: string) => (n === 'aria-rowindex' ? String(r + 2) : null) } : null),
+  });
+  const mkKey = (key: string, mods: Partial<KeyboardEvent> = {}, target = targetAt(0, 2)) => ({
+    type: 'keydown', key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
+    isComposing: false, keyCode: 0, defaultPrevented: false,
+    preventDefault() {}, stopPropagation() {}, composedPath: () => [target, h.grid], ...mods,
+  }) as unknown as KeyboardEvent;
+
+  priv.onGridActivate(mkKey('c', { ctrlKey: true }));
+  priv.range = null;
+  // Row header has aria-colindex="1" -> column === -1.
+  priv.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 1)));
+  priv.onGridActivate(mkKey('Delete', {}, targetAt(0, 1)));
+  priv.onGridActivate(mkKey('a', {}, targetAt(0, 1)));
+  h.element.readOnly = true;
+  priv.onGridActivate(mkKey('x', { ctrlKey: true }));
+  priv.onGridActivate(mkKey('Delete'));
+  // Override editable() false with refusal null to exercise `shown.refusal ?? 'read-only'` (line 632).
+  const origEditable = h.cells.view!.editable.bind(h.cells.view!);
+  h.cells.view!.editable = () => false;
+  priv.onGridActivate(mkKey('a'));
+  h.cells.view!.editable = origEditable;
+  h.element.readOnly = false;
+
+  // Empty selectedPositions on copy (line 568) and Ctrl+C (line 599).
+  const origSelected = h.cells.view!.selectedPositions.bind(h.cells.view!);
+  h.cells.view!.selectedPositions = () => ({ rows: [], columns: [] });
+  priv.onClipboardEvent(clipboardEvent('copy', {}, [h.grid]));
+  priv.onGridActivate(mkKey('c', { ctrlKey: true }));
+  h.cells.view!.selectedPositions = origSelected;
+
+  // selectRange: settle() disconnects element (line 295) or view has negative endRow position (line 303).
+  h.grid.stopEditing = () => { h.element.isConnected = false; return true; };
+  h.setGridEditing(true);
+  assert.deepEqual(h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'not-ready' });
+  h.element.isConnected = true;
+  h.setGridEditing(false);
+  h.grid.stopEditing = () => true;
+
+  const origRowPos = h.cells.view!.rowPosition.bind(h.cells.view!);
+  h.cells.view!.rowPosition = r => (r === 1 ? -1 : origRowPos(r));
+  assert.deepEqual(h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 1, endColumn: 0 }), { ok: false, code: 'invalid-option' });
+  h.cells.view!.rowPosition = origRowPos;
+
+  // commitChanges returns false when element disconnects during session.setCells (line 132).
+  const origSetCells = session.setCells.bind(session);
+  session.setCells = (...args) => { h.element.isConnected = false; return origSetCells(...args); };
+  assert.equal(priv.propose('editor', [{ row: 0, column: 0, text: '77' }]), false);
+  h.element.isConnected = true;
+  session.setCells = origSetCells;
+
+  // announceActive timeout firing after disconnect returns cleanly (line 358).
+  const origSetTimeout = h.element.ownerDocument.defaultView!.setTimeout;
+  const queuedAnnounces: (() => void)[] = [];
+  (h.element.ownerDocument.defaultView as unknown as { setTimeout: (fn: () => void) => number }).setTimeout = fn => { queuedAnnounces.push(fn); return 1; };
+  priv.onGridFocus({ isTrusted: true, composedPath: () => [targetAt(1, 2)] } as unknown as FocusEvent);
+  h.element.isConnected = false;
+  for (const fn of queuedAnnounces) fn();
+  h.element.isConnected = true;
+  (h.element.ownerDocument.defaultView as unknown as { setTimeout: typeof origSetTimeout }).setTimeout = origSetTimeout;
+
+  // Null/destroyed session guards: propose (line 146), selectRange (line 287, 296, 298),
+  // onClipboardEvent (line 532), onGridActivate Ctrl+C (line 593) & Delete (line 618).
+  const destroyed = await openSession(bytes);
+  const hDead = makeCellsHarness(destroyed);
+  const privDead = hDead.cells as unknown as typeof priv;
+  // Destroy session inside settle() during selectRange to hit lines 296 & 298!
+  hDead.setGridEditing(true);
+  hDead.grid.stopEditing = () => { destroyed.destroy(); return true; };
+  assert.deepEqual(hDead.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'invalid-option' });
+  hDead.setGridEditing(false);
+  assert.deepEqual(hDead.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }), { ok: false, code: 'not-ready' });
+  assert.equal(privDead.propose('editor', [{ row: 0, column: 0, text: '1' }]), false);
+  privDead.onClipboardEvent(clipboardEvent('copy', {}, [hDead.grid]));
+  privDead.onGridActivate(mkKey('c', { ctrlKey: true }, targetAt(0, 2)));
+  privDead.onGridActivate(mkKey('Delete', {}, targetAt(0, 2)));
+
+  session.destroy();
 });

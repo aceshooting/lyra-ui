@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { deferred, fixture, opened, refusal, value } from '../../test/session-fixture.js';
+import { createInternalDocxSession } from './session.js';
 import type { DocxRevision, DocxSerializationOptions, DocxSource } from './types.js';
 
 const malformed = (value: unknown) => value as DocxSerializationOptions;
@@ -74,4 +75,9 @@ test('a save that rejects after destruction outran it settles without an unhandl
     await new Promise<void>(resolve => setImmediate(resolve));
     assert.equal(unhandled.length, 0);
   } finally { process.off('unhandledRejection', record); }
+});
+
+test('createInternalDocxSession refuses non-object options without touching the port', () => {
+  const { port } = fixture();
+  refusal(createInternalDocxSession(null as never, port), 'invalid-option');
 });

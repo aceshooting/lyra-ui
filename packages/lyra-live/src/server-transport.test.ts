@@ -563,4 +563,23 @@ test('a stop while the catalog loads posts no verdict, and an approval without a
   const lost = setup(() => chunked(line({ type: 'approval-request', turnId: '', callId: 'c', name: 'wipe', args: {} }), 4096));
   await collect(lost.transport.send(request(), signal()));
   assert.equal(lost.captured.some(entry => entry.url.endsWith('/approval-decision')), false);
+
+  // Aborting while candidate() awaits loadValidation() returns early without posting a verdict (server-transport.ts:211).
+  let resolveCatalog!: (cat: typeof liveDashboardCatalog) => void;
+  const deferredCatalog = new Promise<typeof liveDashboardCatalog>(resolve => { resolveCatalog = resolve; });
+  const ac2 = new AbortController();
+  let chatRequested = false;
+  const deferredSend = (async (url: string | URL | Request) => {
+    if (String(url).endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
+    if (String(url).endsWith('/chat')) {
+      chatRequested = true;
+      setTimeout(() => { ac2.abort(); resolveCatalog(liveDashboardCatalog); }, 10);
+      return chunked(candidate, 4096);
+    }
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  const deferredTransport = serverTransport({ url: BASE, fetch: deferredSend, catalog: () => deferredCatalog });
+  const deferredEvents = await collect(deferredTransport.send(request(), ac2.signal));
+  assert.equal(chatRequested, true);
+  assert.equal(deferredEvents.some(event => event.type === 'dashboard'), false);
 });

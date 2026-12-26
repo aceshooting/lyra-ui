@@ -771,3 +771,58 @@ test('observation guards constructor args, null GL allocations, bad sync/time, t
     gMid.stop();
   }
 });
+
+test('cleanupCall post-call context loss, glyph Float32Array allocation failure, and primary lease release failure', () => {
+  // 1) completion-observation.mjs line 56: context lost during deleteQuery hits post-call !live() check.
+  const obsCtx = createObservationFixture();
+  obsCtx.begin();
+  assert.ok(obsCtx.issue());
+  obsCtx.finish();
+  const origDelQuery = obsCtx.gl.deleteQuery.bind(obsCtx.gl);
+  obsCtx.gl.deleteQuery = query => {
+    origDelQuery(query);
+    obsCtx.gpu.lose();
+  };
+  obsCtx.observation.invalidate();
+  assert.equal(obsCtx.observation.retired(), false);
+  obsCtx.observation.dispose({ contextLost: true });
+  assert.equal(obsCtx.observation.retired(), true);
+  obsCtx.renderer.dispose({ contextLost: true });
+
+  // 2) bridge-glyph.mjs line 75: Float32Array allocation failure still returns a disposable renderer that releases its lease.
+  let releasedStaging = 0;
+  const origFloat32 = globalThis.Float32Array;
+  let oomRenderer;
+  try {
+    globalThis.Float32Array = class extends origFloat32 {
+      constructor(...args) {
+        if (args[0] === 9) throw new RangeError('allocation failed');
+        super(...args);
+      }
+    };
+    const item = createObservationFixture({ reserve: () => ({ release() { releasedStaging++; } }) });
+    oomRenderer = item.renderer;
+    item.observation.dispose({ contextLost: false });
+  } finally {
+    globalThis.Float32Array = origFloat32;
+  }
+  assert.doesNotThrow(() => oomRenderer.dispose());
+  assert.equal(releasedStaging, 1);
+
+  // 3) bridge-glyph.mjs line 133: primary staging lease throwing during dispose sets releaseFailed and throws TypeError.
+  let count = 0;
+  const badPrimary = createObservationFixture({
+    reserve: () => {
+      const idx = ++count;
+      return {
+        release() {
+          if (idx === 1) throw new Error('primary staging lease boom');
+        },
+      };
+    },
+  });
+  badPrimary.begin();
+  badPrimary.finish();
+  assert.throws(() => badPrimary.renderer.dispose(), TypeError);
+  badPrimary.observation.dispose({ contextLost: false });
+});

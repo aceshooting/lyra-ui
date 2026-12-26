@@ -400,3 +400,113 @@ test('completion owner guards constructor, malformed frame/camera data, reentran
   h.close();
   assert.doesNotThrow(() => h.owner.port.subscribeCompletedFrames(() => {})());
 });
+
+test('completion owner covers shared frozen graphs, proxy descriptor mutation, disposal reentry, demand flip, and verifier failures', () => {
+  // 1) Shared frozen sub-object across valid fields exercises frozenGraph seen.has(item) (line 14).
+  const sharedPosition = freeze({ lngLat: [0, 0], altitude: 0, altitudeReference: 'sea-level' });
+  const base = completionInput();
+  const sharedBase = {
+    ...base,
+    members: [{ ...base.members[0], target: { ...base.members[0].target, position: sharedPosition } }],
+    renderInput: { ...base.renderInput, markers: [{ ...base.renderInput.markers[0], position: sharedPosition }] },
+  };
+  const hShared = watched(sharedBase);
+  assert.ok(hShared.paint(), 'shared frozen position graph completes cleanly');
+  hShared.close();
+
+  // 2) Hostile Proxy mutating a data property into an accessor after readCompletionInput fails frozenGraph (line 19).
+  const hProxy = started();
+  const raw = completionInput();
+  // Freeze all nested structures while keeping top-level target configurable until members is read.
+  const target = {
+    publicationToken: freeze(raw.publicationToken),
+    stateToken: freeze(raw.stateToken),
+    phase: raw.phase,
+    acceptedSceneRevision: raw.acceptedSceneRevision,
+    renderInput: freeze(raw.renderInput),
+    members: freeze(raw.members),
+  };
+  let mutated = false;
+  const proxy = new Proxy(target, {
+    getOwnPropertyDescriptor(obj, key) {
+      if (key === 'members' && !mutated) {
+        mutated = true;
+        Object.defineProperty(obj, 'phase', { get: () => 'resolved', enumerable: true, configurable: false });
+        Object.freeze(obj);
+      }
+      return Reflect.getOwnPropertyDescriptor(obj, key);
+    },
+  });
+  hProxy.replaceRaw(proxy);
+  hProxy.owner.reconcile();
+  assert.equal(hProxy.issue(), undefined);
+  hProxy.close();
+
+  // 3) Disposing owner inside captureInput hits live() disposed check (line 92).
+  const hDisposeCap = started();
+  hDisposeCap.hooks.capture = () => { hDisposeCap.hooks.capture = undefined; hDisposeCap.close(); };
+  hDisposeCap.owner.reconcile();
+
+  // 4) Re-enabling visibility while retiring a pending issue flips demand mid-updateDemand (line 116).
+  const hDemand = watched();
+  const pendingIssue = hDemand.issue();
+  assert.ok(pendingIssue);
+  let flipped = false;
+  hDemand.hooks.retire = () => {
+    if (!flipped) { flipped = true; hDemand.owner.setVisible(true); }
+  };
+  hDemand.owner.setVisible(false);
+  assert.equal(flipped, true);
+  hDemand.hooks.retire = undefined;
+  hDemand.close();
+
+  // 5) Expiring host inside isCurrent during unchanged() returns false (line 152),
+  //    throwing capture inside unchanged() returns false (line 155),
+  //    malformed acceptInstalled throws and returns false (line 182),
+  //    retiring previous latest invalidates new issue in completeCurrent (line 256),
+  //    malformed complete result throws and returns false (line 265),
+  //    and requestFrame throwing resets wakeup after invalidate (line 273).
+  const hEdge = watched();
+  const frame1 = hEdge.paint();
+  assert.ok(frame1);
+  const targetTok = hEdge.input.members[0].target.token;
+
+  // Line 152: unchanged() sees !live() on port.current after reconcile(false) completes.
+  let currentCalls = 0;
+  hEdge.hooks.current = () => { if (++currentCalls === 4) hEdge.expire(); };
+  assert.equal(hEdge.owner.port.current(frame1, 'anchor', targetTok), false);
+  hEdge.hooks.current = undefined;
+  hEdge.close();
+
+  const hEdge2 = watched();
+  const rec = hEdge2.install();
+  // Line 182: acceptInstalled(null) throws inside completeMembership -> returns false.
+  assert.equal(hEdge2.owner.acceptInstalled(null), false);
+  // Line 155: captureInput succeeds during reconcile(false) then throws inside unchanged().
+  let capCalls = 0;
+  hEdge2.hooks.capture = () => { if (++capCalls === 3) throw new Error('unchanged capture boom'); };
+  assert.equal(hEdge2.owner.acceptInstalled(rec), false);
+  hEdge2.hooks.capture = undefined;
+
+  // Line 265: malformed result with non-array targets throws inside completeCurrent -> returns false.
+  const badResIssue = hEdge2.issue();
+  assert.ok(badResIssue);
+  assert.equal(hEdge2.finish(badResIssue, { targets: 'not-an-array' }), false);
+
+  // Line 256: retiring previous latest receipt during completeCurrent invalidates the pending ticket.
+  assert.ok(hEdge2.finish(badResIssue));
+  const secondIssue = hEdge2.issue();
+  assert.ok(secondIssue);
+  hEdge2.hooks.retire = () => { hEdge2.hooks.retire = undefined; hEdge2.owner.invalidate('paint'); };
+  assert.equal(hEdge2.finish(secondIssue), false);
+
+  // Line 273: requestFrame throwing after invalidate resets wakeup cleanly.
+  hEdge2.owner.invalidate('paint');
+  let rafThrows = 0;
+  hEdge2.hooks.request = () => { rafThrows++; throw new Error('raf boom'); };
+  hEdge2.owner.port.requestFrame();
+  hEdge2.owner.port.requestFrame();
+  assert.equal(rafThrows, 2, 'wakeup was reset after requestFrame threw');
+  hEdge2.hooks.request = undefined;
+  hEdge2.close();
+});

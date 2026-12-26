@@ -173,3 +173,20 @@ test('visibility observation follows the canvas into an adopting document and is
   h.gl.canvas.ownerDocument = null; h.close();
   assert.equal(listeners.size, 0);
 });
+
+test('completeMarkerPaint failures invalidate completion without disrupting ordinary marker rendering', async () => {
+  const h = completionBridgeFixture();
+  await h.start();
+  let failCapture = false;
+  h.hooks.capture = () => { if (failCapture) throw new Error('capture failed during paint'); };
+  const origDraw = h.gl.drawArrays.bind(h.gl);
+  h.gl.drawArrays = (...args) => { origDraw(...args); failCapture = true; };
+  await h.render();
+  failCapture = false;
+  h.hooks.capture = undefined;
+  assert.ok(h.gpu.draws.length > 0, 'ordinary marker draw succeeded');
+  assert.equal(queries(h), 0);
+  assert.equal(h.frames.length, 0);
+  assert.deepEqual(h.errors, []);
+  h.close();
+});

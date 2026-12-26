@@ -262,3 +262,30 @@ test('reentrant subscribers during save cannot pin a stale receipt or outlive de
   assert.deepEqual(await doomed.save(), { ok: false, code: 'destroyed' });
   assert.equal((doomed as unknown as { receipt: unknown }).receipt, null);
 });
+
+test('setCells refuses arrays with hostile length descriptors and mid-snapshot gate transitions', async () => {
+  const session = await openSession(book());
+  const accessorLen = new Proxy([] as unknown[], {
+    getOwnPropertyDescriptor(target, prop) {
+      if (prop === 'length') return { get: () => 0, enumerable: false, configurable: true };
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+  });
+  assert.deepEqual(session.setCells(accessorLen as never), { ok: false, code: 'invalid-option', index: null });
+
+  const negativeLen = new Proxy([] as unknown[], {
+    getOwnPropertyDescriptor(target, prop) {
+      if (prop === 'length') return { value: -1, writable: true, enumerable: false, configurable: true };
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+  });
+  assert.deepEqual(session.setCells(negativeLen as never), { ok: false, code: 'invalid-option', index: null });
+
+  const flipReadOnly = new Proxy([edit('A1', 7)], {
+    getOwnPropertyDescriptor(target, prop) {
+      if (prop === '0') session.setReadOnly(true);
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+  });
+  assert.deepEqual(session.setCells(flipReadOnly), { ok: false, code: 'read-only', index: null });
+});

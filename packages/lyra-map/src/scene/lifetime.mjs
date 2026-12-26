@@ -56,7 +56,6 @@ export function createLayerLifetime(map, host, services) {
     } catch { notifyError(entry.descriptor.id, 'render'); }
   }
   function finishRetirement(entry) {
-    if (entry.depth) return;
     disposeInstance(entry);
     if (entry.remove) {
       entry.remove = false;

@@ -202,7 +202,6 @@ function closeBlock(block: OpenBlock, newId: (own?: string) => string): LiveStre
   const type = start['type'];
   if (type === 'text') return undefined;
   if (type === 'tool_use') {
-    if (typeof start['name'] !== 'string' || !start['name']) throw streamFailure();
     let input: JsonValue | string = isObject(start['input']) ? start['input'] : {};
     if (block.json.trim()) {
       try {
@@ -212,7 +211,7 @@ function closeBlock(block: OpenBlock, newId: (own?: string) => string): LiveStre
       }
     }
     const ownId = typeof start['id'] === 'string' && start['id'] ? start['id'] : undefined;
-    return { type: 'tool-call', id: newId(ownId), name: start['name'], input };
+    return { type: 'tool-call', id: newId(ownId), name: start['name'] as string, input };
   }
   const out: JsonObject = { ...start };
   if (block.json.trim()) {

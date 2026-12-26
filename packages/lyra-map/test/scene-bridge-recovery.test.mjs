@@ -285,3 +285,135 @@ test('bridge defers listener cleanup during active render disposal and rejects s
   assert.equal(item2.calls.add.length, 0);
   item2.stop();
 });
+
+test('bridge guards deferPendingInput races, operationCurrent reentry, cleanupListeners deferral, cleanupOwner reentry, and point-dispose inUse', async () => {
+  // 1) Lines 233 & 234: deferPendingInput returns false when capture() invalidates local state (line 233)
+  //    or map.getLayer() changes handle between checks (line 234).
+  for (const mode of ['invalidate-on-capture', 'swap-layer']) {
+    const item = fixture({ input: packet({ markers: [absolute()] }) });
+    const origCapture = item.host.captureRenderInput;
+    let intercept = false;
+    let capCalls = 0;
+    const nextInput = packet({ acceptedSceneRevision: 2, presentationRevision: 2, markers: [absolute()] });
+    item.host.captureRenderInput = () => {
+      if (!intercept) return origCapture();
+      capCalls++;
+      if (mode === 'invalidate-on-capture' && capCalls === 2) item.bridge.invalidateStyle();
+      return nextInput;
+    };
+    item.start();
+    await item.ready();
+    await item.frames();
+    const layerEntry = [...item.layers.values()][0];
+    const origGetLayer = item.map.getLayer;
+    let getLayerCalls = 0;
+    if (mode === 'swap-layer') {
+      item.map.getLayer = id => {
+        getLayerCalls++;
+        if (getLayerCalls === 2) return {};
+        return origGetLayer(id);
+      };
+    }
+    intercept = true;
+    layerEntry.layer.render.call(layerEntry.layer, item.gl, item.args);
+    intercept = false;
+    item.map.getLayer = origGetLayer;
+    assert.ok(mode === 'swap-layer' ? getLayerCalls >= 2 : capCalls >= 2);
+    item.stop();
+  }
+
+  // 3) Line 306: operationCurrent returns false when gl.isContextLost() mutates visibility while returning false.
+  {
+    const item = fixture({ input: packet({ markers: [absolute()] }) });
+    item.start();
+    await item.ready();
+    await item.frames();
+    const origIsLost = item.gl.isContextLost.bind(item.gl);
+    let isLostCalls = 0;
+    let flipped = false;
+    item.gl.isContextLost = () => {
+      isLostCalls++;
+      // Call 1 is the render() entry check; call 2 runs inside operationCurrent().
+      if (isLostCalls === 2) { flipped = true; item.bridge.setVisible(false); }
+      return origIsLost();
+    };
+    await item.frames();
+    item.gl.isContextLost = origIsLost;
+    assert.equal(flipped, true);
+    item.stop();
+  }
+
+  // 4) Line 335: synchronous webglcontextlost before glyph staging lease while disposed mid-render
+  //    removes the last owner while activeCallback is live, so cleanupListeners defers via queueMicrotask.
+  {
+    const item = fixture({ input: packet({ markers: [absolute()] }) });
+    item.start();
+    await item.ready();
+    await item.frames();
+    let triggered = false;
+    const origIsLost = item.gl.isContextLost.bind(item.gl);
+    item.gl.isContextLost = () => {
+      if (!triggered) {
+        triggered = true;
+        item.stop();
+        item.canvasEvents.emit('webglcontextlost', { preventDefault() {} });
+      }
+      return origIsLost();
+    };
+    await item.frames();
+    await item.ready();
+    item.gl.isContextLost = origIsLost;
+    assert.equal(triggered, true);
+    assert.equal(item.canvasEvents.count(), 0);
+  }
+
+  // 5) Lines 369 & 389: during point-dispose (activeCallback is undefined, operation.owner === owner),
+  //    re-entering cleanupOwner via webglcontextlost hits owner.cleaning guard, and during terrain-dispose
+  //    (operation.owner === owner.sampler), layer.onRemove hits operation.owner === owner.sampler in inUse().
+  {
+    const item = fixture({ input: packet({ markers: [absolute()] }) });
+    item.start();
+    await item.ready();
+    await item.frames();
+    const layerEntry = [...item.layers.values()][0];
+    let reentered = false;
+    const origDelProgram = item.gl.deleteProgram.bind(item.gl);
+    item.gl.deleteProgram = program => {
+      if (!reentered) {
+        reentered = true;
+        layerEntry.layer.onRemove?.(item.map, item.gl);
+        item.canvasEvents.emit('webglcontextlost', { preventDefault() {} });
+      }
+      origDelProgram(program);
+    };
+    item.bridge.invalidateStyle();
+    item.gl.deleteProgram = origDelProgram;
+    await item.ready();
+    assert.equal(reentered, true);
+    item.stop();
+  }
+
+  {
+    const item = fixture();
+    item.gpu.setCoverage(125, 1);
+    item.start();
+    await item.ready();
+    await item.frames();
+    assert.equal(sampleCalls(item), 1);
+    const layerEntry = [...item.layers.values()][0];
+    let reenteredDuringSamplerDispose = false;
+    const origDelFb = item.gl.deleteFramebuffer.bind(item.gl);
+    item.gl.deleteFramebuffer = fb => {
+      if (!reenteredDuringSamplerDispose) {
+        reenteredDuringSamplerDispose = true;
+        layerEntry.layer.onRemove?.(item.map, item.gl);
+      }
+      origDelFb(fb);
+    };
+    item.bridge.invalidateStyle();
+    item.gl.deleteFramebuffer = origDelFb;
+    await item.ready();
+    assert.equal(reenteredDuringSamplerDispose, true);
+    item.stop();
+  }
+});

@@ -126,6 +126,7 @@ test('hasActiveTextSelection and writeClipboardText cover clipboard API, execCom
   assert.equal(hasActiveTextSelection(docWithSel('abc'), null), true);
   assert.equal(hasActiveTextSelection(docWithSel(''), shadowWithSel('xyz')), true);
   assert.equal(hasActiveTextSelection(docWithSel(''), shadowWithSel('')), false);
+  assert.equal(hasActiveTextSelection({ getSelection: () => null } as unknown as Document, { getSelection: () => null } as unknown as ShadowRoot), false);
 
   // Async clipboard API: success, rejection, and synchronous throw.
   const asyncDoc = (writeText: (t: string) => Promise<void>) => ({

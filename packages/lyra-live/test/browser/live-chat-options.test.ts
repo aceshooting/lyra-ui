@@ -189,4 +189,84 @@ describe('lr-live-chat options', () => {
     composer.dispatchEvent(new CustomEvent('lr-submit', { detail: { value: 'Show' }, bubbles: true, composed: true }));
     await waitUntil(() => element.shadowRoot?.querySelectorAll('[data-turn]').length === 0, 'tool listener reset');
   });
+
+  it('cancels post-import save/export on reset, ignores stale late events, drops resized context, and handles composer lr-stop', async () => {
+    const transport = fakeTransport({
+      config: serverConfig([{ id: 'model-a', label: 'Model A' }]),
+      turns: [[
+        { type: 'dashboard', title: 'Board', view } as LiveWireEvent,
+        doneEvent('Show', 'Done.'),
+      ]],
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
+    (element as unknown as { data: unknown }).data = { title: 'Rows', columns: ['A'], rows: [[1]] };
+    await elementUpdated(element);
+
+    // Resetting asynchronously right after export/save triggers the post-import generation guards (lines 1079 & 1097).
+    await sendAndWait(element, 'Show');
+    await waitFor(element, '[data-live-view]');
+    shadow(element, '[data-action="save"]')?.click();
+    element.reset();
+    await elementUpdated(element);
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    await sendAndWait(element, 'Show');
+    await waitFor(element, '[data-live-view]');
+    shadow(element, '#live-action-export')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'json' }, bubbles: true, composed: true }));
+    element.reset();
+    await elementUpdated(element);
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    // A transport yielding a late event after reset hits onEvent's stale-generation guard (line 928),
+    // dispatching lr-stop on composer invokes () => this.stop() (line 1276),
+    // and a requestContext whose serialized size changes between refusal() and prepareTurn() drops context (line 962).
+    let ctxReads = 0;
+    let yieldedFirst = false;
+    let releaseLate!: () => void;
+    const lateReady = new Promise<void>(resolve => { releaseLate = resolve; });
+    let releaseStop!: () => void;
+    const stopReady = new Promise<void>(resolve => { releaseStop = resolve; });
+    let callNum = 0;
+    const lateEl = await fixture<LyraLiveChatElement>(html`<lr-live-chat
+      mode="server"
+      .catalog=${initialCatalog}
+      .requestContext=${{ toJSON: () => (++ctxReads <= 2 ? 'ok' : 'x'.repeat(5000)) }}
+      .transport=${{
+        mode: 'server' as const,
+        config: async () => serverConfig([{ id: 'model-a', label: 'Model A' }]),
+        async *send(): AsyncIterable<LiveWireEvent> {
+          callNum += 1;
+          yield { type: 'text', text: 'first' };
+          if (callNum === 1) {
+            yieldedFirst = true;
+            await lateReady;
+            yield { type: 'text', text: 'stale-late' };
+            yield doneEvent('Ping', 'first');
+          } else {
+            await stopReady;
+            yield { type: 'error', code: 'aborted' };
+          }
+        },
+      }}
+    ></lr-live-chat>`);
+    await waitFor(lateEl, '[part~="composer"]');
+    await elementUpdated(lateEl);
+    const lateComposer = shadow(lateEl, '[part~="composer"]') as HTMLElement & { value: string };
+    lateComposer.value = 'Ping';
+    lateComposer.dispatchEvent(new CustomEvent('lr-submit', { detail: { value: 'Ping' }, bubbles: true, composed: true }));
+    await waitUntil(() => yieldedFirst, 'first chunk yielded');
+    lateEl.reset();
+    releaseLate();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(lateEl.shadowRoot?.querySelectorAll('[data-turn]').length).to.equal(0);
+
+    // Trigger @lr-stop handler on composer (live-chat.class.ts:1276).
+    lateEl.requestContext = undefined;
+    lateComposer.value = 'Stop me';
+    lateComposer.dispatchEvent(new CustomEvent('lr-submit', { detail: { value: 'Stop me' }, bubbles: true, composed: true }));
+    await waitUntil(() => callNum === 2, 'second turn started');
+    lateComposer.dispatchEvent(new CustomEvent('lr-stop', { bubbles: true, composed: true }));
+    releaseStop();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
 });

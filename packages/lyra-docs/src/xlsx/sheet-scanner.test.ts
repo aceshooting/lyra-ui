@@ -117,3 +117,67 @@ test('ISO 8601 date cells (t="d") read, display, edit and round-trip as dates', 
   const reopened = await openSession(after);
   assert.deepEqual([cellAt(reopened, 'A1')!.kind, cellAt(reopened, 'A1')!.value, cellAt(reopened, 'A1')!.display], ['date', { date: '2027-01-02' }, '1/2/2027']);
 });
+
+test('scanner, workbook reader, and workbook state handle phonetic inline strings, edge markup, data tables, orphan shared formulas, and malformed parts', async () => {
+  // Inline string with phonetic run (<rPh>) strips phonetic text (sheet-scanner.ts:188, 245);
+  // customFormat row without s attribute defaults style to -1 (line 122);
+  // <dimension/> without ref is accepted (line 195);
+  // dataTable formula cell and orphan shared formula without text read cleanly (workbook-state.ts:157, dependencies.ts:123, sheet-cells.ts:35);
+  // unparseable ISO date cell falls back to text (workbook-state.ts:165);
+  // foreign depth-2 element in workbook.xml, <xf/> without numFmtId, and <numFmt> without formatCode open cleanly (workbook-reader.ts:97, 145, 151).
+  const rich = workbook({
+    properties: '<ext:extra xmlns:ext="urn:example:ext"><ext:child/></ext:extra>',
+    formats: '<numFmt numFmtId="165"/>',
+    styles: ['<xf fontId="0" fillId="0" borderId="0"/>'],
+    sheets: [{
+      before: '<dimension/>',
+      rows:
+        '<row r="1" customFormat="1">' +
+        '<c r="A1" t="inlineStr"><is><t>Kanji</t><rPh sb="0" eb="1"><t>furigana</t></rPh></is></c>' +
+        '<c r="B1" t="d"><v>not-a-date</v></c>' +
+        '<c r="C1"><f t="dataTable" ref="C1:D2"/><v>42</v></c>' +
+        '<c r="E1"><f t="shared" si="9"/><v>7</v></c>' +
+        '</row>',
+    }],
+  });
+  const session = await openSession(rich);
+  assert.equal(cellAt(session, 'A1')?.value, 'Kanji');
+  assert.deepEqual([cellAt(session, 'B1')?.kind, cellAt(session, 'B1')?.value], ['text', 'not-a-date']);
+  assert.deepEqual([cellAt(session, 'C1')?.kind, cellAt(session, 'C1')?.value], ['formula', { formula: '' }]);
+  assert.deepEqual([cellAt(session, 'E1')?.kind, cellAt(session, 'E1')?.value], ['formula', { formula: '' }]);
+
+  // Unknown object value key in setCells refuses invalid-option (workbook-state.ts:278).
+  assert.deepEqual(setCells(session, edit('A2', { unknown: 'x' } as never)), { ok: false, code: 'invalid-option', index: 0 });
+  // Editing a cell to a date, then writing back the identical date is a no-op (workbook-state.ts:250).
+  commit(session, edit('A2', { date: '2026-05-01' }));
+  const revAfterDate = session.snapshot().revision!.value;
+  const noopDate = setCells(session, edit('A2', { date: '2026-05-01' }));
+  assert.equal(noopDate.ok, true);
+  assert.equal(session.snapshot().revision!.value, revAfterDate);
+
+  // Overlapping column definitions mark sheet read-only unsupported-markup (sheet-scanner.ts:202).
+  const overlapCols = await openSession(sheetOf(row(1, number('A1', 1)), { before: '<cols><col min="1" max="2"/><col min="2" max="3"/></cols>' }));
+  assert.equal(overlapCols.can({ sheet: 0, row: 0, column: 0 }).reason, 'unsupported-markup');
+
+  // Missing col min/max, missing mergeCell ref, missing tablePart r:id (sheet-scanner.ts:199, 207, 208).
+  assert.equal(await openCode(sheetOf('', { before: '<cols><col max="2"/></cols>' })), 'invalid-document');
+  assert.equal(await openCode(sheetOf('', { before: '<cols><col min="1"/></cols>' })), 'invalid-document');
+  assert.equal(await openCode(sheetOf('', { after: '<mergeCells><mergeCell/></mergeCells>' })), 'invalid-document');
+  assert.equal(await openCode(sheetOf('', { after: '<tableParts><tablePart/></tableParts>' })), 'invalid-document');
+
+  // Oversized captured cell text > XLSX_LIMITS.text * 7 refuses resource-limit (sheet-scanner.ts:223).
+  assert.equal(await openCode(sheetOf(row(1, `<c r="A1" t="str"><v>${'a'.repeat(XLSX_LIMITS.text * 7 + 1)}</v></c>`))), 'resource-limit');
+
+  // Workbook reader limits & missing attributes (workbook-reader.ts:119, 145, 146, 209, 212).
+  assert.equal(await openCode(workbook({ sheets: [''], names: `<definedName name="Huge">${'A'.repeat(XLSX_LIMITS.formula * 7 + 1)}</definedName>` })), 'resource-limit');
+  assert.equal(await openCode(workbook({ sheets: [''], formats: '<numFmt formatCode="0"/>' })), 'invalid-document');
+  assert.equal(await openCode(workbook({ sheets: [''], formats: `<numFmt numFmtId="164" formatCode="${'0'.repeat(1_024 * 7 + 1)}"/>` })), 'resource-limit');
+  assert.equal(await openCode(workbook({
+    sheets: [{ rows: '', relations: [['t1', 'table', '../tables/t1.xml']] }],
+    parts: { 'xl/tables/t1.xml': `<table xmlns="${MAIN}" id="1"/>` },
+  })), 'invalid-document');
+  assert.equal(await openCode(workbook({
+    sheets: [{ rows: '', relations: [['p1', 'pivotTable', '../pivotTables/p1.xml']] }],
+    parts: { 'xl/pivotTables/p1.xml': `<pivotTableDefinition xmlns="${MAIN}"><location/></pivotTableDefinition>` },
+  })), 'invalid-document');
+});

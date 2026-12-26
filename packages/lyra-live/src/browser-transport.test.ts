@@ -537,7 +537,7 @@ test('browserTransport handles empty valid presets and an already-aborted send s
   const events = await collect(transport.send(request(), AbortSignal.abort()));
   assert.deepEqual(events, [{ type: 'error', code: 'aborted' }]);
 
-  // listModels throwing an uncoded Error falls back to modelsError 'failed'.
+  // listModels throwing an uncoded TypeError (non-Response) falls back to modelsError 'failed'.
   const uncoded = browserTransport({
     presets: ['openai'],
     keys: sendKeys,
@@ -546,4 +546,13 @@ test('browserTransport handles empty valid presets and an already-aborted send s
   });
   const uncodedCfg = await uncoded.config!(new AbortController().signal);
   assert.equal(uncodedCfg.providers[0]?.modelsError, 'provider-rejected');
+
+  const nullResponse = browserTransport({
+    presets: ['openai'],
+    keys: sendKeys,
+    catalog: liveDashboardCatalog,
+    fetch: (async () => null as unknown as Response) as typeof fetch,
+  });
+  const nullCfg = await nullResponse.config!(new AbortController().signal);
+  assert.equal(nullCfg.providers[0]?.modelsError, 'failed');
 });

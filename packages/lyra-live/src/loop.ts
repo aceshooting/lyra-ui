@@ -165,7 +165,7 @@ interface Round {
  * Stream one model call. One re-issue only for a `network` failure before the first event. `running`
  * holds the usage known so far, so a round that is stopped or breaks off still counts.
  */
-async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: { usage?: Partial<LiveUsage> }): Promise<Round> {
+async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: { usage?: Partial<LiveUsage> }): Promise<Round & { stop: NonNullable<Round['stop']> }> {
   for (let attempt = 0; ; attempt += 1) {
     const round: Round = { parts: [], calls: [], usage: {} };
     let seen = false;
@@ -213,7 +213,7 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
     if (o.signal.aborted) throw new TurnError('aborted');
     // A connector stream that ends without its stop event failed; its partial events are discarded.
     if (!round.stop) throw new TurnError('provider-stream');
-    return round;
+    return { ...round, stop: round.stop };
   }
 }
 
@@ -354,10 +354,10 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
         const costUsd = priceOf(o, usage);
         const done: LiveWireEvent = {
           type: 'done', provider: o.connector.provider, model: o.model, usage, usageSource: o.usageSource ?? 'provider',
-          stopReason: result.stop ?? 'end', history, ...(costUsd === undefined ? {} : { costUsd }),
+          stopReason: result.stop, history, ...(costUsd === undefined ? {} : { costUsd }),
         };
         o.onEvent(done);
-        return { ok: true, history, usage, stopReason: result.stop ?? 'end', ...(costUsd === undefined ? {} : { costUsd }) };
+        return { ok: true, history, usage, stopReason: result.stop, ...(costUsd === undefined ? {} : { costUsd }) };
       }
       if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
       if (result.calls.length) {

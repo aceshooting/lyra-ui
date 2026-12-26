@@ -99,3 +99,13 @@ test('date formats localize digits and day periods', () => {
   const jaPm = japanese.show(moment, classifyFormat('h:mm A/P'));
   assert.notEqual(jaAm, jaPm, 'short day periods must remain distinct across AM and PM');
 });
+
+test('overlong format codes, mixed invalid/valid number sections, and non-finite display values fall back safely', () => {
+  assert.deepEqual(classifyFormat('0'.repeat(1_025)), { kind: 'plain' });
+  const mixed = classifyFormat('# ?/?;0');
+  assert.equal(mixed.kind, 'number');
+  if (mixed.kind === 'number') assert.equal(mixed.percent, false);
+  const display = new NumberDisplay('en', false);
+  assert.equal(display.show(Number.NaN, { kind: 'general' }), 'NaN');
+  assert.equal(display.show(Number.POSITIVE_INFINITY, { kind: 'general' }), 'Infinity');
+});
