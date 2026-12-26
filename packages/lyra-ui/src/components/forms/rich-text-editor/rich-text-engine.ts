@@ -455,7 +455,7 @@ export function createRichTextEngine(
     editable: () => settings.editable(),
     nodeViews: {
       task_item: (node, editorView, getPos) =>
-        createTaskItemNodeView(node, editorView, getPos, () => settings.editable(), API_META),
+        createTaskItemNodeView(node, editorView, getPos, settings.editable, API_META),
     },
     dispatchTransaction(tr: Transaction) {
       const before = view.state;
@@ -518,18 +518,9 @@ export function createRichTextEngine(
 
   const listTypes = [nodes['bullet_list']!, nodes['ordered_list']!, nodes['task_list']!];
 
-  /** The text block the selection starts in (a select-all starts in the document itself). */
-  const firstTextblock = (state: EditorState): PMNode | null => {
-    const { $from, from, to } = state.selection;
-    if ($from.parent.isTextblock) return $from.parent;
-    let found: PMNode | null = null;
-    state.doc.nodesBetween(from, to, (node) => {
-      if (found) return false;
-      if (node.isTextblock) found = node;
-      return !found;
-    });
-    return found;
-  };
+  /** The text block the selection starts in (callers normalize `AllSelection` via `commandState`). */
+  const firstTextblock = (state: EditorState): PMNode | null =>
+    state.selection.$from.parent.isTextblock ? state.selection.$from.parent : null;
 
   const linkRange = (state: EditorState): { from: number; to: number } | null => {
     const { $from, from, to, empty } = state.selection;
@@ -629,16 +620,15 @@ export function createRichTextEngine(
     const link = marks['link']!;
     const { from, to, empty } = state.selection;
     if (!markApplies(state, link)) return false;
-    if (!dispatch) return true;
     const range = linkRange(state);
     const mark = link.create({ href });
     if (empty && !range) {
-      dispatch(state.tr.insert(from, schema.text(href, [mark])));
+      dispatch!(state.tr.insert(from, schema.text(href, [mark])));
       return true;
     }
     const start = range && empty ? range.from : from;
     const end = range && empty ? range.to : to;
-    dispatch(state.tr.removeMark(start, end, link).addMark(start, end, mark));
+    dispatch!(state.tr.removeMark(start, end, link).addMark(start, end, mark));
     return true;
   };
 
@@ -790,10 +780,6 @@ export function createRichTextEngine(
         return { html: currentHtml, removed, changed: false };
       }
       const serialized = serialize(doc);
-      if (options?.onlyIfChanged && serialized === serialize(view.state.doc)) {
-        cachedHtmlParsePolicy = parsePolicy;
-        return { html: serialized, removed, changed: false };
-      }
       cachedHtmlDoc = doc;
       cachedHtmlLinkPolicy = linkPolicy;
       cachedHtmlParsePolicy = parsePolicy;

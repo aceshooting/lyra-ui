@@ -214,4 +214,122 @@ describe('tree-select selection edges', () => {
   it('treats values that are not an array as an empty selection', () => {
     expect([...normalizeTreeSelectValues(null as never)]).to.deep.equal([]);
   });
+
+  it('handles hostile array length traps and non-array loadedChildren entries safely', () => {
+    const throwingLengthProxy = new Proxy([] as unknown[], {
+      getOwnPropertyDescriptor(target, prop) {
+        if (prop === 'length') throw new TypeError('blocked length');
+        return Reflect.getOwnPropertyDescriptor(target, prop);
+      },
+    });
+    const proxyIndex = normalizeTreeSelectNodes(throwingLengthProxy);
+    expect(proxyIndex.roots.length).to.equal(0);
+
+    const loaded = new Map<string, readonly { id: string; label: string }[]>([
+      ['branch', 'not-an-array' as unknown as readonly { id: string; label: string }[]],
+    ]);
+    const loadedIndex = normalizeTreeSelectNodes([{ id: 'branch', label: 'Branch', hasChildren: true }], loaded);
+    expect(loadedIndex.byId.get('branch')?.children.length).to.equal(0);
+    expect(loadedIndex.byId.get('branch')?.hasChildren).to.equal(false);
+  });
+
+  it('invalidates cached sibling states when a shared-value ancestor toggles in cascade both mode', () => {
+    const sharedIndex = normalizeTreeSelectNodes([
+      {
+        id: 'top',
+        label: 'Top',
+        children: [
+          {
+            id: 'groupA',
+            label: 'Group A',
+            value: 'shared-group',
+            children: [
+              { id: 'a1', label: 'A1' },
+              { id: 'a2', label: 'A2' },
+            ],
+          },
+          {
+            id: 'groupB',
+            label: 'Group B',
+            children: [
+              { id: 'peer', label: 'Peer', value: 'shared-group' },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const toggled = toggleTreeSelectNode(sharedIndex, 'a2', ['a1'], {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(toggled.changed).to.equal(true);
+    expect([...toggled.values].sort()).to.deep.equal(['a1', 'a2', 'shared-group', 'top']);
+  });
+
+  it('skips missing or disabled ancestors and reports unchanged when subtree values already match', () => {
+    const base = normalizeTreeSelectNodes([
+      {
+        id: 'parent',
+        label: 'Parent',
+        children: [
+          { id: 'child', label: 'Child' },
+          { id: 'off', label: 'Off', disabled: true },
+        ],
+      },
+    ]);
+    const unchanged = toggleTreeSelectNode(base, 'parent', ['parent', 'child'], {
+      multiple: true,
+      cascade: 'down',
+      leafOnly: false,
+    });
+    expect(unchanged.changed).to.equal(true);
+    expect(unchanged.values).to.deep.equal([]);
+
+    const bothUnchanged = toggleTreeSelectNode(base, 'parent', ['parent', 'child', 'off'], {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(bothUnchanged.changed).to.equal(true);
+
+    // When a branch is unchecked (mixed due to an unchecked non-selectable child) while all of its
+    // enabled selectable subtree values are already in currentValues, toggle reaches the end and returns changed: false.
+    const dupIndex = normalizeTreeSelectNodes([
+      {
+        id: 'p',
+        label: 'P',
+        value: 'v',
+        children: [
+          { id: 'c1', label: 'C1', value: 'c1' },
+          { id: 'c2', label: 'C2', value: 'c2', selectable: false },
+        ],
+      },
+    ]);
+    const noChange = toggleTreeSelectNode(dupIndex, 'p', ['v', 'c1'], {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(noChange.changed).to.equal(false);
+    expect(noChange.values).to.deep.equal(['v', 'c1']);
+
+    // Synthetic index with a missing ancestor id exercises the defensive ancestor skip.
+    const child = base.byId.get('child')!;
+    const syntheticChild = Object.freeze({
+      ...child,
+      ancestorIds: Object.freeze(['missing-ancestor', 'parent']),
+    });
+    const byId = new Map(base.byId);
+    byId.set('child', syntheticChild);
+    const syntheticIndex = Object.freeze({ ...base, byId });
+    const res = toggleTreeSelectNode(syntheticIndex, 'child', [], {
+      multiple: true,
+      cascade: 'both',
+      leafOnly: false,
+    });
+    expect(res.changed).to.equal(true);
+    expect([...res.values].sort()).to.deep.equal(['child', 'parent']);
+  });
 });

@@ -620,9 +620,7 @@ export function toggleTreeSelectNode(
           ? 'true'
           : anyChildTrueOrMixed
             ? 'mixed'
-            : nextSet.has(ancestor.value)
-              ? 'true'
-              : 'false';
+            : 'false';
         stateCache.set(ancestor.id, ancestorState);
 
         if (hadValue !== nextSet.has(ancestor.value)) {

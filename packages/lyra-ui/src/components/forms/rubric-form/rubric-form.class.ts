@@ -356,7 +356,7 @@ function normalizeRubricValue(value: unknown, keys: readonly RubricKey[]): Rubri
       if (score !== undefined) normalized[key.key] = score;
     } else if (key.type === 'category') {
       if (!hasEntry) continue;
-      const allowed = (key.options ?? []).map((option) => option.value);
+      const allowed = key.options!.map((option) => option.value);
       if (key.multiple) {
         const entries = projectRubricStringArray(entry);
         if (!entries) continue;
@@ -411,16 +411,7 @@ function sameErrorMessages(
 
 const rubricFormValueAdapter: FormValueAdapter<RubricValue> = {
   empty: EMPTY_VALUE,
-  toFormValue: (value) => {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return null;
-    }
-  },
-  isEmpty: (value) => Object.keys(value).length === 0,
-  fromAttribute: () => EMPTY_VALUE,
-  toAttribute: () => null,
+  toFormValue: (value) => JSON.stringify(value),
   fromFormState: (state) => {
     if (typeof state === 'string') {
       try {
@@ -659,7 +650,7 @@ export class LyraRubricForm extends FormAssociated(
   private _skippable = false;
   private readonly structuredValidity = new StructuredFormValidityController(this, {
     baseErrorMessage: () => this.customValidityMessage,
-    fieldErrors: () => (this.validationBarred ? {} : this._errors),
+    fieldErrors: () => this._errors,
     reportValidity: (prepare) => this.reportValidityWith(prepare),
     reveal: () => {
       this.syncFormState();
@@ -701,17 +692,8 @@ export class LyraRubricForm extends FormAssociated(
     this.markInteracted();
   }
 
-  protected override commitFormValue(_value: RubricValue): void {
-    if (!this._value) {
-      this.internals.setFormValue('{}', '{}');
-      return;
-    }
-    let formValue: string | null = null;
-    try {
-      formValue = JSON.stringify(this._value);
-    } catch {
-      formValue = null;
-    }
+  protected override commitFormValue(value: RubricValue): void {
+    const formValue = rubricFormValueAdapter.toFormValue(value);
     this.internals.setFormValue(formValue, formValue);
   }
 
@@ -929,7 +911,7 @@ export class LyraRubricForm extends FormAssociated(
     if (this.validationBarred || Object.keys(flags).length === 0) {
       this[SET_ANCHORED_VALIDITY]({});
     } else {
-      const message = Object.values(errors)[0] ?? '';
+      const message = Object.values(errors)[0]!;
       this[SET_ANCHORED_VALIDITY](flags, message);
     }
     this.structuredValidity?.publish();
@@ -1068,7 +1050,7 @@ export class LyraRubricForm extends FormAssociated(
     if (!this.isConnected || isLiveDisabled(this)) return;
     for (const key of this._keys) {
       // A checkbox group without options has no box to focus.
-      if (key.type === 'category' && key.multiple && (key.options ?? []).length === 0) continue;
+      if (key.type === 'category' && key.multiple && key.options!.length === 0) continue;
       const control = this.fieldElement(key.key)?.querySelector<HTMLElement>('.control');
       if (!control) continue;
       if (control.matches(':defined')) control.focus(options);
@@ -1235,7 +1217,7 @@ export class LyraRubricForm extends FormAssociated(
   }
 
   private renderCategoryControl(k: CategoryRubricKey, fieldId: string, current: unknown, hasError: boolean): TemplateResult {
-    const options = k.options ?? [];
+    const options = k.options!;
     const disabled = this.effectiveDisabled;
     const label = k.label ?? k.key;
     const description = k.description ? html`<span slot="hint" part="description">${k.description}</span>` : nothing;

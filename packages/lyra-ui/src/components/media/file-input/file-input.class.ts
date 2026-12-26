@@ -79,10 +79,7 @@ const EMPTY_FILES: readonly File[] = Object.freeze([]);
 const fileInputFormValueAdapter: FormValueAdapter<readonly File[]> = {
   empty: EMPTY_FILES,
   toFormValue: () => null,
-  isEmpty: (value) => value.length === 0,
-  fromAttribute: () => EMPTY_FILES,
   toAttribute: () => null,
-  fromFormState: () => EMPTY_FILES,
 };
 
 /** Most entries a programmatic `files` write is read for; later entries are ignored. */
@@ -740,7 +737,7 @@ export class LyraFileInput extends FormAssociated<
 
   private syncFormValue(): void {
     if (!this._files) {
-      this.internals.setFormValue(null);
+      this.internals.setFormValue(fileInputFormValueAdapter.toFormValue(EMPTY_FILES));
       return;
     }
     if (!this._fileName || this._files.length === 0) {
@@ -761,7 +758,7 @@ export class LyraFileInput extends FormAssociated<
       this.internals.setFormValue(submitted, state);
       return;
     }
-    const file = this._files[0] ?? null;
+    const file = this._files[0]!;
     this.internals.setFormValue(file, file);
   }
 
@@ -927,10 +924,7 @@ export class LyraFileInput extends FormAssociated<
     // Blob URLs are live document resources. A detached property write may update owned file
     // state, but must not recreate resources that `disconnectedCallback()` just retired;
     // `connectedCallback()` deterministically rebuilds them in the current owner realm.
-    if (!this.isConnected) {
-      if (changed) this.requestUpdate();
-      return;
-    }
+    if (!this.isConnected) return;
     if (canCreate) {
       for (const file of previewFiles) {
         if (!file.type.startsWith('image/') || this.thumbnailUrls.has(file)) continue;

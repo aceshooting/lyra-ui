@@ -227,24 +227,24 @@ function directoryOfPath(path: string): string {
 
 function collectBookTargetInfo(
   book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo | undefined,
+  manifestInfo: EpubArchiveManifestInfo,
 ): { readonly targets: ReadonlySet<string>; readonly baseDirs: readonly string[] } {
-  const targets = new Set<string>(manifestInfo?.manifestTargets ?? []);
-  const dirs = new Set<string>(['', ...(manifestInfo?.packageDirs ?? [])]);
+  const targets = new Set<string>(manifestInfo.manifestTargets);
+  const dirs = new Set<string>(['', ...manifestInfo.packageDirs]);
   for (const target of targets) {
     const dir = directoryOfPath(target);
     if (dir) dirs.add(dir);
   }
   const addTarget = (raw: unknown): void => {
     if (typeof raw !== 'string') return;
-    const cleaned = raw.replace(/^\/+/, '').split(/[#?]/, 1)[0] ?? '';
+    const cleaned = raw.replace(/^\/+/, '').split(/[#?]/, 1)[0]!;
     if (!cleaned || cleaned.includes('\\')) return;
     const normalized = resolveRelativeWithinRoot('', cleaned);
     if (!normalized) return;
     targets.add(normalized);
     const dir = directoryOfPath(normalized);
     if (dir) dirs.add(dir);
-    for (const pkgDir of manifestInfo?.packageDirs ?? []) {
+    for (const pkgDir of manifestInfo.packageDirs) {
       const joined = resolveRelativeWithinRoot(pkgDir, cleaned);
       if (joined) {
         targets.add(joined);
@@ -273,7 +273,7 @@ function collectBookTargetInfo(
 function isAllowedInternalChapterHref(
   rawHref: string,
   book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo | undefined,
+  manifestInfo: EpubArchiveManifestInfo,
   section?: unknown,
 ): boolean {
   const trimmed = rawHref.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
@@ -291,7 +291,7 @@ function isAllowedInternalChapterHref(
       if (typeof val === 'string' && val) {
         const secDir = directoryOfPath(val);
         candidateDirs.add(secDir);
-        for (const pkgDir of manifestInfo?.packageDirs ?? []) {
+        for (const pkgDir of manifestInfo.packageDirs) {
           const combined = resolveRelativeWithinRoot(pkgDir, val.replace(/^\/+/, ''));
           if (combined) candidateDirs.add(directoryOfPath(combined));
         }
@@ -309,7 +309,7 @@ function isInternalEpubHtmlLink(
   element: Element,
   rawHref: string | null,
   book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo | undefined,
+  manifestInfo: EpubArchiveManifestInfo,
   section?: unknown,
 ): boolean {
   return asciiLower(element.localName) === 'a'
@@ -329,7 +329,7 @@ function isLocalStylesheetLink(element: Element): boolean {
   if (!rawHref || rawHref.startsWith('#')) return false;
   if (/^blob:/i.test(rawHref)) return !/[\x00-\x1f\x7f]/.test(rawHref);
   if (!isSafeRelativeChapterHref(rawHref)) return false;
-  const pathPart = rawHref.split(/[#?]/, 1)[0] ?? '';
+  const pathPart = rawHref.split(/[#?]/, 1)[0]!;
   return resolveRelativeWithinRoot('', pathPart) !== null;
 }
 
@@ -342,7 +342,7 @@ const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
 function silenceChapterNetwork(
   chapter: Document,
   book: SafeEpubBook | undefined,
-  manifestInfo: EpubArchiveManifestInfo | undefined,
+  manifestInfo: EpubArchiveManifestInfo,
   section?: unknown,
 ): void {
   const root = chapter.documentElement;
@@ -638,7 +638,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   // the response -- the rendition, its events, search and anchors -- because those outlive it.
   private readonly sourceHost = new ViewerSourceHostController<string>(this, {
     localize: this.localize.bind(this),
-    fallbackErrorMessage: () => this.localize('ebookViewerLoadError'),
     load: (response, token) => this.openBook(response, token),
     onError: ({ failure }) => {
       this.failCurrentLoad(failure);
@@ -1063,12 +1062,21 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     return translated;
   }
 
-  private displayLocation(location: string): void {
+  private liveRenditionContext(): {
+    readonly rendition: SafeEpubRendition;
+    readonly generation: number;
+    readonly ownerView: NonNullable<Document['defaultView']>;
+  } | null {
     const rendition = this.rendition;
-    if (!rendition) return;
-    const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
-    if (!ownerView) return;
+    if (!rendition || !ownerView) return null;
+    return { rendition, generation: this.generation, ownerView };
+  }
+
+  private displayLocation(location: string): void {
+    const ctx = this.liveRenditionContext();
+    if (!ctx) return;
+    const { rendition, generation, ownerView } = ctx;
     try {
       void Promise.resolve(rendition.display(location)).catch((error: unknown) => {
         this.reportRenditionFailure(error, rendition, generation, ownerView);
@@ -1100,11 +1108,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   }
 
   private runRenditionNavigation(action: 'previous' | 'next'): void {
-    const rendition = this.rendition;
-    if (!rendition) return;
-    const generation = this.generation;
-    const ownerView = this.ownerDocument.defaultView;
-    if (!ownerView) return;
+    const ctx = this.liveRenditionContext();
+    if (!ctx) return;
+    const { rendition, generation, ownerView } = ctx;
     const token = ++this.navigationToken;
     this.pendingNavigation = token;
     // A navigation that settles without relocating (already at the edge) must not leave the
@@ -1199,16 +1205,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const operation = this.anchorOperationGeneration;
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
-    if (!rendition || !ownerView) return false;
+    if (!this.isConnected || !rendition || !ownerView) return false;
     this.anchorAttempt = { operation, generation, book, rendition };
     if (anchor.kind === 'cfi') {
-      if (
-        operation !== this.anchorOperationGeneration
-        || !this.isCurrentLoad(generation, ownerView)
-        || rendition !== this.rendition
-        || this.currentBook() !== book
-      )
-        return false;
       await rendition.display(anchor.cfi);
       return operation === this.anchorOperationGeneration
         && this.isCurrentLoad(generation, ownerView)
@@ -1304,7 +1303,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const ownerView = this.ownerDocument.defaultView;
     const work = new ViewerSearchWorkBudget();
     for (const cfi of this.paintedHighlightCfis) {
-      if (!work.consume(cfi)) break;
       rendition.annotations.remove(cfi, 'highlight');
     }
     this.paintedHighlightCfis = [];
@@ -1630,7 +1628,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** epub.js creates one iframe per chapter inside the mount; a frame needs its own name. */
   private titleChapterFrames(): void {
     const title = this.regionName();
-    for (const frame of this.mountRef.value?.querySelectorAll('iframe') ?? []) {
+    for (const frame of this.mountRef.value!.querySelectorAll('iframe')) {
       if (!frame.hasAttribute('title') || frame.dataset['lyraTitle'] !== undefined) {
         frame.setAttribute('title', title);
         frame.dataset['lyraTitle'] = '';
@@ -1646,7 +1644,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private syncChapterFrames(): void {
     this.titleChapterFrames();
     const activeDocs = new Set<Document>();
-    for (const frame of this.mountRef.value?.querySelectorAll('iframe') ?? []) {
+    for (const frame of this.mountRef.value!.querySelectorAll('iframe')) {
       let doc: Document | null = null;
       try {
         doc = frame.contentDocument;
@@ -1670,17 +1668,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     if (!binding) {
       const links = new Set<Element>();
       const intercept = (event: Event): void => {
-        if (!this.isConnected || !this.book || !this.rendition) return;
         const key = event.type === 'keydown';
         if (key && (event as KeyboardEvent).key !== 'Enter') return;
         const target = event.composedPath().find((node): node is Element =>
           isElementNode(node) && this.chapterLinkDestinations.has(node));
         if (!target) return;
-        const href = this.chapterLinkDestinations.get(target);
-        if (!href) return;
+        const href = this.chapterLinkDestinations.get(target)!;
         const accepted = !event.defaultPrevented && (key
-          ? (event as KeyboardEvent).key === 'Enter'
-          : (event as MouseEvent).button === (event.type === 'auxclick' ? 1 : 0));
+          || (event as MouseEvent).button === (event.type === 'auxclick' ? 1 : 0));
         event.preventDefault();
         event.stopImmediatePropagation();
         if (accepted) this.activateChapterLink(href);
@@ -1702,7 +1697,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       if (local === 'a' || local === 'area') {
         const captured = element.getAttribute('data-viewer-href');
         const rawHref = captured ?? readChapterLinkHref(element);
-        if (!captured && isInternalEpubHtmlLink(element, rawHref, this.book, this.bookManifestInfo)) {
+        if (!captured && isInternalEpubHtmlLink(element, rawHref, this.book, this.bookManifestInfo!)) {
           for (const attr of LINK_DANGEROUS_ATTRS) element.removeAttribute(attr);
           continue;
         }
@@ -1746,12 +1741,12 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private activateChapterLink(href: string): void {
     const mode = this.links;
     if (this.activatingLink || (mode !== 'event' && mode !== 'native')) return;
-    const book = this.book;
-    const rendition = this.rendition;
+    const book = this.book!;
+    const rendition = this.rendition!;
     const generation = this.generation;
     const ownerDoc = this.ownerDocument;
     const ownerView = ownerDoc.defaultView;
-    if (!book || !rendition || !ownerView) return;
+    if (!ownerView) return;
     this.activatingLink = true;
     try {
       const uncanceled = !this.emit('lr-link-activate', { href }, { cancelable: true }).defaultPrevented;

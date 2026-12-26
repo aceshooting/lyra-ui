@@ -5,6 +5,7 @@ import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-upd
 import { twoFrames } from '../../../../test/frames.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
+import { __setProseMirrorImporterForTesting, clearProseMirrorCache, loadProseMirror } from './prosemirror-loader.js';
 import type { LyraRichTextAction, LyraRichTextEditor } from './rich-text-editor.class.js';
 import '../../lr-rich-text-editor.js';
 
@@ -388,5 +389,165 @@ describe('<lr-rich-text-editor> slotted toolbar boundaries', () => {
     el.remove();
     expect(el.isConnected).to.equal(false);
     expect(good.getAttribute('slot')).to.equal('toolbar-end');
+  });
+
+  it('re-syncs roving tabindex when a slotted toolbar control mutates its disabled attribute', async () => {
+    const el = await mounted(html`<lr-rich-text-editor label="Notes" actions="bold italic">
+      <button slot="toolbar-start" type="button">Custom</button>
+    </lr-rich-text-editor>`);
+    const slottedBtn = el.querySelector<HTMLButtonElement>('button[slot="toolbar-start"]')!;
+    await waitUntil(() => slottedBtn.tabIndex === 0 || toolButton(el, 'bold').tabIndex === 0);
+    slottedBtn.focus();
+    await waitUntil(() => slottedBtn.tabIndex === 0);
+    slottedBtn.disabled = true;
+    await waitUntil(() => toolButton(el, 'bold').tabIndex === 0, 'bold became active tab stop after slotted disable');
+    slottedBtn.disabled = false;
+    await waitUntil(() => slottedBtn.tabIndex === 0, 'slotted stop reclaimed active tab stop');
+    expect(toolButton(el, 'bold').tabIndex).to.equal(-1);
+  });
+
+  it('marks required editor touched when native invalid fires on form submission', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-rich-text-editor name="body" label="Body" required></lr-rich-text-editor>
+    </form>`);
+    const el = form.querySelector<LyraRichTextEditor>('lr-rich-text-editor')!;
+    expect(await el.editorReady).to.equal(true);
+    await el.updateComplete;
+    expect(el.matches(':state(user-invalid)')).to.equal(false);
+    el.dispatchEvent(new Event('invalid', { cancelable: true }));
+    await el.updateComplete;
+    expect(el.matches(':state(user-invalid)')).to.equal(true);
+  });
+
+  it('preserves content selection on primary toolbar mousedown and handles non-button and active-link toolbar states', async () => {
+    const el = await mounted(html`<lr-rich-text-editor
+      label="Notes"
+      actions="bold link undo"
+      value='<p><a href="https://example.test/doc">Link</a></p>'
+    ></lr-rich-text-editor>`);
+    const boldBtn = toolButton(el, 'bold');
+    const undoBtn = toolButton(el, 'undo') as HTMLButtonElement;
+    const linkBtn = toolButton(el, 'link');
+    const formatting = part(el, 'formatting')!;
+
+    // Primary mousedown on a toolbar button while content holds focus prevents default so selection stays highlighted.
+    el.focus();
+    await el.updateComplete;
+    const primaryDown = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+    boldBtn.dispatchEvent(primaryDown);
+    expect(primaryDown.defaultPrevented).to.equal(true);
+
+    // Secondary mousedown or mousedown on the formatting group background does not prevent default.
+    const secondaryDown = new MouseEvent('mousedown', { button: 2, bubbles: true, cancelable: true });
+    boldBtn.dispatchEvent(secondaryDown);
+    expect(secondaryDown.defaultPrevented).to.equal(false);
+    const bgDown = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+    formatting.dispatchEvent(bgDown);
+    expect(bgDown.defaultPrevented).to.equal(false);
+
+    // Click on formatting text node, background, disabled button, or unknown action button are all ignored cleanly.
+    const textProbe = document.createTextNode(' ');
+    formatting.append(textProbe);
+    textProbe.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    textProbe.remove();
+    formatting.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(undoBtn.disabled).to.equal(true);
+    undoBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    const bogus = document.createElement('button');
+    bogus.setAttribute('data-tool', '');
+    bogus.setAttribute('data-action', 'not-a-real-action');
+    formatting.append(bogus);
+    bogus.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    bogus.remove();
+
+    // Pointer click (detail: 1) vs keyboard click (detail: 0) on a formatting button.
+    el.select();
+    boldBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(el.value).to.include('<strong>');
+
+    // Opening the link editor while selection is on an active link exercises the active link toolbar state key.
+    el.focus();
+    await sendKeys({ press: 'ArrowRight' });
+    linkBtn.click();
+    await waitUntil(() => part(el, 'link-editor') !== null, 'link editor opened');
+    el.select();
+    await el.updateComplete;
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => part(el, 'link-editor') === null, 'link editor closed');
+
+    // If the link-editor panel is missing before the async overlay setup completes, linkEditorOpen resets cleanly.
+    linkBtn.click();
+    await el.updateComplete;
+    part(el, 'link-editor')?.remove();
+    await twoFrames();
+    expect(part(el, 'link-editor') === null).to.equal(true);
+  });
+
+  it('tracks valueAtFocus across detach/reconnect and fails closed when startEngine loses connection or mount surface', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <lr-rich-text-editor label="Notes" value="<p>start</p>"></lr-rich-text-editor>
+    </div>`);
+    const el = host.querySelector<LyraRichTextEditor>('lr-rich-text-editor')!;
+    expect(await el.editorReady).to.equal(true);
+
+    // Dispatch a non-browser focus on content (so el.remove() fires no blur) to keep valueAtFocus set
+    // across the detached write and initial canonicalization on reconnect.
+    el.blur();
+    content(el).dispatchEvent(new FocusEvent('focus', { bubbles: false }));
+    el.remove();
+    expect(el.isConnected).to.equal(false);
+    el.value = '<p>clean</p><script>bad()</script>';
+    host.append(el);
+    expect(await el.editorReady).to.equal(true);
+    expect(el.value).to.equal('<p>clean</p>');
+
+    // Test startEngine races with a deferred ProseMirror loader (do not await editor.updateComplete before resolving
+    // the loader because getUpdateComplete() awaits enginePending).
+    const realKit = (await loadProseMirror())!;
+    try {
+      let resolveKit!: (kit: unknown) => void;
+      clearProseMirrorCache();
+      __setProseMirrorImporterForTesting(() => new Promise((resolve) => { resolveKit = resolve; }));
+
+      const disconnecting = document.createElement(tag('rich-text-editor')) as LyraRichTextEditor;
+      host.append(disconnecting);
+      await waitUntil(() => part(disconnecting, 'content') !== null && typeof resolveKit === 'function', 'mounted');
+      // Resolve peers BEFORE queuing the Lit update so Promise.all settles first while isUpdatePending is true,
+      // and performUpdate disconnects the element before super.getUpdateComplete() resolves.
+      const updateHook = disconnecting as unknown as { performUpdate(): void };
+      const originalPerformUpdate = updateHook.performUpdate.bind(disconnecting);
+      let detachOnUpdate = true;
+      updateHook.performUpdate = () => {
+        originalPerformUpdate();
+        if (detachOnUpdate) {
+          detachOnUpdate = false;
+          disconnecting.remove();
+        }
+      };
+      const readyDisconnected = disconnecting.editorReady;
+      // Queue the Lit update in the same tick Promise.all settles so startEngine sees isUpdatePending === true
+      // and awaits super.getUpdateComplete(), during which performUpdate removes the element.
+      void loadProseMirror().then(() => {
+        disconnecting.label = 'Pending update';
+      });
+      resolveKit(realKit);
+      expect(await readyDisconnected).to.equal(false);
+
+      // Missing [part="content"] mount surface after peers resolve fails closed with unavailable state.
+      clearProseMirrorCache();
+      __setProseMirrorImporterForTesting(() => new Promise((resolve) => { resolveKit = resolve; }));
+      const missingMount = document.createElement(tag('rich-text-editor')) as LyraRichTextEditor;
+      host.append(missingMount);
+      await waitUntil(() => part(missingMount, 'content') !== null && typeof resolveKit === 'function', 'mounted 2');
+      part(missingMount, 'content')?.remove();
+      const readyMissing = missingMount.editorReady;
+      resolveKit(realKit);
+      expect(await readyMissing).to.equal(false);
+      expect(missingMount.matches(':state(unavailable)')).to.equal(true);
+      missingMount.remove();
+    } finally {
+      __setProseMirrorImporterForTesting(undefined);
+      clearProseMirrorCache();
+    }
   });
 });

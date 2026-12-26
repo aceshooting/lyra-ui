@@ -605,3 +605,159 @@ it('names shortcuts for both platforms and ignores missing toolbar stops', () =>
   expect(() => focusToolbarStop(undefined)).not.to.throw();
   expect(slottedToolbarRoots(document.createElement('div'), 'toolbar-end').length).to.equal(0);
 });
+
+it('guards cut, dragover without dataTransfer, empty sanitized drop, AllSelection textblock lookup, image detection, and link-scheme setContent equivalence', async () => {
+  const el = await mounted(html`<lr-rich-text-editor
+    label="Notes"
+    images="remote"
+    link-schemes="https mailto"
+    value='<hr><p>one</p><p>two</p>'
+  ></lr-rich-text-editor>`);
+
+  // A document containing only a horizontal rule exercises firstTextblock's nodesBetween non-textblock path.
+  el.value = '<hr>';
+  await el.updateComplete;
+  el.select();
+  expect(el.canApplyFormat('heading')).to.equal(false);
+
+  // AllSelection across <hr> and multiple paragraphs exercises firstTextblock lookup.
+  el.value = '<hr><p>one</p><p>two</p>';
+  await el.updateComplete;
+  el.select();
+  expect(el.applyFormat('heading', { level: 2 })).to.equal(true);
+  expect(el.value).to.include('<h2>one</h2>');
+
+  // Cut event in editable vs readonly modes exercises handleDOMEvents.cut.
+  const editableCut = new ClipboardEvent('cut', { bubbles: true, cancelable: true });
+  content(el).dispatchEvent(editableCut);
+  el.readonly = true;
+  await el.updateComplete;
+  const readonlyCut = new ClipboardEvent('cut', { bubbles: true, cancelable: true });
+  content(el).dispatchEvent(readonlyCut);
+  el.readonly = false;
+  await el.updateComplete;
+
+  // Dragover without dataTransfer, with partial dataTransfer (no files), and with text-only items.
+  const noDtDrag = new Event('dragover', { bubbles: true, cancelable: true });
+  content(el).dispatchEvent(noDtDrag);
+  const partialDtDrag = new Event('dragover', { bubbles: true, cancelable: true });
+  Object.defineProperty(partialDtDrag, 'dataTransfer', { value: { types: [], items: [{ kind: 'string' }] } });
+  content(el).dispatchEvent(partialDtDrag);
+  const textDrag = new DragEvent('dragover', {
+    dataTransfer: transferOf({ 'text/plain': 'ok' }),
+    bubbles: true,
+    cancelable: true,
+  });
+  content(el).dispatchEvent(textDrag);
+
+  // Dropping HTML that sanitizes completely to empty exercises handleDrop's slice.size === 0 branch.
+  el.images = 'none';
+  el.value = '<p>keep</p>';
+  await el.updateComplete;
+  const filteredEmpty = oneEvent(el, 'lr-content-filtered');
+  drop(el, transferOf({ 'text/html': '<img src="https://example.test/blocked.png">' }));
+  expect((await filteredEmpty).detail).to.deep.equal({ source: 'drop', removed: 1 });
+  expect(el.value).to.equal('<p>keep</p>');
+
+  // Image-only document: getText() populates cachedTextDoc with '', then required validity/hasContent runs docHasImage.
+  el.images = 'remote';
+  el.required = true;
+  el.value = '<p><img src="https://example.test/photo.png" alt="Photo"></p>';
+  await el.updateComplete;
+  expect(el.textContent).to.equal('');
+  expect(el.checkValidity()).to.equal(true);
+
+  // Narrowing linkSchemes makes view.state.doc serialize without the mailto link so a subsequent equal-HTML
+  // write hits setContent's serialized-equality short-circuit even though doc.eq() is false.
+  el.value = '<p><a href="mailto:user@example.test">mail</a></p>';
+  await el.updateComplete;
+  el.linkSchemes = 'https';
+  await el.updateComplete;
+  el.value = '<p>mail</p>';
+  await el.updateComplete;
+  expect(el.value).to.equal('<p>mail</p>');
+
+  // Direct engine test for hasImage(), link-scheme serialized-equality short-circuit, and rectAround() catch resilience.
+  const kit = (await loadProseMirror())!;
+  const purify = (await loadDompurify())!;
+  const mount = document.createElement('div');
+  mount.style.whiteSpace = 'pre-wrap';
+  document.body.append(mount);
+  let engine: RichTextEngine | undefined;
+  try {
+    let schemes: string | null = 'https mailto';
+    let engineEditable = true;
+    engine = createRichTextEngine(kit, purify, mount, '<p><img src="https://example.test/a.png" alt=""></p>', {
+      images: () => 'remote',
+      headingLevels: () => '2 3',
+      linkSchemes: () => schemes,
+      linkTarget: () => '',
+      linkRel: () => '',
+      inputRules: () => true,
+      editable: () => engineEditable,
+      attributes: () => ({}),
+    }, {
+      documentChanged: () => {},
+      selectionChanged: () => {},
+      filtered: () => {},
+      keydown: () => false,
+      paste: () => false,
+    }, false);
+    expect(engine.hasImage()).to.equal(true);
+    expect(engine.getText()).to.equal('');
+    expect(engine.hasContent()).to.equal(true);
+    expect(engine.hasImage()).to.equal(true);
+
+    // Narrow linkSchemes and re-apply content so the disallowed mailto link is stripped on re-parse.
+    engine.setContent('<p><a href="mailto:user@example.test">mail</a></p>');
+    schemes = 'https';
+    const narrowed = engine.setContent('<p>mail</p>', { onlyIfChanged: true });
+    expect(narrowed.changed).to.equal(true);
+    expect(narrowed.html).to.equal('<p>mail</p>');
+
+    // Simulate DOMRect constructor throwing so rectAround catches and returns null.
+    const OriginalDOMRect = window.DOMRect;
+    window.DOMRect = function ThrowingDOMRect(): DOMRect {
+      throw new TypeError('blocked rect');
+    } as unknown as typeof DOMRect;
+    try {
+      expect(engine.caretRect()).to.equal(null);
+      expect(engine.selectionRect()).to.equal(null);
+    } finally {
+      window.DOMRect = OriginalDOMRect;
+    }
+
+    // Exercise trusted beforeinput('historyUndo') — matching Edit > Undo / touchbar undo that
+    // bypasses ProseMirror's keydown keymap — in both editable and non-editable states.
+    engine.setContent('<p>hello</p>');
+    engine.focus();
+    await sendKeys({ type: 'x' });
+    expect(engine.getHtml()).to.equal('<p>xhello</p>');
+    let sawTrustedUndo = false;
+    const observeUndo = (event: Event): void => {
+      if (event.isTrusted && (event as InputEvent).inputType === 'historyUndo') sawTrustedUndo = true;
+    };
+    const bypassKeydown = (event: KeyboardEvent): void => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.stopImmediatePropagation();
+      }
+    };
+    mount.addEventListener('beforeinput', observeUndo, true);
+    window.addEventListener('keydown', bypassKeydown, true);
+    try {
+      engineEditable = false;
+      await sendKeys({ press: `${MOD}+z` });
+      expect(engine.getHtml()).to.equal('<p>xhello</p>');
+      sawTrustedUndo = false;
+      engineEditable = true;
+      await sendKeys({ press: `${MOD}+z` });
+      expect(engine.getHtml()).to.equal(sawTrustedUndo ? '<p>hello</p>' : '<p>xhello</p>');
+    } finally {
+      window.removeEventListener('keydown', bypassKeydown, true);
+      mount.removeEventListener('beforeinput', observeUndo, true);
+    }
+  } finally {
+    engine?.destroy();
+    mount.remove();
+  }
+});

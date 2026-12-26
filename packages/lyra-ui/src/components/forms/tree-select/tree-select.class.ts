@@ -40,7 +40,6 @@ import {
 import { finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
 import {
   deferredPlaceReady,
   waitForDeferredPlacement,
@@ -303,7 +302,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);
-  private readonly focusFrame = new OwnedFrame(this);
   private readonly adornmentObserver = new OwnedResizeObserver(this, (entries) =>
     this.scheduleAdornmentInsets(entries),
   );
@@ -594,7 +592,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   override disconnectedCallback(): void {
     this.lazyLoader.cancelInFlight();
-    this.focusFrame.cancel();
     this.adornmentObserver.disconnect();
     this.releaseExternalDescription();
     this.teardownPopup(false);
@@ -610,7 +607,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.focusFrame.cancel();
     this.releaseExternalDescription();
     if (this.hasUpdated) this.syncExternalDescription();
     this.teardownPopup(false);
@@ -840,12 +836,11 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
   }
 
   private activatePopup(): void {
-    if (!this.isConnected) return;
     this.teardownPopup(false);
     this.restoreFocusOnClose = true;
     this.overlayHandle = activateOverlay({
       host: this,
-      panel: () => this.popupElement ?? null,
+      panel: () => this.popupElement!,
       modal: false,
       trapFocus: false,
       onEscape: () => {
@@ -856,7 +851,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         this.restoreFocusOnClose = false;
         void this.hide();
       },
-      restoreFocusTo: () => this.triggerElement ?? null,
+      restoreFocusTo: () => this.triggerElement!,
     });
     this.popupController.bindPointer();
     const anchor = this.triggerElement;
@@ -876,17 +871,10 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
           }
         },
       });
-    } else if (this.searchable) {
-      this.focusFrame.schedule(() => {
-        if (this._open && !this.isInteractionBlocked()) {
-          this.searchInputElement?.focus();
-        }
-      });
     }
   }
 
   private teardownPopup(restoreFocus: boolean): void {
-    this.focusFrame.cancel();
     this.stopPlacement?.();
     this.stopPlacement = undefined;
     this.popupController.unbindPointer();
@@ -897,8 +885,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
 
   private syncExternalDescription(): void {
     if (!this.isConnected) return;
-    const target = this.triggerElement;
-    if (!target) return;
+    const target = this.triggerElement!;
     if (this.externalDescriptionLease) {
       this.externalDescriptionLease.update(target);
     } else {
@@ -1036,7 +1023,6 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
       return;
     }
 
-    if (this._expandedIds.has(node.id)) return;
     const next = new Set(this._expandedIds);
     next.add(node.id);
     this._expandedIds = next;
@@ -1070,7 +1056,7 @@ export class LyraTreeSelect extends FormAssociated(LyraTreeSelectBase) {
         nextExpanded.add(node.id);
         this._expandedIds = nextExpanded;
         this._treeRevision += 1;
-        const updatedNode = this._index.byId.get(node.id) ?? node;
+        const updatedNode = this._index.byId.get(node.id)!;
         this.emit('lr-expand', Object.freeze({ id: updatedNode.id, node: updatedNode.snapshot }));
       },
       onError: () => {

@@ -144,13 +144,16 @@ const ENGINE_SILENT_PROPS: ReadonlySet<PropertyKey> = new Set<PropertyKey>([
 type EngineState = 'idle' | 'loading' | 'ready' | 'unavailable';
 
 let engineModulePromise: Promise<typeof import('./rich-text-engine.js') | null> | undefined;
-function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.js') | null> {
-  if (!engineModulePromise) {
-    engineModulePromise = import('./rich-text-engine.js').catch(() => {
-      engineModulePromise = undefined;
-      return null;
-    });
+async function fetchRichTextEngineModule(): Promise<typeof import('./rich-text-engine.js') | null> {
+  try {
+    return await import('./rich-text-engine.js');
+  } catch {
+    engineModulePromise = undefined;
+    return null;
   }
+}
+function loadRichTextEngineModule(): Promise<typeof import('./rich-text-engine.js') | null> {
+  if (!engineModulePromise) engineModulePromise = fetchRichTextEngineModule();
   return engineModulePromise;
 }
 
@@ -461,7 +464,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   private enginePending: Promise<boolean> | undefined;
   private settleEnginePending: ((ready: boolean) => void) | undefined;
   private readyPromise: Promise<boolean>;
-  private resolveReady: (ready: boolean) => void = () => {};
+  private resolveReady!: (ready: boolean) => void;
   private syncingFromEngine = false;
   private valueAtFocus: string | null = null;
   private valueWriteGeneration = 0;
@@ -869,7 +872,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     const generation = ++this.engineGeneration;
     this.engineStarting = true;
     let settled = false;
-    let settle: (ready: boolean) => void = () => {};
+    let settle!: (ready: boolean) => void;
     const pending = new Promise<boolean>((resolve) => {
       settle = (ready: boolean) => {
         if (settled) return;
@@ -1063,8 +1066,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private onDocumentChanged(origin: 'user' | 'api'): void {
-    const engine = this.engine;
-    if (!engine) return;
+    const engine = this.engine!;
     this.syncValueFromEngine(engine);
     engine.syncAttributes();
     dispatchNativeInputEvent(this, { inputType: origin === 'api' ? 'insertReplacementText' : '' });
@@ -1073,11 +1075,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private computeToolbarStateKey(
-    engine: RichTextEngine | undefined,
+    engine: RichTextEngine,
     actions: readonly LyraRichTextAction[],
   ): { key: string; active: LyraRichTextAction[] } {
     const active: LyraRichTextAction[] = [];
-    if (!engine) return { key: '', active };
     let activeBits = 0;
     let enabledBits = 0;
     for (let i = 0; i < actions.length; i++) {
@@ -1095,14 +1096,14 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private onSelectionChanged(): void {
-    const engine = this.engine;
+    const engine = this.engine!;
     const actions = this.parsedActions();
     const { key: toolbarKey, active } = this.computeToolbarStateKey(engine, actions);
     if (!this.readonly && toolbarKey !== this.lastToolbarStateKey) {
       this.lastToolbarStateKey = toolbarKey;
       this.requestUpdate('selectionVersion', null);
     }
-    if (!engine || isLiveDisabled(this)) return;
+    if (isLiveDisabled(this)) return;
     const [from, to] = engine.selectionRange();
     const key = `${from}:${to}:${this.value.length}:${active.join(' ')}`;
     if (key === this.lastSelection) return;
@@ -1166,8 +1167,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       if (this.taskList && !filtered.includes('task-list')) extras.push('task-list');
       if (this.table && !filtered.includes('table')) extras.push('table');
       if (extras.length > 0) {
-        const at = insertAfter >= 0 ? insertAfter + 1 : filtered.length;
-        filtered.splice(at, 0, ...extras);
+        filtered.splice(insertAfter + 1, 0, ...extras);
       }
     }
     this.cachedActionsKey = cacheKey;
@@ -1186,8 +1186,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       return false;
     }
     if (this.readonly || isLiveDisabled(this)) return false;
-    const engine = this.engine;
-    if (!engine) return false;
+    const engine = this.engine!;
     const offered = this.parsedActions().filter((action) => action !== 'undo' && action !== 'redo');
     const action = richTextShortcutAction(event, offered, this.shortcutIsMac);
     if (!action) return false;
@@ -1428,32 +1427,43 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.linkInvalid = false;
     this.linkEditorOpen = true;
     const generation = ++this.linkOverlayGeneration;
+    void this.activateLinkOverlay(generation);
+  }
+
+  private async activateLinkOverlay(generation: number): Promise<void> {
     // Load the nonmodal overlay stack lazily so editing without the link popover avoids pulling
     // the overlay stack into the editor's eager bundle.
-    const overlayLoader = import('../../../internal/nonmodal-overlay-manager.js').catch(() => undefined);
-    void Promise.all([this.updateComplete, overlayLoader]).then(([, overlayModule]) => {
-      if (
-        generation !== this.linkOverlayGeneration ||
-        !this.linkEditorOpen ||
-        !this.isConnected ||
-        this.readonly ||
-        isLiveDisabled(this)
-      ) return;
-      const panel = this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]');
-      if (!panel) {
-        this.linkEditorOpen = false;
-        return;
-      }
-      this.linkOverlay?.deactivate({ restoreFocus: false });
-      this.linkOverlay = overlayModule?.activateNonmodalOverlay({
-        host: this,
-        panel: () => this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]'),
-        onEscape: () => this.closeLinkEditor(true),
-        restoreFocusTo: () => this.contentEl ?? null,
-      });
-      this.linkInputEl?.focus();
-      this.linkInputEl?.select();
+    let overlayModule: typeof import('../../../internal/nonmodal-overlay-manager.js') | undefined;
+    try {
+      const [, loaded] = await Promise.all([
+        this.updateComplete,
+        import('../../../internal/nonmodal-overlay-manager.js'),
+      ]);
+      overlayModule = loaded;
+    } catch {
+      await this.updateComplete;
+    }
+    if (
+      generation !== this.linkOverlayGeneration ||
+      !this.linkEditorOpen ||
+      !this.isConnected ||
+      this.readonly ||
+      isLiveDisabled(this)
+    ) return;
+    const panel = this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]');
+    if (!panel) {
+      this.linkEditorOpen = false;
+      return;
+    }
+    this.linkOverlay?.deactivate({ restoreFocus: false });
+    this.linkOverlay = overlayModule?.activateNonmodalOverlay({
+      host: this,
+      panel: () => this.renderRoot.querySelector<HTMLElement>('[part="link-editor"]'),
+      onEscape: () => this.closeLinkEditor(true),
+      restoreFocusTo: this.contentEl,
     });
+    this.linkInputEl?.focus();
+    this.linkInputEl?.select();
   }
 
   private closeLinkEditor(returnFocus: boolean): void {

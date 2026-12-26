@@ -251,6 +251,7 @@ export function renderTransferPane(props: TransferPaneRenderProps): TemplateResu
           ${props.searchQuery.length > 0 && !props.disabled
             ? html`<button
                 part="search-clear"
+                data-pane=${props.pane}
                 type="button"
                 aria-label=${props.clearLabel}
                 @click=${props.onSearchClear}

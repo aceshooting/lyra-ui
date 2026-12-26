@@ -590,7 +590,7 @@ export class LyraTransferList extends FormAssociated(
 
   private buttonFocusFallbacks(control: HTMLElement): (HTMLElement | null | undefined)[] {
     if (control.getAttribute('part') === 'search-clear') {
-      const pane: TransferPaneId = control.closest('[part~="selected-pane"]')
+      const pane: TransferPaneId = control.dataset['pane'] === 'selected'
         ? 'selected'
         : 'available';
       const paneSelector =
@@ -611,14 +611,11 @@ export class LyraTransferList extends FormAssociated(
         this.primaryFocusTarget(),
       ];
     }
-    if (control.matches('[part~="move-selected-left"], [part~="move-all-left"]')) {
-      return [
-        this.visibleListElementFor('available'),
-        this.visibleListElementFor('selected'),
-        this.primaryFocusTarget(),
-      ];
-    }
-    return [this.primaryFocusTarget()];
+    return [
+      this.visibleListElementFor('available'),
+      this.visibleListElementFor('selected'),
+      this.primaryFocusTarget(),
+    ];
   }
 
   private nonButtonFocusFallback(pane: TransferPaneId | null): HTMLElement | null {
@@ -658,12 +655,8 @@ export class LyraTransferList extends FormAssociated(
 
   private syncDescriptionLease(
     current: NativeControlDescriptionLease | undefined,
-    target: HTMLElement | null,
-  ): NativeControlDescriptionLease | undefined {
-    if (!target) {
-      current?.release();
-      return undefined;
-    }
+    target: HTMLElement,
+  ): NativeControlDescriptionLease {
     if (!current) {
       return acquireNativeControlDescription(this, target, () => this.localDescriptionIds);
     }
@@ -674,15 +667,15 @@ export class LyraTransferList extends FormAssociated(
   private syncExternalDescription(): void {
     this.baseDescriptionLease = this.syncDescriptionLease(
       this.baseDescriptionLease,
-      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]')!,
     );
     this.availableListDescriptionLease = this.syncDescriptionLease(
       this.availableListDescriptionLease,
-      this.listElementFor('available'),
+      this.listElementFor('available')!,
     );
     this.selectedListDescriptionLease = this.syncDescriptionLease(
       this.selectedListDescriptionLease,
-      this.listElementFor('selected'),
+      this.listElementFor('selected')!,
     );
   }
 
@@ -738,17 +731,15 @@ export class LyraTransferList extends FormAssociated(
   }
 
   private listElementFor(pane: TransferPaneId): HTMLElement | null {
-    return (
-      this.renderRoot?.querySelector<HTMLElement>(
-        pane === 'available' ? '[part~="available-list"]' : '[part~="selected-list"]',
-      ) ?? null
+    return this.renderRoot.querySelector<HTMLElement>(
+      pane === 'available' ? '[part~="available-list"]' : '[part~="selected-list"]',
     );
   }
 
   private viewportElementFor(pane: TransferPaneId): HTMLElement | null {
     const paneSelector =
       pane === 'available' ? '[part~="available-pane"]' : '[part~="selected-pane"]';
-    return this.renderRoot?.querySelector<HTMLElement>(`${paneSelector} [part="list-viewport"]`) ?? null;
+    return this.renderRoot.querySelector<HTMLElement>(`${paneSelector} [part="list-viewport"]`);
   }
 
   private formatPaneCount(checkedCount: number, totalCount: number): string {
@@ -795,7 +786,6 @@ export class LyraTransferList extends FormAssociated(
   private performTransfer(direction: LyraTransferDirection, valuesToMove: readonly string[]): void {
     if (this.isInteractionBlocked() || valuesToMove.length === 0) return;
     const { value: nextValue, moved } = transferValues(this.value, valuesToMove, direction);
-    if (moved.length === 0) return;
 
     const movedSet = new Set(moved);
     if (direction === 'to-selected') {
@@ -860,7 +850,6 @@ export class LyraTransferList extends FormAssociated(
   }
 
   private revealIndexInPane(pane: TransferPaneId, index: number, totalCount: number): void {
-    if (index < 0) return;
     const viewportEl = this.viewportElementFor(pane);
     const viewport =
       viewportEl?.clientHeight ||
@@ -881,8 +870,7 @@ export class LyraTransferList extends FormAssociated(
     }
 
     this.scrollRevealFrame.schedule(() => {
-      const container = this.viewportElementFor(pane);
-      if (!container) return;
+      const container = this.viewportElementFor(pane)!;
       const row = container.querySelector<HTMLElement>(`[part="item"][data-index="${index}"]`);
       if (row) revealRow(container, row);
     });
