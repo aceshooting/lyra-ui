@@ -7,7 +7,7 @@ export * from './viewers/xml-viewer/xml-viewer.class.js';
 import { html } from 'lit';
 import { LyraXmlViewer } from './viewers/xml-viewer/xml-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
-import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from '../internal/document-renderer-registry.js';
 
 defineElement('xml-viewer', LyraXmlViewer);
 

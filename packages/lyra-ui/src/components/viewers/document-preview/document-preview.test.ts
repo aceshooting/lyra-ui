@@ -798,12 +798,12 @@ describe("zoomable (image format)", () => {
       html`<lr-document-preview
         zoomable
         mime-type="image/png"
-        src="https://example.test/photo.png"
+        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
       ></lr-document-preview>`
     )) as LyraDocumentPreview;
     await el.updateComplete;
     const frame = el.shadowRoot!.querySelector("lr-pan-zoom");
-    expect(frame).to.exist;
+    expect(frame !== null).to.equal(true);
     expect(frame!.querySelector("img") != null).to.equal(true);
   });
 
@@ -812,7 +812,7 @@ describe("zoomable (image format)", () => {
       html`<lr-document-preview
         zoomable
         mime-type="image/png"
-        src="https://example.test/photo.png"
+        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
       ></lr-document-preview>`
     )) as LyraDocumentPreview;
     const frame = el.shadowRoot!.querySelector("lr-pan-zoom")!;

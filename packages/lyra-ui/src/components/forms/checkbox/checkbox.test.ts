@@ -1,10 +1,16 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { assertCallsBaseWillUpdate } from '../../../../test/contracts/form-lifecycle.js';
-import { assertNativeFocusBlurPair } from '../../../../test/contracts/native-focus-blur.js';
+import { describeBooleanToggleFormContracts } from '../../../../test/contracts/boolean-toggle-form.js';
 import { assertInvalidAlias } from '../../../../test/contracts/invalid-alias.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-checkbox.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
+
+describeBooleanToggleFormContracts({
+  tagName: 'lr-checkbox',
+  role: 'checkbox',
+  ownerPart: 'checkbox',
+  focusPartTokens: ['base', 'checkbox'],
+});
 
 it("emits one cancelable lr-invalid alias when a validity check fails", async () => {
   const el = (await fixture(
@@ -20,16 +26,6 @@ it("cancels the native invalid event when the lr-invalid alias is cancelled", as
   assertInvalidAlias(el, { alias: 'cancel', native: 'cancelled' });
 });
 
-it('defaults to unchecked with role="checkbox" and aria-checked="false"', async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(el.checked).to.be.false;
-  expect(base.getAttribute("role")).to.equal("checkbox");
-  expect(base.getAttribute("aria-checked")).to.equal("false");
-});
-
 it("reflects the pinned Web Awesome value property", async () => {
   const el = (await fixture(
     html`<lr-checkbox>Label</lr-checkbox>`
@@ -39,63 +35,13 @@ it("reflects the pinned Web Awesome value property", async () => {
   expect(el.getAttribute("value")).to.equal("newsletter");
 });
 
-it("keeps live checked out of the default attribute while updating aria-checked", async () => {
+it("ignores repeated Space keydown events", async () => {
   const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  el.checked = true;
-  await el.updateComplete;
-  expect(el.hasAttribute("checked")).to.be.false;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("aria-checked")).to.equal("true");
-});
-
-it("toggles and emits lr-change with detail.checked on click", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
+    html`<lr-checkbox checked>Label</lr-checkbox>`
   )) as LyraCheckbox;
   const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-
-  setTimeout(() => base.click());
-  let ev = await oneEvent(el, "lr-change");
-  expect(ev.detail.checked).to.be.true;
-  expect(el.checked).to.be.true;
-
-  setTimeout(() => base.click());
-  ev = await oneEvent(el, "lr-change");
-  expect(ev.detail.checked).to.be.false;
-  expect(el.checked).to.be.false;
-});
-
-it("toggles on Space but not Enter, matching the native checkbox keyboard contract", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-
-  setTimeout(() =>
-    base.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: " ",
-        bubbles: true,
-        cancelable: true,
-      })
-    )
-  );
-  let ev = await oneEvent(el, "lr-change");
-  expect(ev.detail.checked).to.be.true;
-
   let changes = 0;
   el.addEventListener("lr-change", () => (changes += 1));
-  const enterEvent = new KeyboardEvent("keydown", {
-    key: "Enter",
-    bubbles: true,
-    cancelable: true,
-  });
-  base.dispatchEvent(enterEvent);
-  expect(changes).to.equal(0);
-  expect(enterEvent.defaultPrevented).to.be.false;
-  expect(el.checked).to.be.true;
 
   const repeatedSpace = new KeyboardEvent("keydown", {
     key: " ",
@@ -346,63 +292,6 @@ it("emits exactly one native Event pair and one prefixed alias pair for user tog
   });
 });
 
-it("preventDefault()s the Space keydown so the page does not scroll", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  const ev = new KeyboardEvent("keydown", {
-    key: " ",
-    bubbles: true,
-    cancelable: true,
-  });
-  base.dispatchEvent(ev);
-  expect(ev.defaultPrevented).to.be.true;
-});
-
-it("ignores click and keydown activation while disabled, and is not focusable", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox disabled>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("tabindex")).to.equal("-1");
-  expect(base.getAttribute("aria-disabled")).to.equal("true");
-
-  let fired = false;
-  el.addEventListener("lr-change", () => (fired = true));
-  base.click();
-  base.dispatchEvent(
-    new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true })
-  );
-  expect(fired).to.be.false;
-  expect(el.checked).to.be.false;
-});
-
-it("is focusable (tabindex 0) when enabled", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("tabindex")).to.equal("0");
-});
-
-it("renders explicit false states for aria-required and aria-disabled", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("aria-required")).to.equal("false");
-  expect(base.getAttribute("aria-disabled")).to.equal("false");
-});
-
-it("sets aria-required when required", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox required>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("aria-required")).to.equal("true");
-});
-
 it("hides the label part when the default slot has no real content", async () => {
   const el = (await fixture(html`<lr-checkbox></lr-checkbox>`)) as LyraCheckbox;
   const label = el.shadowRoot!.querySelector('[part="label"]') as HTMLElement;
@@ -439,125 +328,7 @@ it("shows the label part for plain slotted text (a text node, not an element)", 
   expect(label.hidden).to.be.false;
 });
 
-it('forwards a host aria-label onto the inner role="checkbox" element', async () => {
-  const el = (await fixture(
-    html`<lr-checkbox aria-label="Subscribe to updates"></lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.getAttribute("aria-label")).to.equal("Subscribe to updates");
-});
-
-it("does not set an empty aria-label on the inner element when the host has none", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.hasAttribute("aria-label")).to.be.false;
-});
-
-it("preserves an explicitly empty host aria-label on the internal checkbox role", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox aria-label="">Visible label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  expect(base.hasAttribute("aria-label")).to.be.true;
-  expect(base.getAttribute("aria-label")).to.equal("");
-});
-
-it("participates in a form: submits value under name only when checked", async () => {
-  const form = (await fixture(html`
-    <form><lr-checkbox name="notify" value="yes">Notify me</lr-checkbox></form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-
-  expect(new FormData(form).get("notify")).to.equal(null);
-
-  el.checked = true;
-  await el.updateComplete;
-  expect(new FormData(form).get("notify")).to.equal("yes");
-
-  el.checked = false;
-  await el.updateComplete;
-  expect(new FormData(form).get("notify")).to.equal(null);
-});
-
-it("updates form value and validity synchronously when checked changes", async () => {
-  const form = (await fixture(html`
-    <form>
-      <lr-checkbox name="notify" value="yes" required>Notify me</lr-checkbox>
-    </form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-
-  expect(el.checkValidity()).to.be.false;
-
-  el.checked = true;
-  expect(new FormData(form).get("notify")).to.equal("yes");
-  expect(el.checkValidity()).to.be.true;
-
-  el.checked = false;
-  expect(new FormData(form).get("notify")).to.equal(null);
-  expect(el.checkValidity()).to.be.false;
-});
-
-it("updates the submitted value synchronously when value changes", async () => {
-  const form = (await fixture(html`
-    <form>
-      <lr-checkbox name="notify" value="yes" checked>Notify me</lr-checkbox>
-    </form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-
-  el.value = "updated";
-  expect(new FormData(form).get("notify")).to.equal("updated");
-});
-
-it("updates validity synchronously when required changes", async () => {
-  const el = (await fixture(
-    html` <lr-checkbox name="terms">Agree</lr-checkbox> `
-  )) as LyraCheckbox;
-
-  expect(el.checkValidity()).to.be.true;
-  el.required = true;
-  expect(el.checkValidity()).to.be.false;
-  el.required = false;
-  expect(el.checkValidity()).to.be.true;
-});
-
-it("submits under a programmatically assigned name in the same tick", async () => {
-  const form = (await fixture(html`
-    <form><lr-checkbox value="yes" checked>Notify me</lr-checkbox></form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-
-  el.name = "first";
-  expect(el.getAttribute("name")).to.equal("first");
-  expect(new FormData(form).get("first")).to.equal("yes");
-
-  el.name = "second";
-  const renamed = new FormData(form);
-  expect(renamed.has("first")).to.be.false;
-  expect(renamed.get("second")).to.equal("yes");
-
-  el.name = "";
-  expect(el.hasAttribute("name")).to.be.false;
-  expect(el.name).to.equal("");
-  expect(new FormData(form).has("second")).to.be.false;
-
-  el.setAttribute("name", "from-attribute");
-  expect(el.name).to.equal("from-attribute");
-  expect(new FormData(form).get("from-attribute")).to.equal("yes");
-  el.removeAttribute("name");
-  expect(el.name).to.equal("");
-  expect(new FormData(form).has("from-attribute")).to.be.false;
-});
-
 it("reflects a click toggle in FormData synchronously, with no await", async () => {
-  // Every other form test in this file awaits `updateComplete` (or an
-  // `oneEvent`-mediated microtask) before reading `FormData` -- that never
-  // exercises whether a *synchronous* reader (e.g. this component's own
-  // `lr-change` listener, or a submit handler that reads FormData
-  // immediately) sees current data right after the click that changed it.
   const form = (await fixture(html`
     <form><lr-checkbox name="notify" value="yes">Notify me</lr-checkbox></form>
   `)) as HTMLFormElement;
@@ -584,57 +355,6 @@ it("reflects a keyboard toggle in FormData synchronously, with no await", async 
   expect(new FormData(form).get("notify")).to.equal("yes");
 });
 
-it('uses "on" as the default form value', async () => {
-  const form = (await fixture(html`
-    <form><lr-checkbox name="notify" checked>Notify me</lr-checkbox></form>
-  `)) as HTMLFormElement;
-  expect(new FormData(form).get("notify")).to.equal("on");
-});
-
-it("blocks a required, unchecked checkbox from submitting the form", async () => {
-  const form = (await fixture(html`
-    <form><lr-checkbox name="terms" required>Agree</lr-checkbox></form>
-  `)) as HTMLFormElement;
-  expect(form.reportValidity()).to.be.false;
-
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-  el.checked = true;
-  await el.updateComplete;
-  expect(form.reportValidity()).to.be.true;
-});
-
-it("focuses its inner control when direct or form submission validation fails", async () => {
-  const form = (await fixture(html`
-    <form>
-      <button type="button" id="sentinel">Before</button>
-      <lr-checkbox name="terms" required>Agree</lr-checkbox>
-      <button type="submit">Submit</button>
-    </form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-  const sentinel = form.querySelector("#sentinel") as HTMLButtonElement;
-
-  sentinel.focus();
-  expect(el.reportValidity()).to.be.false;
-  expect(document.activeElement?.localName).to.equal("lr-checkbox");
-  expect(el.shadowRoot!.activeElement?.getAttribute("part")).to.equal(
-    "base checkbox"
-  );
-
-  let submits = 0;
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    submits += 1;
-  });
-  sentinel.focus();
-  form.requestSubmit();
-  expect(submits).to.equal(0);
-  expect(document.activeElement?.localName).to.equal("lr-checkbox");
-  expect(el.shadowRoot!.activeElement?.getAttribute("part")).to.equal(
-    "base checkbox"
-  );
-});
-
 it("does not force focus when the native invalid event is canceled", async () => {
   const form = (await fixture(html`
     <form>
@@ -657,74 +377,6 @@ it("does not force focus when the native invalid event is canceled", async () =>
   );
 });
 
-it("applies and removes explicit disabled form state synchronously", async () => {
-  const form = (await fixture(html`
-    <form>
-      <lr-checkbox id="submitted" name="notify" value="yes" checked
-        >Notify me</lr-checkbox
-      >
-      <lr-checkbox id="invalid" name="terms" required>Agree</lr-checkbox>
-    </form>
-  `)) as HTMLFormElement;
-  const submitted = form.querySelector("#submitted") as LyraCheckbox;
-  const invalid = form.querySelector("#invalid") as LyraCheckbox;
-
-  expect(new FormData(form).get("notify")).to.equal("yes");
-  expect(invalid.checkValidity()).to.be.false;
-
-  submitted.disabled = true;
-  invalid.disabled = true;
-  expect(submitted.hasAttribute("disabled")).to.be.true;
-  expect(invalid.hasAttribute("disabled")).to.be.true;
-  expect(new FormData(form).has("notify")).to.be.false;
-  expect(invalid.checkValidity()).to.be.true;
-
-  submitted.disabled = false;
-  invalid.disabled = false;
-  expect(submitted.hasAttribute("disabled")).to.be.false;
-  expect(invalid.hasAttribute("disabled")).to.be.false;
-  expect(new FormData(form).get("notify")).to.equal("yes");
-  expect(invalid.checkValidity()).to.be.false;
-});
-
-it("restores the declared default checked state on form.reset()", async () => {
-  const form = (await fixture(html`
-    <form>
-      <lr-checkbox name="notify" value="yes" checked required
-        >Notify me</lr-checkbox
-      >
-    </form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-  expect(el.checked).to.be.true;
-
-  el.checked = false;
-  await el.updateComplete;
-  expect(el.checked).to.be.false;
-  expect(new FormData(form).get("notify")).to.equal(null);
-  expect(el.checkValidity()).to.be.false;
-
-  form.reset();
-  expect(el.checked, "reset must restore the declared default, not blank/false")
-    .to.be.true;
-  expect(new FormData(form).get("notify")).to.equal("yes");
-  expect(el.checkValidity()).to.be.true;
-});
-
-it("resets to unchecked via form.reset() when no default was declared", async () => {
-  const form = (await fixture(html`
-    <form><lr-checkbox name="notify">Notify me</lr-checkbox></form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-  el.checked = true;
-  await el.updateComplete;
-  expect(new FormData(form).get("notify")).to.equal("on");
-
-  form.reset();
-  expect(el.checked).to.be.false;
-  expect(new FormData(form).get("notify")).to.equal(null);
-});
-
 it("clears touched invalid styling on form.reset()", async () => {
   const form = (await fixture(html`
     <form><lr-checkbox name="terms" required>Agree</lr-checkbox></form>
@@ -741,71 +393,6 @@ it("clears touched invalid styling on form.reset()", async () => {
   await el.updateComplete;
   expect(el.hasAttribute("data-invalid")).to.be.false;
   expect(base.getAttribute("aria-invalid")).to.equal("false");
-});
-
-it("does not turn a pre-connect checked property assignment into the reset default", async () => {
-  const form = document.createElement("form");
-  const el = document.createElement("lr-checkbox") as LyraCheckbox;
-  el.checked = true;
-  form.append(el);
-  document.body.append(form);
-  await el.updateComplete;
-
-  form.reset();
-  expect(el.checked).to.be.false;
-  form.remove();
-});
-
-it("temporarily disables through a fieldset without overwriting the author disabled state", async () => {
-  const form = (await fixture(html`
-    <form>
-      <fieldset>
-        <lr-checkbox name="notify" value="yes" checked>Notify me</lr-checkbox>
-        <lr-checkbox name="always-disabled" value="yes" checked disabled
-          >Always disabled</lr-checkbox
-        >
-      </fieldset>
-    </form>
-  `)) as HTMLFormElement;
-  const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-  const explicitlyDisabled = form.querySelector(
-    '[name="always-disabled"]'
-  ) as LyraCheckbox;
-  const fieldset = form.querySelector("fieldset") as HTMLFieldSetElement;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-
-  expect(el.disabled).to.be.false;
-  expect(el.effectiveDisabled).to.be.false;
-  expect(new FormData(form).get("notify")).to.equal("yes");
-
-  fieldset.disabled = true;
-  await Promise.all([el.updateComplete, explicitlyDisabled.updateComplete]);
-  expect(el.disabled, "fieldset state must not mutate the public property").to
-    .be.false;
-  expect(el.hasAttribute("disabled")).to.be.false;
-  expect(el.effectiveDisabled).to.be.true;
-  expect(base.getAttribute("tabindex")).to.equal("-1");
-  expect(base.getAttribute("aria-disabled")).to.equal("true");
-  expect(getComputedStyle(base).cursor).to.equal("not-allowed");
-  expect(new FormData(form).get("notify")).to.equal(null);
-
-  base.click();
-  expect(el.checked, "inherited disabled state blocks activation").to.be.true;
-
-  fieldset.disabled = false;
-  await Promise.all([el.updateComplete, explicitlyDisabled.updateComplete]);
-  expect(el.disabled).to.be.false;
-  expect(el.effectiveDisabled).to.be.false;
-  expect(base.getAttribute("tabindex")).to.equal("0");
-  expect(base.getAttribute("aria-disabled")).to.equal("false");
-  expect(new FormData(form).get("notify")).to.equal("yes");
-
-  expect(
-    explicitlyDisabled.disabled,
-    "an explicit disabled state survives the fieldset cycle"
-  ).to.be.true;
-  expect(explicitlyDisabled.effectiveDisabled).to.be.true;
-  expect(new FormData(form).get("always-disabled")).to.equal(null);
 });
 
 it("does not mark touched/hasInteracted from a blur caused by the control itself becoming disabled", async () => {
@@ -897,105 +484,7 @@ it("does not mark touched if an ancestor fieldset disabling a focused control al
   // the assertion above already covers that case correctly whichever way this engine behaves.
 });
 
-it("un-hides the label part when a slotted element mutates its own text content in place", async () => {
-  // `slotchange` only fires when the *set* of distributed nodes changes --
-  // never for an already-slotted node mutating its own text in place -- so
-  // this exercises the `labelObserver` MutationObserver fallback rather than
-  // `onSlotChange`.
-  const el = (await fixture(html`<lr-checkbox></lr-checkbox>`)) as LyraCheckbox;
-  const assigned = el.ownerDocument.createTextNode(" ");
-  el.append(assigned);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await el.updateComplete;
-  const label = el.shadowRoot!.querySelector('[part="label"]') as HTMLElement;
-  expect(label.hidden).to.be.true;
-
-  assigned.data = "Accept terms";
-  // The MutationObserver callback runs in a separate microtask checkpoint;
-  // give it (and the resulting re-render) a real turn of the event loop.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await el.updateComplete;
-
-  expect(label.hidden).to.be.false;
-});
-
-it("tracks visual label presence through a forwarding slot without exposing its fallback", async () => {
-  const wrapper = (await fixture(html`<div></div>`)) as HTMLDivElement;
-  const assigned = wrapper.ownerDocument.createTextNode(" ");
-  wrapper.append(assigned);
-  const root = wrapper.attachShadow({ mode: "open" });
-  root.innerHTML = `
-    <lr-checkbox aria-label="Explicit checkbox name">
-      <slot><span>Unrendered fallback</span></slot>
-    </lr-checkbox>
-  `;
-  const el = root.querySelector("lr-checkbox") as LyraCheckbox;
-  await el.updateComplete;
-  const label = el.shadowRoot!.querySelector('[part="label"]') as HTMLElement;
-  const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-  const settle = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-  };
-
-  await settle();
-  expect(
-    label.hidden,
-    "an empty assignment suppresses both itself and slot fallback"
-  ).to.be.true;
-  expect(base.getAttribute("aria-label")).to.equal("Explicit checkbox name");
-
-  assigned.data = "Forwarded checkbox label";
-  await settle();
-  expect(label.hidden).to.be.false;
-
-  assigned.data = " ";
-  await settle();
-  expect(label.hidden).to.be.true;
-
-  const visual = wrapper.ownerDocument.createElement("span");
-  visual.setAttribute("aria-label", "Screen-reader override");
-  assigned.replaceWith(visual);
-  await settle();
-  expect(
-    label.hidden,
-    "an element-only visual such as an icon keeps the wrapper"
-  ).to.be.false;
-
-  visual.textContent = "Decorative visual glyph";
-  visual.setAttribute("aria-hidden", " TRUE ");
-  await settle();
-  expect(label.hidden, "aria-hidden content can still be intentionally visual")
-    .to.be.false;
-
-  visual.removeAttribute("aria-hidden");
-  visual.style.display = "none";
-  await settle();
-  expect(label.hidden, "real assigned elements retain visual slot presence").to
-    .be.false;
-
-  visual.style.removeProperty("display");
-  visual.hidden = true;
-  await settle();
-  expect(label.hidden).to.be.false;
-
-  visual.hidden = false;
-  await settle();
-  expect(label.hidden).to.be.false;
-  expect(
-    base.getAttribute("aria-label"),
-    "consumer host naming remains authoritative"
-  ).to.equal("Explicit checkbox name");
-});
-
 it("keeps the hint slot marked present when a forwarding slot's assigned text mutates", async () => {
-  // `<span slot="hint">` is the direct light-DOM child that carries the hint assignment; the
-  // inner unnamed `<slot>` forwards `wrapper`'s own default-slotted content through it, the same
-  // two-shadow-boundary forwarding chain `lr-switch`'s equivalent test exercises. Mutating the
-  // deeply forwarded Text node's `characterData` must never toggle `hasHintSlot`: the assigned
-  // `<span slot="hint">` itself never changes, so a slotchange handler that re-derives presence
-  // from the light-DOM `slot` attribute (rather than from a live `assignedElements()` snapshot of
-  // the outer named slot) never has anything to get wrong here.
   const wrapper = (await fixture(html`<div></div>`)) as HTMLDivElement;
   const assigned = wrapper.ownerDocument.createTextNode("Hint text");
   wrapper.append(assigned);
@@ -1016,73 +505,6 @@ it("keeps the hint slot marked present when a forwarding slot's assigned text mu
   ).to.be.false;
 });
 
-it("constructs its label observer in the adopted owner realm", async () => {
-  const frame = document.createElement("iframe");
-  document.body.append(frame);
-  const frameWindow = frame.contentWindow!;
-  const frameDocument = frame.contentDocument!;
-  const observerDescriptor = Object.getOwnPropertyDescriptor(
-    frameWindow,
-    "MutationObserver"
-  );
-  const NativeMutationObserver = frameWindow.MutationObserver;
-  let constructions = 0;
-  let adoptedTarget: LyraCheckbox | undefined;
-  let labelHostObservations = 0;
-  class TrackingMutationObserver extends NativeMutationObserver {
-    constructor(callback: MutationCallback) {
-      super(callback);
-      constructions += 1;
-    }
-    override observe(target: Node, options?: MutationObserverInit): void {
-      if (
-        target === adoptedTarget &&
-        options?.childList &&
-        options.characterData &&
-        options.subtree
-      )
-        labelHostObservations += 1;
-      super.observe(target, options);
-    }
-  }
-  Object.defineProperty(frameWindow, "MutationObserver", {
-    configurable: true,
-    value: TrackingMutationObserver,
-  });
-  const el = (await fixture(
-    html`<lr-checkbox><span>Parent label</span></lr-checkbox>`
-  )) as LyraCheckbox;
-  adoptedTarget = el;
-  el.remove();
-  try {
-    frameDocument.body.append(frameDocument.adoptNode(el));
-    await el.updateComplete;
-    expect(
-      constructions,
-      "the base observer and label observer both use the adopted realm"
-    ).to.be.greaterThan(1);
-    expect(
-      labelHostObservations,
-      "the adopted-realm label observer binds the checkbox host"
-    ).to.be.greaterThan(0);
-    expect(
-      (el.shadowRoot!.querySelector('[part="label"]') as HTMLElement).hidden
-    ).to.be.false;
-  } finally {
-    el.remove();
-    if (observerDescriptor) {
-      Object.defineProperty(
-        frameWindow,
-        "MutationObserver",
-        observerDescriptor
-      );
-    } else {
-      Reflect.deleteProperty(frameWindow, 'MutationObserver');
-    }
-    frame.remove();
-  }
-});
-
 it("does not emit native or prefixed value events for a programmatic .checked assignment", async () => {
   const el = (await fixture(
     html`<lr-checkbox>Label</lr-checkbox>`
@@ -1094,57 +516,6 @@ it("does not emit native or prefixed value events for a programmatic .checked as
   el.checked = true;
   await el.updateComplete;
   expect(fired).to.deep.equal([]);
-});
-
-it("forwards focus/blur and relays exactly one native pair, never firing the removed lr-focus/lr-blur aliases", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  const nativeEvents: FocusEvent[] = [];
-  const aliases: string[] = [];
-  el.addEventListener("focus", (event) =>
-    nativeEvents.push(event as FocusEvent)
-  );
-  el.addEventListener("blur", (event) =>
-    nativeEvents.push(event as FocusEvent)
-  );
-  el.addEventListener("lr-focus", () => aliases.push("lr-focus"));
-  el.addEventListener("lr-blur", () => aliases.push("lr-blur"));
-
-  el.focus();
-  expect(el.shadowRoot!.activeElement?.getAttribute("part")).to.equal(
-    "base checkbox"
-  );
-  el.blur();
-  expect(el.shadowRoot!.activeElement === null).to.equal(true);
-  assertNativeFocusBlurPair(el, nativeEvents, aliases);
-});
-
-it("forwards host click() to the internal control, toggling checked", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  expect(el.checked).to.be.false;
-
-  const event = oneEvent(el, "lr-change");
-  el.click();
-  const result = await event;
-  expect(result.detail.checked).to.be.true;
-  expect(el.checked).to.be.true;
-});
-
-it("does not toggle on host click() while disabled", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox disabled>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  el.click();
-  expect(el.checked).to.be.false;
-});
-
-it("calls super.willUpdate so a future LyraElement/mixin lifecycle hook stays wired in", async () => {
-  await assertCallsBaseWillUpdate('lr-checkbox', async () =>
-    (await fixture(html`<lr-checkbox>Label</lr-checkbox>`)) as LyraCheckbox
-  );
 });
 
 it("exposes --lr-checkbox-box-radius, defaulting to the shared radius calculation", async () => {
@@ -1230,19 +601,6 @@ it("inherits --lr-checkbox-label-indent and lets a direct host value remain auth
   ).to.be.closeTo(64, 0.5);
 });
 
-it("exposes checkValidity()/reportValidity() through ElementInternals", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox required>Label</lr-checkbox>`
-  )) as LyraCheckbox;
-  await el.updateComplete;
-  expect(el.checkValidity(), "required and unchecked is invalid").to.be.false;
-  expect(el.reportValidity()).to.be.false;
-  el.checked = true;
-  await el.updateComplete;
-  expect(el.checkValidity()).to.be.true;
-  expect(el.reportValidity()).to.be.true;
-});
-
 it("shows the hint region when hint content arrives only through the slot", async () => {
   const el = (await fixture(html`
     <lr-checkbox
@@ -1257,23 +615,6 @@ it("shows the hint region when hint content arrives only through the slot", asyn
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await el.updateComplete;
   expect(hint.hasAttribute("hidden")).to.equal(true);
-});
-
-it("bars constraint validation while disabled, like a native disabled required control", async () => {
-  const el = (await fixture(
-    html`<lr-checkbox required disabled>Accept</lr-checkbox>`
-  )) as LyraCheckbox;
-  await el.updateComplete;
-  expect(el.validity.valueMissing, "a barred control raises no violation").to.be
-    .false;
-  expect(el.checkValidity()).to.be.true;
-
-  el.disabled = false;
-  await el.updateComplete;
-  expect(
-    el.validity.valueMissing,
-    "the violation returns once it is enforceable again"
-  ).to.be.true;
 });
 
 it("wraps an unbroken public label inside a 320px LTR or RTL allocation", async () => {
@@ -1299,45 +640,6 @@ it("wraps an unbroken public label inside a 320px LTR or RTL allocation", async 
       base.clientWidth
     );
   }
-});
-
-it('exposes the row wrapper that holds the checkbox owner and label as a part, matching lr-switch', async () => {
-  const el = (await fixture(
-    html`<lr-checkbox>Accept the terms</lr-checkbox>`
-  )) as LyraCheckbox;
-  await el.updateComplete;
-
-  const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="row"]');
-  expect(row, 'the row wrapper carries a part of its own').to.exist;
-
-  // Same defect shape as lr-switch: `base` names the control box, which is a SIBLING of the
-  // label, so it never named the node wrapping the row.
-  const owner = el.shadowRoot!.querySelector<HTMLElement>('[part~="checkbox"]')!;
-  const label = el.shadowRoot!.querySelector<HTMLElement>('[part~="label"]')!;
-  // Compared as booleans, never as nodes: a failing chai assertion carrying a DOM node as
-  // actual/expected hangs the whole file until the per-file watchdog.
-  expect(owner.parentElement === row, 'the checkbox owner is a child of the row').to.be.true;
-  expect(label.parentElement === row, 'the label is a child of the same row').to.be.true;
-});
-
-it('lets ::part(row) stretch the checkbox across its container', async () => {
-  const wrapper = await fixture<HTMLDivElement>(html`
-    <div style="inline-size: 300px">
-      <style>
-        lr-checkbox::part(row) {
-          display: flex;
-          inline-size: 100%;
-          justify-content: space-between;
-        }
-      </style>
-      <lr-checkbox style="display: block">Accept the terms</lr-checkbox>
-    </div>
-  `);
-  const el = wrapper.querySelector<LyraCheckbox>('lr-checkbox')!;
-  await el.updateComplete;
-
-  const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="row"]')!;
-  expect(row.getBoundingClientRect().width, 'the row fills the 300px container').to.be.closeTo(300, 1);
 });
 
 it('keeps compact custom-box labels clear of the centered visual box in every size and direction', async () => {

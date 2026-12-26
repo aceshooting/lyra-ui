@@ -4,7 +4,7 @@ import {
   registerDocumentRenderer,
   type LazyDocumentRendererDefinition,
   type LyraDocumentFile,
-} from '../document-viewer/registry.js';
+} from '../../../internal/document-renderer-registry.js';
 
 export const DATASET_VIEWER_TAG = tag('dataset-viewer');
 

@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { registerDocumentRenderer } from '../document-viewer/registry.js';
+import { registerDocumentRenderer } from '../../../internal/document-renderer-registry.js';
 import { matchesNotebookFile, NOTEBOOK_MIME_TYPE, notebookRendererCapabilities, renderNotebookFile } from './notebook-renderer.js';
 
 /** The stable tag `<lr-document-viewer>` upgrades a matched file to once `load` below settles --

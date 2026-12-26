@@ -8,7 +8,7 @@ import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.cla
 import { collectionSupport, publicCollectionTruncation, writeNormalizedOwnedCollection, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
 import { projectRetrievalChunk } from './retrieval-results-model.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -920,9 +920,31 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     })();
   }
 
+  private ensureVirtualListLazyChildren(): Promise<unknown> | undefined {
+    if (this.withoutSelection || (typeof customElements !== 'undefined' && customElements.get(tag('checkbox')))) {
+      return undefined;
+    }
+    const virtualList = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
+      tag('virtual-list'),
+    );
+    if (!virtualList) return undefined;
+    return Promise.resolve(virtualList.updateComplete).then(() =>
+      virtualList.shadowRoot ? loadLazyChildren('retrieval-results', virtualList.shadowRoot) : undefined,
+    );
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'retrieval-results');
+    const pending = loadLazyChildren('retrieval-results', this.renderRoot);
+    if (pending) {
+      trackLazyChildLoad(
+        this,
+        pending.then(() => this.ensureVirtualListLazyChildren()),
+      );
+    } else {
+      const nested = this.ensureVirtualListLazyChildren();
+      if (nested) trackLazyChildLoad(this, nested);
+    }
     if (this.loadMoreHadFocus && changed.has('loading')) {
       this.loadMoreHadFocus = false;
       restoreComposedFocus(this, true);

@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { registerDocumentRenderer } from '../document-viewer/registry.js';
+import { registerDocumentRenderer } from '../../../internal/document-renderer-registry.js';
 import {
   DOC_MIME_TYPE,
   DOCX_MIME_TYPE,

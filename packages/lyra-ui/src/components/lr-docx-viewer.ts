@@ -4,7 +4,7 @@ export * from './viewers/docx-viewer/docx-loader.js';
 export * from './viewers/docx-viewer/docx-viewer.class.js';
 
 import { defineElement } from '../internal/prefix.js';
-import { registerDocumentRenderer } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer } from '../internal/document-renderer-registry.js';
 import { LyraDocxViewer } from './viewers/docx-viewer/docx-viewer.class.js';
 import {
   DOC_MIME_TYPE,

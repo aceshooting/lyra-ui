@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import { tag } from '../../../internal/prefix.js';
-import { registerDocumentRenderer, type LyraDocumentFile } from '../document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile } from '../../../internal/document-renderer-registry.js';
 
 /** The stable tag `<lr-document-viewer>` upgrades a matched file to once `load` below settles --
  *  importing this register-only entry alone never registers the element itself. */

@@ -6,6 +6,7 @@ export type {} from '../../overlays/spinner/spinner.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -325,8 +326,15 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     }
   }
 
+  private hasLazyChildrenRendered = false;
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'retrieval-search');
     const wasMounting = this.isMounting;
     this.isMounting = false;
     // Either live branch below retires the still-pending opt-in mount announcement: without the
@@ -527,6 +535,8 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     const scope = this.normalizedScope;
     const hasFilters = Object.keys(filters).length > 0 || scope.length > 0;
     const valueFormat = hasFilters ? this.filterValueFormat() : undefined;
+    this.hasLazyChildrenRendered =
+      !this.withoutMode || hasFilters || this.loading || (!this.errorText && this.empty);
 
     return html`
       <div

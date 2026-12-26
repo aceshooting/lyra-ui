@@ -4,6 +4,7 @@ import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { downloadIcon, fileIcon } from '../../../internal/icons.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -539,8 +540,25 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       (this.data == null && changed.has('src'));
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.zoomable && this.format === 'image') {
+      const pending = loadLazyChildren('document-preview', this.renderRoot);
+      if (pending) {
+        trackLazyChildLoad(
+          this,
+          pending.then(() => {
+            if (!this.isConnected) return;
+            this.regionTargets.sync();
+            this.scrollRegions.sync();
+          }),
+        );
+      }
+    }
     this.syncAnnouncementState();
     if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.regionTargets.sync();

@@ -1,4 +1,7 @@
-import { withUnavailableInternals } from '../../../../test/contracts/form-lifecycle.js';
+import {
+  describeBooleanToggleValidityContracts,
+  recordCheckedWrites,
+} from '../../../../test/contracts/boolean-toggle-validity.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-checkbox.js';
@@ -186,48 +189,32 @@ describe("validity styling", () => {
   });
 });
 
-describe("validationMessage localization", () => {
-  it("defaults to the built-in English validationMessage for a required, unchecked control", async () => {
-    const el = (await fixture(
-      html`<lr-checkbox required>Agree</lr-checkbox>`
-    )) as LyraCheckbox;
-    expect(el.validationMessage).to.equal(
-      "Please check this box if you want to continue."
-    );
+describe('validationMessage localization', () => {
+  it('defaults to the built-in English validationMessage for a required, unchecked control', async () => {
+    const el = (await fixture(html`<lr-checkbox required>Agree</lr-checkbox>`)) as LyraCheckbox;
+    expect(el.validationMessage).to.equal('Please check this box if you want to continue.');
   });
 
-  it("localizes the validationMessage via this.localize() when .strings overrides checkboxRequired", async () => {
+  it('localizes the validationMessage via this.localize() when .strings overrides checkboxRequired', async () => {
     const el = (await fixture(html`
-      <lr-checkbox
-        required
-        .strings=${{
-          checkboxRequired: "Veuillez cocher cette case pour continuer.",
-        }}
-        >Agree</lr-checkbox
-      >
+      <lr-checkbox required .strings=${{ checkboxRequired: 'Veuillez cocher cette case pour continuer.' }}>
+        Agree
+      </lr-checkbox>
     `)) as LyraCheckbox;
-    expect(el.validationMessage).to.equal(
-      "Veuillez cocher cette case pour continuer."
-    );
+    expect(el.validationMessage).to.equal('Veuillez cocher cette case pour continuer.');
 
     el.checked = true;
-    expect(el.validationMessage).to.equal("");
+    expect(el.validationMessage).to.equal('');
   });
 });
 
-describe("ElementInternals availability", () => {
-  it("does not throw when constructed in an environment without a real ElementInternals implementation (e.g. a downstream Vitest + happy-dom suite)", () => {
-    withUnavailableInternals(() => {
-      let el: LyraCheckbox | undefined;
-      expect(() => {
-        el = document.createElement("lr-checkbox") as LyraCheckbox;
-      }).to.not.throw();
-      // Confirm the fallback keeps the rest of the public surface usable rather than merely
-      // swallowing the constructor error.
-      expect(el!.checkValidity()).to.be.true;
-      expect(el!.form === null).to.equal(true);
-    });
-  });
+describeBooleanToggleValidityContracts({
+  tagName: 'lr-checkbox',
+  geometryPart: 'box',
+  customErrorMessage: 'That box is spoken for',
+  recheckAfterRefusedToggle: el => {
+    expect(el.checkValidity(), 'still intrinsically invalid').to.be.false;
+  },
 });
 
 describe("checked-state cssprop escape hatch", () => {
@@ -269,90 +256,7 @@ describe("checked-state cssprop escape hatch", () => {
   });
 });
 
-// -- Degraded-DOM form-association fallback ---------------------------------
-
-describe("ElementInternals fallback (lr-checkbox)", () => {
-  /** Mirrors a DOM implementation without form-association support (a consumer's happy-dom/Vitest
-   *  suite). `attachInternals()` is browser-only, so the component swaps in inert no-op internals
-   *  rather than throwing at construction -- every member has to answer, and value changes must
-   *  still work with form participation simply unavailable. */
-  const withoutAttachInternals = async (
-    impl: undefined | (() => never),
-    assertion: (el: LyraCheckbox) => void | Promise<void>
-  ): Promise<void> => {
-    const proto = HTMLElement.prototype as unknown as {
-      attachInternals?: unknown;
-    };
-    const original = proto.attachInternals;
-    if (impl === undefined) delete proto.attachInternals;
-    else proto.attachInternals = impl;
-    try {
-      const el = (await fixture(
-        html`<lr-checkbox>Label</lr-checkbox>`
-      )) as LyraCheckbox;
-      await el.updateComplete;
-      await assertion(el);
-    } finally {
-      proto.attachInternals = original;
-    }
-  };
-
-  it("answers inertly when attachInternals is missing", async () => {
-    await withoutAttachInternals(undefined, async (el) => {
-      const internals = (el as unknown as { internals: ElementInternals })
-        .internals;
-      expect(internals.form === null).to.equal(true);
-      expect(internals.willValidate).to.be.false;
-      expect(internals.validationMessage).to.equal("");
-      expect(internals.checkValidity()).to.be.true;
-      expect(internals.reportValidity()).to.be.true;
-      expect(() => internals.setFormValue("x")).to.not.throw();
-      expect(() => internals.setValidity({}, "")).to.not.throw();
-      el.checked = true;
-      await el.updateComplete;
-    });
-  });
-
-  it("answers inertly when attachInternals throws", async () => {
-    await withoutAttachInternals(
-      () => {
-        throw new DOMException("unsupported");
-      },
-      (el) => {
-        const internals = (el as unknown as { internals: ElementInternals })
-          .internals;
-        expect(internals.willValidate).to.be.false;
-        expect(internals.reportValidity()).to.be.true;
-        expect(internals.checkValidity()).to.be.true;
-      }
-    );
-  });
-});
-
 describe("size", () => {
-  async function boxOf(markup: unknown): Promise<DOMRect> {
-    const el = (await fixture(markup as never)) as LyraCheckbox;
-    await el.updateComplete;
-    const box = el.shadowRoot!.querySelector('[part~="box"]') as HTMLElement;
-    return box.getBoundingClientRect();
-  }
-
-  it('defaults to the "m" tier and reflects it', async () => {
-    const el = (await fixture(
-      html`<lr-checkbox>Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    expect(el.size).to.equal("m");
-    expect(el.getAttribute("size")).to.equal("m");
-  });
-
-  it('grows the rendered box from size="s" to size="l"', async () => {
-    const small = await boxOf(html`<lr-checkbox size="s">Label</lr-checkbox>`);
-    const large = await boxOf(html`<lr-checkbox size="l">Label</lr-checkbox>`);
-    expect(large.width).to.be.greaterThan(small.width);
-    expect(large.height).to.be.greaterThan(small.height);
-  });
-
   it("keeps a label-less compact checkbox on the shared minimum target floor", async () => {
     for (const size of ["2xs", "xs", "s", "m", "l", "xl"] as const) {
       const el = (await fixture(
@@ -385,19 +289,6 @@ describe("size", () => {
         `${size} visible box remains tier-sized`
       ).to.be.lessThan(40);
     }
-  });
-
-  it('renders "small"/"large" at the same geometry as "s"/"l"', async () => {
-    const s = await boxOf(html`<lr-checkbox size="s">Label</lr-checkbox>`);
-    const small = await boxOf(
-      html`<lr-checkbox size="small">Label</lr-checkbox>`
-    );
-    const l = await boxOf(html`<lr-checkbox size="l">Label</lr-checkbox>`);
-    const large = await boxOf(
-      html`<lr-checkbox size="large">Label</lr-checkbox>`
-    );
-    expect(small.width).to.be.closeTo(s.width, 0.5);
-    expect(large.width).to.be.closeTo(l.width, 0.5);
   });
 
   it("keeps the rendered label indent in step with the box at every tier", async () => {
@@ -433,110 +324,6 @@ describe("size", () => {
       );
       previous = boxWidth;
     }
-  });
-
-  it("is accessible at a non-default tier", async () => {
-    const el = (await fixture(
-      html`<lr-checkbox size="l">Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    await expect(el).to.be.accessible();
-  });
-});
-
-// `internals.states` (CustomStateSet) reached Chromium 125 / Safari 17.4 / Firefox 126, and the
-// `:state()` SELECTOR landed separately from the API. Both are guarded because the helper no-ops
-// where either is missing -- an unguarded assertion fails on WebKit rather than skipping.
-const supportsCustomStates = (() => {
-  try {
-    return typeof CustomStateSet === "function";
-  } catch {
-    return false;
-  }
-})();
-
-const supportsStateSelector = (() => {
-  try {
-    document.createElement("div").matches(":state(x)");
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
-describe("lr-checkbox validity custom states", () => {
-  it("publishes required/optional and valid/invalid from the first render", async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox required>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    expect(el.matches(":state(required)"), "required").to.be.true;
-    expect(el.matches(":state(optional)"), "optional").to.be.false;
-    expect(el.matches(":state(invalid)"), "invalid").to.be.true;
-    expect(el.matches(":state(valid)"), "valid").to.be.false;
-
-    const optional = (await fixture(
-      html`<lr-checkbox>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    await optional.updateComplete;
-    expect(optional.matches(":state(optional)")).to.be.true;
-    expect(optional.matches(":state(required)")).to.be.false;
-    expect(optional.matches(":state(valid)")).to.be.true;
-  });
-
-  it("withholds user-valid/user-invalid until the user has actually interacted", async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox required>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    expect(el.matches(":state(invalid)")).to.be.true;
-    expect(
-      el.matches(":state(user-invalid)"),
-      "pristine required must not read as an error"
-    ).to.be.false;
-    expect(el.matches(":state(user-valid)")).to.be.false;
-
-    el.click();
-    await el.updateComplete;
-    expect(el.checked).to.be.true;
-    expect(el.matches(":state(valid)")).to.be.true;
-    expect(el.matches(":state(user-valid)"), "user-valid after a real toggle")
-      .to.be.true;
-    expect(el.matches(":state(user-invalid)")).to.be.false;
-  });
-
-  it("counts a reportValidity() call -- what a submit attempt runs -- as interaction", async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox required>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    expect(el.matches(":state(user-invalid)")).to.be.false;
-    el.reportValidity();
-    expect(el.matches(":state(user-invalid)")).to.be.true;
-  });
-
-  it("goes pristine again after a form reset", async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const form = await fixture<HTMLFormElement>(
-      html`<form><lr-checkbox name="terms" required>Terms</lr-checkbox></form>`
-    );
-    const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-    await el.updateComplete;
-    el.reportValidity();
-    expect(el.matches(":state(user-invalid)")).to.be.true;
-    form.reset();
-    await el.updateComplete;
-    expect(
-      el.matches(":state(user-invalid)"),
-      "reset returns the control to pristine"
-    ).to.be.false;
-    expect(
-      el.matches(":state(invalid)"),
-      "still intrinsically invalid, just not user-invalid"
-    ).to.be.true;
   });
 });
 
@@ -627,213 +414,7 @@ describe("lr-checkbox hover and press feedback", () => {
   });
 });
 
-describe("lr-checkbox setCustomValidity()", () => {
-  it("blocks form submission and becomes the validationMessage", async () => {
-    const form = (await fixture(html`
-      <form>
-        <lr-checkbox name="terms" value="yes" checked>Agree</lr-checkbox>
-      </form>
-    `)) as HTMLFormElement;
-    const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-    let submits = 0;
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      submits += 1;
-    });
-
-    form.requestSubmit();
-    expect(submits, "an otherwise-valid checkbox submits").to.equal(1);
-
-    el.setCustomValidity("That box is spoken for");
-    expect(el.validationMessage).to.equal("That box is spoken for");
-    expect(el.validity.customError, "customError").to.be.true;
-    expect(el.checkValidity()).to.be.false;
-
-    form.requestSubmit();
-    expect(submits, "a custom error blocks submission").to.equal(1);
-  });
-
-  it("survives an intrinsic revalidation", async () => {
-    const el = (await fixture(
-      html`<lr-checkbox required>Agree</lr-checkbox>`
-    )) as LyraCheckbox;
-    el.setCustomValidity("Server says no");
-    el.checked = true; // clears valueMissing and re-runs the intrinsic recompute
-    expect(el.validity.valueMissing, "valueMissing cleared").to.be.false;
-    expect(el.validity.customError, "custom error survives the recompute").to.be
-      .true;
-    expect(el.validationMessage).to.equal("Server says no");
-  });
-
-  // Native `setCustomValidity()` is sticky: `form.reset()` restores values, never the custom
-  // error, which only another `setCustomValidity('')` clears. Matching that here.
-  it("keeps the custom error across a form reset", async () => {
-    const form = (await fixture(
-      html` <form><lr-checkbox name="terms">Agree</lr-checkbox></form> `
-    )) as HTMLFormElement;
-    const el = form.querySelector("lr-checkbox") as LyraCheckbox;
-    el.setCustomValidity("Server says no");
-    form.reset();
-    await el.updateComplete;
-    expect(el.validity.customError).to.be.true;
-    expect(el.validationMessage).to.equal("Server says no");
-  });
-
-  it("resetValidity() restores computed validity rather than forcing the control valid", async () => {
-    const el = (await fixture(
-      html`<lr-checkbox required>Agree</lr-checkbox>`
-    )) as LyraCheckbox;
-    el.setCustomValidity("Server says no");
-    el.resetValidity();
-    expect(el.validity.customError, "custom error cleared").to.be.false;
-    expect(
-      el.validity.valueMissing,
-      "an empty custom error must not force a still-empty required control valid"
-    ).to.be.true;
-    expect(el.checkValidity()).to.be.false;
-    expect(el.validationMessage).to.not.equal("");
-    el.checked = true;
-    expect(el.checkValidity()).to.be.true;
-  });
-
-  it("drives the valid/invalid custom states", async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox>Agree</lr-checkbox>`
-    )) as LyraCheckbox;
-    await el.updateComplete;
-    expect(el.matches(":state(valid)"), "valid before").to.be.true;
-    el.setCustomValidity("Server says no");
-    expect(el.matches(":state(invalid)"), "invalid while a custom error is set")
-      .to.be.true;
-    expect(el.matches(":state(valid)")).to.be.false;
-    el.setCustomValidity("");
-    expect(el.matches(":state(valid)"), "valid again once cleared").to.be.true;
-  });
-});
-
-/** Records every write that reaches `checked`'s own setter on one instance, then restores the
- *  prototype accessor. A veto that lets the control flip and then writes it back does so inside
- *  the same task, so Lit coalesces both writes into one render and neither the property nor the
- *  rendered `aria-checked` can tell "never flipped" from "flipped and snapped back" afterwards.
- *  The write log can. */
-function recordCheckedWrites(box: LyraCheckbox): {
-  writes: boolean[];
-  release: () => void;
-} {
-  // The accessor lives on a mixin prototype, so walk the chain to the class that defines it.
-  let owner = Object.getPrototypeOf(box) as object;
-  while (!Object.prototype.hasOwnProperty.call(owner, 'checked')) owner = Object.getPrototypeOf(owner) as object;
-  const descriptor = Object.getOwnPropertyDescriptor(owner, 'checked')!;
-  const writes: boolean[] = [];
-  Object.defineProperty(box, 'checked', {
-    configurable: true,
-    get: () => descriptor.get!.call(box) as boolean,
-    set: (next: boolean) => {
-      writes.push(Boolean(next));
-      descriptor.set!.call(box, next);
-    },
-  });
-  return {
-    writes,
-    release: () => {
-      delete (box as unknown as Record<string, unknown>)['checked'];
-    },
-  };
-}
-
-describe('checkbox lr-change-request', () => {
-  it('proposes the next checked state before anything is written, then commits in the shipped event order', async () => {
-    const el = (await fixture(
-      html`<lr-checkbox>Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    const seen: Array<{
-      proposed: boolean;
-      liveChecked: boolean;
-      liveAria: string | null;
-      cancelable: boolean;
-    }> = [];
-    const order: string[] = [];
-    el.addEventListener('lr-change-request', (event) => {
-      seen.push({
-        proposed: (event as CustomEvent<{ checked: boolean }>).detail.checked,
-        liveChecked: el.checked,
-        liveAria: base.getAttribute('aria-checked'),
-        cancelable: event.cancelable,
-      });
-      order.push(event.type);
-    });
-    for (const name of ['input', 'change', 'lr-input', 'lr-change'] as const) {
-      el.addEventListener(name, (event) => order.push(event.type));
-    }
-
-    base.click();
-
-    expect(seen).to.deep.equal([
-      { proposed: true, liveChecked: false, liveAria: 'false', cancelable: true },
-    ]);
-    expect(order).to.deep.equal([
-      'lr-change-request',
-      'input',
-      'lr-input',
-      'change',
-      'lr-change',
-    ]);
-    expect(el.checked).to.be.true;
-  });
-
-  it('carries the current value in lr-change-request, lr-input and lr-change detail, including a custom value', async () => {
-    const el = (await fixture(
-      html`<lr-checkbox value="custom-value">Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    const seen: Record<string, string> = {};
-    for (const name of ['lr-change-request', 'lr-input', 'lr-change'] as const) {
-      el.addEventListener(name, (event) => {
-        seen[name] = (event as CustomEvent<{ checked: boolean; value: string }>).detail.value;
-      });
-    }
-
-    base.click();
-    await el.updateComplete;
-
-    expect(seen['lr-change-request']).to.equal('custom-value');
-    expect(seen['lr-input']).to.equal('custom-value');
-    expect(seen['lr-change']).to.equal('custom-value');
-    expect(el.value).to.equal('custom-value');
-  });
-
-  it('never flips checked or aria-checked when a listener vetoes the request', async () => {
-    const el = (await fixture(
-      html`<lr-checkbox checked>Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    const spy = recordCheckedWrites(el);
-    let requests = 0;
-    const changes: string[] = [];
-    el.addEventListener('lr-change-request', (event) => {
-      requests += 1;
-      event.preventDefault();
-    });
-    for (const name of ['input', 'change', 'lr-input', 'lr-change'] as const) {
-      el.addEventListener(name, (event) => changes.push(event.type));
-    }
-
-    try {
-      base.click();
-      await el.updateComplete;
-
-      expect(requests, 'the veto point fired once').to.equal(1);
-      expect(spy.writes, 'checked is never written at all').to.deep.equal([]);
-      expect(el.checked).to.be.true;
-      expect(base.getAttribute('aria-checked')).to.equal('true');
-      expect(changes).to.deep.equal([]);
-    } finally {
-      spy.release();
-    }
-  });
-
+describe('checkbox lr-change-request (indeterminate and keyboard specifics)', () => {
   it('takes the same request and veto path for Space on the focused checkbox', async () => {
     const el = (await fixture(
       html`<lr-checkbox>Label</lr-checkbox>`
@@ -870,32 +451,12 @@ describe('checkbox lr-change-request', () => {
     }
   });
 
-  it('fires no toggle request at all while disabled', async () => {
-    const el = (await fixture(
-      html`<lr-checkbox disabled>Label</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    let requests = 0;
-    el.addEventListener('lr-change-request', () => (requests += 1));
-
-    base.click();
-    base.dispatchEvent(
-      new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
-    );
-    el.click();
-
-    expect(requests).to.equal(0);
-    expect(el.checked).to.be.false;
-  });
-
   it('leaves the commit to a listener that resolves the request by writing checked itself', async () => {
     const el = (await fixture(
       html`<lr-checkbox indeterminate>Label</lr-checkbox>`
     )) as LyraCheckbox;
     const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     el.addEventListener('lr-change-request', () => {
-      // No preventDefault(): the listener answers by writing the value it wants, which is the
-      // value the control already holds. A before/after value compare cannot see this write.
       el.checked = false;
     });
 
@@ -926,54 +487,6 @@ describe('checkbox lr-change-request', () => {
     expect(el.indeterminate).to.be.false;
     expect(base.getAttribute('aria-checked')).to.equal('true');
     expect(order).to.deep.equal(['input', 'lr-input', 'change', 'lr-change']);
-  });
-
-  it('does not mark a required checkbox interacted when the toggle is refused', async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox required>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    el.addEventListener('lr-change-request', (event) =>
-      event.preventDefault()
-    );
-    await el.updateComplete;
-
-    base.click();
-    await el.updateComplete;
-    // The silent query, not reportValidity(): it re-runs the reflect without itself counting as
-    // interaction, which is exactly the "next reflect" that used to reveal the refused toggle.
-    expect(el.checkValidity(), 'still intrinsically invalid').to.be.false;
-    await el.updateComplete;
-
-    expect(el.checked, 'the refused toggle never happened').to.be.false;
-    expect(el.matches(':state(invalid)')).to.be.true;
-    expect(
-      el.matches(':state(user-invalid)'),
-      'a refused toggle is not an interaction the user can be shown an error for'
-    ).to.be.false;
-    expect(el.matches(':state(user-valid)')).to.be.false;
-  });
-
-  it('marks the control interacted as soon as an allowed toggle commits', async function () {
-    if (!supportsCustomStates || !supportsStateSelector) this.skip();
-    const el = (await fixture(
-      html`<lr-checkbox required>Terms</lr-checkbox>`
-    )) as LyraCheckbox;
-    const base = el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
-    let requests = 0;
-    el.addEventListener('lr-change-request', () => (requests += 1));
-    await el.updateComplete;
-
-    base.click();
-    await el.updateComplete;
-
-    expect(requests, 'the request still fires on the allowed path').to.equal(1);
-    expect(el.checked).to.be.true;
-    expect(
-      el.matches(':state(user-valid)'),
-      'an allowed toggle still reveals validity, exactly as before'
-    ).to.be.true;
   });
 });
 

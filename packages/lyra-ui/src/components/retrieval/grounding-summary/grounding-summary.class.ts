@@ -31,6 +31,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import {
   projectGroundedCitation,
   projectGroundedClaim,
@@ -540,8 +541,15 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     this.focusRepair = this.hasUpdated ? this.captureGroundingFocus() : undefined;
   }
 
+  private hasLazyChildrenRendered = false;
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'grounding-summary');
     const repair = this.focusRepair;
     this.focusRepair = undefined;
     if (repair) {
@@ -600,6 +608,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     const a = this.normalizedAssessment;
 
     if (!a) {
+      this.hasLazyChildrenRendered = true;
       this.renderedCitationRows = EMPTY_CANONICAL_CITATIONS;
       return html`<div
         part="base"
@@ -623,6 +632,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const claims = a.claims;
     const citations = this.normalizedCitations;
+    this.hasLazyChildrenRendered = (!this.withoutClaims && claims.length > 0) || citations.length > 0;
     const renderedCitations = citations.slice(0, MAX_RENDERED_GROUNDING_CITATIONS);
     this.renderedCitationRows = renderedCitations;
     const renderedWarnings = warnings.length > MAX_RENDERED_GROUNDING_WARNINGS

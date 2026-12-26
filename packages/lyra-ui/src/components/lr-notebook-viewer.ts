@@ -17,7 +17,7 @@ export * from './viewers/notebook-viewer/notebook-viewer.class.js';
 import { LyraNotebookViewer } from './viewers/notebook-viewer/notebook-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import { registerDocumentRenderer } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer } from '../internal/document-renderer-registry.js';
 import { matchesNotebookFile, NOTEBOOK_MIME_TYPE, notebookRendererCapabilities, renderNotebookFile } from './viewers/notebook-viewer/notebook-renderer.js';
 import './lr-virtual-list.js';
 

@@ -11,7 +11,7 @@ export type {} from './lr-virtual-list.js';
 import { html } from 'lit';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from '../internal/document-renderer-registry.js';
 import { LyraSpreadsheetViewer } from './viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
 
 // Virtualized rows and sheet tabs register only once loaded workbook content renders them.

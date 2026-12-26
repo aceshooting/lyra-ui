@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import { tag } from '../../../internal/prefix.js';
-import { registerDocumentRenderer, type LazyDocumentRendererDefinition, type LyraDocumentFile } from '../document-viewer/registry.js';
+import { registerDocumentRenderer, type LazyDocumentRendererDefinition, type LyraDocumentFile } from '../../../internal/document-renderer-registry.js';
 import { DRAWING_MIME_TYPES, isDrawingName } from './svg-viewer-formats.js';
 
 export const SVG_VIEWER_TAG = tag('svg-viewer');

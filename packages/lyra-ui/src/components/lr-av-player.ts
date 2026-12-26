@@ -9,7 +9,7 @@ import {
   registerDocumentRenderer,
   type LyraDocumentFile,
   type LyraDocumentRendererDefinition,
-} from './viewers/document-viewer/registry.js';
+} from '../internal/document-renderer-registry.js';
 import { hasSearchableLyraAvCues } from './media/av-player/av-metadata.js';
 
 import { defineLazyChildren } from '../internal/lazy-children.js';

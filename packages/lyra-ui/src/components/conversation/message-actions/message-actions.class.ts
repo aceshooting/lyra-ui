@@ -5,6 +5,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import {
   html,
@@ -584,15 +585,47 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     void this.reconcileStopsAfterChildren();
   }
 
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    const feedback = this.currentBuiltInFeedback();
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  private syncWatchedFeedback(): void {
+    const candidate = this.currentBuiltInFeedback();
+    const feedback = candidate && typeof candidate.addController === 'function' ? candidate : undefined;
     if (feedback !== this.watchedFeedback) {
       this.watchedFeedback?.removeController(this.feedbackWatcher);
       this.watchedFeedback = feedback;
       feedback?.addController(this.feedbackWatcher);
       this.onFeedbackUpdated();
     }
+  }
+
+  private ensureLazyActionChildren(): void {
+    const controls = this.effectiveControls;
+    const roots: ParentNode[] = [];
+    if ((controls.includes('copy') && Boolean(this.copyText)) || controls.includes('feedback')) {
+      roots.push(this.renderRoot);
+    }
+    if (this.childElementCount > 0) roots.push(this);
+    for (const root of roots) {
+      const pending = loadLazyChildren('message-actions', root);
+      if (pending) {
+        trackLazyChildLoad(
+          this,
+          pending.then(async () => {
+            if (!this.isConnected) return;
+            this.syncWatchedFeedback();
+            await this.reconcileStopsAfterChildren();
+          }),
+        );
+      }
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.ensureLazyActionChildren();
+    this.syncWatchedFeedback();
     if (changed.has('controls') || changed.has('disabled')) {
       const stops = this.logicalActions();
       this.setActiveStop(
@@ -975,6 +1008,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   }
 
   private onSlotChange = (): void => {
+    this.ensureLazyActionChildren();
     const stops = this.logicalActions();
     this.setActiveStop(
       stops,

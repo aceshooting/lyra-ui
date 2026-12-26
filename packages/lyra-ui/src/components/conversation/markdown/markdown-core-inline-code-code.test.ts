@@ -7,6 +7,7 @@ import { LyraMarkdownCore as LyraMarkdownCoreClass } from './markdown-core.class
 import { loadMarkdownDeps } from './markdown-loader.js';
 import { loadShikiHighlighterCore, type ShikiLanguageInput } from '../../../internal/shiki/core.js';
 import { assertMarkdownTemplateWhitespace } from '../../../../test/contracts/markdown-template-whitespace.js';
+import { describeMarkdownParserContracts } from '../../../../test/contracts/markdown-shared-contracts.js';
 import { normalizeMarkdownLeadingTabs } from './markdown-shared.js';
 
 describe("lr-markdown-core", () => {
@@ -93,154 +94,10 @@ Some **bold** text with a [link](https://example.com/docs).
     });
   });
 
-  for (const htmlMode of ["sanitize", "escape", "trusted"] as const) {
-    it(`gives each disabled GFM task checkbox its own primary inline-text label in ${htmlMode} mode`, async () => {
-      const el = (await fixture(
-        html`<lr-markdown-core
-          .htmlMode=${htmlMode}
-          .content=${`- [x] **Own "primary"** [linked text](/docs/link) and \`code\`
-  - [ ] Nested task text`}
-        ></lr-markdown-core>`
-      )) as LyraMarkdownCore;
-      await waitUntil(
-        () =>
-          el.shadowRoot!.querySelectorAll('input[type="checkbox"]').length === 2
-      );
+  describeMarkdownParserContracts('lr-markdown-core', LyraMarkdownCoreClass, 'CORE');
 
-      const checkboxes = el.shadowRoot!.querySelectorAll<HTMLInputElement>(
-        'input[type="checkbox"]'
-      );
-      const outer = checkboxes[0]!;
-      const nested = checkboxes[1]!;
-      expect(outer.disabled).to.be.true;
-      expect(outer.checked).to.be.true;
-      expect(outer.getAttribute("aria-label")).to.equal(
-        'Own "primary" linked text and code'
-      );
-      expect(outer.hasAttribute("primary")).to.be.false;
-      expect(outer.getAttribute("aria-label")).to.not.contain("Nested task text");
-      expect(nested.disabled).to.be.true;
-      expect(nested.checked).to.be.false;
-      expect(nested.getAttribute("aria-label")).to.equal("Nested task text");
-    });
-  }
-
-  it("matches lr-markdown leading-tab parsing and reparses when tab-size changes", async () => {
-    const el = (await fixture(
-      html`<lr-markdown-core
-        .content=${"Intro\n\n\tIndented line"}
-      ></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    expect(el.tabSize).to.equal(4);
-    await waitUntil(
-      () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 1
-    );
-
-    el.tabSize = 2;
-    await el.updateComplete;
-    await waitUntil(
-      () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 0
-    );
-    expect(
-      el.shadowRoot!.querySelectorAll('[part="paragraph"]').length
-    ).to.equal(2);
-    expect(
-      el.shadowRoot!.querySelector('[part="content"]')!.textContent
-    ).to.contain("Indented line");
-  });
-
-  it("guards a non-finite tab-size with the shared documented width of four", async () => {
-    const el = (await fixture(
-      html`<lr-markdown-core
-        tab-size="Infinity"
-        .content=${"\tIndented line"}
-      ></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    expect(el.tabSize).to.equal(Infinity);
-    await waitUntil(
-      () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 1
-    );
-  });
-
-  it("exposes an instance-owned configurable marked parser and public refresh contract", async () => {
-    const first = (await fixture(
-      html`<lr-markdown-core content="Initial"></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    const second = (await fixture(
-      html`<lr-markdown-core content="Initial"></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    await waitUntil(
-      () =>
-        first.shadowRoot!.querySelectorAll('[part="paragraph"]').length === 1 &&
-        second.shadowRoot!.querySelectorAll('[part="paragraph"]').length === 1
-    );
-
-    expect("marked" in first).to.be.true;
-    await waitUntil(
-      () => first.marked !== undefined && second.marked !== undefined
-    );
-    expect(first.marked === second.marked).to.be.false;
-
-    const parser = first.marked!;
-    const originalDefaults = parser.defaults;
-    try {
-      parser.use({
-        hooks: {
-          preprocess(source: string) {
-            return source.replace(
-              "CORE_CONFIGURED_TOKEN",
-              "**configured core parser**"
-            );
-          },
-        },
-      });
-      second.content = "CORE_CONFIGURED_TOKEN";
-      await second.updateComplete;
-      first.content = "CORE_CONFIGURED_TOKEN";
-      expect(first.renderMarkdown()).to.equal(undefined);
-      await first.updateComplete;
-      await waitUntil(
-        () => first.shadowRoot!.querySelectorAll("strong").length === 1
-      );
-      expect(first.shadowRoot!.querySelector("strong")!.textContent).to.equal(
-        "configured core parser"
-      );
-      expect(second.shadowRoot!.querySelector("strong") === null).to.be.true;
-    } finally {
-      Reflect.set(parser, 'defaults', originalDefaults);
-    }
-  });
-
-  it("exports the shared preloader and implements static getMarked()/updateAll()", async () => {
+  it("exports the shared preloader", () => {
     expect(preloadMarkdownCore).to.equal(loadMarkdownDeps);
-    await preloadMarkdownCore();
-    const first = (await fixture(
-      html`<lr-markdown-core content="GLOBAL_CORE"></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    const second = (await fixture(
-      html`<lr-markdown-core content="GLOBAL_CORE"></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    const parser = LyraMarkdownCoreClass.getMarked();
-    const originalDefaults = parser.defaults;
-    try {
-      parser.use({
-        hooks: {
-          preprocess: (source: string) =>
-            source.replace("GLOBAL_CORE", "**global core**"),
-        },
-      });
-      LyraMarkdownCoreClass.updateAll();
-      await Promise.all([first.updateComplete, second.updateComplete]);
-      expect(first.shadowRoot!.querySelector("strong")?.textContent).to.equal(
-        "global core"
-      );
-      expect(second.shadowRoot!.querySelector("strong")?.textContent).to.equal(
-        "global core"
-      );
-    } finally {
-      Reflect.set(parser, 'defaults', originalDefaults);
-      LyraMarkdownCoreClass.updateAll();
-    }
   });
 
   it("clamps finite tab-size bounds while reserving four for non-finite fallback", () => {
@@ -284,24 +141,6 @@ Some **bold** text with a [link](https://example.com/docs).
     expect(relTokens).to.include("noopener");
     expect(relTokens).to.include("noreferrer");
     expect(relTokens).to.not.include("opener");
-  });
-
-  it("strips authored inline styles from sanitized content", async () => {
-    const el = (await fixture(
-      html`<lr-markdown-core></lr-markdown-core>`
-    )) as LyraMarkdownCore;
-    el.content =
-      '<span data-hostile style="position:fixed;inset:0;z-index:2147483647;background:url(https://example.test/track)">Overlay</span>';
-    await waitUntil(
-      () => el.shadowRoot!.querySelector("[data-hostile]") !== null
-    );
-
-    const content = el.shadowRoot!.querySelector(
-      '[part="content"]'
-    ) as HTMLElement;
-    const hostile = content.querySelector("[data-hostile]") as HTMLElement;
-    expect(hostile.hasAttribute("style")).to.equal(false);
-    expect(getComputedStyle(hostile).position).to.not.equal("fixed");
   });
 
   it("escapes raw HTML in escape mode", async () => {

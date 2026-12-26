@@ -6,7 +6,7 @@ export * from './viewers/csv-viewer/csv-viewer.class.js';
 import { html } from 'lit';
 import { defineElement } from '../internal/prefix.js';
 import './lr-virtual-list.js';
-import { registerDocumentRenderer, type LyraDocumentFile } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile } from '../internal/document-renderer-registry.js';
 import { LyraCsvViewer } from './viewers/csv-viewer/csv-viewer.class.js';
 
 defineElement('csv-viewer', LyraCsvViewer);

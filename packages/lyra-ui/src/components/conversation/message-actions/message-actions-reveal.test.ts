@@ -191,6 +191,7 @@ describe('reveal-on-interaction with an open feedback form', () => {
           slotted ? html`<lr-message-feedback .detail=${detail}></lr-message-feedback>` : ''
         }</lr-message-actions></div>`);
       const el = wrapper.querySelector<LyraMessageActions>('lr-message-actions')!;
+      await el.updateComplete;
       const feedback = (slotted ? el : el.shadowRoot!).querySelector<LyraMessageFeedback>('lr-message-feedback')!;
       await feedback.updateComplete;
       wrapper.dispatchEvent(new PointerEvent('pointerenter'));
@@ -212,6 +213,7 @@ describe('reveal-on-interaction with an open feedback form', () => {
     const wrapper = await fixture<HTMLElement>(html`<div>
       <lr-message-actions .controls=${['feedback', 'copy']} .feedbackDetail=${detail}></lr-message-actions></div>`);
     const el = wrapper.querySelector<LyraMessageActions>('lr-message-actions')!;
+    await el.updateComplete;
     await openForm(el.shadowRoot!.querySelector<LyraMessageFeedback>('lr-message-feedback')!);
     el.revealOnInteraction = true;
     await el.updateComplete;

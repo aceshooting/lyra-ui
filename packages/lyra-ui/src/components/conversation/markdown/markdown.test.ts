@@ -1,10 +1,14 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { fixture, fixtureSync, expect, html, waitUntil, oneEvent, aTimeout } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil, oneEvent, aTimeout } from '@open-wc/testing';
 import '../../lr-markdown.js';
 import type { LyraMarkdown } from '../../lr-markdown.js';
 import { LyraMarkdown as LyraMarkdownClass } from './markdown.class.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
 import { assertMarkdownTemplateWhitespace } from '../../../../test/contracts/markdown-template-whitespace.js';
+import {
+  describeMarkdownParserContracts,
+  describeMarkdownRuntimeContracts,
+} from '../../../../test/contracts/markdown-shared-contracts.js';
 import { supportsCustomHighlights } from '../../../internal/text-highlights.js';
 import { scopeFromElement } from '../../../internal/text-quote.js';
 import { createTextQuoteIndex } from '../../../internal/text-quote-index.js';
@@ -153,146 +157,7 @@ it("parses GFM tables, code blocks, links, headings, and blockquotes with part a
   ).to.be.false;
 });
 
-for (const htmlMode of ["sanitize", "escape", "trusted"] as const) {
-  it(`gives each disabled GFM task checkbox its own primary inline-text label in ${htmlMode} mode`, async () => {
-    const el = (await fixture(
-      html`<lr-markdown
-        .htmlMode=${htmlMode}
-        .content=${`- [x] **Own "primary"** [linked text](/docs/link) and \`code\`
-  - [ ] Nested task text`}
-      ></lr-markdown>`
-    )) as LyraMarkdown;
-    await waitUntil(
-      () =>
-        el.shadowRoot!.querySelectorAll('input[type="checkbox"]').length === 2
-    );
-
-    const checkboxes = el.shadowRoot!.querySelectorAll<HTMLInputElement>(
-      'input[type="checkbox"]'
-    );
-    const outer = checkboxes[0]!;
-    const nested = checkboxes[1]!;
-    expect(outer.disabled).to.be.true;
-    expect(outer.checked).to.be.true;
-    expect(outer.getAttribute("aria-label")).to.equal(
-      'Own "primary" linked text and code'
-    );
-    expect(outer.hasAttribute("primary")).to.be.false;
-    expect(outer.getAttribute("aria-label")).to.not.contain("Nested task text");
-    expect(nested.disabled).to.be.true;
-    expect(nested.checked).to.be.false;
-    expect(nested.getAttribute("aria-label")).to.equal("Nested task text");
-  });
-}
-
-it("defaults tabSize to four and reparses leading tabs when tab-size changes", async () => {
-  const el = (await fixture(
-    html`<lr-markdown .content=${"Intro\n\n\tIndented line"}></lr-markdown>`
-  )) as LyraMarkdown;
-  expect(el.tabSize).to.equal(4);
-  await waitUntil(
-    () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 1
-  );
-
-  el.tabSize = 2;
-  await el.updateComplete;
-  await waitUntil(
-    () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 0
-  );
-  expect(el.shadowRoot!.querySelectorAll('[part="paragraph"]').length).to.equal(
-    2
-  );
-  expect(
-    el.shadowRoot!.querySelector('[part="content"]')!.textContent
-  ).to.contain("Indented line");
-});
-
-it("guards a non-finite tab-size attribute and falls back to the documented width of four", async () => {
-  const el = (await fixture(
-    html`<lr-markdown
-      tab-size="Infinity"
-      .content=${"\tIndented line"}
-    ></lr-markdown>`
-  )) as LyraMarkdown;
-  expect(el.tabSize).to.equal(Infinity);
-  await waitUntil(
-    () => el.shadowRoot!.querySelectorAll('[part="code-block"]').length === 1
-  );
-});
-
-it("exposes an instance-owned marked parser and a public renderMarkdown() refresh method", async () => {
-  const first = (await fixture(
-    html`<lr-markdown></lr-markdown>`
-  )) as LyraMarkdown;
-  const second = (await fixture(
-    html`<lr-markdown></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(
-    () => first.marked !== undefined && second.marked !== undefined
-  );
-  expect(first.marked === second.marked).to.be.false;
-
-  const parser = first.marked!;
-  const originalDefaults = parser.defaults;
-  try {
-    parser.use({
-      hooks: {
-        preprocess(source: string) {
-          return source.replace("CONFIGURED_TOKEN", "**configured parser**");
-        },
-      },
-    });
-    second.content = "CONFIGURED_TOKEN";
-    await second.updateComplete;
-    first.content = "CONFIGURED_TOKEN";
-    expect(first.renderMarkdown()).to.equal(undefined);
-    await first.updateComplete;
-    await waitUntil(
-      () => first.shadowRoot!.querySelectorAll("strong").length === 1
-    );
-    expect(first.shadowRoot!.querySelector("strong")!.textContent).to.equal(
-      "configured parser"
-    );
-    expect(second.shadowRoot!.querySelector("strong") === null).to.be.true;
-  } finally {
-    Reflect.set(parser, 'defaults', originalDefaults);
-  }
-});
-
-it("implements getMarked() and updateAll() with the shared compatibility parser", async () => {
-  await loadMarkdownDeps();
-  const first = (await fixture(
-    html`<lr-markdown content="GLOBAL_TOKEN"></lr-markdown>`
-  )) as LyraMarkdown;
-  const second = (await fixture(
-    html`<lr-markdown content="GLOBAL_TOKEN"></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(
-    () => first.marked !== undefined && second.marked !== undefined
-  );
-  const parser = LyraMarkdownClass.getMarked();
-  expect(LyraMarkdownClass.getMarked()).to.equal(parser);
-  const originalDefaults = parser.defaults;
-  try {
-    parser.use({
-      hooks: {
-        preprocess: (source: string) =>
-          source.replace("GLOBAL_TOKEN", "**global parser**"),
-      },
-    });
-    expect(LyraMarkdownClass.updateAll()).to.equal(undefined);
-    await Promise.all([first.updateComplete, second.updateComplete]);
-    expect(first.shadowRoot!.querySelector("strong")?.textContent).to.equal(
-      "global parser"
-    );
-    expect(second.shadowRoot!.querySelector("strong")?.textContent).to.equal(
-      "global parser"
-    );
-  } finally {
-    Reflect.set(parser, 'defaults', originalDefaults);
-    LyraMarkdownClass.updateAll();
-  }
-});
+describeMarkdownParserContracts('lr-markdown', LyraMarkdownClass, 'FULL');
 
 it("does not recognize a GFM table while without-gfm is set", async () => {
   const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
@@ -317,22 +182,6 @@ it("strips inline event-handler attributes in the default sanitize HTML mode", a
   expect(
     (window as unknown as { __lyraMarkdownXss?: boolean }).__lyraMarkdownXss
   ).to.equal(undefined);
-});
-
-it("strips authored inline styles from sanitized content", async () => {
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  el.content =
-    '<span data-hostile style="position:fixed;inset:0;z-index:2147483647;background:url(https://example.test/track)">Overlay</span>';
-  await waitUntil(
-    () => el.shadowRoot!.querySelector("[data-hostile]") !== null
-  );
-
-  const content = el.shadowRoot!.querySelector(
-    '[part="content"]'
-  ) as HTMLElement;
-  const hostile = content.querySelector("[data-hostile]") as HTMLElement;
-  expect(hostile.hasAttribute("style")).to.equal(false);
-  expect(getComputedStyle(hostile).position).to.not.equal("fixed");
 });
 
 it("renders trusted raw HTML when htmlMode is explicitly trusted", async () => {
@@ -655,74 +504,7 @@ it('adds scope="col" to every rendered table header cell', async () => {
   ths.forEach((th) => expect(th.getAttribute("scope")).to.equal("col"));
 });
 
-it('renders an <img> from source markdown with part="img"', async () => {
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  el.content = "![alt text](https://example.com/pic.png)";
-  await el.updateComplete;
-  await waitUntil(() => el.shadowRoot!.querySelector("img") !== null);
-
-  const img = el.shadowRoot!.querySelector("img")!;
-  expect(img.getAttribute("part")).to.equal("img");
-  expect(img.getAttribute("src")).to.equal("https://example.com/pic.png");
-  expect(img.getAttribute("alt")).to.equal("alt text");
-});
-
-it("drops an <img> (rendering the escaped alt text) when its href is malformed (lone surrogate)", async () => {
-  const el = (await fixture(
-    html`<lr-markdown content=${"![alt](\uD800)"}></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(
-    () =>
-      el.shadowRoot!.querySelector('[part="content"]')!.textContent!.trim()
-        .length > 0
-  );
-  expect(el.shadowRoot!.querySelector("img") == null).to.equal(true);
-  expect(
-    el.shadowRoot!.querySelector('[part="content"]')!.textContent
-  ).to.contain("alt");
-});
-
-it("renders a title attribute on a link and an image when the source supplies one", async () => {
-  const el = (await fixture(
-    html`<lr-markdown
-      content=${'[docs](https://example.com "Docs title")\n\n![alt](https://example.com/pic.png "Pic title")'}
-    ></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(() => el.shadowRoot!.querySelector("img") !== null);
-  expect(el.shadowRoot!.querySelector("a")!.getAttribute("title")).to.equal(
-    "Docs title"
-  );
-  expect(el.shadowRoot!.querySelector("img")!.getAttribute("title")).to.equal(
-    "Pic title"
-  );
-});
-
-it("adds an align attribute to an aligned table header cell, and omits <tbody> for a header-only table", async () => {
-  const el = (await fixture(
-    html`<lr-markdown content=${"| a | b |\n| :--- | ---: |\n"}></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(
-    () => el.shadowRoot!.querySelector('[part="table"]') !== null
-  );
-  const ths = el.shadowRoot!.querySelectorAll('[part="table"] th');
-  expect(ths[0]!.getAttribute("align")).to.equal("left");
-  expect(ths[1]!.getAttribute("align")).to.equal("right");
-  expect(el.shadowRoot!.querySelector('[part="table"] tbody') == null).to.be
-    .true;
-});
-
-it("renders a 4-space indented code block (marked pre-escapes it; token.escaped is true)", async () => {
-  const el = (await fixture(
-    html`<lr-markdown content=${"    <div>indented</div>"}></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(
-    () => el.shadowRoot!.querySelector('[part="code-block"]') !== null
-  );
-  const code = el.shadowRoot!.querySelector('[part="code-block"] code')!;
-  expect(code.textContent).to.equal("<div>indented</div>\n");
-  expect(el.shadowRoot!.querySelector('[part="code-block"] div') == null).to.be
-    .true;
-});
+describeMarkdownRuntimeContracts('lr-markdown');
 
 it("defaults heading-offset to 0, preserving today's exact <h${depth}> output", async () => {
   const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
@@ -770,33 +552,6 @@ it("normalizes a NaN heading-offset to 0 instead of producing an invalid <hNaN> 
   expect(headings[1]!.tagName).to.equal("H2");
 });
 
-it("omits target/rel on rendered links when link-target is explicitly disabled", async () => {
-  const el = (await fixture(
-    html`<lr-markdown link-target=""></lr-markdown>`
-  )) as LyraMarkdown;
-  el.content = "[docs](https://example.com/docs)";
-  await el.updateComplete;
-  await waitUntil(() => el.shadowRoot!.querySelector("a") !== null);
-
-  const a = el.shadowRoot!.querySelector("a")!;
-  expect(a.getAttribute("target")).to.equal(null);
-  expect(a.getAttribute("rel")).to.equal(null);
-  expect(a.getAttribute("part")).to.equal("link");
-  expect(a.getAttribute("href")).to.equal("https://example.com/docs");
-});
-
-it("omits target/rel on rendered links when link-target is set to null via the property", async () => {
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  el.linkTarget = null;
-  el.content = "[docs](https://example.com/docs)";
-  await el.updateComplete;
-  await waitUntil(() => el.shadowRoot!.querySelector("a") !== null);
-
-  const a = el.shadowRoot!.querySelector("a")!;
-  expect(a.getAttribute("target")).to.equal(null);
-  expect(a.getAttribute("rel")).to.equal(null);
-});
-
 it('renders target="_blank" rel="noopener noreferrer" by default, unchanged from today', async () => {
   const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
   el.content = "[docs](https://example.com/docs)";
@@ -806,75 +561,6 @@ it('renders target="_blank" rel="noopener noreferrer" by default, unchanged from
   const a = el.shadowRoot!.querySelector("a")!;
   expect(a.getAttribute("target")).to.equal("_blank");
   expect(a.getAttribute("rel")).to.equal("noopener noreferrer");
-});
-
-it("synchronously adopts an already-warm marked/dompurify cache without a flag", async () => {
-  // Prime the module-level cache `markdown-loader.ts` shares across every
-  // <lr-markdown> instance -- by the time this resolves,
-  // getMarkdownDepsIfLoaded() returns synchronously.
-  await loadMarkdownDeps();
-
-  // fixtureSync() (unlike fixture()) does not await updateComplete -- it only
-  // connects the element and returns, so this checks state immediately after
-  // connectedCallback() with zero microtasks having had a chance to run yet,
-  // proving the warm-cache path skipped the async hop rather than merely "winning a race"
-  // against it.
-  const el = fixtureSync(
-    html`<lr-markdown content="# hi"></lr-markdown>`
-  ) as LyraMarkdown;
-  type Internals = { deps?: unknown; renderedHtml: string | null };
-  const internals = el as unknown as Internals;
-  expect(
-    internals.deps,
-    "deps must already be set synchronously, before any microtask has run"
-  ).to.exist;
-  expect(
-    internals.renderedHtml,
-    "renderMarkdown() must already have run synchronously"
-  ).to.not.equal(null);
-
-  await el.updateComplete;
-  expect(
-    el
-      .shadowRoot!.querySelector('[part="content"]')!
-      .hasAttribute("data-fallback")
-  ).to.be.false;
-  expect(
-    el.shadowRoot!.querySelector('[part="heading"]')!.textContent
-  ).to.equal("hi");
-});
-
-it("does not expose the removed eagerLoad compatibility flag", async () => {
-  await loadMarkdownDeps();
-  const el = fixtureSync(
-    html`<lr-markdown content="# hi"></lr-markdown>`
-  ) as LyraMarkdown;
-  type Internals = { deps?: unknown };
-  expect((el as unknown as Internals).deps).to.exist;
-  expect("eagerLoad" in el).to.be.false;
-});
-
-it("synchronously adopts the warm dependency cache on each live connection", async () => {
-  await loadMarkdownDeps();
-  const el = document.createElement("lr-markdown") as LyraMarkdown;
-  let applications = 0;
-  let currentDeps: unknown;
-  Object.defineProperty(el, "deps", {
-    configurable: true,
-    get: () => currentDeps,
-    set: (value: unknown) => {
-      applications++;
-      currentDeps = value;
-    },
-  });
-
-  document.body.append(el);
-  el.remove();
-  document.body.append(el);
-  await aTimeout(0);
-
-  expect(applications).to.equal(2);
-  el.remove();
 });
 
 it("reflects streaming and keeps the host busy through incremental renders until the stream completes", async () => {
@@ -903,171 +589,6 @@ it("reflects streaming and keeps the host busy through incremental renders until
   await el.updateComplete;
   expect(el.hasAttribute("streaming")).to.be.false;
   expect(el.hasAttribute("aria-busy")).to.be.false;
-});
-
-it("keeps rapid streaming content in plain-text mode without parsing accumulated Markdown", async () => {
-  const el = (await fixture(
-    html`<lr-markdown streaming-render="plain" content="Initial"></lr-markdown>`
-  )) as LyraMarkdown;
-  await waitUntil(() => !el.hasAttribute("aria-busy"));
-  type Internals = { renderMarkdown(): void; renderedHtml: string | null };
-  const internals = el as unknown as Internals;
-  let renders = 0;
-  const original = internals.renderMarkdown.bind(el);
-  internals.renderMarkdown = () => {
-    renders++;
-    original();
-  };
-
-  el.streaming = true;
-  await el.updateComplete;
-  renders = 0;
-  el.content = "Chunk 1";
-  el.content = "Chunk 2";
-  await el.updateComplete;
-  expect(renders).to.equal(1);
-  expect(internals.renderedHtml).to.equal(null);
-  expect(
-    el.shadowRoot!.querySelector('[part="content"]')!.textContent
-  ).to.contain("Chunk 2");
-});
-
-it("cancels a pending streaming raf on disconnect before it fires", async () => {
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  await el.updateComplete;
-  type Internals = { streamingRenderRaf?: number };
-  // A real, still-pending raf id we can safely cancel twice -- avoids racing the real
-  // scheduleStreamingRender() timing while still exercising disconnectedCallback()'s own cleanup.
-  const rafId = requestAnimationFrame(() => {});
-  (el as unknown as Internals).streamingRenderRaf = rafId;
-  el.remove();
-  expect((el as unknown as Internals).streamingRenderRaf).to.equal(undefined);
-  cancelAnimationFrame(rafId);
-});
-
-it("cancels a stale pending streaming raf when a non-streaming property change triggers an immediate render", async () => {
-  const el = (await fixture(
-    html`<lr-markdown content="hello"></lr-markdown>`
-  )) as LyraMarkdown;
-  await el.updateComplete;
-  type Internals = { streamingRenderRaf?: number };
-  const rafId = requestAnimationFrame(() => {});
-  (el as unknown as Internals).streamingRenderRaf = rafId;
-  el.htmlMode = "trusted";
-  await el.updateComplete;
-  expect((el as unknown as Internals).streamingRenderRaf).to.equal(undefined);
-});
-
-it("schedules streaming work through the owner window animation-frame queue", async () => {
-  const iframe = document.createElement("iframe");
-  document.body.appendChild(iframe);
-  const foreignWindow = iframe.contentWindow!;
-  const originalMainRaf = window.requestAnimationFrame;
-  const originalForeignRaf = foreignWindow.requestAnimationFrame;
-  let mainRequests = 0;
-  let foreignRequests = 0;
-  window.requestAnimationFrame = ((callback: FrameRequestCallback) => {
-    mainRequests++;
-    return originalMainRaf.call(window, callback);
-  }) as typeof window.requestAnimationFrame;
-  foreignWindow.requestAnimationFrame = ((callback: FrameRequestCallback) => {
-    foreignRequests++;
-    return originalForeignRaf.call(foreignWindow, callback);
-  }) as typeof foreignWindow.requestAnimationFrame;
-
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  try {
-    el.remove();
-    iframe.contentDocument!.body.appendChild(
-      iframe.contentDocument!.adoptNode(el)
-    );
-    await el.updateComplete;
-    (
-      el as unknown as { scheduleStreamingRender(): void }
-    ).scheduleStreamingRender();
-    expect(foreignRequests).to.equal(1);
-    expect(mainRequests).to.equal(0);
-  } finally {
-    el.remove();
-    window.requestAnimationFrame = originalMainRaf;
-    foreignWindow.requestAnimationFrame = originalForeignRaf;
-    iframe.remove();
-  }
-});
-
-it("cancels a pending streaming frame through the realm that scheduled it after adoption", async () => {
-  const iframe = document.createElement("iframe");
-  document.body.appendChild(iframe);
-  const foreignWindow = iframe.contentWindow!;
-  const originalMainRequest = window.requestAnimationFrame;
-  const originalForeignRequest = foreignWindow.requestAnimationFrame;
-  const originalMainCancel = window.cancelAnimationFrame;
-  const originalForeignCancel = foreignWindow.cancelAnimationFrame;
-  const mainCancellations: number[] = [];
-  const foreignCancellations: number[] = [];
-  window.cancelAnimationFrame = ((handle: number) => {
-    mainCancellations.push(handle);
-  }) as typeof window.cancelAnimationFrame;
-  foreignWindow.cancelAnimationFrame = ((handle: number) => {
-    foreignCancellations.push(handle);
-  }) as typeof foreignWindow.cancelAnimationFrame;
-  window.requestAnimationFrame = (() =>
-    419) as typeof window.requestAnimationFrame;
-  foreignWindow.requestAnimationFrame = (() =>
-    731) as typeof foreignWindow.requestAnimationFrame;
-
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  type Internals = { scheduleStreamingRender(): void };
-  try {
-    el.remove();
-    iframe.contentDocument!.body.appendChild(
-      iframe.contentDocument!.adoptNode(el)
-    );
-    await el.updateComplete;
-    (el as unknown as Internals).scheduleStreamingRender();
-    const pendingUpdate = el.updateComplete;
-    await Promise.resolve();
-
-    document.body.appendChild(document.adoptNode(el));
-    const updateSettled = await Promise.race([
-      pendingUpdate.then(() => true),
-      // wait-reason: bounded guard so a hung updateComplete fails the test instead of hanging
-      aTimeout(100).then(() => false),
-    ]);
-    expect(foreignCancellations).to.deep.equal([731]);
-    expect(mainCancellations).to.deep.equal([]);
-    expect(updateSettled, "adoption cleanup must settle updateComplete").to.be
-      .true;
-  } finally {
-    el.remove();
-    window.requestAnimationFrame = originalMainRequest;
-    foreignWindow.requestAnimationFrame = originalForeignRequest;
-    window.cancelAnimationFrame = originalMainCancel;
-    foreignWindow.cancelAnimationFrame = originalForeignCancel;
-    iframe.remove();
-  }
-});
-
-it("does not schedule an ambient animation frame when adopted into a document with no window", () => {
-  const detachedDocument =
-    document.implementation.createHTMLDocument("detached");
-  const el = detachedDocument.adoptNode(
-    document.createElement("lr-markdown")
-  ) as LyraMarkdown;
-  type Internals = {
-    streamingRenderRaf?: number;
-    scheduleStreamingRender(): void;
-  };
-  const internals = el as unknown as Internals;
-  try {
-    internals.scheduleStreamingRender();
-    expect(internals.streamingRenderRaf === undefined).to.be.true;
-  } finally {
-    if (internals.streamingRenderRaf !== undefined) {
-      cancelAnimationFrame(internals.streamingRenderRaf);
-      internals.streamingRenderRaf = undefined;
-    }
-  }
 });
 
 it("clears and settles owner-frame state when requestAnimationFrame throws synchronously", () => {
@@ -1175,23 +696,6 @@ it("settles owner-frame waiters when a removed owner window rejects cancellation
     window.requestAnimationFrame = originalRaf;
     window.cancelAnimationFrame = originalCancel;
   }
-});
-
-it("does not schedule a second streaming raf while one is already pending (scheduleStreamingRender guard)", async () => {
-  const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
-  await el.updateComplete;
-  type Internals = {
-    streamingRenderRaf?: number;
-    scheduleStreamingRender(): void;
-  };
-  const internals = el as unknown as Internals;
-  internals.scheduleStreamingRender();
-  const rafId = internals.streamingRenderRaf;
-  expect(rafId, "a raf should now be scheduled").to.not.equal(undefined);
-  internals.scheduleStreamingRender(); // guarded no-op: must not replace the pending raf
-  expect(internals.streamingRenderRaf).to.equal(rafId);
-  cancelAnimationFrame(rafId!);
-  internals.streamingRenderRaf = undefined; // cleanup so no stray renderMarkdown() fires later
 });
 
 it('firstUpdated() no-ops (never calls bindTextSelection) when the render output has no [part="content"] wrapper', async () => {

@@ -4,7 +4,7 @@ export * from './media/image-viewer/image-viewer.class.js';
 import { html } from 'lit';
 import { LyraImageViewer } from './media/image-viewer/image-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
-import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from '../internal/document-renderer-registry.js';
 import './lr-pan-zoom.js';
 // Announcements go through the shared light-DOM sink; this keeps the published tag-map entry.
 export type {} from './lr-live-region.js';

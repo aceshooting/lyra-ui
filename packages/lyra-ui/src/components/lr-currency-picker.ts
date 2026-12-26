@@ -4,6 +4,5 @@ import { LyraCurrencyPicker } from './forms/currency-picker/currency-picker.clas
 import { defineElement } from '../internal/prefix.js';
 
 import './lr-select.js';
-import './lr-option.js';
 
 defineElement('currency-picker', LyraCurrencyPicker);

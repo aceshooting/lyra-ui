@@ -4,7 +4,7 @@ import {
   registerDocumentRenderer,
   type LazyDocumentRendererDefinition,
   type LyraDocumentFile,
-} from '../document-viewer/registry.js';
+} from '../../../internal/document-renderer-registry.js';
 
 export const EMAIL_VIEWER_TAG = tag('email-viewer');
 
