@@ -15,7 +15,7 @@ import type {
   LyraPickerValue,
 } from '../../../internal/picker-value.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
+import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
@@ -38,7 +38,6 @@ import {
   isLiveDisabled,
   type FormAssociatedElementBase,
   type FormSubmissionValue,
-  type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
@@ -110,18 +109,8 @@ export type LyraSelectChangeEvent<Multiple extends boolean = boolean> =
 export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
   LyraSelectEventMap<Multiple>['lr-input'];
 
-const selectFormValueAdapter: FormValueAdapter<string | string[]> = {
-  empty: '',
-  toFormValue: (value) => (Array.isArray(value) ? null : value),
-  toFormState: (value) => (Array.isArray(value) ? JSON.stringify(value) : value || null),
-  isEmpty: (value) => (Array.isArray(value) ? value.length === 0 : value === ''),
-  fromAttribute: (attribute) => attribute,
-  toAttribute: () => null,
-};
-
 const LyraSelectBase = FormAssociated(
   LyraElement,
-  selectFormValueAdapter,
 ) as unknown as typeof FormAssociatedElementBase;
 
 /**
@@ -884,15 +873,8 @@ export class LyraSelect<
     return !this.sel || this.sel.effectiveSelected.length === 0;
   }
 
-  protected override updateValidity(): void {
-    if (!this.sel) return;
-    if (this.validationBarred) {
-      this[SET_ANCHORED_VALIDITY]({});
-    } else if (this.required && this.isMissingValue()) {
-      this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('selectValueMissing'));
-    } else {
-      this[SET_ANCHORED_VALIDITY]({});
-    }
+  protected requiredMessage(): string {
+    return this.localize('selectValueMissing');
   }
 
   protected override publishCustomStates(): void {
@@ -1073,17 +1055,11 @@ export class LyraSelect<
 
   /** Opens the listbox and resolves after `lr-after-show`. */
   show(): Promise<void> {
-    if (this.open || isLiveDisabled(this)) return Promise.resolve();
-    const settled = this.popupController.wait(true);
-    this.open = true;
-    return settled;
+    return this.life.show();
   }
   /** Closes the listbox and resolves after `lr-after-hide`. */
   hide(): Promise<void> {
-    if (!this.open) return Promise.resolve();
-    const settled = this.popupController.wait(false);
-    this.open = false;
-    return settled;
+    return this.life.hide();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1091,7 +1067,8 @@ export class LyraSelect<
     this.life.updated(changed);
   }
 
-  private get popupController() { return this.life.popupController; }
+  /** @internal */
+  protected get popupController() { return this.life.popupController; }
   private get typeBuffer() { return this.sel.typeBuffer; }
   private get overlayHandle() { return this.life.overlayHandle; }
   private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {

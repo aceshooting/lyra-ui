@@ -92,6 +92,11 @@ export class SelectLifecycleController {
   localDescriptionIds = '';
   private externalDescriptionLease?: NativeControlDescriptionLease;
 
+  private readonly dismissWithoutFocus = (): void => {
+    this.restoreFocusOnClose = false;
+    void this.hide();
+  };
+
   constructor(
     private readonly host: SelectLifecycleHost,
     private readonly bind: SelectLifecycleBindings,
@@ -103,10 +108,7 @@ export class SelectLifecycleController {
       emit: (name, cancelable) => emitPopupEvent(host, name, cancelable),
       onPointer: outsidePressHandler(host, {
         overlay: () => this.overlayHandle,
-        dismiss: () => {
-          this.restoreFocusOnClose = false;
-          void this.hide();
-        },
+        dismiss: this.dismissWithoutFocus,
       }),
     });
     this.adornmentObserver = new OwnedResizeObserver(host, (entries) =>
@@ -361,10 +363,7 @@ export class SelectLifecycleController {
       host: this.host,
       panel: () => this.host.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null,
       onEscape: () => void this.hide(),
-      onBackdrop: () => {
-        this.restoreFocusOnClose = false;
-        void this.hide();
-      },
+      onBackdrop: this.dismissWithoutFocus,
       restoreFocusTo: () => this.bind.triggerElement() ?? null,
     });
     this.popupController.bindPointer();

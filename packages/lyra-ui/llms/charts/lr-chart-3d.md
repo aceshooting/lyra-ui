@@ -72,7 +72,8 @@ When a point label is absent or contains only whitespace, the point ID names its
 **Optional WebGL renderer:**
 - `engine: Engine3dPreference = 'builtin'` — `'builtin'` shows only the table. `'webgl'` lazily
   requests `@aceshooting/lyra-3d/points`; any other value normalizes to `'builtin'`, so a typo never
-  opts an application into a download. Install the companion with `pnpm add @aceshooting/lyra-3d`.
+  opts an application into a download. Install the companion and `three` with
+  `pnpm add @aceshooting/lyra-3d three`.
 - The renderer mounts the first time the chart is on screen and exposed to users (not `hidden`,
   `inert` or `aria-hidden`), after a WebGL2 capability probe and before anything is downloaded.
   It receives all visible rows, so there is no sampling.

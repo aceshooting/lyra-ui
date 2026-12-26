@@ -383,7 +383,7 @@ function renderSelectListboxContent(
       life.virtualRowHeight,
     );
     life.lastVirtualSliceKey = `${win.start}:${win.end}`;
-    const activeEntryIndex = active ? (projection.optionEntryIndex.get(active) ?? -1) : -1;
+    const activeEntryIndex = (active && projection.optionEntryIndex.get(active)) ?? -1;
     return renderSelectVirtualRows(projection, win, options.length, activeEntryIndex, ctx);
   }
   const overflow = sel.optionWindow.overflow;

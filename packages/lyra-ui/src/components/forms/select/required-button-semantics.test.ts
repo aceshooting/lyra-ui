@@ -116,3 +116,14 @@ it('shows a required select label and exposes the requirement on its combobox', 
   expect(getComputedStyle(label, '::after').content).to.contain('*');
   expect(select.shadowRoot!.querySelector('[role="combobox"]')!.getAttribute('aria-required')).to.equal('true');
 });
+
+it('suppresses the hidden single-option required cue when error-text already carries fieldRequired wording', async () => {
+  const select = await fixture<LyraSelect>(html`<lr-select
+    label="Choice" locale="en" required auto-commit-single-option error-text="This field is required."
+  ><lr-option value="one">One</lr-option></lr-select>`);
+  await select.updateComplete;
+  expect(select.shadowRoot!.getElementById('select-trigger-required') === null).to.equal(true);
+  const trigger = select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  expect(descriptions(trigger)).to.include('This field is required.');
+  expect(descriptions(trigger)).not.to.include('Please select an option.');
+});

@@ -660,7 +660,6 @@ export class SelectSelectionController {
   }
 
   private selectUnknownValue(value: string): void {
-    if (this.selectionRequestDispatching || isLiveDisabled(this.host)) return;
     if (this.host.multiple) {
       const index = this.selected.indexOf(value);
       const values = index >= 0 ? this.selected.filter((_, pos) => pos !== index) : [...this.selected, value];

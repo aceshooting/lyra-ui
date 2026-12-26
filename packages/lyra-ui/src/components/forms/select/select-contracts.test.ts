@@ -1,8 +1,12 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { PositioningStrategyState } from '../../../internal/positioning-strategy.js';
 import { computeVirtualSelectWindow, parseRestoredMultipleState, computeVirtualScrollTopForEntry } from './select-catalog.js';
+import { SelectLifecycleController } from './select-lifecycle.js';
+import { handleSelectTriggerKeyDown, measureVirtualListboxGeometry, revealSelectActiveOption } from './select-overlay.js';
+import { SelectSelectionController } from './select-selection.js';
+import { LyraSelect } from './select.class.js';
 import '../../lr-select.js';
 import '../../lr-option.js';
-import type { LyraSelect } from '../../lr-select.js';
 import type { LyraOption } from '../../lr-option.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 
@@ -239,4 +243,358 @@ describe('select catalog helpers', () => {
 
 it('starts the virtual window at the top for an unreadable scroll offset', () => {
   expect(computeVirtualSelectWindow(100, Number.NaN, 200, 40)).to.deep.equal(computeVirtualSelectWindow(100, 0, 200, 40));
+});
+
+describe('lr-select lifecycle, validator, overlay, and selection edge contracts', () => {
+  it('exposes the static validators catalog and defers focus until first render', async () => {
+    const validators = LyraSelect.validators;
+    expect(validators.length).to.equal(1);
+    expect(validators[0]!.observedAttributes).to.deep.equal(['required', 'disabled', 'value', 'multiple']);
+
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const select = document.createElement('lr-select') as LyraSelect;
+    select.label = 'Deferred';
+    select.required = true;
+    const option = document.createElement('lr-option') as LyraOption;
+    option.value = 'a';
+    option.textContent = 'Alpha';
+    select.append(option);
+    container.append(select);
+    select.focus();
+    await select.updateComplete;
+    expect(document.activeElement === select).to.equal(true);
+    expect(select.shadowRoot!.activeElement === select.shadowRoot!.querySelector('[part="trigger"]')).to.equal(true);
+    expect(validators[0]!.checkValidity(select).isValid).to.equal(false);
+    select.value = 'a';
+    expect(validators[0]!.checkValidity(select).isValid).to.equal(true);
+  });
+
+  it('ignores non-option nodes in selectedOptions writes', async () => {
+    const el = await fixture<LyraSelect>(html`
+      <lr-select label="Choice" multiple>
+        <lr-option value="a">Alpha</lr-option>
+        <lr-option value="b">Beta</lr-option>
+      </lr-select>
+    `);
+    await el.updateComplete;
+    const optB = el.querySelector<LyraOption>('lr-option[value="b"]')!;
+    const decoy = document.createElement('div');
+    el.selectedOptions = [decoy as unknown as LyraOption, optB];
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['b']);
+    expect(el.selectedOptions).to.deep.equal([optB]);
+  });
+
+  it('renders synthetic unknown rows and handles all-disabled catalogs in virtualized mode', async () => {
+    const unknown = await fixture<LyraSelect>(html`
+      <lr-select label="Virtual unknown" virtualize with-unknown-option value="ghost">
+        <lr-option value="a">Alpha</lr-option>
+        <lr-option value="b">Beta</lr-option>
+      </lr-select>
+    `);
+    await unknown.updateComplete;
+    await unknown.show();
+    await unknown.updateComplete;
+    expect(unknown.shadowRoot!.querySelector('[part="option"][data-value="ghost"][data-unknown-value]') !== null).to.equal(true);
+    await unknown.hide();
+
+    const allDisabled = await fixture<LyraSelect>(html`
+      <lr-select label="Disabled virtual" virtualize>
+        <lr-option value="a" disabled>Alpha</lr-option>
+        <lr-option value="b" disabled>Beta</lr-option>
+      </lr-select>
+    `);
+    await allDisabled.updateComplete;
+    await allDisabled.show();
+    await allDisabled.updateComplete;
+    const trigger = allDisabled.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    await allDisabled.updateComplete;
+    expect(trigger.hasAttribute('aria-activedescendant')).to.equal(false);
+  });
+
+  it('force-closes when an ancestor fieldset disables during lr-show and tears down disconnected initial opens', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset>
+        <lr-select label="Guarded">
+          <lr-option value="a">Alpha</lr-option>
+        </lr-select>
+      </fieldset>
+    `);
+    const select = fieldset.querySelector<LyraSelect>('lr-select')!;
+    await select.updateComplete;
+    select.addEventListener('lr-show', () => {
+      fieldset.disabled = true;
+    });
+    select.open = true;
+    await select.updateComplete;
+    expect(select.open).to.equal(false);
+    expect(select.hasAttribute('open')).to.equal(false);
+
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const detached = document.createElement('lr-select') as LyraSelect;
+    detached.label = 'Detached';
+    host.append(detached);
+    detached.remove();
+    detached.open = true;
+    await detached.updateComplete;
+    expect(detached.isConnected).to.equal(false);
+    expect(detached.shadowRoot!.querySelector('[part="listbox"]')?.hasAttribute('hidden')).to.equal(true);
+  });
+
+  it('preserves explicit defaultValue across option refreshes, restores initially selected options on reset, and ignores disconnected selected writes', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-select label="Explicit default" default-value="a">
+          <lr-option value="a">Alpha</lr-option>
+          <lr-option value="b">Beta</lr-option>
+        </lr-select>
+      </form>
+    `);
+    const withDefault = form.querySelector<LyraSelect>('lr-select')!;
+    await withDefault.updateComplete;
+    const optC = document.createElement('lr-option') as LyraOption;
+    optC.value = 'c';
+    optC.setAttribute('selected', '');
+    optC.textContent = 'Gamma';
+    withDefault.append(optC);
+    await waitUntil(() => withDefault.querySelectorAll('lr-option').length === 3);
+    await withDefault.updateComplete;
+    expect(withDefault.defaultValue).to.equal('a');
+
+    // Initial live .selected write without a `selected` attribute still restores on form.reset()
+    // even after a later option refresh recomputes authored defaults.
+    const resetHost = await fixture<HTMLFormElement>(html`<form></form>`);
+    const initialSelect = document.createElement('lr-select') as LyraSelect;
+    initialSelect.label = 'Initial live';
+    const initA = document.createElement('lr-option') as LyraOption;
+    initA.value = 'a';
+    initA.textContent = 'Alpha';
+    initA.selected = true;
+    const initB = document.createElement('lr-option') as LyraOption;
+    initB.value = 'b';
+    initB.textContent = 'Beta';
+    initialSelect.append(initA, initB);
+    resetHost.append(initialSelect);
+    await initialSelect.updateComplete;
+    await nextFrame();
+    expect(initialSelect.value).to.equal('a');
+    initA.label = 'Alpha updated';
+    await nextFrame();
+    await initialSelect.updateComplete;
+    initialSelect.value = 'b';
+    await initialSelect.updateComplete;
+    expect(initialSelect.value).to.equal('b');
+    resetHost.reset();
+    await initialSelect.updateComplete;
+    expect(initialSelect.value).to.equal('a');
+
+    // A live option.selected write queued after disconnect is discarded on flush.
+    const optB = withDefault.querySelector<LyraOption>('lr-option[value="b"]')!;
+    withDefault.value = 'a';
+    await withDefault.updateComplete;
+    withDefault.remove();
+    optB.selected = true;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(withDefault.value).to.equal('a');
+  });
+
+  it('refreshes adornments when lr-option-change originates from a descendant node and ignores re-entrant selection requests', async () => {
+    const el = await fixture<LyraSelect>(html`
+      <lr-select label="Composed" with-clear value="a">
+        <lr-option value="a"><span slot="start" id="adorn">★</span>Alpha</lr-option>
+        <lr-option value="b">Beta</lr-option>
+      </lr-select>
+    `);
+    await el.updateComplete;
+    await el.show();
+    await el.updateComplete;
+
+    const adorn = el.querySelector<HTMLElement>('#adorn')!;
+    adorn.textContent = '✦';
+    adorn.dispatchEvent(new CustomEvent('lr-option-change', { bubbles: true, composed: true }));
+    await Promise.resolve();
+    await el.updateComplete;
+    const renderedStart = el.shadowRoot!.querySelector('[part="option"][data-value="a"] [part="option-start"]');
+    expect(renderedStart?.textContent).to.equal('✦');
+
+    let requestCount = 0;
+    const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    el.addEventListener('lr-change-request', () => {
+      requestCount += 1;
+      clearButton.click();
+    });
+    const rowB = el.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-value="b"]')!;
+    rowB.click();
+    await el.updateComplete;
+    expect(requestCount).to.equal(1);
+    expect(el.value).to.equal('b');
+  });
+
+  it('handles defensive overlay, lifecycle, and selection controller edge states', async () => {
+    expect(measureVirtualListboxGeometry(null, 280, 36)).to.deep.equal({ viewportHeight: 280, rowHeight: 36 });
+    expect(
+      revealSelectActiveOption({
+        listbox: null,
+        activeId: null,
+        virtualize: false,
+        activeOption: undefined,
+        projection: undefined,
+        viewportHeight: 280,
+        rowHeight: 36,
+      }),
+    ).to.equal(null);
+
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const optA = document.createElement('lr-option') as LyraOption;
+    optA.value = 'a';
+    optA.textContent = 'Alpha';
+    const stale = document.createElement('lr-option') as LyraOption;
+    stale.value = 'stale';
+    stale.textContent = 'Stale';
+    host.append(optA);
+
+    let virtualTarget: { rawIndex: number; option: LyraOption | undefined } | undefined;
+    handleSelectTriggerKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }), {
+      open: true,
+      multiple: false,
+      virtualize: true,
+      hasVisibleSelection: false,
+      activeIndex: 0,
+      activeOption: stale,
+      owner: host,
+      listboxOptions: [optA],
+      onlyOption: undefined,
+      getNavigable: () => [optA],
+      canEscapeClose: true,
+      acceptsTypeAhead: () => false,
+      selectOption: () => {},
+      show: () => {},
+      hide: () => {},
+      setActiveIndex: () => {},
+      setVirtualActive: (rawIndex, option) => { virtualTarget = { rawIndex, option }; },
+      removeLastSelection: () => {},
+      typeAhead: () => {},
+    });
+    expect(virtualTarget).to.deep.equal({ rawIndex: 0, option: optA });
+
+    // Exercise SelectLifecycleController when trigger/listbox are absent and scroll lacks currentTarget.
+    const emptyHostEl = document.createElement('div');
+    const shadow = emptyHostEl.attachShadow({ mode: 'open' });
+    const emptyShadowHost = Object.assign(emptyHostEl, {
+      renderRoot: shadow,
+      disabled: false,
+      effectiveDisabled: false,
+      placement: 'bottom' as const,
+      topLayer: false,
+      sync: undefined,
+      multiple: false,
+      virtualize: true,
+      hasUpdated: true,
+      updateComplete: Promise.resolve(true),
+      open: true,
+      requestUpdate: () => {},
+      emit: (name: string, detail?: unknown, init?: { cancelable?: boolean }) => {
+        const event = new CustomEvent(name, { detail, cancelable: Boolean(init?.cancelable) });
+        emptyHostEl.dispatchEvent(event);
+        return event;
+      },
+    });
+    host.append(emptyShadowHost);
+
+    const selHost = Object.assign(emptyShadowHost, {
+      name: 'test',
+      required: false,
+      loading: false,
+      maxRender: 200,
+      withUnknownOption: true,
+      autoCommitSingleOption: false,
+      strings: undefined,
+      hide: () => Promise.resolve(),
+    });
+    let selOptions: LyraOption[] = [];
+    let selObserved = true;
+    let selActive = -1;
+    const internalsStub = {
+      setFormValue: () => {},
+      validity: { valid: true },
+    } as unknown as ElementInternals;
+    const sel = new SelectSelectionController(selHost, {
+      internals: internalsStub,
+      triggerElement: () => undefined,
+      effectiveLocale: () => 'en',
+      options: () => selOptions,
+      setOptions: (next) => { selOptions = next; },
+      optionsObserved: () => selObserved,
+      setOptionsObserved: (next) => { selObserved = next; },
+      setInteracted: () => {},
+      updateValidity: () => {},
+      activeIndex: () => selActive,
+      setActiveIndex: (next) => { selActive = next; },
+      setSelection: (next, preferred) => sel.setSelection(next, preferred),
+      localize: () => 'Loading',
+      emitEvent: (name, detail, init) => {
+        const event = new CustomEvent(name, { detail, cancelable: Boolean(init?.cancelable) });
+        emptyShadowHost.dispatchEvent(event);
+        return event;
+      },
+    });
+    const strategy = new PositioningStrategyState(
+      emptyShadowHost as unknown as ConstructorParameters<typeof PositioningStrategyState>[0],
+      'absolute',
+    );
+    let rawOpen = true;
+    let virtualScrollTop = 0;
+    const life = new SelectLifecycleController(emptyShadowHost, {
+      internals: internalsStub,
+      strategy,
+      effectiveDirection: () => 'ltr',
+      triggerElement: () => undefined,
+      touched: () => false,
+      optionsObserved: () => true,
+      rawOpen: () => rawOpen,
+      setRawOpen: (next) => { rawOpen = next; },
+      setListboxHidden: () => {},
+      setListboxRendered: () => {},
+      listboxPositioned: () => false,
+      setListboxPositioned: () => {},
+      virtualScrollTop: () => virtualScrollTop,
+      setVirtualScrollTop: (next) => { virtualScrollTop = next; },
+      cleanup: () => undefined,
+      setCleanup: () => {},
+      settleTransition: () => Promise.resolve(),
+      seedFirstRenderState: () => {},
+    }, sel);
+    life.syncExternalDescription();
+    life.positionListbox();
+    life.onListboxScroll(new Event('scroll'));
+    life.activateListboxOverlay();
+    const focusButton = document.createElement('button');
+    shadow.append(focusButton);
+    focusButton.focus();
+    life.teardownListboxOverlay(true);
+    expect(rawOpen).to.equal(true);
+
+    // If live disablement takes effect during lr-show before open is cleared, willUpdate force-closes.
+    emptyShadowHost.addEventListener('lr-show', () => {
+      emptyShadowHost.effectiveDisabled = true;
+    }, { once: true });
+    life.willUpdate(new Map([['open', false]]));
+    expect(rawOpen).to.equal(false);
+    emptyShadowHost.effectiveDisabled = false;
+
+    // Exercise SelectSelectionController commit when shadow root has no default slot,
+    // and toggling a cached unknown option in multiple mode when absent from `selected`.
+    selHost.multiple = true;
+    sel.selected = ['x'];
+    expect(sel.removeValueAt(0)).to.equal(true);
+    expect(sel.selected).to.deep.equal([]);
+    const ghostOpt = document.createElement('lr-option') as LyraOption;
+    ghostOpt.value = 'ghost';
+    host.append(ghostOpt);
+    sel.unknownOptionCache.set('ghost', ghostOpt);
+    sel.selectOption(ghostOpt);
+    expect(sel.selected).to.deep.equal(['ghost']);
+  });
 });
