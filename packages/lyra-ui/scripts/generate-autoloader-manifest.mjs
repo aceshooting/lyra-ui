@@ -145,6 +145,7 @@ export function renderAutoloaderTags(entries) {
     '// Generated from scripts/fixtures/component-inventory.json by generate-autoloader-manifest.mjs.',
     '// Do not edit by hand.',
     '',
+    '/** @internal */',
     'export const AUTOLOADER_TAGS = [',
     ...entries.map((entry) => `  '${entry.tag}',`),
     '] as const;',

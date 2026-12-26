@@ -165,6 +165,7 @@ export class MapAnchorPlacement {
   renderClose(): TemplateResult {
     const { view } = this.session;
     const onClick = (): void => { this.controller?.close('close-button'); };
+    // icon-centring-exempt: mapAnchorSurfaceStyles in map-anchor-controller.ts applies iconCentring to [part='anchor-close'][data-appearance='icon']
     return this.host.anchorCloseAppearance === 'icon'
       ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClick}
           ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`

@@ -20,6 +20,9 @@ const SHARED_BEHAVIOR_POINTER_STANDALONE =
   'TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)';
 const INDEX_COMPAT_SENTENCE =
   'The combined\ncompatibility guide remains at `llms/shared.md`. ';
+const INDEX_EXPORT_DEPRECATION_POINTER = 'under the deprecation policy in\n`llms/shared.md`.';
+const INDEX_EXPORT_DEPRECATION_POINTER_STANDALONE =
+  'under the deprecation policy in\n`llms/shared/imports-and-registration.md`.';
 
 /** Appended to the standalone skill's trimmed CHANGELOG.md so older history stays reachable. */
 export const STANDALONE_CHANGELOG_POINTER =
@@ -102,7 +105,9 @@ export function rewriteStandaloneIndexReference(text) {
   if (countOccurrences(text, INDEX_COMPAT_SENTENCE) !== 1) {
     throw new Error('Expected exactly one llms/shared.md compatibility sentence in llms/index.md.');
   }
-  const rewritten = text.replace(INDEX_COMPAT_SENTENCE, '');
+  const rewritten = text
+    .replace(INDEX_COMPAT_SENTENCE, '')
+    .replaceAll(INDEX_EXPORT_DEPRECATION_POINTER, INDEX_EXPORT_DEPRECATION_POINTER_STANDALONE);
   assertNoSharedAssemblyPointer(rewritten, 'Standalone index.md');
   return rewritten;
 }

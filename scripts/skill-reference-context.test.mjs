@@ -221,6 +221,10 @@ test('context rewrites are exact and fail closed on drift', () => {
   const packageIndex = readFileSync(path.join(packageRoot, 'llms', 'index.md'), 'utf8');
   const standaloneIndex = rewriteStandaloneIndexReference(packageIndex);
   assert.doesNotMatch(standaloneIndex, /shared\.md/u);
+  const indexWithExportDeprecations = `${packageIndex}\nunder the deprecation policy in\n\`llms/shared.md\`.\n`;
+  const standaloneWithExportDeprecations = rewriteStandaloneIndexReference(indexWithExportDeprecations);
+  assert.doesNotMatch(standaloneWithExportDeprecations, /shared\.md/u);
+  assert.ok(standaloneWithExportDeprecations.includes('`llms/shared/imports-and-registration.md`.'));
   assert.throws(
     () => rewriteStandaloneIndexReference(packageIndex.replace('remains at `llms/shared.md`', 'remains elsewhere')),
     /Expected exactly one llms\/shared\.md compatibility sentence/u,
