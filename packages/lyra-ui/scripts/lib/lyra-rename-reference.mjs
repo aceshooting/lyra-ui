@@ -192,20 +192,24 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
         'working. A removed custom property whose replacement is one custom property is rewritten to it. Other uses (a',
         'deep import, a namespace member), prefix or prose custom-property guidance and removed localization keys are',
         'reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVIEW:<name>`.',
-        ...(profile.globals.some((entry) => entry.kind === 'retired-export' || (entry.kind === 'module' && entry.to === undefined))
-          ? ['A subpath or export marked Removed has no one-to-one successor, so its imports are only reported.'] : []),
+        ...(profile.globals.some((entry) => ['retired-export', 'retired-member'].includes(entry.kind) || (entry.kind === 'module' && entry.to === undefined))
+          ? ['A subpath, export or base-class member marked Removed has no one-to-one successor, so its uses are only reported.'] : []),
         '',
         '| Kind | From | To | Handling |',
         '|---|---|---|---|',
         ...profile.globals.map((entry) => {
-          const from = ['export', 'retired-export'].includes(entry.kind) ? `${entry.from} (${entry.module === '.' ? 'package root' : entry.module})` : entry.kind === 'part' ? `<${entry.tag}> ::part(${entry.from})` : entry.kind === 'locale-key' && entry.tag ? `<${entry.tag}> ${entry.from}` : entry.prefix ? `${entry.from}*` : entry.from;
-          const removed = entry.kind === 'retired-export' || (entry.kind === 'module' && entry.to === undefined);
-          const handling = removed ? `Reported only. ${entry.summary}` : entry.kind === 'module'
+          const from = ['export', 'retired-export', 'changed-export'].includes(entry.kind) ? `${entry.from} (${entry.module === '.' ? 'package root' : entry.module})`
+            : entry.kind === 'retired-member' ? `LyraElement.${entry.from}`
+              : entry.kind === 'part' ? `<${entry.tag}> ::part(${entry.from})`
+                : entry.kind === 'locale-key' && entry.tag ? `<${entry.tag}> ${entry.from}` : entry.prefix ? `${entry.from}*` : entry.from;
+          const removed = ['retired-export', 'retired-member'].includes(entry.kind) || (entry.kind === 'module' && entry.to === undefined);
+          const changed = entry.kind === 'changed-export';
+          const handling = removed || changed ? `Reported only. ${entry.summary}` : entry.kind === 'module'
             ? `Rewritten${entry.except ? ` except ${entry.except.map((prefix) => `\`${escapeCell(prefix)}\``).join(', ')}` : ''}. ${entry.summary}`
             : entry.kind === 'export' ? `Import clause re-bound; other uses reported. ${entry.summary}`
               : entry.kind === 'css-property' && !entry.prefix && /^--[\w-]+$/.test(entry.to) ? `Rewritten; custom properties inherit, so the reach is unchanged. ${entry.summary}`
                 : `Reported only. ${entry.summary}`;
-          const to = removed ? 'Removed' : entry.kind === 'part' || entry.kind === 'css-property' ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
+          const to = removed ? 'Removed' : changed ? 'Changed' : entry.kind === 'part' || entry.kind === 'css-property' ? escapeCell(entry.to) : entry.to === undefined ? 'No replacement' : `\`${escapeCell(entry.to)}${entry.prefix ? '*' : ''}\``;
           return `| ${entry.kind} | \`${escapeCell(from)}\` | ${to} | ${escapeCell(handling)} |`;
         }),
         '',

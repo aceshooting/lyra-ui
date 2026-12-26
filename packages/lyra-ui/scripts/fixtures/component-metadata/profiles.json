@@ -15,16 +15,6 @@
       "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
       "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability."
     },
-    "mapped-experimental": {
-      "status": "experimental",
-      "rationale": "This implementation reinstates an earlier Lyra tag with the experimental Web Awesome 3.11 public surface and remains experimental while production usage is gathered.",
-      "graduationCriteria": "Eligible for stable status once the mapped public surface, populated accessibility states, cross-browser behavior, and virtualization edge cases demonstrate sustained reliability."
-    },
-    "introduced-mapped-experimental": {
-      "status": "experimental",
-      "rationale": "This newly introduced Lyra tag mirrors an experimental Web Awesome 3.11 public surface and remains experimental while production compatibility evidence is gathered.",
-      "graduationCriteria": "Eligible for stable status once the mapped public surface, populated accessibility states, cross-browser media behavior, and lifecycle edge cases demonstrate sustained reliability."
-    },
     "compatibility-stable": {
       "status": "stable",
       "rationale": "This tag preserves the previously shipped native time-control contract while the primary lr-time-input name provides the segmented control.",

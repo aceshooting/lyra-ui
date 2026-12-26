@@ -1,12 +1,7 @@
 {
   "family": "layout",
   "assignments": {
-    "new-component-experimental": [
-      "lr-bottom-nav",
-      "lr-masonry",
-      "lr-section-nav",
-      "lr-step"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-accordion",
       "lr-accordion-item",
@@ -42,9 +37,12 @@
       "lr-virtual-list",
       "lr-widget"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-bottom-nav",
+      "lr-masonry",
+      "lr-section-nav",
+      "lr-step"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-menu-label",
@@ -56,5 +54,20 @@
       "lr-tab-panel"
     ]
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-section-nav",
+      "kind": "property",
+      "name": "openDetails",
+      "attribute": "open-details",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutOpenDetails",
+        "usage": "without-open-details"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    }
+  ]
 }

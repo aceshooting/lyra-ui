@@ -8,6 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import type { LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import {
   findToolRenderer,
   getDefaultToolRendererRegistry,
@@ -48,6 +49,7 @@ const RESULT_FALLBACK = literalSetConverter<ToolResultFallback>(['json', 'text']
 export interface LyraToolResultViewEventMap {
   'lr-status-change': CustomEvent<{status: ToolStatus}>;
   'lr-render-error': CustomEvent<{ toolName: string; error: unknown }>;
+  'lr-copy-error': CustomEvent<LyraClipboardWriteFailure>;
 }
 /**
  * `<lr-tool-result-view>` — renders a tool call's result via whichever
@@ -85,6 +87,9 @@ export interface LyraToolResultViewEventMap {
  * before falling back to `<lr-json-viewer>`, whether because no renderer
  * matched, a candidate renderer's `matches()` predicate threw during dispatch,
  * a renderer's `load()` rejected, or its `render()` threw.
+ * @event lr-copy-error - `detail: { ok: false, text, reason, error }` — passthrough
+ * clipboard write failure from the fallback `<lr-json-viewer>` or `<lr-copy-button>`
+ * while `copyable` is set.
  * @csspart base - The root wrapper around the resolved renderer's output (or the loading/fallback
  * view). Exposes `aria-busy="true"` while a lazy renderer loads and `"false"` otherwise.
  * @csspart fallback-text - The `<pre>` element for the `fallback="text"` kind's preformatted result text (only present in that mode).
@@ -354,7 +359,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
               .strings=${this.strings}
               .value=${this.result}
               @lr-copy=${stopChildEvent}
-              @lr-copy-error=${stopChildEvent}
               @lr-error=${stopChildEvent}
               @lr-toolbar-actions-change=${stopChildEvent}
             ></lr-copy-button>`
@@ -366,7 +370,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
       ?copyable=${this.copyable}
       .strings=${this.strings}
       @lr-copy=${stopChildEvent}
-      @lr-copy-error=${stopChildEvent}
       @lr-error=${stopChildEvent}
       @lr-search-change=${stopChildEvent}
     ></lr-json-viewer>`;

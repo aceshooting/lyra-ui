@@ -1,27 +1,7 @@
 {
   "family": "data",
   "assignments": {
-    "new-component-experimental": [
-      "lr-bar-list",
-      "lr-category-bar",
-      "lr-chord",
-      "lr-choropleth",
-      "lr-data-view",
-      "lr-description-list",
-      "lr-flame-graph",
-      "lr-gantt",
-      "lr-kanban",
-      "lr-log-viewer",
-      "lr-pivot-table",
-      "lr-radial-bar",
-      "lr-sankey",
-      "lr-scheduler",
-      "lr-tile-map",
-      "lr-time-strip",
-      "lr-todo-list",
-      "lr-treemap",
-      "lr-waterfall-chart"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-calendar",
       "lr-context-meter",
@@ -47,9 +27,27 @@
       "lr-tree",
       "lr-word-cloud"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-bar-list",
+      "lr-category-bar",
+      "lr-chord",
+      "lr-choropleth",
+      "lr-data-view",
+      "lr-description-list",
+      "lr-flame-graph",
+      "lr-gantt",
+      "lr-kanban",
+      "lr-log-viewer",
+      "lr-pivot-table",
+      "lr-radial-bar",
+      "lr-sankey",
+      "lr-scheduler",
+      "lr-tile-map",
+      "lr-time-strip",
+      "lr-todo-list",
+      "lr-treemap",
+      "lr-waterfall-chart"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-condition-builder",
@@ -89,6 +87,20 @@
     {
       "tag": "lr-data-grid",
       "kind": "property",
+      "name": "appearance",
+      "attribute": "appearance",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "frame",
+        "usage": "frame=\"card\" or frame=\"plain\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Container treatments across components use the shared frame vocabulary ('card' | 'plain')."
+    },
+    {
+      "tag": "lr-data-grid",
+      "kind": "property",
       "name": "autoCorrect",
       "since": "unreleased",
       "replacement": {
@@ -98,6 +110,19 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-data-grid",
+      "kind": "property",
+      "name": "searchTerm",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-env-list",
@@ -167,6 +192,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-table",
+      "kind": "property",
+      "name": "filterText",
+      "attribute": "filter-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-table",

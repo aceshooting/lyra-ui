@@ -1,11 +1,7 @@
 {
   "family": "media",
   "assignments": {
-    "new-component-experimental": [
-      "lr-audio-waveform",
-      "lr-barcode",
-      "lr-image-editor"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-animated-image",
       "lr-animation",
@@ -28,9 +24,10 @@
       "lr-qr-code",
       "lr-zoomable-frame"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [
+    "published-experimental": [
+      "lr-audio-waveform",
+      "lr-barcode",
+      "lr-image-editor",
       "lr-video",
       "lr-video-playlist"
     ],

@@ -342,6 +342,15 @@ function assignmentProfiles(metadata, findings) {
     }
     if (!Object.hasOwn(assignments, name)) findings.push(`${name}: profile has no explicit assignment list`);
   }
+  const publishedTags = new Set();
+  for (const release of metadata?.history?.releases ?? []) {
+    if (release?.manifestPresent) {
+      for (const tag of release.tags ?? []) publishedTags.add(tag);
+    }
+  }
+  if (metadata?.history?.taggedCurrent?.manifestPresent) {
+    for (const tag of metadata.history.taggedCurrent.tags ?? []) publishedTags.add(tag);
+  }
   for (const [name, tags] of Object.entries(assignments)) {
     if (!Object.hasOwn(profiles, name)) findings.push(`${name}: assignment references an unknown profile`);
     if (!Array.isArray(tags)) {
@@ -354,6 +363,11 @@ function assignmentProfiles(metadata, findings) {
     for (const tag of tags) {
       if (byTag.has(tag)) findings.push(`${tag}: assigned to more than one maturity profile`);
       else byTag.set(tag, name);
+      if (name === 'new-component-experimental' && publishedTags.has(tag)) {
+        findings.push(
+          `${tag}: published component cannot remain in new-component-experimental; assign published-experimental or published-stable`,
+        );
+      }
     }
   }
   return byTag;

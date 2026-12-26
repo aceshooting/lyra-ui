@@ -224,7 +224,19 @@ type LyraPromptInputCustomEventName = Exclude<
  * @csspart sources-summary - The source-picker disclosure.
  * @csspart source-picker - The composed source picker.
  * @csspart queue - The composed prompt queue.
+ * @csspart queue-base - Forwarded `base` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-heading - Forwarded `heading` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-list - Forwarded `list` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-item - Forwarded `item` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-editor - Forwarded `editor` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-actions - Forwarded `actions` of the composed `<lr-prompt-queue>`.
+ * @csspart queue-action - Forwarded `action` of the composed `<lr-prompt-queue>`.
  * @csspart composer - The composed chat composer.
+ * @csspart composer-base - Forwarded `base` of the composed `<lr-chat-composer>`.
+ * @csspart composer-toolbar - Forwarded `toolbar` of the composed `<lr-chat-composer>`.
+ * @csspart composer-row - Forwarded `row` of the composed `<lr-chat-composer>`.
+ * @csspart composer-textarea - Forwarded `textarea` of the composed `<lr-chat-composer>`.
+ * @csspart composer-action-button - Forwarded `action-button` of the composed `<lr-chat-composer>`.
  * @csspart start - The composer's `start` attachment control, or its default attachment trigger.
  * @csspart chips - The attachment-chip tray.
  * @csspart footer - The footer slot.
@@ -1233,6 +1245,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       ${queue.length
         ? html`<lr-prompt-queue .strings=${this.strings}
             part="queue"
+            exportparts="base:queue-base,heading:queue-heading,list:queue-list,item:queue-item,editor:queue-editor,actions:queue-actions,action:queue-action"
             .readonly=${this.readonly}
             .items=${queue}
             .disabled=${this.disabled}
@@ -1244,6 +1257,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
       <lr-chat-composer .strings=${this.strings}
         part="composer"
+        exportparts="base:composer-base,toolbar:composer-toolbar,row:composer-row,textarea:composer-textarea,action-button:composer-action-button"
         .spellcheck=${this.spellcheck}
         .autocapitalize=${this.autocapitalize}
         autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}

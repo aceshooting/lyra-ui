@@ -810,18 +810,26 @@ it('commits synchronous lr-render-error recovery within the same update for unre
   expect(base(throwingMatchesEl).querySelector('lr-json-viewer') === null).to.equal(true);
 });
 
-it('contains fallback json-viewer and copy-button events while letting custom renderer events propagate', async () => {
+it('contains undeclared fallback events while forwarding lr-copy-error and custom renderer events', async () => {
   const jsonEl = await fixture<LyraToolResultView>(html`
     <lr-tool-result-view copyable .result=${{ status: 'ok' }}></lr-tool-result-view>
   `);
   await waitUntil(() => base(jsonEl).querySelector('lr-json-viewer') !== null);
   const jsonViewer = base(jsonEl).querySelector('lr-json-viewer')!;
   const leakedJson: string[] = [];
-  for (const name of ['lr-copy', 'lr-copy-error', 'lr-error', 'lr-search-change']) {
+  for (const name of ['lr-copy', 'lr-error', 'lr-search-change']) {
     jsonEl.addEventListener(name, () => leakedJson.push(name));
     jsonViewer.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
   }
   expect(leakedJson).to.deep.equal([]);
+  let jsonCopyError = false;
+  jsonEl.addEventListener('lr-copy-error', () => { jsonCopyError = true; });
+  jsonViewer.dispatchEvent(new CustomEvent('lr-copy-error', {
+    detail: { ok: false, text: '{}', reason: 'write-failed', error: new Error('denied') },
+    bubbles: true,
+    composed: true,
+  }));
+  expect(jsonCopyError).to.equal(true);
 
   const textEl = await fixture<LyraToolResultView>(html`
     <lr-tool-result-view fallback="text" copyable .result=${'plain text result'}></lr-tool-result-view>
@@ -829,11 +837,19 @@ it('contains fallback json-viewer and copy-button events while letting custom re
   await waitUntil(() => base(textEl).querySelector('lr-copy-button') !== null);
   const copyBtn = base(textEl).querySelector('lr-copy-button')!;
   const leakedCopy: string[] = [];
-  for (const name of ['lr-copy', 'lr-copy-error', 'lr-error', 'lr-toolbar-actions-change']) {
+  for (const name of ['lr-copy', 'lr-error', 'lr-toolbar-actions-change']) {
     textEl.addEventListener(name, () => leakedCopy.push(name));
     copyBtn.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
   }
   expect(leakedCopy).to.deep.equal([]);
+  let textCopyError = false;
+  textEl.addEventListener('lr-copy-error', () => { textCopyError = true; });
+  copyBtn.dispatchEvent(new CustomEvent('lr-copy-error', {
+    detail: { ok: false, text: 'plain text result', reason: 'write-failed', error: new Error('denied') },
+    bubbles: true,
+    composed: true,
+  }));
+  expect(textCopyError).to.equal(true);
 
   registerToolRenderer('custom_event_tool', {
     render: () => litHtml`<button class="custom-trigger" type="button">Trigger</button>`,

@@ -9088,6 +9088,12 @@
         {
           "tag": "lr-diagram-viewer",
           "kind": "attribute",
+          "from": "show-source",
+          "to": "with-source"
+        },
+        {
+          "tag": "lr-diagram-viewer",
+          "kind": "attribute",
           "from": "show-toolbar",
           "to": "without-toolbar",
           "polarity": "inverted"
@@ -9095,9 +9101,41 @@
         {
           "tag": "lr-diagram-viewer",
           "kind": "property",
+          "from": "showSource",
+          "to": "withSource"
+        },
+        {
+          "tag": "lr-diagram-viewer",
+          "kind": "property",
           "from": "showToolbar",
           "to": "withoutToolbar",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-editable",
+          "kind": "attribute",
+          "from": "select-on-focus",
+          "to": "without-select-on-focus",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-editable",
+          "kind": "attribute",
+          "from": "show-controls",
+          "to": "with-controls"
+        },
+        {
+          "tag": "lr-editable",
+          "kind": "property",
+          "from": "selectOnFocus",
+          "to": "withoutSelectOnFocus",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-editable",
+          "kind": "property",
+          "from": "showControls",
+          "to": "withControls"
         },
         {
           "tag": "lr-env-list",
@@ -9122,6 +9160,18 @@
           "kind": "property",
           "from": "showTable",
           "to": "withDataTable"
+        },
+        {
+          "tag": "lr-key-value-input",
+          "kind": "attribute",
+          "from": "allow-reorder",
+          "to": "reorderable"
+        },
+        {
+          "tag": "lr-key-value-input",
+          "kind": "property",
+          "from": "allowReorder",
+          "to": "reorderable"
         },
         {
           "tag": "lr-lite-chart",
@@ -9182,6 +9232,34 @@
           "to": "readonly"
         },
         {
+          "tag": "lr-rich-text-editor",
+          "kind": "attribute",
+          "from": "input-rules",
+          "to": "without-input-rules",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-rich-text-editor",
+          "kind": "property",
+          "from": "inputRules",
+          "to": "withoutInputRules",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-section-nav",
+          "kind": "attribute",
+          "from": "open-details",
+          "to": "without-open-details",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-section-nav",
+          "kind": "property",
+          "from": "openDetails",
+          "to": "withoutOpenDetails",
+          "polarity": "inverted"
+        },
+        {
           "tag": "lr-sequence-playback",
           "kind": "attribute",
           "from": "autoplay-interval",
@@ -9196,8 +9274,36 @@
         {
           "tag": "lr-sheet",
           "kind": "attribute",
+          "from": "dismissible",
+          "to": "without-dismiss",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "attribute",
+          "from": "modal",
+          "to": "non-modal",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "attribute",
           "from": "show-handle",
           "to": "without-handle",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "property",
+          "from": "dismissible",
+          "to": "withoutDismiss",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-sheet",
+          "kind": "property",
+          "from": "modal",
+          "to": "nonModal",
           "polarity": "inverted"
         },
         {
@@ -9222,9 +9328,21 @@
         {
           "tag": "lr-table",
           "kind": "attribute",
+          "from": "filter-text",
+          "to": "query"
+        },
+        {
+          "tag": "lr-table",
+          "kind": "attribute",
           "from": "group-headers",
           "to": "without-group-headers",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-table",
+          "kind": "property",
+          "from": "filterText",
+          "to": "query"
         },
         {
           "tag": "lr-table",
@@ -9248,9 +9366,21 @@
         {
           "tag": "lr-transfer-list",
           "kind": "attribute",
+          "from": "allow-reorder",
+          "to": "reorderable"
+        },
+        {
+          "tag": "lr-transfer-list",
+          "kind": "attribute",
           "from": "show-counts",
           "to": "without-counts",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-transfer-list",
+          "kind": "property",
+          "from": "allowReorder",
+          "to": "reorderable"
         },
         {
           "tag": "lr-transfer-list",
@@ -9300,12 +9430,73 @@
           "polarity": "inverted"
         }
       ],
-      "defaults": [],
+      "defaults": [
+        {
+          "tag": "lr-agent-workspace",
+          "attribute": "streaming-render",
+          "value": "plain"
+        },
+        {
+          "tag": "lr-markdown",
+          "attribute": "streaming-render",
+          "value": "plain"
+        },
+        {
+          "tag": "lr-markdown-core",
+          "attribute": "streaming-render",
+          "value": "plain"
+        },
+        {
+          "tag": "lr-message-parts",
+          "attribute": "streaming-render",
+          "value": "plain"
+        },
+        {
+          "tag": "lr-streaming-text",
+          "attribute": "streaming-render",
+          "value": "plain"
+        },
+        {
+          "tag": "lr-streaming-text-core",
+          "attribute": "streaming-render",
+          "value": "plain"
+        }
+      ],
       "detailChanges": [
         {
           "tag": "lr-bar-list",
           "event": "lr-selection-change",
           "summary": "Read detail.selectedKey; detail.selected is deprecated."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-activate",
+          "summary": "detail.value is now 1-based (matching lr-pagination and lr-data-grid.page) instead of 0-based."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-before-page-change",
+          "summary": "detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-page-change",
+          "summary": "detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-row-expand-request",
+          "summary": "Read detail.rowKey; detail.key was removed to match lr-table."
+        },
+        {
+          "tag": "lr-data-grid",
+          "event": "lr-search-change",
+          "summary": "Read detail.query; detail.searchTerm is deprecated."
+        },
+        {
+          "tag": "lr-dialog",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request."
         },
         {
           "tag": "lr-document-library",
@@ -9316,6 +9507,11 @@
           "tag": "lr-document-library",
           "event": "lr-query-change",
           "summary": "Read detail.query; detail.searchTerm is deprecated."
+        },
+        {
+          "tag": "lr-drawer",
+          "event": "lr-hide",
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request."
         },
         {
           "tag": "lr-entity-dossier",
@@ -9331,6 +9527,11 @@
           "tag": "lr-scheduler",
           "event": "lr-range-change",
           "summary": "start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one."
+        },
+        {
+          "tag": "lr-sheet",
+          "event": "lr-close-request",
+          "summary": "LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' | 'backdrop' | 'close-button' | 'drag') instead of { source } with 'keyboard'/'overlay'."
         },
         {
           "tag": "lr-table",
@@ -9386,11 +9587,19 @@
         {
           "tag": "lr-agent-workspace",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
+        },
+        {
+          "tag": "lr-calendar-viewer",
+          "property": "maxEvents",
+          "attribute": "max-events",
+          "summary": "Changing maxEvents applies the new limit to the already-loaded calendar without refetching src; assign a new src to reload."
         },
         {
           "tag": "lr-chat-viewport",
           "property": "unreadStartIndex",
+          "attribute": "unread-start-index",
           "summary": "A transcript in a slotted lr-virtual-list also opens at this row. Leave it unset to open at the end."
         },
         {
@@ -9409,6 +9618,82 @@
           "summary": "An array changed in place and assigned again is ignored: assign a new array."
         },
         {
+          "tag": "lr-contact-viewer",
+          "property": "maxContacts",
+          "attribute": "max-contacts",
+          "summary": "Changing maxContacts applies the new limit to the already-loaded contacts without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-csv-viewer",
+          "property": "maxBytes",
+          "attribute": "max-bytes",
+          "summary": "Changing maxBytes applies the new limit to an already-loaded CSV file without refetching src (files refused as too large still refetch); assign a new src to reload."
+        },
+        {
+          "tag": "lr-csv-viewer",
+          "property": "maxColumns",
+          "attribute": "max-columns",
+          "summary": "Changing maxColumns applies the new limit to the already-loaded CSV without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-csv-viewer",
+          "property": "maxRows",
+          "attribute": "max-rows",
+          "summary": "Changing maxRows applies the new limit to the already-loaded CSV without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-data-grid",
+          "property": "appearance",
+          "attribute": "appearance",
+          "summary": "Deprecated alias; migrate to frame (\"card\" | \"plain\"), where \"outlined\" becomes frame=\"card\"."
+        },
+        {
+          "tag": "lr-data-grid",
+          "property": "columns",
+          "summary": "A row whose column uses a formatter is now exactly as high as --row-height instead of one pixel taller; content that needs more room still expands the row."
+        },
+        {
+          "tag": "lr-data-grid",
+          "property": "page",
+          "attribute": "page",
+          "summary": "page is now 1-based (default 1) instead of 0-based, matching lr-table and lr-pagination; DataGridRequest.offset is (page - 1) * pageSize."
+        },
+        {
+          "tag": "lr-data-grid",
+          "property": "searchTerm",
+          "summary": "Deprecated alias; migrate to query."
+        },
+        {
+          "tag": "lr-dataset-viewer",
+          "property": "maxBytes",
+          "attribute": "max-bytes",
+          "summary": "Changing maxBytes applies the new limit to an already-loaded dataset without refetching src (files refused as too large still refetch); assign a new src to reload."
+        },
+        {
+          "tag": "lr-dataset-viewer",
+          "property": "maxColumns",
+          "attribute": "max-columns",
+          "summary": "Changing maxColumns applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-dataset-viewer",
+          "property": "maxRows",
+          "attribute": "max-rows",
+          "summary": "Changing maxRows applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-dialog",
+          "property": "open",
+          "attribute": "open",
+          "summary": "lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
+        },
+        {
+          "tag": "lr-drawer",
+          "property": "open",
+          "attribute": "open",
+          "summary": "lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
+        },
+        {
           "tag": "lr-drilldown-panel",
           "property": "path",
           "summary": "An array changed in place and assigned again is ignored: assign a new array."
@@ -9424,18 +9709,26 @@
           "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
         },
         {
+          "tag": "lr-json-schema-viewer",
+          "property": "schema",
+          "summary": "schema and every JsonSchemaNode sub-schema now accept boolean schemas (true or false); TypeScript code reading sub-schemas must handle booleans."
+        },
+        {
           "tag": "lr-markdown",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
           "tag": "lr-markdown-core",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
           "tag": "lr-message-parts",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
@@ -9470,7 +9763,12 @@
             "password-visible",
             "type"
           ],
-          "summary": "type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone."
+          "summary": "type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. LyraNumberInput no longer extends LyraInput, so instanceof LyraInput is now false."
+        },
+        {
+          "tag": "lr-openapi-viewer",
+          "property": "operationFetcher",
+          "summary": "Each OpenapiOperationRequest.parameters entry now has the exported OpenapiOperationParameter shape with schema, style and explode fields."
         },
         {
           "tag": "lr-recurrence-input",
@@ -9494,16 +9792,36 @@
             "password-visible",
             "type"
           ],
-          "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone."
+          "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false."
+        },
+        {
+          "tag": "lr-spreadsheet-viewer",
+          "property": "maxBytes",
+          "attribute": "max-bytes",
+          "summary": "Changing maxBytes applies the new limit to an already-loaded workbook without refetching src (files refused as too large still refetch); assign a new src to reload."
+        },
+        {
+          "tag": "lr-spreadsheet-viewer",
+          "property": "maxColumns",
+          "attribute": "max-columns",
+          "summary": "Changing maxColumns applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload."
+        },
+        {
+          "tag": "lr-spreadsheet-viewer",
+          "property": "maxRows",
+          "attribute": "max-rows",
+          "summary": "Changing maxRows applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload."
         },
         {
           "tag": "lr-streaming-text",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
           "tag": "lr-streaming-text-core",
           "property": "streamingRender",
+          "attribute": "streaming-render",
           "summary": "Defaults to progressive: Markdown renders while it streams. Set streaming-render=\"plain\" to keep the source as text until the end."
         },
         {
@@ -9514,12 +9832,23 @@
         {
           "tag": "lr-table",
           "property": "recycleRows",
+          "attribute": "recycle-rows",
           "summary": "Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows."
+        },
+        {
+          "tag": "lr-table",
+          "property": "rows",
+          "summary": "Rows with only native content are reused in place across updates by default; if code attaches DOM state or listeners to rendered rows, set without-row-reuse (withoutRowReuse) to force new rows."
         },
         {
           "tag": "lr-table",
           "property": "selectedRowKeys",
           "summary": "Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted."
+        },
+        {
+          "tag": "lr-time-strip",
+          "property": "segments",
+          "summary": "--lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap."
         },
         {
           "tag": "lr-tree",
@@ -9695,7 +10024,7 @@
           "replacement": "lr-close-request",
           "direct": true,
           "reportGained": true,
-          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener."
+          "summary": "The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener."
         },
         {
           "tag": "lr-split-panel",
@@ -9766,6 +10095,13 @@
           "summary": "The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener."
         },
         {
+          "tag": "lr-tool-result-view",
+          "event": "lr-error",
+          "replacement": "lr-copy-error",
+          "direct": true,
+          "summary": "A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail."
+        },
+        {
           "tag": "lr-tool-select-dialog",
           "event": "lr-request-close",
           "replacement": "lr-close-request",
@@ -9790,6 +10126,118 @@
         }
       ],
       "globals": [
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "JsonSchemaNode",
+          "summary": "Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/agent-tools/schema-viewer/schema-viewer.class.js",
+          "from": "JsonSchemaNode",
+          "summary": "Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-json-schema-viewer.js",
+          "from": "JsonSchemaNode",
+          "summary": "Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/forms/input/number-input.class.js",
+          "from": "LyraNumberInput",
+          "summary": "LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-number-input.js",
+          "from": "LyraNumberInput",
+          "summary": "LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/forms/input/recurrence-input.class.js",
+          "from": "LyraRecurrenceInput",
+          "summary": "LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-recurrence-input.js",
+          "from": "LyraRecurrenceInput",
+          "summary": "LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraSheetCloseSource",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-sheet.js",
+          "from": "LyraSheetCloseSource",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/overlays/sheet/sheet.class.js",
+          "from": "LyraSheetCloseSource",
+          "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag'.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraSheetRequestCloseDetail",
+          "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-sheet.js",
+          "from": "LyraSheetRequestCloseDetail",
+          "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/overlays/sheet/sheet.class.js",
+          "from": "LyraSheetRequestCloseDetail",
+          "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "OpenapiOperationRequest",
+          "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-openapi-viewer.js",
+          "from": "OpenapiOperationRequest",
+          "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+          "from": "OpenapiOperationRequest",
+          "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
         {
           "kind": "module",
           "from": "@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js",
@@ -9837,7 +10285,7 @@
           "tag": "lr-dialog",
           "from": "close-button",
           "to": "Keep one rule for the button, and check that the combined declarations still fit.",
-          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
           "since": "39.0.0"
         },
         {
@@ -9845,7 +10293,23 @@
           "tag": "lr-drawer",
           "from": "close-button",
           "to": "Keep one rule for the button, and check that the combined declarations still fit.",
-          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-dialog",
+          "from": "close-button-control",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-drawer",
+          "from": "close-button-control",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
           "since": "39.0.0"
         },
         {
@@ -9853,7 +10317,7 @@
           "tag": "lr-dialog",
           "from": "close-button__base",
           "to": "Keep one rule for the button, and check that the combined declarations still fit.",
-          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
           "since": "39.0.0"
         },
         {
@@ -9861,7 +10325,23 @@
           "tag": "lr-drawer",
           "from": "close-button__base",
           "to": "Keep one rule for the button, and check that the combined declarations still fit.",
-          "summary": "The close button is one native button that carries both close-button and close-button__base, so rules for the two now reach the same element.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-dialog",
+          "from": "close-button__button",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "part",
+          "tag": "lr-drawer",
+          "from": "close-button__button",
+          "to": "Keep one rule for the button, and check that the combined declarations still fit.",
+          "summary": "The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element.",
           "since": "39.0.0"
         },
         {
@@ -9946,6 +10426,14 @@
           "since": "39.0.0"
         },
         {
+          "kind": "part",
+          "tag": "lr-log-viewer",
+          "from": "row",
+          "to": "Target ::part(expand-button) for aria-expanded styling and review styles that assumed [part=\"row\"] was a <button>.",
+          "summary": "Rows are now <div> elements instead of <button> so row text can be selected, and aria-expanded moved to [part=\"expand-button\"].",
+          "since": "39.0.0"
+        },
+        {
           "kind": "retired-export",
           "module": "./event-classes",
           "from": "LyraCheckboxGroupToggleRequestEvent",
@@ -10097,6 +10585,34 @@
           "module": "./events",
           "from": "LyraToolApprovalDecideRequestEvent",
           "summary": "The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-member",
+          "module": ".",
+          "from": "beginAbortableLoad",
+          "summary": "Removed from LyraElement; manage an AbortController directly in custom subclasses.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-member",
+          "module": ".",
+          "from": "effectiveIntlLocale",
+          "summary": "Removed from LyraElement; use this.effectiveLocale directly with Intl APIs.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-member",
+          "module": ".",
+          "from": "endAbortableLoad",
+          "summary": "Removed from LyraElement; manage an AbortController directly in custom subclasses.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-member",
+          "module": ".",
+          "from": "resumeInterruptedLoad",
+          "summary": "Removed from LyraElement; manage load retries directly in custom subclasses.",
           "since": "39.0.0"
         }
       ]

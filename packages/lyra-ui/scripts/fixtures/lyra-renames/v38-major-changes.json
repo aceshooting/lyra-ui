@@ -893,7 +893,7 @@
   {
     "entry": "retiredEvents lr-agent-workspace lr-tool-approval-decide-request",
     "syntax": "lit",
-    "input": "html`<lr-agent-workspace @lr-tool-approval-decide-request=${this.onDecision}></lr-agent-workspace>`;",
+    "input": "html`<lr-agent-workspace streaming-render=\"plain\" @lr-tool-approval-decide-request=${this.onDecision}></lr-agent-workspace>`;",
     "reports": [
       "RETIRED_EVENT_REVIEW:lr-tool-approval-decide-request"
     ]
@@ -941,7 +941,7 @@
   {
     "entry": "retiredEvents lr-markdown lr-error",
     "syntax": "lit",
-    "input": "html`<lr-markdown @lr-error=${this.onError}></lr-markdown>`;",
+    "input": "html`<lr-markdown streaming-render=\"plain\" @lr-error=${this.onError}></lr-markdown>`;",
     "reports": [
       "RETIRED_EVENT_REVIEW:lr-error"
     ]
@@ -949,7 +949,7 @@
   {
     "entry": "retiredEvents lr-markdown-core lr-error",
     "syntax": "lit",
-    "input": "html`<lr-markdown-core @lr-error=${this.onError}></lr-markdown-core>`;",
+    "input": "html`<lr-markdown-core streaming-render=\"plain\" @lr-error=${this.onError}></lr-markdown-core>`;",
     "reports": [
       "RETIRED_EVENT_REVIEW:lr-error"
     ]
@@ -1169,22 +1169,22 @@
   {
     "entry": "renames lr-agent-workspace property composerReadOnly",
     "syntax": "lit",
-    "input": "html`<lr-agent-workspace .composerReadOnly=${this.value}></lr-agent-workspace>`;",
-    "expected": "html`<lr-agent-workspace .composerReadonly=${this.value}></lr-agent-workspace>`;",
+    "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerReadOnly=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerReadonly=${this.value}></lr-agent-workspace>`;",
     "reports": []
   },
   {
     "entry": "renames lr-agent-workspace property composerMinLength",
     "syntax": "lit",
-    "input": "html`<lr-agent-workspace .composerMinLength=${this.value}></lr-agent-workspace>`;",
-    "expected": "html`<lr-agent-workspace .composerMinlength=${this.value}></lr-agent-workspace>`;",
+    "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMinLength=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMinlength=${this.value}></lr-agent-workspace>`;",
     "reports": []
   },
   {
     "entry": "renames lr-agent-workspace property composerMaxLength",
     "syntax": "lit",
-    "input": "html`<lr-agent-workspace .composerMaxLength=${this.value}></lr-agent-workspace>`;",
-    "expected": "html`<lr-agent-workspace .composerMaxlength=${this.value}></lr-agent-workspace>`;",
+    "input": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMaxLength=${this.value}></lr-agent-workspace>`;",
+    "expected": "html`<lr-agent-workspace streaming-render=\"plain\" .composerMaxlength=${this.value}></lr-agent-workspace>`;",
     "reports": []
   },
   {
@@ -2016,6 +2016,693 @@
     "input": "html`<lr-code-block-core .highlights=${this.v}></lr-code-block-core>`;",
     "reports": [
       "PROPERTY_CHANGE_REVIEW:highlights"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid searchTerm",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid .searchTerm=${this.q}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:searchTerm"
+    ]
+  },
+  {
+    "entry": "renames lr-diagram-viewer attribute show-source",
+    "syntax": "html",
+    "input": "<lr-diagram-viewer show-source></lr-diagram-viewer>",
+    "expected": "<lr-diagram-viewer with-source></lr-diagram-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-diagram-viewer property showSource",
+    "syntax": "lit",
+    "input": "html`<lr-diagram-viewer .showSource=${this.show}></lr-diagram-viewer>`;",
+    "expected": "html`<lr-diagram-viewer .withSource=${this.show}></lr-diagram-viewer>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-editable attribute select-on-focus",
+    "syntax": "html",
+    "input": "<lr-editable select-on-focus=\"false\"></lr-editable>",
+    "expected": "<lr-editable without-select-on-focus></lr-editable>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-editable attribute show-controls",
+    "syntax": "html",
+    "input": "<lr-editable show-controls></lr-editable>",
+    "expected": "<lr-editable with-controls></lr-editable>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-editable property selectOnFocus",
+    "syntax": "lit",
+    "input": "html`<lr-editable .selectOnFocus=${false}></lr-editable>`;",
+    "reports": [
+      "POLARITY_REVIEW:selectOnFocus"
+    ]
+  },
+  {
+    "entry": "renames lr-editable property showControls",
+    "syntax": "lit",
+    "input": "html`<lr-editable .showControls=${this.show}></lr-editable>`;",
+    "expected": "html`<lr-editable .withControls=${this.show}></lr-editable>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-key-value-input attribute allow-reorder",
+    "syntax": "html",
+    "input": "<lr-key-value-input allow-reorder></lr-key-value-input>",
+    "expected": "<lr-key-value-input reorderable></lr-key-value-input>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-key-value-input property allowReorder",
+    "syntax": "lit",
+    "input": "html`<lr-key-value-input .allowReorder=${this.on}></lr-key-value-input>`;",
+    "expected": "html`<lr-key-value-input .reorderable=${this.on}></lr-key-value-input>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-section-nav attribute open-details",
+    "syntax": "html",
+    "input": "<lr-section-nav open-details=\"false\"></lr-section-nav>",
+    "expected": "<lr-section-nav without-open-details></lr-section-nav>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-section-nav property openDetails",
+    "syntax": "lit",
+    "input": "html`<lr-section-nav .openDetails=${false}></lr-section-nav>`;",
+    "reports": [
+      "POLARITY_REVIEW:openDetails"
+    ]
+  },
+  {
+    "entry": "renames lr-sheet attribute dismissible",
+    "syntax": "html",
+    "input": "<lr-sheet dismissible=\"false\"></lr-sheet>",
+    "expected": "<lr-sheet without-dismiss></lr-sheet>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sheet attribute modal",
+    "syntax": "html",
+    "input": "<lr-sheet modal=\"false\"></lr-sheet>",
+    "expected": "<lr-sheet non-modal></lr-sheet>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sheet property dismissible",
+    "syntax": "lit",
+    "input": "html`<lr-sheet .dismissible=${false}></lr-sheet>`;",
+    "reports": [
+      "POLARITY_REVIEW:dismissible"
+    ]
+  },
+  {
+    "entry": "renames lr-sheet property modal",
+    "syntax": "lit",
+    "input": "html`<lr-sheet .modal=${false}></lr-sheet>`;",
+    "reports": [
+      "POLARITY_REVIEW:modal"
+    ]
+  },
+  {
+    "entry": "renames lr-table attribute filter-text",
+    "syntax": "html",
+    "input": "<lr-table filter-text=\"abc\"></lr-table>",
+    "expected": "<lr-table query=\"abc\"></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-table property filterText",
+    "syntax": "lit",
+    "input": "html`<lr-table .filterText=${this.q}></lr-table>`;",
+    "expected": "html`<lr-table .query=${this.q}></lr-table>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-transfer-list attribute allow-reorder",
+    "syntax": "html",
+    "input": "<lr-transfer-list allow-reorder></lr-transfer-list>",
+    "expected": "<lr-transfer-list reorderable></lr-transfer-list>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-transfer-list property allowReorder",
+    "syntax": "lit",
+    "input": "html`<lr-transfer-list .allowReorder=${this.on}></lr-transfer-list>`;",
+    "expected": "html`<lr-transfer-list .reorderable=${this.on}></lr-transfer-list>`;",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-agent-workspace streaming-render",
+    "syntax": "html",
+    "input": "<lr-agent-workspace></lr-agent-workspace>",
+    "expected": "<lr-agent-workspace streaming-render=\"plain\"></lr-agent-workspace>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown></lr-markdown>",
+    "expected": "<lr-markdown streaming-render=\"plain\"></lr-markdown>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown-core streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown-core></lr-markdown-core>",
+    "expected": "<lr-markdown-core streaming-render=\"plain\"></lr-markdown-core>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-message-parts streaming-render",
+    "syntax": "html",
+    "input": "<lr-message-parts></lr-message-parts>",
+    "expected": "<lr-message-parts streaming-render=\"plain\"></lr-message-parts>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-streaming-text streaming-render",
+    "syntax": "html",
+    "input": "<lr-streaming-text></lr-streaming-text>",
+    "expected": "<lr-streaming-text streaming-render=\"plain\"></lr-streaming-text>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-streaming-text-core streaming-render",
+    "syntax": "html",
+    "input": "<lr-streaming-text-core></lr-streaming-text-core>",
+    "expected": "<lr-streaming-text-core streaming-render=\"plain\"></lr-streaming-text-core>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-markdown streamingRender",
+    "syntax": "html",
+    "input": "<lr-markdown streaming-render=\"progressive\"></lr-markdown>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-markdown streamingRender",
+    "syntax": "html",
+    "input": "<lr-markdown streaming-render=\"plain\"></lr-markdown>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-markdown streamingRender",
+    "syntax": "lit",
+    "input": "html`<lr-markdown streaming-render=\"${this.mode}\"></lr-markdown>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:streamingRender"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-chat-viewport unreadStartIndex",
+    "syntax": "html",
+    "input": "<lr-chat-viewport unread-start-index=\"5\"></lr-chat-viewport>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:unreadStartIndex"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table recycleRows",
+    "syntax": "html",
+    "input": "<lr-table recycle-rows></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:recycleRows"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-activate",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-activate=${this.onActivate}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-activate"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-before-page-change",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-before-page-change=${this.onBeforePage}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-before-page-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-page-change",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-page-change=${this.onPage}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-page-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-row-expand-request",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-row-expand-request=${this.onExpand}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-row-expand-request"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-data-grid lr-search-change",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid @lr-search-change=${this.onSearch}></lr-data-grid>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-search-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-dialog lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-dialog @lr-hide=${this.onHide}></lr-dialog>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-drawer lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-drawer @lr-hide=${this.onHide}></lr-drawer>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-sheet lr-close-request",
+    "syntax": "lit",
+    "input": "html`<lr-sheet @lr-close-request=${this.onClose}></lr-sheet>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-close-request"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid appearance",
+    "syntax": "html",
+    "input": "<lr-data-grid appearance=\"outlined\"></lr-data-grid>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:appearance"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid appearance",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid .appearance=${this.appearance}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:appearance"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-calendar-viewer maxEvents",
+    "syntax": "html",
+    "input": "<lr-calendar-viewer max-events=\"100\"></lr-calendar-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxEvents"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-contact-viewer maxContacts",
+    "syntax": "html",
+    "input": "<lr-contact-viewer max-contacts=\"100\"></lr-contact-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxContacts"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-csv-viewer maxBytes",
+    "syntax": "html",
+    "input": "<lr-csv-viewer max-bytes=\"1024\"></lr-csv-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxBytes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-csv-viewer maxColumns",
+    "syntax": "html",
+    "input": "<lr-csv-viewer max-columns=\"50\"></lr-csv-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxColumns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-csv-viewer maxRows",
+    "syntax": "html",
+    "input": "<lr-csv-viewer max-rows=\"500\"></lr-csv-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxRows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid columns",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid .columns=${this.cols}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:columns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid page",
+    "syntax": "html",
+    "input": "<lr-data-grid page=\"0\"></lr-data-grid>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:page"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-data-grid page",
+    "syntax": "lit",
+    "input": "html`<lr-data-grid .page=${this.page}></lr-data-grid>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:page"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dataset-viewer maxBytes",
+    "syntax": "html",
+    "input": "<lr-dataset-viewer max-bytes=\"1024\"></lr-dataset-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxBytes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dataset-viewer maxColumns",
+    "syntax": "html",
+    "input": "<lr-dataset-viewer max-columns=\"50\"></lr-dataset-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxColumns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dataset-viewer maxRows",
+    "syntax": "html",
+    "input": "<lr-dataset-viewer max-rows=\"500\"></lr-dataset-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxRows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dialog open",
+    "syntax": "html",
+    "input": "<lr-dialog open></lr-dialog>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drawer open",
+    "syntax": "html",
+    "input": "<lr-drawer open></lr-drawer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-json-schema-viewer schema",
+    "syntax": "lit",
+    "input": "html`<lr-json-schema-viewer .schema=${this.schema}></lr-json-schema-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:schema"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-openapi-viewer operationFetcher",
+    "syntax": "lit",
+    "input": "html`<lr-openapi-viewer .operationFetcher=${this.fetcher}></lr-openapi-viewer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:operationFetcher"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-spreadsheet-viewer maxBytes",
+    "syntax": "html",
+    "input": "<lr-spreadsheet-viewer max-bytes=\"1024\"></lr-spreadsheet-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxBytes"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-spreadsheet-viewer maxColumns",
+    "syntax": "html",
+    "input": "<lr-spreadsheet-viewer max-columns=\"50\"></lr-spreadsheet-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxColumns"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-spreadsheet-viewer maxRows",
+    "syntax": "html",
+    "input": "<lr-spreadsheet-viewer max-rows=\"500\"></lr-spreadsheet-viewer>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:maxRows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table rows",
+    "syntax": "lit",
+    "input": "html`<lr-table .rows=${this.rows}></lr-table>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:rows"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-time-strip segments",
+    "syntax": "lit",
+    "input": "html`<lr-time-strip .segments=${this.segments}></lr-time-strip>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:segments"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-tool-result-view lr-error",
+    "syntax": "lit",
+    "input": "html`<lr-tool-result-view @lr-error=${this.onError}></lr-tool-result-view>`;",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "globals lr-dialog part close-button-control",
+    "syntax": "css",
+    "input": "lr-dialog::part(close-button-control) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button-control"
+    ]
+  },
+  {
+    "entry": "globals lr-drawer part close-button-control",
+    "syntax": "css",
+    "input": "lr-drawer::part(close-button-control) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button-control"
+    ]
+  },
+  {
+    "entry": "globals lr-dialog part close-button__button",
+    "syntax": "css",
+    "input": "lr-dialog::part(close-button__button) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button__button"
+    ]
+  },
+  {
+    "entry": "globals lr-drawer part close-button__button",
+    "syntax": "css",
+    "input": "lr-drawer::part(close-button__button) { padding: 0; }",
+    "reports": [
+      "GLOBAL_REVIEW:close-button__button"
+    ]
+  },
+  {
+    "entry": "globals lr-log-viewer part row",
+    "syntax": "css",
+    "input": "lr-log-viewer::part(row) { color: inherit; }",
+    "reports": [
+      "GLOBAL_REVIEW:row"
+    ]
+  },
+  {
+    "entry": "globals changed-export JsonSchemaNode .",
+    "syntax": "ts",
+    "input": "import type { JsonSchemaNode } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:JsonSchemaNode"
+    ]
+  },
+  {
+    "entry": "globals changed-export JsonSchemaNode ./components/agent-tools/schema-viewer/schema-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { JsonSchemaNode } from '@aceshooting/lyra-ui/components/agent-tools/schema-viewer/schema-viewer.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:JsonSchemaNode"
+    ]
+  },
+  {
+    "entry": "globals changed-export JsonSchemaNode ./components/lr-json-schema-viewer.js",
+    "syntax": "ts",
+    "input": "import type { JsonSchemaNode } from '@aceshooting/lyra-ui/components/lr-json-schema-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:JsonSchemaNode"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraNumberInput ./components/forms/input/number-input.class.js",
+    "syntax": "ts",
+    "input": "import { LyraNumberInput } from '@aceshooting/lyra-ui/components/forms/input/number-input.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraNumberInput"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraNumberInput ./components/lr-number-input.js",
+    "syntax": "ts",
+    "input": "import { LyraNumberInput } from '@aceshooting/lyra-ui/components/lr-number-input.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraNumberInput"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraRecurrenceInput ./components/forms/input/recurrence-input.class.js",
+    "syntax": "ts",
+    "input": "import { LyraRecurrenceInput } from '@aceshooting/lyra-ui/components/forms/input/recurrence-input.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRecurrenceInput"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraRecurrenceInput ./components/lr-recurrence-input.js",
+    "syntax": "ts",
+    "input": "import { LyraRecurrenceInput } from '@aceshooting/lyra-ui/components/lr-recurrence-input.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraRecurrenceInput"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetCloseSource .",
+    "syntax": "ts",
+    "input": "import type { LyraSheetCloseSource } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetCloseSource"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetCloseSource ./components/lr-sheet.js",
+    "syntax": "ts",
+    "input": "import type { LyraSheetCloseSource } from '@aceshooting/lyra-ui/components/lr-sheet.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetCloseSource"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetCloseSource ./components/overlays/sheet/sheet.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraSheetCloseSource } from '@aceshooting/lyra-ui/components/overlays/sheet/sheet.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetCloseSource"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetRequestCloseDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraSheetRequestCloseDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetRequestCloseDetail ./components/lr-sheet.js",
+    "syntax": "ts",
+    "input": "import type { LyraSheetRequestCloseDetail } from '@aceshooting/lyra-ui/components/lr-sheet.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraSheetRequestCloseDetail ./components/overlays/sheet/sheet.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraSheetRequestCloseDetail } from '@aceshooting/lyra-ui/components/overlays/sheet/sheet.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraSheetRequestCloseDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export OpenapiOperationRequest .",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export OpenapiOperationRequest ./components/lr-openapi-viewer.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/lr-openapi-viewer.js';",
+    "reports": [
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "globals changed-export OpenapiOperationRequest ./components/viewers/openapi-viewer/openapi-viewer.class.js",
+    "syntax": "ts",
+    "input": "import type { OpenapiOperationRequest } from '@aceshooting/lyra-ui/components/viewers/openapi-viewer/openapi-viewer.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:OpenapiOperationRequest"
+    ]
+  },
+  {
+    "entry": "globals retired-member beginAbortableLoad .",
+    "syntax": "ts",
+    "input": "class CustomEl extends LyraElement { load() { return this.beginAbortableLoad(); } }",
+    "reports": [
+      "GLOBAL_REVIEW:beginAbortableLoad"
+    ]
+  },
+  {
+    "entry": "globals retired-member effectiveIntlLocale .",
+    "syntax": "ts",
+    "input": "class CustomEl extends LyraElement { fmt() { return this.effectiveIntlLocale; } }",
+    "reports": [
+      "GLOBAL_REVIEW:effectiveIntlLocale"
+    ]
+  },
+  {
+    "entry": "globals retired-member endAbortableLoad .",
+    "syntax": "ts",
+    "input": "class CustomEl extends LyraElement { done(g: number) { this.endAbortableLoad(g); } }",
+    "reports": [
+      "GLOBAL_REVIEW:endAbortableLoad"
+    ]
+  },
+  {
+    "entry": "globals retired-member resumeInterruptedLoad .",
+    "syntax": "ts",
+    "input": "class CustomEl extends LyraElement { retry() { this.resumeInterruptedLoad(); } }",
+    "reports": [
+      "GLOBAL_REVIEW:resumeInterruptedLoad"
+    ]
+  },
+  {
+    "entry": "globals retired-member beginAbortableLoad .",
+    "syntax": "ts",
+    "input": "class Plain { beginAbortableLoad() { return 1; } }",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-rich-text-editor attribute input-rules",
+    "syntax": "html",
+    "input": "<lr-rich-text-editor input-rules=\"false\"></lr-rich-text-editor>",
+    "expected": "<lr-rich-text-editor without-input-rules></lr-rich-text-editor>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-rich-text-editor property inputRules",
+    "syntax": "lit",
+    "input": "html`<lr-rich-text-editor .inputRules=${false}></lr-rich-text-editor>`;",
+    "reports": [
+      "POLARITY_REVIEW:inputRules"
     ]
   }
 ]

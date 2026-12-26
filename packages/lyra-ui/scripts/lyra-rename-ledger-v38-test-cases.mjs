@@ -63,7 +63,11 @@ function assertRows(rows, ledger, contract) {
     const result = migrate(input);
     assert.equal(result.content, expected, label);
     assert.deepEqual(result.warnings.map((site) => `${site.warningCode}:${site.upstreamMember}`), reports, label);
-    assert.equal(migrate(result.content).content, expected, `${label}: a rerun is stable`);
+    const rerun = migrate(result.content);
+    assert.equal(rerun.content, expected, `${label}: a rerun is stable`);
+    if (expected !== input) {
+      assert.deepEqual(rerun.warnings.map((site) => `${site.warningCode}:${site.upstreamMember}`), reports, `${label}: rerun warnings stay stable`);
+    }
   }
 }
 
@@ -121,27 +125,45 @@ test('a release validates with the profiles it was published with, and only with
 
 test('reportGained and entries without a replacement are shape-validated', () => {
   const invalid = (patch, pattern) => assertFinding(validateRenameLedgerShape(engineLedger(patch)), pattern);
+  const globalByKind = (profile, kind) => profile.globals.find((entry) => entry.kind === kind);
   assert.deepEqual(validateRenameLedgerShape(engineLedger()), []);
   invalid((profile) => { profile.retiredEvents[0].reportGained = false; }, /reportGained must be true when present/);
-  invalid((profile) => { Object.assign(profile.globals[0], { from: '@aceshooting/lyra-ui/demo/', prefix: true }); }, /a prefix entry's from and to must end with a slash/);
-  invalid((profile) => { profile.globals[1].to = 'preloadDemo'; }, /retired-export entries take only/);
-  invalid((profile) => { profile.globals[1].tag = 'lr-demo-grid'; }, /retired-export entries take only/);
-  invalid((profile) => { profile.globals[1].module = './components/../demo.js'; }, /module must be/);
-  invalid((profile) => { delete profile.globals[1].module; }, /module must be/);
-  invalid((profile) => { profile.globals[1].from = 'not-a-name'; }, /from must be an identifier/);
-  invalid((profile) => { profile.globals.push({ ...profile.globals[1] }); }, /duplicate entry/);
-  const twice = engineLedger((profile) => { profile.globals.push({ ...profile.globals[1], module: './components/demo/other.js' }); });
+  invalid((profile) => { Object.assign(globalByKind(profile, 'module'), { from: '@aceshooting/lyra-ui/demo/', prefix: true }); }, /a prefix entry's from and to must end with a slash/);
+  invalid((profile) => { globalByKind(profile, 'retired-export').to = 'preloadDemo'; }, /retired-export entries take only/);
+  invalid((profile) => { globalByKind(profile, 'retired-export').tag = 'lr-demo-grid'; }, /retired-export entries take only/);
+  invalid((profile) => { globalByKind(profile, 'retired-export').module = './components/../demo.js'; }, /module must be/);
+  invalid((profile) => { delete globalByKind(profile, 'retired-export').module; }, /module must be/);
+  invalid((profile) => { globalByKind(profile, 'retired-export').from = 'not-a-name'; }, /from must be an identifier/);
+  invalid((profile) => { globalByKind(profile, 'changed-export').to = 'OtherDetail'; }, /changed-export entries take only/);
+  invalid((profile) => { globalByKind(profile, 'retired-member').module = './internal.js'; }, /module must be "\."/);
+  invalid((profile) => { profile.propertyChanges[1].attributes = ['stream-mode']; }, /attribute must not repeat a removed attribute/);
+  invalid((profile) => { profile.globals.push({ ...globalByKind(profile, 'retired-export') }); }, /duplicate entry/);
+  const twice = engineLedger((profile) => {
+    const retired = globalByKind(profile, 'retired-export');
+    profile.globals.splice(profile.globals.indexOf(retired) + 1, 0, { ...retired, module: './components/demo/other.js' });
+  });
   assert.deepEqual(validateRenameLedgerShape(twice), [], 'one name may leave several subpaths');
-  assert.match(buildLyraRenameReference(engineLedger(), engineInventory()).join('\n'),
-    /\| retired-export \| `loadDemoEngine \(\.\/components\/demo\/demo-preload\.js\)` \| Removed \| Reported only\./);
+  const reference = buildLyraRenameReference(engineLedger(), engineInventory()).join('\n');
+  assert.match(reference, /\| retired-export \| `loadDemoEngine \(\.\/components\/demo\/demo-preload\.js\)` \| Removed \| Reported only\./);
+  assert.match(reference, /\| changed-export \| `DemoCloseDetail \(package root\)` \| Changed \| Reported only\./);
+  assert.match(reference, /\| retired-member \| `LyraElement\.beginDemoLoad` \| Removed \| Reported only\./);
 });
 
 test('retired names and subpaths must be gone from the package exports', () => {
   const ledger = engineLedger();
-  const surface = { exports: {}, packages: {}, rootBarrel: '', stringKeys: new Set(), exportStatus: () => 'absent' };
+  const surface = {
+    exports: {},
+    packages: {},
+    rootBarrel: '',
+    baseElementSource: 'export class LyraElement {}',
+    stringKeys: new Set(),
+    exportStatus: (module, name) => (name === 'DemoCloseDetail' ? 'present' : 'absent'),
+  };
   assert.deepEqual(analyzeGlobalsSurface(ledger, surface), []);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'present' }), /loadDemoEngine is still exported by \.\/components\/demo\/demo-preload\.js/);
+  assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'absent' }), /DemoCloseDetail is not exported by \./);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exportStatus: () => 'invalid' }), /cannot be inspected/);
+  assertFinding(analyzeGlobalsSurface(ledger, { ...surface, baseElementSource: 'class LyraElement { beginDemoLoad() {} }' }), /beginDemoLoad is still present on LyraElement/);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exports: { './components/demo/demo-loader.js': './x.js' } }), /is still exported by @aceshooting\/lyra-ui/);
 });
 

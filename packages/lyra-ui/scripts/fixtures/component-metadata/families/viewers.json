@@ -1,10 +1,7 @@
 {
   "family": "viewers",
   "assignments": {
-    "new-component-experimental": [
-      "lr-diagram-viewer",
-      "lr-openapi-viewer"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-archive-viewer",
       "lr-calendar-viewer",
@@ -29,15 +26,30 @@
       "lr-svg-viewer",
       "lr-xml-viewer"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-diagram-viewer",
+      "lr-openapi-viewer"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-geojson-viewer"
     ]
   },
   "deprecations": [
+    {
+      "tag": "lr-diagram-viewer",
+      "kind": "property",
+      "name": "showSource",
+      "attribute": "show-source",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withSource",
+        "usage": "with-source"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
+    },
     {
       "tag": "lr-diagram-viewer",
       "kind": "property",

@@ -357,6 +357,17 @@
   },
   {
    "key": {
+    "tag": "lr-tool-result-view",
+    "kind": "event",
+    "name": "lr-error"
+   },
+   "replacement": {
+    "kind": "event",
+    "name": "lr-copy-error"
+   }
+  },
+  {
+   "key": {
     "tag": "lr-tool-select-dialog",
     "kind": "event",
     "name": "lr-request-close"

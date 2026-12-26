@@ -69,7 +69,19 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * @csspart label - Caption text.
  * @csspart base - Wrapping row of editors.
  * @csspart date - Date editor.
+ * @csspart date-input-wrapper - Forwarded `input-wrapper` of the composed `<lr-date-input>`.
+ * @csspart date-input - Forwarded `input` of the composed `<lr-date-input>`.
+ * @csspart date-clear-button - Forwarded `clear-button` of the composed `<lr-date-input>`.
+ * @csspart date-expand-button - Forwarded `expand-button` of the composed `<lr-date-input>`.
+ * @csspart date-popup - Forwarded `popup` of the composed `<lr-date-input>`.
+ * @csspart date-picker - Forwarded `date-picker` of the composed `<lr-date-input>`.
  * @csspart time - Time editor.
+ * @csspart time-input-wrapper - Forwarded `input-wrapper` of the composed `<lr-time-input>`.
+ * @csspart time-input - Forwarded `input` of the composed `<lr-time-input>`.
+ * @csspart time-segment - Forwarded `segment` of the composed `<lr-time-input>`.
+ * @csspart time-clear-button - Forwarded `clear-button` of the composed `<lr-time-input>`.
+ * @csspart time-expand-button - Forwarded `expand-button` of the composed `<lr-time-input>`.
+ * @csspart time-popup - Forwarded `popup` of the composed `<lr-time-input>`.
  * @csspart hint - Supporting text.
  * @csspart error - Validation feedback.
  * @cssprop --lr-form-control-height - Single-line field height used to align a start-placed label.
@@ -463,13 +475,17 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
       <div part="base" @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}
         @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>
-        <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
+        <${dateTag} part="date"
+          exportparts="input-wrapper:date-input-wrapper,input:date-input,clear-button:date-clear-button,expand-button:date-expand-button,popup:date-popup,date-picker:date-picker"
+          .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
           .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
           ?clearable=${this.clearable}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('date')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${dateTag}>
-        <${timeTag} part="time" .value=${parts?.time ?? ''} .step=${this.step}
+        <${timeTag} part="time"
+          exportparts="input-wrapper:time-input-wrapper,input:time-input,segment:time-segment,clear-button:time-clear-button,expand-button:time-expand-button,popup:time-popup"
+          .value=${parts?.time ?? ''} .step=${this.step}
           .size=${this.size} .appearance=${this.appearance} ?pill=${this.pill}
           ?clearable=${this.clearable}
           .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}

@@ -62,6 +62,10 @@ hint and error (see External descriptions in the forms guide). While the field m
 
 **CSS parts:** `form-control` groups the field and its chrome, `form-control-label` wraps its
 `label` part (the caption text), `base` holds the editors, and `date` and `time` expose the respective editor hosts.
+`date-input-wrapper`, `date-input`, `date-clear-button`, `date-expand-button`, `date-popup`, and
+`date-picker` forward the primary `<lr-date-input>` surfaces via `exportparts`; `time-input-wrapper`,
+`time-input`, `time-segment`, `time-clear-button`, `time-expand-button`, and `time-popup` forward
+the primary `<lr-time-input>` surfaces.
 `hint` and `error` hold supporting text and validation feedback.
 
 **Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and

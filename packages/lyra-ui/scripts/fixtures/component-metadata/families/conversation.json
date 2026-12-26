@@ -1,9 +1,7 @@
 {
   "family": "conversation",
   "assignments": {
-    "new-component-experimental": [
-      "lr-comment-thread"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-agent-workspace",
       "lr-audio-visualizer",
@@ -39,9 +37,9 @@
       "lr-voice-picker",
       "lr-widget-renderer"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-comment-thread"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-generation-metrics"

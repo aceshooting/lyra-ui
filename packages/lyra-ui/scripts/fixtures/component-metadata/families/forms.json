@@ -1,19 +1,7 @@
 {
   "family": "forms",
   "assignments": {
-    "new-component-experimental": [
-      "lr-date-time-input",
-      "lr-duration-input",
-      "lr-editable",
-      "lr-key-value-input",
-      "lr-markdown-editor",
-      "lr-period-picker",
-      "lr-recurrence-input",
-      "lr-rich-text-editor",
-      "lr-search-query-input",
-      "lr-transfer-list",
-      "lr-tree-select"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-button",
       "lr-checkbox",
@@ -49,9 +37,19 @@
       "lr-token-input",
       "lr-unit-picker"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-date-time-input",
+      "lr-duration-input",
+      "lr-editable",
+      "lr-key-value-input",
+      "lr-markdown-editor",
+      "lr-period-picker",
+      "lr-recurrence-input",
+      "lr-rich-text-editor",
+      "lr-search-query-input",
+      "lr-transfer-list",
+      "lr-tree-select"
+    ],
     "compatibility-stable": [
       "lr-native-time-input"
     ],
@@ -74,6 +72,76 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-editable",
+      "kind": "property",
+      "name": "selectOnFocus",
+      "attribute": "select-on-focus",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutSelectOnFocus",
+        "usage": "without-select-on-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-editable",
+      "kind": "property",
+      "name": "showControls",
+      "attribute": "show-controls",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withControls",
+        "usage": "with-controls"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-key-value-input",
+      "kind": "property",
+      "name": "allowReorder",
+      "attribute": "allow-reorder",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "reorderable",
+        "usage": "reorderable"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components that support item reordering share the reorderable boolean property."
+    },
+    {
+      "tag": "lr-rich-text-editor",
+      "kind": "property",
+      "name": "inputRules",
+      "attribute": "input-rules",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutInputRules",
+        "usage": "without-input-rules"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "property",
+      "name": "allowReorder",
+      "attribute": "allow-reorder",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "reorderable",
+        "usage": "reorderable"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
       "tag": "lr-transfer-list",

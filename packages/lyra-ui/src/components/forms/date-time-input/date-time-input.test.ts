@@ -617,3 +617,35 @@ it('forwards size, appearance, pill, clearable, labelDisplay, and labelPlacement
   outside.focus();
   expect(blurCount).to.equal(1);
 });
+
+it('forwards primary date and time editor surfaces through prefixed exportparts', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div>
+      <style>
+        lr-date-time-input.styled::part(date-input-wrapper) { letter-spacing: 3px; }
+        lr-date-time-input.styled::part(date-input) { word-spacing: 5px; }
+        lr-date-time-input.styled::part(date-clear-button) { opacity: 0.75; }
+        lr-date-time-input.styled::part(date-expand-button) { opacity: 0.8; }
+        lr-date-time-input.styled::part(time-input-wrapper) { letter-spacing: 4px; }
+        lr-date-time-input.styled::part(time-segment) { word-spacing: 6px; }
+        lr-date-time-input.styled::part(time-clear-button) { opacity: 0.7; }
+        lr-date-time-input.styled::part(time-expand-button) { opacity: 0.85; }
+      </style>
+      <lr-date-time-input class="styled" clearable value="2026-06-15T10:30"></lr-date-time-input>
+    </div>
+  `);
+  const el = wrap.querySelector<HTMLElementTagNameMap['lr-date-time-input']>('lr-date-time-input')!;
+  await el.updateComplete;
+  const dateField = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-date-input')!;
+  const timeField = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-time-input')!;
+  await Promise.all([dateField.updateComplete, timeField.updateComplete]);
+
+  expect(getComputedStyle(dateField.shadowRoot!.querySelector('[part~="input-wrapper"]')!).letterSpacing).to.equal('3px');
+  expect(getComputedStyle(dateField.shadowRoot!.querySelector('[part~="input"]')!).wordSpacing).to.equal('5px');
+  expect(getComputedStyle(dateField.shadowRoot!.querySelector('[part~="clear-button"]')!).opacity).to.equal('0.75');
+  expect(getComputedStyle(dateField.shadowRoot!.querySelector('[part~="expand-button"]')!).opacity).to.equal('0.8');
+  expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="input-wrapper"]')!).letterSpacing).to.equal('4px');
+  expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="segment"]')!).wordSpacing).to.equal('6px');
+  expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="clear-button"]')!).opacity).to.equal('0.7');
+  expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="expand-button"]')!).opacity).to.equal('0.85');
+});

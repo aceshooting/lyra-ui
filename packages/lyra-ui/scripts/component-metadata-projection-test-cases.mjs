@@ -32,34 +32,31 @@ import {
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.equal(state.metadata.assignments['new-component-experimental'].length, 51);
+  assert.equal(state.metadata.assignments['new-component-experimental'].length, 0);
   for (const tag of ['lr-action-bar', 'lr-barcode', 'lr-bottom-nav', 'lr-diagram-viewer', 'lr-editable', 'lr-flame-graph', 'lr-key-value-input', 'lr-masonry', 'lr-sheet', 'lr-transfer-list', 'lr-waterfall-chart']) {
-    assert.ok(state.metadata.assignments['new-component-experimental'].includes(tag), tag);
+    assert.ok(state.metadata.assignments['published-experimental'].includes(tag), tag);
   }
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-audio-waveform'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-gantt'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-data-view'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-pivot-table'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-kanban'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-markdown-editor'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-audio-waveform'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-gantt'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-data-view'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-pivot-table'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-kanban'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-markdown-editor'));
   for (const tag of ['lr-date-time-input', 'lr-description-list', 'lr-duration-input', 'lr-format-duration', 'lr-notification-list', 'lr-openapi-viewer', 'lr-recurrence-input', 'lr-section-nav', 'lr-tile-map']) {
-    assert.ok(state.metadata.assignments['new-component-experimental'].includes(tag), tag);
+    assert.ok(state.metadata.assignments['published-experimental'].includes(tag), tag);
   }
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-image-editor'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-transfer-manager'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-todo-list'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-time-strip'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-scheduler'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-period-picker'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-element-picker'));
-  assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-histogram-core'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-image-editor'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-transfer-manager'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-todo-list'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-time-strip'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-scheduler'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-period-picker'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-element-picker'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-histogram-core'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-video'));
+  assert.ok(state.metadata.assignments['published-experimental'].includes('lr-video-playlist'));
   assert.equal(state.metadata.assignments['published-stable'].length, 290);
-  assert.equal(state.metadata.assignments['published-experimental'].length, 0);
-  assert.equal(state.metadata.assignments['mapped-experimental'].length, 0);
-  assert.equal(
-    state.metadata.assignments['introduced-mapped-experimental'].length,
-    2
-  );
+  assert.equal(state.metadata.assignments['published-experimental'].length, 53);
   assert.equal(state.metadata.assignments['compatibility-stable'].length, 1);
   assert.equal(state.metadata.assignments['introduced-stable'].length, 19);
   // Everything deprecated up to 38 was removed in 39.0.0; what is left was deprecated by it.
@@ -69,6 +66,27 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   );
   assert.deepEqual(validateComponentMetadata(state.metadata, { ...state, pendingMajorRelease: true }), []);
   assert.deepEqual(state.metadata.exportDeprecations, []);
+});
+
+test('validation rejects published components left in new-component-experimental', () => {
+  const state = fixture();
+  const fromReleases = structuredClone(state.metadata);
+  fromReleases.assignments['published-experimental'] = fromReleases.assignments['published-experimental']
+    .filter((tag) => tag !== 'lr-video');
+  fromReleases.assignments['new-component-experimental'] = ['lr-video'];
+  assert.ok(
+    validateComponentMetadata(fromReleases, { ...state, metadata: fromReleases }).some((finding) =>
+      finding.includes('lr-video: published component cannot remain in new-component-experimental')),
+  );
+
+  const fromTaggedCurrent = structuredClone(state.metadata);
+  fromTaggedCurrent.assignments['published-experimental'] = fromTaggedCurrent.assignments['published-experimental']
+    .filter((tag) => tag !== 'lr-bottom-nav');
+  fromTaggedCurrent.assignments['new-component-experimental'] = ['lr-bottom-nav'];
+  assert.ok(
+    validateComponentMetadata(fromTaggedCurrent, { ...state, metadata: fromTaggedCurrent }).some((finding) =>
+      finding.includes('lr-bottom-nav: published component cannot remain in new-component-experimental')),
+  );
 });
 
 test('a subclass records an inherited alias against its full public surface', () => {
@@ -123,7 +141,7 @@ test('new mirrors of experimental upstream media surfaces remain experimental ev
     assert.equal(maturity.get(tag).status, 'experimental', `${tag} status`);
     assert.equal(
       maturity.get(tag).profile,
-      'introduced-mapped-experimental',
+      'published-experimental',
       `${tag} profile`
     );
   }

@@ -954,4 +954,32 @@ describe('<lr-period-picker> trigger and control tokens', () => {
     await openPopup(el);
     expect(getComputedStyle(part(el, 'panel')).containerType).to.equal('inline-size');
   });
+
+  it('forwards primary calendar and custom endpoint surfaces through prefixed exportparts', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <style>
+        lr-period-picker.styled::part(picker-view-item) { letter-spacing: 2px; }
+        lr-period-picker.styled::part(picker-grid) { word-spacing: 4px; }
+        lr-period-picker.styled::part(picker-day) { letter-spacing: 3px; }
+        lr-period-picker.styled::part(endpoint-label) { letter-spacing: 5px; }
+        lr-period-picker.styled::part(endpoint-input) { word-spacing: 6px; }
+      </style>
+      <lr-period-picker class="styled" value="month:2026-11"></lr-period-picker>
+    </div>`);
+    const el = wrap.querySelector<LyraPeriodPicker>('lr-period-picker')!;
+    await openPopup(el);
+    const picker = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-date-picker')!;
+    await picker.updateComplete;
+    expect(getComputedStyle(picker.shadowRoot!.querySelector('[part~="view-item"]')!).letterSpacing).to.equal('2px');
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-granularity="custom"]')!.click();
+    await el.updateComplete;
+    const customPicker = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-date-picker')!;
+    const endpoint = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-known-date')!;
+    await Promise.all([customPicker.updateComplete, endpoint.updateComplete]);
+    expect(getComputedStyle(customPicker.shadowRoot!.querySelector('[part~="grid"]')!).wordSpacing).to.equal('4px');
+    expect(getComputedStyle(customPicker.shadowRoot!.querySelector('[part~="day"]')!).letterSpacing).to.equal('3px');
+    expect(getComputedStyle(endpoint.shadowRoot!.querySelector('[part~="field-label"]')!).letterSpacing).to.equal('5px');
+    expect(getComputedStyle(endpoint.shadowRoot!.querySelector('[part~="field-input"]')!).wordSpacing).to.equal('6px');
+  });
 });

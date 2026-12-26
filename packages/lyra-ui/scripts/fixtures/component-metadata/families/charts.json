@@ -1,9 +1,7 @@
 {
   "family": "charts",
   "assignments": {
-    "new-component-experimental": [
-      "lr-histogram-core"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-bar-chart",
       "lr-box-plot",
@@ -19,9 +17,9 @@
       "lr-radar-chart",
       "lr-scatter-chart"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-histogram-core"
+    ],
     "compatibility-stable": [],
     "introduced-stable": []
   },

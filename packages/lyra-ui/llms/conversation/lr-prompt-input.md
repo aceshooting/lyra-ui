@@ -115,6 +115,10 @@ replaces the built-in composer action.
 
 **CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
+The composed `<lr-chat-composer>` forwards `composer-base`, `composer-toolbar`, `composer-row`,
+`composer-textarea`, and `composer-action-button` via `exportparts`; `<lr-prompt-queue>` forwards
+`queue-base`, `queue-heading`, `queue-list`, `queue-item`, `queue-editor`, `queue-actions`, and
+`queue-action`.
 
 **Themeable custom properties:** `--lr-prompt-input-control-width` (default `var(--lr-size-12rem)`) is
 the preferred width of each generated model, voice, and source control before wrapping.

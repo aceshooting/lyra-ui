@@ -30,16 +30,6 @@
       "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
       "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability."
     },
-    "mapped-experimental": {
-      "status": "experimental",
-      "rationale": "This implementation reinstates an earlier Lyra tag with the experimental Web Awesome 3.11 public surface and remains experimental while production usage is gathered.",
-      "graduationCriteria": "Eligible for stable status once the mapped public surface, populated accessibility states, cross-browser behavior, and virtualization edge cases demonstrate sustained reliability."
-    },
-    "introduced-mapped-experimental": {
-      "status": "experimental",
-      "rationale": "This newly introduced Lyra tag mirrors an experimental Web Awesome 3.11 public surface and remains experimental while production compatibility evidence is gathered.",
-      "graduationCriteria": "Eligible for stable status once the mapped public surface, populated accessibility states, cross-browser media behavior, and lifecycle edge cases demonstrate sustained reliability."
-    },
     "compatibility-stable": {
       "status": "stable",
       "rationale": "This tag preserves the previously shipped native time-control contract while the primary lr-time-input name provides the segmented control.",
@@ -52,59 +42,7 @@
     }
   },
   "assignments": {
-    "new-component-experimental": [
-      "lr-action-bar",
-      "lr-audio-waveform",
-      "lr-bar-list",
-      "lr-barcode",
-      "lr-bottom-nav",
-      "lr-category-bar",
-      "lr-chord",
-      "lr-choropleth",
-      "lr-comment-thread",
-      "lr-counter",
-      "lr-data-view",
-      "lr-date-time-input",
-      "lr-description-list",
-      "lr-diagram-viewer",
-      "lr-duration-input",
-      "lr-editable",
-      "lr-element-picker",
-      "lr-flame-graph",
-      "lr-format-duration",
-      "lr-gantt",
-      "lr-help",
-      "lr-histogram-core",
-      "lr-image-editor",
-      "lr-kanban",
-      "lr-key-value-input",
-      "lr-log-viewer",
-      "lr-markdown-editor",
-      "lr-masonry",
-      "lr-notification-list",
-      "lr-number-ticker",
-      "lr-openapi-viewer",
-      "lr-period-picker",
-      "lr-pivot-table",
-      "lr-radial-bar",
-      "lr-recurrence-input",
-      "lr-rich-text-editor",
-      "lr-sankey",
-      "lr-scheduler",
-      "lr-search-query-input",
-      "lr-section-nav",
-      "lr-sheet",
-      "lr-step",
-      "lr-style-panel",
-      "lr-tile-map",
-      "lr-time-strip",
-      "lr-todo-list",
-      "lr-transfer-list",
-      "lr-transfer-manager",
-      "lr-tree-select",
-      "lr-treemap",
-      "lr-waterfall-chart"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-accordion",
       "lr-accordion-item",
@@ -397,11 +335,60 @@
       "lr-xml-viewer",
       "lr-zoomable-frame"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [
+    "published-experimental": [
+      "lr-action-bar",
+      "lr-audio-waveform",
+      "lr-bar-list",
+      "lr-barcode",
+      "lr-bottom-nav",
+      "lr-category-bar",
+      "lr-chord",
+      "lr-choropleth",
+      "lr-comment-thread",
+      "lr-counter",
+      "lr-data-view",
+      "lr-date-time-input",
+      "lr-description-list",
+      "lr-diagram-viewer",
+      "lr-duration-input",
+      "lr-editable",
+      "lr-element-picker",
+      "lr-flame-graph",
+      "lr-format-duration",
+      "lr-gantt",
+      "lr-help",
+      "lr-histogram-core",
+      "lr-image-editor",
+      "lr-kanban",
+      "lr-key-value-input",
+      "lr-log-viewer",
+      "lr-markdown-editor",
+      "lr-masonry",
+      "lr-notification-list",
+      "lr-number-ticker",
+      "lr-openapi-viewer",
+      "lr-period-picker",
+      "lr-pivot-table",
+      "lr-radial-bar",
+      "lr-recurrence-input",
+      "lr-rich-text-editor",
+      "lr-sankey",
+      "lr-scheduler",
+      "lr-search-query-input",
+      "lr-section-nav",
+      "lr-sheet",
+      "lr-step",
+      "lr-style-panel",
+      "lr-tile-map",
+      "lr-time-strip",
+      "lr-todo-list",
+      "lr-transfer-list",
+      "lr-transfer-manager",
+      "lr-tree-select",
+      "lr-treemap",
       "lr-video",
-      "lr-video-playlist"
+      "lr-video-playlist",
+      "lr-waterfall-chart"
     ],
     "compatibility-stable": [
       "lr-native-time-input"
@@ -440,7 +427,7 @@
         "name": "withoutEscapeClears",
         "usage": "without-escape-clears"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -453,7 +440,7 @@
         "name": "composerMaxlength",
         "usage": "composerMaxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -466,7 +453,7 @@
         "name": "composerMinlength",
         "usage": "composerMinlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -479,7 +466,7 @@
         "name": "composerReadonly",
         "usage": "composerReadonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -493,7 +480,7 @@
         "name": "withoutRestore",
         "usage": "without-restore"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Optional parts are removed with the without- prefix, not hide-."
     },
     {
@@ -507,7 +494,7 @@
         "name": "selectedKey",
         "usage": "selected-key"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The value is a row key, and other collections name such a value a key."
     },
     {
@@ -521,7 +508,7 @@
         "name": "withoutValueText",
         "usage": "without-value-text"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
@@ -535,7 +522,7 @@
         "name": "withWeekNumbers",
         "usage": "with-week-numbers"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Optional parts that are off by default use the with- prefix."
     },
     {
@@ -548,7 +535,7 @@
         "name": "maxlength",
         "usage": "maxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -561,7 +548,7 @@
         "name": "minlength",
         "usage": "minlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -574,7 +561,7 @@
         "name": "readonly",
         "usage": "readonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -588,7 +575,7 @@
         "name": "withoutAnnouncements",
         "usage": "without-announcements"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Parts that are on by default are turned off with a without- member."
     },
     {
@@ -602,7 +589,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -616,7 +603,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -630,7 +617,7 @@
         "name": "withoutReply",
         "usage": "without-reply"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Parts that are on by default are turned off with a without- member."
     },
     {
@@ -644,7 +631,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -658,8 +645,22 @@
         "name": "withoutFlags",
         "usage": "without-flags"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-data-grid",
+      "kind": "property",
+      "name": "appearance",
+      "attribute": "appearance",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "frame",
+        "usage": "frame=\"card\" or frame=\"plain\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Container treatments across components use the shared frame vocabulary ('card' | 'plain')."
     },
     {
       "tag": "lr-data-grid",
@@ -671,8 +672,35 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-data-grid",
+      "kind": "property",
+      "name": "searchTerm",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
+    },
+    {
+      "tag": "lr-diagram-viewer",
+      "kind": "property",
+      "name": "showSource",
+      "attribute": "show-source",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withSource",
+        "usage": "with-source"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
     },
     {
       "tag": "lr-diagram-viewer",
@@ -685,8 +713,36 @@
         "name": "withoutToolbar",
         "usage": "without-toolbar"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-editable",
+      "kind": "property",
+      "name": "selectOnFocus",
+      "attribute": "select-on-focus",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutSelectOnFocus",
+        "usage": "without-select-on-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-editable",
+      "kind": "property",
+      "name": "showControls",
+      "attribute": "show-controls",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withControls",
+        "usage": "with-controls"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
     },
     {
       "tag": "lr-env-list",
@@ -699,7 +755,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Components with a copy action share the name without-copy."
     },
     {
@@ -712,7 +768,7 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean, and other controls use it."
     },
     {
@@ -726,8 +782,22 @@
         "name": "withDataTable",
         "usage": "with-data-table"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Charts share the name with-data-table for the visible data table."
+    },
+    {
+      "tag": "lr-key-value-input",
+      "kind": "property",
+      "name": "allowReorder",
+      "attribute": "allow-reorder",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "reorderable",
+        "usage": "reorderable"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
       "tag": "lr-lite-chart",
@@ -740,7 +810,7 @@
         "name": "scaleType",
         "usage": "scale-type"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "scaleType is the spelling lr-chart and lr-histogram use for the value axis scale."
     },
     {
@@ -754,7 +824,7 @@
         "name": "withoutSources",
         "usage": "without-sources"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -768,7 +838,7 @@
         "name": "withoutTimestamps",
         "usage": "without-timestamps"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -781,7 +851,7 @@
         "name": "maxlength",
         "usage": "maxlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -794,7 +864,7 @@
         "name": "minlength",
         "usage": "minlength"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -807,7 +877,7 @@
         "name": "readonly",
         "usage": "readonly"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
@@ -820,8 +890,36 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean, and other controls use it."
+    },
+    {
+      "tag": "lr-rich-text-editor",
+      "kind": "property",
+      "name": "inputRules",
+      "attribute": "input-rules",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutInputRules",
+        "usage": "without-input-rules"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-section-nav",
+      "kind": "property",
+      "name": "openDetails",
+      "attribute": "open-details",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutOpenDetails",
+        "usage": "without-open-details"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
       "tag": "lr-sequence-playback",
@@ -834,8 +932,36 @@
         "name": "intervalMs",
         "usage": "interval-ms"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "intervalMs names its unit, like the other time properties of the component."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "dismissible",
+      "attribute": "dismissible",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutDismiss",
+        "usage": "without-dismiss"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "modal",
+      "attribute": "modal",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "nonModal",
+        "usage": "non-modal"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
       "tag": "lr-sheet",
@@ -848,7 +974,7 @@
         "name": "withoutHandle",
         "usage": "without-handle"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -862,7 +988,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -875,8 +1001,22 @@
         "name": "autocorrect",
         "usage": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "The native autocorrect property is a boolean."
+    },
+    {
+      "tag": "lr-table",
+      "kind": "property",
+      "name": "filterText",
+      "attribute": "filter-text",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "query",
+        "usage": "query"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Searchable data components share the query property for the active filter string."
     },
     {
       "tag": "lr-table",
@@ -889,7 +1029,7 @@
         "name": "withoutGroupHeaders",
         "usage": "without-group-headers"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -903,7 +1043,7 @@
         "name": "withoutCopy",
         "usage": "without-copy"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
     },
     {
@@ -915,7 +1055,7 @@
         "kind": "property",
         "name": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
     },
     {
@@ -927,8 +1067,22 @@
         "kind": "property",
         "name": "autocorrect"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged."
+    },
+    {
+      "tag": "lr-transfer-list",
+      "kind": "property",
+      "name": "allowReorder",
+      "attribute": "allow-reorder",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "reorderable",
+        "usage": "reorderable"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
       "tag": "lr-transfer-list",
@@ -941,7 +1095,7 @@
         "name": "withoutCounts",
         "usage": "without-counts"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
@@ -955,7 +1109,7 @@
         "name": "withoutConnectors",
         "usage": "without-connectors"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
@@ -969,7 +1123,7 @@
         "name": "withDataTable",
         "usage": "with-data-table"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "Charts share the name with-data-table for the visible data table."
     },
     {
@@ -983,7 +1137,7 @@
         "name": "withoutValues",
         "usage": "without-values"
       },
-      "removalNotBefore": "40.0.0",
+      "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     }
   ],

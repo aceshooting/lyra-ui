@@ -241,3 +241,27 @@ it('tracks a composed picker commit so reassigning the held value rolls the pick
   await el.updateComplete;
   expect([model.value, voice.value, [...sources.selectedSourceIds]]).to.deep.equal(['a', 'v1', ['s1']]);
 });
+
+it('forwards primary composer and queue surfaces through prefixed exportparts', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`<div>
+    <style>
+      lr-prompt-input.styled::part(composer-base) { letter-spacing: 2px; }
+      lr-prompt-input.styled::part(composer-textarea) { word-spacing: 5px; }
+      lr-prompt-input.styled::part(composer-action-button) { opacity: 0.75; }
+      lr-prompt-input.styled::part(queue-item) { letter-spacing: 3px; }
+      lr-prompt-input.styled::part(queue-action) { opacity: 0.8; }
+    </style>
+    <lr-prompt-input class="styled" .queue=${[{ id: 'q1', value: 'Follow up' }]}></lr-prompt-input>
+  </div>`);
+  const el = wrap.querySelector<LyraPromptInput>('lr-prompt-input')!;
+  await el.updateComplete;
+  const composer = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-chat-composer')!;
+  const queue = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-prompt-queue')!;
+  await Promise.all([composer.updateComplete, queue.updateComplete]);
+
+  expect(getComputedStyle(composer.shadowRoot!.querySelector('[part~="base"]')!).letterSpacing).to.equal('2px');
+  expect(getComputedStyle(composer.shadowRoot!.querySelector('[part~="textarea"]')!).wordSpacing).to.equal('5px');
+  expect(getComputedStyle(composer.shadowRoot!.querySelector('[part~="action-button"]')!).opacity).to.equal('0.75');
+  expect(getComputedStyle(queue.shadowRoot!.querySelector('[part~="item"]')!).letterSpacing).to.equal('3px');
+  expect(getComputedStyle(queue.shadowRoot!.querySelector('[part~="action"]')!).opacity).to.equal('0.8');
+});

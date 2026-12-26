@@ -1,14 +1,7 @@
 {
   "family": "utility",
   "assignments": {
-    "new-component-experimental": [
-      "lr-counter",
-      "lr-element-picker",
-      "lr-format-duration",
-      "lr-number-ticker",
-      "lr-style-panel",
-      "lr-transfer-manager"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-copy-button",
       "lr-diff-view",
@@ -30,9 +23,14 @@
       "lr-resize-observer",
       "lr-tour"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-counter",
+      "lr-element-picker",
+      "lr-format-duration",
+      "lr-number-ticker",
+      "lr-style-panel",
+      "lr-transfer-manager"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-visually-hidden"

@@ -154,7 +154,25 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * @csspart granularity - One granularity button.
  * @csspart granularity-pressed - The granularity button whose picker is shown.
  * @csspart panel - The picker side of the dialog.
+ * @csspart endpoint - One custom-range `<lr-known-date>` endpoint field.
+ * @csspart endpoint-start - The custom-range start `<lr-known-date>` endpoint field.
+ * @csspart endpoint-end - The custom-range end `<lr-known-date>` endpoint field.
+ * @csspart endpoint-fields - Forwarded `fields` row of a custom-range `<lr-known-date>`.
+ * @csspart endpoint-field - Forwarded `field` block of a custom-range `<lr-known-date>`.
+ * @csspart endpoint-label - Forwarded `field-label` of a custom-range `<lr-known-date>`.
+ * @csspart endpoint-input - Forwarded `field-input` of a custom-range `<lr-known-date>`.
  * @csspart date-picker - The composed `<lr-date-picker>`.
+ * @csspart picker-header - Forwarded `header` of the composed `<lr-date-picker>`.
+ * @csspart picker-grid - Forwarded `grid` of the composed `<lr-date-picker>`.
+ * @csspart picker-day - Forwarded `day` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-day-selected - Forwarded `day-selected` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-day-today - Forwarded `day-today` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-day-range-start - Forwarded `day-range-start` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-day-range-end - Forwarded `day-range-end` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-day-range-inner - Forwarded `day-range-inner` cell of the composed `<lr-date-picker>`.
+ * @csspart picker-view-grid - Forwarded `view-grid` of the composed `<lr-date-picker>`.
+ * @csspart picker-view-item - Forwarded `view-item` of the composed `<lr-date-picker>`.
+ * @csspart picker-view-item-selected - Forwarded `view-item-selected` of the composed `<lr-date-picker>`.
  * @csspart apply - The Apply button of a custom range.
  * @cssprop [--lr-period-picker-gap=var(--lr-space-2xs)] - Gap between the buttons.
  * @cssprop [--lr-period-picker-radius=var(--lr-radius)] - Corner radius of every button.
@@ -575,6 +593,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       @lr-change=${this.stopPickerEvent} @lr-invalid=${this.stopPickerEvent}
       @focus=${this.stopPickerEvent} @blur=${this.stopPickerEvent}>
       ${[true, false].map((editingStart) => staticHtml`<${knownDate}
+        part=${editingStart ? 'endpoint endpoint-start' : 'endpoint endpoint-end'}
+        exportparts="fields:endpoint-fields,field:endpoint-field,field-label:endpoint-label,field-input:endpoint-input"
         label=${this.localize(editingStart ? 'rangeStart' : 'rangeEnd')}
         .locale=${this.renderMessageLocale}
         .strings=${this.strings}
@@ -758,6 +778,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       ${custom ? this.renderEndpoints() : nothing}
       <${datePicker}
         part="date-picker"
+        exportparts="header:picker-header,grid:picker-grid,day:picker-day,day-selected:picker-day-selected,day-today:picker-day-today,day-range-start:picker-day-range-start,day-range-end:picker-day-range-end,day-range-inner:picker-day-range-inner,view-grid:picker-view-grid,view-item:picker-view-item,view-item-selected:picker-view-item-selected"
         frame="plain"
         caption-layout="dropdown"
         granularity=${pickerGranularity}

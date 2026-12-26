@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSync } from 'oxc-parser';
 import { readEnglishDefaults } from './lib/message-catalog.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { isMainModule } from './is-main-module.mjs';
@@ -305,10 +306,15 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
           if (hasName(barrel, entry.from)) errors.push(`${label}: ${entry.from} is still exported by ${owner}`);
           if (!hasName(barrel, entry.to)) errors.push(`${label}: ${entry.to} is not exported by ${owner}`);
         }
-      } else if (entry.kind === 'retired-export') {
+      } else if (entry.kind === 'retired-export' || entry.kind === 'changed-export') {
         const status = surface.exportStatus(entry.module, entry.from);
-        if (status === 'present') errors.push(`${label}: ${entry.from} is still exported by ${entry.module}`);
-        else if (status !== 'absent') errors.push(`${label}: ${entry.module} cannot be inspected`);
+        if (entry.kind === 'retired-export' && status === 'present') errors.push(`${label}: ${entry.from} is still exported by ${entry.module}`);
+        else if (entry.kind === 'changed-export' && status === 'absent') errors.push(`${label}: ${entry.from} is not exported by ${entry.module}`);
+        else if (status !== 'present' && status !== 'absent') errors.push(`${label}: ${entry.module} cannot be inspected`);
+      } else if (entry.kind === 'retired-member') {
+        if (typeof surface.baseElementSource === 'string' && hasName(surface.baseElementSource, entry.from)) {
+          errors.push(`${label}: ${entry.from} is still present on LyraElement`);
+        }
       } else if (entry.kind === 'locale-key') {
         // A tag-scoped entry records one component that stopped reading a key others still use.
         if (!entry.tag && surface.stringKeys.has(entry.from)) errors.push(`${label}: the key still exists in the default strings`);
@@ -618,13 +624,38 @@ function readGlobalsSurface() {
     const manifest = readJsonFile(manifestPath);
     packages[manifest.name] = manifest.exports ?? {};
   }
+  const starExportPresent = (sourcePath, name, seen = new Set()) => {
+    if (seen.has(sourcePath)) return false;
+    seen.add(sourcePath);
+    const file = path.join(packageDir, sourcePath);
+    if (!fs.existsSync(file)) return false;
+    const parsed = parseSync(sourcePath, fs.readFileSync(file, 'utf8'));
+    if (parsed.errors.length) return null;
+    for (const statement of parsed.module.staticExports) {
+      for (const entry of statement.entries) {
+        if (entry.exportName?.name === name) return true;
+        if (entry.importName?.kind === 'AllButDefault' && entry.moduleRequest?.value?.startsWith('.')) {
+          const next = path.posix.normalize(path.posix.join(path.posix.dirname(sourcePath), entry.moduleRequest.value)).replace(/\.js$/, '.ts');
+          const found = starExportPresent(next, name, seen);
+          if (found !== false) return found;
+        }
+      }
+    }
+    return false;
+  };
   return {
     exports: packages['@aceshooting/lyra-ui'] ?? {},
     packages,
     rootBarrel: fs.readFileSync(path.join(packageDir, 'src', 'lyra.ts'), 'utf8'),
     barrels: readFamilyBarrels(packages['@aceshooting/lyra-ui'] ?? {}),
+    baseElementSource: fs.readFileSync(path.join(packageDir, 'src', 'internal', 'lyra-element.ts'), 'utf8'),
     stringKeys: new Set(readEnglishDefaults(packageDir).raw.keys()),
-    exportStatus: (module, name) => inspectExportContract({ kind: 'function', module, name }, { packageJson }).status,
+    exportStatus: (module, name) => {
+      const direct = inspectExportContract({ kind: 'function', module, name }, { packageJson });
+      if (direct.status !== 'absent' || !direct.sourcePath) return direct.status;
+      const found = starExportPresent(direct.sourcePath, name);
+      return found === null ? 'invalid' : found ? 'present' : 'absent';
+    },
   };
 }
 

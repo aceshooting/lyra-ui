@@ -888,10 +888,16 @@ export function migrateRenameText(original, contract, options) {
     }
   }
 
-  const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange }) => {
-    const propertyChange = forms.filter(([candidateKind]) => candidateKind === 'property' || candidateKind === 'attribute')
-      .map(([candidateKind, candidate]) => profile.propertyChangeFor(owner, candidate, candidateKind)).find(Boolean);
-    if (propertyChange) reportPropertyChange(start, propertyChange);
+  const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange, staticValue }) => {
+    const propertyMatch = forms.filter(([candidateKind]) => candidateKind === 'property' || candidateKind === 'attribute')
+      .map(([candidateKind, candidate]) => ({ candidateKind, candidate, entry: profile.propertyChangeFor(owner, candidate, candidateKind) }))
+      .find((item) => item.entry);
+    if (propertyMatch) {
+      const preservedDefault = propertyMatch.candidateKind === 'attribute' && staticValue !== undefined &&
+        profile.defaultsFor(owner).some((entry) => entry.attribute === propertyMatch.candidate &&
+          (entry.value === true ? staticValue === '' || staticValue === propertyMatch.candidate : String(entry.value) === staticValue));
+      if (!preservedDefault) reportPropertyChange(start, propertyMatch.entry);
+    }
     const review = forms.map(([candidateKind, candidate]) => profile.reviewFor(owner, candidateKind, candidate)).find(Boolean);
     if (review) reportReview(start, review);
     const rule = forms.map(([candidateKind, candidate]) => profile.renameFor(owner, candidateKind, candidate)).find(Boolean);
@@ -916,7 +922,12 @@ export function migrateRenameText(original, contract, options) {
     ...profile.data.renames.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.from),
     ...profile.data.reviews.filter((entry) => entry.tag === owner && ['attribute', 'property', 'event'].includes(entry.kind)).map((entry) => entry.name),
     ...profile.data.retiredEvents.filter((entry) => entry.tag === owner).map((entry) => entry.event),
-    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner).flatMap((entry) => [entry.property, ...formerNames(entry)]),
+    ...profile.data.propertyChanges.filter((entry) => entry.tag === owner).flatMap((entry) => [
+      entry.property,
+      ...(entry.attribute ? [entry.attribute] : []),
+      ...formerNames(entry),
+      ...(entry.attributes ?? []),
+    ]),
   ]);
 
   // --- Markup: event listeners on any element; attributes, properties, spreads and exportparts on the owner.
@@ -1041,6 +1052,7 @@ export function migrateRenameText(original, contract, options) {
         forms,
         dynamic: binding.dynamic,
         removal: staticAttribute,
+        staticValue: staticAttribute ? (attribute.value ?? '') : undefined,
       });
       if (!rule) continue;
       if (bound.has(kebabCase(rule.to)) || (renamed && finalNames.get(key) > 1)) {

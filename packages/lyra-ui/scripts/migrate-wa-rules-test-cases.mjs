@@ -48,6 +48,22 @@ test('the immutable-collections rule covers every method and ignores files that 
   assert.equal(migrateImmutableCollections("html`<lr-trace-tree></lr-trace-tree>`;\nnode.spans?.push(span);", { file: 'a.ts' }).warnings.length, 1, 'optional chaining');
   assert.equal(migrateImmutableCollections('<lr-map></lr-map>\nmap.markers.push(m)', { file: 'a.html' }).warnings.length, 1);
   assert.equal(migrateImmutableCollections('<lr-virtual-list></lr-virtual-list>\nlist.source.push(1)', { file: 'a.html' }).warnings.length, 0, 'source is an opaque object source');
+  for (const [tag, className, prop] of [
+    ['lr-code-block', 'LyraCodeBlock', 'highlights'],
+    ['lr-code-block-core', 'LyraCodeBlockCore', 'highlights'],
+    ['lr-code-editor', 'LyraCodeEditor', 'diagnostics'],
+    ['lr-drilldown-panel', 'LyraDrilldownPanel', 'path'],
+    ['lr-drilldown-panel', 'LyraDrilldownPanel', 'types'],
+  ]) {
+    const mutated = migrateImmutableCollections(`const el = document.querySelector('${tag}');\nel.${prop}.push(x);\nel.${prop} = el.${prop};\n`, { file: 'a.ts' });
+    assert.deepEqual(
+      mutated.warnings.map((warning) => [warning.line, warning.warningCode, warning.upstreamMember]),
+      [[2, 'IMMUTABLE_COLLECTION_REVIEW', prop], [3, 'IMMUTABLE_COLLECTION_REVIEW', prop]],
+      `${tag}.${prop}`,
+    );
+    const byClass = migrateImmutableCollections(`let el: ${className};\nel.${prop}.splice(0, 1);\n`, { file: 'a.ts' });
+    assert.equal(byClass.warnings.length, 1, `${className}.${prop}`);
+  }
 });
 
 test('the immutable-collections rule honors lyra-migrate-reviewed acknowledgements', () => {

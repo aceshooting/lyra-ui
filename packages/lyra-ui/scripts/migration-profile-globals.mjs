@@ -101,14 +101,15 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
     }
   }
 
-  const retiredExports = entries.filter((entry) => entry.kind === 'retired-export');
-  if (retiredExports.length) {
+  const exportNotices = entries.filter((entry) => entry.kind === 'retired-export' || entry.kind === 'changed-export');
+  if (exportNotices.length) {
     const report = (offset, entry) =>
-      review(offset, entry, entry.from, `${exportSpecifier(entry)} no longer exports ${entry.from}: ${entry.summary}`);
+      review(offset, entry, entry.from,
+        `${exportSpecifier(entry)} ${entry.kind === 'changed-export' ? 'changed' : 'no longer exports'} ${entry.from}: ${entry.summary}`);
     const nameIn = (source, name, start) =>
       [...source.matchAll(new RegExp(`(?<![$\\w])${regexEscape(name)}(?![$\\w])`, 'g'))].find((match) => !inComment(start + match.index));
     for (const match of text.matchAll(/(['"`])(@aceshooting\/lyra-ui(?:\/[^'"`\s]+)?)\1/g)) {
-      const candidates = inComment(match.index) ? [] : retiredExports.filter((entry) => exportSpecifier(entry) === match[2]);
+      const candidates = inComment(match.index) ? [] : exportNotices.filter((entry) => exportSpecifier(entry) === match[2]);
       const context = candidates.length ? moduleSpecifierContext(text, match.index) : null;
       if (!context || context.sideEffect) continue;
       const before = text.slice(0, match.index);
@@ -127,6 +128,16 @@ export function applyGlobals(text, file, entries, { inComment, inCss, openingTok
           // A namespace, dynamic import or require() can reach the name anywhere in the file.
           report(match.index + 1, entry);
         }
+      }
+    }
+  }
+
+  const retiredMembers = entries.filter((entry) => entry.kind === 'retired-member');
+  if (retiredMembers.length && /\bLyraElement\b/.test(text)) {
+    for (const entry of retiredMembers) {
+      for (const match of text.matchAll(new RegExp(`(?<![$\\w])${regexEscape(entry.from)}(?![$\\w])`, 'g'))) {
+        if (inComment(match.index)) continue;
+        review(match.index, entry, entry.from, `LyraElement no longer defines ${entry.from}: ${entry.summary}`);
       }
     }
   }

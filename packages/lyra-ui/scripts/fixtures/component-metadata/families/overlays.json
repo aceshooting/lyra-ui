@@ -1,12 +1,7 @@
 {
   "family": "overlays",
   "assignments": {
-    "new-component-experimental": [
-      "lr-action-bar",
-      "lr-help",
-      "lr-notification-list",
-      "lr-sheet"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-badge",
       "lr-callout",
@@ -29,9 +24,12 @@
       "lr-toast-item",
       "lr-tooltip"
     ],
-    "published-experimental": [],
-    "mapped-experimental": [],
-    "introduced-mapped-experimental": [],
+    "published-experimental": [
+      "lr-action-bar",
+      "lr-help",
+      "lr-notification-list",
+      "lr-sheet"
+    ],
     "compatibility-stable": [],
     "introduced-stable": [
       "lr-alert",
@@ -49,6 +47,34 @@
         "kind": "property",
         "name": "withoutEscapeClears",
         "usage": "without-escape-clears"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "dismissible",
+      "attribute": "dismissible",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutDismiss",
+        "usage": "without-dismiss"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-sheet",
+      "kind": "property",
+      "name": "modal",
+      "attribute": "modal",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "nonModal",
+        "usage": "non-modal"
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."

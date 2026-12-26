@@ -106,7 +106,7 @@ const AUTHORED_PROFILE_KEYS = ['origin', 'fromMajor', 'toMajor', 'aliasRemovalMa
  * keep), `css-property` a removed custom property (or prefix of them) and `part` a part whose meaning
  * changed on one component, or that it no longer has (`removed: true`); the last three never edit.
  */
-const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'retired-export']);
+const GLOBAL_KINDS = Object.freeze(['module', 'export', 'locale-key', 'css-property', 'part', 'retired-export', 'changed-export', 'retired-member']);
 /** A package entry without a file name, such as `./events`. */
 const PACKAGE_ENTRY_PATTERN = /^\.\/[a-z][a-z0-9-]*$/;
 const EXPORT_BARREL_PATTERN = /^\.\/components\/[a-z][a-z0-9-]*$/;
@@ -182,7 +182,7 @@ function entryLabel(origin, list, entry) {
 
 function sortKey(list, entry) {
   if (list === 'moduleReviews') return moduleReviewKey(entry);
-  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (entry.kind === 'retired-export' ? entry.module : '')].join('\u0000');
+  if (list === 'globals') return [entry.kind, entry.from, entry.tag ?? (['retired-export', 'changed-export', 'retired-member'].includes(entry.kind) ? entry.module : '')].join('\u0000');
   if (list === 'renames') return [entry.tag, entry.kind, entry.from].join('\u0000');
   if (list === 'defaults') return [entry.tag, entry.attribute].join('\u0000');
   if (list === 'detailChanges' || list === 'retiredEvents') return [entry.tag, entry.event].join('\u0000');
@@ -251,14 +251,16 @@ function validateGlobalEntry(findings, label, entry) {
   if (typeof entry.summary !== 'string' || !entry.summary.trim()) findings.push(`${label}: summary text missing`);
   if (!parseVersion(entry.since)) findings.push(`${label}: since must be a version`);
   if (Object.hasOwn(entry, 'removed') && (entry.kind !== 'part' || entry.removed !== true)) findings.push(`${label}: removed may only be true, on a part entry`);
-  if (entry.kind === 'retired-export') {
+  if (entry.kind === 'retired-export' || entry.kind === 'changed-export' || entry.kind === 'retired-member') {
     if (['to', 'prefix', 'except', 'tag'].some((field) => Object.hasOwn(entry, field))) {
-      findings.push(`${label}: retired-export entries take only module, from, summary and since; put the guidance in summary`);
+      findings.push(`${label}: ${entry.kind} entries take only module, from, summary and since; put the guidance in summary`);
     }
     if (typeof entry.from !== 'string' || !JS_IDENTIFIER_PATTERN.test(entry.from)) findings.push(`${label}: from must be an identifier`);
     const entryPoint = typeof entry.module === 'string' && !entry.module.includes('..') &&
       (entry.module === '.' || PACKAGE_ENTRY_PATTERN.test(entry.module) || EXPORT_BARREL_PATTERN.test(entry.module) || (MODULE_PATH_PATTERN.test(entry.module) && entry.module.endsWith('.js')));
-    if (!entryPoint) findings.push(`${label}: module must be "." or an exact JavaScript package subpath`);
+    if (entry.kind === 'retired-member' ? entry.module !== '.' : !entryPoint) {
+      findings.push(`${label}: module must be ${entry.kind === 'retired-member' ? '"."' : '"." or an exact JavaScript package subpath'}`);
+    }
     return;
   }
   const optional = entry.kind === 'locale-key';
@@ -439,9 +441,15 @@ function validateRetiredEventEntry(findings, label, entry, projected) {
 export const formerNames = (entry) => (Array.isArray(entry.former) ? entry.former : entry.former === undefined ? [] : [entry.former]);
 
 function validatePropertyChangeEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'property', 'former', 'attributes', 'summary', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'property', 'attribute', 'former', 'attributes', 'summary', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   validateName(findings, label, 'property', 'property', entry.property);
+  if (Object.hasOwn(entry, 'attribute')) {
+    if (validateName(findings, label, 'attribute', 'attribute', entry.attribute) &&
+      Array.isArray(entry.attributes) && entry.attributes.includes(entry.attribute)) {
+      findings.push(`${label}: attribute must not repeat a removed attribute`);
+    }
+  }
   if (Object.hasOwn(entry, 'former')) {
     for (const name of formerNames(entry)) {
       if (validateName(findings, label, 'property', 'former', name) && name === entry.property) findings.push(`${label}: former must differ from property`);
@@ -982,9 +990,9 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
     for (const entry of profile.detailChanges) {
       const label = entryLabel(origin, 'detailChanges', entry);
       const component = ownerFor(components, compatibilityContext, entry.tag);
+      // A detail change keeps the event name, so it may record a mirrored event whose payload changed.
       if (!component) findings.push(`${label}: component is not in the inventory`);
       else if (!surfaceEntry(component, 'event', entry.event)) findings.push(`${label}: the event is not dispatched by ${entry.tag}`);
-      else checkLyraOnly(label, entry.tag, 'event', entry.event);
     }
 
     for (const entry of profile.retiredEvents ?? []) {
@@ -1012,6 +1020,7 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         // A property change keeps its name, so it may record a mirrored member whose behavior moved
         // to its upstream meaning; only a `former` name has to be Lyra-only.
         if (!surfaceEntry(propertyOwner, 'property', entry.property)) findings.push(`${label}: the property is not on the public surface`);
+        if (entry.attribute && !surfaceEntry(propertyOwner, 'attribute', entry.attribute)) findings.push(`${label}: the attribute is not on the public surface`);
         if (formerNames(entry).some((name) => surfaceEntry(propertyOwner, 'property', name))) findings.push(`${label}: the former property name is still on the public surface`);
         if ((entry.attributes ?? []).some((name) => surfaceEntry(propertyOwner, 'attribute', name))) findings.push(`${label}: a removed attribute is still on the public surface`);
       }
@@ -1284,7 +1293,10 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
     const retiredByName = indexBy(data.retiredEvents, (entry) => entry.event);
     const propertiesByOwner = new Map(data.propertyChanges.flatMap((entry) => [entry.property, ...formerNames(entry)]
       .map((name) => [ownerKey(entry.tag, 'property', name), entry])));
-    const removedAttributes = new Map(data.propertyChanges.flatMap((entry) => (entry.attributes ?? []).map((name) => [ownerKey(entry.tag, 'attribute', name), entry])));
+    const attributesByOwner = new Map(data.propertyChanges.flatMap((entry) => [
+      ...(entry.attribute ? [entry.attribute] : []),
+      ...(entry.attributes ?? []),
+    ].map((name) => [ownerKey(entry.tag, 'attribute', name), entry])));
     const exposure = new Map(
       EXPOSURE_KINDS.map((kind) => [kind, new Map(Object.entries(data.exposure[kind]).map(([name, tags]) => [name, new Set(tags)]))]),
     );
@@ -1319,9 +1331,9 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
       detailFieldsNamed: (event) => fieldsByEvent.get(event) ?? [],
       retiredEventFor: (tag, event) => retiredByOwner.get(ownerKey(tag, 'event', event)) ?? null,
       retiredEventsNamed: (event) => retiredByName.get(event) ?? [],
-      /** The recorded change behind a property, or behind an attribute that the change removed. */
+      /** The recorded change behind a property, or behind its live or removed attribute. */
       propertyChangeFor: (tag, name, kind = 'property') =>
-        (kind === 'property' ? propertiesByOwner : removedAttributes).get(ownerKey(tag, kind, name)) ?? null,
+        (kind === 'property' ? propertiesByOwner : attributesByOwner).get(ownerKey(tag, kind, name)) ?? null,
       defaultsFor: (tag) => defaultsByTag.get(tag) ?? [],
       preservedDefaultsFor: (tag) => allDefaults.filter((entry) => entry.tag === tag),
       defaultAliasesFor: (tag, attribute) => {
