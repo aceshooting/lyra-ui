@@ -84,7 +84,6 @@ export class ComboboxSourceController {
   set warmed(next: boolean) { this._warmed = next; }
   get refreshQueued(): boolean { return this._refreshQueued; }
   set refreshQueued(next: boolean) { this._refreshQueued = next; }
-  get rows(): ComboboxSourceRow[] { return this._rows; }
 
   get serverRequests(): boolean {
     return this.bindings.server() && !this.bindings.source();

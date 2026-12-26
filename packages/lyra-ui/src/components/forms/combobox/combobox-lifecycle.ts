@@ -115,7 +115,6 @@ export interface ComboboxStateBridge {
   listboxRendered: boolean;
   listboxPositioned: boolean;
   validatorAttributeObserver?: () => void;
-  readonly sourceLoading: boolean;
   readonly sourceFailed: boolean;
   readonly sourceEverSettled: boolean;
   readonly asyncRows: ComboboxSourceRow[];
@@ -293,7 +292,7 @@ export class ComboboxLifecycleController {
   }
 
   get pending(): boolean {
-    return this.host.loading || this.state.sourceLoading || this.sourceController.pending;
+    return this.sourceController.pending;
   }
 
   get renderedRows(): { rows: readonly ComboboxSourceRow[]; overflow: number } {
@@ -423,11 +422,6 @@ export class ComboboxLifecycleController {
 
   afterInertToggle(barred: boolean): void {
     if (barred) void this.host.hide();
-    this.validity.updateValidity();
-  }
-
-  markInteracted(): void {
-    this.state.touched = true;
     this.validity.updateValidity();
   }
 

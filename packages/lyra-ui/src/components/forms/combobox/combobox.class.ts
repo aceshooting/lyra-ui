@@ -101,9 +101,6 @@ export type LyraComboboxSourceErrorEvent = LyraComboboxEventMap['lr-source-error
 const comboboxFormValueAdapter: FormValueAdapter<string | string[]> = {
   empty: '',
   toFormValue: () => null,
-  isEmpty: (value) => (Array.isArray(value) ? value.length === 0 : value === ''),
-  fromAttribute: (attribute) => attribute,
-  toAttribute: () => null,
 };
 
 const LyraComboboxBase = FormAssociated(
@@ -570,7 +567,7 @@ export class LyraCombobox<
   /** Whether the listbox is open. Disabled, readonly, or below-minimum queries reject direct
    * reopen attempts, including a synchronous fieldset cascade. */
   @property({ type: Boolean, reflect: true })
-  get open(): boolean { return this.ctrl?.rawOpen ?? false; }
+  get open(): boolean { return this.ctrl.rawOpen; }
   set open(next: boolean) { this.ctrl.setOpen(next); }
   /** Allows a nonmatching query to be created as a new option through the cancelable `lr-create`
    * veto point. The default action appends and selects an `<lr-option>`. */
@@ -951,14 +948,21 @@ export class LyraCombobox<
       get listboxPositioned() { return h.listboxPositioned; }, set listboxPositioned(v) { h.listboxPositioned = v; },
       get validatorAttributeObserver() { return h.validatorAttributeObserver; },
       set validatorAttributeObserver(v) { h.validatorAttributeObserver = v; },
-      get sourceLoading() { return h.sourceLoading; }, get sourceFailed() { return h.sourceFailed; },
+      get sourceFailed() { return h.sourceFailed; },
       get sourceEverSettled() { return h.sourceEverSettled; }, get asyncRows() { return h.asyncRows; },
       get rowHtml() { return h.rowHtml; }, get rowHtmlUnavailable() { return h.rowHtmlUnavailable; },
       get sourceDelay() { return h._sourceDelay; }, get minQueryLength() { return h._minQueryLength; },
       bumpValidityRevision: () => { h.validityRevision++; },
       syncVisibleOptionsCap: () => h.syncVisibleOptionsCap(),
       seedFirstRenderState: (fn) => h.seedFirstRenderState(fn),
-      syncSourceState: (s) => { Object.assign(h, s); },
+      syncSourceState: (s) => {
+        if (h.sourceLoading !== s.sourceLoading) h.sourceLoading = s.sourceLoading;
+        h.sourceFailed = s.sourceFailed;
+        h.sourceEverSettled = s.sourceEverSettled;
+        h.asyncRows = s.asyncRows;
+        h.rowHtml = s.rowHtml;
+        h.rowHtmlUnavailable = s.rowHtmlUnavailable;
+      },
       localize: (k, fb, v) => h.localize(k, fb, v),
       emitEvent: (name, detail, init) => self.emit(name as keyof LyraComboboxEventMap<boolean>, detail as never, init),
     });
@@ -1028,7 +1032,6 @@ export class LyraCombobox<
   }
 
   protected override updateValidity(): void {
-    if (!this.ctrl) return;
     this.ctrl.validity.updateValidity();
   }
 

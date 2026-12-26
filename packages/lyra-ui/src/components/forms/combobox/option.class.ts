@@ -130,8 +130,7 @@ function unregisterOptionAvailability(option: LyraOption, bucket: OptionAvailabi
   if (bucket.options.size > 0) return;
   if (availabilityParentBuckets.get(bucket.parent) === bucket) availabilityParentBuckets.delete(bucket.parent);
   for (const [root, ancestors] of bucket.ancestorsByRoot) {
-    const hub = availabilityRootHubs.get(root);
-    if (!hub) continue;
+    const hub = availabilityRootHubs.get(root)!;
     for (const ancestor of ancestors) removeAncestorSubscriber(hub.bucketsByAncestor, ancestor, bucket);
     hub.refCount -= 1;
     if (hub.refCount <= 0) {
@@ -358,7 +357,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       const value = first.nodeValue!;
       if (value.length <= SIMPLE_TEXT_LABEL_MAX) return value.replace(/\s+/g, ' ').trim();
     }
-    const roots = Array.from(this.childNodes ?? []).filter((node) => isDefaultLabelNode(node));
+    const roots = Array.from(this.childNodes).filter((node) => isDefaultLabelNode(node));
     // Hidden picker slots still supply labels. Check visibility only across consumer-owned
     // forwarding slots.
     return composedAccessibilityText(roots, {
