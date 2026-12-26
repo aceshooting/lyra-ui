@@ -775,8 +775,8 @@ export class DataGridBody<Row> {
         : Number(valueControl(value?.currentTarget)?.value ?? this.model.safePage);
     const last = this.model.indeterminatePage
       ? Number.MAX_SAFE_INTEGER
-      : Math.max(0, this.host.pageCount - 1);
-    const next = finiteInteger(requested, this.model.safePage, 0, last);
+      : Math.max(1, this.host.pageCount);
+    const next = finiteInteger(requested, this.model.safePage, 1, last);
     this.host.page = next;
     this.services.emit('lr-page-change', pageDetail(next, this.model.safePageSize));
   }
@@ -786,7 +786,7 @@ export class DataGridBody<Row> {
     if (!control) return;
     const { page, pageSize, paginate } = this.host;
     const requestedSize = finiteCount(Number(control.value));
-    const detail = pageDetail(0, requestedSize);
+    const detail = pageDetail(1, requestedSize);
     if (
       this.services.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
       !this.host.isConnected ||
@@ -798,8 +798,8 @@ export class DataGridBody<Row> {
       return;
     }
     this.host.pageSize = requestedSize;
-    this.host.page = 0;
-    this.services.emit('lr-page-change', pageDetail(0, this.model.safePageSize));
+    this.host.page = 1;
+    this.services.emit('lr-page-change', pageDetail(1, this.model.safePageSize));
   };
 
   renderPager(): TemplateResult | typeof nothing {

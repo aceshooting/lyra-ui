@@ -73,7 +73,7 @@ it('uses the first unique nonempty column and row keys before counts, focus, act
     filterCalls.push(row.name);
     return true;
   };
-  el.filterText = 'include';
+  el.query = 'include';
   await el.updateComplete;
 
   expect(el.columns.map((column) => column.label)).to.deep.equal(['First name', 'Score']);
@@ -142,7 +142,7 @@ describe('matching-entries memoization', () => {
       filterCalls += 1;
       return row.name.toLocaleLowerCase().includes(text.toLocaleLowerCase());
     };
-    el.filterText = 'a';
+    el.query = 'a';
     await el.updateComplete;
     expect(filterCalls).to.be.greaterThan(0);
     const callsAfterInitialRender = filterCalls;
@@ -164,7 +164,7 @@ describe('matching-entries memoization', () => {
     el.columns = columns;
     el.rows = rows;
     el.rowKey = (r) => r.id;
-    el.filterText = 'alpha';
+    el.query = 'alpha';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);
 
@@ -183,7 +183,7 @@ describe('matching-entries memoization', () => {
       { id: 'b', name: 'beta', score: 2 },
     ];
     el.rowKey = (r) => r.id;
-    el.filterText = 'iii';
+    el.query = 'iii';
     await el.updateComplete;
     // Default case-folding lowercases 'III' to 'iii' — one match.
     expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);

@@ -194,7 +194,7 @@ function commitFilterValue<Row>(h: HeaderPanelOwner<Row>, id: string, value: str
   if (value) next.push({ id, value });
   h.host.filters = next;
   const previousPage = h.host.page;
-  h.host.page = 0;
+  h.host.page = 1;
   h.services.emit(
     'lr-filter-change',
     Object.freeze({

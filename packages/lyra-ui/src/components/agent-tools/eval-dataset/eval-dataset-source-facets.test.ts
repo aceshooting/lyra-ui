@@ -23,6 +23,7 @@ for (const [name, unavailable] of [
       .strings=${{ tableLoadFailed: 'Cannot load examples', retry: 'Try again' }}></lr-eval-dataset>`);
     const grid = host.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
     await waitUntil(() => grid.rows.length === 1);
+    await host.updateComplete;
     const chip = host.shadowRoot!.querySelector<LyraChip>('lr-chip')!;
     await chip.updateComplete;
     chip.click();
@@ -56,6 +57,7 @@ it('removes an explicitly unavailable selected facet before reloading the unfilt
   const host = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .dataSource=${provider}></lr-eval-dataset>`);
   const grid = host.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
   await waitUntil(() => grid.rows[0]?.id === 'example');
+  await host.updateComplete;
   const chip = host.shadowRoot!.querySelector<LyraChip>('lr-chip')!;
   await chip.updateComplete;
   chip.click();

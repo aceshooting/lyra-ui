@@ -12,7 +12,7 @@ it('revokes an obsolete request before its debounced replacement starts', async 
   ></lr-data-grid>`);
   await waitUntil(() => pending.length === 1);
   grid.filterDebounce = 100;
-  grid.searchTerm = 'new query';
+  grid.query = 'new query';
   await grid.updateComplete;
   const old = pending[0]!;
   old.resolve({ rows: [{ id: 'obsolete' }], total: 1000000 });
@@ -54,21 +54,22 @@ it('loads first, middle and final pages from one million logical records', async
     .columns=${[{ id: 'id', field: 'id' }]}
     .dataSource=${async (request: DataGridRequest) => {
       requests.push(request);
-      return { total: 1000000, rows: Array.from({ length: request.pageSize }, (_, index) => { allocated++; return { id: request.page * request.pageSize + index }; }) };
+      return { total: 1000000, rows: Array.from({ length: request.pageSize }, (_, index) => { allocated++; return { id: request.offset + index }; }) };
     }}
   ></lr-data-grid>`);
-  for (const page of [0, 25000, 49999]) {
+  for (const page of [1, 25001, 50000]) {
     allocated = 0;
     grid.page = page;
-    await waitUntil(() => grid.data[0]?.['id'] === page * 20);
+    const expectedFirst = (page - 1) * 20;
+    await waitUntil(() => grid.data[0]?.['id'] === expectedFirst);
     await grid.updateComplete;
     const mounted = grid.shadowRoot!.querySelectorAll('[part="row"]').length;
-    expect(grid.data[19]?.['id']).to.equal(page * 20 + 19);
+    expect(grid.data[19]?.['id']).to.equal(expectedFirst + 19);
     expect(mounted).to.be.at.most(20);
     expect(allocated).to.be.at.most(20);
     recordScaleMeasurement('lr-data-grid', `n=1000000 page=${page}`, { pageRows: grid.data.length, allocated, mountedRows: mounted });
   }
-  grid.searchTerm = 'needle';
+  grid.query = 'needle';
   grid.sort = [{ id: 'id', desc: true }];
   await waitUntil(() => requests.at(-1)?.search === 'needle');
   expect(requests.at(-1)!.sort).to.deep.equal([{ id: 'id', desc: true }]);

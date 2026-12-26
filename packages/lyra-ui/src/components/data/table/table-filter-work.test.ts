@@ -29,13 +29,13 @@ it('gives shared nested containers independent reference histories after success
   const hostile = { id: 'bad', name: 'Bad', data: shared, get failure(): never { throw new Error('unavailable'); } };
   const el = await table([hostile, { id: 'a', name: 'A', data: shared }, { id: 'b', name: 'B', data: shared },
     { id: 'cycle', name: 'Cycle', data: cycle }, { id: 'repeat', name: 'Repeat', data: { first: shared, again: shared } }]);
-  el.filterText = 'needle';
+  el.query = 'needle';
   await el.updateComplete;
   expect(el.viewRows.map(row => row.id)).to.deep.equal(['a', 'b', 'repeat']);
-  el.filterText = '[circular]';
+  el.query = '[circular]';
   await el.updateComplete;
   expect(el.viewRows.map(row => row.id)).to.deep.equal(['cycle', 'repeat']);
-  el.filterText = '17';
+  el.query = '17';
   await el.updateComplete;
   expect(el.pageRows.map(row => row.id)).to.deep.equal(['a', 'b', 'repeat']);
 });
@@ -45,12 +45,12 @@ it('reads mutable records and stateful toJSON once per row for each changed quer
   const mutable = { id: 'mutable', name: 'alpha' };
   const stateful = { id: 'stateful', name: 'Stateful', toJSON: () => { calls++; return { text: current }; } };
   const el = await table([mutable, stateful]);
-  el.filterText = 'alpha';
+  el.query = 'alpha';
   await el.updateComplete;
   expect(el.viewRows.map(row => row.id)).to.deep.equal(['mutable', 'stateful']);
   expect(calls).to.equal(1);
   mutable.name = 'beta'; current = 'beta';
-  el.filterText = 'beta';
+  el.query = 'beta';
   await el.updateComplete;
   expect(el.pageRows.map(row => row.id)).to.deep.equal(['mutable', 'stateful']);
   expect(calls).to.equal(2);
@@ -72,7 +72,7 @@ it('keeps reentrant default-filter reads isolated without retaining a previous r
     return shared;
   } };
   el = await table([first, { id: 'b', name: 'B', data: shared }]);
-  el.filterText = 'needle';
+  el.query = 'needle';
   expect(el.viewRows.map(row => row.id)).to.deep.equal(['a', 'b']);
   expect(reads).to.equal(2);
   await el.updateComplete;
@@ -81,12 +81,12 @@ it('keeps reentrant default-filter reads isolated without retaining a previous r
 
 it('keeps custom callback text, ordering and locale-sensitive default matching unchanged', async () => {
   const el = await table([{ id: 'a', name: 'I' }, { id: 'b', name: 'İ' }]);
-  el.lang = 'tr'; el.filterText = 'ı';
+  el.lang = 'tr'; el.query = 'ı';
   await el.updateComplete;
   expect(el.viewRows.map(row => row.id)).to.deep.equal(['a']);
   const calls: string[] = [];
   el.filter = (row, text) => { calls.push(`${row.id}:${text}`); return row.id === 'b'; };
-  el.filterText = '  MiXeD  ';
+  el.query = '  MiXeD  ';
   await el.updateComplete;
   expect(calls).to.deep.equal(['a:MiXeD', 'b:MiXeD']);
   expect(el.pageRows.map(row => row.id)).to.deep.equal(['b']);
@@ -112,12 +112,12 @@ describe('search text reuse by row mutability', () => {
       counted(Object.freeze({ id: 'f', name: 'Frozen', data: 'needle frozen' }), frozen),
       counted({ id: 'm', name: 'Mutable', data: 'needle mutable' }, mutable),
     ]);
-    el.filterText = 'needle';
+    el.query = 'needle';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['f', 'm']);
     const firstFrozen = frozen.reads, firstMutable = mutable.reads;
     expect([firstFrozen, firstMutable].every(count => count > 0)).to.equal(true);
-    el.filterText = 'frozen';
+    el.query = 'frozen';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['f']);
     expect(frozen.reads, 'a frozen record keeps its serialized text').to.equal(firstFrozen);
@@ -138,11 +138,11 @@ describe('search text reuse by row mutability', () => {
       counted(Object.freeze({ id: 't', name: 'Serialized', data: 'needle serialized', toJSON() { return { text: 'needle serialized' }; } }), serialized),
       hidden,
     ]);
-    el.filterText = 'needle';
+    el.query = 'needle';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c', 't', 'o']);
     const before = { instance: instance.reads, opaque: opaque.reads };
-    el.filterText = 'instance';
+    el.query = 'instance';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c']);
     expect(instance.reads, 'a frozen class instance is read again').to.be.greaterThan(before.instance);
@@ -156,22 +156,22 @@ describe('search text reuse by row mutability', () => {
       { id: 'n3', name: 'Empty', data: null },
       { id: 'n4', name: 'Huge', data: 9876543210123456789n },
     ]);
-    el.filterText = '42';
+    el.query = '42';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n1']);
-    el.filterText = 'true';
+    el.query = 'true';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n2']);
-    el.filterText = 'null';
+    el.query = 'null';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n3']);
-    el.filterText = '9876543210123456789';
+    el.query = '9876543210123456789';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n4']);
-    el.filterText = '"name":"flagged"';
+    el.query = '"name":"flagged"';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n2']);
-    el.filterText = 'quote \\"yes\\"';
+    el.query = 'quote \\"yes\\"';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['n1']);
   });
@@ -182,25 +182,25 @@ describe('search text reuse by row mutability', () => {
       Object.freeze({ id: 'f2', name: 'Frozen Beta', score: 200 }),
     ];
     const el = await table(frozenRows);
-    el.filterText = 'alpha';
+    el.query = 'alpha';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['f1']);
 
     el.rows = [...frozenRows];
-    el.filterText = 'beta';
+    el.query = 'beta';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['f2']);
 
     const cyclic: Record<string, unknown> = { id: 'c1', name: 'Nested Cycle', extra: { tag: 'deep-hit', big: 123n } };
     cyclic['self'] = cyclic;
     el.rows = [cyclic as unknown as FilterRow];
-    el.filterText = 'deep-hit';
+    el.query = 'deep-hit';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
-    el.filterText = '123';
+    el.query = '123';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
-    el.filterText = 'extra';
+    el.query = 'extra';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['c1']);
 
@@ -210,10 +210,10 @@ describe('search text reuse by row mutability', () => {
     cyclicArray.push(cyclicArray);
     el.rowKey = undefined;
     el.rows = [cyclicArray as unknown as FilterRow];
-    el.filterText = 'array-hit';
+    el.query = 'array-hit';
     await el.updateComplete;
     expect(el.viewRows.length).to.equal(1);
-    el.filterText = 'circular';
+    el.query = 'circular';
     await el.updateComplete;
     expect(el.viewRows.length).to.equal(1);
   });
@@ -230,15 +230,15 @@ describe('search text reuse by row mutability', () => {
     ];
     await el.updateComplete;
 
-    el.filterText = 'cafe';
+    el.query = 'cafe';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['1']);
 
-    el.filterText = 'fi';
+    el.query = 'fi';
     await el.updateComplete;
     expect(el.viewRows.map(row => row.id)).to.deep.equal(['2']);
 
-    el.filterText = '';
+    el.query = '';
     el.sortKey = 'data';
     el.sortDir = 'asc';
     await el.updateComplete;
@@ -248,5 +248,77 @@ describe('search text reuse by row mutability', () => {
     el.sortDir = 'desc';
     await el.updateComplete;
     expect(el.viewRows.length).to.equal(3);
+  });
+
+  it('skips nested JSON serialization after a mutable-row match while still rejecting throwing nested getters', async () => {
+    let nestedToJsonCalls = 0;
+    const nested = {
+      toJSON() {
+        nestedToJsonCalls += 1;
+        return { heavy: 'payload' };
+      },
+      child: { deep: [1, { tag: 'ok' }, new Date(0)] },
+    };
+    const cyclic: Record<string, unknown> = { list: [] as unknown[] };
+    (cyclic['list'] as unknown[]).push(cyclic);
+    const throwingNested = {
+      items: [
+        {
+          get broken(): never {
+            throw new Error('unreadable');
+          },
+        },
+      ],
+    };
+    const el = await table([
+      { id: 'hit', name: 'needle', data: nested },
+      { id: 'cyc', name: 'needle', data: cyclic },
+      { id: 'bad', name: 'needle', data: throwingNested },
+    ]);
+    el.query = 'needle';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['hit', 'cyc']);
+    expect(nestedToJsonCalls, 'nested serialization must not run once the row already matched').to.equal(0);
+  });
+
+  it('evicts cold cellStyle verdicts in LRU order without flushing hot entries past the cache cap', async () => {
+    const hotRows: FilterRow[] = [{ id: 'hot', name: 'Hot', data: 0 }];
+    const coldRows: FilterRow[] = Array.from({ length: 1050 }, (_, index) => ({
+      id: `cold-${index}`,
+      name: `Cold ${index}`,
+      data: index + 1,
+    }));
+    const el = await fixture<LyraTable<FilterRow>>(html`<lr-table page-size="500"></lr-table>`);
+    el.rowKey = row => row.id;
+    el.columns = [
+      {
+        key: 'name',
+        label: 'Name',
+        cell: row => row.name,
+        cellStyle: row => ({ letterSpacing: `${String(row.data)}px` }),
+      },
+    ];
+    el.rows = hotRows;
+    await el.updateComplete;
+
+    // Fill well past the 1,000-entry verdict cap with distinct declarations while keeping the hot entry touched.
+    for (let offset = 0; offset < coldRows.length; offset += 250) {
+      el.rows = [hotRows[0]!, ...coldRows.slice(offset, offset + 250)];
+      await el.updateComplete;
+    }
+
+    const originalSupports = CSS.supports;
+    let hotSupportsChecks = 0;
+    CSS.supports = ((...args: [string, string?]) => {
+      if (args[0] === 'letter-spacing' && args[1] === '0px') hotSupportsChecks += 1;
+      return (originalSupports as (...values: [string, string?]) => boolean).apply(CSS, args);
+    }) as typeof CSS.supports;
+    try {
+      el.rows = hotRows;
+      await el.updateComplete;
+    } finally {
+      CSS.supports = originalSupports;
+    }
+    expect(hotSupportsChecks, 'recently used cellStyle verdicts remain cached after cap eviction').to.equal(0);
   });
 });

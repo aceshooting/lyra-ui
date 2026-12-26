@@ -110,4 +110,41 @@ describe('lr-table focus when the last row goes', () => {
     expect(document.activeElement === outside).to.equal(true);
     expect(heading(el).hasAttribute('tabindex')).to.equal(false);
   });
+
+  it('resolves a selector moreFocusTarget inside a cross-realm iframe shadow root', async () => {
+    const iframe = document.createElement('iframe');
+    const loaded = new Promise<void>((resolve) => iframe.addEventListener('load', () => resolve(), { once: true }));
+    document.body.append(iframe);
+    await loaded;
+    const frameDoc = iframe.contentDocument!;
+    let el: LyraTable<Row> | undefined;
+    try {
+      const host = frameDoc.createElement('div');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const destination = frameDoc.createElement('button');
+      destination.id = 'after-more';
+      destination.textContent = 'After';
+      el = document.createElement('lr-table') as LyraTable<Row>;
+      el.caption = 'People';
+      el.columns = columns;
+      el.rows = rows;
+      el.rowKey = (row: Row) => row.id;
+      el.hasMore = true;
+      el.moreFocusTarget = '#after-more';
+      shadow.append(destination, frameDoc.adoptNode(el));
+      frameDoc.body.append(host);
+      await el.updateComplete;
+
+      const moreButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!;
+      moreButton.focus();
+      expect(el.shadowRoot!.activeElement === moreButton).to.equal(true);
+
+      el.hasMore = false;
+      await el.updateComplete;
+      expect(shadow.activeElement === destination, 'focus moves to the iframe shadow-root selector target').to.equal(true);
+    } finally {
+      el?.remove();
+      iframe.remove();
+    }
+  });
 });

@@ -60,7 +60,9 @@ it('opens an editable cell on double-click and emits a typed edit intent', async
   input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
   const event = await eventPromise;
 
+  expect(event.detail.rowKey).to.equal('a');
   expect(event.detail.columnKey).to.equal('name');
+  expect(event.detail.columnId).to.equal('name');
   expect(event.detail.value).to.equal('Renamed');
   expect(event.detail.row).to.deep.equal(rows[0]);
   await el.updateComplete;

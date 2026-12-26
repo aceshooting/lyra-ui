@@ -65,12 +65,12 @@ it('re-measures wrapped rows after the visible set changes underneath a measurem
   body.dispatchEvent(new Event('scroll'));
   grid.data = rows.filter((row) => row.id % 2 === 0);
   await settle(grid);
-  grid.searchTerm = 'Wrapped';
+  grid.query = 'Wrapped';
   await settle(grid);
   const visible = grid.getVisibleRows();
   expect(visible.length).to.be.greaterThan(0);
   expect(visible.every((row) => row.name.startsWith('Wrapped'))).to.equal(true);
-  grid.searchTerm = '';
+  grid.query = '';
   await settle(grid);
   expect(grid.getVisibleRows().length).to.equal(150);
 });
@@ -111,13 +111,13 @@ it('retains the expanded object-valued group when sorting changes its first memb
 it('emits one search change when a clear button is activated twice before render', async () => {
   const members = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Lin' }];
   const grid = await dataGrid<Row>(html`
-    <lr-data-grid label="People" with-search .data=${members} .columns=${[{ field: 'name' }]} .searchTerm=${'Ada'}></lr-data-grid>
+    <lr-data-grid label="People" with-search .data=${members} .columns=${[{ field: 'name' }]} .query=${'Ada'}></lr-data-grid>
   `);
   const root = grid.shadowRoot!;
   const input = root.querySelector<HTMLInputElement>('[part="search"]')!;
   const clear = root.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
   const changes: string[] = [];
-  grid.addEventListener('lr-search-change', event => changes.push((event as CustomEvent<{ searchTerm: string }>).detail.searchTerm));
+  grid.addEventListener('lr-search-change', event => changes.push((event as CustomEvent<{ query: string }>).detail.query));
 
   expect(input.value).to.equal('Ada');
   clear.click();
@@ -320,7 +320,7 @@ describe('lr-data-grid coverage backfill', () => {
     const root1Checkbox = grid.shadowRoot!.querySelector<HTMLInputElement>('[data-visible-index="0"] input[type="checkbox"]')!;
     root1Checkbox.click();
     await grid.updateComplete;
-    grid.searchTerm = 'Root 2';
+    grid.query = 'Root 2';
     await grid.updateComplete;
     const root2Checkbox = grid.shadowRoot!.querySelector<HTMLInputElement>('[data-visible-index="0"] input[type="checkbox"]')!;
     root2Checkbox.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));

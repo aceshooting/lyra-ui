@@ -1213,8 +1213,9 @@ export class LyraCombobox<
   @property({ attribute: false })
   get selectedOptions(): ComboboxSourceRow[] { return this.catalog.selectedOptions; }
   set selectedOptions(next: readonly ComboboxSourceRow[] | null | undefined) {
+    const previous = this.catalog.selectedOptions;
     this.catalog.setSelectedOptions(next);
-    this.requestUpdate();
+    this.requestUpdate('selectedOptions', previous);
   }
 
   /** Effective disabled state: this element's own `disabled` OR an ancestor
@@ -1253,7 +1254,11 @@ export class LyraCombobox<
    */
   setCustomValidity(message: string): void { this.ctrl.setCustomValidity(message); }
 
-  override disconnectedCallback(): void { this.ctrl.disconnected(() => super.disconnectedCallback()); }
+  override disconnectedCallback(): void {
+    this.ctrl.beforeDisconnected();
+    super.disconnectedCallback();
+    this.ctrl.afterDisconnected();
+  }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined && this.ctrl) this.catalog.epoch++;
     super.requestUpdate(...args);

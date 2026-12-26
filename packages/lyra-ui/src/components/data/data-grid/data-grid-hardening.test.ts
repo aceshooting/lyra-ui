@@ -7,6 +7,7 @@ import type { DataGridColumn, DataGridState } from './data-grid-types.js';
 import { type Person, columns, dataGrid, header, rows } from '../../../../test/data-grid.js';
 import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { alignmentKeyword } from '../../../../test/computed-alignment.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 
 const checkboxCount = (element: LyraDataGrid<Person>): number =>
   element.shadowRoot!.querySelectorAll('[part~="row"] input').length;
@@ -46,7 +47,7 @@ describe('data-grid selection-mode normalization', () => {
 describe('data-grid compact toolbar', () => {
   it('keeps the search field its own height and its clear button inside it in a narrow grid', async () => {
     const element = await dataGrid(html`
-      <lr-data-grid style="inline-size: 240px" label="People" with-search .searchTerm=${'Ada'}
+      <lr-data-grid style="inline-size: 240px" label="People" with-search .query=${'Ada'}
         .columns=${columns} .data=${rows}></lr-data-grid>
     `);
     const wrapper = element.shadowRoot!.querySelector<HTMLElement>('[part="search-wrapper"]')!;
@@ -197,7 +198,7 @@ describe('data-grid footer row', () => {
 describe('data-grid controlled text inputs', () => {
   it('rewrites the search and filter inputs when a listener rejects the edit', async () => {
     const element = await dataGrid(html`<lr-data-grid label="People" with-search .columns=${columns} .data=${rows}></lr-data-grid>`);
-    element.addEventListener('lr-search-change', () => { element.searchTerm = ''; });
+    element.addEventListener('lr-search-change', () => { element.query = ''; });
     element.addEventListener('lr-filter-change', () => { element.filters = []; });
     const search = element.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
     search.value = 'Ada';
@@ -254,23 +255,23 @@ describe('data-grid disclosure relationships', () => {
 });
 
 describe('data-grid reflected closed-set attribute normalization', () => {
-  it('restores defaults and repairs invalid appearance, size, and selectable attributes and writes', async () => {
+  it('restores defaults and repairs invalid frame, size, and selectable attributes and writes', async () => {
     const element = await dataGrid(html`
-      <lr-data-grid label="Normalized" appearance="plain" size="l" selectable="bogus" .columns=${columns} .data=${rows}></lr-data-grid>
+      <lr-data-grid label="Normalized" frame="plain" size="l" selectable="bogus" .columns=${columns} .data=${rows}></lr-data-grid>
     `);
     expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
 
-    element.removeAttribute('appearance');
+    element.removeAttribute('frame');
     element.removeAttribute('size');
     await element.updateComplete;
-    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', null]);
+    expect([element.frame, element.getAttribute('frame')]).to.deep.equal(['card', null]);
     expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', null]);
 
-    element.setAttribute('appearance', 'bogus');
+    element.setAttribute('frame', 'bogus');
     element.setAttribute('size', '2xs');
     element.setAttribute('selectable', 'bogus');
     await element.updateComplete;
-    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    expect([element.frame, element.getAttribute('frame')]).to.deep.equal(['card', 'card']);
     expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', 'm']);
     expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
 
@@ -279,15 +280,33 @@ describe('data-grid reflected closed-set attribute normalization', () => {
     await element.updateComplete;
     expect([element.size, element.getAttribute('size')]).to.deep.equal(['small', 'small']);
 
-    element.appearance = 'plain';
+    element.frame = 'plain';
     await element.updateComplete;
-    (element as unknown as { appearance: string }).appearance = 'invalid';
+    (element as unknown as { frame: string }).frame = 'invalid';
     (element as unknown as { size: string }).size = '2xs';
     (element as unknown as { selectable: string }).selectable = 'bogus';
     await element.updateComplete;
-    expect([element.appearance, element.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    expect([element.frame, element.getAttribute('frame')]).to.deep.equal(['card', 'card']);
     expect([element.size, element.getAttribute('size')]).to.deep.equal(['m', 'm']);
     expect([element.selectable, element.getAttribute('selectable')]).to.deep.equal(['none', null]);
+  });
+
+  it('maps the deprecated appearance alias onto frame and warns once', async () => {
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-data-grid', kind: 'property', name: 'appearance' }],
+      async () => {
+        const element = await dataGrid(html`
+          <lr-data-grid label="Legacy appearance" appearance="plain" .columns=${columns} .data=${rows}></lr-data-grid>
+        `);
+        expect(element.frame).to.equal('plain');
+        expect(element.appearance).to.equal('plain');
+        element.appearance = 'outlined';
+        await element.updateComplete;
+        expect(element.frame).to.equal('card');
+        expect(element.appearance).to.equal('outlined');
+      },
+    );
+    expect(warnings.length).to.be.at.least(1);
   });
 
   it('skips synchronous body-width reads on pure virtual scroll frames once initialized', async () => {
@@ -318,7 +337,7 @@ describe('data-grid reflected closed-set attribute normalization', () => {
     try {
       if (!matchMedia('(forced-colors: active)').matches) this.skip();
       const element = await dataGrid(html`
-        <lr-data-grid label="Forced colors" with-search .searchTerm=${'Ada'} .columns=${columns} .data=${rows}></lr-data-grid>
+        <lr-data-grid label="Forced colors" with-search .query=${'Ada'} .columns=${columns} .data=${rows}></lr-data-grid>
       `);
       const sortableHeader = header(element, 'name');
       await hoverUntilMatched(sortableHeader, 'sortable header did not enter :hover');

@@ -681,13 +681,15 @@ export class ComboboxLifecycleController {
     if (changed.has('activeIndex')) this.revealActiveRow();
   }
 
-  disconnected(superDisconnected: () => void): void {
+  beforeDisconnected(): void {
     this.catalog.cancelWrites();
     this.state.listboxHidden = true;
     this.validity.disconnected();
     this.listbox.popup.cancel();
     this.state.listboxPositioned = false;
-    superDisconnected();
+  }
+
+  afterDisconnected(): void {
     this.listbox.invalidate();
     this.sourceController.disconnected();
     this.listbox.detach();

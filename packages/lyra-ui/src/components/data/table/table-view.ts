@@ -38,7 +38,7 @@ interface ViewInputs<T> {
   readonly rows: readonly T[];
   readonly viewRows: readonly T[];
   readonly rowKey?: ((row: T) => string | number) | undefined;
-  readonly filterText: string;
+  readonly query: string;
   readonly filter?: (row: T, text: string) => boolean;
   readonly sortMode: TableSortMode;
   readonly sortKey: string;
@@ -301,7 +301,7 @@ export class TableView<T> {
   });
 
   matchingEntries(): TableRowEntry<T>[] {
-    const text = (this.host.filterText ?? '').trim();
+    const text = (this.host.query ?? '').trim();
     const locale = text === '' ? '' : this.locale();
     return this.#matchEntries(this.#sortedCanonicalEntries(), this.host.filter, text, locale);
   }
@@ -505,6 +505,7 @@ export class TableView<T> {
     return (
       changed.has('rows') ||
       changed.has('rowKey') ||
+      changed.has('query') ||
       changed.has('filterText') ||
       changed.has('filter') ||
       changed.has('page') ||

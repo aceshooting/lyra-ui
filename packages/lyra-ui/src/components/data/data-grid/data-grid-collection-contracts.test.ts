@@ -11,7 +11,7 @@ it('publishes the accepted sort and selection through lr-sort-change and lr-row-
   grid.addEventListener('lr-sort-change', event => sorts.push((event as CustomEvent).detail));
   grid.addEventListener('lr-row-select', event => selections.push((event as CustomEvent).detail.selectedRowKeys));
   header(grid, 'name').click();
-  expect(sorts).to.deep.equal([{ sort: [{ id: 'name', desc: false }] }]);
+  expect(sorts).to.deep.equal([{ phase: 'commit', sort: [{ id: 'name', desc: false }], sortKey: 'name', sortDir: 'asc' }]);
   grid.shadowRoot!.querySelector<HTMLInputElement>('[part="select-all-checkbox"]')!.click();
   expect(selections.length).to.equal(1);
   expect((selections[0] as number[]).slice().sort()).to.deep.equal([1, 2, 3]);
@@ -38,14 +38,14 @@ it('honors a row expansion veto before writing keys or notifying listeners', asy
   expect(commits).to.deep.equal([true, false]);
 });
 
-it('adapts pager proposals, jumps and activation to zero-based grid pages', async () => {
+it('forwards one-based pager proposals, jumps and activation directly', async () => {
   const grid = await dataGrid(html`<lr-data-grid label="People" paginate server total="200" page-size="10"
     page="3" .columns=${columns} .data=${rows}></lr-data-grid>`);
   const pager = grid.shadowRoot!.querySelector<LyraPagination>('lr-pagination');
   expect(Boolean(pager)).to.equal(true);
   await pager!.updateComplete;
   const root = pager!.shadowRoot!;
-  expect(root.querySelector('[part~="page-current"]')!.textContent!.trim()).to.equal('4');
+  expect(root.querySelector('[part~="page-current"]')!.textContent!.trim()).to.equal('3');
   const requested: number[] = [];
   grid.addEventListener('lr-before-page-change', event => {
     requested.push((event as CustomEvent).detail.page);
@@ -154,7 +154,7 @@ it('leaves selection with the owner when a proposal is canceled or replaces the 
 
 it('names the page selection and reports the exact final range in the pager summary', async () => {
   const grid = await dataGrid(html`<lr-data-grid label="People" selection-mode="multiple" paginate pagination-with-summary
-    server total="23" page="2" page-size="10" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    server total="23" page="3" page-size="10" .columns=${columns} .data=${rows}></lr-data-grid>`);
   expect(grid.shadowRoot!.querySelector('[part="select-all-checkbox"]')!.getAttribute('aria-label')).to.equal('Select all rows on this page');
   const pager = grid.shadowRoot!.querySelector<LyraPagination>('lr-pagination')!;
   await pager.updateComplete;
@@ -183,7 +183,7 @@ it('announces the accepted server match count after a search', async () => {
     .strings=${{ viewerSearchMatchCount: 'Server returned {count}' }}></lr-data-grid>`);
   await waitUntil(() => grid.total === 37);
   expect(sinkTexts()).not.to.include('Server returned 37');
-  grid.searchTerm = 'research';
+  grid.query = 'research';
   await waitUntil(() => sinkTexts().includes('Server returned 37'), 'accepted result total');
 });
 
@@ -205,7 +205,7 @@ it('publishes an empty sort when the final sorted column is cleared', async () =
   grid.addEventListener('lr-sort-change', event => details.push((event as CustomEvent).detail));
   const column = header(grid, 'name');
   for (let click = 0; click < 3; click++) column.click();
-  expect(details.at(-1)).to.deep.equal({ sort: [] });
+  expect(details.at(-1)).to.deep.equal({ phase: 'commit', sort: [], sortKey: '', sortDir: 'asc' });
 });
 
 it('ignores an obsolete filter clear and safely rejects a row array with an unreadable length', async () => {
@@ -237,6 +237,6 @@ it('announces a listener-owned server result after the matching request settles'
   grid.addEventListener('lr-request', event => {
     if ((event as CustomEvent).detail.search === 'new') grid.total = 24;
   });
-  grid.searchTerm = 'new';
+  grid.query = 'new';
   await waitUntil(() => sinkTexts().includes('Listener returned 24'), 'listener-owned count');
 });

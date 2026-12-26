@@ -104,3 +104,27 @@ it('falls back to the preselected label when the label hook throws', async () =>
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).to.include('Apple');
 });
+
+it('passes the property name and previous value to requestUpdate when selectedOptions is assigned', async () => {
+  const el = document.createElement('lr-combobox') as LyraCombobox;
+  const calls: Array<readonly [PropertyKey | undefined, unknown, number]> = [];
+  const originalRequestUpdate = el.requestUpdate.bind(el);
+  el.requestUpdate = function (...args: Parameters<LyraCombobox['requestUpdate']>): void {
+    calls.push([args[0], args[1], args.length]);
+    originalRequestUpdate(...args);
+  };
+  el.value = 'fr';
+  el.selectedOptions = [{ value: 'fr', label: 'France' }];
+  const selectedCall = calls.find(([name]) => name === 'selectedOptions');
+  expect(selectedCall?.[0]).to.equal('selectedOptions');
+  expect(selectedCall?.[2]).to.be.at.least(2);
+  expect(selectedCall?.[1]).to.deep.equal([]);
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+    expect(input.value).to.equal('France');
+  } finally {
+    el.remove();
+  }
+});

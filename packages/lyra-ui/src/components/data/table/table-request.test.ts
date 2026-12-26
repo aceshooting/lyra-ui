@@ -12,7 +12,7 @@ it('requests a keyboard column resize before changing the accepted width', async
   el.addEventListener('lr-column-resize-request', (event) => {
     proposals++;
     expect(event.cancelable).to.be.true;
-    expect(event.detail).to.deep.equal({ columnKey: 'name', width: 130 });
+    expect(event.detail).to.deep.equal({ columnKey: 'name', columnId: 'name', width: 130 });
     expect(handle.getAttribute('aria-valuenow')).to.equal('120');
     event.preventDefault();
   });

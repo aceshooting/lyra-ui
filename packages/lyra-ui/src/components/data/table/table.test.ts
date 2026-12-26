@@ -702,7 +702,7 @@ describe('empty-state addressability', () => {
     filtered.columns = columns;
     filtered.rows = rows;
     filtered.rowKey = (r) => r.id;
-    filtered.filterText = 'nonexistent-xyz';
+    filtered.query = 'nonexistent-xyz';
     await filtered.updateComplete;
     expect(filtered.shadowRoot!.querySelector('[part~="empty"]')!.tagName.toLowerCase()).to.equal('lr-empty');
   });
@@ -756,7 +756,7 @@ describe('empty-state addressability', () => {
     el.columns = columns;
     el.rows = rows;
     el.rowKey = (r) => r.id;
-    el.filterText = 'nonexistent-xyz';
+    el.query = 'nonexistent-xyz';
     await el.updateComplete;
     const slot = el.shadowRoot!.querySelector('slot[name="empty"]') as HTMLSlotElement;
     expect(slot != null, 'expected an `empty` slot on the filtered-to-zero branch').to.equal(true);
@@ -794,7 +794,7 @@ describe('empty-state addressability', () => {
     filtered.columns = columns;
     filtered.rows = rows;
     filtered.rowKey = (r) => r.id;
-    filtered.filterText = 'nonexistent-xyz';
+    filtered.query = 'nonexistent-xyz';
     await filtered.updateComplete;
     expect(filtered.shadowRoot!.querySelector('[part~="empty"]')!.getAttribute('size') === 's').to.be.true;
 
@@ -822,7 +822,7 @@ describe('empty-state addressability', () => {
     el.columns = columns;
     el.rows = rows;
     el.rowKey = (r) => r.id;
-    el.filterText = 'nonexistent-xyz';
+    el.query = 'nonexistent-xyz';
     await el.updateComplete;
     expect(el.emptySize).to.equal('m');
     expect(el.shadowRoot!.querySelector('[part~="empty"]')!.getAttribute('size') === 's').to.be.false;

@@ -323,13 +323,15 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     this.sourcePages.adopted();
   }
 
+  private rendersTagFilter = false;
+
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.searchable) ensureLazyChildren(this, 'eval-dataset');
+    if (this.searchable || this.rendersTagFilter) ensureLazyChildren(this, 'eval-dataset');
     if (this.limitAnnouncementInitialized && this.examplesTruncated && !this.previouslyTruncated) {
       const truncation = publicCollectionTruncation(this, 'examples');
       if (truncation) this.limitAnnouncements.announcePolite(this.localize('evalDatasetLimit', undefined, {
@@ -939,6 +941,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   override render(): TemplateResult {
     const label = this.label ?? this.localize('evalDatasetLabel');
     const tags = this.sourceMode ? this.sourceTags : this.allTags();
+    this.rendersTagFilter = tags.length > 0;
     const visible = this.sourceMode ? this.sourceRows : this.visibleExamples;
     const examples = this.sourceMode ? this.sourceRows : this.normalizedExamples;
     const truncation = this.sourceMode ? undefined : publicCollectionTruncation(this, 'examples');

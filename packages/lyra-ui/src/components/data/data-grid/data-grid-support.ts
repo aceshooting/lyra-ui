@@ -86,6 +86,7 @@ export interface DataGridViewportAnchor {
 export interface PendingVirtualScroll {
   readonly itemKey: string;
   readonly align: NonNullable<DataGridScrollOptions['align']> | 'nearest';
+  readonly indexHint?: number;
 }
 
 const DISPLAY_KEY = Symbol('displayKey');

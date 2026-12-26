@@ -273,11 +273,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
     ) {
       const clamped = this.clampTemperature(this.temperature);
       if (!Object.is(clamped, this.temperature)) {
-        const numericChange = clamped !== this.temperature;
         this.temperature = clamped;
-        if (numericChange && this.hasUpdated) {
-          this.scheduleAfterUpdate(() => this.emitChange(), 'temperature-clamp');
-        }
       }
     }
   }

@@ -1,4 +1,5 @@
 import { expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
@@ -288,18 +289,42 @@ describe('data-grid built-in search', () => {
     const element = await dataGrid(html`
       <lr-data-grid label="People" with-search row-key="id" .columns=${columns} .data=${rows}></lr-data-grid>
     `);
-    const terms: string[] = [];
-    element.addEventListener('lr-search-change', (event) => terms.push(event.detail.searchTerm));
+    const queries: string[] = [];
+    const legacyTerms: string[] = [];
+    element.addEventListener('lr-search-change', (event) => {
+      queries.push(event.detail.query);
+      legacyTerms.push(event.detail.searchTerm);
+    });
     const search = element.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
     search.focus();
     await sendKeys({ type: 'gr' });
     await element.updateComplete;
-    expect(element.searchTerm).to.equal('gr');
+    expect(element.query).to.equal('gr');
     element.shadowRoot!.querySelector<HTMLButtonElement>('[part="search-clear"]')!.click();
     await element.updateComplete;
-    element.searchTerm = 'programmatic';
+    element.query = 'programmatic';
     await element.updateComplete;
-    expect(terms).to.deep.equal(['g', 'gr', '']);
+    expect(queries).to.deep.equal(['g', 'gr', '']);
+    expect(legacyTerms).to.deep.equal(['g', 'gr', '']);
+  });
+
+  it('syncs deprecated searchTerm alias with query and warns once', async () => {
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-data-grid', kind: 'property', name: 'searchTerm' }],
+      async () => {
+        const element = await dataGrid(html`
+          <lr-data-grid label="People" with-search row-key="id" .columns=${columns} .data=${rows}></lr-data-grid>
+        `);
+        element.searchTerm = 'ada';
+        await element.updateComplete;
+        expect(element.query).to.equal('ada');
+        expect(element.searchTerm).to.equal('ada');
+        element.query = 'grace';
+        await element.updateComplete;
+        expect(element.searchTerm).to.equal('grace');
+      },
+    );
+    expect(warnings.length).to.be.at.least(1);
   });
 });
 

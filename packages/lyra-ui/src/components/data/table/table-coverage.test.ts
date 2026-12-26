@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-table.js';
@@ -48,11 +48,15 @@ describe('lr-table coverage backfill', () => {
     ></lr-table>`);
     await el.updateComplete;
 
-    // Coercing selectionMode from multiple -> single after mount emits lr-selection-change (L2433, L2441).
-    const selEvent = oneEvent(el, 'lr-selection-change');
+    // Coercing selectionMode from multiple -> single after mount narrows selectedRowKeys silently.
+    let selEvents = 0;
+    el.addEventListener('lr-selection-change', () => {
+      selEvents += 1;
+    });
     el.selectionMode = 'single';
-    const detail = (await selEvent).detail as { selectedRowKeys: string[] };
-    expect(detail.selectedRowKeys).to.deep.equal(['r1']);
+    await el.updateComplete;
+    expect([...el.selectedRowKeys]).to.deep.equal(['r1']);
+    expect(selEvents).to.equal(0);
 
     // Coercing expansionMode from multiple -> single narrows expandedRowKeys (L2456).
     el.expansionMode = 'single';

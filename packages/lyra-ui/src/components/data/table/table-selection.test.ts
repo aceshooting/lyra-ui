@@ -163,11 +163,7 @@ it('states aria-multiselectable="false" explicitly for non-multiple selection mo
   expect(table.getAttribute('aria-multiselectable')).to.equal('true');
 });
 
-it('emits lr-selection-change when a selectionMode flip silently coerces an over-large selection', async () => {
-  // The interactive click/keyboard selection paths already emit lr-selection-change; this is the
-  // *other* mutation site, the willUpdate() coercion that clamps a multi-row selection down to one
-  // key when selectionMode flips to 'single'. A host mirroring "selected rows" purely from the
-  // event must hear about this mutation too, not just re-read the property after the fact.
+it('clamps an over-large selection silently when selectionMode, maxSelected, or selectedRowKeys changes programmatically', async () => {
   const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
   el.columns = columns;
   el.rows = rows;
@@ -176,12 +172,28 @@ it('emits lr-selection-change when a selectionMode flip silently coerces an over
   el.selectedRowKeys = new Set(['a', 'b']);
   await el.updateComplete;
 
-  const eventPromise = oneEvent(el, 'lr-selection-change');
+  let emitted = 0;
+  el.addEventListener('lr-selection-change', () => {
+    emitted += 1;
+  });
+
+  el.maxSelected = 1;
+  await el.updateComplete;
+  expect([...el.selectedRowKeys]).to.deep.equal(['b']);
+  expect(emitted, 'programmatic maxSelected clamp is silent').to.equal(0);
+
+  el.maxSelected = undefined;
+  el.selectedRowKeys = new Set(['a', 'b']);
+  await el.updateComplete;
   el.selectionMode = 'single';
-  const event = await eventPromise;
-  expect(event.detail.selectedRowKeys).to.deep.equal(['a']);
-  expect(event.cancelable, 'a consistency fix-up is not a veto point').to.equal(false);
+  await el.updateComplete;
   expect([...el.selectedRowKeys]).to.deep.equal(['a']);
+  expect(emitted, 'programmatic selectionMode clamp is silent').to.equal(0);
+
+  el.selectedRowKeys = new Set(['b', 'a']);
+  await el.updateComplete;
+  expect([...el.selectedRowKeys]).to.deep.equal(['b']);
+  expect(emitted, 'programmatic selectedRowKeys clamp in single mode is silent').to.equal(0);
 });
 
 it('does not emit lr-selection-change when the initial mount already combines selectionMode="single" with an over-large selectedRowKeys', async () => {
@@ -695,17 +707,17 @@ describe('rowElement / cellElement / expandedContentElement', () => {
     expect(el.rowElement('a') === null, 'row a is now paginated away').to.equal(true);
   });
 
-  it('returns null for a rowKey filtered out by filterText, resolving once the filter clears', async () => {
+  it('returns null for a rowKey filtered out by query, resolving once the filter clears', async () => {
     const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
     el.columns = columns;
     el.rows = rows;
     el.rowKey = (r) => r.id;
-    el.filterText = 'Alpha';
+    el.query = 'Alpha';
     await el.updateComplete;
     expect(el.rowElement('a') !== null, 'row a matches the filter').to.equal(true);
     expect(el.rowElement('b') === null, 'row b is filtered out').to.equal(true);
 
-    el.filterText = '';
+    el.query = '';
     await el.updateComplete;
     expect(el.rowElement('b') !== null, 'row b is shown again once the filter clears').to.equal(
       true

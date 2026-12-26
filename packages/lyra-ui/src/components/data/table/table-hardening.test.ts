@@ -156,7 +156,7 @@ describe('commitEdit', () => {
 describe('live native bindings', () => {
   it('re-asserts the filter value a listener restored', async () => {
     const el = await table(html`<lr-table filterable aria-label="People"></lr-table>`);
-    el.addEventListener('lr-filter-change', () => { el.filterText = ''; });
+    el.addEventListener('lr-filter-change', () => { el.query = ''; });
     const filter = el.shadowRoot!.querySelector<HTMLInputElement>('[part="filter"]')!;
     filter.value = 'x';
     filter.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -950,12 +950,12 @@ describe('refresh focus handoff', () => {
   });
 });
 
-describe('filter-text removal', () => {
+describe('query removal', () => {
   it('hides the clear button and emits no spurious clear', async () => {
-    const el = await table(html`<lr-table filterable filter-text="al" aria-label="People"></lr-table>`);
-    el.removeAttribute('filter-text');
+    const el = await table(html`<lr-table filterable query="al" aria-label="People"></lr-table>`);
+    el.removeAttribute('query');
     await el.updateComplete;
-    expect(el.filterText ?? '').to.equal('');
+    expect(el.query ?? '').to.equal('');
     expect(el.shadowRoot!.querySelector('[part="filter-clear"]') === null).to.equal(true);
     expect(el.shadowRoot!.querySelector<HTMLInputElement>('[part="filter"]')!.value).to.equal('');
   });

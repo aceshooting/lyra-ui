@@ -458,7 +458,7 @@ export class DataGridEditingController<Row> {
       const previousValue = this.kit.columnValue(column, original);
       if (proposal.history && !Object.is(previousValue, proposal.history.expected)) continue;
       if (Object.is(previousValue, proposal.value)) continue;
-      changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, row: original, previousValue, value: proposal.value, column,
+      changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, columnKey: proposal.columnId, row: original, previousValue, value: proposal.value, column,
         reverse: proposal.history ? proposal.history.reverse : previousValue });
     }
     if (changes.length === 0 || isCutCurrent?.() === false) return { outcome: 'empty', count: 0 };
@@ -471,8 +471,8 @@ export class DataGridEditingController<Row> {
       this.host.rowKey === rowKey &&
       this.host.ownerDocument === ownerDocument &&
       isCutCurrent?.() !== false;
-    const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
-      Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
+    const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, columnKey, row, previousValue, value }) =>
+      Object.freeze({ rowKey: key, columnId, columnKey, row, previousValue, value })));
     let committed: readonly DataGridCommittedCellChange<Row>[] = [];
     requestThenCommit({
       requestDetail: Object.freeze({ source, changes: requested }),
@@ -511,7 +511,7 @@ export class DataGridEditingController<Row> {
         }
         if (isCutCurrent?.() === false) return;
         const inverse: Proposal[] = [];
-        const nextChanges = applied.map(({ rowKey, columnId, row, previousValue, value, column, reverse }) => {
+        const nextChanges = applied.map(({ rowKey, columnId, columnKey, row, previousValue, value, column, reverse }) => {
           const nextRow = replaced.get(row)!;
           if (this.host.undoLimit !== 0) {
             // A setter may normalize its input or update a sibling field. Read from the final row.
@@ -522,7 +522,7 @@ export class DataGridEditingController<Row> {
               // An unreadable value cannot be replayed safely; other cells retain their history.
             }
           }
-          return Object.freeze({ rowKey, columnId, row, previousValue, value, nextRow });
+          return Object.freeze({ rowKey, columnId, columnKey, row, previousValue, value, nextRow });
         });
         if (!isCurrent()) return;
         committed = nextChanges;

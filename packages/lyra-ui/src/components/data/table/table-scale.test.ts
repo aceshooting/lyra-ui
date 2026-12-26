@@ -50,8 +50,8 @@ it('does not resort the canonical collection on each filter query', async () => 
   el.sortKey = 'name';
   await el.updateComplete;
   sorts = 0;
-  el.filterText = 'Row 1'; await el.updateComplete;
-  el.filterText = 'Row 12'; await el.updateComplete;
+  el.query = 'Row 1'; await el.updateComplete;
+  el.query = 'Row 12'; await el.updateComplete;
   expect(sorts).to.equal(0);
   expect(el.viewRows[0]?.id).to.equal(12);
   recordScaleMeasurement('lr-table', '10000 rows two filter queries', { sortValues: sorts });
@@ -110,7 +110,7 @@ it('serializes frozen scalar rows only once across two search queries', async ()
   const el = await table();
   el.columns = [{ key: 'name', label: 'Name', cell: row => row.name }];
   await el.updateComplete;
-  el.filterText = 'Row 1'; await el.updateComplete;
+  el.query = 'Row 1'; await el.updateComplete;
   const original = JSON.stringify;
   let serializations = 0;
   try {
@@ -118,7 +118,7 @@ it('serializes frozen scalar rows only once across two search queries', async ()
       if (value && typeof value === 'object' && Object.hasOwn(value, 'name') && Object.hasOwn(value, 'id')) serializations++;
       return Reflect.apply(original, JSON, [value, ...args]);
     }) as typeof JSON.stringify;
-    el.filterText = 'Row 12'; await el.updateComplete;
+    el.query = 'Row 12'; await el.updateComplete;
   } finally { JSON.stringify = original; }
   expect(serializations).to.equal(0);
   recordScaleMeasurement('lr-table', '10000 frozen rows second query', { serializations });

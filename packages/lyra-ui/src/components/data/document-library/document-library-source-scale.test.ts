@@ -13,6 +13,7 @@ function source(): DocumentLibrarySource { return { revision: 1,
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function table(el: LyraDocumentLibrary, first: string) {
   await waitUntil(() => el.shadowRoot?.querySelector<LyraTable<LibraryDocument>>('lr-table')?.rows[0]?.id === first);
+  await el.updateComplete;
   const result = el.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!; await result.updateComplete; return result;
 }
 it('reaches first, middle and final million-source pages through the mounted document table', async () => {

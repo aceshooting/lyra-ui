@@ -17,6 +17,7 @@ import type { TableSurface, TableView } from './table-view.js';
 import { elementWithAttribute } from './table-navigation.js';
 import { columnName } from './table-cells.js';
 
+type ResizeRequestDetail = LyraTableEventMap['lr-column-resize-request']['detail'];
 type ResizeDetail = LyraTableEventMap['lr-column-resize']['detail'];
 
 /** Keyboard and pointer width transactions, including previews and rollback. */
@@ -29,7 +30,7 @@ export class TableResize<T> {
       effectiveLayout(): 'auto' | 'fixed';
       resizeValueText(width: number): string;
       resizeLabel(label: string): string;
-      request(detail: ResizeDetail, init: { cancelable: true }): CustomEvent<ResizeDetail>;
+      request(detail: ResizeRequestDetail, init: { cancelable: true }): CustomEvent<ResizeRequestDetail>;
       notify(detail: ResizeDetail): void;
     },
   ) {}
@@ -107,14 +108,14 @@ export class TableResize<T> {
     const previousWidth = this.widths.get(column.key);
     if (previousWidth === width) return;
     requestThenCommit({
-      requestDetail: Object.freeze({ columnKey: column.key, width }),
+      requestDetail: Object.freeze({ columnKey: column.key, columnId: column.key, width }),
       emitRequest: this.actions.request,
       guard: this.#resizeWriteGuard,
       commit: () => {
         // A request listener that detached the table or replaced its columns ends the gesture.
         if (!this.host.isConnected || this.view.columnsByKey.get(column.key) !== column) return;
         this.#commitWidths(new Map(this.widths).set(column.key, width));
-        this.actions.notify(Object.freeze({ columnKey: column.key, width }));
+        this.actions.notify(Object.freeze({ columnKey: column.key, columnId: column.key, width, finished: true }));
         markVetoGuardWrite(this.#resizeWriteGuard);
       },
     });
@@ -175,7 +176,7 @@ export class TableResize<T> {
     state.handle.setAttribute('aria-valuenow', String(Math.round(width)));
     state.handle.setAttribute('aria-valuetext', this.actions.resizeValueText(width));
     this.actions.scheduleLayoutSync();
-    this.actions.notify(Object.freeze({ columnKey: state.key, width }));
+    this.actions.notify(Object.freeze({ columnKey: state.key, columnId: state.key, width, finished: false }));
   };
 
   #onResizeKeyDown = (event: KeyboardEvent): void => {
@@ -261,14 +262,14 @@ export class TableResize<T> {
     if (committedWidth === undefined || committedWidth === state.previousWidth) return;
     const columns = this.host.columns;
     const mark = this.#resizeWriteGuard.open();
-    const request = this.actions.request(Object.freeze({ columnKey: state.key, width: committedWidth }), { cancelable: true });
+    const request = this.actions.request(Object.freeze({ columnKey: state.key, columnId: state.key, width: committedWidth }), { cancelable: true });
     if (this.#resizeWriteGuard.touchedSince(mark)) return;
     // A listener that vetoed, detached the table or replaced its columns leaves nothing to commit.
     if (request.defaultPrevented || !this.host.isConnected || this.host.columns !== columns) {
       this.#rollbackResizePreview(state);
       return;
     }
-    this.actions.notify(Object.freeze({ columnKey: state.key, width: committedWidth }));
+    this.actions.notify(Object.freeze({ columnKey: state.key, columnId: state.key, width: committedWidth, finished: true }));
   };
 
   /** Window that owns the active resize gesture's global pointer listeners. */

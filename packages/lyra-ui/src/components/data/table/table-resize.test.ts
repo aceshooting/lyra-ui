@@ -38,8 +38,12 @@ it('resizes a resizable column through its native pointer handle and emits live 
   // exercised through the dispatched move/up events below.
   handle.setPointerCapture = () => {};
   handle.releasePointerCapture = () => {};
-  let detail: { columnKey: string; width: number } | undefined;
-  el.addEventListener('lr-column-resize', (event) => (detail = (event as CustomEvent).detail));
+  let detail: { columnKey: string; columnId: string; width: number; finished: boolean } | undefined;
+  const seen: Array<{ columnKey: string; columnId: string; width: number; finished: boolean }> = [];
+  el.addEventListener('lr-column-resize', (event) => {
+    detail = (event as CustomEvent).detail;
+    seen.push(detail!);
+  });
 
   handle.dispatchEvent(
     new PointerEvent('pointerdown', {
@@ -50,9 +54,13 @@ it('resizes a resizable column through its native pointer handle and emits live 
   );
   window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 140 }));
   await el.updateComplete;
+  expect(seen[0]?.finished).to.equal(false);
+  expect(seen[0]?.columnId).to.equal('name');
   window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 140 }));
 
   expect(detail?.columnKey).to.equal('name');
+  expect(detail?.columnId).to.equal('name');
+  expect(detail?.finished).to.equal(true);
   expect(detail?.width).to.be.greaterThan(80);
   expect((el.shadowRoot!.querySelector('col') as HTMLElement).style.inlineSize).to.equal(`${detail!.width}px`);
 });
@@ -316,12 +324,16 @@ it('fires exactly one cancelable lr-column-resize-request, at drag-end, for the 
 
   const cancelableCount = { value: 0 };
   const nonCancelableCount = { value: 0 };
+  const finishedFlags: boolean[] = [];
+  let requestedColumnId = '';
   el.addEventListener('lr-column-resize-request', (event) => {
     expect(event.cancelable).to.be.true;
+    requestedColumnId = event.detail.columnId;
     cancelableCount.value += 1;
   });
   el.addEventListener('lr-column-resize', (event) => {
     expect(event.cancelable).to.be.false;
+    finishedFlags.push(event.detail.finished);
     nonCancelableCount.value += 1;
   });
 
@@ -338,11 +350,14 @@ it('fires exactly one cancelable lr-column-resize-request, at drag-end, for the 
   // Per-pixel move steps stay non-cancelable -- a refuted parallel proposal made these
   // vetoable, which would make live drag feedback janky/inconsistent.
   expect(nonCancelableCount.value, 'per-pixel pointermove steps are not cancelable').to.equal(2);
+  expect(finishedFlags).to.deep.equal([false, false]);
   expect(cancelableCount.value, 'no commit yet -- drag still in progress').to.equal(0);
 
   window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8, clientX: 140 }));
   await el.updateComplete;
   expect(cancelableCount.value, 'exactly one cancelable commit, fired at drag-end').to.equal(1);
+  expect(requestedColumnId).to.equal('name');
+  expect(finishedFlags).to.deep.equal([false, false, true]);
 });
 
 it('honors preventDefault() on the drag-end lr-column-resize-request proposal by reverting the rendered width', async () => {

@@ -93,7 +93,7 @@ export const styles = css`
     background: var(--background-color, var(--_lr-data-grid-background-color));
   }
 
-  :host([appearance="plain"]) [part="data-grid"] {
+  :host([frame="plain"]) [part="data-grid"] {
     border-color: transparent;
     border-radius: 0;
   }

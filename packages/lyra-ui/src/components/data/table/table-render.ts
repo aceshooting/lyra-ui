@@ -507,7 +507,7 @@ export interface TableShellHost {
   readonly priorityColumnsVisible: boolean;
   readonly stackHeader: TableStackHeader;
   readonly filterable: boolean;
-  readonly filterText: string;
+  readonly query: string;
   readonly spellcheck: boolean;
   readonly autocapitalize: string;
   readonly autoCorrect: string;
@@ -561,7 +561,7 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
         ? renderTableFilterBar({
             filterLabel: state.filterLabel(),
             filterPlaceholder: state.filterPlaceholder(),
-            filterText: host.filterText ?? '',
+            filterText: host.query ?? '',
             spellcheck: host.spellcheck,
             autocapitalize: host.autocapitalize,
             autoCorrect: host.autoCorrect,

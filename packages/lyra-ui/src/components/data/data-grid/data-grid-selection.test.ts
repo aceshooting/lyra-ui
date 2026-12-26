@@ -52,7 +52,7 @@ it('resolves an initial selectedRows binding set before data in the same templat
 it("reflects the documented attribute surface and treats a bare selectable as multiple", async () => {
   const element = await dataGrid(html`
     <lr-data-grid
-      appearance="plain"
+      frame="plain"
       filter-debounce="15"
       filter-from-leaf-rows
       group-by="team"
@@ -115,7 +115,7 @@ it("keeps selectable empty-state spans coherent with the grid's ARIA column coun
     expect(empty.getAttribute("aria-colspan"), `${selectable} empty span`).to.equal("4");
 
     element.data = rows;
-    element.searchTerm = "not-present";
+    element.query = "not-present";
     await element.updateComplete;
     const noResults = element.shadowRoot!.querySelector<HTMLElement>('[part="no-results"]')!;
     expect(grid.getAttribute("aria-colcount"), `${selectable} filtered grid`).to.equal("4");
@@ -250,7 +250,7 @@ it("paginates top-level groups as units and renders aggregates and group selecti
   );
   await expect(element).to.be.accessible();
 
-  element.page = 1;
+  element.page = 2;
   await element.updateComplete;
   expect(
     element.shadowRoot!.querySelector('[part="group-row"]')!.textContent
@@ -278,7 +278,7 @@ it("filters trees from leaves and separates programmatic from user expansion eve
       .data=${treeRows}
     ></lr-data-grid>
   `);
-  element.searchTerm = "Needle";
+  element.query = "Needle";
   await element.updateComplete;
   expect(element.shadowRoot!.querySelectorAll('[part~="row"]')).to.have.length(
     0
@@ -398,7 +398,7 @@ it("selects only the current page, preserves other-page keys, and cascades tree 
       selectable="multiple"
       row-key="id"
       paginate
-      page="1"
+      page="2"
       page-size="1"
       .columns=${columns}
       .data=${rows}
@@ -538,7 +538,7 @@ it("serializes, validates, applies, and resets view state without losing page or
   expect(state.expandedRowKeys).to.deep.equal([1]);
   expect(state.selectedKeys).to.deep.equal([1]);
   expect(state.expandedKeys).to.deep.equal([1]);
-  expect(state.page).to.equal(0);
+  expect(state.page).to.equal(1);
   expect(state.pageSize).to.equal(0);
 
   element.page = 2;
@@ -550,7 +550,7 @@ it("serializes, validates, applies, and resets view state without losing page or
   expect(element.selectedKeys).to.deep.equal([1]);
   expect(element.sort).to.deep.equal([]);
   expect(element.filters).to.deep.equal([]);
-  expect(element.searchTerm).to.equal("");
+  expect(element.query).to.equal("");
   expect(element.getState().order).to.deep.equal([]);
 });
 
@@ -863,7 +863,7 @@ it("resolves child rows from a callback and filters from leaf matches", async ()
   `);
   expect(dataCells(element).length).to.be.greaterThan(0);
 
-  element.searchTerm = "Needle";
+  element.query = "Needle";
   await element.updateComplete;
   const names = [
     ...element.shadowRoot!.querySelectorAll(
@@ -999,7 +999,7 @@ it("keeps a non-matching child that has its own matching descendant when filteri
       .expandedKeys=${[1, 2]}
     ></lr-data-grid>
   `);
-  element.searchTerm = "Needle";
+  element.query = "Needle";
   await element.updateComplete;
   const names = [
     ...element.shadowRoot!.querySelectorAll(
@@ -1434,12 +1434,12 @@ it('keeps selection and leaf filtering within the admitted tree depth', async ()
   expect(rootCheckbox().checked).to.equal(true);
   expect(rootCheckbox().indeterminate).to.equal(false);
   expect(element.selectedRows.map(row => row.id)).to.deep.equal(Array.from({ length: 65 }, (_value, id) => id));
-  element.searchTerm = '65';
+  element.query = '65';
   await element.updateComplete;
   expect(element.shadowRoot!.querySelectorAll('[part~="row"]').length).to.equal(0);
   expect(element.shadowRoot!.querySelectorAll('[part="no-results"]').length).to.equal(1);
   expect(element.shadowRoot!.querySelector('[part="table"]')!.getAttribute('data-tree-truncated')).to.equal('true');
-  element.searchTerm = '64';
+  element.query = '64';
   await element.updateComplete;
   expect(element.shadowRoot!.querySelectorAll('[part~="row"]').length).to.equal(1);
   expect(rootCheckbox().checked).to.equal(true);

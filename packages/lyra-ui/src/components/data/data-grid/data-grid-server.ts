@@ -81,7 +81,7 @@ export class DataGridServerController<Row> {
   }
 
   reconcileMatchCount(changed: PropertyValues, renderedDisplayItems: boolean): void {
-    if (renderedDisplayItems && (changed.has('filters') || changed.has('searchTerm'))) {
+    if (renderedDisplayItems && (changed.has('filters') || changed.has('query') || changed.has('searchTerm'))) {
       this.#pendingServerMatchCount = this.model.usesServerData;
       if (!this.model.usesServerData) {
         this.announce(
@@ -107,12 +107,13 @@ export class DataGridServerController<Row> {
     const requestRelevant =
       changed.has('sort') ||
       changed.has('filters') ||
+      changed.has('query') ||
       changed.has('searchTerm') ||
       changed.has('page') ||
       changed.has('pageSize') ||
       changed.has('server');
     if (requestRelevant && (this.host.server || this.host.dataSource)) {
-      const delayed = changed.has('filters') || changed.has('searchTerm');
+      const delayed = changed.has('filters') || changed.has('query') || changed.has('searchTerm');
       this.schedule(delayed);
     }
   }
@@ -157,10 +158,10 @@ export class DataGridServerController<Row> {
     const request: DataGridRequest = Object.freeze({
       sort: snapshotSort(this.host.sort),
       filters: snapshotFilters(this.host.filters),
-      search: this.host.searchTerm,
+      search: this.host.query ?? '',
       page: this.model.safePage,
       pageSize: this.model.safePageSize,
-      offset: this.model.safePage * this.model.safePageSize,
+      offset: Math.max(0, this.model.safePage - 1) * this.model.safePageSize,
       signal: this.#requestController?.signal,
     });
     const current = (): boolean =>
@@ -224,7 +225,7 @@ export class DataGridServerController<Row> {
       this.host.server,
       this.host.sort,
       this.host.filters,
-      this.host.searchTerm,
+      this.host.query ?? '',
       this.model.safePage,
       this.model.safePageSize,
     ];

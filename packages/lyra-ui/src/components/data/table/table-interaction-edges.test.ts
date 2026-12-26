@@ -63,7 +63,7 @@ describe('lr-table interaction edges', () => {
     el.selectedRowKeys = new Set(['b', 'c']);
     await el.updateComplete;
     expect([...el.selectedRowKeys]).to.deep.equal(['b']);
-    expect(changes).to.deep.equal([['b']]);
+    expect(changes).to.deep.equal([]);
   });
 
   it('coerces a multi-key expansion assigned while expansion-mode is already single', async () => {

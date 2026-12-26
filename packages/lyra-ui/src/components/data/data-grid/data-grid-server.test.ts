@@ -18,7 +18,7 @@ it('emits both supported request events with immutable server paging details', a
   `);
   element.sort = [{ id: "name", desc: true }];
   element.filters = [{ id: "team", value: "Runtime" }];
-  element.searchTerm = "Lin";
+  element.query = "Lin";
   let prefixedRequests = 0;
   element.addEventListener("lr-data-request", () => { prefixedRequests += 1; });
   const requestEvent = oneEvent(element, 'request');
@@ -28,6 +28,7 @@ it('emits both supported request events with immutable server paging details', a
   const lrRequest = await lrRequestEvent;
   expect(request.detail.page).to.equal(2);
   expect(request.detail.pageSize).to.equal(5);
+  expect(request.detail.offset).to.equal(5);
   expect(request.detail.sort).to.deep.equal([{ id: "name", desc: true }]);
   expect(request.detail.filters).to.deep.equal([
     { id: "team", value: "Runtime" },
@@ -105,7 +106,7 @@ it("debounces rapid server search updates into one latest request", async () => 
   await delay(50);
   const baseline = requests.length;
   for (const term of ["a", "ad", "ada"]) {
-    element.searchTerm = term;
+    element.query = term;
     await element.updateComplete;
   }
   await delay(90);
@@ -280,11 +281,11 @@ it("aborts stale server requests and applies only the latest response", async ()
       }}
     ></lr-data-grid>
   `);
-  element.searchTerm = "a";
+  element.query = "a";
   const first = element.reload();
   const firstResolver = resolvers.at(-1)!;
   const firstRequest = requests.at(-1)!;
-  element.searchTerm = "g";
+  element.query = "g";
   const latest = element.reload();
   const latestResolver = resolvers.at(-1)!;
   latestResolver({ rows: [rows[2]!], total: 1 });
@@ -321,7 +322,7 @@ it('ignores an obsolete fetch rejection while the new query is still loading', a
   };
 
   const outdated = element.reload();
-  element.searchTerm = 'current';
+  element.query = 'current';
   const latest = element.reload();
   rejectStale(new Error('Obsolete query failed'));
   await outdated;
@@ -462,7 +463,7 @@ it('uses one page-local ARIA row model for client and server pagination', async 
     <lr-data-grid
       label="Client people"
       paginate
-      page="1"
+      page="2"
       page-size="2"
       .columns=${columns}
       .data=${[...rows, ...pageRows.slice(0, 1)]}
@@ -557,7 +558,7 @@ for (const mode of ['server', 'dataSource'] as const) {
       .server=${mode === 'server'} .dataSource=${mode === 'dataSource' ? async () => ({ rows: treeRows, total: 1 }) : null}
       .columns=${columns} .data=${treeRows}
       .sort=${[{ id: 'name', desc: false }]} .filters=${[{ id: 'team', value: 'not returned by server' }]}
-      .searchTerm=${'not returned by server'}></lr-data-grid>`);
+      .query=${'not returned by server'}></lr-data-grid>`);
     if (mode === 'dataSource') await element.reload();
     element.expandAllRows();
     await element.updateComplete;
@@ -567,10 +568,10 @@ for (const mode of ['server', 'dataSource'] as const) {
     expect(element.getVisibleRows().map(row => row.id)).to.deep.equal([10]);
     expect(element.shadowRoot!.querySelectorAll('[aria-level="2"]').length).to.equal(3);
     element.server = false; element.dataSource = null;
-    element.filters = []; element.searchTerm = 'Zulu'; element.filterFromLeafRows = true;
+    element.filters = []; element.query = 'Zulu'; element.filterFromLeafRows = true;
     await element.updateComplete;
     expect(ids()).to.deep.equal(['row:number:10', 'row:number:13']);
-    element.searchTerm = '';
+    element.query = '';
     await element.updateComplete;
     expect(ids()).to.deep.equal(['row:number:10', 'row:number:11', 'row:number:12', 'row:number:13']);
   });
@@ -580,8 +581,8 @@ it('re-emits lr-request when a listener-driven server grid is moved after its re
   const element = await dataGrid(html`<lr-data-grid label="Listener people" server .columns=${columns} .data=${rows}></lr-data-grid>`);
   const signals: Array<AbortSignal | undefined> = [];
   element.addEventListener('lr-request', (event) => signals.push(event.detail.signal));
-  element.page = 1;
-  element.searchTerm = 'x';
+  element.page = 2;
+  element.query = 'x';
   await waitUntil(() => signals.length > 0);
   const before = signals.length;
   const parent = element.parentElement!;
@@ -606,7 +607,7 @@ it('replays a pending debounced lr-request after disconnect and reconnect', asyn
   element.addEventListener('lr-request', (event) => {
     searches.push(event.detail.search);
   });
-  element.searchTerm = 'ada';
+  element.query = 'ada';
   await element.updateComplete;
   expect(searches).to.deep.equal([]);
   const parent = element.parentElement!;

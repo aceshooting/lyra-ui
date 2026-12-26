@@ -132,7 +132,7 @@ it('buckets reusable slots by expanded state so expanded rows do not hand off to
   await el.updateComplete;
   const page1 = rows(el);
   expect(await secondPage(el)).to.deep.equal(all);
-  expect(rows(el)[0]).to.equal(page1[0]);
+  expect(rows(el)[0] === page1[0]).to.equal(true);
 });
 
 it('never hands over a row whose cell was scrolled or currently holds focus', async () => {
@@ -148,7 +148,7 @@ it('never hands over a row whose cell was scrolled or currently holds focus', as
 
   const button = rows(el)[5]!.querySelector<HTMLButtonElement>('button')!;
   button.focus();
-  expect(el.shadowRoot!.activeElement).to.equal(button);
+  expect(el.shadowRoot!.activeElement === button).to.equal(true);
 
   // Also verify live-focus protection even when no focusin event was captured before the transition.
   const freshSlots = new TableRowSlots(el);

@@ -1,12 +1,10 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
-import { styleMap } from '../../../internal/style-map.js';
+import type { PropertyValues, TemplateResult } from 'lit';
+import { property, query as queryEl, state } from 'lit/decorators.js';
 import {
   trueDefaultBooleanConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter,
@@ -15,11 +13,12 @@ import {
 } from '../../../internal/converters.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // The registration entry supplies menu elements. Keep this class import type-only.
 import type {} from '../../overlays/overlay/dropdown.class.js';
 import type {} from '../../layout/menu/dropdown-item.class.js';
@@ -53,17 +52,16 @@ import {
   selectableConverter,
   boundedEntries,
   snapshotColumns,
-  DATA_GRID_TREE_NODE_LIMIT,
   REBIND_NO_SNAPSHOT,
   freezeSnapshot,
   sameFilterState,
   sameSortState,
   snapshotKeys,
   keysEqual,
-  arrayHasKey,
   snapshotCellRange,
 } from './data-grid-support.js';
-import { DataGridProjection, type GridServices, type GridScroll, type GridFocus, type GridColumnState } from './data-grid-projection.js';
+import { DataGridProjection, type GridFocus } from './data-grid-projection.js';
+import type { DataGridEditingController } from './data-grid-editing.js';
 import { DataGridViewport } from './data-grid-viewport.js';
 import { DataGridColumns } from './data-grid-columns.js';
 import { DataGridCells } from './data-grid-cells.js';
@@ -71,7 +69,6 @@ import { DataGridHeader } from './data-grid-header.js';
 import { DataGridBody } from './data-grid-body.js';
 import {
   admitRows,
-  applyCellPatches,
   applyGridState,
   collectAdmittedSelectedRows,
   computeColumnFacets,
@@ -85,18 +82,37 @@ import {
 } from './data-grid-io.js';
 import { DataGridServerController } from './data-grid-server.js';
 import { DataGridEditingBridge } from './data-grid-editing-bridge.js';
+import {
+  createGridColumnState,
+  createGridFocus,
+  createGridScroll,
+  createGridServices,
+  DATA_GRID_IDENTITY_EVENT_PROPERTIES,
+  DATA_GRID_IMMUTABLE_EVENTS,
+  DataGridRowPatchStore,
+} from './data-grid-host-adapters.js';
+import {
+  adoptDataGrid,
+  awaitDataGridUpdateComplete,
+  collectExpandableDataGridKeys,
+  connectDataGrid,
+  copyDataGridRows,
+  disconnectDataGrid,
+  focusDataGrid,
+  nextPinnedColumnMap,
+  nextVisibleColumnMap,
+  reconcileDataGridWillUpdate,
+  renderDataGridShell,
+  runDataGridUpdated,
+  shouldUpdateDataGrid,
+  withExpandedDataGridKey,
+  type DataGridShellDeps,
+} from './data-grid-shell.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridColumnMenu, LYRA_DEFAULT_dataGridColumns, LYRA_DEFAULT_dataGridEditorNoValue, LYRA_DEFAULT_dataGridFilterColumn, LYRA_DEFAULT_dataGridPinEnd, LYRA_DEFAULT_dataGridPinStart, LYRA_DEFAULT_dataGridRowLimit, LYRA_DEFAULT_dataGridRowsPerPage, LYRA_DEFAULT_dataGridSelectPage, LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_dataGridTreeLimitReached, LYRA_DEFAULT_dataGridUnpin, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_exportFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-// Only grids opting into the columns menu render, and so register, its dropdown, items and trigger.
-const DATA_GRID_CHILDREN = {
-  dropdown: () => import('../../lr-dropdown.js'),
-  'dropdown-item': () => import('../../lr-dropdown-item.js'),
-  button: () => import('../../lr-button.js'),
-};
 
 /**
  * `<lr-data-grid>` — a virtualized data grid for client or server data, with sorting, filtering,
@@ -168,7 +184,7 @@ const DATA_GRID_CHILDREN = {
  *   default suppresses the native menu. Detail includes canonical `rowKey` and `columnId`.
  * @event lr-cell-edit-request - Cancelable proposal of cell value changes from the inline editor,
  *   a paste, a cut, a Delete/Backspace clear, undo or redo. Frozen `detail: { source, changes }`,
- *   each change `{ rowKey, columnId, row, previousValue, value }`. Vetoing it leaves `data` and the
+ *   each change `{ rowKey, columnId, columnKey, row, previousValue, value }`. Vetoing it leaves `data` and the
  *   undo history unchanged; a listener that replaces `data`, disconnects the grid or turns
  *   `editable` off also retires the proposal.
  * @event lr-cell-edit - Fired after proposed cell changes replaced their rows in `data`. Frozen
@@ -204,24 +220,24 @@ const DATA_GRID_CHILDREN = {
  *   drag's live preview.
  * @event lr-filter-change - Fired after a user changes a column filter.
  * @event lr-search-change - Fired after a user edits or clears the built-in search box
- *   (`with-search`). Frozen `detail: { searchTerm }`; `searchTerm` and the first page are already
- *   applied. Programmatic `searchTerm` writes do not fire it.
+ *   (`with-search`). Frozen `detail: { query }` (`searchTerm` is a deprecated copy); `query` and
+ *   the first page are already applied. Programmatic `query` writes do not fire it.
  * @event lr-group-collapse - Fired after a user collapses a client-side group. Frozen detail:
  *   `{ key, columnId, value, rows }`.
  * @event lr-group-expand - Fired after a user expands a client-side group. Frozen detail:
  *   `{ key, columnId, value, rows }`.
- * @event lr-activate - Accepted pager activation, including the current page, with zero-based `{ value }`.
- * @event lr-before-page-change - Cancelable pager proposal with zero-based `{ page, pageSize, offset }`;
- *   `offset` is `page * pageSize`, the first row's zero-based index.
+ * @event lr-activate - Accepted pager activation, including the current page, with one-based `{ value }`.
+ * @event lr-before-page-change - Cancelable pager proposal with one-based `{ page, pageSize, offset }`;
+ *   `offset` is `(page - 1) * pageSize`, the first row's zero-based index.
  * @event lr-row-select-request - Cancelable user selection proposal with readonly `{ selectedRowKeys }`,
  *   fired before `lr-row-select`. Vetoing it leaves the selection unchanged and suppresses `lr-row-select`.
- * @event lr-row-expand-request - Cancelable row expansion proposal with `{ row, rowKey, key, expanded }`,
+ * @event lr-row-expand-request - Cancelable row expansion proposal with `{ row, rowKey, expanded }`,
  *   fired before `lr-row-expand` or `lr-row-collapse`. Vetoing it leaves the row unchanged.
  * @csspart page-summary - The localized range for the current page.
  * @csspart page-input - The compact pager's page-jump input.
- * @event lr-page-change - Fired after a user changes the zero-based page or page size, and after a
+ * @event lr-page-change - Fired after a user changes the one-based page or page size, and after a
  *   user sort, filter or search resets a later page to the first. Frozen detail:
- *   `{ page, pageSize, offset }`, where `offset` is `page * pageSize`.
+ *   `{ page, pageSize, offset }`, where `offset` is `(page - 1) * pageSize`.
  * @event lr-row-collapse - Fired after a user collapses a tree row or row detail with canonical
  *   `rowKey` plus the mirrored `key` compatibility alias.
  * @event lr-row-expand - Fired after a user expands a tree row or row detail with canonical
@@ -230,9 +246,10 @@ const DATA_GRID_CHILDREN = {
  *   drops selected keys whose rows are gone, with canonical `selectedRowKeys` plus the mirrored
  *   `selectedKeys` compatibility alias.
  * @event lr-sort-request - Cancelable sort proposal, fired before `sort` commits. Frozen readonly
- *   `detail: { sort }`. Vetoing it leaves `sort` unchanged and suppresses `lr-sort-change`.
+ *   `detail: { phase: 'request', sort, sortKey, sortDir }`. Vetoing it leaves `sort` unchanged and
+ *   suppresses `lr-sort-change`.
  * @event lr-sort-change - Fired after a user changes sorting, unless a preceding `lr-sort-request`
- *   was vetoed.
+ *   was vetoed. Frozen readonly `detail: { phase: 'commit', sort, sortKey, sortDir }`.
  * @event focus - Native focus relayed once from the toolbar search or active column-filter input.
  * @event blur - Native blur relayed once from the toolbar search or active column-filter input.
  * @csspart body - The sole vertical and horizontal scroll viewport; header and footer columns
@@ -404,45 +421,46 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = eventCollectionSupport;
 
-  protected static override readonly immutableEventDetails = Object.freeze([
-    'lr-request',
-    'request',
-    'lr-column-move',
-    'lr-data-error',
-    'lr-cell-click',
-    'lr-cell-contextmenu',
-  ]);
-  /** `signal` is an `AbortSignal`, and `error`/`request` are an opaque rejection reason and an
-   *  already-frozen `DataGridRequest` snapshot -- none of the three has a structural clone the
-   *  generic event-detail snapshotter can produce, so their identity is preserved instead of
-   *  being walked (which would otherwise omit the whole detail down to `null`). */
-  // Preserve the three-event type for subclass overrides. The frozen runtime map also includes cell
-  // events.
-  protected static override readonly identityEventDetailProperties: Readonly<{
-    'lr-request': readonly string[];
-    request: readonly string[];
-    'lr-data-error': readonly string[];
-  }> = Object.freeze({
-    'lr-request': Object.freeze(['signal']),
-    request: Object.freeze(['signal']),
-    'lr-data-error': Object.freeze(['error', 'request']),
-    // The caller's row and value, the grid's frozen column record (its `editorOptions` included)
-    // and the originating DOM event keep their identity.
-    'lr-cell-click': Object.freeze(['row', 'value', 'column']),
-    'lr-cell-contextmenu': Object.freeze(['row', 'value', 'column', 'originalEvent']),
-  });
+  protected static override readonly immutableEventDetails = DATA_GRID_IMMUTABLE_EVENTS;
+  protected static override readonly identityEventDetailProperties = DATA_GRID_IDENTITY_EVENT_PROPERTIES;
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    appearance: [
+      'frame',
+      (value) => (value === 'plain' ? 'plain' : 'card'),
+      (value) => (value === 'plain' ? 'plain' : 'outlined'),
+    ],
+    searchTerm: 'query',
+  };
+
+  #frame: LyraFrame = 'card';
+  /** Container treatment (`'card'` bounded frame or `'plain'` borderless).
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): LyraFrame {
+    return this.#frame;
+  }
+  set frame(value: LyraFrame) {
+    const previous = this.#frame;
+    const next = frameConverter.normalizeReflected(this, 'frame', value);
+    if (previous === next) return;
+    this.#frame = next;
+    this.requestUpdate('frame', previous);
+  }
+
   #appearance: DataGridAppearance = 'outlined';
-  /** Bordered or borderless container treatment.
+  /** Legacy container treatment alias.
+   * @deprecated Use `frame` (`'card' | 'plain'`).
    * @default 'outlined' */
-  @property({ reflect: true, converter: DATA_GRID_APPEARANCE })
+  @property({ converter: DATA_GRID_APPEARANCE })
   get appearance(): DataGridAppearance {
     return this.#appearance;
   }
   set appearance(value: DataGridAppearance) {
     const previous = this.#appearance;
-    const next = DATA_GRID_APPEARANCE.normalizeReflected(this, 'appearance', value);
+    const next = DATA_GRID_APPEARANCE.normalize(value);
     if (previous === next) return;
     this.#appearance = next;
     this.requestUpdate('appearance', previous);
@@ -515,18 +533,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   #dataAdmissionLimit = 10_000;
   #data: readonly Row[] = Object.freeze([]);
   #dataAssignment = 0;
-  /** Pending O(1) row replacements from `updateCells()`, lazily materialized on full data reads. */
-  #pendingRowPatches?: Map<DataGridKey, Row>;
+  readonly #rowPatches = new DataGridRowPatchStore<Row>();
 
   #materializeRowPatches(): void {
-    const patches = this.#pendingRowPatches;
-    if (!patches || patches.size === 0) return;
-    this.#pendingRowPatches = undefined;
-    const next = this.#data.map((row) => {
-      const key = this.model.rowIdentity(row);
-      return key !== undefined && patches.has(key) ? patches.get(key)! : row;
-    });
-    this.#data = Object.freeze(next);
+    this.#data = this.#rowPatches.materialize(this.#data, this.model);
   }
 
   /** Clone-owned readonly client rows or current server page. Row identities are preserved.
@@ -541,9 +551,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   set data(value: readonly Row[]) {
     const assignment = ++this.#dataAssignment;
     const limit = this.#services.rowLimit;
-    if (!this.#pendingRowPatches && this.#isRebind('data', value, this.#data) && this.#dataAdmissionLimit === limit) return;
+    if (!this.#rowPatches.hasPending && this.#isRebind('data', value, this.#data) && this.#dataAdmissionLimit === limit) return;
     const previous = this.#data;
-    this.#pendingRowPatches = undefined;
+    this.#rowPatches.clear();
     const { rows, truncated } = admitRows(value, limit);
     if (assignment !== this.#dataAssignment) return;
     this.#dataAdmissionLimit = limit;
@@ -658,9 +668,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @property({ attribute: 'error-description' }) errorDescription = '';
   /** Maximum simultaneous sorts; zero is unlimited. */
   @property({ converter: blankNumberConverter(0), attribute: 'max-multi-sort' }) maxMultiSort = 0;
-  /** Zero-based page index. */
-  // numeric-guard-exempt: DataGridProjection.safePage clamps page with finiteCount()/finiteInteger() before paging or requesting.
-  @property({ converter: blankNumberConverter(0), reflect: true }) page = 0;
+  /** One-based page index. */
+  // numeric-guard-exempt: DataGridProjection.safePage clamps page with finiteInteger() before paging or requesting.
+  @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** Number of available pages. */
   get pageCount(): number {
     return this.model.safePageSize ? Math.ceil(this.model.pageItemCount / this.model.safePageSize) : 0;
@@ -725,7 +735,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @property({ attribute: false }) searchFn:
     | ((value: unknown, term: string, row: Row) => boolean)
     | null = null;
-  /** Controlled global search term. */
+  /** Controlled global search query. */
+  @property() query = '';
+  /** Controlled global search term.
+   * @deprecated Use `query`. */
   @property({ attribute: false }) searchTerm = '';
   /** Forwarded to the toolbar search and column-filter inputs' native `spellcheck`. Defaults to
    *  `true`, matching the native element; `spellcheck="false"` is parsed as `false`. */
@@ -822,22 +835,12 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   set selectedKeys(value: readonly DataGridKey[]) {
     this.selectedRowKeys = value;
   }
-  readonly #selectedRowsFor = createInputMemo(
-    (_rows: readonly Row[], keys: readonly DataGridKey[]): readonly Row[] => {
-      const { byKey } = this.model.sourceProjection();
-      const positions = this.model.sourceIndexMap();
-      return freezeSnapshot(keys.flatMap(key => {
-        const row = byKey.get(key);
-        return row === undefined ? [] : [row];
-      }).sort((left, right) => positions.get(left)! - positions.get(right)!));
-    }
-  );
-
   /** Selected rows, derived from `selectedRowKeys`. Assigning current source rows updates those keys;
    *  at most the first 100,000 own positions of the assigned array are read. */
   get selectedRows(): readonly Row[] {
-    this.#materializeRowPatches();
-    return this.#selectedRowsFor(this.model.allSourceRows, this.selectedKeys);
+    return this.#rowPatches.resolveSelectedRows(this.model, this.selectedKeys, () => {
+      this.#materializeRowPatches();
+    });
   }
   set selectedRows(next: readonly Row[]) {
     const assignment = ++this.#selectionAssignment;
@@ -951,16 +954,57 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @state() private dragGhost = '';
   @state() private activeResizeColumn: string | undefined;
 
-  @query('[part="body"]') private bodyElement?: HTMLElement;
+  @queryEl('[part="body"]') private bodyElement?: HTMLElement;
 
   // Named Lit updates keep focus and layout changes out of the data refresh path.
-  readonly #services = this.#createGridServices();
-  readonly #settings = this.#createGridColumnState();
-  readonly #scrollState = this.#createGridScroll();
-  private readonly cursor = this.#createGridFocus();
+  readonly #services = createGridServices<Row>({
+    rawData: () => this.#data,
+    maxRows: () => this.maxRows,
+    maxMultiSort: () => this.maxMultiSort,
+    effectiveDirection: () => this.effectiveDirection,
+    effectiveLocale: () => this.effectiveLocale,
+    requestRender: () => super.requestUpdate(),
+    localize: this.localize.bind(this),
+    emit: this.emit.bind(this),
+  });
+  readonly #settings = createGridColumnState({
+    getVisibility: () => this.columnVisibility,
+    setVisibility: (value) => { this.columnVisibility = value; },
+    getPinning: () => this.columnPinning,
+    setPinning: (value) => { this.columnPinning = value; },
+    getWidths: () => this.columnWidths,
+    setWidths: (value) => { this.columnWidths = value; },
+    getFilterId: () => this.activeFilterColumn,
+    setFilterId: (value) => { this.activeFilterColumn = value; },
+    getMenuId: () => this.activeColumnMenu,
+    setMenuId: (value) => { this.activeColumnMenu = value; },
+    getResizeId: () => this.activeResizeColumn,
+    setResizeId: (value) => { this.activeResizeColumn = value; },
+    getDragGhost: () => this.dragGhost,
+    setDragGhost: (value) => { this.dragGhost = value; },
+    getChooserOpen: () => this.columnsMenuOpen,
+    setChooserOpen: (value) => { this.columnsMenuOpen = value; },
+  });
+  readonly #scrollState = createGridScroll({
+    getBody: () => this.bodyElement,
+    getTop: () => this.bodyScrollTop,
+    setTop: (value) => { this.bodyScrollTop = value; },
+    getInlineOffset: () => this.bodyScrollInlineOffset,
+    setInlineOffset: (value) => { this.bodyScrollInlineOffset = value; },
+    getHeight: () => this.viewportHeight,
+    setHeight: (value) => { this.viewportHeight = value; },
+    notify: (name, previous) => { super.requestUpdate(name, previous); },
+  });
+  private readonly cursor: GridFocus<Row> = createGridFocus<Row>({
+    getRow: () => this.focusedRow,
+    setRow: (value) => { this.focusedRow = value; },
+    getColumn: () => this.focusedColumn,
+    setColumn: (value) => { this.focusedColumn = value; },
+    getEditor: (): DataGridEditingController<Row> | undefined => this.editing.active,
+  });
   private readonly model = new DataGridProjection(this, this.#services, this.#settings);
   private readonly viewport = new DataGridViewport(this, this.#services, this.#scrollState, this.model);
-  private readonly tracks = new DataGridColumns(this, this.#services,
+  private readonly tracks: DataGridColumns<Row> = new DataGridColumns(this, this.#services,
     this.#settings, this.#scrollState, this.cursor, this.model, this.viewport,
   );
   private readonly selection = new DataGridSelectionBridge(this, this.#services, this.model);
@@ -988,7 +1032,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     (text) => this.announce(text),
   );
   // @renderController DataGridEditingBridge
-  private readonly editing = new DataGridEditingBridge(
+  private readonly editing: DataGridEditingBridge<Row> = new DataGridEditingBridge(
     this,
     this.#services,
     this.model,
@@ -1008,72 +1052,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     },
   );
 
-  #createGridServices(): GridServices<Row> {
-    const grid = this;
-    return {
-      get rawData() { return grid.#data; },
-      get rowLimit() { return Math.max(1, finiteCount(grid.maxRows, DATA_GRID_TREE_NODE_LIMIT, 100_000)); },
-      get sortLimit() { return finiteCount(grid.maxMultiSort); },
-      get effectiveDirection() { return grid.effectiveDirection; },
-      get effectiveLocale() { return grid.effectiveLocale; },
-      requestRender: () => super.requestUpdate(),
-      localize: this.localize.bind(this),
-      emit: this.emit.bind(this),
-    };
-  }
-
-  #createGridColumnState(): GridColumnState {
-    const g = this;
-    return {
-      get visibility() { return g.columnVisibility; },
-      set visibility(v) { g.columnVisibility = v; },
-      get pinning() { return g.columnPinning; },
-      set pinning(v) { g.columnPinning = v; },
-      get widths() { return g.columnWidths; },
-      set widths(v) { g.columnWidths = v; },
-      get filterId() { return g.activeFilterColumn; },
-      set filterId(v) { g.activeFilterColumn = v; },
-      get menuId() { return g.activeColumnMenu; },
-      set menuId(v) { g.activeColumnMenu = v; },
-      get resizeId() { return g.activeResizeColumn; },
-      set resizeId(v) { g.activeResizeColumn = v; },
-      get dragGhost() { return g.dragGhost; },
-      set dragGhost(v) { g.dragGhost = v; },
-      get chooserOpen() { return g.columnsMenuOpen; },
-      set chooserOpen(v) { g.columnsMenuOpen = v; },
-    };
-  }
-
-  #createGridScroll(): GridScroll {
-    const g = this;
-    const notify = (name: PropertyKey, old: unknown): void => { super.requestUpdate(name, old); };
-    const set = (k: 'bodyScrollTop' | 'bodyScrollInlineOffset' | 'viewportHeight', v: number): void => {
-      const prev = g[k]; g[k] = v; if (prev !== v) notify(k, prev);
-    };
-    return {
-      get body() { return g.bodyElement; },
-      get top() { return g.bodyScrollTop; },
-      set top(v: number) { set('bodyScrollTop', v); },
-      get inlineOffset() { return g.bodyScrollInlineOffset; },
-      set inlineOffset(v: number) { set('bodyScrollInlineOffset', v); },
-      get height() { return g.viewportHeight; },
-      set height(v: number) { set('viewportHeight', v); },
-      setSilent(k, v) { g[k] = v; },
-      notifyScroll: notify,
-    };
-  }
-
-  #createGridFocus(): GridFocus<Row> {
-    const grid = this;
-    return {
-      get row() { return grid.focusedRow; },
-      set row(value: number) { grid.focusedRow = value; },
-      get column() { return grid.focusedColumn; },
-      set column(value: number) { grid.focusedColumn = value; },
-      get editor() { return grid.editing.active; },
-    };
-  }
-
   #isMounting = true;
   /** A public keyless refresh also counts when coalesced with an unrelated view-state change. */
   private contentRefreshPending = false;
@@ -1081,56 +1059,62 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    * shadow mirror aria-hidden. */
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
 
+  readonly #shellDeps: DataGridShellDeps<Row> = {
+    services: this.#services,
+    cursor: this.cursor,
+    model: this.model,
+    viewport: this.viewport,
+    tracks: this.tracks,
+    selection: this.selection,
+    cells: this.cells,
+    headerView: this.headerView,
+    bodyView: this.bodyView,
+    clipboard: this.clipboard,
+    serverLoader: this.serverLoader,
+    editing: this.editing,
+    liveText: () => this.liveText,
+    dragGhost: () => this.dragGhost,
+    resetOverlayState: () => {
+      this.activeFilterColumn = null;
+      this.activeColumnMenu = null;
+      this.columnsMenuOpen = false;
+      this.dragGhost = '';
+    },
+    formatLocaleNumber: (value) => this.formatLocaleNumber(value),
+    announce: (text) => this.announce(text),
+    handleColumnsChange: () => this.handleColumnsChange(),
+    hasPendingRowPatches: () => this.#rowPatches.hasPending,
+    materializeRowPatches: () => this.#materializeRowPatches(),
+    flushInitialSelectedRows: () => {
+      if (this.#pendingInitialSelectedRows === undefined) return;
+      const pending = this.#pendingInitialSelectedRows;
+      this.#pendingInitialSelectedRows = undefined;
+      if (pending.assignment === this.#selectionAssignment) {
+        this.#resolveSelectedRowsAssignment(pending.candidates, pending.assignment);
+      }
+    },
+    consumeContentRefresh: () => {
+      const pending = this.contentRefreshPending;
+      this.contentRefreshPending = false;
+      return pending;
+    },
+    isMounting: () => this.#isMounting,
+    markMounted: () => { this.#isMounting = false; },
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
-    this.viewport.onFastScroll = () => this.bodyView.syncFastPoolOnScroll();
-    this.viewport.onInlineScroll = () => this.tracks.syncInlineScrollTranslation();
-    this.tracks.onInlineFastPool = () => { this.bodyView.syncFastPoolOnScroll(); };
-    // Reconnect can reuse rendered rows without a Lit update. Rebind the observer in the new realm
-    // here.
-    if (this.hasUpdated) {
-      this.bodyView.resume();
-      this.viewport.resume();
-      this.headerView.closeColumnsMenu();
-    }
-    this.serverLoader.connect();
-    // The next update loads the editing module, or re-attaches its listeners after a move.
-    if (this.hasUpdated && this.editing.enabled) super.requestUpdate();
+    connectDataGrid(this, this.#shellDeps, () => super.requestUpdate());
   }
 
   override disconnectedCallback(): void {
-    this.cells.focusCellGeneration += 1;
-    this.clipboard.invalidate();
-    this.headerView.releaseOverlay();
-    this.serverLoader.disconnect();
-    this.tracks.cancelResize();
-    this.activeFilterColumn = null;
-    this.activeColumnMenu = null;
-    this.columnsMenuOpen = false;
-    this.editing.disconnect();
-    this.headerView.closeColumnsMenu();
-    this.dragGhost = '';
-    this.tracks.dragSession = undefined;
-    this.viewport.pendingVirtualScroll = undefined;
-    this.viewport.detach();
-    this.bodyView.detach();
-    this.cells.detach();
-    this.model.clearCaches();
+    disconnectDataGrid(this.#shellDeps);
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.sink.adopted();
-    this.editing.adoptStyles();
-    this.bodyView.adoptStyles();
-    this.clipboard.invalidate();
-    this.viewport.detach();
-    this.bodyView.detach();
-    if (this.isConnected && this.hasUpdated) {
-      this.bodyView.resume();
-      this.viewport.resume();
-    }
+    adoptDataGrid(this, this.sink, this.#shellDeps);
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
@@ -1142,103 +1126,14 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     super.requestUpdate(...args);
   }
 
-  #isSelectionOnlyChange(changed: PropertyValues): boolean {
-    if (changed.size === 0) return false;
-    for (const key of changed.keys()) {
-      if (key !== 'selectedRowKeys' && key !== 'selectedKeys') return false;
-    }
-    return true;
-  }
-
   protected override shouldUpdate(changed: PropertyValues): boolean {
-    if (this.hasUpdated && !this.contentRefreshPending) {
-      if (changed.size === 1 && changed.has('striped')) {
-        this.toggleAttribute('striped', Boolean(this.striped));
-        return false;
-      }
-      if (
-        this.selectionMode !== 'none' &&
-        !this.childRows &&
-        !this.groupBy &&
-        !this.error &&
-        !this.loading &&
-        this.#isSelectionOnlyChange(changed) &&
-        this.bodyView.patchSelectionInPlace()
-      ) {
-        return false;
-      }
-    }
+    if (!shouldUpdateDataGrid(this, changed, this.contentRefreshPending, this.bodyView)) return false;
     return super.shouldUpdate(changed);
-  }
-
-  #ensureLazyChunks(): void {
-    this.bodyView.ensureChunks();
-    this.tracks.ensureGestures();
-    this.headerView.ensurePanels();
-    this.selection.ensure();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (
-      this.#pendingRowPatches &&
-      (['sort', 'filters', 'searchTerm', 'groupBy', 'childRows', 'columns', 'rowKey', 'maxRows', 'paginate', 'page', 'pageSize'] as const)
-        .some((key) => changed.has(key))
-    ) {
-      this.#materializeRowPatches();
-    }
-    this.#ensureLazyChunks();
-
-    if (changed.has('columns')) this.model.pruneFooters();
-    const contentRefresh = this.contentRefreshPending;
-    this.contentRefreshPending = false;
-    this.viewport.beginRender(contentRefresh);
-    if (contentRefresh) {
-      this.model.epoch += 1;
-    }
-    if (this.hasUpdated && changed.has('loading') && this.loading) {
-      this.announce(this.localize('loading'));
-    }
-    this.serverLoader.reconcileBeforeUpdate(changed);
-    this.tracks.reconcileGestures(changed);
-    if (changed.has('columns')) this.handleColumnsChange();
-    this.headerView.reconcilePanels();
-    this.viewport.reconcileRowMeasurementCache(changed, contentRefresh);
-
-    if (!this.hasUpdated && this.#pendingInitialSelectedRows !== undefined) {
-      const pending = this.#pendingInitialSelectedRows;
-      this.#pendingInitialSelectedRows = undefined;
-      if (pending.assignment === this.#selectionAssignment)
-        this.#resolveSelectedRowsAssignment(pending.candidates, pending.assignment);
-    }
-
-    this.selection.reconcile(changed);
-
-    if (
-      this.paginate &&
-      (['data', 'filters', 'searchTerm', 'groupBy', 'unknownTotal', 'pageSize', 'total', 'server', 'dataSource'] as const)
-        .some((k) => changed.has(k))
-    ) {
-      this.page = this.model.safePage;
-    }
-
-    this.serverLoader.reconcileMatchCount(changed, Boolean(this.cells.renderedDisplayVersion));
-    this.cells.followRovingCell();
-    this.editing.reconcile();
-
-    // Always retain one roving tab stop, falling back to the header when a load fails.
-    this.focusedRow = this.error && !this.loading ? -1 : finiteInteger(
-      this.focusedRow,
-      -1,
-      -1,
-      Math.max(-1, this.model.displayCount - 1),
-    );
-    this.focusedColumn = finiteInteger(
-      this.focusedColumn,
-      0,
-      0,
-      Math.max(0, this.model.visibleColumns.length - 1),
-    );
+    reconcileDataGridWillUpdate(this, changed, this.#shellDeps);
   }
 
   protected override firstUpdated(changed: PropertyValues<this>): void {
@@ -1251,41 +1146,18 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    let result = await awaitLazyChildren(this, super.getUpdateComplete());
-    for (;;) {
-      const pending = [
-        this.editing.pendingLoad,
-        ...this.bodyView.pendingLoads,
-        this.headerView.pendingOverlayLoad,
-        this.headerView.pendingPanelsLoad,
-        this.tracks.pendingGesturesLoad,
-        this.selection.pendingLoad,
-      ].filter((load): load is Promise<void> => load !== undefined);
-      if (pending.length === 0) break;
-      await Promise.all(pending);
-      // The parts just loaded can contain children that register on demand.
-      result = await awaitLazyChildren(this, super.getUpdateComplete());
-    }
-    return result;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitDataGridUpdateComplete(
+      this,
+      super.getUpdateComplete(),
+      () => super.getUpdateComplete(),
+      this.#shellDeps,
+    );
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.withColumnsMenu) ensureLazyChildren(this, DATA_GRID_CHILDREN);
-    if (this.paginate || this.error) ensureLazyChildren(this, 'data-grid');
-    this.#ensureLazyChunks();
-    this.cells.recordRender();
-    this.editing.afterUpdate();
-    this.headerView.syncManagedOverlay();
-    this.serverLoader.afterUpdate(changed);
-    this.viewport.syncBodyWidthAfterUpdate(changed);
-    this.bodyView.syncFastPool();
-    this.cells.restoreFocus();
-    this.tracks.syncWidths();
-    this.tracks.syncResizeHandleValues(changed, this.#isMounting);
-    this.viewport.finishRender();
-    this.#isMounting = false;
+    runDataGridUpdated(this, changed, this.#shellDeps);
   }
 
   /** Append to the light-DOM sink so identical consecutive announcements are read again. */
@@ -1319,39 +1191,18 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Copies selected rows, or all processed rows when nothing is selected, and returns the row count.
    *  A non-empty `delimiter` takes precedence over the default selected by `format`. */
   copySelectedRows(options: DataGridCopyOptions = {}): number {
-    const rowsToCopy =
-      this.selectedRows.length > 0
-        ? this.selectedRows
-        : this.getProcessedRows();
-    const format = options.format ?? 'tsv';
-    const text = formatDelimitedRows(
-      this.model,
-      rowsToCopy,
-      {
-        ...options,
-        delimiter: options.delimiter || (format === 'csv' ? ',' : '\t'),
-      },
-      this.effectiveLocale,
-    );
-    void this.clipboard.copyAndReport(text);
-    return rowsToCopy.length;
+    return copyDataGridRows(this, this.#shellDeps, options);
   }
 
   /** Expands every expandable row without emitting user events. */
   expandAllRows(): void {
-    const keys: DataGridKey[] = [];
-    for (const row of this.model.allSourceRows) {
-      if (this.model.childrenFor(row).length > 0 || this.rowDetail)
-        keys.push(this.model.keyForRow(row));
-    }
-    this.model.appendGroupKeys(keys);
-    this.expandedKeys = keys;
+    this.expandedKeys = collectExpandableDataGridKeys(this, this.model);
   }
 
   /** Expands one tree/detail/group key without emitting a user event. */
   expandRow(key: string | number): void {
-    if (!arrayHasKey(this.expandedKeys, key))
-      this.expandedKeys = [...this.expandedKeys, key];
+    const next = withExpandedDataGridKey(this.expandedKeys, key);
+    if (next !== this.expandedKeys) this.expandedKeys = next;
   }
 
   /** Downloads processed rows as formula-safe delimited text (CSV by default). A `fileName`
@@ -1370,13 +1221,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Moves focus to the grid's current roving stop. */
   override focus(options: FocusOptions = {}): void {
     if (this.deferFocusUntilRendered(options)) return;
-    // A group row renders one spanning cell at column 0, whichever column the roving stop left.
-    const column = this.model.displayItemAt(this.focusedRow)?.kind === 'group' ? 0 : this.focusedColumn;
-    const selector =
-      this.focusedRow < 0
-        ? `[role="columnheader"][data-column-position="${this.focusedColumn}"]`
-        : `[role="gridcell"][data-row-position="${this.focusedRow}"][data-column-position="${column}"]`;
-    this.renderRoot?.querySelector<HTMLElement>(selector)?.focus(options);
+    focusDataGrid(this, this.#shellDeps, options);
   }
 
   /** Computes facets after every other column filter but before this column's own filter. */
@@ -1421,22 +1266,16 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  without running a full body template diff when sort, filters, search, grouping, trees, footers
    *  and rich formatters are unaffected. Returns the number of applied patches. */
   updateCells(patches: readonly DataGridCellPatch[]): number {
-    return applyCellPatches(
+    return this.#rowPatches.updateCells(
+      this,
+      this.model,
+      this.editingCell,
       {
-        host: this,
-        model: this.model,
-        editingCell: this.editingCell,
+        sourceRows: () => (Array.isArray(this.#dataSourceRows) ? (this.#dataSourceRows as readonly Row[]) : this.#data),
         hasTruncatedSource: this.#dataSourceRows !== undefined,
         patchCellText: (pos, id, text, title, align) => this.bodyView.patchCellText(pos, id, text, title, align),
-        recordRowPatch: (key, nextRow) => { (this.#pendingRowPatches ??= new Map()).set(key, nextRow); },
-        applyFullDataPatch: (updated) => {
-          this.#materializeRowPatches();
-          const base = Array.isArray(this.#dataSourceRows) ? (this.#dataSourceRows as readonly Row[]) : this.#data;
-          this.data = base.map((row) => {
-            const key = this.model.rowIdentity(row);
-            return key !== undefined && updated.has(key) ? updated.get(key)! : row;
-          });
-        },
+        materialize: () => this.#materializeRowPatches(),
+        setData: (rows) => { this.data = rows; },
         requestRender: () => super.requestUpdate(),
       },
       patches,
@@ -1453,7 +1292,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.tracks.handleColumnsChange();
   }
 
-  /** Applies a requested zero-based page and emits `lr-page-change`. */
+  /** Applies a requested one-based page and emits `lr-page-change`. */
   handlePageChange(): void {
     this.applyPageChange(this.model.safePage);
   }
@@ -1462,18 +1301,16 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.bodyView.applyPageChange(value);
   }
 
-  /** Applies a search-input event or re-evaluates the current search term. */
+  /** Applies a search-input event or re-evaluates the current search query. */
   handleSearchTermChange(): void {
-    this.headerView.applySearchTermChange(this.searchTerm);
+    this.headerView.applySearchTermChange(this.query ?? '');
   }
 
   /** Pins or unpins a column without emitting the user-only pin event. Accepts `'left'`/`'right'`
    *  (RTL-relative, not physical -- see `DataGridPinSide`) or their `'start'`/`'end'` aliases. */
   pinColumn(columnId: string, side: DataGridPinSide): void {
-    if (!this.model.orderedColumns.some(({ id }) => id === columnId)) return;
-    const next = new Map(this.columnPinning);
-    next.set(columnId, side);
-    this.columnPinning = next;
+    const next = nextPinnedColumnMap(this.model, this.columnPinning, columnId, side);
+    if (next) this.columnPinning = next;
   }
 
   /** Forces the current server request. */
@@ -1499,7 +1336,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.resetColumns();
     this.sort = [];
     this.filters = [];
-    this.searchTerm = '';
+    this.query = '';
     this.expandedKeys = [];
   }
 
@@ -1524,11 +1361,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   /** Shows or hides one column without emitting the user-only visibility event. */
   toggleColumn(columnId: string, visible: boolean): void {
-    if (!this.model.orderedColumns.some(({ id }) => id === columnId)) return;
-    const next = new Map(this.columnVisibility);
-    next.set(columnId, visible);
+    const next = nextVisibleColumnMap(this.model, this.columnVisibility, columnId, visible);
     // The update follows the focused column by id and clamps it; clamping here would hide the move.
-    this.columnVisibility = next;
+    if (next) this.columnVisibility = next;
   }
 
   /** @internal */
@@ -1619,85 +1454,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   protected override render(): TemplateResult {
-    const accessibleName = hostAriaLabel(this) ?? (this.label || undefined);
-    const displayCount = this.model.displayCount;
-    const detailCount = this.rowDetail ? (this.viewport.detailRowOffsets(this.model.displayItems)[displayCount] ?? 0) : 0;
-    // The header is row one and the footer, when present, the last row.
-    const rowCount = Math.max(1, displayCount + detailCount) + 1 + (this.bodyView.hasFooter ? 1 : 0);
-    const columnCount = this.model.ariaColumnCount;
-    const role = this.bodyView.isTreeGrid ? 'treegrid' : 'grid';
-    const treeProjection = this.model.sourceProjection();
-    return html`
-      <div
-        part="data-grid"
-        @dragover=${(event: DragEvent) => {
-          if (this.tracks.dragSession) this.tracks.positionDragGhost(event.clientX, event.clientY);
-        }}
-      >
-        ${this.headerView.renderToolbar()}
-        <div
-          part="table"
-          style=${styleMap({ '--data-grid-columns': this.tracks.gridTemplate, '--data-grid-min-inline-size': this.tracks.gridMinInlineSize })}
-          role=${role}
-          aria-label=${accessibleName ?? nothing}
-          aria-multiselectable=${this.cellSelection && this.selectionMode !== 'single'
-            ? 'true'
-            : this.model.selectionEnabled
-              ? this.selectionMode === 'multiple'
-                ? 'true'
-                : 'false'
-              : nothing}
-          aria-busy=${this.loading ? 'true' : 'false'}
-          aria-rowcount=${rowCount}
-          aria-colcount=${columnCount}
-          data-tree-truncated=${treeProjection.truncated && this.childRows ? 'true' : nothing}
-        >
-          ${this.headerView.renderHeader()}
-          <div
-            part="body"
-            class=${this.model.visibleColumns.length > 50 && displayCount > 0 && (!this.error || this.loading)
-              ? 'column-windowed' : nothing}
-            role="rowgroup"
-            tabindex="-1"
-            @scroll=${this.viewport.onBodyScroll}
-            @focusin=${this.cells.onBodyCellEvent}
-            @click=${this.cells.onBodyCellEvent}
-            @contextmenu=${this.cells.onBodyCellEvent}
-            @keydown=${this.cells.onBodyCellEvent}
-          >
-            ${this.bodyView.renderBodyContent()}
-          </div>
-          ${this.bodyView.renderFooter(rowCount)}
-        </div>
-        ${treeProjection.truncated && this.childRows
-          ? html`<div part="tree-limit">
-              ${this.localize('dataGridTreeLimitReached')}
-            </div>`
-          : nothing}
-        ${treeProjection.truncated && !this.childRows
-          ? html`<div part="row-limit">
-              ${this.localize('dataGridRowLimit', undefined, {
-                count: this.formatLocaleNumber(this.#services.rowLimit), pluralCount: this.#services.rowLimit,
-              })}
-            </div>`
-          : nothing}
-        ${this.loading
-          ? html`
-              <div part="loading-overlay">
-                <slot name="loading">${this.localize('loading')}</slot>
-              </div>
-            `
-          : nothing}
-        ${this.bodyView.renderPager()}
-        <div part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</div>
-        ${this.model.selectionEnabled
-          ? html`<span id="select-row-label" hidden>${this.localize('select')}</span>`
-          : nothing}
-        ${this.dragGhost
-          ? html`<div part="drag-ghost">${this.dragGhost}</div>`
-          : nothing}
-      </div>
-    `;
+    return renderDataGridShell(this, this.#shellDeps);
   }
 }
 

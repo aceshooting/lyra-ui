@@ -12,6 +12,7 @@ function source(): EvalDatasetSource { return { revision: 1,
   lookup: async keys => keys.map(key => entry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) }; }
 async function table(el: LyraEvalDataset, first: string) {
   await waitUntil(() => el.shadowRoot?.querySelector<LyraTable<EvalExample>>('lr-table')?.rows[0]?.id === first);
+  await el.updateComplete;
   const result = el.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!; await result.updateComplete; return result;
 }
 it('reaches first, middle and final million-source pages and clears selection once per transition', async () => {

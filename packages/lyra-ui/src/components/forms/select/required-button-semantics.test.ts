@@ -26,7 +26,7 @@ it('renders the unregistered English required cue on the single-option button', 
   ><lr-option value="one">One</lr-option></lr-select>`);
   const trigger = picker.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
   expect(trigger.getAttribute('role')).to.equal('button');
-  expect(descriptions(trigger)).to.include('This field is required.');
+  expect(descriptions(trigger)).to.include('Please select an option.');
 });
 
 it('describes required color selection on its button and preserves the editable required state', async () => {
@@ -68,7 +68,7 @@ it('keeps required information as an opted-in single-option select changes seman
   const container = await fixture<HTMLFormElement>(html`<form>
     <span id="selection-guidance">External selection guidance</span>
     <lr-select label="Choice" required auto-commit-single-option hint="Choice hint" error-text="Choice error"
-      aria-describedby="selection-guidance" .strings=${{ fieldRequired: 'Choose a required option.' }}
+      aria-describedby="selection-guidance" .strings=${{ selectValueMissing: 'Choose a required option.' }}
     ><lr-option value="one">One</lr-option></lr-select>
   </form>`);
   const picker = container.querySelector<LyraSelect>('lr-select')!;

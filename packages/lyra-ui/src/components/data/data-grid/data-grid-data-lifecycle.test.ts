@@ -21,7 +21,7 @@ it('settles a scroll request when a later filter removes its target row', async 
 
   grid.scrollToIndex(95, { align: 'start' });
   const requestedScrollTop = body.scrollTop;
-  grid.searchTerm = 'Row 1';
+  grid.query = 'Row 1';
   await grid.updateComplete;
   await nextFrame();
   await grid.updateComplete;
@@ -34,7 +34,7 @@ it('settles a scroll request when a later filter removes its target row', async 
   const filteredScrollTop = body.scrollTop;
   expect(filteredScrollTop).to.be.lessThan(requestedScrollTop / 2);
 
-  grid.searchTerm = '';
+  grid.query = '';
   await grid.updateComplete;
   await nextFrame();
   await nextFrame();

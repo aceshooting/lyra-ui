@@ -172,7 +172,7 @@ export class DataGridColumns<Row> {
   #geometryInputs(): readonly unknown[] {
     return [this.model.visibleColumns, this.settings.widths, this.viewport.measuredBodyWidth,
       this.model.selectionEnabled, this.viewport.currentFont(), this.model.epoch,
-      this.model.processedRows, this.estimatedColumnWidth({} as DataGridColumn<Row>, '')];
+      this.model.displayVersion, this.estimatedColumnWidth({} as DataGridColumn<Row>, '')];
   }
 
   #sameGeometry(left: readonly unknown[] | undefined, right: readonly unknown[]): boolean {
@@ -514,17 +514,19 @@ export class DataGridColumns<Row> {
     const proposedSort = freezeSnapshot(
       next.map((item) => Object.freeze({ ...item }))
     );
+    const sortKey = proposedSort[0]?.id ?? '';
+    const sortDir: 'asc' | 'desc' = proposedSort[0]?.desc ? 'desc' : 'asc';
     const requestEvent = this.services.emit(
       'lr-sort-request',
-      Object.freeze({ sort: proposedSort }),
+      Object.freeze({ phase: 'request' as const, sort: proposedSort, sortKey, sortDir }),
       { cancelable: true }
     );
     // Listener changes to connection, columns or sort invalidate this proposal.
     if (requestEvent.defaultPrevented || !this.host.isConnected || this.model.columnIndex.get(id) !== entry || this.host.sort !== currentSort) return;
     const previousPage = this.host.page;
     this.host.sort = next;
-    this.host.page = 0;
-    this.services.emit('lr-sort-change', Object.freeze({ sort: proposedSort }));
+    this.host.page = 1;
+    this.services.emit('lr-sort-change', Object.freeze({ phase: 'commit' as const, sort: proposedSort, sortKey, sortDir }));
     this.model.emitPageReset(previousPage);
   }
 

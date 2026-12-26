@@ -1,5 +1,5 @@
 import type { PropertyValues } from 'lit';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -211,7 +211,7 @@ export class TableNavigation<T> {
     const hasFocus = (candidate: HTMLElement): boolean => {
       if (shadowFocusTarget(this.host) === candidate) return true;
       const root = candidate.getRootNode();
-      if (root instanceof ShadowRoot) return root.activeElement === candidate;
+      if (isShadowRoot(root)) return root.activeElement === candidate;
       return this.host.ownerDocument.activeElement === candidate;
     };
 
@@ -263,7 +263,7 @@ export class TableNavigation<T> {
         const hostRoot = this.host.getRootNode();
         const matched =
           this.host.renderRoot.querySelector<HTMLElement>(target) ??
-          (hostRoot instanceof ShadowRoot ? hostRoot.querySelector<HTMLElement>(target) : null) ??
+          (isShadowRoot(hostRoot) ? hostRoot.querySelector<HTMLElement>(target) : null) ??
           this.host.ownerDocument.querySelector<HTMLElement>(target);
         if (tryFocusElement(matched)) return;
       } catch {
@@ -294,11 +294,15 @@ export class TableNavigation<T> {
     if (!origin || this.view.canonicalRowEntries().length > 0 || this.host.renderRoot.querySelector('[role="grid"]')) return;
     const empty = this.host.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
     if (!empty) return;
-    void empty.updateComplete.then(() => {
+    const focus = (): void => {
       if (!this.host.isConnected || !empty.isConnected || this.host.renderRoot.querySelector('[role="grid"]') ||
         !mayRestoreHostFocus(this.host, origin) || typeof empty.focusHeading !== 'function') return;
       empty.focusHeading({ preventScroll: true });
-    });
+    };
+    const ready = typeof empty.updateComplete?.then === 'function'
+      ? empty.updateComplete
+      : this.host.ownerDocument.defaultView?.customElements.whenDefined(empty.localName).then(() => empty.updateComplete);
+    if (ready) void ready.then(focus);
   }
 
   /** Focuses the row with `token`, else the rendered row nearest `index` (later rows first), else

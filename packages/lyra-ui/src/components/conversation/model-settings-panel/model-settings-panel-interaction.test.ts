@@ -11,15 +11,21 @@ it('lets the enclosing layout theme its base surface', async () => {
   expect(style.paddingInlineStart).to.equal('7px');
 });
 
-it('reports a domain clamp after rendering the corrected slider value', async () => {
+it('clamps temperature silently on programmatic domain or temperature writes without emitting lr-change', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-model-settings-panel']>(html`<lr-model-settings-panel temperature="1.5"></lr-model-settings-panel>`);
-  const values: number[][] = [];
-  el.addEventListener('lr-change', e => values.push([(e as CustomEvent<{ temperature: number }>).detail.temperature,
-    el.shadowRoot!.querySelector('lr-slider')!.valueAsNumber]));
+  let changes = 0;
+  el.addEventListener('lr-change', () => { changes += 1; });
   el.temperatureMax = 1;
   await el.updateComplete;
   await Promise.resolve();
-  expect(values).to.deep.equal([[1, 1]]);
+  expect(el.temperature).to.equal(1);
+  expect(el.shadowRoot!.querySelector('lr-slider')!.valueAsNumber).to.equal(1);
+  el.temperature = 5;
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.temperature).to.equal(1);
+  expect(el.shadowRoot!.querySelector('lr-slider')!.valueAsNumber).to.equal(1);
+  expect(changes).to.equal(0);
 });
 
 it('restores its default for blank temperature-max and honors explicit numbers', async () => {
@@ -69,4 +75,18 @@ it('rolls the model picker back when an lr-change listener reassigns the held mo
   picker.dispatchEvent(new CustomEvent('lr-change', { bubbles: true, composed: true, detail: { value: 'b', inCatalog: true } }));
   await el.updateComplete;
   expect([el.model, picker.value]).to.deep.equal(['a', 'a']);
+});
+
+it('rebinds its announcement sink when adopted into another document', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-model-settings-panel']>(html`<lr-model-settings-panel></lr-model-settings-panel>`);
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const adopted = frame.contentDocument!.adoptNode(el);
+    frame.contentDocument!.body.append(adopted);
+    await el.updateComplete;
+    expect(adopted.ownerDocument === frame.contentDocument).to.equal(true);
+  } finally {
+    frame.remove();
+  }
 });

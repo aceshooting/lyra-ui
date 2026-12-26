@@ -1,4 +1,5 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
@@ -80,9 +81,25 @@ it('renders a localized, keyboard-reachable clear button once the filter field h
   await el.updateComplete;
 
   expect(event.detail).to.deep.equal({ query: '', filterText: '' });
-  expect(el.filterText).to.equal('');
+  expect(el.query).to.equal('');
   expect(el.shadowRoot!.activeElement === input).to.equal(true);
   expect(el.shadowRoot!.querySelector('[part="filter-clear"]') === null).to.equal(true);
+});
+
+it('synchronizes the deprecated filterText alias with canonical query and warns once', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-table', kind: 'property', name: 'filterText' }],
+    async () => {
+      const el = await fixture<LyraTable<Row>>(html`<lr-table filterable filter-text="beta" .columns=${columns} .rows=${rows}></lr-table>`);
+      expect(el.query).to.equal('beta');
+      expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);
+      el.query = 'alpha';
+      await el.updateComplete;
+      expect(el.filterText).to.equal('alpha');
+      expect(el.shadowRoot!.querySelector('[part="row"]')?.textContent).to.contain('Alpha');
+    },
+  );
+  expect(warnings.length).to.equal(1);
 });
 
 it('emits a single lr-filter-change when the clear button is activated twice before it re-renders', async () => {
@@ -90,7 +107,7 @@ it('emits a single lr-filter-change when the clear button is activated twice bef
   el.columns = columns;
   el.rows = rows;
   el.rowKey = (r) => r.id;
-  el.filterText = 'beta';
+  el.query = 'beta';
   await el.updateComplete;
   const clearButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!;
   const details: string[] = [];
@@ -170,7 +187,7 @@ it('folds a JSON.stringify undefined result (e.g. an undefined row) to the empty
   // default filter's `?? ''` fallback must fold that to the empty string instead of matching
   // everything (or throwing) when the row itself is `undefined`.
   el.rows = [...rows, undefined as unknown as Row];
-  el.filterText = 'alpha';
+  el.query = 'alpha';
   await el.updateComplete;
 
   expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(1);
@@ -540,7 +557,7 @@ it("renders the filter placeholder color and undoes Firefox's reduced default op
 });
 
 it('keeps the query when the native cancel area is clicked and clears it through the named button', async () => {
-  const el = await fixture<LyraTable<Row>>(html`<lr-table filterable filter-text="Ada" .rows=${rows} .columns=${columns}></lr-table>`);
+  const el = await fixture<LyraTable<Row>>(html`<lr-table filterable query="Ada" .rows=${rows} .columns=${columns}></lr-table>`);
   const field = el.shadowRoot!.querySelector<HTMLInputElement>('[part="filter"]')!;
   await focusByKeyboard(field);
   const rect = field.getBoundingClientRect();
@@ -550,7 +567,7 @@ it('keeps the query when the native cancel area is clicked and clears it through
     }
     expect(field.value).to.equal('Ada');
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!.click();
-    expect(el.filterText).to.equal('');
+    expect(el.query).to.equal('');
   } finally {
     await resetMouse();
   }
@@ -1317,7 +1334,7 @@ it('filters rows of every value shape, including inherited keys and frozen recor
   el.columns = [{ key: 'id', label: 'Id', cell: (r) => String(r['id']) }];
   el.rowKey = (r) => String(r['id']);
   const matches = async (text: string): Promise<number> => {
-    el.filterText = text;
+    el.query = text;
     await el.updateComplete;
     return el.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length;
   };

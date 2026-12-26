@@ -1,5 +1,6 @@
 import type { TemplateResult } from 'lit';
-import type { LyraSize } from '../../../internal/variants.js';
+import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+export type { LyraFrame };
 import type {
   LyraClipboardWriteFailure,
   LyraClipboardWriteSuccess,
@@ -10,7 +11,8 @@ import type { LyraCsvDecimalOption } from '../../../internal/csv.js';
 /** A stable identity used by selection and expansion state. */
 export type DataGridKey = string | number;
 
-/** The two container treatments supported by `<lr-data-grid>`. */
+/** The two legacy container treatments supported by `<lr-data-grid>`.
+ * @deprecated Use {@link LyraFrame} (`'card' | 'plain'`) via the `frame` property. */
 export type DataGridAppearance = 'outlined' | 'plain';
 
 /** Row-selection behavior. The empty spelling is the declarative alias for `multiple`. */
@@ -95,6 +97,8 @@ export type DataGridEditSource = 'editor' | 'paste' | 'cut' | 'clear' | 'undo' |
 export interface DataGridCellChange<Row = Record<string, unknown>> {
   readonly rowKey: DataGridKey;
   readonly columnId: string;
+  /** The same column identifier under `<lr-table>`'s `lr-cell-edit` detail name. */
+  readonly columnKey: string;
   /** The row as it is before the change. */
   readonly row: Row;
   readonly previousValue: unknown;
@@ -231,9 +235,10 @@ export interface DataGridRequest {
   readonly sort: DataGridSortingState;
   readonly filters: readonly DataGridFilter[];
   readonly search: string;
+  /** One-based page index. */
   readonly page: number;
   readonly pageSize: number;
-  /** Zero-based index of the page's first row, `page * pageSize`, for offset/limit back ends. */
+  /** Zero-based index of the page's first row, `(page - 1) * pageSize`, for offset/limit back ends. */
   readonly offset: number;
   readonly signal: AbortSignal | undefined;
 }
@@ -348,9 +353,10 @@ export interface DataGridDataErrorDetail {
 }
 
 export interface DataGridPageDetail {
+  /** One-based page index. */
   readonly page: number;
   readonly pageSize: number;
-  /** Zero-based index of the page's first row, `page * pageSize`, for offset/limit back ends. */
+  /** Zero-based index of the page's first row, `(page - 1) * pageSize`, for offset/limit back ends. */
   readonly offset: number;
 }
 
@@ -399,19 +405,39 @@ export interface LyraDataGridEventMap<Row = Record<string, unknown>> {
   /** `exportDataAsCsv()` could not start its download. */
   'lr-export-error': CustomEvent<Readonly<{ format: 'csv'; error: unknown }>>;
   'lr-filter-change': CustomEvent<Readonly<{ filters: readonly DataGridFilter[] }>>;
-  'lr-search-change': CustomEvent<Readonly<{ searchTerm: string }>>;
+  'lr-search-change': CustomEvent<
+    Readonly<{
+      query: string;
+      /** @deprecated Use `query`. */
+      searchTerm: string;
+    }>
+  >;
   'lr-group-collapse': CustomEvent<Readonly<DataGridGroupDetail<Row>>>;
   'lr-group-expand': CustomEvent<Readonly<DataGridGroupDetail<Row>>>;
   'lr-activate': CustomEvent<Readonly<{ value: number }>>;
   'lr-before-page-change': CustomEvent<DataGridPageDetail>;
   'lr-row-select-request': CustomEvent<Readonly<{ selectedRowKeys: readonly DataGridKey[] }>>;
-  'lr-row-expand-request': CustomEvent<Readonly<DataGridRowDetail<Row> & { expanded: boolean }>>;
+  'lr-row-expand-request': CustomEvent<Readonly<{ row: Row; rowKey: DataGridKey; expanded: boolean }>>;
   'lr-page-change': CustomEvent<DataGridPageDetail>;
   'lr-row-collapse': CustomEvent<DataGridRowDetail<Row>>;
   'lr-row-expand': CustomEvent<DataGridRowDetail<Row>>;
   'lr-row-select': CustomEvent<Readonly<DataGridSelectionDetail<Row>>>;
-  'lr-sort-request': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
-  'lr-sort-change': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
+  'lr-sort-request': CustomEvent<
+    Readonly<{
+      phase: 'request';
+      sort: DataGridSortingState;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }>
+  >;
+  'lr-sort-change': CustomEvent<
+    Readonly<{
+      phase: 'commit';
+      sort: DataGridSortingState;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }>
+  >;
   /** The on-demand editing module failed to load; the grid stays read-only. */
   'lr-editing-error': CustomEvent<null>;
   /** Cancelable proposal of one or more cell value changes. */

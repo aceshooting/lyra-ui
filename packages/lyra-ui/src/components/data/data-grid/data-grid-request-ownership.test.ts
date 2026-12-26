@@ -35,7 +35,7 @@ describe('data grid server request ownership', () => {
       const requests: string[] = [];
       grid.dataSource = async () => { obsoleteCalls++; return { rows: previous, total: 1 }; };
       grid.addEventListener(eventName, () => {
-        grid.searchTerm = 'replacement';
+        grid.query = 'replacement';
         grid.dataSource = async request => {
           requests.push(request.search);
           return { rows: current, total: 1 };
@@ -71,7 +71,7 @@ describe('data grid server request ownership', () => {
     grid.addEventListener('lr-data-error', event => errors.push(event.detail.error));
     grid.dataSource = request => new Promise((resolve, reject) => pending.push({ request, resolve, reject }));
     const first = grid.reload();
-    grid.searchTerm = 'replacement';
+    grid.query = 'replacement';
     const second = grid.reload();
     expect(pending.length).to.equal(2);
     expect(pending[0]!.request.signal?.aborted).to.equal(true);

@@ -22,7 +22,7 @@ describe('data-grid canonical output and interaction', () => {
     expect(element.getColumnFacets('value').uniqueValues.get('One')).to.equal(1);
     expect(element.getDataAsCsv()).to.equal('Value\r\nOne\r\nTwo');
     expect(element.getVisibleRows().map((entry) => entry.id)).to.deep.equal(['first']);
-    element.page = 1;
+    element.page = 2;
     await element.updateComplete;
     expect(element.getVisibleRows().map((entry) => entry.id)).to.deep.equal(['second']);
     expect(element.shadowRoot!.querySelector('[role="gridcell"]')?.textContent?.trim()).to.equal('Two');

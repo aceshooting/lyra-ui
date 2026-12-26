@@ -294,7 +294,7 @@ it("filters from the column panel and reports the controlled filter state", asyn
     { id: "team", value: "compiler" },
   ]);
   expect(event.cancelable).to.equal(false);
-  expect(element.page).to.equal(0);
+  expect(element.page).to.equal(1);
   expect(element.getProcessedRows().map((row) => row.id)).to.deep.equal([1, 3]);
 
   const search = element.shadowRoot!.querySelector(
@@ -907,8 +907,8 @@ it("ignores search and filter inputs, or a select-all checkbox, whose native pro
   }
   await element.updateComplete;
   expect(
-    element.searchTerm,
-    "a non-string .value falls back to the current search term"
+    element.query,
+    "a non-string .value falls back to the current search query"
   ).to.equal("");
 
   (

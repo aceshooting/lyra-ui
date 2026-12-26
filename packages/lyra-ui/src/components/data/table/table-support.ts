@@ -702,9 +702,15 @@ export function sanitizeCellStyle(cellStyle: unknown): Record<string, string> | 
     const property = normalizeStyleProperty(rawProperty.trim());
     const key = `${property}\u0000${value}`;
     let verdict = cellDeclarationVerdicts.get(key);
-    if (verdict === undefined) {
+    if (verdict !== undefined) {
+      cellDeclarationVerdicts.delete(key);
+      cellDeclarationVerdicts.set(key, verdict);
+    } else {
       verdict = sanitizeCssDeclarationValue(property, value) ?? '';
-      if (cellDeclarationVerdicts.size >= CELL_DECLARATION_CACHE_LIMIT) cellDeclarationVerdicts.clear();
+      if (cellDeclarationVerdicts.size >= CELL_DECLARATION_CACHE_LIMIT) {
+        const oldest = cellDeclarationVerdicts.keys().next().value;
+        if (oldest !== undefined) cellDeclarationVerdicts.delete(oldest);
+      }
       cellDeclarationVerdicts.set(key, verdict);
     }
     if (verdict) (safe ??= Object.create(null) as Record<string, string>)[property] = verdict;
@@ -757,6 +763,42 @@ function needsJsonStringEscape(text: string): boolean {
     if (code < 0x20 || code === 34 || code === 92 || (code >= 0xd800 && code <= 0xdfff)) return true;
   }
   return false;
+}
+
+/** Verifies a nested container can be traversed without throwing accessors, avoiding
+ *  `JSON.stringify` string allocations once a row has already matched. */
+function validateNestedReadable(
+  root: object,
+  value: object,
+  seen: Set<object> | undefined,
+): Set<object> | undefined {
+  if (value === root || seen?.has(value)) return seen;
+  let tracker = seen;
+  const stack: object[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    if (current === root || tracker?.has(current)) continue;
+    const proto = Object.getPrototypeOf(current) as object | null;
+    if (proto === Date.prototype && !Object.hasOwn(current, 'toJSON')) continue;
+    let tracked = false;
+    const visit = (item: unknown): void => {
+      if (typeof item !== 'object' || item === null) return;
+      if (!tracked) {
+        tracker ??= new Set<object>();
+        tracker.add(current);
+        tracked = true;
+      }
+      if (item !== root && !tracker!.has(item)) stack.push(item);
+    };
+    if (Array.isArray(current)) {
+      for (let index = 0; index < current.length; index += 1) visit(current[index]);
+    } else {
+      for (const prop in current) {
+        if (Object.hasOwn(current, prop)) visit((current as Record<string, unknown>)[prop]);
+      }
+    }
+  }
+  return tracker;
 }
 
 function serializeNestedValue(
@@ -932,18 +974,25 @@ export function createRowFilterMatcher(
         const type = typeof value;
         if (type === 'function' || type === 'symbol') continue;
         if (type === 'object' && value !== null) {
-          const nested = serializeNestedValue(row, value, seen);
-          seen = nested.seen;
           if (!matched) {
             let keyHit = keyMatches.get(key);
             if (keyHit === undefined) {
               keyHit = foldSearchText(key, locale).includes(normalizedNeedle);
               keyMatches.set(key, keyHit);
             }
-            if (keyHit || (nested.text !== '' && foldSearchText(nested.text, locale).includes(normalizedNeedle))) {
+            if (keyHit) {
+              matched = true;
+              seen = validateNestedReadable(row, value, seen);
+              continue;
+            }
+            const nested = serializeNestedValue(row, value, seen);
+            seen = nested.seen;
+            if (nested.text !== '' && foldSearchText(nested.text, locale).includes(normalizedNeedle)) {
               matched = true;
             }
+            continue;
           }
+          seen = validateNestedReadable(row, value, seen);
           continue;
         }
         if (matched) continue;
@@ -1041,7 +1090,7 @@ export interface LyraTableEventMap<T = unknown, K extends string | number = stri
   /** Same shape as `lr-before-page-change`: one-based `page`; `offset` is `(page - 1) * pageSize`. */
   'lr-page-change': CustomEvent<Readonly<{ page: number; pageSize: number; offset: number }>>;
   'lr-cell-input': CustomEvent<TableCellInputDetail<T>>;
-  'lr-cell-edit': CustomEvent<Readonly<{ row: T; columnKey: string; value: string | number }>>;
-  'lr-column-resize-request': CustomEvent<Readonly<{ columnKey: string; width: number }>>;
-  'lr-column-resize': CustomEvent<Readonly<{ columnKey: string; width: number }>>;
+  'lr-cell-edit': CustomEvent<Readonly<{ row: T; rowKey: K; columnKey: string; columnId: string; value: string | number }>>;
+  'lr-column-resize-request': CustomEvent<Readonly<{ columnKey: string; columnId: string; width: number }>>;
+  'lr-column-resize': CustomEvent<Readonly<{ columnKey: string; columnId: string; width: number; finished: boolean }>>;
 }

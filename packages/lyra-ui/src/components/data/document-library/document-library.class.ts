@@ -1,4 +1,4 @@
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraCursorNavigationState } from '../../../data-sources.js';
 import { setSourcePageScope, sourcePageScope, shareSourcePageQueries } from '../../../internal/source-page-scope.js';
 import type { LibraryDocument, LibraryDocumentSortKey } from './document-library-types.js';
@@ -367,7 +367,12 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
     event.stopPropagation();
-    if (this.isCurrentTableEvent(event) && this.sourceMode) this.sourcePage = event.detail.page - 1;
+    if (!this.isCurrentTableEvent(event)) return;
+    if (this.sourceMode) {
+      this.sourcePage = event.detail.page - 1;
+      return;
+    }
+    if (this.rendersTableContent) this.ensureTableLazyChildren();
   };
 
   private documentLimit = MAX_LIBRARY_COLLECTION_ENTRIES;
@@ -608,8 +613,23 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.cursor.adopted();
   }
 
-  /** Whether the latest render produced the tag facet, the one child whose registration is deferred. */
+  /** Whether the latest render produced the tag facet or rendered table rows/headers needing deferred cell children. */
   private rendersTagFilter = false;
+  private rendersTableContent = false;
+
+  private ensureTableLazyChildren(): void {
+    const table = this.renderRoot.querySelector<
+      HTMLElement & { readonly renderRoot?: ParentNode; readonly updateComplete?: Promise<unknown> }
+    >('[part="table"]');
+    if (!table) return;
+    trackLazyChildLoad(
+      this,
+      Promise.resolve(table.updateComplete).then(() => {
+        if (!this.isConnected || !table.isConnected || !table.renderRoot) return undefined;
+        return loadLazyChildren('document-library', table.renderRoot);
+      }),
+    );
+  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -618,6 +638,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.rendersTagFilter) ensureLazyChildren(this, 'document-library');
+    if (this.rendersTableContent) this.ensureTableLazyChildren();
     if (this.pageSource.announcementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
       (changed.has('documents') || changed.has('maxDocuments'))) {
       this.announcements.announcePolite(this.localize('documentLibraryOmitted', undefined, { count: this.documentsTruncated }));
@@ -873,7 +894,10 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
         : this.localize('documentLibraryNoMatchesHeading');
 
     const omittedTags = this.sourceMode ? facetTotal - tags.length : tags.length - MAX_TAG_FACETS;
+    const tableLoading = this.loading || (this.cursorMode && this.cursorNavigation.status === 'loading') || (this.sourceMode && this.pageSource.pages.state.pending);
+    const tableError = this.error || (this.cursorMode && this.cursorNavigation.status === 'error') || (this.sourceMode && !!(this.pageSource.failure || this.pageSource.pages.state.error));
     this.rendersTagFilter = tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0);
+    this.rendersTableContent = !tableLoading && (visible.length > 0 || tableError);
     return html`<div part="base" role="region" aria-label=${label}>
         <div part="toolbar">
           <lr-input .strings=${this.strings}

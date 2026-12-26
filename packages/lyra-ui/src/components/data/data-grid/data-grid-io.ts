@@ -7,7 +7,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { finiteCount, finiteRange } from '../../../internal/numbers.js';
+import { finiteCount, finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import type { DirectClipboardAttempt } from './data-grid-export.js';
 import { columnId, columnValue, filterList, filterRows, finiteValue, rowsAsDelimited, searchRows } from './data-grid-processing.js';
@@ -149,7 +149,7 @@ export interface GridStateTarget<Row> {
   columnOrder: readonly string[];
   sort: SortingState;
   filters: readonly DataGridFilter[];
-  searchTerm: string;
+  query: string;
   selectedRowKeys: readonly DataGridKey[];
   expandedRowKeys: readonly DataGridKey[];
   page: number;
@@ -188,7 +188,7 @@ export function serializeGridState<Row>(
     pinning: Object.freeze(Object.fromEntries(settings.pinning)),
     sort: snapshotSort(host.sort),
     filters: snapshotFilters(host.filters),
-    search: host.searchTerm,
+    search: host.query ?? '',
     selectedRowKeys: freezeSnapshot(host.selectedRowKeys),
     expandedRowKeys: freezeSnapshot(host.expandedKeys),
     selectedKeys: freezeSnapshot(host.selectedRowKeys),
@@ -234,7 +234,7 @@ export function applyGridState<Row>(
     target.sort = boundedEntries(state.sort, knownRecord<DataGridSortingState[number]>);
   if (isList(state.filters))
     target.filters = boundedEntries(state.filters, knownRecord<DataGridFilter>);
-  if (typeof state.search === 'string') target.searchTerm = state.search;
+  if (typeof state.search === 'string') target.query = state.search;
   const selectedRowKeys = isList(state.selectedRowKeys)
     ? state.selectedRowKeys
     : isList(state.selectedKeys)
@@ -247,7 +247,7 @@ export function applyGridState<Row>(
       : undefined;
   if (selectedRowKeys) target.selectedRowKeys = selectedRowKeys;
   if (expandedRowKeys) target.expandedRowKeys = expandedRowKeys;
-  if (state.page !== undefined) target.page = finiteCount(state.page);
+  if (state.page !== undefined) target.page = finiteInteger(state.page, 1, 1);
   if (state.pageSize !== undefined)
     target.pageSize = finiteCount(state.pageSize);
 }
@@ -269,7 +269,7 @@ export function computeColumnFacets<Row>(
   const rows = searchRows(
     filterRows(model.canonicalRootRows, host.columns, otherFilters, locale),
     host.columns,
-    host.searchTerm,
+    host.query ?? '',
     locale,
     host.searchFn,
   );
@@ -396,7 +396,7 @@ export function applyCellPatches<Row>(
     host.groupBy !== null ||
     host.error ||
     host.loading ||
-    host.searchTerm.trim() !== '' ||
+    (host.query ?? '').trim() !== '' ||
     target.hasTruncatedSource;
   const sortedIds = host.sort.length > 0 ? new Set(host.sort.map((entry) => entry.id)) : undefined;
   const filteredIds = host.filters.length > 0 ? new Set(host.filters.map((entry) => entry.id)) : undefined;

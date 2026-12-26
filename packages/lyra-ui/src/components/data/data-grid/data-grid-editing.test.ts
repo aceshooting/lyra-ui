@@ -119,6 +119,9 @@ describe('data-grid editing', () => {
     expect(names(element)[0]).to.equal('Washer:3:false:s');
     expect(requests.map((detail) => `${detail.source}:${detail.changes[0]!.previousValue}>${detail.changes[0]!.value}`))
       .to.deep.equal(['editor:Bolt>Washer']);
+    expect(requests[0]!.changes[0]!.columnId).to.equal('name');
+    expect(requests[0]!.changes[0]!.columnKey).to.equal('name');
+    expect(commits[0]!.changes[0]!.columnKey).to.equal('name');
     expect(commits[0]!.changes[0]!.nextRow.name).to.equal('Washer');
     expect(commits[0]!.data.map((row) => row.name)).to.deep.equal(element.data.map((row) => row.name));
     expect(editor(element) === null, 'no editor').to.equal(true);

@@ -49,30 +49,17 @@ export class DataGridSelection<Row> {
 
   pageSelectAllState(): { readonly total: number; readonly selected: number } {
     if (!this.host.childRows && !this.host.selectableRows && this.model.selectionEnabled) {
-      const total = this.model.isFlatDisplay
-        ? this.model.displayCount
-        : Math.min(this.model.pageRows.length, this.services.rowLimit);
+      if (this.model.isFlatDisplay) {
+        const total = this.model.displayCount;
+        const selectedKeys = this.host.selectedKeys;
+        if (selectedKeys.length === 0 || total === 0) return { total, selected: 0 };
+        return { total, selected: this.model.countSelectedInFlatPage(selectedKeys) };
+      }
+      const rows = this.model.pageRows;
+      const total = Math.min(rows.length, this.services.rowLimit);
       const selectedKeys = this.host.selectedKeys;
       if (selectedKeys.length === 0 || total === 0) return { total, selected: 0 };
-      const rows = this.model.pageRows;
       return this.model.memoize('selectAllFlat', [rows, this.model.epoch, selectedKeys, total], () => {
-        const byKey = this.model.flatPageKeyMap();
-        if (byKey && byKey.size === total && selectedKeys.length < total) {
-          let selected = 0;
-          if (selectedKeys.length === 1) {
-            if (byKey.has(selectedKeys[0]!)) selected = 1;
-          } else {
-            const seen = new Set<DataGridKey>();
-            for (let index = 0; index < selectedKeys.length; index += 1) {
-              const key = selectedKeys[index]!;
-              if (byKey.has(key) && !seen.has(key)) {
-                seen.add(key);
-                selected += 1;
-              }
-            }
-          }
-          return { total, selected };
-        }
         let selected = 0;
         for (let index = 0; index < total; index += 1) {
           if (arrayHasKey(selectedKeys, this.model.keyForRow(rows[index]!))) selected += 1;
@@ -162,29 +149,39 @@ export class DataGridSelection<Row> {
     event?: MouseEvent
   ): void {
     if (!this.canSelect(item.row)) return;
-    const { items: selectableItems, positions } = this.model.memoize('selectableDisplay',
-      [this.model.displayItems, this.host.selectable, this.host.selectableRows], () => {
-        const items = this.model.displayItems.filter((candidate): candidate is DataDisplayRow<Row> =>
-          candidate.kind === 'row' && this.canSelect(candidate.row));
-        return { items, positions: new Map(items.map((candidate, position) => [candidate.key, position])) };
-      });
-    const position = positions.get(item.key) ?? -1;
-    // Re-find the clicked row in the current view so sorting, filtering, paging or expansion cannot
-    // shift the range.
-    const anchor = this.lastSelectedKey === undefined ? -1 : positions.get(this.lastSelectedKey) ?? -1;
-    let affected = [item];
+    let affected: DataDisplayRow<Row>[] = [item];
     if (
       event?.shiftKey &&
       this.host.selectionMode === 'multiple' &&
-      anchor >= 0 &&
-      position >= 0
+      this.lastSelectedKey !== undefined
     ) {
-      const from = Math.min(anchor, position);
-      const to = Math.max(anchor, position);
-      affected = selectableItems.slice(from, to + 1);
+      if (this.model.isFlatDisplay) {
+        const range = this.model.flatSelectionRange(
+          this.lastSelectedKey,
+          item.key,
+          (row) => this.canSelect(row),
+        );
+        if (range && range.length > 0) affected = range;
+      } else {
+        const { items: selectableItems, positions } = this.model.memoize('selectableDisplay',
+          [this.model.displayItems, this.host.selectable, this.host.selectableRows], () => {
+            const items = this.model.displayItems.filter((candidate): candidate is DataDisplayRow<Row> =>
+              candidate.kind === 'row' && this.canSelect(candidate.row));
+            return { items, positions: new Map(items.map((candidate, position) => [candidate.key, position])) };
+          });
+        const position = positions.get(item.key) ?? -1;
+        // Re-find the clicked row in the current view so sorting, filtering, paging or expansion cannot
+        // shift the range.
+        const anchor = positions.get(this.lastSelectedKey) ?? -1;
+        if (anchor >= 0 && position >= 0) {
+          const from = Math.min(anchor, position);
+          const to = Math.max(anchor, position);
+          affected = selectableItems.slice(from, to + 1);
+        }
+      }
     }
     const descendants =
-      this.host.selectionMode === 'multiple'
+      this.host.selectionMode === 'multiple' && this.host.childRows !== null
         ? affected
             .flatMap((candidate) => this.#descendantRows(candidate.row))
             .filter((row) => this.canSelect(row))
@@ -310,7 +307,7 @@ export class DataGridSelection<Row> {
   ): void {
     const { expandedKeys, data, rowKey, rowDetail, childRows } = this.host;
     const expanded = arrayHasKey(expandedKeys, item.key);
-    const detail = Object.freeze({ rowKey: item.key, key: item.key, row: item.row, expanded: !expanded });
+    const detail = Object.freeze({ row: item.row, rowKey: item.key, expanded: !expanded });
     if (emitUserEvent && (this.services.emit('lr-row-expand-request', detail, { cancelable: true }).defaultPrevented ||
       !this.host.isConnected || this.host.expandedKeys !== expandedKeys || this.host.data !== data ||
       this.host.rowKey !== rowKey || this.host.rowDetail !== rowDetail || this.host.childRows !== childRows)) return;

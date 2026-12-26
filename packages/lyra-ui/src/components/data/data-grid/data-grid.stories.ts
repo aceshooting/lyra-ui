@@ -425,7 +425,7 @@ export const ServerData: Story = {
         const filtered = rows.filter((row) =>
           row.name.toLowerCase().includes(request.search.toLowerCase())
         );
-        const start = request.page * request.pageSize;
+        const start = request.offset;
         return {
           rows: filtered.slice(start, start + request.pageSize),
           total: filtered.length,
@@ -451,7 +451,7 @@ export const CustomStates: Story = {
       </lr-data-grid>
       <lr-data-grid
         label="Filtered roster"
-        .searchTerm=${"not present"}
+        .query=${'not present'}
         .columns=${columns}
         .data=${rows}
       >

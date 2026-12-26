@@ -8,6 +8,7 @@ import { render } from 'lit';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 
 type Row = { id: string; name: string };
@@ -17,20 +18,33 @@ const rowKey = (row: Row) => row.id;
 
 
 describe('table live derived rows and responsive bands', () => {
-  it('treats removed filter-text as absence and recovers without changing null readback', async () => {
-    const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filter-text="z" .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
+  it('treats removed query and deprecated filter-text as absence and recovers without changing null readback', async () => {
+    const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" query="z" .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
     expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(1);
-    element.removeAttribute('filter-text');
+    element.removeAttribute('query');
     await element.updateComplete;
-    expect(element.filterText as unknown).to.equal(null);
+    expect(element.query as unknown).to.equal(null);
     expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
-    element.setAttribute('filter-text', 'z');
+    element.setAttribute('query', 'z');
     await element.updateComplete;
     expect(element.shadowRoot!.querySelector('tbody tr[data-row-key]')?.textContent).to.contain('z');
-    element.setAttribute('filter-text', '');
+    element.setAttribute('query', '');
     await element.updateComplete;
-    expect(element.filterText).to.equal('');
+    expect(element.query).to.equal('');
     expect(element.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
+
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-table', kind: 'property', name: 'filterText' }],
+      async () => {
+        const legacy = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filter-text="z" .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
+        expect(legacy.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(1);
+        legacy.removeAttribute('filter-text');
+        await legacy.updateComplete;
+        expect(legacy.filterText as unknown).to.equal(null);
+        expect(legacy.shadowRoot!.querySelectorAll('tbody tr[data-row-key]').length).to.equal(2);
+      },
+    );
+    expect(warnings.length).to.equal(1);
   });
 
   for (const inherited of [false, true]) {
@@ -167,7 +181,7 @@ describe('viewRows / pageRows', () => {
     // Pagination never affects viewRows.
     expect(element.viewRows.map((row) => row.id)).to.deep.equal(['b', 'c', 'a']);
 
-    element.filterText = 'Gamma';
+    element.query = 'Gamma';
     await element.updateComplete;
     expect(element.viewRows.map((row) => row.id)).to.deep.equal(['c']);
     expect(element.pageRows.map((row) => row.id)).to.deep.equal(['c']);
@@ -1017,7 +1031,7 @@ describe('table modified arrows', () => {
 
 describe('table filtered to zero rows', () => {
   it('says "No matches" when rows exist but the filter excludes them all, and "No data" when empty', async () => {
-    const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filterable filter-text="nothing-matches"
+    const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filterable query="nothing-matches"
       .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
     const heading = () => element.shadowRoot!.querySelector('lr-empty')?.getAttribute('heading');
     expect(heading()).to.equal('No matches');
@@ -1174,7 +1188,7 @@ describe('table structure and boundary hardening', () => {
   it('drops the editable-cell and filter-clear transitions under forced colors', async () => {
     await setForcedColors('active');
     try {
-      const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filterable filter-text="z"
+      const element = await fixture<LyraTable<Row>>(html`<lr-table caption="Names" filterable query="z"
         .rows=${rows} .columns=${columns} .rowKey=${rowKey}></lr-table>`);
       if (!matchMedia('(forced-colors: active)').matches) return;
       const cell = element.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-editable]')!;

@@ -75,7 +75,7 @@ it('preserves callable row identity through tree filtering and descendant select
   expect(grid.selectedKeys).to.deep.equal(['parent', 'child']);
   expect(grid.selectedRows[0] === parent).to.equal(true);
   expect(grid.selectedRows[1] === child).to.equal(true);
-  grid.searchTerm = 'Needle';
+  grid.query = 'Needle';
   await grid.updateComplete;
   expect(grid.getVisibleRows().length).to.equal(1);
   expect(grid.getVisibleRows()[0] === parent).to.equal(true);
@@ -109,7 +109,7 @@ it('sorts large columns whose values defeat the fast typed paths', async () => {
   grid.sort = [{ id: 'same', desc: true }];
   await grid.updateComplete;
   expect(grid.getProcessedRows().slice(0, 2).map((row) => row.id)).to.deep.equal([2, 5]);
-  grid.searchTerm = 'd1';
+  grid.query = 'd1';
   await grid.updateComplete;
   expect(grid.getProcessedRows().every((row) => row.nested !== null)).to.equal(true);
 });

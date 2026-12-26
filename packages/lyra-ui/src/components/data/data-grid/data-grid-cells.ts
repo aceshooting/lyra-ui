@@ -257,6 +257,7 @@ export class DataGridCells<Row> {
    * detail panel or group. Inline start collapses it or visits its parent. Unhandled arrows move
    * between cells. */
   private handleDisclosureKey(direction: number, rowPosition: number): boolean {
+    if (this.model.isFlatDisplay && this.host.rowDetail === null) return false;
     const items = this.model.displayItems;
     const item = items[rowPosition];
     if (!item) return false;

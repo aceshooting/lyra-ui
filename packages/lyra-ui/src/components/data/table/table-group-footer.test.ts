@@ -119,7 +119,7 @@ it('summarizes the whole filtered group and renders it only on the page holding 
   el.page = 2;
   await el.updateComplete;
   expect(bodySequence(el)).to.deep.equal(['G:South', 'R:s2', 'R:s3', 'F:|Σ 11']);
-  el.filterText = 'Pens';
+  el.query = 'Pens';
   el.page = 1;
   await el.updateComplete;
   expect(bodySequence(el)).to.deep.equal(['G:North', 'R:n1', 'F:|Σ 5']);

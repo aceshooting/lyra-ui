@@ -860,11 +860,11 @@ it('keeps capped paginated rows and expanded details from extending the outer pa
   base.scrollTop = base.scrollHeight;
   expect(base.scrollTop).to.be.greaterThan(0);
   el.filterable = true;
-  el.filterText = 'no matching account';
+  el.query = 'no matching account';
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(0);
   expect(document.documentElement.scrollHeight).to.be.at.most(documentLimit());
-  el.filterText = '';
+  el.query = '';
   for (const visibleRows of [allRows.slice(0, 2), []]) {
     el.expandedRowKeys = new Set();
     el.rows = visibleRows;

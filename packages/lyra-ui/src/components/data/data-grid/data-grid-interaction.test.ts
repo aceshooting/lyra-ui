@@ -88,7 +88,7 @@ it("renders a localized, keyboard-reachable clear button once the toolbar search
   await element.updateComplete;
 
   expect(search.value).to.equal("");
-  expect(element.searchTerm).to.equal("");
+  expect(element.query).to.equal("");
   expect(element.shadowRoot!.activeElement === search).to.be.true;
   expect(element.shadowRoot!.querySelector('[part="search-clear"]') === null).to.be.true;
 });
@@ -412,7 +412,7 @@ it("paginates client rows, clamps navigation, and reports page-size changes", as
     <lr-data-grid
       label="People"
       paginate
-      page="1"
+      page="2"
       page-size="2"
       .pageSizeOptions=${[1, 2]}
       .columns=${columns}
@@ -428,7 +428,7 @@ it("paginates client rows, clamps navigation, and reports page-size changes", as
       '[part~="previous-button"]'
     ) as HTMLButtonElement
   ).click();
-  expect((await previousEvent).detail).to.deep.equal({ page: 0, pageSize: 2, offset: 0 });
+  expect((await previousEvent).detail).to.deep.equal({ page: 1, pageSize: 2, offset: 0 });
   expect(element.getVisibleRows().map((row) => row.id)).to.deep.equal([1, 2]);
 
   const size = element.shadowRoot!.querySelector(
@@ -437,7 +437,7 @@ it("paginates client rows, clamps navigation, and reports page-size changes", as
   size.value = "1";
   const sizeEvent = oneEvent(element, "lr-page-change");
   size.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-  expect((await sizeEvent).detail).to.deep.equal({ page: 0, pageSize: 1, offset: 0 });
+  expect((await sizeEvent).detail).to.deep.equal({ page: 1, pageSize: 1, offset: 0 });
   expect(element.pageCount).to.equal(3);
 });
 
@@ -462,7 +462,7 @@ it("uses the three exact empty/loading/no-results slots", async () => {
   `);
   expect(element.shadowRoot!.querySelector('slot[name="loading"]')).to.exist;
   element.loading = false;
-  element.searchTerm = "missing";
+  element.query = "missing";
   await element.updateComplete;
   expect(element.shadowRoot!.querySelector('slot[name="no-results"]')).to.exist;
 });
@@ -761,8 +761,8 @@ it("reads the page and search term from their own pager and toolbar controls", a
   search.value = "compiler";
   search.dispatchEvent(new Event("input", { bubbles: true }));
   await element.updateComplete;
-  expect(element.searchTerm).to.equal("compiler");
-  expect(element.page).to.equal(0);
+  expect(element.query).to.equal("compiler");
+  expect(element.page).to.equal(1);
 
   const sizeSelect =
     element.shadowRoot!.querySelector<HTMLSelectElement>('[part="page-size"]')!;
@@ -770,7 +770,7 @@ it("reads the page and search term from their own pager and toolbar controls", a
   sizeSelect.value = "10";
   sizeSelect.dispatchEvent(new Event("change", { bubbles: true }));
   expect((await resized).detail.pageSize).to.equal(10);
-  expect(element.page).to.equal(0);
+  expect(element.page).to.equal(1);
 });
 
 it("resizes a column in the RTL-appropriate direction by pointer and by keyboard", async () => {
@@ -1270,7 +1270,7 @@ it("uses one effective page across synchronous rows, state, and pager rendering"
   `);
   element.page = 999;
   expect(element.getVisibleRows().map((row) => row.id)).to.deep.equal([3]);
-  expect(element.getState().page).to.equal(2);
+  expect(element.getState().page).to.equal(3);
   await element.updateComplete;
   expect(
     element.shadowRoot!.querySelector('lr-pagination')!.shadowRoot!.querySelector('[part~="page-current"]')?.textContent?.trim()
@@ -1440,7 +1440,7 @@ it('preserves focus moved outside the pager by an lr-page-change listener', asyn
 
 it('keeps the focus destination chosen by a search-clear listener', async () => {
   const element = await dataGrid(html`
-    <lr-data-grid with-search .searchTerm=${'ada'} label="People" .columns=${columns} .data=${rows}></lr-data-grid>
+    <lr-data-grid with-search .query=${'ada'} label="People" .columns=${columns} .data=${rows}></lr-data-grid>
   `);
   const other = document.createElement('button');
   element.after(other);
@@ -1544,7 +1544,7 @@ describe('data-grid header pointer origins and internal events', () => {
       const filter = element.shadowRoot!.querySelector<HTMLInputElement>('[part="filter-panel"] input')!;
       filter.value = 'R';
       filter.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      element.searchTerm = '';
+      element.query = '';
       element.filters = [];
       await element.updateComplete;
       expect(element.startEditing(1, 'name')).to.equal(true);
@@ -1554,7 +1554,7 @@ describe('data-grid header pointer origins and internal events', () => {
       editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       await element.updateComplete;
       expect(leaked).to.equal(0);
-      expect(element.searchTerm).to.equal('');
+      expect(element.query).to.equal('');
     } finally {
       element.removeEventListener('input', count);
     }

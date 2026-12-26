@@ -1,10 +1,10 @@
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
-import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import type { TemplateResult, PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
@@ -17,25 +17,20 @@ import {
 } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
-import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
-import { definePersistedProperty, isPersistedPropertyExplicitlySet } from '../../../internal/persisted-restore.js';
+import { definePersistedProperty } from '../../../internal/persisted-restore.js';
 import { styles } from './table.styles.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
-import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
-import { renderDataState } from '../../../internal/data-state-renderer.js';
 import {
   DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE,
   MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, MISSING_ACCESSIBLE_NAME_WARNING,
-  keySet, storedKeyList, isCompactEmptySize,
+  keySet, storedKeyList,
   TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY,
   TABLE_PAGINATION_FORMAT, TABLE_SELECTION_MODE, TABLE_EXPANSION_MODE, TABLE_SORT_MODE,
   TABLE_SCROLL_MODE, TABLE_PAGINATION_MODE, TABLE_LOADING_APPEARANCE, TABLE_SORT_DIRECTION,
   normalizedEditTrigger, encodeKey, resolveEffectiveTableLayout,
-  type TableLoadingAppearance, type OwnedAnimationFrame, type TableSelectionMode, type TableExpansionMode,
+  type TableLoadingAppearance, type TableSelectionMode, type TableExpansionMode,
   type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection,
   type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes,
   type TableGroupFooter, type TableColumn, type TableMoreFocusTarget, type LyraTableEventMap
@@ -45,12 +40,10 @@ import { TableGeometry } from './table-geometry.js';
 import { TableNavigation } from './table-navigation.js';
 import { TableEditing } from './table-editing.js';
 import { TableResize } from './table-resize.js';
-import {
-  normalizeTableColumns, admitTableRows, trimKeySetToLimit, warnInertPriorityConfig
-} from './table-collection.js';
-import {
-  renderTableSpinner, renderTableEmptyState, renderTableGrid, renderTableShell
-} from './table-render.js';
+import { normalizeTableColumns, admitTableRows, trimKeySetToLimit } from './table-collection.js';
+import { TableActions } from './table-actions.js';
+import { TableLifecycle } from './table-lifecycle.js';
+import { renderTableHost } from './table-host-render.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn, LYRA_DEFAULT_showAllColumns, LYRA_DEFAULT_showFewerColumns, LYRA_DEFAULT_tableAdditionalColumns, LYRA_DEFAULT_tableEditCell, LYRA_DEFAULT_tableEditCellInRow, LYRA_DEFAULT_tableFilterLabel, LYRA_DEFAULT_tableFilterPlaceholder, LYRA_DEFAULT_tableLoading, LYRA_DEFAULT_tableLoadingMore, LYRA_DEFAULT_tableRowLimit, LYRA_DEFAULT_tableRowTotal } from '../../../internal/default-strings/data.generated.js';
@@ -91,9 +84,9 @@ const DEFAULT_PAGE_SIZE = 100;
  * @event lr-page-change - Accepted page or page-size navigation (`detail: { page, pageSize, offset }`).
  * @event lr-cell-input - Non-cancelable live editor input or rejected constrained numeric commit
  *   (`detail: { row, columnKey, rawValue, value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`).
- * @event lr-cell-edit - Inline editor committed a value (`detail: { row, columnKey, value }`).
- * @event lr-column-resize-request - Cancelable final drag or keyboard resize proposal (`detail: { columnKey, width }`).
- * @event lr-column-resize - Non-cancelable live pointer preview or accepted resize width in CSS pixels (`detail: { columnKey, width }`).
+ * @event lr-cell-edit - Inline editor committed a value (`detail: { row, rowKey, columnKey, columnId, value }`).
+ * @event lr-column-resize-request - Cancelable final drag or keyboard resize proposal (`detail: { columnKey, columnId, width }`).
+ * @event lr-column-resize - Non-cancelable live pointer preview or accepted resize width in CSS pixels (`detail: { columnKey, columnId, width, finished }`).
  * @event {FocusEvent} focus - Re-dispatched from internal filter and cell-editor native inputs.
  * @event {FocusEvent} blur - Re-dispatched from internal filter and cell-editor native inputs.
  * @slot empty - Replaces the built-in empty state on data-empty branches.
@@ -308,6 +301,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
     groupHeaders: ['withoutGroupHeaders', (value) => !value, (value) => !value],
+    filterText: 'query',
   };
 
   private readonly view = new TableView<T>(
@@ -321,8 +315,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       stacked: () => this.stacked,
       firstSelectedKey: () => this._selectedKeys.values().next().value,
       retainsRowsDuringLoad: () => this.retainsRowsDuringLoad,
-      activateColumn: (key) => this.activateColumn(key),
-      activateRow: (key) => this.activateRow(key),
+      activateColumn: (key) => this.#actions.activateColumn(key),
+      activateRow: (key) => this.#actions.activateRow(key),
       startEditing: (rowKey, columnKey) => this.#editing.startEditing(rowKey, columnKey),
     },
   );
@@ -339,7 +333,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     editingCell: () => this.editingCell,
     edit: (cell) => { this.editingCell = cell; },
     input: (detail) => { this.emit('lr-cell-input', detail); },
-    commit: (detail) => { this.emit('lr-cell-edit', detail); },
+    commit: (detail) => { this.emit('lr-cell-edit', detail as LyraTableEventMap<T, K>['lr-cell-edit']['detail']); },
     keepRow: (rowKey) => this.#rowSlots.keep(rowKey),
   });
 
@@ -354,6 +348,44 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     request: (detail, init) => this.emit('lr-column-resize-request', detail, init),
     notify: (detail) => { this.emit('lr-column-resize', detail); },
   });
+
+  readonly #actions = new TableActions<T, K>(this, this.view, this.#navigation, {
+    emit: this.emit.bind(this),
+    normalizedPageSize: () => this.normalizedPageSize,
+    multipleSelectionLimit: () => this.multipleSelectionLimit,
+    getSelectedKeys: () => this._selectedKeys,
+    setSelectedKeys: (next) => { this._selectedKeys = next; },
+    getExpandedKeys: () => this._expandedKeys,
+    setExpandedKeys: (next) => { this._expandedKeys = next; },
+    asKeyList: (keys) => this.asKeyList(keys),
+    markCollectionRebind: (name, next, previous) => { this.isRebind(name, next, previous); },
+  });
+
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  readonly #lifecycle = new TableLifecycle<T, K>(
+    this, this.announcements, this.view, this.#navigation, this.#geometry, this.#editing, this.resize,
+    {
+      localize: this.localize.bind(this),
+      formatLocaleNumber: (value) => this.formatLocaleNumber(value),
+      isStacked: () => this.stacked,
+      isAutoStacked: () => this.autoStacked,
+      setAutoStacked: (value) => { this.autoStacked = value; },
+      retainsRowsDuringLoad: () => this.retainsRowsDuringLoad,
+      loadingText: () => this.loadingText(),
+      loadingMoreText: () => this.loadingMoreText(),
+      errorHeadingText: () => this.localizedOverride('tableLoadFailed', this.errorHeading),
+      multipleSelectionLimit: () => this.multipleSelectionLimit,
+      getSelectedKeys: () => this._selectedKeys,
+      commitSelectedKeys: (next) => this.#actions.commitSelectedKeys(next),
+      getExpandedKeys: () => this._expandedKeys,
+      asKeyList: (keys) => this.asKeyList(keys),
+      seedFirstRenderState: (callback) => { this.seedFirstRenderState(callback); },
+    },
+  );
+
+  private scheduleLayoutSync = (): void => {
+    this.#lifecycle.scheduleLayoutSync();
+  };
 
   /** Commit schedules an update. Drag previews write directly to the DOM. */
   @state()
@@ -407,7 +439,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       else this.admitRows(this._rows, assignment, this.rowSourceLength);
     }
     if (limit !== this._maxRows) return;
-    if (this._selectedKeys?.size > limit) this.commitSelectedKeys(keySet(this._selectedKeys, limit));
+    if (this._selectedKeys?.size > limit) this.#actions.commitSelectedKeys(keySet(this._selectedKeys, limit));
     if (this._expandedKeys?.size > limit) {
       const previousKeys = this._expandedKeys;
       const next = keySet(previousKeys, limit);
@@ -715,7 +747,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   /** Shows the built-in row filter field. */
   @property({ type: Boolean, reflect: true }) filterable = false;
-  /** Controlled row filter text. */
+  /** Controlled row filter query. */
+  @property() query = '';
+  /** Controlled row filter text.
+   * @deprecated Use `query`. */
   @property({ attribute: 'filter-text' }) filterText = '';
   /** Custom row-matching predicate used by the filter field. */
   @property({ attribute: false }) filter?: (row: T, text: string) => boolean;
@@ -945,71 +980,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Persists `priorityColumnsVisible` in `localStorage` under `lr-table:${storageKey}`. */
   @property({ attribute: 'storage-key' }) storageKey?: string;
 
-  private get storageFullKey(): string | undefined {
-    return this.storageKey ? `lr-table:${this.storageKey}` : undefined;
-  }
-
-  private persistReady = false;
-
-  private readonly restorePriorityColumnsVisible = (): void => {
-    const parsed = readPersistedState(
-      this.storageFullKey,
-      (v): v is { priorityColumnsVisible?: unknown } => typeof v === 'object' && v !== null,
-      this
-    );
-    if (
-      parsed &&
-      typeof parsed.priorityColumnsVisible === 'boolean' &&
-      !isPersistedPropertyExplicitlySet(this, 'priorityColumnsVisible') &&
-      parsed.priorityColumnsVisible !== this.priorityColumnsVisible
-    ) {
-      this.priorityColumnsVisible = parsed.priorityColumnsVisible;
-      if (this.hasUpdated) this.persistReady = false;
-    }
-  };
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
-  private firstUpdateAnnouncementsReady = false;
-
   @state() private editingCell: { rowKey: string; columnKey: string } | null = null;
-
-  private layoutFrame: OwnedAnimationFrame | null = null;
-
-  private syncLayoutGeometry(): void {
-    if (this.#geometry.prioritiesStale) this.#geometry.resetPriorities();
-    const wasStacked = this.stacked;
-    this.syncAutoStack();
-    const priorityWrites: (() => void)[] = [];
-    if (!wasStacked || this.stacked) this.#geometry.measurePriorities(priorityWrites, this.stacked);
-    for (const apply of priorityWrites) apply();
-    const writes: (() => void)[] = [];
-    this.#geometry.syncAutoScrollMode(writes);
-    this.#geometry.applyStickyOffsets(writes);
-    this.resize.syncResizeHandleValues(writes);
-    for (const apply of writes) apply();
-  }
-
-  private syncAutoStack(): void {
-    if (this._stack !== 'auto') return;
-    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    const probe = this.renderRoot.querySelector<HTMLElement>('.stack-probe');
-    if (!base || !probe || base.clientWidth <= 0) return;
-    const stacked = base.clientWidth < probe.offsetWidth;
-    if (stacked !== this.autoStacked) this.autoStacked = stacked;
-  }
-
-  private scheduleLayoutSync = (): void => {
-    if (this.layoutFrame) return;
-    const owner = this.ownerDocument.defaultView;
-    if (!owner) return;
-    const frame: OwnedAnimationFrame = { owner, handle: 0 };
-    frame.handle = owner.requestAnimationFrame(() => {
-      if (this.layoutFrame !== frame) return;
-      this.layoutFrame = null;
-      if (!this.isConnected || this.ownerDocument.defaultView !== owner) return;
-      this.syncLayoutGeometry();
-    });
-    this.layoutFrame = frame;
-  };
 
   private readonly rowDomReusable = (): boolean =>
     !this.withoutRowReuse && (this.recycleRows || !hasStatefulContent(this.renderRoot));
@@ -1040,14 +1011,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     super.disconnectedCallback();
     this.resize.cancel();
     this.#geometry.disconnectObserver();
-    const frame = this.layoutFrame;
-    if (frame) frame.owner.cancelAnimationFrame(frame.handle);
-    this.layoutFrame = null;
+    this.#lifecycle.cancelLayoutFrame();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.announcements.adopted();
+    this.#lifecycle.adopted();
   }
 
   private localizedOverride(key: keyof typeof TABLE_OVERRIDE_MESSAGE_KEYS, override: string | undefined): string {
@@ -1061,10 +1030,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private loadingMoreText(): string {
     return this.localizedOverride('tableLoadingMore', this.loadingMoreLabel);
   }
-
-  private onLoadMore = (): void => {
-    if (!this.loadingMore) this.emit('lr-load-more');
-  };
 
   private get normalizedPageSize(): number {
     return finiteInteger(this.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
@@ -1126,97 +1091,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.#editing.resetCellEditor(encodeKey(rowKey), columnKey);
   }
 
-  private onFilterInput = (event: Event): void => {
-    event.stopPropagation();
-    const input = event.currentTarget as HTMLInputElement;
-    this.filterText = input.value;
-    this.emit('lr-filter-change', Object.freeze({ query: this.filterText, filterText: this.filterText }));
-  };
-
-  private onClearFilter = (): void => {
-    if (!this.filterText) return;
-    this.filterText = '';
-    const retainsFocus = captureFocusContinuity(this);
-    this.emit('lr-filter-change', Object.freeze({ query: '', filterText: '' }));
-    if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
-  };
-
-  private proposePageChange(event: CustomEvent<unknown>, requested: number, size: number): void {
-    event.stopPropagation();
-    const { page, pageSize, rows, totalItems, paginationMode, filterText, unknownTotal, hasNext } = this;
-    const detail = Object.freeze({ page: requested, pageSize: size, offset: (requested - 1) * size });
-    if (this.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
-      !this.isConnected || this.page !== page || this.pageSize !== pageSize || this.rows !== rows ||
-      this.totalItems !== totalItems || this.paginationMode !== paginationMode || this.filterText !== filterText ||
-      this.unknownTotal !== unknownTotal || this.hasNext !== hasNext) event.preventDefault();
-  }
-
-  private onPaginationRequest = (event: CustomEvent<{ page: number }>): void => {
-    this.proposePageChange(event, event.detail.page, this.normalizedPageSize);
-  };
-
-  private onPageSizeRequest = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
-    this.proposePageChange(event, event.detail.page, event.detail.pageSize);
-  };
-
-  private onPageSizeChange = (event: CustomEvent<{ page: number; pageSize: number }>): void => {
-    event.stopPropagation();
-    const { page, pageSize } = event.detail;
-    if (this.paginationMode === 'client') {
-      this.pageSize = pageSize;
-      this.page = page;
-    }
-    this.emit('lr-page-change', Object.freeze({ page, pageSize, offset: (page - 1) * pageSize }));
-  };
-
   private get pageSizeSelectorNeeded(): boolean {
     const smallest = this.pageSizeOptions[0];
     return smallest !== undefined && Math.min(smallest, this.normalizedPageSize) < this.matchingTotalItems;
   }
 
-  private onPaginationChange = (event: Event): void => {
-    event.stopPropagation();
-    const { page } = (event as CustomEvent<{ page: number; pageSize?: number }>).detail;
-    const size = this.normalizedPageSize;
-    if (this.paginationMode === 'client') this.page = page;
-    this.emit('lr-page-change', Object.freeze({ page, pageSize: size, offset: (page - 1) * size }));
-  };
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.resize.themedMinimum = undefined;
-    this.#navigation.beforeUpdate(changed);
-    if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
-      this.commitSelectedKeys(trimKeySetToLimit(new Set(this._selectedKeys), this.multipleSelectionLimit));
-      if (this.hasUpdated) this.emit('lr-selection-change', Object.freeze({
-        selectedRowKeys: this.asKeyList(storedKeyList(this._selectedKeys)),
-      }));
-    }
-    if (
-      this.selectionMode === 'single' &&
-      this._selectedKeys.size > 1 &&
-      (changed.has('selectionMode') || changed.has('selectedRowKeys'))
-    ) {
-      const first = this._selectedKeys.values().next().value as string | number | undefined;
-      this.selectedRowKeys = this.asKeyList(first === undefined ? [] : [first]);
-      if (this.hasUpdated) {
-        const rowKeys = this.asKeyList(Object.freeze(first === undefined ? [] : [first]));
-        this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
-      }
-    }
-    if (
-      this.expansionMode === 'single' &&
-      this._expandedKeys.size > 1 &&
-      (changed.has('expansionMode') || changed.has('expandedRowKeys'))
-    ) {
-      const first = this._expandedKeys.values().next().value as string | number | undefined;
-      this.expandedRowKeys = this.asKeyList(first === undefined ? [] : [first]);
-    }
-    this.seedFirstRenderState(this.restorePriorityColumnsVisible);
-    this.resize.checkColumns(changed);
-    this.view.refreshRows(changed);
-    this.#navigation.resolveTarget();
-    this.#editing.beforeUpdate(changed);
+    this.#lifecycle.reconcileWillUpdate(changed);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -1225,160 +1107,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'table');
-    if (this.firstUpdateAnnouncementsReady && changed.has('filterText') && this.filterable) {
-      this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.view.matchingEntries().length }));
-    }
-    if (this.firstUpdateAnnouncementsReady && this.rowsTruncated &&
-      (changed.has('rows') || changed.has('maxRows'))) {
-      this.announcements.announcePolite(this.localize('tableRowLimit', undefined, {
-        count: this.formatLocaleNumber(this.rows.length), pluralCount: this.rows.length,
-      }));
-    }
-    if (this.firstUpdateAnnouncementsReady && changed.has('loading') && this.loading && !this.retainsRowsDuringLoad) {
-      this.announcements.announcePolite(this.loadingText());
-    }
-    if (
-      this.firstUpdateAnnouncementsReady && changed.has('loadingMore') && this.loadingMore &&
-      !this.loading && this.shadowRoot?.querySelector('[part="more-button"]')
-    ) {
-      this.announcements.announcePolite(this.loadingMoreText());
-    }
-    const announcesErrorTransition =
-      this.firstUpdateAnnouncementsReady && changed.has('error') && this.error;
-    const announcesMountedError =
-      !this.firstUpdateAnnouncementsReady && this.announce && this.error;
-    if (announcesErrorTransition || announcesMountedError) {
-      this.announcements.announceAssertive(this.localizedOverride('tableLoadFailed', this.errorHeading));
-    }
-    this.firstUpdateAnnouncementsReady = true;
-    if (this.persistReady && changed.has('priorityColumnsVisible')) {
-      writePersistedState(this.storageFullKey, { priorityColumnsVisible: this.priorityColumnsVisible }, this);
-    }
-    this.persistReady = true;
-    if (
-      changed.has('columns') ||
-      changed.has('revealColumnsLabel') ||
-      changed.has('columnsHideLabel') ||
-      changed.has('priorityColumnsVisible') ||
-      changed.has('storageKey')
-    ) {
-      warnInertPriorityConfig(
-        this.columns,
-        this.revealColumnsLabel !== undefined || this.columnsHideLabel !== undefined,
-        isPersistedPropertyExplicitlySet(this, 'priorityColumnsVisible'),
-        this.storageKey,
-      );
-    }
-    const geometryChanged = changed.size === 0 || [...changed.keys()].some(key =>
-      key !== 'selectedRowKeys' && key !== 'selectionMode' && key !== 'activeRowKey' && key !== 'activeColKey');
-
-    this.#geometry.syncObservedTargets(geometryChanged);
-    if (changed.has('stack') && this._stack === 'auto') this.scheduleLayoutSync();
-    this.#navigation.restoreFocus();
-    this.#navigation.relocateMoreButtonFocus();
-    this.#navigation.focusEmptyState();
-    this.#editing.afterUpdate(changed);
-    if (changed.has('columns')) this.#geometry.prioritiesStale = true;
-    if (geometryChanged) queueMicrotask(() => { if (this.isConnected) this.syncLayoutGeometry(); });
-  }
-
-  private activateColumn(key: string): void {
-    this.#navigation.activeColKey = key;
-    const col = this.view.columnsByKey.get(key);
-    if (!col?.sortable) return;
-    const { columns, sortKey, sortDir: previousDir, sortMode } = this;
-    const sortDir =
-      sortKey === key
-        ? (previousDir === 'asc' ? 'desc' : 'asc')
-        : col.defaultSortDir === 'asc' || col.defaultSortDir === 'desc' ? col.defaultSortDir : this.defaultSortDir;
-    const request = Object.freeze({ phase: 'request', sortKey: col.key, sortDir } as const);
-    if (this.emit('lr-sort-request', request, { cancelable: true }).defaultPrevented ||
-      !this.isConnected || this.columns !== columns || this.sortKey !== sortKey ||
-      this.sortDir !== previousDir || this.sortMode !== sortMode) return;
-    if (sortMode === 'client') {
-      this.sortKey = col.key;
-      this.sortDir = sortDir;
-    }
-    this.emit('lr-sort', Object.freeze({ phase: 'commit', sortKey: col.key, sortDir } as const));
-  }
-
-  private commitSelectedKeys(next: Set<string | number>): void {
-    if (next.size > this.maxRows) next = keySet(next, this.maxRows);
-    const previous = this._selectedKeys;
-    this.isRebind('selectedRowKeys', next, previous);
-    this._selectedKeys = next;
-    this.requestUpdate('selectedRowKeys', previous);
-  }
-
-  private activateRow(key: string): void {
-    this.#navigation.activeRowKey = key;
-    const entry = this.view.rowsByKey.get(key);
-    if (entry === undefined) return;
-    const { row, key: selectedKey } = entry;
-    const { rows, rowKey, selectionMode, _selectedKeys } = this;
-    this.emit('lr-row-activate', Object.freeze({ row }));
-    if (!this.isConnected || this.rows !== rows || this.rowKey !== rowKey ||
-      this.selectionMode !== selectionMode || this._selectedKeys !== _selectedKeys) return;
-    if (selectionMode === 'single') {
-      if (_selectedKeys.size === 1 && _selectedKeys.has(selectedKey)) return;
-      this.commitSelectedKeys(new Set([selectedKey]));
-      const rowKeys = this.asKeyList(storedKeyList(this._selectedKeys));
-      this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
-    } else if (selectionMode === 'multiple') {
-      const rawKey = selectedKey;
-      const next = new Set(this._selectedKeys);
-      if (next.has(rawKey)) next.delete(rawKey);
-      else {
-        if (this.multipleSelectionLimit === 0) return;
-        next.add(rawKey);
-      }
-      this.commitSelectedKeys(trimKeySetToLimit(next, this.multipleSelectionLimit));
-      const rowKeys = this.asKeyList(storedKeyList(this._selectedKeys));
-      this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
-    }
-  }
-
-  private activateExpandToggle(key: string | number): void {
-    const entry = this.view.rowsByKey.get(encodeKey(key));
-    if (entry === undefined) return;
-    const expanded = !this._expandedKeys.has(key);
-    const detail = Object.freeze({ row: entry.row, rowKey: key as K, expanded });
-    if (this.expansionMode !== 'single' && this.expansionMode !== 'multiple') {
-      this.emit('lr-row-expand-toggle', detail);
-      return;
-    }
-    const { expansionMode: mode, expandedContent, rows, rowKey, canExpand } = this;
-    requestThenCommit({
-      requestDetail: detail,
-      emitRequest: (requestDetail, init: { cancelable: true }) =>
-        this.emit('lr-row-expand-request', requestDetail, init),
-      commit: () => {
-        if (!this.isConnected || this.expansionMode !== mode || this.expandedContent !== expandedContent ||
-          this.rows !== rows || this.rowKey !== rowKey || this.canExpand !== canExpand) return;
-        let next =
-          this.expansionMode === 'single' ? new Set<string | number>() : new Set(this._expandedKeys);
-        if (expanded) next.add(key);
-        else next.delete(key);
-        if (next.size > this.maxRows) next = keySet(next, this.maxRows);
-        const displaced = [...this._expandedKeys].filter(
-          (other) => other !== key && !next.has(other)
-        );
-        const previous = this._expandedKeys;
-        this.isRebind('expandedRowKeys', next, previous);
-        this._expandedKeys = next;
-        this.requestUpdate('expandedRowKeys', previous);
-        for (const other of displaced) {
-          const displacedEntry = this.view.rowsByKey.get(encodeKey(other));
-          if (displacedEntry === undefined) continue;
-          this.emit(
-            'lr-row-expand-toggle',
-            Object.freeze({ row: displacedEntry.row, rowKey: other as K, expanded: false })
-          );
-        }
-        this.emit('lr-row-expand-toggle', Object.freeze({ ...detail, expanded: next.has(key) }));
-      },
-    });
+    this.#lifecycle.runUpdatedEffects(changed);
   }
 
   /** Returns the rendered `<tr>` for `rowKey`, or `null` when that row is not currently rendered.
@@ -1417,174 +1146,41 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return (panel?.querySelector('[part="expanded-cell"]') as HTMLElement | null) ?? null;
   }
 
-  private toggleColumns = (): void => {
-    this.priorityColumnsVisible = !this.priorityColumnsVisible;
-    this.emit(
-      'lr-priority-columns-visibility-change',
-      Object.freeze({ visible: this.priorityColumnsVisible })
-    );
-  };
-
-  private onExpandToggleClick = (event: Event): void => {
-    const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('tr[data-row-key]');
-    const token = row?.dataset['rowKey'];
-    const entry = token === undefined ? undefined : this.view.rowsByKey.get(token);
-    if (entry) this.activateExpandToggle(entry.key);
-  };
-
-  private emptyCompactFor(branchDefault: boolean): boolean {
-    const size = this.emptySize;
-    return size === undefined ? branchDefault : isCompactEmptySize(size);
-  }
-
-  private renderErrorContent(compactDefault: boolean): unknown {
-    return renderDataState(
-      this,
-      {
-        loading: false,
-        error: true,
-        empty: false,
-        errorHeading: this.localizedOverride('tableLoadFailed', this.errorHeading),
-        errorDescription: this.errorDescription,
-        compact: this.emptyCompactFor(compactDefault),
-        onRetry: () => {
-          this.error = false;
-        },
-        emitRetryRequest: (detail, init: { cancelable: true }) => this.emit('lr-retry-request', detail, init),
-      },
-      'error',
-      'lr-retry-request'
-    );
-  }
-
-  private renderErrorRow = (colspan: number): TemplateResult =>
-    html`<tr part="error-row" role="row"
-      ><td part="error-cell" role="gridcell" colspan=${colspan}>${this.renderErrorContent(true)}</td></tr
-    >`;
-
   private get retainsRowsDuringLoad(): boolean {
     return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.view.renderedEntries().length > 0;
   }
 
-  private readonly blockRefreshingRowEvent = {
-    capture: true,
-    handleEvent(event: Event): void {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    },
-  };
-
   override render(): TemplateResult {
-    const skeletonLoading = this.loading && this.loadingAppearance === 'skeleton' && this.columns.length > 0;
-    const refreshing = this.retainsRowsDuringLoad;
-    if (this.loading && !skeletonLoading && !refreshing) {
-      return renderTableSpinner(this.loadingText(), this.strings);
-    }
-    if (this.error && this.columns.length === 0) {
-      return html`${this.renderErrorContent(false)}`;
-    }
-    if (this.columns.length === 0) {
-      return renderTableEmptyState(
-        this.emptyCompactFor(false),
-        this.localizedOverride('noColumns', this.emptyColumnsHeading),
-        this.emptyColumnsDescription,
-        false,
-      );
-    }
-    const gridAriaLabel = this.hostAccessibleLabel === '' ? '' : normalizeLabel(this.hostAccessibleLabel) ?? nothing;
-    if (!skeletonLoading && !this.error && this.view.canonicalRowEntries().length === 0 && !this.filterable) {
-      return renderTableEmptyState(
-        this.emptyCompactFor(false),
-        this.localizedOverride('noData', this.emptyHeading),
-        this.emptyDescription,
-        true,
-      );
-    }
-
-    const focusedCol = this.#navigation.focusedColKey(this.#navigation.displayedColumnKeys());
-    const focusedRow = this.#navigation.focusedRowKey();
-    const hasColumnWidths = this.columns.some((col) => col.width || this.resizedColumnWidths.has(col.key));
-    const renderedEntries = this.view.renderedEntries();
-    const stacked = this.stacked;
-    const hasPagination = skeletonLoading || this.pageCount > 1 || this.serverUnknownTotal || this.pageSizeSelectorNeeded;
-    const tableContent =
-      renderedEntries.length === 0 && !skeletonLoading && !this.error
-        ? renderTableEmptyState(
-            this.emptyCompactFor(true),
-            this.view.canonicalRowEntries().length > 0
-              ? this.localizedOverride('noMatches', this.emptyHeading)
-              : this.localizedOverride('noData', this.emptyHeading),
-            this.emptyDescription,
-            true,
-          )
-        : renderTableGrid(this, {
-            view: this.view,
-            locale: this.effectiveLocale,
-            localize: (key, fallback, values) => this.localize(key, fallback, values),
-            captionId: this.captionId,
-            gridAriaLabel,
-            selectedKeys: this._selectedKeys,
-            expandedKeys: this._expandedKeys,
-            stacked,
-            effectiveLayout: this.effectiveLayout(),
-            hasColumnWidths,
-            skeletonLoading,
-            effectiveSkeletonRows: this.effectiveSkeletonRows,
-            refreshing,
-            focusedCol,
-            focusedRow,
-            editingCell: this.editingCell,
-            renderedEntries,
-            rowSlots: skeletonLoading || (this.error && !refreshing)
-              ? this.#rowSlots.clear()
-              : this.#rowSlots.assign(renderedEntries, this._selectedKeys, this._expandedKeys, this.rowDomReusable),
-            blockRefreshingRowEvent: this.blockRefreshingRowEvent,
-            onTableClick: this.#navigation.onClick,
-            onTableKeyDown: this.#navigation.onKeyDown,
-            onTableDoubleClick: this.#editing.onTableDoubleClick,
-            onTableFocusIn: this.#editing.onFocusIn,
-            onExpandToggleClick: this.onExpandToggleClick,
-            renderedColumnWidth: (col) => this.resize.renderedColumnWidth(col),
-            renderEditSizer: (col) => this.#editing.renderSizer(col),
-            renderResizeHandle: (col) => this.resize.renderHandle(col),
-            renderEditor: (row, col, rowKey, alwaysOn, errorId, rowName) =>
-              this.#editing.renderEditor(row, col, rowKey, alwaysOn, errorId, rowName),
-            renderErrorRow: this.renderErrorRow,
-          });
-
-    return renderTableShell(this, {
-      stacked,
-      skeletonLoading,
-      refreshing,
+    return renderTableHost(this, {
+      view: this.view,
+      rowSlots: this.#rowSlots,
+      navigation: this.#navigation,
+      editing: this.#editing,
+      resize: this.resize,
+      actions: this.#actions,
+      captionId: this.captionId,
+      hostAccessibleLabel: this.hostAccessibleLabel,
+      selectedKeys: this._selectedKeys,
+      expandedKeys: this._expandedKeys,
+      editingCell: this.editingCell,
+      stacked: this.stacked,
+      effectiveLayout: this.effectiveLayout(),
+      effectiveSkeletonRows: this.effectiveSkeletonRows,
+      retainsRowsDuringLoad: this.retainsRowsDuringLoad,
+      rowDomReusable: this.rowDomReusable,
+      priorityToggleAvailable: this.priorityToggleAvailable,
+      pageCount: this.pageCount,
+      serverUnknownTotal: this.serverUnknownTotal,
+      pageSizeSelectorNeeded: this.pageSizeSelectorNeeded,
+      normalizedPageSize: this.normalizedPageSize,
+      matchingTotalItems: this.matchingTotalItems,
+      localizedOverride: (key, override) => this.localizedOverride(key, override),
+      emit: this.emit.bind(this),
+      localize: this.localize.bind(this),
+      effectiveLocale: this.effectiveLocale,
+      formatLocaleNumber: (value) => this.formatLocaleNumber(value),
       loadingText: () => this.loadingText(),
-      filterLabel: () => this.localizedOverride('tableFilterLabel', this.filterLabel),
-      filterPlaceholder: () => this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder),
-      clearLabel: () => this.localize('clear'),
-      tableContent,
-      rowLimitText: this.rowsTruncated
-        ? this.localize('tableRowLimit', undefined, {
-            count: this.formatLocaleNumber(this.rows.length), pluralCount: this.rows.length,
-          })
-        : undefined,
-      showRevealColumns: this.priorityToggleAvailable,
-      revealTitle: () => (this.priorityColumnsVisible
-        ? this.localizedOverride('showFewerColumns', this.columnsHideLabel)
-        : this.localizedOverride('showAllColumns', this.revealColumnsLabel)),
-      revealLabel: () => this.localize('tableAdditionalColumns'),
-      moreLabel: () => (this.loadingMore ? this.loadingMoreText() : this.localizedOverride('loadMore', this.moreLabel)),
-      hasPagination,
-      pageSize: this.normalizedPageSize,
-      paginationTotal: this.serverUnknownTotal ? -1 : this.matchingTotalItems,
-      onFilterInput: this.onFilterInput,
-      onClearFilter: this.onClearFilter,
-      stopOwnedEvent: this.#editing.stopOwnedEvent,
-      relayEditorFocusEvent: this.#editing.relayEditorFocusEvent,
-      onToggleColumns: this.toggleColumns,
-      onLoadMore: this.onLoadMore,
-      onPaginationRequest: this.onPaginationRequest,
-      onPaginationChange: this.onPaginationChange,
-      onPageSizeRequest: this.onPageSizeRequest,
-      onPageSizeChange: this.onPageSizeChange,
+      loadingMoreText: () => this.loadingMoreText(),
     });
   }
 }

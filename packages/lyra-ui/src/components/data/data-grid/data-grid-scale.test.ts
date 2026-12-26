@@ -29,10 +29,10 @@ describe('data-grid scale budgets', () => {
       { id: 'name', value: row => { searchReads += 1; return row.name; }, footer: () => { footers += 1; return 'Rows'; } },
       { id: 'id', searchable: false, value: row => { sortReads += 1; return row.id; } },
     ];
-    const element = await dataGrid<Row>(html`<lr-data-grid label="Scale" row-key="id" selectable="multiple" .data=${rows} .columns=${columns} .sort=${[{ id: 'id', desc: false }]} .searchTerm=${'Row'}></lr-data-grid>`);
+    const element = await dataGrid<Row>(html`<lr-data-grid label="Scale" row-key="id" selectable="multiple" .data=${rows} .columns=${columns} .sort=${[{ id: 'id', desc: false }]} .query=${'Row'}></lr-data-grid>`);
     await settle(element);
     sortReads = searchReads = footers = 0;
-    element.searchTerm = 'Row 1'; await settle(element);
+    element.query = 'Row 1'; await settle(element);
     expect(sortReads, 'sorting reads only mounted cells after a search').lessThan(200);
     expect(searchReads, 'search uses folded cells').lessThan(200);
     sortReads = searchReads = footers = 0;
@@ -202,18 +202,18 @@ it('preserves cell boundaries in joined search haystacks and handles needles con
   ];
   const element = await dataGrid<PairRow>(html`<lr-data-grid label="Search boundaries" row-key="id"
     .data=${pairRows} .columns=${[{ field: 'first' }, { field: 'second' }]}></lr-data-grid>`);
-  element.searchTerm = 'alphabeta';
+  element.query = 'alphabeta';
   await element.updateComplete;
   expect(element.getProcessedRows()).to.have.length(0);
 
-  element.searchTerm = 'a\u0000b';
+  element.query = 'a\u0000b';
   await element.updateComplete;
   expect(element.getProcessedRows().map(row => row.id)).to.deep.equal([2]);
 });
 
 it('releases cached pipeline state on disconnect and restores cleanly on reconnect', async () => {
   const element = await dataGrid<Row>(html`<lr-data-grid label="Lifecycle" row-key="id"
-    .data=${rows.slice(0, 100)} .columns=${[{ field: 'name' }]} .searchTerm=${'Row 5'}></lr-data-grid>`);
+    .data=${rows.slice(0, 100)} .columns=${[{ field: 'name' }]} .query=${'Row 5'}></lr-data-grid>`);
   await settle(element);
   expect(element.getProcessedRows().length).to.be.greaterThan(0);
   const internal = element as unknown as { model: { pipelineMemo: Map<string, unknown> } };
@@ -224,4 +224,66 @@ it('releases cached pipeline state on disconnect and restores cleanly on reconne
   parent.append(element);
   await settle(element);
   expect(element.getProcessedRows().length).to.be.greaterThan(0);
+});
+
+it('keeps 100k flat-grid selection, scrollToIndex, pinned wide sync, and flat display cache lazy and bounded', async () => {
+  const hundredK: Row[] = Array.from({ length: 100_000 }, (_, id) => ({ id, name: `Row ${id}` }));
+  const widePinnedColumns: DataGridColumn<Row>[] = Array.from({ length: 60 }, (_, index) => ({
+    id: index === 0 ? 'name' : `c${index}`,
+    width: 120,
+    ...(index === 0 ? { field: 'name', pinned: 'start' as const } : { value: (row: Row) => row.id + index }),
+  }));
+  const element = await dataGrid<Row>(html`<lr-data-grid
+    label="Lazy 100k"
+    style="width: 600px"
+    max-rows="100000"
+    row-key="id"
+    selectable="multiple"
+    .columns=${widePinnedColumns}
+    .data=${hundredK}
+  ></lr-data-grid>`);
+  await settle(element);
+
+  const internal = element as unknown as {
+    model: { pipelineMemo: Map<string, unknown>; flatDisplayCacheSize: number };
+  };
+  const memo = internal.model.pipelineMemo;
+  expect(memo.has('display'), 'initial mount must not materialize displayItems').to.equal(false);
+  expect(memo.has('processedFlatRows'), 'pinned/wide sync must not materialize processedRows').to.equal(false);
+  expect(memo.has('displayIndexes'), 'initial mount must not materialize displayIndexes').to.equal(false);
+  expect(memo.has('sourceIndex'), 'initial mount must not build sourceIndexMap').to.equal(false);
+
+  const checkbox = element.shadowRoot!.querySelector<HTMLInputElement>('[part~="row"] input[type="checkbox"]')!;
+  let emittedRows: readonly Row[] = [];
+  element.addEventListener('lr-row-select', (event) => {
+    emittedRows = event.detail.selectedRows;
+  });
+  checkbox.click();
+  await settle(element);
+  expect(element.selectedRowKeys).to.deep.equal([0]);
+  expect(emittedRows.map((row) => row.id)).to.deep.equal([0]);
+  expect(memo.has('display'), 'single-row click must not materialize displayItems').to.equal(false);
+  expect(memo.has('displayIndexes'), 'single-row click must not materialize displayIndexes').to.equal(false);
+  expect(memo.has('visibleRows'), 'select-all state must not materialize pageRows').to.equal(false);
+  expect(memo.has('sourceIndex'), 'single-row selectedRows must not build sourceIndexMap').to.equal(false);
+
+  // Shift-click range on row 3 stays lazy too.
+  const rowsCheckboxes = [...element.shadowRoot!.querySelectorAll<HTMLInputElement>('[part~="row"] input[type="checkbox"]')];
+  rowsCheckboxes[3]!.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+  await settle(element);
+  expect(element.selectedRowKeys).to.deep.equal([0, 1, 2, 3]);
+  expect(memo.has('display'), 'flat Shift-click range must not materialize displayItems').to.equal(false);
+
+  for (const target of [10_000, 25_000, 50_000, 75_000, 99_000]) {
+    element.scrollToIndex(target);
+    await settle(element);
+    expect(internal.model.flatDisplayCacheSize, `flat display cache bounded at index ${target}`).to.be.at.most(512);
+  }
+  expect(memo.has('display'), 'scrollToIndex across 100k rows must not materialize displayItems').to.equal(false);
+  expect(memo.has('displayIndexes'), 'flat scrollToIndex must not materialize displayIndexes').to.equal(false);
+  expect(memo.has('visibleRows'), 'flat scrollToIndex must not materialize visibleRows').to.equal(false);
+  expect(memo.has('processedFlatRows'), 'pinned wide 100k scroll must not materialize processedRows').to.equal(false);
+  recordScaleMeasurement('lr-data-grid', 'n=100000 lazy selection/scroll/pinned', {
+    flatCacheSize: internal.model.flatDisplayCacheSize,
+  });
 });

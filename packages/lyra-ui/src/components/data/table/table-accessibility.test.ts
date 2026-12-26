@@ -756,7 +756,7 @@ describe('localization', () => {
     filtered.rows = rows;
     filtered.rowKey = (r) => r.id;
     await filtered.updateComplete;
-    filtered.filterText = 'nonexistent-xyz';
+    filtered.query = 'nonexistent-xyz';
     await filtered.updateComplete;
     expect(filtered.shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('Aucune correspondance');
   });
@@ -1232,7 +1232,7 @@ describe('grid keyboard navigation edges', () => {
     expect(el.shadowRoot!.activeElement === beta).to.be.true;
     expect(beta.getAttribute('tabindex')).to.equal('0');
 
-    el.filterText = 'no matching row';
+    el.query = 'no matching row';
     await el.updateComplete;
 
     expect(el.shadowRoot!.querySelectorAll('[data-row-key]').length).to.equal(0);

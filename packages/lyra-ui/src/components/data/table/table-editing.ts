@@ -238,7 +238,7 @@ export class TableEditing<T> {
       this.#localizedEditorCommits.set(field, field.value);
       field.addEventListener('keydown', this.#forgetLocalizedCommit, { capture: true, once: true });
     }
-    this.actions.commit(Object.freeze({ row: entry.row, columnKey, value }));
+    this.actions.commit(Object.freeze({ row: entry.row, rowKey: entry.key, columnKey, columnId: columnKey, value }));
     // A commit listener can open another editor.
     if (isTransient && this.actions.editingCell() === editing) this.actions.edit(null);
   }

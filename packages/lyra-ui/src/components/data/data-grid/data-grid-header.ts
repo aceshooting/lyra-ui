@@ -126,9 +126,9 @@ export class DataGridHeader<Row> {
     const next =
       typeof value === 'string'
         ? value
-        : valueControl(value?.currentTarget)?.value ?? this.host.searchTerm;
-    this.host.searchTerm = next;
-    if (this.host.page !== 0) this.host.page = 0;
+        : valueControl(value?.currentTarget)?.value ?? (this.host.query ?? '');
+    this.host.query = next;
+    if (this.host.page !== 1) this.host.page = 1;
   }
 
   private onHeaderClick(event: MouseEvent, id: string): void {
@@ -142,21 +142,22 @@ export class DataGridHeader<Row> {
 
   readonly #onSearchInput = (event: Event): void => {
     event.stopPropagation();
-    const before = this.host.searchTerm;
+    const before = this.host.query ?? '';
     const previousPage = this.host.page;
     this.applySearchTermChange(event);
-    if (this.host.searchTerm !== before) {
-      this.services.emit('lr-search-change', Object.freeze({ searchTerm: this.host.searchTerm }));
+    const current = this.host.query ?? '';
+    if (current !== before) {
+      this.services.emit('lr-search-change', Object.freeze({ query: current, searchTerm: current }));
       this.model.emitPageReset(previousPage);
     }
   };
 
   readonly #onClearSearch = (): void => {
-    if (this.host.searchTerm === '') return;
+    if (!(this.host.query ?? '')) return;
     const previousPage = this.host.page;
     const retainsFocus = captureFocusContinuity(this.host);
     this.applySearchTermChange('');
-    this.services.emit('lr-search-change', Object.freeze({ searchTerm: '' }));
+    this.services.emit('lr-search-change', Object.freeze({ query: '', searchTerm: '' }));
     this.model.emitPageReset(previousPage);
     if (retainsFocus()) this.host.renderRoot.querySelector<HTMLInputElement>('[part="search"]')?.focus();
   };
@@ -164,6 +165,7 @@ export class DataGridHeader<Row> {
   renderToolbar(): TemplateResult | typeof nothing {
     if (!this.host.withSearch && !this.host.withColumnsMenu) return nothing;
     if (this.host.withColumnsMenu && !this.#panels) this.ensurePanels();
+    const searchQuery = this.host.query ?? '';
     return html`
       <div part="toolbar">
         ${this.host.withSearch
@@ -172,7 +174,7 @@ export class DataGridHeader<Row> {
                 <input
                   part="search"
                   type="search"
-                  .value=${live(this.host.searchTerm)}
+                  .value=${live(searchQuery)}
                   aria-label=${this.services.localize('search')}
                   placeholder=${this.services.localize('search')}
                   spellcheck=${this.host.spellcheck}
@@ -182,7 +184,7 @@ export class DataGridHeader<Row> {
                   @focus=${this.#relayFocus}
                   @blur=${this.#relayFocus}
                 />
-                ${this.host.searchTerm !== ''
+                ${searchQuery !== ''
                   ? html`<button
                       part="search-clear"
                       type="button"

@@ -51,7 +51,7 @@ it('matches each canonical row once when ancestors share nonmatching descendants
   const parents: Row[] = Array.from({ length: 100 }, (_, id) => ({ id: `parent-${id}`, name: 'Parent', children }));
   let matches = 0;
   const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid
-    label="Rows" row-key="id" child-rows="children" filter-from-leaf-rows .searchTerm=${'absent'}
+    label="Rows" row-key="id" child-rows="children" filter-from-leaf-rows .query=${'absent'}
     .columns=${[{ field: 'name', label: 'Name' }]}
     .searchFn=${() => { matches += 1; return false; }} .data=${parents}
   ></lr-data-grid>`);

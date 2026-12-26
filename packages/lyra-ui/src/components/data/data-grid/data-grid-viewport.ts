@@ -94,12 +94,19 @@ export class DataGridViewport<Row> {
     this.pendingVirtualScroll = undefined;
     // Explicit navigation supersedes a pending measurement anchor.
     this.pendingMeasurementAnchor = undefined;
-    const rows = this.host.getVisibleRows();
-    if (rows.length === 0) return;
-    const requestedIndex = finiteInteger(index, 0, 0, rows.length - 1);
-    const requestedKey = this.model.keyForRow(rows[requestedIndex]!);
-    const target = this.model.displayIndexes.get(`row:${typeof requestedKey}:${String(requestedKey)}`) ?? -1;
-    if (target < 0) return;
+    let target: number;
+    if (this.model.isFlatDisplay) {
+      const count = this.model.displayCount;
+      if (count === 0) return;
+      target = finiteInteger(index, 0, 0, count - 1);
+    } else {
+      const rows = this.host.getVisibleRows();
+      if (rows.length === 0) return;
+      const requestedIndex = finiteInteger(index, 0, 0, rows.length - 1);
+      const requestedKey = this.model.keyForRow(rows[requestedIndex]!);
+      target = this.model.displayIndexes.get(`row:${typeof requestedKey}:${String(requestedKey)}`) ?? -1;
+      if (target < 0) return;
+    }
     const body = this.scroll.body;
     if (!body) return;
     this.#resetGeometryCycle();
@@ -172,6 +179,7 @@ export class DataGridViewport<Row> {
       this.pendingVirtualScroll = Object.freeze({
         itemKey: displayItemKey(targetItem),
         align: alignment,
+        indexHint: target,
       });
     const visualTop = this.logicalToVisualScrollTop(top, totalHeight, viewportHeight);
     const previousTop = this.scroll.top;
@@ -193,6 +201,7 @@ export class DataGridViewport<Row> {
     'columnWidths',
     'data',
     'filters',
+    'query',
     'searchTerm',
     'sort',
     'expandedKeys',
@@ -206,12 +215,14 @@ export class DataGridViewport<Row> {
     'selectable',
     'strings',
     'size',
+    'frame',
     'appearance',
   ] as const;
 
   static readonly #METRIC_TOKEN_PROPERTIES = [
     'columns',
     'size',
+    'frame',
     'appearance',
     'strings',
   ] as const;
@@ -223,6 +234,7 @@ export class DataGridViewport<Row> {
     'columnWidths',
     'data',
     'filters',
+    'query',
     'searchTerm',
     'expandedKeys',
     'groupBy',
@@ -233,6 +245,7 @@ export class DataGridViewport<Row> {
     'rowDetail',
     'selectable',
     'size',
+    'frame',
     'appearance',
     'error',
   ] as const;
@@ -386,6 +399,7 @@ export class DataGridViewport<Row> {
         changed.has('columns') ||
         changed.has('columnWidths') ||
         changed.has('size') ||
+        changed.has('frame') ||
         changed.has('appearance') ||
         changed.has('error')
       )
@@ -951,7 +965,11 @@ export class DataGridViewport<Row> {
       this.pendingMeasurementAnchor !== undefined
     )
       return;
-    const exists = this.model.displayIndexes.has(pending.itemKey);
+    const exists =
+      this.#resolveAnchorIndex(
+        { itemKey: pending.itemKey, offset: 0, indexHint: pending.indexHint },
+        this.model.displayCount,
+      ) >= 0;
     if (!exists) {
       this.pendingVirtualScroll = undefined;
       return;

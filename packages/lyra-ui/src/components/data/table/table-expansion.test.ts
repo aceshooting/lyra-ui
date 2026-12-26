@@ -161,7 +161,7 @@ describe('lr-table self-managed expansion', () => {
     const element = await expandable('single');
     toggleButtons(element)[0]!.click();
     await element.updateComplete;
-    element.filterText = 'Beta';
+    element.query = 'Beta';
     await element.updateComplete;
     expect([...element.expandedRowKeys]).to.deep.equal(['a']);
 
@@ -273,12 +273,12 @@ describe('lr-table self-managed expansion', () => {
     await element.updateComplete;
     expect([...element.expandedRowKeys]).to.deep.equal(['a']);
 
-    element.filterText = 'Beta';
+    element.query = 'Beta';
     await element.updateComplete;
     expect(expandedPanelTexts(element)).to.deep.equal([]);
     expect([...element.expandedRowKeys]).to.deep.equal(['a']);
 
-    element.filterText = '';
+    element.query = '';
     await element.updateComplete;
     expect(expandedPanelTexts(element)).to.deep.equal(['Alpha details']);
   });
@@ -355,7 +355,7 @@ describe('lr-table row and cell lookup', () => {
       true,
     );
 
-    element.filterText = 'Beta';
+    element.query = 'Beta';
     await element.updateComplete;
     expect(element.rowElement('a') === null, 'a filtered-out row resolves to null').to.equal(true);
     expect(element.rowElement('b') !== null, 'the matching row still resolves').to.equal(true);

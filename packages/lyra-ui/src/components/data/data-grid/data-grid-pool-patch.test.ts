@@ -229,10 +229,10 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
 
     // A pending lazy patch also materializes automatically when search/sort/filter changes.
     expect(grid.updateCells([{ rowKey: 3, columnId: 'name', value: 'Lazy Search Hit' }])).to.equal(1);
-    grid.searchTerm = 'Lazy Search Hit';
+    grid.query = 'Lazy Search Hit';
     await grid.updateComplete;
     expect(grid.getProcessedRows().map((row) => row.id)).to.deep.equal([3]);
-    grid.searchTerm = '';
+    grid.query = '';
     await grid.updateComplete;
 
     // Patching a rich formatter column or an active sort column falls back to full re-render cleanly.
@@ -666,11 +666,11 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
     // Custom searchFn on flat grid + adoptedCallback with error state + grouped updateCells().
     grid.paginate = false;
     grid.searchFn = (value, term) => String(value).includes(term);
-    grid.searchTerm = 'Row 100';
+    grid.query = 'Row 100';
     await grid.updateComplete;
     expect(grid.filteredCount).to.equal(1);
     grid.searchFn = null;
-    grid.searchTerm = '';
+    grid.query = '';
     await grid.updateComplete;
 
     grid.error = true;
@@ -861,4 +861,22 @@ it('patches array rows, missing nested records and rows outside the current page
   expect(grid.updateCells([{ rowKey: 1, columnId: 'team', value: 'Beta' }])).to.equal(1);
   await grid.updateComplete;
   expect(text()).not.to.contain('Kept');
+});
+
+it('clears pending patches on fresh data replacement and updates cached display rows in place', async () => {
+  const grid = await fixture<LyraDataGrid<PoolRow>>(html`<lr-data-grid label="Pool" row-key="id" selectable="multiple"
+    paginate page-size="3" .columns=${poolColumns} .data=${makePoolRows(6)}></lr-data-grid>`);
+  await grid.updateComplete;
+  const model = (grid as unknown as { model: { displayItems: readonly unknown[]; displayIndexes: { has(k: string): boolean } } }).model;
+  // Materialize display items and indexes before patching & selecting on a paginated flat grid.
+  expect(model.displayItems.length).to.equal(3);
+  expect(model.displayIndexes.has('row:number:1')).to.equal(true);
+  grid.selectedKeys = [1, 2];
+  await grid.updateComplete;
+  expect(grid.updateCells([{ rowKey: 1, columnId: 'name', value: 'Live' }])).to.equal(1);
+  expect(grid.shadowRoot!.querySelector('[part="body"]')!.textContent).to.contain('Live');
+  // Replacing data directly discards pending cell patches cleanly.
+  grid.data = makePoolRows(4);
+  await grid.updateComplete;
+  expect(grid.shadowRoot!.querySelector('[part="body"]')!.textContent).to.contain('Row 1');
 });

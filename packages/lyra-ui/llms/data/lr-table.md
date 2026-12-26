@@ -12,8 +12,7 @@ scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing col
 
 Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid (danger border) and associate the visible message, painted in the danger tone, with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values; a value that overflows to an infinity is refused like a malformed one, and the editor stays open. A localized persistent (`'always'`) numeric editor keeps a draft in progress across unrelated `rows` updates, commits once per Enter, and keeps its own request, validity and settle events inside the table.
 
-The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
-renders skeleton loading rows.
+The default entry registers `lr-pagination`, `lr-skeleton`, `lr-empty`, and `lr-spinner` lazily the first time the table pages, renders skeleton rows, enters an empty/error state, or shows the loading spinner.
 
 Locale changes recollate and filter the view without activating a row. Header and body have
 separate roving tab stops. After a controlled update, each restores its focused key or uses
@@ -159,14 +158,15 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the generated `<td>` — e.g. the untruncated text behind an ellipsized cell, or a formatted
   timestamp behind a relative one;
   `resizable` adds a focusable separator `[part='resize-handle']` and emits `lr-column-resize` with
-  the live width in CSS pixels. Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
+  `{ columnKey, columnId, width, finished }` (`finished: false` for live pointer previews and
+  `finished: true` for committed pointer/keyboard widths). Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
   `maxWidth`; explicit pixel `minWidth`/`maxWidth` values (a single `px` length, any letter case)
   bound both input paths, and any other value falls back to the themed minimum. Only a primary
   button press starts a drag. The separator
   exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes, its current
   value always clamped into that range. Only the
-  _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
+  _commit_ is vetoable — see `lr-column-resize-request` (`{ columnKey, columnId, width }`) under Events. A canceled or vetoed drag
   restores the separator's value with the width. Stacked tables hide the handle, since column
   widths do not apply to stacked cards.
 - **`cellStyle` beats `heatValue`, always.** `styleMap` applies element-level declarations via CSSOM
@@ -359,7 +359,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `selectedRowKeys: readonly (string | number)[] = []` (attribute: false; `readonly K[]` on a
   parameterized element) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
-  toggles membership. Malformed and whitespace-only string keys are omitted, while valid
+  toggles membership. Programmatic updates to `selectionMode`, `maxSelected`, or `selectedRowKeys`
+  clamp silently without emitting `lr-selection-change`. Malformed and whitespace-only string keys are omitted, while valid
   unmatched/off-page keys remain controlled state for server pagination. Reading the assigned
   iterable stops after a bounded number of entries even when they are all duplicates or invalid,
   and an assignment made while it is being read (from its own iterator) wins. Assign an array, a `Set` or any
@@ -380,10 +381,11 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   announce them. No effect with `withoutRowReuse`.
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
-- `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the
-  attribute clears the effective filter safely while retaining native removal readback (and offers
-  no clear control for it); a later supplied value filters normally. The field re-asserts this
-  value on every render, so a listener that resets it during `lr-filter-change` is reflected.
+- `query: string = ''` (attribute `query`) — controlled filter query. Removing the attribute clears
+  the effective filter safely while retaining native removal readback (and offers no clear control
+  for it); a later supplied value filters normally. The field re-asserts this value on every render,
+  so a listener that resets it during `lr-filter-change` is reflected.
+- `filterText: string = ''` (attribute `filter-text`, deprecated) — deprecated alias of `query`.
 - `filter?: (row: T, text: string) => boolean` (attribute: false) — typed predicate used by the
   filter field; when omitted, rows are matched against their JSON representation. Default search
   reuses locale-folded text for primitive and frozen scalar records. Mutable rows, nested containers,
@@ -448,7 +450,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   both with the chosen `pageSize` and the `page` that keeps the current first row in view; client
   mode applies both, server mode leaves `pageSize` and `page` controlled. Empty, the default,
   renders no selector
-- Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
+- Editable columns emit `lr-cell-edit` (`{ row, rowKey, columnKey, columnId, value }`) on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
   group row wherever this key changes between consecutive rendered rows (compared as `Map` keys
   are, so consecutive `NaN` keys stay one group). Supply `rows` with each

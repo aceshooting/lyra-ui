@@ -31,7 +31,7 @@ export function renderPager<Row>(owner: PagerOwner<Row>): TemplateResult {
     event.stopPropagation();
     const { page, pageSize, paginate, hasNext, pageCount } = host;
     const { indeterminatePage } = model;
-    const detail = pageDetail(event.detail.page - 1, model.safePageSize);
+    const detail = pageDetail(event.detail.page, model.safePageSize);
     if (
       services.emit('lr-before-page-change', detail, { cancelable: true }).defaultPrevented ||
       !host.isConnected ||
@@ -48,12 +48,12 @@ export function renderPager<Row>(owner: PagerOwner<Row>): TemplateResult {
 
   const onPagerChange = (event: CustomEvent<{ page: number }>): void => {
     event.stopPropagation();
-    owner.applyPageChange(event.detail.page - 1);
+    owner.applyPageChange(event.detail.page);
   };
 
   const onPagerActivate = (event: CustomEvent<{ value: number }>): void => {
     event.stopPropagation();
-    services.emit('lr-activate', Object.freeze({ value: event.detail.value - 1 }));
+    services.emit('lr-activate', Object.freeze({ value: event.detail.value }));
   };
 
   // Setting select.value before options render would lose the selection.
@@ -75,7 +75,7 @@ export function renderPager<Row>(owner: PagerOwner<Row>): TemplateResult {
       </span>
       <lr-pagination
         exportparts="button:pager-button, first-button, previous-button, next-button, last-button, first-icon, previous-icon, next-icon, last-icon, page, page-current, ellipsis, page-input, summary:page-summary"
-        with-edges .withSummary=${host.paginationWithSummary} .format=${host.paginationFormat} .page=${model.safePage + 1} .pageSize=${model.safePageSize}
+        with-edges .withSummary=${host.paginationWithSummary} .format=${host.paginationFormat} .page=${model.safePage} .pageSize=${model.safePageSize}
         .total=${model.indeterminatePage ? -1 : model.pageItemCount} .hasNext=${host.hasNext}
         .strings=${host.strings} @lr-before-page-change=${onPagerRequest}
         @lr-page-change=${onPagerChange} @lr-activate=${onPagerActivate}

@@ -76,22 +76,22 @@ describe('data-grid request revalidation and page reset', () => {
 
   it('reports the page reset a user sort, filter or search causes', async () => {
     const element = await dataGrid(html`
-      <lr-data-grid label="People" paginate with-search page="1" page-size="2" .columns=${columns} .data=${rows}></lr-data-grid>
+      <lr-data-grid label="People" paginate with-search page="2" page-size="2" .columns=${columns} .data=${rows}></lr-data-grid>
     `);
-    expect(element.page).to.equal(1);
+    expect(element.page).to.equal(2);
     const reset = oneEvent(element, 'lr-page-change');
     press(header(element, 'name'), 'Enter');
     const { detail } = await reset;
-    expect(detail.page).to.equal(0);
-    expect(element.page).to.equal(0);
+    expect(detail.page).to.equal(1);
+    expect(element.page).to.equal(1);
 
-    element.page = 1;
+    element.page = 2;
     await element.updateComplete;
     const search = element.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
     const searchReset = oneEvent(element, 'lr-page-change');
     search.value = 'a';
     search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    expect((await searchReset).detail.page).to.equal(0);
+    expect((await searchReset).detail.page).to.equal(1);
   });
 });
 

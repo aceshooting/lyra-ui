@@ -133,7 +133,7 @@ it("themes formatter and row-detail links inside the grid shadow root", async ()
 
 it("exposes the exact public defaults", async () => {
   const element = await dataGrid();
-  expect(element.appearance).to.equal("outlined");
+  expect(element.frame).to.equal("card");
   expect(element.childRows).to.equal(null);
   expect(element.columnOrder).to.deep.equal([]);
   expect(element.columns).to.deep.equal([]);
@@ -148,7 +148,7 @@ it("exposes the exact public defaults", async () => {
   expect(element.groupBy).to.equal(null);
   expect(element.loading).to.equal(false);
   expect(element.maxMultiSort).to.equal(0);
-  expect(element.page).to.equal(0);
+  expect(element.page).to.equal(1);
   expect(element.pageCount).to.equal(0);
   expect(element.pageSize).to.equal(20);
   expect(element.pageSizeOptions).to.deep.equal([10, 20, 50, 100]);
@@ -160,7 +160,7 @@ it("exposes the exact public defaults", async () => {
   expect(element.rowDetail === null).to.equal(true);
   expect(element.rowKey).to.equal(null);
   expect(element.searchFn).to.equal(null);
-  expect(element.searchTerm).to.equal("");
+  expect(element.query).to.equal("");
   expect(element.selectable).to.equal("none");
   expect(element.selectableRows).to.equal(null);
   expect(element.selectedRowKeys).to.deep.equal([]);
@@ -297,7 +297,7 @@ it("accepts foreign-realm event targets and ignores nested interactive activatio
       internals.headerView.applySearchTermChange(event)
     );
     search.dispatchEvent(new frameWindow.Event("input"));
-    expect(element.searchTerm).to.equal("foreign search");
+    expect(element.query).to.equal("foreign search");
 
     const pageSize = frameDocument.createElement("select");
     pageSize.append(new frameWindow.Option("1", "1"));
@@ -506,20 +506,20 @@ it("re-applies the current page and search term through the public handlers", as
       .data=${rows}
     ></lr-data-grid>
   `);
-  element.page = 1;
+  element.page = 2;
   await element.updateComplete;
   const pageChange = oneEvent(element, "lr-page-change");
   element.handlePageChange();
   const { detail } = await pageChange;
-  expect(detail.page).to.equal(1);
+  expect(detail.page).to.equal(2);
   expect(detail.pageSize).to.equal(2);
 
-  element.searchTerm = "ada";
-  element.page = 1;
+  element.query = "ada";
+  element.page = 2;
   element.handleSearchTermChange();
   await element.updateComplete;
-  expect(element.searchTerm).to.equal("ada");
-  expect(element.page).to.equal(0);
+  expect(element.query).to.equal("ada");
+  expect(element.page).to.equal(1);
 });
 
 it("derives the requested page from an input-like event's currentTarget value", async () => {
@@ -939,14 +939,33 @@ describe('data-grid user action events', () => {
       expect(grid.selectedKeys).to.deep.equal([1]);
 
       recorder.log.length = 0;
+      const sortRequest = oneEvent(grid, 'lr-sort-request');
+      const sortChange = oneEvent(grid, 'lr-sort-change');
       header(grid, 'name').click();
       await grid.updateComplete;
       expect(recorder.log).to.deep.equal(['lr-sort-request (cancelable)', 'lr-sort-change']);
+      expect((await sortRequest).detail).to.deep.equal({
+        phase: 'request',
+        sort: [{ id: 'name', desc: false }],
+        sortKey: 'name',
+        sortDir: 'asc',
+      });
+      expect((await sortChange).detail).to.deep.equal({
+        phase: 'commit',
+        sort: [{ id: 'name', desc: false }],
+        sortKey: 'name',
+        sortDir: 'asc',
+      });
 
       recorder.log.length = 0;
+      const expandRequest = oneEvent(grid, 'lr-row-expand-request');
       grid.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!.click();
       await grid.updateComplete;
       expect(recorder.log).to.deep.equal(['lr-row-expand-request (cancelable)', 'lr-row-expand']);
+      const expandDetail = (await expandRequest).detail;
+      expect(expandDetail.rowKey).to.equal(1);
+      expect(expandDetail.expanded).to.equal(true);
+      expect('key' in expandDetail).to.equal(false);
     } finally {
       recorder.restore();
     }

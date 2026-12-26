@@ -31,7 +31,7 @@ async function settle(owner: HTMLElement) {
 
 describe('listener-chosen focus destinations', () => {
   it('table filter clear keeps a destination chosen by lr-filter-change', async () => {
-    const { owner, destination } = await withDestination<LyraTable>(html`<lr-table caption="Rows" filterable filter-text="abc"
+    const { owner, destination } = await withDestination<LyraTable>(html`<lr-table caption="Rows" filterable query="abc"
       .columns=${columns} .rows=${[{ name: 'Row' }]}></lr-table>`);
     const clear = owner.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!;
     await focusByKeyboard(clear);
@@ -58,7 +58,7 @@ describe('listener-chosen focus destinations', () => {
   });
 
   it('table filter clear still refocuses the field without a listener move', async () => {
-    const { owner } = await withDestination<LyraTable>(html`<lr-table caption="Rows" filterable filter-text="abc"
+    const { owner } = await withDestination<LyraTable>(html`<lr-table caption="Rows" filterable query="abc"
       .columns=${columns} .rows=${[{ name: 'Row' }]}></lr-table>`);
     const clear = owner.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-clear"]')!;
     await focusByKeyboard(clear);
