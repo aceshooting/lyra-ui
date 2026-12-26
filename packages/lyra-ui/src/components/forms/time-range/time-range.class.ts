@@ -11,7 +11,7 @@ import { FormControlController } from '../../../internal/form-control-controller
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -250,7 +250,6 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   @property({ converter: blankNumberConverter(100) }) end = 100;
   /** Increment of pointer and keyboard changes, in the same units as `min` and `max`. */
   @property({ converter: blankNumberConverter(1) }) step = 1;
-  private _size: LyraSize = 'm';
   /** Visual size — proportionally scales the handle, track, and preset buttons via a single
    *  multiplier; the drag hit-area never shrinks below 24px (WCAG 2.5.8). Not pixel-matched to
    *  `lr-input`'s row-height scale -- this component's own dimensions aren't on that ladder. The Web Awesome / Shoelace spellings
@@ -258,14 +257,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  attribute rewrite. Removing the attribute restores `m`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize { return this._size; }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
+  size: LyraSize = 'm';
   /** Start handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
   @property({ attribute: 'start-label' }) startLabel?: string;
   /** End handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */

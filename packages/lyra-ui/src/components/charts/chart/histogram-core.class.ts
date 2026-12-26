@@ -1,7 +1,8 @@
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
@@ -169,13 +170,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** Which boundary each interior bin includes: `'left'` uses `[lo, hi)` (last bin inclusive);
    * `'right'` uses `(lo, hi]` (first bin inclusive). Defaults to `'left'`. */
   @property({ attribute: 'bin-closure', reflect: true, converter: HISTOGRAM_BIN_CLOSURE })
-  get binClosure(): LyraHistogramBinClosure { return this._binClosure; }
-  set binClosure(value: LyraHistogramBinClosure) {
-    const old = this._binClosure;
-    this._binClosure = HISTOGRAM_BIN_CLOSURE.normalizeReflected(this, 'bin-closure', value);
-    this.requestUpdate('binClosure', old);
-  }
-  private _binClosure: LyraHistogramBinClosure = 'left';
+  binClosure: LyraHistogramBinClosure = 'left';
   /** Render out-of-range observations (`belowCount`/`aboveCount` on a distribution, or raw values
    * outside finite `binEdges`) as open-ended underflow/overflow bars, retaining zero-count tails. */
   @property({ type: Boolean, attribute: 'with-tail-bins', reflect: true }) withTailBins = false;

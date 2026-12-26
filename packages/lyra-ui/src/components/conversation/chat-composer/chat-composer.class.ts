@@ -2,7 +2,7 @@ import { SERVER_TEXTAREA_TEXT } from '../../../internal/server-textarea.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import {
@@ -289,7 +289,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       hasChanged: () => true,
     });
   }
-  private frameValue: ChatComposerFrame = 'card';
   /** Visual chrome, on the library-wide `frame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled, padded box. `'plain'` removes the border, background, padding and corner
    *  radius, so a composer docked inside a chat panel, dialog footer or toolbar that already draws
@@ -298,18 +297,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
    *  recolor.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): ChatComposerFrame {
-    return this.frameValue;
-  }
-  set frame(next: ChatComposerFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this.frameValue;
-    if (previous === normalized) return;
-    this.frameValue = normalized;
-    this.requestUpdate('frame', previous);
-  }
+  frame: ChatComposerFrame = 'card';
 
-  private actionsLayoutValue: ChatComposerActionsLayout = 'inline';
   /** Arrangement of the `start`/`end` action slots relative to the textarea, on the shared
    *  literal-set pattern (`literalSetConverter`, matching `<lr-model-settings-panel>`'s `layout`).
    *  `'inline'` (the default) keeps a single flex row: one line of text is centred on the
@@ -327,20 +316,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     attribute: 'actions-layout',
     converter: CHAT_COMPOSER_ACTIONS_LAYOUT,
   })
-  get actionsLayout(): ChatComposerActionsLayout {
-    return this.actionsLayoutValue;
-  }
-  set actionsLayout(next: ChatComposerActionsLayout) {
-    const normalized = CHAT_COMPOSER_ACTIONS_LAYOUT.normalizeReflected(
-      this,
-      'actions-layout',
-      next
-    );
-    const previous = this.actionsLayoutValue;
-    if (previous === normalized) return;
-    this.actionsLayoutValue = normalized;
-    this.requestUpdate('actionsLayout', previous);
-  }
+  actionsLayout: ChatComposerActionsLayout = 'inline';
 
   private toolbarPlacementValue: ChatComposerToolbarPlacement = 'above';
   /** Toolbar position. `'above'` keeps controls above attachments. `'actions'` places them between
@@ -511,7 +487,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   constructor() {
     super();
-    this.requestUpdate('frame', undefined);
     this.requestUpdate('toolbarPlacement', undefined);
     this.requestUpdate('toolbarAlign', undefined);
     installInteractionOnInvalid(this, () => { this.touched = true; });

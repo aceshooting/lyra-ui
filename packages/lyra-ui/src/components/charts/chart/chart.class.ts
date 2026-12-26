@@ -15,7 +15,8 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import type { LyraChartSnapshotOptions } from './chart-snapshot.js';
 import { createReducedMotionWatch, resolveLegendGridPlacement, syncChartHeight } from './chart-surface-shared.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -708,20 +709,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Complete cartesian axis visibility, independent of grid (`y` also controls `y2`). */
   @property({ converter: { fromAttribute: (value) => normalizeChartGrid(value) } })
   axes: LyraChartAxes = 'both';
-  #size: LyraSize = 'm';
   /** Plot density on the shared size scale (`s` and smaller use compact cartesian layout).
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this.#size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this.#size;
-    if (previous === normalized) return;
-    this.#size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
   /** Chart.js index axis (`'y'` renders horizontal bars/lines). */
   @property({ attribute: 'index-axis' }) indexAxis: LyraChartIndexAxis = 'x';
   /** Accessible chart label. A host `aria-label` still has highest precedence. */

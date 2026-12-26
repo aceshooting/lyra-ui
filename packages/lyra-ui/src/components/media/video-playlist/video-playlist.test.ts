@@ -341,10 +341,17 @@ describe('non-current row state tokens', () => {
 });
 
 it('keeps the current item distinguishable under forced colors', async () => {
-  const el = await fixture<LyraVideoPlaylist>(html`
+  const live = await fixture<LyraVideoPlaylist>(html`
+    <lr-video-playlist>
+      <lr-video title="One"></lr-video>
+      <lr-video title="Two"></lr-video>
+    </lr-video-playlist>
+  `);
+  await settle(live);
+  const seeded = await fixture<LyraVideoPlaylist>(html`
     <lr-video-playlist .items=${[{ title: 'One' }, { title: 'Two' }]}></lr-video-playlist>
   `);
-  await waitUntil(() => items(el).length === 2, 'both rows render');
+  await waitUntil(() => items(seeded).length === 2, 'both seeded rows render');
   try {
     await setForcedColors('active');
   } catch {
@@ -352,9 +359,16 @@ it('keeps the current item distinguishable under forced colors', async () => {
   }
   try {
     if (!matchMedia('(forced-colors: active)').matches) return;
-    const [current, other] = items(el).map((button) => getComputedStyle(button));
+    const [current, other] = items(live).map((button) => getComputedStyle(button));
     expect(current!.backgroundColor).not.to.equal(other!.backgroundColor);
     expect(current!.outlineStyle).to.equal('solid');
+    expect(other!.outlineStyle).to.equal('none');
+
+    // Seeded rows remain disabled until live children adopt them, so forced colors keep disabled
+    // Canvas/GrayText contrast while distinguishing the current row with a solid GrayText outline.
+    const [seededCurrent, seededOther] = items(seeded).map((button) => getComputedStyle(button));
+    expect(seededCurrent!.outlineStyle).to.equal('solid');
+    expect(seededOther!.outlineStyle).to.equal('none');
   } finally {
     await setForcedColors('none');
   }
@@ -479,10 +493,13 @@ describe('seed snapshot and restart hardening', () => {
     expect(items(el).map((button) => button.getAttribute('aria-label'))).to.deep.equal(['Video 1', 'Kept']);
   });
 
-  it('bounds the seed it retains', async () => {
-    const el = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist></lr-video-playlist>`);
+  it('bounds the seed it retains', () => {
+    const el = document.createElement('lr-video-playlist') as LyraVideoPlaylist;
     el.items = Array.from({ length: 10_050 }, (_, index) => ({ title: `Item ${index}` }));
     expect(el.items.length).to.equal(10_000);
+    expect(el.items[0]!.title).to.equal('Item 0');
+    expect(el.items[9_999]!.title).to.equal('Item 9999');
+    expect(Object.isFrozen(el.items)).to.equal(true);
   });
 
   it('does not replay a repeat-one video after a seek listener removes the playlist', async () => {

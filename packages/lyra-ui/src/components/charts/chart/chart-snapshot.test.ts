@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
 import '../../lr-bubble-chart.js';
+import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import '../../lr-histogram.js';
 import type { LyraChart } from './chart.class.js';

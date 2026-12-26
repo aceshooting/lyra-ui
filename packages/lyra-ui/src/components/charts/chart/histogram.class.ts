@@ -15,7 +15,7 @@ import {
 } from './chart.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { normalizeHistogramBinCount, type LyraHistogramBinClosure } from './histogram-bin.js';
 export type { LyraHistogramBinClosure } from './histogram-bin.js';
@@ -123,13 +123,7 @@ export class LyraHistogram extends LyraChart {
   /** Which boundary each interior bin includes: `'left'` uses `[lo, hi)` (last bin inclusive);
    * `'right'` uses `(lo, hi]` (first bin inclusive). Defaults to `'left'`. */
   @property({ attribute: 'bin-closure', reflect: true, converter: HISTOGRAM_BIN_CLOSURE })
-  get binClosure(): LyraHistogramBinClosure { return this._binClosure; }
-  set binClosure(value: LyraHistogramBinClosure) {
-    const old = this._binClosure;
-    this._binClosure = HISTOGRAM_BIN_CLOSURE.normalizeReflected(this, 'bin-closure', value);
-    this.requestUpdate('binClosure', old);
-  }
-  private _binClosure: LyraHistogramBinClosure = 'left';
+  binClosure: LyraHistogramBinClosure = 'left';
   /** Render out-of-range observations (`belowCount`/`aboveCount` on a distribution, or raw values
    * outside finite `binEdges`) as open-ended underflow/overflow bars, retaining zero-count tails. */
   @property({ type: Boolean, attribute: 'with-tail-bins', reflect: true }) withTailBins = false;

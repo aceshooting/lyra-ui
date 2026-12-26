@@ -25,7 +25,6 @@ import type { LyraCombobox } from '../../forms/combobox/combobox.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './document-library.styles.js';
 import {
-  writeOptionalSize,
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
@@ -568,8 +567,6 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     },
   );
 
-  private _size?: LyraSize;
-
   /** Density tier for the toolbar's own search field and tag filter, on the library's one size
    *  ladder, in either spelling -- `2xs`/`xs`/`s`/`m`/`l`/`xl`, or Web Awesome's and Shoelace's
    *  `small`/`medium`/`large`. Forwarded verbatim to the composed `<lr-input>` and `<lr-combobox>`,
@@ -580,13 +577,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
    *  rather than an attribute, because removing an already-written `size` attribute again would
    *  leave each child's own `size` at `null` instead of back at its own default. Unsupported
    *  values normalize to the omitted state and remove the attribute. */
-  @property({ reflect: true, converter: optionalSizeConverter })
-  get size(): LyraSize | undefined {
-    return this._size;
-  }
-  set size(next: LyraSize | undefined) {
-    writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
-  }
+  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize | undefined;
 
   /** Accessible name for the region and the inner grid. Defaults to the localized
    *  `documentLibraryLabel` when unset. An explicitly empty string renders as an empty label

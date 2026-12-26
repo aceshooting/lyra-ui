@@ -3,6 +3,7 @@ import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-med
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import '../../lr-bar-chart.js';
 import '../../lr-box-plot.js';
+import '../../lr-chart.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
 

@@ -20,7 +20,8 @@ import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warnin
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import type { PngSnapshotController, LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -598,29 +599,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.dataTableExpandedOverride = !this.dataTableVisible;
   }
 
-  #layout: LyraLiteChartLayout = 'fit';
   /** `'fit'` squeezes into the host width; `'scroll'` gives every bar `barWidth` and scrolls horizontally. */
   @property({ reflect: true, converter: LITE_CHART_LAYOUT })
-  get layout(): LyraLiteChartLayout { return this.#layout; }
-  set layout(next: LyraLiteChartLayout) {
-    const normalized = LITE_CHART_LAYOUT.normalizeReflected(this, 'layout', next);
-    const old = this.#layout;
-    if (old === normalized) return;
-    this.#layout = normalized;
-    this.requestUpdate('layout', old);
-  }
+  layout: LyraLiteChartLayout = 'fit';
 
-  #renderer: LyraLiteChartRenderer = 'auto';
   /** Rendering backend: `'auto'` uses SVG for compact charts and Canvas 2D for dense cartesian/scatter plots; `'svg'` or `'canvas'` forces that backend. */
   @property({ reflect: true, converter: LITE_CHART_RENDERER })
-  get renderer(): LyraLiteChartRenderer { return this.#renderer; }
-  set renderer(next: LyraLiteChartRenderer) {
-    const normalized = LITE_CHART_RENDERER.normalizeReflected(this, 'renderer', next);
-    const old = this.#renderer;
-    if (old === normalized) return;
-    this.#renderer = normalized;
-    this.requestUpdate('renderer', old);
-  }
+  renderer: LyraLiteChartRenderer = 'auto';
 
   /** Point-count threshold above which `renderer="auto"` switches eligible dense plots to Canvas 2D. */
   // numeric-guard-exempt: isLiteChartCanvasEligible() in lite-chart-eligibility.ts normalizes canvasThreshold through finiteCount().

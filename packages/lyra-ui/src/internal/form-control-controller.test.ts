@@ -98,16 +98,18 @@ for (const name of controls.filter((entry) => entry !== 'input')) {
     const form = await fixture<HTMLFormElement>(html`<form></form>`);
     form.append(control);
     await control.updateComplete;
-    // The checked controls take the same surface from the `CheckedFormAssociated` mixin instead of
-    // `LyraFormControlElement`; either way it comes from a shared base, never from the class itself.
-    const checkedFamily = ['checkbox', 'switch', 'radio'].includes(name);
-    expect(control instanceof LyraFormControlElement).to.equal(!checkedFamily);
+    // Checked controls (`CheckedFormAssociated`) and value controls migrated onto
+    // `FormAssociated(LyraElement, ...)` (`select`, `combobox`) inherit the native form surface
+    // from their shared mixin instead of `LyraFormControlElement`; either way it comes from a
+    // shared base, never from the class itself.
+    const mixinBase = ['checkbox', 'switch', 'radio', 'select', 'combobox'].includes(name);
+    expect(control instanceof LyraFormControlElement).to.equal(!mixinBase);
     const own = Object.getPrototypeOf(control);
-    if (checkedFamily) {
+    if (mixinBase) {
       for (const member of ['getForm', 'labels', 'validity', 'validationMessage', 'willValidate']) {
         let owner: object | null = own;
         while (owner && !Object.prototype.hasOwnProperty.call(owner, member)) owner = Object.getPrototypeOf(owner);
-        expect(owner !== null && owner !== own, `${name}.${member} comes from the shared mixin`).to.equal(true);
+        expect(owner !== null && owner !== own && owner !== LyraElement.prototype, `${name}.${member} comes from the shared mixin`).to.equal(true);
       }
     }
     for (const member of ['getForm', 'labels', 'validity', 'validationMessage', 'willValidate']) {

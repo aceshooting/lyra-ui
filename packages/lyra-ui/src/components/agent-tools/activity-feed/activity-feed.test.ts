@@ -351,6 +351,8 @@ for (const [offset, expected] of [['0px', '-3px'], ['5px', '-8px'], ['-5px', '-3
     const el = await fixture<LyraActivityFeed>(html`
       <lr-activity-feed data-lr-theme-scope expanded .entries=${makeEntries(3)} style=${`--lr-focus-ring-width: 3px; --lr-focus-ring-offset: ${offset}; --lr-activity-feed-max-height: 1rem`}></lr-activity-feed>
     `);
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.getAttribute('tabindex') === '0', 'an overflowing list becomes keyboard-scrollable');
     for (const part of ['header', 'body']) {
       const target = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
       await focusByKeyboard(target);

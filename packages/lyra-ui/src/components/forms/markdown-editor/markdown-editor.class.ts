@@ -30,7 +30,8 @@ import { relayNativeEvent, dispatchNativeInputEvent } from '../../../internal/na
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { formatShortcutAction, renderFormatButton, type FormatShortcutWords } from '../../../internal/format-toolbar.js';
 import { detectPlatform } from '../../../internal/platform.js';
-import { resolveListMove, isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
 import { loadLazyChildren, trackLazyChildLoad, awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { tag } from '../../../internal/prefix.js';
@@ -339,7 +340,6 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: labelDisplayConverter })
   labelDisplay: LyraLabelDisplay = 'visible';
-  private _labelPlacement: LyraLabelPlacement = 'top';
   /**
    * Where the label sits: `top` (default) above the editor, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the editor. Below
@@ -349,14 +349,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
    * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: labelPlacementConverter })
-  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
-  set labelPlacement(next: LyraLabelPlacement) {
-    const normalized = labelPlacementConverter.normalizeReflected(this, 'label-placement', next);
-    const old = this._labelPlacement;
-    if (old === normalized) return;
-    this._labelPlacement = normalized;
-    this.requestUpdate('labelPlacement', old);
-  }
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hints for declarative shadow DOM and hydration. */

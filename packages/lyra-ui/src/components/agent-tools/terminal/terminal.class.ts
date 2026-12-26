@@ -1,6 +1,6 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -8,7 +8,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { terminalTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import {
   Announcer,
@@ -384,9 +384,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     return this.highlights;
   }
 
-  private _size: LyraSize = 'm';
-  private _frame: LyraFrame = 'card';
-
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the toolbar's
    * padding/gap and each rendered line's inline padding for a terminal embedded in an already-padded
@@ -396,16 +393,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    * @default 'm'
    */
   @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const previous = this._size;
-    if (previous === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', previous);
-  }
+  size: LyraSize = 'm';
 
   /** Visual chrome, in the library's shared container-frame vocabulary. `'card'` (the default)
    *  keeps `[part="base"]`'s border, corner radius, and raised surface; `'plain'` removes all
@@ -414,22 +402,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  regular or dense padding applies -- it controls outer chrome only.
    *  @default 'card' */
   @property({ reflect: true, converter: frameConverter })
-  get frame(): LyraFrame {
-    return this._frame;
-  }
-  set frame(next: LyraFrame) {
-    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
-    const previous = this._frame;
-    if (previous === normalized) return;
-    this._frame = normalized;
-    this.requestUpdate('frame', previous);
-  }
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-    this.requestUpdate('frame', undefined);
-  }
+  frame: LyraFrame = 'card';
 
   /** Feature-detectable capability mirror -- the same pattern `DocumentAnchorTarget`-adopting
    *  viewers use for their own `anchorKinds` field. This component isn't document-viewer-registry-

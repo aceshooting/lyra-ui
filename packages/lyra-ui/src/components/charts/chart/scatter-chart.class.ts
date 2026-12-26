@@ -17,7 +17,7 @@ import { sampleLyraChartScale } from '../../../theme/chart-palette.js';
 import type { LyraChartScale } from '../../../theme/options/charts.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import { styles as chartStyles } from './chart.styles.js';
 import { bidiStyles } from './chart-bidi.js';
