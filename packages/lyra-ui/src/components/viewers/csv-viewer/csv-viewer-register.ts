@@ -10,6 +10,7 @@ registerDocumentRenderer('text/csv', {
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.csv'),
   capabilities: { anchors: ['cell-range'], search: true, textSelect: false },
   load: () => import('../../lr-csv-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-csv-viewer
       src=${file.src}
       name=${file.name}

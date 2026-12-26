@@ -10,6 +10,7 @@ registerDocumentRenderer('application/pdf', {
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.pdf'),
   capabilities: { anchors: ['page', 'text-quote', 'region'], textSelect: true, search: true },
   load: () => import('../../lr-pdf-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-pdf-viewer
       src=${file.src}
       .data=${file.data ?? null}

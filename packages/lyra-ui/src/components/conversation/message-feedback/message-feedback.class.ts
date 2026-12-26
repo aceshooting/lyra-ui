@@ -1251,6 +1251,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                           ${this.detailReasons.map(
                             (reason) => html`
                               <lr-chip
+                                .strings=${this.strings}
                                 toggleable
                                 .selected=${live(selectedReasons.has(reason.id))}
                                 .disabled=${this.disabled || this.pending}

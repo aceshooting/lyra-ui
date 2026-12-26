@@ -409,7 +409,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
             </div>`
           : nothing}
         ${this.phase === 'interrupted' && this.resumable
-          ? html`<lr-button part="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
+          ? html`<lr-button .strings=${this.strings} part="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
               @click=${this.requestResume}>${this.localize('streamResume')}</lr-button>`
           : nothing}
         <div part="actions" ?hidden=${!this.slots.has('actions')}>

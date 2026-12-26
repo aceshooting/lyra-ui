@@ -9,6 +9,7 @@ const definition: LazyDocumentRendererDefinition = {
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.svg'),
   capabilities: { anchors: ['region'], search: false, textSelect: false },
   load: () => import('../../lr-svg-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-svg-viewer
       src=${file.src}
       name=${file.name}

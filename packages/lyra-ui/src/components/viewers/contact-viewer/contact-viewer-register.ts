@@ -10,6 +10,7 @@ registerDocumentRenderer('text/vcard', {
     || file.mimeType.split(';', 1)[0]!.trim().toLowerCase() === 'text/x-vcard',
   capabilities: { anchors: ['text-quote', 'fragment'], search: true, textSelect: true },
   load: () => import('../../lr-contact-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-contact-viewer
       src=${file.src}
       name=${file.name}

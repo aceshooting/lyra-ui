@@ -965,6 +965,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         ${this.renderValueControl(condition, field, index, validationCode)}
 
         <lr-icon-button
+          .strings=${this.strings}
           part="remove-button"
           aria-label=${this.localize('queryBuilderRemoveCondition', undefined, { index: this.formatLocaleNumber(index + 1) })}
           ?disabled=${this.disabled}
@@ -1002,6 +1003,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         <div part="group-header">
           ${!this.fixedCombinator ? this.renderCombinator(group.combinator, group.id) : nothing}
           <lr-icon-button
+            .strings=${this.strings}
             part="remove-group-button"
             aria-label=${this.groupMessage('queryBuilderRemoveGroup')}
             ?disabled=${this.disabled}
@@ -1029,6 +1031,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           : nothing}
         <div part="actions">
           <lr-button
+            .strings=${this.strings}
             part="add-button"
             appearance="outlined"
             size="s"
@@ -1040,6 +1043,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ${depth < this._maxDepth
             ? html`
                 <lr-button
+                  .strings=${this.strings}
                   part="add-group-button"
                   appearance="outlined"
                   size="s"
@@ -1100,6 +1104,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                 : nothing}
               <div part="actions">
                 <lr-button
+                  .strings=${this.strings}
                   part="add-button"
                   appearance="outlined"
                   size="s"
@@ -1111,6 +1116,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                 ${this._maxDepth > 0
                   ? html`
                       <lr-button
+                        .strings=${this.strings}
                         part="add-group-button"
                         appearance="outlined"
                         size="s"

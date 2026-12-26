@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import type { LyraLocaleStrings } from '../../internal/localization.js';
 import type { ButtonAppearance } from '../forms/button/button.class.js';
 
 interface ApprovalButtonOptions {
@@ -6,12 +7,14 @@ interface ApprovalButtonOptions {
   appearance?: ButtonAppearance;
   loading: boolean;
   disabled: boolean;
+  strings?: LyraLocaleStrings;
   onClick: () => void;
 }
 
 /** Shared action chrome; each owner keeps its own decision and disabled-state policy. */
 export function renderDenyAction(options: ApprovalButtonOptions): TemplateResult {
   return html`<lr-button
+    .strings=${options.strings}
     part="deny-button"
     variant="neutral"
     appearance=${options.appearance ?? 'outlined'}
@@ -27,6 +30,7 @@ export function renderApproveAction(
   options: ApprovalButtonOptions & { variant: 'brand' | 'danger' },
 ): TemplateResult {
   return html`<lr-button
+    .strings=${options.strings}
     part="approve-button"
     variant=${options.variant}
     appearance=${options.appearance ?? nothing}

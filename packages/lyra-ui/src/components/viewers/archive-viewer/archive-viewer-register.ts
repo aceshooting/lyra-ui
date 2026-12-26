@@ -7,6 +7,7 @@ import { registerDocumentRenderer, type LyraDocumentFile } from '../../../intern
 export const ARCHIVE_VIEWER_TAG = tag('archive-viewer');
 
 const isZipFile = (file: LyraDocumentFile): boolean => file.name.toLowerCase().endsWith('.zip');
+// strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
 const renderArchiveViewer = (file: LyraDocumentFile) => html`<lr-archive-viewer
   src=${file.src}
   name=${file.name}

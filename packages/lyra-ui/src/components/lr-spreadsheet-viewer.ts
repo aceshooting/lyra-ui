@@ -26,6 +26,7 @@ const matches = (file: LyraDocumentFile): boolean => /\.xlsx?$/i.test(file.name)
 const renderer: LyraDocumentRendererDefinition = {
   matches,
   capabilities: { anchors: ['cell-range'], search: true, textSelect: false },
+  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
   render: (file: LyraDocumentFile) => html`<lr-spreadsheet-viewer
     src=${file.src}
     name=${file.name}

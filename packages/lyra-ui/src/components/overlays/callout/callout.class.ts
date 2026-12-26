@@ -462,6 +462,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
       </div>
       ${this.closable
         ? html`<lr-icon-button
+            .strings=${this.strings}
             part="close-button"
             exportparts="button:close-button-control"
             aria-label=${this.localize('close')}

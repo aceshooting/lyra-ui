@@ -962,6 +962,7 @@ interface CodeBlockHeaderOptions {
   hasHeaderActions: boolean;
   justCopied: boolean;
   copyFailed: boolean;
+  strings?: Partial<LyraLocaleStrings>;
   localize: LyraLocalizeFn;
   onToggle: () => void;
   onCopy: () => void;
@@ -1003,6 +1004,7 @@ function renderCodeBlockHeader(
         ${options.copyable
           ? html`
               <lr-icon-button
+                .strings=${options.strings}
                 part=${options.copyAppearance === 'icon' ? 'copy-button copy-button-icon' : 'copy-button copy-button-text'}
                 exportparts="button:copy-button-control, button:copy-button__button"
                 aria-label=${codeBlockCopyLabel(

@@ -664,9 +664,11 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   label: this.localize('deny'), loading: this.pendingAction === 'deny',
                   disabled: this.disabled || this.pendingAction === 'approve',
                   appearance: this.denyAppearance,
+                  strings: this.strings,
                   onClick: () => this.decide('denied'),
                 })
                 }<lr-button
+                  .strings=${this.strings}
                   part="approve-button"
                   variant=${this.variant === 'danger' ? 'danger' : 'brand'}
                   appearance=${this.approveAppearance ?? nothing}

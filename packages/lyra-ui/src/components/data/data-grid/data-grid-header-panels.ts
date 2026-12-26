@@ -250,7 +250,7 @@ export function renderColumnsMenu<Row>(u: HeaderPanelUtils, h: HeaderPanelOwner<
       }}
       @lr-select=${stopChildEvent}
     >
-      <lr-button slot="trigger" appearance="outlined">${label}</lr-button>
+      <lr-button slot="trigger" appearance="outlined" .strings=${h.host.strings}>${label}</lr-button>
       ${h.model.orderedColumns.map(({ column, id }) => {
         const visible = h.settings.visibility.get(id) ?? column.hidden !== true;
         return html`<lr-dropdown-item

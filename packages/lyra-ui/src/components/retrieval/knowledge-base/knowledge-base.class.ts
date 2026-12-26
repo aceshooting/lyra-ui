@@ -996,6 +996,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           <div part="heading" role=${level && heading ? 'heading' : nothing} aria-level=${level && heading ? level : nothing}>${heading}</div>
           ${!this.withoutCreate
             ? html`<lr-button
+                .strings=${this.strings}
                 part="create-button"
                 variant="brand"
                 size="s"

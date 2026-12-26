@@ -323,6 +323,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
           <span part="status" tabindex="-1" data-status=${connector.status}>${this.localize(STATUS_LABEL_KEY[connector.status])}</span>
           ${action
             ? html`<lr-button
+                .strings=${this.strings}
                 part="action"
                 variant="neutral"
                 appearance="outlined"

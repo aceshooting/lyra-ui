@@ -193,6 +193,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
           ? html`<div part="actions">
               ${(['allow-once', 'allow-session', 'deny'] as const).map((decision) => html`
                 <lr-button
+                  .strings=${this.strings}
                   part="decision"
                   variant="neutral"
                   appearance="outlined"

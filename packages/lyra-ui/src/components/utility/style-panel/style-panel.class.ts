@@ -1103,7 +1103,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           })));
         const showClear = !axes.includes('custom-accent') || (this.layout === 'launcher' && this.launcherCollapse !== 'compact');
         return html`<div part="accent"><div class="accent-header"><span part="accent-label" aria-hidden="true">${label}</span>${showClear
-          ? html`<lr-button part="clear-accent" size="s" appearance="plain" .disabled=${this.disabled}
+          ? html`<lr-button .strings=${this.strings} part="clear-accent" size="s" appearance="plain" .disabled=${this.disabled}
               @click=${this.onClearAccent}>${this.localize('stylePanelNoAccent')}</lr-button>`
           : nothing}</div><lr-swatch-picker
           .strings=${this.strings} part="accent-picker" mode="gemstone" aria-label=${label} .items=${items}
@@ -1180,7 +1180,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
           : typeof style.accent === 'string' ? style.accent : '';
         return html`<div class="custom-accent"><lr-color-picker .strings=${this.strings} part="custom-accent" ?top-layer=${topLayer} with-label
           .label=${this.localize('stylePanelCustomAccent')} .value=${live(accent)} .disabled=${this.disabled}
-          @lr-change=${this.onCustomAccentChange}></lr-color-picker><lr-button part="clear-accent" .disabled=${this.disabled}
+          @lr-change=${this.onCustomAccentChange}></lr-color-picker><lr-button .strings=${this.strings} part="clear-accent" .disabled=${this.disabled}
           @click=${this.onClearAccent}>${this.localize('stylePanelNoAccent')}</lr-button></div>`;
       }
     }
@@ -1234,8 +1234,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         class=${kind} data-trigger-id=${id} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
         @lr-show=${this.onLauncherPopoverShow}
       >${labeledButton
-        ? html`<lr-button id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
-        : html`<lr-icon-button id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
+        ? html`<lr-button .strings=${this.strings} id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
+        : html`<lr-icon-button .strings=${this.strings} id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
     };
     const modeIcon = mode === 'system' || mode === 'unset'
       ? monitorIcon()
@@ -1264,6 +1264,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         }
         tooltips.push({ id: 'mode-trigger', label: nextModeLabel });
         return html`<lr-icon-button
+          .strings=${this.strings}
           id="mode-trigger" label=${nextModeLabel}
           .disabled=${this.disabled} @click=${this.onModeToggleClick}
         >${nextMode === 'dark' ? moonIcon() : sunIcon()}</lr-icon-button>`;
@@ -1314,7 +1315,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   };
 
   private renderReset(): TemplateResult {
-    return html`<lr-button part="reset" .disabled=${this.disabled} @click=${this.onReset}>${this.localize('stylePanelReset')}</lr-button>`;
+    return html`<lr-button .strings=${this.strings} part="reset" .disabled=${this.disabled} @click=${this.onReset}>${this.localize('stylePanelReset')}</lr-button>`;
   }
 
   override render(): TemplateResult {

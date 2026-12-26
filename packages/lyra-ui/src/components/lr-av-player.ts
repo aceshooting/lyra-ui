@@ -43,6 +43,7 @@ const avRendererAdapter = createDocumentRendererAdapter({
     anchors: ['time-range'],
     search: hasSearchableLyraAvCues(payload.cues),
   }),
+  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
   render: (payload) => html`<lr-av-player
     src=${payload.file.src}
     name=${payload.file.name}

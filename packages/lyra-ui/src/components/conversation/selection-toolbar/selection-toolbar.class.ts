@@ -968,6 +968,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         this.effectiveActions,
         (action) => action,
         (action) => html`<lr-button
+          .strings=${this.strings}
           part=${this.actionPartNames(action)}
           data-action=${action}
           size="xs"

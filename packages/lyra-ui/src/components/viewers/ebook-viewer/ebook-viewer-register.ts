@@ -10,6 +10,7 @@ registerDocumentRenderer('application/epub+zip', {
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.epub'),
   capabilities: { anchors: ['cfi', 'text-quote'], search: true, textSelect: true },
   load: () => import('../../lr-ebook-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`
       <lr-ebook-viewer
         src=${file.src}

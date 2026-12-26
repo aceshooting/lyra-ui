@@ -15,6 +15,7 @@ const renderer: LazyDocumentRendererDefinition = {
   matches,
   capabilities: { anchors: ['cell-range'], search: true, textSelect: false },
   load: () => import('../../lr-spreadsheet-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-spreadsheet-viewer
       src=${file.src}
       name=${file.name}

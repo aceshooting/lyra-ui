@@ -440,11 +440,11 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
   private renderPagination(): TemplateResult | typeof nothing {
     const pages = Math.ceil(this.effectiveItems.length / QUEUE_PAGE_SIZE);
     return pages > 1 ? html`<div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
-      <lr-button exportparts="button:page-button" size="s" data-page-action="first" type="button" ?disabled=${this.disabled || this.page === 0} @click=${() => this.changePage(0)}>${this.localize('paginationFirstPage')}</lr-button>
-      <lr-button exportparts="button:page-button" size="s" data-page-action="previous" type="button" ?disabled=${this.disabled || this.page === 0} @click=${() => this.changePage(this.page - 1)}>${this.localize('previous')}</lr-button>
+      <lr-button .strings=${this.strings} exportparts="button:page-button" size="s" data-page-action="first" type="button" ?disabled=${this.disabled || this.page === 0} @click=${() => this.changePage(0)}>${this.localize('paginationFirstPage')}</lr-button>
+      <lr-button .strings=${this.strings} exportparts="button:page-button" size="s" data-page-action="previous" type="button" ?disabled=${this.disabled || this.page === 0} @click=${() => this.changePage(this.page - 1)}>${this.localize('previous')}</lr-button>
       <span part="page-status">${this.pageText()}</span>
-      <lr-button exportparts="button:page-button" size="s" data-page-action="next" type="button" ?disabled=${this.disabled || this.page >= pages - 1} @click=${() => this.changePage(this.page + 1)}>${this.localize('next')}</lr-button>
-      <lr-button exportparts="button:page-button" size="s" data-page-action="last" type="button" ?disabled=${this.disabled || this.page >= pages - 1} @click=${() => this.changePage(pages - 1)}>${this.localize('paginationLastPage')}</lr-button>
+      <lr-button .strings=${this.strings} exportparts="button:page-button" size="s" data-page-action="next" type="button" ?disabled=${this.disabled || this.page >= pages - 1} @click=${() => this.changePage(this.page + 1)}>${this.localize('next')}</lr-button>
+      <lr-button .strings=${this.strings} exportparts="button:page-button" size="s" data-page-action="last" type="button" ?disabled=${this.disabled || this.page >= pages - 1} @click=${() => this.changePage(pages - 1)}>${this.localize('paginationLastPage')}</lr-button>
     </div>` : nothing;
   }
 
@@ -550,6 +550,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       })}</p>` : nothing}
       <div part="actions">
         <lr-button
+          .strings=${this.strings}
           part="action"
           data-action="up"
           size="xs"
@@ -559,6 +560,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
           @click=${() => this.move(item, -1)}
         >${this.localize('moveUp')}</lr-button>
         <lr-button
+          .strings=${this.strings}
           part="action"
           data-action="down"
           size="xs"
@@ -568,6 +570,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
           @click=${() => this.move(item, 1)}
         >${this.localize('moveDown')}</lr-button>
         <lr-button
+          .strings=${this.strings}
           part="action"
           data-action="send"
           size="xs"
@@ -577,6 +580,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
           @click=${(event: Event) => this.sendNow(item, readonly, event)}
         >${this.localize('promptQueueSendNow')}</lr-button>
         <lr-button
+          .strings=${this.strings}
           part="action"
           data-action="remove"
           size="xs"

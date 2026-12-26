@@ -197,6 +197,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
           <div part="actions">
             <slot name="actions"></slot>
             <lr-button
+              .strings=${this.strings}
               part="drill-button"
               size="s"
               aria-label=${this.localize('communityDrillInWithContext', undefined, { label: titleText })}
@@ -216,7 +217,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
                   type="button"
                   @click=${() => this.emit('lr-entity-select', { entityId: m.id })}
                 >
-                  <lr-chip>${isNonBlankIdentity(m.label) ? m.label : m.id}</lr-chip>
+                  <lr-chip .strings=${this.strings}>${isNonBlankIdentity(m.label) ? m.label : m.id}</lr-chip>
                 </button>`
               )}
               ${overflowCount > 0
@@ -226,6 +227,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
                     @click=${this.onDrill}
                   >
                     <lr-chip
+                      .strings=${this.strings}
                       >${this.localize('showMoreCount', undefined, {
                         count: numberFormat.format(overflowCount),
                       })}</lr-chip

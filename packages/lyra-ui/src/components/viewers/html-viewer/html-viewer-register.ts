@@ -8,6 +8,7 @@ registerDocumentRenderer('text/html', {
   matches: (file: LyraDocumentFile) => /\.html?$/i.test(file.name),
   capabilities: { anchors: ['text-quote', 'fragment'], search: true, textSelect: true },
   load: () => import('../../lr-html-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-html-viewer
       src=${file.src}
       name=${file.name}

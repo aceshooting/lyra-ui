@@ -21,6 +21,7 @@ const imageRendererDef: LyraDocumentRendererDefinition = {
     (file.mimeType.startsWith('image/') && file.mimeType !== 'image/svg+xml') ||
     IMAGE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext)),
   capabilities: { anchors: ['region'] },
+  // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
   render: (file: LyraDocumentFile) => html`<lr-image-viewer
     src=${file.src}
     name=${file.name}

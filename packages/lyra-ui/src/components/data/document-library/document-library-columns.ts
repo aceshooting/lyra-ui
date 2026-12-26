@@ -158,13 +158,13 @@ export class DocumentLibraryColumns {
       return html`<span>${this.cachedListFormat!.format(tags)}</span>`;
     }
     return html`<lr-chip-group .strings=${this.host.strings}
-      >${tags.map((tag) => html`<lr-chip>${tag}</lr-chip>`)}</lr-chip-group
+      >${tags.map((tag) => html`<lr-chip .strings=${this.host.strings}>${tag}</lr-chip>`)}</lr-chip-group
     >`;
   }
 
   private renderFreshnessCell(document: LibraryDocument): TemplateResult | typeof nothing {
     if (!document.freshness) return nothing;
-    return html`<lr-chip variant=${FRESHNESS_TONE[document.freshness]}
+    return html`<lr-chip .strings=${this.host.strings} variant=${FRESHNESS_TONE[document.freshness]}
       >${this.freshnessLabel(document.freshness)}</lr-chip
     >`;
   }

@@ -700,7 +700,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
           <slot name="footer"></slot>
           ${renderDenyAction({
             label: this.localize('deny'), loading: this.pendingAction === 'deny',
-            disabled: this.disabled || this.pendingAction === 'approve', onClick: this.onDeny,
+            disabled: this.disabled || this.pendingAction === 'approve', strings: this.strings, onClick: this.onDeny,
           })}
           ${!this.readonly
             ? html`<lr-button .strings=${this.strings}
@@ -716,7 +716,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
           ${renderApproveAction({
             label: this.localize('approve'), loading: this.pendingAction === 'approve',
             disabled: this.disabled || hasError || this.pendingAction === 'deny', variant: 'brand',
-            onClick: this.onApprove,
+            strings: this.strings, onClick: this.onApprove,
           })}
         </div>
         ${this.nativeModal.renderHelperSlot()}

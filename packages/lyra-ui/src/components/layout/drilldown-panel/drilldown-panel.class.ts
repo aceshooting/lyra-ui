@@ -1086,12 +1086,14 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
                 label
               )}</span
             ><lr-button
+              .strings=${this.strings}
               part="previous-button"
               size="s"
               ?disabled=${page === 0}
               @click=${() => this.changePage(-1, items.length, label)}
               >${this.localize('previous')}</lr-button
             ><lr-button
+              .strings=${this.strings}
               part="next-button"
               size="s"
               ?disabled=${page === lastPage}

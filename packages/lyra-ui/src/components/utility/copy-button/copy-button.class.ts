@@ -748,6 +748,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
         >${this.hasCustomTrigger
           ? nothing
           : html`<lr-icon-button
+                .strings=${this.strings}
                 slot="trigger"
                 part=${part}
                 exportparts="button:base-control"

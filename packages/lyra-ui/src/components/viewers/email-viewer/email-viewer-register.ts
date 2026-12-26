@@ -12,6 +12,7 @@ const renderer: LazyDocumentRendererDefinition = {
   matches: (file: LyraDocumentFile) => /\.(?:eml|msg)$/i.test(file.name),
   capabilities: { anchors: ['text-quote', 'fragment'], search: true, textSelect: true },
   load: () => import('../../lr-email-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-email-viewer
       src=${file.src}
       name=${file.name}

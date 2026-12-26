@@ -385,6 +385,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
         >
         <span id=${this.itemLabelId} hidden>${itemLabel || nothing}</span>
         <lr-icon-button
+          .strings=${this.strings}
           part="move-up-button"
           exportparts="button:move-up-button-control"
           .label=${this.localize('moveUp')}
@@ -395,6 +396,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
           ${chevronIcon()}
         </lr-icon-button>
         <lr-icon-button
+          .strings=${this.strings}
           part="move-down-button"
           exportparts="button:move-down-button-control"
           .label=${this.localize('moveDown')}

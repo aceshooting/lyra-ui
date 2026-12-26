@@ -8,6 +8,7 @@ registerDocumentRenderer('text/calendar', {
   matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.ics'),
   capabilities: { anchors: ['text-quote', 'fragment'], search: true, textSelect: true },
   load: () => import('../../lr-calendar-viewer.js').then(() => ({
+    // strings-forwarding-exempt: lr-document-viewer synchronizes .strings onto the rendered viewer element.
     render: (file: LyraDocumentFile) => html`<lr-calendar-viewer
       src=${file.src}
       name=${file.name}

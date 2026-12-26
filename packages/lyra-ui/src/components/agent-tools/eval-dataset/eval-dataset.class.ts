@@ -920,6 +920,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
         <lr-chip-group .strings=${this.strings} @lr-overflow-toggle=${this.stopOwnedEvent}>
           ${(this.sourceMode ? tags : this.visibleTagFacets(tags)).map(
             (tag) => html`<lr-chip
+              .strings=${this.strings}
               toggleable
               .value=${tag}
               .selected=${this.activeTags.has(tag)}

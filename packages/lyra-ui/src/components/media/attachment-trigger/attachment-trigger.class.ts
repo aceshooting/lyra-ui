@@ -702,6 +702,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const meta = CAPABILITY_META[capability];
     const label = normalizeLabel(this.hostAccessibleLabel) ?? this.localize(ATTACHMENT_TRIGGER_KEYS[capability]);
     return html`<lr-icon-button
+        .strings=${this.strings}
         part="trigger"
         exportparts="button:trigger-control"
         class="trigger-button"
@@ -719,6 +720,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel) ?? addLabel;
     if (!this.menuBuilt) {
       return html`<lr-icon-button
+          .strings=${this.strings}
           part="menu-trigger"
           exportparts="button:menu-trigger-control"
           class="trigger-button"
@@ -743,6 +745,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         @lr-hide=${this.stopInternalEvent}
         @lr-after-hide=${this.stopInternalEvent}
       ><lr-icon-button
+          .strings=${this.strings}
           slot="trigger"
           part="menu-trigger"
           exportparts="button:menu-trigger-control"
