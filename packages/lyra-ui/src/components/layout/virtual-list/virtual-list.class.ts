@@ -964,9 +964,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.compositionScrollTarget = undefined;
       this.#measurements.itemsChangedPendingPrune = true;
     }
-    if (changed.has('keyFunction') || (isIndexedSource(this.#effectiveSource) && sequence)) {
+    if (changed.has('keyFunction')) {
       this.#measurements.clearRowMeasurements();
       this.#measurements.unobserveAllRows();
+    } else if (isIndexedSource(this.#effectiveSource) && sequence) {
+      this.#measurements.reconcileIndexedMeasurements();
     }
     if (changed.has('groups')) {
       this.#groups.measuredGroupHeights.clear();
@@ -1135,7 +1137,12 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const overscan = normalizeOverscan(this.overscan) * (this.#gridColumns || 1);
     this.renderStart = Math.max(0, this.visibleStart - overscan);
     this.renderEnd = Math.min(n - 1, this.visibleEnd + overscan);
+    const hydrated = this.#measurements.hydrateIndexedWindowMeasurements(
+      this.renderStart,
+      this.renderEnd,
+    );
     if (
+      hydrated ||
       this.#measurements.pruneIndexedMeasurements(
         this.renderStart,
         this.renderEnd,

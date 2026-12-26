@@ -436,6 +436,10 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     color: var(--lr-color-text-quiet);
   }
+  /* Elevate quiet locale tags over the tinted brand-quiet ground to preserve WCAG AA contrast. */
+  [part='option']:is(:hover, :active, [data-active]) [part='option-tag'] {
+    color: var(--lr-color-text);
+  }
 
   [part='load-status'] {
     display: flex;

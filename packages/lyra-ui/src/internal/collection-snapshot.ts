@@ -26,14 +26,15 @@ const normalizedCollectionWrites = new WeakMap<LyraElement, Set<PropertyKey>>();
 /** Only wrappers created here can expose their native data to another snapshot pass. Their
  * contents still cross the receiving boundary's policy, budgets and destination realm. */
 const readonlySnapshotWrappers = new WeakMap<object,
-  | { readonly kind: 'date'; readonly time: number }
+  | { readonly kind: 'date'; readonly time: number; readonly dateConstructor: DateConstructor }
   | { readonly kind: 'map'; readonly backing: ReadonlyMap<unknown, unknown> }
   | { readonly kind: 'set'; readonly backing: ReadonlySet<unknown> }
 >();
 
-/** Entry counts of the frozen records created here whose values are all primitives or functions.
- * Assigning one again (`el.items = [...el.items, next]`) can keep it instead of copying it. */
-const flatRecordSizes = new WeakMap<object, number>();
+/** Entry counts and optional Date realm of frozen records created here whose values are all
+ * primitives, functions, or owned readonly Date snapshots. Assigning one again
+ * (`el.items = [...el.items, next]`) can keep it instead of copying it and re-wrapping its dates. */
+const flatRecordSizes = new WeakMap<object, { readonly size: number; readonly dateConstructor?: DateConstructor }>();
 
 /** Keep the last host-owned source when a component writes a normalized public value back through
  * the collection boundary. The write still snapshots and updates the public property; only the
@@ -276,7 +277,7 @@ function snapshotReadonlyDate(
       return bound;
     },
   });
-  readonlySnapshotWrappers.set(snapshot, { kind: 'date', time });
+  readonlySnapshotWrappers.set(snapshot, { kind: 'date', time, dateConstructor: budget.realm.Date });
   registerReadonlyDateSnapshot(snapshot, time);
   rememberSnapshot(budget, source, snapshot);
   return Object.freeze(snapshot);
@@ -377,6 +378,7 @@ function snapshotDataRecord(
   ) as Record<PropertyKey, unknown>;
   rememberSnapshot(budget, value, output);
   let flatSize = nullPrototype ? -1 : 0;
+  let flatDateConstructor: DateConstructor | undefined;
   try {
     for (const key in value) {
       if (!consumeSnapshotWork(budget)) return EXHAUSTED_COLLECTION_VALUE;
@@ -409,14 +411,36 @@ function snapshotDataRecord(
         else budget.truncated = true;
         return entry;
       }
-      if (flatSize >= 0) flatSize = typeof entry === 'object' && entry !== null ? -1 : flatSize + 1;
+      if (flatSize >= 0) {
+        if (typeof entry !== 'object' || entry === null) {
+          flatSize += 1;
+        } else {
+          const wrapper = readonlySnapshotWrappers.get(entry);
+          if (
+            wrapper?.kind === 'date' &&
+            (flatDateConstructor === undefined || flatDateConstructor === wrapper.dateConstructor)
+          ) {
+            flatDateConstructor = wrapper.dateConstructor;
+            flatSize += 1;
+          } else {
+            flatSize = -1;
+          }
+        }
+      }
       if (nullPrototype) output[key] = entry;
       else setRealmRecordEntry(output, key, entry, objectPrototype);
     }
   } catch {
     return OMIT_COLLECTION_VALUE;
   }
-  if (flatSize >= 0) flatRecordSizes.set(output, flatSize);
+  if (flatSize >= 0) {
+    flatRecordSizes.set(
+      output,
+      flatDateConstructor === undefined
+        ? { size: flatSize }
+        : { size: flatSize, dateConstructor: flatDateConstructor },
+    );
+  }
   return Object.freeze(output);
 }
 
@@ -522,17 +546,19 @@ function snapshotCollectionValue(
     return Object.freeze(output);
   }
 
-  // An owned flat record is already detached and frozen. It still spends its budget, and any policy
-  // or realm that would produce a different copy takes the full path.
-  const flatSize = budget.keepsOwnedRecords ? flatRecordSizes.get(value) : undefined;
+  // An owned flat record (including one holding immutable Date snapshots created in the same
+  // realm) is already detached and frozen. It still spends its budget, and any policy or realm
+  // that would produce a different copy takes the full path.
+  const flatMeta = budget.keepsOwnedRecords ? flatRecordSizes.get(value) : undefined;
   if (
-    flatSize !== undefined &&
+    flatMeta !== undefined &&
     !budget.recordKey && !preserveRecordKeys && !preserveCollectionItemKeys &&
-    flatSize <= budget.remaining && flatSize <= budget.remainingWork &&
-    Object.getPrototypeOf(value) === budget.realm.Object.prototype
+    flatMeta.size <= budget.remaining && flatMeta.size <= budget.remainingWork &&
+    Object.getPrototypeOf(value) === budget.realm.Object.prototype &&
+    (flatMeta.dateConstructor === undefined || flatMeta.dateConstructor === budget.realm.Date)
   ) {
-    budget.remaining -= flatSize;
-    budget.remainingWork -= flatSize;
+    budget.remaining -= flatMeta.size;
+    budget.remainingWork -= flatMeta.size;
     return value;
   }
 
@@ -540,7 +566,15 @@ function snapshotCollectionValue(
   // 10k-row assignment does not incur two caught TypeErrors for every row.
   // Map/Set facades deliberately have an ordinary object prototype, but their data is held in
   // a private native backing collection rather than enumerable own properties.
-  if (!readonlySnapshotWrappers.has(value) && isRealmNeutralPlainRecord(value)) {
+  const existingWrapper = readonlySnapshotWrappers.get(value);
+  if (
+    budget.keepsOwnedRecords &&
+    existingWrapper?.kind === 'date' &&
+    existingWrapper.dateConstructor === budget.realm.Date
+  ) {
+    return value;
+  }
+  if (!existingWrapper && isRealmNeutralPlainRecord(value)) {
     let prototype: object | null;
     try {
       prototype = Object.getPrototypeOf(value);

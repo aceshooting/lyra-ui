@@ -67,3 +67,166 @@ it('ignores a queued indexed placeholder observation after the ready identity re
     expect(test.el.offsetForIndex(1)).to.equal(60);
   } finally { test.restore(); }
 });
+
+it('preserves untouched measurements and remaps shifted rows across keyed indexed-source updates with indexOfKey', async () => {
+  const makeSource = (keys: readonly string[]) => {
+    const indexMap = new Map(keys.map((key, index) => [key, index]));
+    return {
+      count: keys.length,
+      itemAt: (index: number) => keys[index]!,
+      keyAt: (index: number) => keys[index]!,
+      indexOfKey: (key: string | number) => (typeof key === 'string' ? (indexMap.get(key) ?? -1) : -1),
+    };
+  };
+  const initialKeys = ['a', 'b', 'c', 'd', 'e'];
+  const el = await fixture<LyraVirtualList<string>>(html`<lr-virtual-list
+    row-height="auto"
+    style="--lr-virtual-list-height:200px"
+    .source=${makeSource(initialKeys)}
+    .renderItem=${(item: string) => html`<div style="height:36px">${item}</div>`}
+  ></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam & { observedRows: Map<string, HTMLElement> };
+  const observer = seam.rowResizeObserver;
+  observer?.disconnect();
+  seam.rowResizeObserver = undefined;
+  seam.pendingRowMeasurements.clear();
+  try {
+    const keyA = seam.identityAt(0);
+    const keyB = seam.identityAt(1);
+    const keyC = seam.identityAt(2);
+    const keyD = seam.identityAt(3);
+    seam.pendingRowMeasurements.set(keyA, { index: 0, height: 30 });
+    seam.pendingRowMeasurements.set(keyB, { index: 1, height: 42 });
+    seam.pendingRowMeasurements.set(keyC, { index: 2, height: 55 });
+    seam.pendingRowMeasurements.set(keyD, { index: 3, height: 64 });
+    seam.applyPendingRowMeasurements();
+    await el.updateComplete;
+    expect(el.offsetForIndex(1)).to.equal(30);
+    expect(el.offsetForIndex(4)).to.equal(30 + 42 + 55 + 64);
+
+    // Insert two rows after 'a' and drop 'b': 'a' stays at 0, 'c' shifts 2->3, 'd' shifts 3->4.
+    el.source = makeSource(['a', 'x1', 'x2', 'c', 'd', 'e']);
+    await el.updateComplete;
+    const remappedC = seam.identityAt(3);
+    const remappedD = seam.identityAt(4);
+    expect(seam.measuredHeights.get(keyA)).to.equal(30);
+    expect(seam.measuredHeights.has(keyB)).to.equal(false);
+    expect(seam.measuredHeights.get(remappedC)).to.equal(55);
+    expect(seam.measuredHeights.get(remappedD)).to.equal(64);
+    expect(seam.measuredIndices.get(keyA)).to.equal(0);
+    expect(seam.measuredIndices.get(remappedC)).to.equal(3);
+    expect(seam.measuredIndices.get(remappedD)).to.equal(4);
+    expect(el.offsetForIndex(1)).to.equal(30);
+    // Row 4 ('d') sits after a(30) + x1(est) + x2(est) + c(55).
+    expect(el.offsetForIndex(4) - el.offsetForIndex(3)).to.equal(55);
+    expect(el.offsetForIndex(5) - el.offsetForIndex(4)).to.equal(64);
+  } finally {
+    seam.rowResizeObserver = observer;
+  }
+});
+
+it('hydrates shifted row measurements lazily when a keyed indexed source omits indexOfKey', async () => {
+  const makeSource = (keys: readonly string[]) => ({
+    count: keys.length,
+    itemAt: (index: number) => keys[index]!,
+    keyAt: (index: number) => keys[index]!,
+  });
+  const el = await fixture<LyraVirtualList<string>>(html`<lr-virtual-list
+    row-height="auto"
+    style="--lr-virtual-list-height:200px"
+    .source=${makeSource(['k0', 'k1', 'k2', 'k3'])}
+    .renderItem=${(item: string) => html`<div style="height:36px">${item}</div>`}
+  ></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam;
+  const observer = seam.rowResizeObserver;
+  observer?.disconnect();
+  seam.rowResizeObserver = undefined;
+  seam.pendingRowMeasurements.clear();
+  try {
+    const k0 = seam.identityAt(0);
+    const k2 = seam.identityAt(2);
+    seam.pendingRowMeasurements.set(k0, { index: 0, height: 32 });
+    seam.pendingRowMeasurements.set(k2, { index: 2, height: 70 });
+    seam.applyPendingRowMeasurements();
+    await el.updateComplete;
+
+    // Shift k2 from index 2 to index 3 without providing indexOfKey.
+    el.source = makeSource(['k0', 'inserted', 'k1', 'k2', 'k3']);
+    await el.updateComplete;
+    const remappedK2 = seam.identityAt(3);
+    expect(seam.measuredHeights.get(k0)).to.equal(32);
+    expect(seam.measuredIndices.get(k0)).to.equal(0);
+    expect(seam.measuredHeights.get(remappedK2)).to.equal(70);
+    expect(seam.measuredIndices.get(remappedK2)).to.equal(3);
+    expect(el.offsetForIndex(4) - el.offsetForIndex(3)).to.equal(70);
+  } finally {
+    seam.rowResizeObserver = observer;
+  }
+});
+
+it('clears cached row heights on replacement of an unkeyed indexed source', async () => {
+  const makeSource = (count: number) => ({
+    count,
+    itemAt: (index: number) => `row-${index}`,
+  });
+  const el = await fixture<LyraVirtualList<string>>(html`<lr-virtual-list
+    row-height="auto"
+    style="--lr-virtual-list-height:160px"
+    .source=${makeSource(4)}
+    .renderItem=${(item: string) => html`<div style="height:36px">${item}</div>`}
+  ></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam;
+  const observer = seam.rowResizeObserver;
+  observer?.disconnect();
+  seam.rowResizeObserver = undefined;
+  seam.pendingRowMeasurements.clear();
+  try {
+    const key0 = seam.identityAt(0);
+    seam.pendingRowMeasurements.set(key0, { index: 0, height: 84 });
+    seam.applyPendingRowMeasurements();
+    await el.updateComplete;
+    expect(seam.measuredHeights.get(key0)).to.equal(84);
+
+    el.source = makeSource(5);
+    await el.updateComplete;
+    expect(seam.measuredHeights.size).to.equal(0);
+  } finally {
+    seam.rowResizeObserver = observer;
+  }
+});
+
+it('remaps numeric and signed-zero indexed keys via indexOfKey without losing measurements', async () => {
+  const keys: number[] = [-0, 10, 20];
+  const makeSource = (list: readonly number[]) => ({
+    count: list.length,
+    itemAt: (index: number) => list[index]!,
+    keyAt: (index: number) => list[index]!,
+    indexOfKey: (key: string | number) => list.findIndex((entry) => Object.is(entry, key)),
+  });
+  const el = await fixture<LyraVirtualList<number>>(html`<lr-virtual-list
+    row-height="auto"
+    style="--lr-virtual-list-height:160px"
+    .source=${makeSource(keys)}
+    .renderItem=${(item: number) => html`<div style="height:36px">${item}</div>`}
+  ></lr-virtual-list>`);
+  const seam = el as unknown as MeasurementSeam;
+  const observer = seam.rowResizeObserver;
+  observer?.disconnect();
+  seam.rowResizeObserver = undefined;
+  seam.pendingRowMeasurements.clear();
+  try {
+    const kNegZero = seam.identityAt(0);
+    const kTen = seam.identityAt(1);
+    seam.pendingRowMeasurements.set(kNegZero, { index: 0, height: 40 });
+    seam.pendingRowMeasurements.set(kTen, { index: 1, height: 52 });
+    seam.applyPendingRowMeasurements();
+    await el.updateComplete;
+
+    el.source = makeSource([99, -0, 10, 20]);
+    await el.updateComplete;
+    expect(seam.measuredHeights.get(seam.identityAt(1))).to.equal(40);
+    expect(seam.measuredHeights.get(seam.identityAt(2))).to.equal(52);
+  } finally {
+    seam.rowResizeObserver = observer;
+  }
+});

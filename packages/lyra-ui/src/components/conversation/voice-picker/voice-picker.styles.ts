@@ -6,6 +6,11 @@ import { catalogPickerStyles } from '../catalog-picker-trigger.styles.js';
 export const styles = css`
   ${catalogPickerStyles('voice-picker', css`flex: 1 1 auto;`, css``)}
 
+  :host {
+    --_lr-voice-picker-gap-default: var(--lr-space-xs);
+    --_lr-voice-picker-radius-default: var(--lr-form-control-radius);
+  }
+
   [part='form-control-label'] {
     overflow-wrap: anywhere;
   }
@@ -81,8 +86,7 @@ export const styles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* no-pressed-state: The shared option supplies the pressed background while metadata retains its hover contrast. */
-  [part='option']:where(:not([aria-disabled='true'])):hover [part='option-meta'],
+  [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-meta'],
   [part='option'][data-active] [part='option-meta'] {
     color: var(--lr-color-text);
   }
@@ -96,6 +100,10 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     cursor: pointer;
     ${interactiveTransition}
+  }
+  [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-preview']:where(:not(:hover, :active)),
+  [part='option'][data-active] [part='option-preview']:where(:not(:hover, :active)) {
+    color: var(--lr-color-text);
   }
   [part='option-preview']:hover {
     background: var(--lr-voice-picker-preview-hover-bg, var(--lr-color-brand-quiet));

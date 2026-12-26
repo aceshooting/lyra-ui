@@ -1,9 +1,13 @@
 import { expect } from '@open-wc/testing';
 import {
+  formatTimeOfDay,
   getCollator,
   getDateTimeFormat,
+  getDefaultPluralRules,
   getDisplayNames,
+  getDurationFormat,
   getListFormat,
+  getMessageNumberFormat,
   getNumberFormat,
   getPlainNumberFormat,
   getPluralRules,
@@ -95,18 +99,22 @@ it('evicts the least recently used entry once a kind exceeds its bound', () => {
   const first = getNumberFormat('en-US', { minimumIntegerDigits: 21 });
   // A cache hit refreshes recency rather than constructing anew.
   expect(first === getNumberFormat('en-US', { minimumIntegerDigits: 21 })).to.be.true;
-  // Insert 64 distinct fresh entries. The cache holds at most 64 per kind and
-  // evicts least-recently-used, so 64 fresh insertions purge every entry that
+  // Insert 256 distinct fresh entries (16 locales × 16 digit counts). The cache holds at most
+  // 256 per kind and evicts least-recently-used, so 256 fresh insertions purge every entry that
   // preceded them — including `first` — no matter how full the cache was.
+  const locales = [
+    'en-US', 'de-DE', 'fr-FR', 'ja-JP', 'es-ES', 'it-IT', 'pt-BR', 'nl-NL',
+    'sv-SE', 'pl-PL', 'ko-KR', 'zh-CN', 'ar-EG', 'tr-TR', 'ru-RU', 'hi-IN',
+  ];
   for (let digits = 1; digits <= 16; digits++) {
-    for (const locale of ['en-US', 'de-DE', 'fr-FR', 'ja-JP']) {
+    for (const locale of locales) {
       getNumberFormat(locale, { minimumIntegerDigits: digits });
     }
   }
   expect(first === getNumberFormat('en-US', { minimumIntegerDigits: 21 })).to.be.false;
   // The most recent entries survived untouched.
-  const kept = getNumberFormat('ja-JP', { minimumIntegerDigits: 16 });
-  expect(kept === getNumberFormat('ja-JP', { minimumIntegerDigits: 16 })).to.be.true;
+  const kept = getNumberFormat('hi-IN', { minimumIntegerDigits: 16 });
+  expect(kept === getNumberFormat('hi-IN', { minimumIntegerDigits: 16 })).to.be.true;
 });
 
 it('serves a repeated lookup with equal options without re-serializing the options bag', () => {
@@ -481,4 +489,101 @@ it('shares one formatter between the plain and the inspecting lookup', () => {
   expect(getPlainNumberFormat('de-CH') === getNumberFormat('de-CH')).to.equal(true);
   const options = { maximumFractionDigits: 1 };
   expect(getPlainNumberFormat('de-CH', options) === getNumberFormat('de-CH', { ...options })).to.equal(true);
+  expect(getPlainNumberFormat('de-CH', {}) === getNumberFormat('de-CH')).to.equal(true);
+  expect(getPlainNumberFormat('de-CH', { style: undefined }) === getNumberFormat('de-CH')).to.equal(true);
+  expect(
+    getPlainNumberFormat('de-CH', { maximumFractionDigits: 2, minimumFractionDigits: 1 }) ===
+      getNumberFormat('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
+  ).to.equal(true);
+});
+
+describe('high-cardinality and multi-column cache resilience', () => {
+  it('cycles 8 distinct column formats per row without re-constructing or calling JSON.stringify', () => {
+    const formats: Intl.NumberFormatOptions[] = [
+      { style: 'decimal', maximumFractionDigits: 0 },
+      { style: 'decimal', maximumFractionDigits: 2 },
+      { style: 'percent', maximumFractionDigits: 1 },
+      { style: 'currency', currency: 'USD' },
+      { style: 'currency', currency: 'EUR' },
+      { style: 'currency', currency: 'GBP' },
+      { notation: 'compact', maximumFractionDigits: 1 },
+      { style: 'unit', unit: 'kilometer', unitDisplay: 'short' },
+    ];
+    const initial = formats.map((opts) => getNumberFormat('en-US', { ...opts }));
+    const stringify = JSON.stringify;
+    let serializations = 0;
+    JSON.stringify = ((...args: Parameters<typeof JSON.stringify>) => {
+      serializations += 1;
+      return stringify(...args);
+    }) as typeof JSON.stringify;
+    try {
+      for (let row = 0; row < 20; row += 1) {
+        for (let col = 0; col < formats.length; col += 1) {
+          expect(getNumberFormat('en-US', { ...formats[col]! }) === initial[col]).to.equal(true);
+        }
+      }
+    } finally {
+      JSON.stringify = stringify;
+    }
+    expect(serializations).to.equal(0);
+  });
+
+  it('retains 85 distinct currencies and locales without thrashing past the old 64-entry cap', () => {
+    const currencies = [
+      'AED', 'AFN', 'ALL', 'AMD', 'ANG', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN',
+      'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL',
+      'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY',
+      'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP',
+      'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD',
+      'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR',
+      'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF',
+      'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL',
+      'LYD', 'MAD', 'MDL', 'MGA', 'USD',
+    ];
+    const firstPass = currencies.map((currency) => getNumberFormat('en-US', { style: 'currency', currency }));
+    for (let i = 0; i < currencies.length; i += 1) {
+      expect(getNumberFormat('en-US', { style: 'currency', currency: currencies[i]! }) === firstPass[i]).to.equal(true);
+    }
+  });
+
+  it('evicts resolvedLocaleCache incrementally via LRU rather than flushing hot locales', () => {
+    expect(resolveIntlLocale('en-US')).to.equal('en-US');
+    for (let i = 0; i < 270; i += 1) {
+      expect(resolveIntlLocale(`en-x-cold${i}`)).to.equal(`en-x-cold${i}`);
+      if (i % 50 === 0) expect(resolveIntlLocale('en-US')).to.equal('en-US');
+    }
+    const originalCanonical = Intl.getCanonicalLocales;
+    let canonicalCalls = 0;
+    Intl.getCanonicalLocales = ((...args: Parameters<typeof Intl.getCanonicalLocales>) => {
+      canonicalCalls += 1;
+      return originalCanonical(...args);
+    }) as typeof Intl.getCanonicalLocales;
+    try {
+      expect(resolveIntlLocale('en-US')).to.equal('en-US');
+      expect(resolveIntlLocale('en-x-cold269')).to.equal('en-x-cold269');
+    } finally {
+      Intl.getCanonicalLocales = originalCanonical;
+    }
+    expect(canonicalCalls).to.equal(0);
+  });
+
+  it('handles negative zero, null, boolean, and delimiter-bearing string options without key collisions', () => {
+    expect(getNumberFormat('en-US', { useGrouping: false }) === getNumberFormat('en-US', { useGrouping: true })).to.equal(false);
+    expect(getPlainNumberFormat('en-US', { maximumFractionDigits: -0 }) === getPlainNumberFormat('en-US', { maximumFractionDigits: 0 })).to.equal(true);
+    expect(
+      getPlainNumberFormat('en-US', { maximumFractionDigits: 20, useGrouping: false }) ===
+        getNumberFormat('en-US', { maximumFractionDigits: 20, useGrouping: false }),
+    ).to.equal(true);
+    expect(getMessageNumberFormat('en-US') === getPlainNumberFormat('en-US', { maximumFractionDigits: 20, useGrouping: false })).to.equal(true);
+
+    expect(formatTimeOfDay(new Date(Date.UTC(2026, 0, 2, 14, 30)), 'en-US').length).to.be.greaterThan(0);
+    expect(getDefaultPluralRules('en-US') === getPluralRules('en-US')).to.equal(true);
+    const durShort1 = getDurationFormat('en-US', 'short');
+    const durShort2 = getDurationFormat('en-US', 'short');
+    const durLong = getDurationFormat('en-US', 'long');
+    if (durShort1 !== undefined) {
+      expect(durShort1 === durShort2).to.equal(true);
+      expect(durShort1 === durLong).to.equal(false);
+    }
+  });
 });

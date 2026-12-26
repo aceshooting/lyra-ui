@@ -1,6 +1,24 @@
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import {
+  applyTabularCellRangeAnchor,
+  clearTabularSearch,
+  createLargeTabularIndexedRows,
+  createTabularViewerHooks,
+  createTabularViewerTransport,
+  jumpTabularCell,
+  releaseTabularDocument,
+  replayTabularSearchAfterLoad,
+  runTabularViewerLoad,
+  stepTabularSearch,
+  stopTabularInternalEvent,
+  supersededTabularInputs,
+  TABULAR_INDEXED_ROW_THRESHOLD,
+  tabularIndexKey,
+  TabularJumpTracker,
+  tabularMaxRowColumns,
+  type TabularIndexedRows,
+} from '../../../internal/tabular-viewer-host.js';
 import type { LyraWorkbookSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult, LyraWorkbookHit } from '../../../data-sources.js';
 /** Host-owned indexed or rectangular source for this viewer. */
@@ -19,13 +37,12 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import {
   assertTableDimensions,
   DEFAULT_MAX_RESOURCE_BYTES,
-  isResourceLimitError,
   LyraResourceLimitError,
   LyraUserFacingError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { ownCellRangeAnchor, TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
+import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
   type LyraAnchorTargetEventMap,
@@ -35,7 +52,6 @@ import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anch
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
 import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-support.js';
 import { styles } from './spreadsheet-viewer.styles.js';
-import { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } from './xlsx-resource-guard.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   viewerSemanticLabel,
@@ -56,19 +72,12 @@ export interface SpreadsheetViewerWorkbook {
   sheets: { name: string; rows: unknown[][] }[];
 }
 
-interface SpreadsheetIndexedRows {
-  readonly count: number;
-  itemAt(index: number): unknown;
-  keyAt(index: number): number;
-  indexOfKey(key: string | number): number;
-}
-
 interface SpreadsheetSheet {
   name: string;
   rows: unknown[][];
   body: unknown[][];
   bodyLength?: number;
-  indexedSource?: SpreadsheetIndexedRows;
+  indexedSource?: TabularIndexedRows;
   columns: number;
 }
 type SpreadsheetState =
@@ -80,33 +89,16 @@ const MAX_SPREADSHEET_SHEETS = 256;
 const MAX_SPREADSHEET_CELLS = 1_000_000;
 const EMPTY_SHEET_BODY: unknown[][] = [];
 
-/** Tight loop column-count scan avoiding per-row `.reduce()` closures across 100k rows. */
-function maxRowColumns(rows: readonly unknown[][]): number {
-  let max = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const len = rows[i]!.length;
-    if (len > max) max = len;
-  }
-  return max;
-}
-
 function buildSpreadsheetSheet(name: string, rows: unknown[][]): SpreadsheetSheet {
   const bodyLength = Math.max(0, rows.length - 1);
-  const large = bodyLength > 10000;
+  const indexedSource = createLargeTabularIndexedRows(rows, 1);
   return {
     name,
     rows,
-    body: large ? EMPTY_SHEET_BODY : rows.slice(1),
+    body: indexedSource ? EMPTY_SHEET_BODY : rows.slice(1),
     bodyLength,
-    indexedSource: large
-      ? Object.freeze({
-          count: bodyLength,
-          itemAt: (index: number) => rows[index + 1],
-          keyAt: (index: number) => index,
-          indexOfKey: (key: string | number) => (typeof key === 'number' ? key : -1),
-        })
-      : undefined,
-    columns: maxRowColumns(rows),
+    indexedSource,
+    columns: tabularMaxRowColumns(rows),
   };
 }
 
@@ -397,17 +389,16 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** The sheet that owns `table.activeRowKey`, the row last scrolled into view. */
   @state() private activeRowSheet = 0;
   /** Identifies the newest cell jump; an older one resuming after an await stops there. */
-  private jumpGeneration = 0;
+  private readonly jump = new TabularJumpTracker();
   /** Inputs a higher-precedence input currently supersedes, so writing them neither reloads nor resets. */
   private supersededInputs(): readonly string[] {
-    return this.dataSource !== undefined ? ['src', 'workbook'] : this.input.value !== undefined ? ['src'] : [];
+    return supersededTabularInputs(this.dataSource, this.input.value, 'workbook');
   }
-  private readonly transport = new ViewerSourceController(this, {
-    keepSource: true,
+  private readonly transport = createTabularViewerTransport(this, {
+    lastLoadSrc: () => this.table.lastLoadSrc,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      if (this.src !== this.table.lastLoadSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    localize: this.localize.bind(this),
+    onError: (failure, message) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
@@ -416,29 +407,24 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** The built-in reader, consulted only when the SheetJS peer is unavailable. */
   private loadNativeReader: () => Promise<NativeXlsxReader | null> = loadNativeXlsxReaderCached;
   // @renderController TableViewerController
-  private readonly table = new TableViewerController<{ sheetIndex: number; row: number; col: number }>(this, {
-    repaint: () => super.requestUpdate(),
-    emitSearch: (detail) => this.emit('lr-search-change', detail),
-    emitActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
-    localize: (key, fallback, values) => this.localize(key, fallback, values),
-    locale: () => this.effectiveLocale,
-    pageScroll: () => this.scrollMode === 'page',
-    schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
-    load: (limitsOnly) => this.load(limitsOnly),
-    // A re-search scheduled for the legacy workbook must not query a source assigned since.
-    research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
-    // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
-    jump: (match) => { this.cancelPendingAnchor(); return this.jumpToCell(match.sheetIndex, match.row, match.col); },
-    supersededInputs: () => this.supersededInputs(),
-    // A genuine disconnect drops the grid (the query survives and re-runs after the reload).
-    teardown: () => {
-      this.jumpGeneration++;
-      this.transport.cancel();
-      this.fetchState = { kind: 'idle' };
-      this.table.activeRowKey = '';
-      this.activeSheetIndex = 0;
-    },
-  });
+  private readonly table = new TableViewerController<{ sheetIndex: number; row: number; col: number }>(
+    this,
+    createTabularViewerHooks(this, {
+      repaint: () => super.requestUpdate(),
+      emitSearch: (detail) => this.emit('lr-search-change', detail),
+      emitActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
+      localize: this.localize.bind(this),
+      locale: () => this.effectiveLocale,
+      schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
+      load: (limitsOnly) => this.load(limitsOnly),
+      // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
+      jump: (match) => { this.cancelPendingAnchor(); return this.jumpToCell(match.sheetIndex, match.row, match.col); },
+      // A genuine disconnect drops the grid (the query survives and re-runs after the reload).
+      teardown: () => this.releaseDocument(),
+      ownInput: () => this.input.value,
+      ownInputKey: 'workbook',
+    }),
+  );
 
   // @renderController TableViewerSourceController
   private readonly provider = new TableViewerSourceController(this, this.table, {
@@ -449,7 +435,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     // selected tab controls the panel that holds it.
     renderSheetTabs: (names, active, select, content) => html`<lr-tab-group ?fill-body=${this.fill && this.scrollMode !== 'page'} part="tabs" .active=${`source-${active}`}
       .strings=${this.strings}
-      @lr-activate=${this.stopInternalEvent} @lr-tab-hide=${this.stopInternalEvent} @lr-tab-group-select-request=${this.stopInternalEvent}
+      @lr-activate=${stopTabularInternalEvent} @lr-tab-hide=${stopTabularInternalEvent} @lr-tab-group-select-request=${stopTabularInternalEvent}
       @lr-tab-show=${(event: CustomEvent<{ name: string }>) => {
         event.stopPropagation(); select(Number(event.detail.name.slice(7)));
       }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`} .strings=${this.strings}>${normalizeLabel(name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`)}${names.map((_name, index) =>
@@ -503,42 +489,47 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (
-      this.dataSource !== undefined ||
-      (this.fetchState.kind === 'loaded' && this.fetchState.sheets.length > 1)
-    ) {
+    if (this.dataSource !== undefined || this.fetchState.kind === 'loaded') {
       ensureLazyChildren(this, 'spreadsheet-viewer');
     }
     this.table.updated(changed, this.fetchState);
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
-  private async load(limitsOnly = false): Promise<void> {
-    if (this.dataSource !== undefined) {
-      // The source owns the display, so a previous workbook is released rather than retained.
-      this.fetchState = { kind: 'idle' };
-      return;
-    }
-    this.table.lastLoadSrc = this.src;
-    if (this.input.value !== undefined) {
-      this.transport.cancel();
-      try {
-        const workbook = this.input.admitted(this.limits)!;
+  private releaseDocument(): void {
+    releaseTabularDocument({
+      jump: this.jump,
+      transport: this.transport,
+      table: this.table,
+      resetState: () => {
+        if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
+      },
+      onCleared: () => { this.activeSheetIndex = 0; },
+    });
+  }
+
+  private load(limitsOnly = false): Promise<void> {
+    return runTabularViewerLoad({
+      dataSource: this.dataSource,
+      src: this.src,
+      limitsOnly,
+      limits: this.limits,
+      input: this.input,
+      transport: this.transport,
+      table: this.table,
+      localize: this.localize.bind(this),
+      onRelease: () => this.releaseDocument(),
+      onAdmitted: (workbook) => {
         this.fetchState = { kind: 'loaded', sheets: workbook.sheets.map(sheet => buildSpreadsheetSheet(sheet.name, sheet.rows)) };
-        this.table.replaySearch();
-      } catch (error) {
-        this.fetchState = {
-          kind: 'error',
-          message: isResourceLimitError(error)
-            ? () => this.localize('documentPreviewResourceTooLarge')
-            : () => this.localize('documentPreviewFailedToLoad'),
-        };
+      },
+      onInputError: (error, message) => {
+        this.fetchState = { kind: 'error', message };
         this.emit('lr-render-error', { error });
-      }
-      return;
-    }
-    this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await (limitsOnly ? this.transport.reload(this.src) : this.transport.begin(this.src));
+      },
+      onBeginSrc: (src) => {
+        this.fetchState = src ? { kind: 'loading' } : { kind: 'idle' };
+      },
+    });
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
@@ -562,6 +553,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const maxXmlNodes = this.limits.rows > 10_000
       ? Math.min(4_000_000, this.limits.rows * 40)
       : undefined;
+    const { assertXlsxArchiveWithinLimits, requiresSheetJsZipReader } = await import('./xlsx-resource-guard.js');
+    if (this.transport.isStale(token)) return;
     await assertXlsxArchiveWithinLimits(source, undefined, maxUncompressedBytes, {
       signal: token.signal,
       maxRows: this.limits.rows,
@@ -648,28 +641,33 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       sheets.push(buildSpreadsheetSheet(name, rows));
     }
     if (!this.transport.isStale(token)) {
-      if (sheets.length > 1) {
-        await this.ensureSheetTabDefinitions();
-        if (this.transport.isStale(token)) return;
-      }
+      await this.ensureLoadedChildDefinitions(sheets);
+      if (this.transport.isStale(token)) return;
       this.fetchState = { kind: 'loaded', sheets };
-      if (this.table.search.query) await this.search(this.table.search.query);
+      await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token });
     }
   }
 
-  /** Ensures deferred sheet-tab definitions are registered before a multi-sheet workbook renders tabs. */
-  private async ensureSheetTabDefinitions(): Promise<void> {
-    if (
-      customElements.get(tag('tab-group')) &&
-      customElements.get(tag('tab')) &&
-      customElements.get(tag('tab-panel'))
-    ) return;
-    const probe = this.ownerDocument.createElement('div');
-    probe.append(
-      this.ownerDocument.createElement(tag('tab-group')),
-      this.ownerDocument.createElement(tag('tab')),
-      this.ownerDocument.createElement(tag('tab-panel')),
+  /** Ensures deferred child definitions are registered before loaded content renders them. */
+  private async ensureLoadedChildDefinitions(
+    sheets: readonly { readonly rows: readonly unknown[] }[],
+  ): Promise<void> {
+    const missingVirtualList = sheets.some((sheet) => sheet.rows.length > 0) && !customElements.get(tag('virtual-list'));
+    const missingTabs = sheets.length > 1 && !(
+      customElements.get(tag('tab-group'))
+      && customElements.get(tag('tab'))
+      && customElements.get(tag('tab-panel'))
     );
+    if (!missingVirtualList && !missingTabs) return;
+    const probe = this.ownerDocument.createElement('div');
+    if (missingVirtualList) probe.append(this.ownerDocument.createElement(tag('virtual-list')));
+    if (missingTabs) {
+      probe.append(
+        this.ownerDocument.createElement(tag('tab-group')),
+        this.ownerDocument.createElement(tag('tab')),
+        this.ownerDocument.createElement(tag('tab-panel')),
+      );
+    }
     const pending = loadLazyChildren('spreadsheet-viewer', probe);
     if (pending) await pending;
   }
@@ -695,15 +693,13 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       return !this.transport.isStale(token);
     });
     if (!parsed || this.transport.isStale(token)) return;
-    if (parsed.length > 1) {
-      await this.ensureSheetTabDefinitions();
-      if (this.transport.isStale(token)) return;
-    }
+    await this.ensureLoadedChildDefinitions(parsed);
+    if (this.transport.isStale(token)) return;
     this.fetchState = {
       kind: 'loaded',
       sheets: parsed.map(({ name, rows }) => buildSpreadsheetSheet(name, rows)),
     };
-    if (this.table.search.query) await this.search(this.table.search.query);
+    await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token });
   }
 
   // -- cell highlights -----------------------------------------------------------------------------
@@ -751,10 +747,6 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     >`;
   }
 
-  // Stable, like the guarded `body`, so an unrelated update does not make the composed
-  // `<lr-virtual-list>` recompute its O(n) offsets.
-  private readonly virtualListKeyFunction = (_item: unknown, bodyIndex: number): number => bodyIndex;
-
   private renderSheet(sheet: SpreadsheetSheet, index: number): TemplateResult {
     const header = sheet.rows[0];
     if (!header)
@@ -785,7 +777,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         part="rows"
         exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
         data-sheet-index=${index}
-        .items=${guard([sheet.body], () => bodyLength <= 10000 ? sheet.body : nothing)}
+        .items=${guard([sheet.body], () => bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? sheet.body : nothing)}
         .scrollElement=${this.table.scrollWindow(this.scrollMode)}
         .source=${indexedSource}
         .renderItem=${this.table.rowRenderer(sheet, [window.columns, this.activeHighlightId, this.strings], (row: unknown, bodyIndex: number) =>
@@ -798,13 +790,13 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
             window,
             formatters,
           ))}
-        .keyFunction=${bodyLength <= 10000 ? this.virtualListKeyFunction : undefined}
+        .keyFunction=${bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? tabularIndexKey : undefined}
         .activeItemId=${index === this.activeRowSheet ? this.table.activeRowKey : ''}
         item-role="row"
         row-index-offset="1"
-        @lr-load-more=${this.stopInternalEvent}
-        @lr-visible-range-change=${this.stopInternalEvent}
-        @lr-virtual-scroll=${this.stopInternalEvent}
+        @lr-load-more=${stopTabularInternalEvent}
+        @lr-visible-range-change=${stopTabularInternalEvent}
+        @lr-virtual-scroll=${stopTabularInternalEvent}
       ></lr-virtual-list>
     </div>`;
   }
@@ -816,11 +808,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     return html`<lr-tab-group
       ?fill-body=${this.fill && this.scrollMode !== 'page'}
       .strings=${this.strings}
-      @lr-activate=${this.stopInternalEvent}
-      @lr-tab-group-select-request=${this.stopInternalEvent}
+      @lr-activate=${stopTabularInternalEvent}
+      @lr-tab-group-select-request=${stopTabularInternalEvent}
       part="tabs"
       .active=${`sheet-${this.activeSheetIndex}`}
-      @lr-tab-hide=${this.stopInternalEvent}
+      @lr-tab-hide=${stopTabularInternalEvent}
       @lr-tab-show=${this.onTabsChange}
       >${sheets.map(
         (sheet, index) =>
@@ -839,7 +831,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const match = /^sheet-(\d+)$/.exec(e.detail.name);
     if (!match || Number(match[1]) === this.activeSheetIndex) return;
     // A reader's tab choice supersedes a jump still resolving on another sheet.
-    this.jumpGeneration++;
+    this.jump.cancel();
     this.activeSheetIndex = Number(match[1]);
   };
 
@@ -848,68 +840,53 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   /** Switches to `sheetIndex` (if needed) then scrolls raw-grid `(rawRow, col)` into view -- shared
    *  by `applyAnchor()` and every search navigation method, so both stay byte-identical in how a
    *  coordinate becomes a scroll. */
-  private async jumpToCell(
-    sheetIndex: number,
-    rawRow: number,
-    col: number
-  ): Promise<boolean> {
+  private jumpToCell(sheetIndex: number, rawRow: number, col: number): Promise<boolean> {
     const loadedState = this.fetchState;
-    if (loadedState.kind !== 'loaded') return false;
-    const ownerDocument = this.ownerDocument;
-    const jump = ++this.jumpGeneration;
-    const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
+    if (loadedState.kind !== 'loaded') return Promise.resolve(false);
     const { sheets } = loadedState;
-    if (sheetIndex < 0 || sheetIndex >= sheets.length) return false;
+    if (sheetIndex < 0 || sheetIndex >= sheets.length) return Promise.resolve(false);
     const sheet = sheets[sheetIndex]!;
-    if (
-      rawRow < 1 ||
-      rawRow > sheet.rows.length ||
-      col < 0 ||
-      col >= sheet.columns
-    )
-      return false;
-    const bodyIndex = rawRow - 2; // every sheet has exactly one (always-present) header row
-    this.activeSheetIndex = sheetIndex;
-    await this.updateComplete;
-    if (!isCurrent()) return false;
-    await this.table.showColumn(sheet.name, col, this.renderRoot.querySelector(`[part="sheet"][data-sheet-index="${sheetIndex}"]`));
-    if (!isCurrent()) return false;
-    if (bodyIndex < 0) {
-      return this.table.revealCell(this.renderRoot
-        .querySelector(
-          `[part="sheet"][data-sheet-index="${sheetIndex}"] [part="header-row"]`
-        )
-        ?.querySelector(`[aria-colindex="${col + 1}"]`) as HTMLElement | undefined);
-    }
-    this.activeRowSheet = sheetIndex;
-    this.table.setActiveRow(bodyIndex);
-    await this.updateComplete;
-    if (!isCurrent()) return false;
-    await this.scrollColumnIntoView(sheetIndex, col);
-    if (!isCurrent()) return false;
-    return isCurrent();
+    if (rawRow < 1 || rawRow > sheet.rows.length || col < 0 || col >= sheet.columns) return Promise.resolve(false);
+    return jumpTabularCell({
+      host: this,
+      table: this.table,
+      jump: this.jump,
+      isStateCurrent: () => this.fetchState === loadedState,
+      bodyIndex: rawRow - 2,
+      col,
+      columnScope: sheet.name,
+      scrollerSelector: `[part="sheet"][data-sheet-index="${sheetIndex}"]`,
+      headerRowSelector: `[part="sheet"][data-sheet-index="${sheetIndex}"] [part="header-row"]`,
+      scrollColumn: () => this.scrollColumnIntoView(sheetIndex, col),
+      beforeUpdate: () => { this.activeSheetIndex = sheetIndex; },
+      beforeActiveRow: () => { this.activeRowSheet = sheetIndex; },
+    });
   }
 
-  protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.revealAnchor(anchor);
-    const cellRange = ownCellRangeAnchor(anchor);
-    if (!cellRange || this.fetchState.kind !== 'loaded') return false;
-    const parsed = parseCellRange(cellRange.range);
-    if (!parsed) return false;
-    const sheetName = cellRange.sheet ?? parsed.sheet;
-    const sheetIndex = sheetName
-      ? this.fetchState.sheets.findIndex((s) => s.name === sheetName)
-      : this.activeSheetIndex;
-    if (sheetIndex < 0) return false;
-    return this.jumpToCell(sheetIndex, parsed.startRow + 1, parsed.startCol);
-  }
-
-  private async scrollColumnIntoView(
-    sheetIndex: number,
-    col: number
-  ): Promise<void> {
+  private async scrollColumnIntoView(sheetIndex: number, col: number): Promise<void> {
     await this.table.scrollColumnIntoView(
-      this.renderRoot, `${tag('virtual-list')}[data-sheet-index="${sheetIndex}"]`, col);
+      this.renderRoot,
+      `${tag('virtual-list')}[data-sheet-index="${sheetIndex}"]`,
+      col,
+    );
+  }
+
+  protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+    return applyTabularCellRangeAnchor({
+      anchor,
+      dataSource: this.dataSource,
+      provider: this.provider,
+      allowSheet: true,
+      onParsed: (parsed, sheet) => {
+        if (this.fetchState.kind !== 'loaded') return Promise.resolve(false);
+        const sheetName = sheet ?? parsed.sheet;
+        const sheetIndex = sheetName
+          ? this.fetchState.sheets.findIndex((s) => s.name === sheetName)
+          : this.activeSheetIndex;
+        if (sheetIndex < 0) return Promise.resolve(false);
+        return this.jumpToCell(sheetIndex, parsed.startRow + 1, parsed.startCol);
+      },
+    });
   }
 
   // -- search ---------------------------------------------------------------------------------------
@@ -937,29 +914,21 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
 
   /** Advances to the next match, wrapping to the first after the last, switching sheets when the
    *  next match lives on a different one. Resolves `false` (no-op) when there are no matches. */
-  async searchNext(): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.step(1);
-    return this.table.step(1);
+  searchNext(): Promise<boolean> {
+    return stepTabularSearch(this.dataSource, this.provider, this.table, 1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first, switching sheets when the
    *  previous match lives on a different one. Resolves `false` (no-op) when there are no matches. */
-  async searchPrevious(): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.step(-1);
-    return this.table.step(-1);
+  searchPrevious(): Promise<boolean> {
+    return stepTabularSearch(this.dataSource, this.provider, this.table, -1);
   }
 
   /** Clears the query, matches, and active index, and resets `lr-search-change` to a
    *  0-match/no-active-index state. */
   clearSearch(): void {
-    if (this.dataSource !== undefined) { this.provider.clearSearch(); return; }
-    this.jumpGeneration++;
-    this.table.clearSearch();
+    clearTabularSearch(this.dataSource, this.provider, this.table, this.jump);
   }
-
-  private stopInternalEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
 
   override render(): TemplateResult {
     const body = this.dataSource !== undefined ? this.provider.render() :

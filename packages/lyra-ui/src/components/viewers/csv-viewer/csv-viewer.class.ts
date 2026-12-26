@@ -1,9 +1,27 @@
-import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import type { LyraTabularSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult } from '../../../data-sources.js';
 /** Host-owned indexed or rectangular source for this viewer. */
 export type CsvViewerSource = LyraTabularSource;
-import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import {
+  applyTabularCellRangeAnchor,
+  clearTabularSearch,
+  createDelimitedParseDiagnostic,
+  createLargeTabularIndexedRows,
+  createTabularViewerHooks,
+  createTabularViewerTransport,
+  jumpTabularCell,
+  releaseTabularDocument,
+  replayTabularSearchAfterLoad,
+  runTabularViewerLoad,
+  stepTabularSearch,
+  stopTabularInternalEvent,
+  TABULAR_INDEXED_ROW_THRESHOLD,
+  tabularIndexKey,
+  TabularJumpTracker,
+  tabularMaxRowColumns,
+  type TabularIndexedRows,
+} from '../../../internal/tabular-viewer-host.js';
 import { TabularInputSnapshot, tabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { snapshotViewerRows } from '../../../internal/delimited-data.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -14,17 +32,15 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import {
   DEFAULT_MAX_RESOURCE_BYTES,
-  isResourceLimitError,
   LyraUserFacingError,
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { ownCellRangeAnchor, TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
+import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
   type LyraAnchorTargetEventMap,
 } from '../../../internal/anchor-target-base.js';
-import { parseCellRange } from '../../../internal/cell-range.js';
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import {
   loadPapaParseCached,
@@ -70,24 +86,7 @@ function headerOffset(hasHeaderRow: boolean): number {
   return hasHeaderRow ? 1 : 0;
 }
 
-/** Tight loop column-count scan avoiding per-row `.reduce()` closures across 100k rows. */
-function maxRowColumns(rows: readonly unknown[][]): number {
-  let max = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const len = rows[i]!.length;
-    if (len > max) max = len;
-  }
-  return max;
-}
-
 const EMPTY_ROWS: unknown[][] = [];
-
-/** A stable, module-level `<lr-virtual-list>.keyFunction` -- a fresh closure identity on every
- *  render() would defeat the virtual list's own offset-cache memoization on every unrelated re-render (a search keystroke,
- *  active-row change, locale change), not just on data changes. */
-function indexKeyFunction(_item: unknown, index: number): number {
-  return index;
-}
 
 export interface LyraCsvViewerEventMap
   extends Omit<LyraAnchorTargetEventMap, 'lr-text-select'> {
@@ -311,34 +310,34 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['cell-range'];
 
   @state() private fetchState: CsvState = { kind: 'idle' };
-  private readonly transport = new ViewerSourceController(this, {
-    keepSource: true,
+  private readonly transport = createTabularViewerTransport(this, {
+    lastLoadSrc: () => this.table.lastLoadSrc,
     load: (response, token) => this.readDocument(response, token),
-    onError: error => {
-      if (this.src !== this.table.lastLoadSrc) return;
-      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+    localize: this.localize.bind(this),
+    onError: (failure, message) => {
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
   private loadLibrary: () => Promise<PapaParseApi | null> = loadPapaParseCached;
   // @renderController TableViewerController
-  private readonly table = new TableViewerController<{ row: number; col: number }>(this, {
-    repaint: () => super.requestUpdate(),
-    emitSearch: (detail) => this.emit('lr-search-change', detail),
-    emitActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
-    localize: (key, fallback, values) => this.localize(key, fallback, values),
-    locale: () => this.effectiveLocale,
-    pageScroll: () => this.scrollMode === 'page',
-    schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
-    load: (limitsOnly) => this.load(limitsOnly),
-    // A re-search scheduled for the legacy document must not query a source assigned since.
-    research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
-    jump: (match) => this.jumpToCell(match.row, match.col),
-    // A genuine disconnect drops the document; the query survives and runs again after the reload.
-    teardown: () => this.releaseDocument(),
-    supersededInputs: () => this.dataSource !== undefined ? ['src', 'rows'] : this.input.value !== undefined ? ['src'] : [],
-  });
+  private readonly table = new TableViewerController<{ row: number; col: number }>(
+    this,
+    createTabularViewerHooks(this, {
+      repaint: () => super.requestUpdate(),
+      emitSearch: (detail) => this.emit('lr-search-change', detail),
+      emitActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
+      localize: this.localize.bind(this),
+      locale: () => this.effectiveLocale,
+      schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
+      load: (limitsOnly) => this.load(limitsOnly),
+      jump: (match) => this.jumpToCell(match.row, match.col),
+      // A genuine disconnect drops the document; the query survives and runs again after the reload.
+      teardown: () => this.releaseDocument(),
+      ownInput: () => this.input.value,
+      ownInputKey: 'rows',
+    }),
+  );
 
   // @renderController TableViewerSourceController
   private readonly provider = new TableViewerSourceController(this, this.table, {
@@ -390,39 +389,39 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   }
 
   private releaseDocument(): void {
-    this.jumpGeneration++;
-    this.transport.cancel();
-    if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
-    this.table.activeRowKey = '';
-    this.virtualListInputsCache = undefined;
+    releaseTabularDocument({
+      jump: this.jump,
+      transport: this.transport,
+      table: this.table,
+      resetState: () => {
+        if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
+      },
+      onCleared: () => { this.virtualListInputsCache = undefined; },
+    });
   }
 
-  private async load(limitsOnly = false): Promise<void> {
-    if (this.dataSource !== undefined) {
-      // The source owns the display, so a previous document is released rather than retained.
-      this.releaseDocument();
-      return;
-    }
-    this.table.lastLoadSrc = this.src;
-    if (this.input.value !== undefined) {
-      this.transport.cancel();
-      try {
-        const rows = this.input.admitted(this.limits)!;
+  private load(limitsOnly = false): Promise<void> {
+    return runTabularViewerLoad({
+      dataSource: this.dataSource,
+      src: this.src,
+      limitsOnly,
+      limits: this.limits,
+      input: this.input,
+      transport: this.transport,
+      table: this.table,
+      localize: this.localize.bind(this),
+      onRelease: () => this.releaseDocument(),
+      onAdmitted: (rows) => {
         this.fetchState = { kind: 'loaded', rows };
-        this.table.replaySearch();
-      } catch (error) {
-        this.fetchState = {
-          kind: 'error',
-          message: isResourceLimitError(error)
-            ? () => this.localize('documentPreviewResourceTooLarge')
-            : () => this.localize('documentPreviewFailedToLoad'),
-        };
+      },
+      onInputError: (error, message) => {
+        this.fetchState = { kind: 'error', message };
         this.emit('lr-render-error', { error });
-      }
-      return;
-    }
-    this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await (limitsOnly ? this.transport.reload(this.src) : this.transport.begin(this.src));
+      },
+      onBeginSrc: (src) => {
+        this.fetchState = src ? { kind: 'loading' } : { kind: 'idle' };
+      },
+    });
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
@@ -440,23 +439,9 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const result = await parseDelimitedGridYielding(library, source, this.parseLimits, () => yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));
     if (this.transport.isStale(token)) return;
     this.fetchState = { kind: 'loaded', rows: result.data };
-    if (this.table.search.query) {
-      // Replay against the rendered sheet so the first match can reveal its column and header cell.
-      await this.updateComplete;
-      if (this.transport.isStale(token)) return;
-      await this.search(this.table.search.query);
-    }
-    if (this.transport.isStale(token)) return;
+    if (!(await replayTabularSearchAfterLoad({ host: this, table: this.table, transport: this.transport, token, awaitRender: true }))) return;
     if (result.errors.length) {
-      this.emit('lr-viewer-diagnostic', {
-        diagnostic: Object.freeze({
-          code: 'delimited-parse-diagnostic',
-          severity: 'warning',
-          fatal: false,
-          source: 'papaparse',
-          cause: result.errors,
-        } as const),
-      });
+      this.emit('lr-viewer-diagnostic', { diagnostic: createDelimitedParseDiagnostic(result.errors) });
     }
   }
 
@@ -505,55 +490,41 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   // -- anchor resolution ---------------------------------------------------------------------------
 
   /** Identifies the newest cell jump; an older one resuming after an await stops there. */
-  private jumpGeneration = 0;
+  private readonly jump = new TabularJumpTracker();
 
   /** Scrolls raw-grid `(rawRow, col)` into view -- shared by `applyAnchor()` and every search
    *  navigation method, so both stay byte-identical in how a coordinate becomes a scroll. */
-  private async jumpToCell(rawRow: number, col: number): Promise<boolean> {
+  private jumpToCell(rawRow: number, col: number): Promise<boolean> {
     const loadedState = this.fetchState;
-    if (loadedState.kind !== 'loaded') return false;
-    const ownerDocument = this.ownerDocument;
-    // Only the newest jump may move the active row; an older one resuming after an await stops.
-    const jump = ++this.jumpGeneration;
-    const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
+    if (loadedState.kind !== 'loaded') return Promise.resolve(false);
     const { rows } = loadedState;
     const columnCount = this.ensureVirtualListCache(rows, !this.withoutHeaderRow).count;
-    if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= columnCount)
-      return false;
-    // The column and header cells exist only once this document has rendered.
-    await this.updateComplete;
-    if (!isCurrent()) return false;
-    await this.table.showColumn(this.fetchState, col, this.renderRoot.querySelector('[part="sheet"]'));
-    if (!isCurrent()) return false;
-    const bodyIndex = rawRow - 1 - headerOffset(!this.withoutHeaderRow);
-    if (bodyIndex < 0) {
-      return this.table.revealCell(this.renderRoot
-        .querySelector('[part="header-row"]')
-        ?.querySelector(`[aria-colindex="${col + 1}"]`) as HTMLElement | undefined);
-    }
-    this.table.setActiveRow(bodyIndex);
-    await this.updateComplete;
-    if (!isCurrent()) return false;
-    await this.scrollColumnIntoView(col);
-    if (!isCurrent()) return false;
-    // The coordinate this call resolved belongs to
-    // the previous document and nothing was scrolled into view for the current one, so report the
-    // failure rather than letting the shared retry loop accept a phantom success and fire
-    // `lr-anchor-result: { found: true }`.
-    return isCurrent();
-  }
-
-  protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.revealAnchor(anchor);
-    const cellRange = ownCellRangeAnchor(anchor);
-    if (!cellRange || cellRange.sheet) return false; // csv has no sheets
-    const parsed = parseCellRange(cellRange.range);
-    if (!parsed) return false;
-    return this.jumpToCell(parsed.startRow + 1, parsed.startCol);
+    if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= columnCount) return Promise.resolve(false);
+    return jumpTabularCell({
+      host: this,
+      table: this.table,
+      jump: this.jump,
+      isStateCurrent: () => this.fetchState === loadedState,
+      bodyIndex: rawRow - 1 - headerOffset(!this.withoutHeaderRow),
+      col,
+      columnScope: loadedState,
+      scrollerSelector: '[part="sheet"]',
+      headerRowSelector: '[part="header-row"]',
+      scrollColumn: () => this.scrollColumnIntoView(col),
+    });
   }
 
   private async scrollColumnIntoView(col: number): Promise<void> {
     await this.table.scrollColumnIntoView(this.renderRoot, tag('virtual-list'), col);
+  }
+
+  protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+    return applyTabularCellRangeAnchor({
+      anchor,
+      dataSource: this.dataSource,
+      provider: this.provider,
+      onParsed: (parsed) => this.jumpToCell(parsed.startRow + 1, parsed.startCol),
+    });
   }
 
   // -- search ---------------------------------------------------------------------------------------
@@ -577,29 +548,21 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
 
   /** Advances to the next match, wrapping to the first after the last. Resolves `false` (no-op)
    *  when there are no matches. */
-  async searchNext(): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.step(1);
-    return this.table.step(1);
+  searchNext(): Promise<boolean> {
+    return stepTabularSearch(this.dataSource, this.provider, this.table, 1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
-  async searchPrevious(): Promise<boolean> {
-    if (this.dataSource !== undefined) return this.provider.step(-1);
-    return this.table.step(-1);
+  searchPrevious(): Promise<boolean> {
+    return stepTabularSearch(this.dataSource, this.provider, this.table, -1);
   }
 
   /** Clears the query, matches, and active index, and resets `lr-search-change` to a
    *  0-match/no-active-index state. */
   clearSearch(): void {
-    if (this.dataSource !== undefined) { this.provider.clearSearch(); return; }
-    this.jumpGeneration++; // a search still revealing its first match must not restore the row
-    this.table.clearSearch();
+    clearTabularSearch(this.dataSource, this.provider, this.table, this.jump);
   }
-
-  private stopInternalEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
 
   /** Memoized `<lr-virtual-list>` inputs, keyed on the exact `rows` array reference and whether the
    *  header row renders. Above 10,000 body rows an indexed source wraps `rows` directly without
@@ -609,14 +572,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     hasHeaderRow: boolean;
     body: unknown[][];
     bodyLength: number;
-    indexedSource:
-      | {
-          count: number;
-          itemAt(index: number): unknown;
-          keyAt(index: number): number;
-          indexOfKey(key: string | number): number;
-        }
-      | undefined;
+    indexedSource: TabularIndexedRows | undefined;
     count: number;
   };
 
@@ -625,21 +581,14 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     if (!cached || cached.rows !== rows || cached.hasHeaderRow !== hasHeaderRow) {
       const offset = headerOffset(hasHeaderRow);
       const bodyLength = Math.max(0, rows.length - offset);
-      const large = bodyLength > 10000;
+      const indexedSource = createLargeTabularIndexedRows(rows, offset);
       cached = {
         rows,
         hasHeaderRow,
-        body: large ? EMPTY_ROWS : hasHeaderRow ? rows.slice(1) : rows,
+        body: indexedSource ? EMPTY_ROWS : hasHeaderRow ? rows.slice(1) : rows,
         bodyLength,
-        indexedSource: large
-          ? Object.freeze({
-              count: bodyLength,
-              itemAt: (index: number) => rows[index + offset],
-              keyAt: (index: number) => index,
-              indexOfKey: (key: string | number) => (typeof key === 'number' ? key : -1),
-            })
-          : undefined,
-        count: maxRowColumns(rows),
+        indexedSource,
+        count: tabularMaxRowColumns(rows),
       };
       this.virtualListInputsCache = cached;
     }
@@ -696,17 +645,17 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
             : nothing}<lr-virtual-list
             part="rows"
             exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
-            .items=${bodyLength <= 10000 ? body : nothing}
+            .items=${bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? body : nothing}
             .scrollElement=${this.table.scrollWindow(this.scrollMode)}
             .source=${indexedSource}
             .renderItem=${renderItem}
-            .keyFunction=${bodyLength <= 10000 ? indexKeyFunction : undefined}
+            .keyFunction=${bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? tabularIndexKey : undefined}
             .activeItemId=${this.table.activeRowKey}
             item-role="row"
             row-index-offset=${hasHeaderRow ? '1' : '0'}
-            @lr-load-more=${this.stopInternalEvent}
-            @lr-visible-range-change=${this.stopInternalEvent}
-            @lr-virtual-scroll=${this.stopInternalEvent}
+            @lr-load-more=${stopTabularInternalEvent}
+            @lr-visible-range-change=${stopTabularInternalEvent}
+            @lr-virtual-scroll=${stopTabularInternalEvent}
           ></lr-virtual-list>
         </div>`;
       }

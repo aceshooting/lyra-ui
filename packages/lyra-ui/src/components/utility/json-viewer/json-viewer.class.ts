@@ -13,6 +13,8 @@ import {
   computeJsonSearch,
   EMPTY_JSON_SEARCH,
   flattenJsonRowsIfLarge,
+  patchJsonFlatProjection,
+  type JsonFlatProjection,
   type JsonFlatRow,
   type JsonPathSegment,
   type JsonSearchState,
@@ -578,10 +580,18 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     expandDepth: number | undefined;
     expansionSearchKey: Set<string> | null;
     maxNodes: number;
+    projection: JsonFlatProjection | null;
     source: LyraVirtualListIndexedSource<JsonFlatRow> | null;
     truncated: boolean;
     rowIndexByPath: ReadonlyMap<string, number> | undefined;
   };
+  private pendingSingleToggle?: {
+    readonly pathKey: string;
+    readonly expanded: boolean;
+    readonly previousOverrides: Map<string, boolean>;
+    readonly nextOverrides: Map<string, boolean>;
+  };
+  private pendingVirtualRowRefresh = false;
 
   private ensureLegacyVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
@@ -933,8 +943,13 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
 
   private toggleNode(pathKey: string, currentlyExpanded: boolean): void {
-    const next = new Map(this.expandedOverrides);
-    next.set(pathKey, !currentlyExpanded);
+    const previousOverrides = this.expandedOverrides;
+    const next = new Map(previousOverrides);
+    const expanded = !currentlyExpanded;
+    next.set(pathKey, expanded);
+    this.pendingSingleToggle = this.pendingSingleToggle === undefined
+      ? { pathKey, expanded, previousOverrides, nextOverrides: next }
+      : undefined;
     this.expandedOverrides = next;
   }
 
@@ -1306,6 +1321,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (this.treeSource === undefined && this.legacyVirtualList && changed.has('maxHeight')) {
       this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
     }
+    if (this.pendingVirtualRowRefresh) {
+      this.pendingVirtualRowRefresh = false;
+      this.legacyVirtualList?.requestUpdate('renderItem', null);
+    }
     this.syncActiveMatch();
     if (this.searchAnnouncementsArmed && changed.has('activeSearchIndex')) {
       this.searchAnnouncementSink.announcePolite(this.activeSearchAnnouncement());
@@ -1604,12 +1623,27 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
             containerSize,
             entriesOf,
           };
-          const projected = flattenJsonRowsIfLarge(this.dataSnapshot, flattenDeps);
+          const pendingToggle = this.pendingSingleToggle;
+          this.pendingSingleToggle = undefined;
+          const patched =
+            cached?.projection != null
+            && pendingToggle !== undefined
+            && cached.dataSnapshot === this.dataSnapshot
+            && cached.dataSnapshotTruncated === this.dataSnapshotTruncated
+            && cached.expandDepth === this.expandDepth
+            && cached.expansionSearchKey === expansionSearchKey
+            && cached.maxNodes === maxNodes
+            && cached.expandedOverrides === pendingToggle.previousOverrides
+            && this.expandedOverrides === pendingToggle.nextOverrides
+              ? patchJsonFlatProjection(cached.projection, pendingToggle.pathKey, pendingToggle.expanded, flattenDeps)
+              : undefined;
+          const projected = patched !== undefined ? patched : flattenJsonRowsIfLarge(this.dataSnapshot, flattenDeps);
           const source: LyraVirtualListIndexedSource<JsonFlatRow> | null = projected
             ? {
                 count: projected.rows.length,
                 itemAt: (index) => projected.rows[index]!,
                 keyAt: (index) => projected.rows[index]!.key,
+                indexOfKey: (key) => (typeof key === 'string' ? (projected.rowIndexByKey.get(key) ?? -1) : -1),
               }
             : null;
           cached = {
@@ -1619,24 +1653,31 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
             expandDepth: this.expandDepth,
             expansionSearchKey,
             maxNodes,
+            projection: projected,
             source,
             truncated: projected?.truncated ?? false,
             rowIndexByPath: projected?.rowIndexByPath,
           };
           this.virtualProjectionCache = cached;
+        } else {
+          this.pendingSingleToggle = undefined;
         }
-        if (cached.source !== null) {
+        if (cached && cached.source !== null) {
           virtualized = true;
           this.ensureLegacyVirtualList();
           this.virtualRowIndexByPath = cached.rowIndexByPath;
-          if (previousSource !== cached.source) this.matchElements.clear();
-          const renderItem = (row: JsonFlatRow): TemplateResult => this.renderVirtualJsonRow(row);
+          if (previousSource !== cached.source) {
+            this.matchElements.clear();
+            this.pendingVirtualRowRefresh = false;
+          } else {
+            this.pendingVirtualRowRefresh = true;
+          }
           tree = html`<lr-virtual-list
             class="legacy-virtual-list"
             row-projection="light"
             row-height="auto"
             .source=${cached.source}
-            .renderItem=${renderItem}
+            .renderItem=${this.renderVirtualJsonRow}
             .overscan=${6}
             aria-label=${hostAriaLabel(this) ?? this.localize('jsonViewerLabel')}
             @lr-visible-range-change=${this.onVirtualRangeChange}
@@ -1646,8 +1687,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
           ></lr-virtual-list>`;
           limited = cached.truncated || this.searchState.truncated || this.dataSnapshotTruncated;
         }
+      } else {
+        this.pendingSingleToggle = undefined;
       }
       if (!virtualized) {
+        this.pendingVirtualRowRefresh = false;
         this.matchElements.clear();
         this.virtualRowIndexByPath = undefined;
         const budget: RenderBudget = { remaining: this.effectiveMaxNodes, truncated: false };

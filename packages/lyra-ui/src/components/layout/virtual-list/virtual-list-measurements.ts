@@ -194,6 +194,18 @@ export function rowIdentity(token: string, occurrence: number): string {
   return `${token.length}:${token}:${occurrence}`;
 }
 
+function keyTokenFromIdentity(identity: string): string {
+  const sep = identity.indexOf(':');
+  const len = Number(identity.slice(0, sep));
+  return identity.slice(sep + 1, sep + 1 + len);
+}
+
+function rawKeyFromToken(token: string): VirtualListKey {
+  if (token.startsWith('string:')) return token.slice(7);
+  const raw = token.slice(7);
+  return raw === '-0' ? -0 : Number(raw);
+}
+
 function flushObservations<Key>(
   observer: ResizeObserver | undefined,
   observed: ReadonlyMap<Key, HTMLElement>,
@@ -296,6 +308,9 @@ export class VirtualListMeasurementsController<T> {
   private indexedMeasurementIndices = new Float64Array(0);
   private indexedMeasurementDeltaPrefix = new Float64Array(1);
   private indexedMeasurementIndexDirty = true;
+  /** Single-pass key-token height map used to remap shifted rows when an indexed source without
+   *  `indexOfKey` updates its sequence. Consumed on the immediately following `computeRange()`. */
+  private pendingRemapHeightsByToken = new Map<string, number>();
   /** A pure scroll must skip the O(n) offset rebuild and its per-item `keyFunction` calls. */
   offsetsDirty = true;
   /** Row identities depend only on the rows and `keyFunction`, not on measured heights. */
@@ -333,7 +348,83 @@ export class VirtualListMeasurementsController<T> {
     this.measuredHeights.clear();
     this.measuredIndices.clear();
     this.pendingRowMeasurements.clear();
+    this.pendingRemapHeightsByToken.clear();
     this.indexedMeasurementIndexDirty = true;
+  }
+
+  /**
+   * Reconciles measured row heights across an indexed-source sequence update instead of wiping all
+   * measurements and tearing down `ResizeObserver`s. Sources without `keyAt` still clear because
+   * row identity is purely positional; keyed sources preserve untouched rows at their same index,
+   * remap shifted rows via `indexOfKey` when available, or hydrate the new visible window once via
+   * `hydrateIndexedWindowMeasurements()`.
+   */
+  reconcileIndexedMeasurements(): void {
+    this.pendingRowMeasurements.clear();
+    this.pendingRemapHeightsByToken.clear();
+    const source = this.deps.effectiveSource();
+    if (!isIndexedSource(source) || this.fixedRowHeight != null || !source.keyAt) {
+      this.clearRowMeasurements();
+      this.unobserveAllRows();
+      return;
+    }
+    if (this.measuredIndices.size === 0) return;
+    const count = this.deps.itemCount();
+    const indexOfKey = source.indexOfKey;
+    const nextHeights = new Map<string, number>();
+    const nextIndices = new Map<string, number>();
+    for (const [identity, oldIndex] of this.measuredIndices) {
+      const height = this.measuredHeights.get(identity);
+      if (height === undefined) continue;
+      if (oldIndex >= 0 && oldIndex < count && this.deps.onHostIdentityAt(oldIndex) === identity) {
+        nextHeights.set(identity, height);
+        nextIndices.set(identity, oldIndex);
+        continue;
+      }
+      const token = keyTokenFromIdentity(identity);
+      if (indexOfKey) {
+        const mappedIndex = indexOfKey(rawKeyFromToken(token));
+        if (Number.isInteger(mappedIndex) && mappedIndex >= 0 && mappedIndex < count) {
+          const nextIdentity = this.deps.onHostIdentityAt(mappedIndex);
+          if (keyTokenFromIdentity(nextIdentity) === token) {
+            nextHeights.set(nextIdentity, height);
+            nextIndices.set(nextIdentity, mappedIndex);
+            continue;
+          }
+        }
+      } else {
+        this.pendingRemapHeightsByToken.set(token, height);
+      }
+    }
+    this.measuredHeights.clear();
+    this.measuredIndices.clear();
+    for (const [identity, height] of nextHeights) this.measuredHeights.set(identity, height);
+    for (const [identity, index] of nextIndices) this.measuredIndices.set(identity, index);
+    this.indexedMeasurementIndexDirty = true;
+  }
+
+  /** Consumes any single-pass remapped heights for the newly visible indexed window. */
+  hydrateIndexedWindowMeasurements(renderStart: number, renderEnd: number): boolean {
+    if (this.pendingRemapHeightsByToken.size === 0) return false;
+    const pending = new Map(this.pendingRemapHeightsByToken);
+    this.pendingRemapHeightsByToken.clear();
+    const source = this.deps.effectiveSource();
+    if (!isIndexedSource(source) || this.fixedRowHeight != null || renderEnd < renderStart) {
+      return false;
+    }
+    let hydrated = false;
+    for (let index = renderStart; index <= renderEnd; index += 1) {
+      const identity = this.deps.onHostIdentityAt(index);
+      if (this.measuredHeights.has(identity)) continue;
+      const height = pending.get(keyTokenFromIdentity(identity));
+      if (height !== undefined) {
+        this.measuredHeights.set(identity, height);
+        this.measuredIndices.set(identity, index);
+        hydrated = true;
+      }
+    }
+    if (hydrated) this.indexedMeasurementIndexDirty = true;
+    return hydrated;
   }
 
   unobserveAllRows(): void {
@@ -360,6 +451,7 @@ export class VirtualListMeasurementsController<T> {
     this.inResizeDelivery = false;
     this.pendingRowMeasurements.clear();
     this.pendingGroupMeasurements.clear();
+    this.pendingRemapHeightsByToken.clear();
     this.rowObserveFrame.cancel();
   }
 

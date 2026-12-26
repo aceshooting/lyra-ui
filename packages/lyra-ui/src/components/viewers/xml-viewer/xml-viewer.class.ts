@@ -84,6 +84,8 @@ import {
 } from './xml-tree-source-controller.js';
 import {
   flattenXmlRowsIfLarge,
+  patchXmlFlatProjection,
+  type XmlFlatProjection,
   type XmlFlatRow,
 } from './xml-legacy-rows.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -309,10 +311,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     expandDepth: number | undefined;
     expansionSearchKey: Set<string> | null;
     maxRows: number;
+    projection: XmlFlatProjection | null;
     source: LyraVirtualListIndexedSource<XmlFlatRow> | null;
     truncated: boolean;
     rowIndexByPath: ReadonlyMap<string, number> | undefined;
   };
+  private pendingSingleToggle?: {
+    readonly pathKey: string;
+    readonly expanded: boolean;
+    readonly previousOverrides: Map<string, boolean>;
+    readonly nextOverrides: Map<string, boolean>;
+  };
+  private pendingVirtualRowRefresh = false;
 
   private ensureLegacyVirtualList(): void {
     if (customElements.get(tag('virtual-list')) || this.legacyVirtualListLoad) return;
@@ -574,6 +584,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     }
     if (this.treeSource === undefined && this.legacyVirtualList && changed.has('maxHeight')) {
       this.legacyVirtualList.scrollElement = this.resolveLegacyVirtualScroller();
+    }
+    if (this.pendingVirtualRowRefresh) {
+      this.pendingVirtualRowRefresh = false;
+      this.legacyVirtualList?.requestUpdate('renderItem', null);
     }
     if (this.isConnected && changed.has('xmlState') && this.xmlState.kind === 'loaded') this.emit('lr-load', null);
   }
@@ -857,8 +871,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   }
 
   private toggleNode(pathKey: string, expanded: boolean): void {
-    const next = new Map(this.expandedOverrides);
-    next.set(pathKey, !expanded);
+    const previousOverrides = this.expandedOverrides;
+    const next = new Map(previousOverrides);
+    const nextExpanded = !expanded;
+    next.set(pathKey, nextExpanded);
+    this.pendingSingleToggle = this.pendingSingleToggle === undefined
+      ? { pathKey, expanded: nextExpanded, previousOverrides, nextOverrides: next }
+      : undefined;
     this.expandedOverrides = next;
   }
 
@@ -991,6 +1010,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (!built.virtualized || previousSource !== nextSource) {
       this.nodeElements.clear();
       this.attributeElements.clear();
+      this.pendingVirtualRowRefresh = false;
+    } else if (nextSource !== null) {
+      this.pendingVirtualRowRefresh = true;
     }
     this.treeMemo = { deps, template: built.template, virtualized: built.virtualized };
     return built;
@@ -1136,12 +1158,26 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         || cached.maxRows !== maxRows
       ) {
         const isExpanded = (pathKey: string, depth: number): boolean => this.isExpanded(pathKey, depth);
-        const projected = flattenXmlRowsIfLarge(doc.documentElement, maxRows, this.childCounts, isExpanded);
+        const pendingToggle = this.pendingSingleToggle;
+        this.pendingSingleToggle = undefined;
+        const patched =
+          cached?.projection != null
+          && pendingToggle !== undefined
+          && cached.doc === doc
+          && cached.expandDepth === this.expandDepth
+          && cached.expansionSearchKey === expansionSearchKey
+          && cached.maxRows === maxRows
+          && cached.expandedOverrides === pendingToggle.previousOverrides
+          && this.expandedOverrides === pendingToggle.nextOverrides
+            ? patchXmlFlatProjection(cached.projection, pendingToggle.pathKey, pendingToggle.expanded, maxRows, this.childCounts, isExpanded)
+            : undefined;
+        const projected = patched !== undefined ? patched : flattenXmlRowsIfLarge(doc.documentElement, maxRows, this.childCounts, isExpanded);
         const source: LyraVirtualListIndexedSource<XmlFlatRow> | null = projected
           ? {
               count: projected.rows.length,
               itemAt: (index) => projected.rows[index]!,
               keyAt: (index) => projected.rows[index]!.key,
+              indexOfKey: (key) => (typeof key === 'string' ? (projected.rowIndexByKey.get(key) ?? -1) : -1),
             }
           : null;
         cached = {
@@ -1150,16 +1186,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
           expandDepth: this.expandDepth,
           expansionSearchKey,
           maxRows,
+          projection: projected,
           source,
           truncated: projected?.truncated ?? false,
           rowIndexByPath: projected?.rowIndexByPath,
         };
         this.virtualProjectionCache = cached;
+      } else {
+        this.pendingSingleToggle = undefined;
       }
-      if (cached.source !== null) {
+      if (cached && cached.source !== null) {
         this.ensureLegacyVirtualList();
         this.virtualRowIndexByPath = cached.rowIndexByPath;
-        const renderItem = (row: XmlFlatRow): TemplateResult => this.renderVirtualRow(row);
         return {
           virtualized: true,
           template: html`<div part="tree" ${ref((element) => { this.treeElement = (element as HTMLElement | undefined) ?? null; })}
@@ -1168,7 +1206,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
               row-projection="light"
               row-height="auto"
               .source=${cached.source}
-              .renderItem=${renderItem}
+              .renderItem=${this.renderVirtualRow}
               .overscan=${6}
               @lr-visible-range-change=${this.onVirtualRangeChange}
               @lr-virtual-scroll=${this.stopInternalListEvent}
@@ -1181,6 +1219,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
             : nothing}`,
         };
       }
+    } else {
+      this.pendingSingleToggle = undefined;
     }
     this.virtualRowIndexByPath = undefined;
     const budget: RenderBudget = { remaining: maxRows, truncated: false };

@@ -84,7 +84,10 @@ describe('public collection snapshot round trips', () => {
     expect(second.set.has(second.set)).to.equal(true);
     expect(second.set.has(second.map)).to.equal(true);
     expect(second.shared.when.getTime()).to.equal(123);
-    expect(second.shared === first.shared).to.equal(false);
+    expect(second.shared === shared).to.equal(false);
+    expect(second.shared === first.shared).to.equal(true);
+    expect(second.map === first.map).to.equal(false);
+    expect(second.set === first.set).to.equal(false);
     expect(Object.isFrozen(second.map)).to.equal(true);
     expect(Object.isFrozen(second.set)).to.equal(true);
     expect('set' in second.map).to.equal(false);

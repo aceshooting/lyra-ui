@@ -267,3 +267,69 @@ it('virtualizes diffs constrained by CSS custom property, host height, host max-
     scroller.remove();
   }
 });
+
+it('steps search matches in virtualized unified and split diffs without rebuilding line context or renderItem', async () => {
+  const oldLines = Array.from({ length: 1_200 }, (_, i) => `const match_${i} = ${i};`);
+  const newLines = oldLines.slice();
+  newLines[10] = 'const match_10 = 999;';
+  const el = document.createElement('lr-diff-view');
+  el.style.height = '280px';
+  el.oldText = oldLines.join('\n');
+  el.newText = newLines.join('\n');
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    for (const layout of ['unified', 'split'] as const) {
+      el.layout = layout;
+      await el.updateComplete;
+      const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+        renderItem: unknown;
+        source: { count: number; indexOfKey?: (key: string | number) => number };
+      };
+      expect(list !== null, layout).to.equal(true);
+      expect(typeof list.source.indexOfKey, layout).to.equal('function');
+      expect(await el.search('match_'), layout).to.equal(1_201);
+      await el.updateComplete;
+
+      const renderItemBefore = list.renderItem;
+      const sourceBefore = list.source;
+      const seam = el as unknown as {
+        lineRenderContext(): unknown;
+        matchedOpIndexes(): ReadonlySet<number>;
+      };
+      const originalLineContext = seam.lineRenderContext;
+      const matchedSet = seam.matchedOpIndexes();
+      let contextRebuilds = 0;
+      seam.lineRenderContext = function () {
+        contextRebuilds += 1;
+        return originalLineContext.call(this);
+      };
+      try {
+        expect(await el.searchNext(), `${layout} searchNext`).to.equal(true);
+        await el.updateComplete;
+        expect(await el.searchNext(), `${layout} second searchNext`).to.equal(true);
+        await el.updateComplete;
+        expect(await el.searchPrevious(), `${layout} searchPrevious`).to.equal(true);
+        await el.updateComplete;
+        expect(contextRebuilds, `${layout} stepping avoids rebuilding line context`).to.equal(0);
+        expect(seam.matchedOpIndexes(), `${layout} reuses memoized matchedOpIndexes set`).to.equal(matchedSet);
+        expect(list.renderItem, `${layout} keeps renderItem stable`).to.equal(renderItemBefore);
+        expect(list.source, `${layout} keeps virtual source stable`).to.equal(sourceBefore);
+        expect(el.shadowRoot!.querySelectorAll('[part="line"][data-active-match]').length, layout).to.be.greaterThan(0);
+      } finally {
+        seam.lineRenderContext = originalLineContext;
+      }
+
+      // Highlights update visible virtual rows even while .source and .renderItem stay identical.
+      el.highlights = [{ id: 'hl-0', anchor: { kind: 'line-range', start: 1, end: 1 }, label: 'First line' }];
+      await el.updateComplete;
+      expect(list.renderItem, `${layout} keeps renderItem stable across highlights`).to.equal(renderItemBefore);
+      expect(el.shadowRoot!.querySelector('[part="line-highlight-action"][data-highlight-id="hl-0"]') !== null, layout).to.equal(true);
+      el.highlights = [];
+      el.clearSearch();
+      await el.updateComplete;
+    }
+  } finally {
+    el.remove();
+  }
+});

@@ -414,6 +414,27 @@ describe('parseColor document scoping', () => {
       bare.remove();
     }
   });
+
+  it('evicts the CSSOM probe cache via LRU instead of flushing hot entries past capacity', () => {
+    expect(parseColor('rebeccapurple')).to.not.equal(null);
+    for (let i = 0; i < 270; i += 1) {
+      parseColor(`not-a-real-color-${i}`);
+      if (i % 50 === 0) parseColor('rebeccapurple');
+    }
+    const originalCreate = document.createElement.bind(document);
+    let probes = 0;
+    document.createElement = ((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName === 'span') probes += 1;
+      return originalCreate(tagName, options);
+    }) as typeof document.createElement;
+    try {
+      expect(parseColor('rebeccapurple')).to.not.equal(null);
+      expect(parseColor('not-a-real-color-269')).to.equal(null);
+    } finally {
+      document.createElement = originalCreate;
+    }
+    expect(probes).to.equal(0);
+  });
 });
 
 it('rejects a channel or an angle whose digits overflow a number', () => {

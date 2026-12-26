@@ -592,6 +592,21 @@ export const styles = css`
   :host([readonly]) [part~="thumb"] {
     cursor: default;
   }
+  @media (hover: none), (pointer: coarse) {
+    :host {
+      --_lr-slider-row-size: max(
+        calc(var(--lr-form-control-height) * 0.6),
+        var(--_lr-touch-target-min)
+      );
+    }
+    [part~="base"],
+    [part~="thumb"] {
+      --_lr-slider-hit-size: max(
+        var(--_lr-touch-target-min),
+        calc(var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size)) * 1.75)
+      );
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     [part~="thumb"],
     [part~="tooltip"] {

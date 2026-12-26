@@ -251,6 +251,28 @@ export const styles = css`
        only over the track. */
     cursor: not-allowed;
   }
+  @media (hover: none), (pointer: coarse) {
+    :host {
+      --_lr-time-range-hit-size: max(
+        var(--_lr-touch-target-min),
+        calc(
+          var(--lr-size-28px) *
+            var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        )
+      );
+      --_lr-time-range-base-size: max(
+        var(--_lr-touch-target-min),
+        calc(
+          var(--lr-size-1-5rem) *
+            var(--lr-time-range-size-scale, var(--_lr-time-range-size-scale))
+        )
+      );
+    }
+    [part="preset-button"] {
+      min-block-size: var(--_lr-touch-target-min);
+      min-inline-size: var(--_lr-touch-target-min);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     [part="preset-button"],
     [part^="handle"] {

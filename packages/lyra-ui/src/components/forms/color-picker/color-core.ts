@@ -301,19 +301,28 @@ function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva |
   const view = doc?.defaultView;
   if (!view || CSS_WIDE_KEYWORDS.test(text)) return null;
   const cached = cssomCache.get(text);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    if (cssomCache.size >= CSSOM_CACHE_LIMIT) {
+      cssomCache.delete(text);
+      cssomCache.set(text, cached);
+    }
+    return cached;
+  }
   const resolved = resolveViaCssom(text, view);
   // A document with no element to host the probe could not answer; that says nothing about the
   // text, so it is not remembered as "not a colour" for every other document.
   if (resolved === undefined) return null;
-  // Bounded so a component fed a long stream of distinct colour names cannot grow this without
-  // limit; the eviction order does not matter for correctness, only for hit rate.
-  if (cssomCache.size >= CSSOM_CACHE_LIMIT) cssomCache.clear();
+  // Bounded with single-entry LRU eviction so a long stream of distinct colour names never
+  // flushes the entire cache back to zero.
+  if (cssomCache.size >= CSSOM_CACHE_LIMIT) {
+    const oldest = cssomCache.keys().next().value;
+    if (oldest !== undefined) cssomCache.delete(oldest);
+  }
   cssomCache.set(text, resolved);
   return resolved;
 }
 
-const CSSOM_CACHE_LIMIT = 64;
+const CSSOM_CACHE_LIMIT = 256;
 const cssomCache = new Map<string, LyraColorHsva | null>();
 
 function resolveViaCssom(text: string, view: Window): LyraColorHsva | null | undefined {

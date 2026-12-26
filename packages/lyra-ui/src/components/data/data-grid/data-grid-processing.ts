@@ -1,4 +1,3 @@
-import { compareNullable } from '../../../internal/sort-compare.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { parseIsoDate, localDate } from '../../../internal/calendar-date.js';
 import {
@@ -606,7 +605,7 @@ function cellComparator<Row>(column: DataGridColumn<Row>, locale: string): CellC
     if (algorithm === 'datetime') {
       const leftTime = cellTime(left);
       const rightTime = cellTime(right);
-      if (leftTime !== undefined && rightTime !== undefined) return compareNullable(leftTime, rightTime, 1, locale);
+      if (leftTime !== undefined && rightTime !== undefined) return compareNumeric(leftTime, rightTime);
     }
     // Numeric collation reads each run of digits as a whole number and ignores signs, so it would
     // put 1.5 before 1.25 and -5 before -10.

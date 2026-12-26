@@ -262,6 +262,9 @@ it('ignores a realm whose diagnostics slot throws, and a runtime without a regis
     Object.defineProperty(frame.contentWindow!, Symbol.for('@aceshooting/lyra-ui.registration-diagnostics.v1'), {
       get: () => { throw new Error('hostile'); },
     });
+    Object.defineProperty(frame.contentWindow!, Symbol.for('@aceshooting/lyra-ui.registered-constructors.v1'), {
+      get: () => { throw new Error('hostile'); },
+    });
     expect(isRegisteredLyraElement(frame.contentDocument!.createElement('x-widget'))).to.equal(false);
 
     const element = document.createElement('x-widget');
@@ -271,6 +274,29 @@ it('ignores a realm whose diagnostics slot throws, and a runtime without a regis
     expect(isRegisteredLyraElement(element)).to.equal(false);
   } finally {
     Object.defineProperty(window, 'customElements', descriptor);
+    frame.remove();
+  }
+});
+
+it('recognizes an iframe Lyra element registered via the production shared constructor set', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    await new Promise<void>((resolve) => {
+      if (frame.contentDocument?.readyState === 'complete') resolve();
+      else frame.addEventListener('load', () => resolve(), { once: true });
+    });
+    const view = frame.contentWindow as Window & typeof globalThis & Record<PropertyKey, unknown>;
+    const doc = frame.contentDocument!;
+    const setKey = Symbol.for('@aceshooting/lyra-ui.registered-constructors.v1');
+    const lyraTag = tag(uniqueName('iframe-prod-lyra'));
+    class IframeProdElement extends view.HTMLElement {}
+    view.customElements.define(lyraTag, IframeProdElement);
+    const foreignSet = new view.WeakSet();
+    foreignSet.add(IframeProdElement);
+    view[setKey] = foreignSet;
+    expect(isRegisteredLyraElement(doc.createElement(lyraTag))).to.equal(true);
+  } finally {
     frame.remove();
   }
 });

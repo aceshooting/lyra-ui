@@ -88,6 +88,15 @@ export const styles = css`
       var(--lr-size-2rem)
     );
   }
+  @media (hover: none), (pointer: coarse) {
+    :host,
+    :host([size="2xs"]),
+    :host([size="xs"]),
+    :host([size="s"]),
+    :host([size="small"]) {
+      --_lr-swatch-picker-hit-size: var(--_lr-touch-target-min);
+    }
+  }
   :host([mode="gemstone"]) {
     --_lr-swatch-picker-selected-blur: var(
       --lr-swatch-picker-gemstone-selected-blur,

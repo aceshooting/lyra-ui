@@ -151,6 +151,22 @@ export const styles = css`
   :host([readonly]:not(:disabled)) [part~="base"] {
     cursor: default;
   }
+  @media (hover: none), (pointer: coarse) {
+    [part~="base"] {
+      gap: var(
+        --lr-rating-gap,
+        var(
+          --symbol-spacing,
+          max(
+            var(--lr-space-xs),
+            calc(var(--_lr-touch-target-min) - var(--lr-rating-size, var(--_lr-rating-size)))
+          )
+        )
+      );
+      min-inline-size: var(--_lr-touch-target-min);
+      min-block-size: var(--_lr-touch-target-min);
+    }
+  }
   @media (forced-colors: active) {
     [part="star"] {
       forced-color-adjust: none;

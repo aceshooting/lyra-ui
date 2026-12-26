@@ -276,6 +276,12 @@ export function catalogPickerStyles(
       color: var(--lr-color-text-quiet);
       white-space: nowrap;
     }
+    /* Elevate quiet metadata and trigger badges over the tinted brand-quiet ground to preserve WCAG AA contrast. */
+    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-badge'],
+    [part='option'][data-active] [part='option-badge'],
+    :where([part='trigger']):is(:hover, :active):where(:not(:disabled)) :is([part='provider-badge'], .trigger-label[data-placeholder]) {
+      color: var(--lr-color-text);
+    }
 
     [part='empty'] {
       padding: var(--lr-space-m);
@@ -313,7 +319,8 @@ export function catalogPickerStyles(
         color: GrayText;
       }
       [part='option']:is([aria-selected='true'], [data-active]) [part='option-badge'],
-      [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-badge'] {
+      [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-badge'],
+      :where([part='trigger']):is(:hover, :active):where(:not(:disabled)) :is([part='provider-badge'], .trigger-label[data-placeholder]) {
         color: inherit;
       }
     }

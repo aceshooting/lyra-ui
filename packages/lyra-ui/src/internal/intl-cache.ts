@@ -17,7 +17,7 @@ import { isPlainDataRecord } from './data-descriptors.js';
  * or option shapes cannot grow the caches without bound.
  */
 
-const MAX_ENTRIES_PER_KIND = 64;
+const MAX_ENTRIES_PER_KIND = 256;
 /** Longer author input still resolves, but is not retained as a cache key. */
 const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 
@@ -44,7 +44,7 @@ const relativeTimeFormatCache = /* @__PURE__ */ createFormatterCache<Intl.Relati
 const pluralRulesCache = /* @__PURE__ */ createFormatterCache<Intl.PluralRules>();
 const collatorCache = /* @__PURE__ */ createFormatterCache<Intl.Collator>();
 const segmenterCache = /* @__PURE__ */ createFormatterCache<Intl.Segmenter>();
-const resolvedLocaleCache = new Map<string, string>();
+const resolvedLocaleCache = /* @__PURE__ */ new Map<string, string>();
 
 /**
  * Converts an author-supplied locale into the canonical, structurally valid tag used at every
@@ -61,7 +61,13 @@ const resolvedLocaleCache = new Map<string, string>();
 export function resolveIntlLocale(locale: string | undefined): string {
   const raw = locale?.trim() ?? '';
   const cached = resolvedLocaleCache.get(raw);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) {
+      resolvedLocaleCache.delete(raw);
+      resolvedLocaleCache.set(raw, cached);
+    }
+    return cached;
+  }
 
   const normalized = raw.replaceAll('_', '-');
   let resolved = 'en';
@@ -75,22 +81,58 @@ export function resolveIntlLocale(locale: string | undefined): string {
   }
 
   if (!isCacheableLocale(raw)) return resolved;
-  if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) resolvedLocaleCache.clear();
+  if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) {
+    const oldest = resolvedLocaleCache.keys().next().value;
+    if (oldest !== undefined) resolvedLocaleCache.delete(oldest);
+  }
   resolvedLocaleCache.set(raw, resolved);
   return resolved;
 }
 
+/** Encodes one primitive cacheable option value without colliding across types or delimiters. */
+function encodeOptionValue(value: unknown): string {
+  if (typeof value === 'string') return `s${value.length}:${value}`;
+  if (typeof value === 'number') return `n${Object.is(value, -0) ? '0' : value}`;
+  if (typeof value === 'boolean') return value ? 'b1' : 'b0';
+  return 'l';
+}
+
 /**
- * Builds a stable cache key: `Intl` options bags are flat objects, so
- * serializing with a sorted key list makes `{ a, b }` and `{ b, a }` collide
- * on the same entry regardless of property insertion order. An `undefined`
- * locale is already canonicalized by {@link resolveIntlLocale}, so equivalent spellings share a
- * cache entry and malformed author input can never reach a formatter constructor.
+ * Builds a canonical delimited cache key directly from pre-sorted `[locale, key, value, ...]`
+ * captured entries, avoiding `Object.keys().sort()` and `JSON.stringify()`.
  */
-function cacheKey(locale: string, options?: object): string {
-  const localeKey = locale;
-  if (!options) return localeKey;
-  return `${localeKey}\u0000${JSON.stringify(options, Object.keys(options).sort())}`;
+function entriesCacheKey(entries: readonly unknown[]): string {
+  let key = entries[0] as string;
+  for (let index = 1; index < entries.length; index += 2) {
+    key += `\u0000${entries[index] as string}=${encodeOptionValue(entries[index + 1])}`;
+  }
+  return key;
+}
+
+/**
+ * Builds the identical canonical delimited cache key for a trusted plain options literal, sorting
+ * only when more than one option is defined so `{ a, b }` and `{ b, a }` share one cache entry
+ * with {@link entriesCacheKey}.
+ */
+function plainCacheKey(locale: string, options?: object): string {
+  if (!options) return locale;
+  const record = options as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const count = keys.length;
+  if (count === 0) return locale;
+  if (count === 1) {
+    const name = keys[0]!;
+    const value = record[name];
+    return value === undefined ? locale : `${locale}\u0000${name}=${encodeOptionValue(value)}`;
+  }
+  keys.sort();
+  let key = locale;
+  for (let index = 0; index < count; index += 1) {
+    const name = keys[index]!;
+    const value = record[name];
+    if (value !== undefined) key += `\u0000${name}=${encodeOptionValue(value)}`;
+  }
+  return key;
 }
 
 /**
@@ -127,10 +169,10 @@ function getCached<T>(cache: FormatterCache<T>, key: string, create: () => T): T
 }
 
 /** Per formatter kind: the most recent lookups' `[locale, key, value, ...]` entries and results,
- *  newest first. Several entries, so callers that alternate (a table formatting two columns) still
- *  hit. */
-const recentLookups = new Map<object, Array<[readonly unknown[], unknown]>>();
-const RECENT_LOOKUPS_PER_KIND = 4;
+ *  newest first. Keeps enough slots for multi-column tables and dashboards alternating across
+ *  distinct column formats without evicting hot shapes. */
+const recentLookups = /* @__PURE__ */ new Map<object, Array<[readonly unknown[], unknown]>>();
+const RECENT_LOOKUPS_PER_KIND = 16;
 
 interface OptionVocabulary {
   readonly keys: readonly string[];
@@ -141,33 +183,35 @@ function optionVocabulary(keys: readonly string[]): OptionVocabulary {
   return { keys, keySet: new Set(keys) };
 }
 
-// Keep each family's full option vocabulary: native constructors read supported option names,
-// including inherited/non-enumerable properties, rather than enumerating the supplied object.
+// Keep each family's full option vocabulary in sorted lexicographical order so captured entry
+// lists match `plainCacheKey()` directly without sorting or `JSON.stringify()`. Native
+// constructors read supported option names, including inherited/non-enumerable properties,
+// rather than enumerating the supplied object.
 const numberOptions = /* @__PURE__ */ optionVocabulary([
-  'localeMatcher', 'numberingSystem', 'style', 'currency', 'currencyDisplay', 'currencySign',
-  'unit', 'unitDisplay', 'notation', 'minimumIntegerDigits', 'minimumFractionDigits',
-  'maximumFractionDigits', 'minimumSignificantDigits', 'maximumSignificantDigits',
-  'roundingIncrement', 'roundingMode', 'roundingPriority', 'trailingZeroDisplay', 'compactDisplay',
-  'useGrouping', 'signDisplay',
+  'compactDisplay', 'currency', 'currencyDisplay', 'currencySign', 'localeMatcher',
+  'maximumFractionDigits', 'maximumSignificantDigits', 'minimumFractionDigits',
+  'minimumIntegerDigits', 'minimumSignificantDigits', 'notation', 'numberingSystem',
+  'roundingIncrement', 'roundingMode', 'roundingPriority', 'signDisplay', 'style',
+  'trailingZeroDisplay', 'unit', 'unitDisplay', 'useGrouping',
 ]);
 const dateOptions = /* @__PURE__ */ optionVocabulary([
-  'localeMatcher', 'calendar', 'numberingSystem', 'hour12', 'hourCycle', 'timeZone', 'weekday',
-  'era', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits',
-  'timeZoneName', 'formatMatcher', 'dateStyle', 'timeStyle',
+  'calendar', 'dateStyle', 'day', 'dayPeriod', 'era', 'formatMatcher', 'fractionalSecondDigits',
+  'hour', 'hour12', 'hourCycle', 'localeMatcher', 'minute', 'month', 'numberingSystem', 'second',
+  'timeStyle', 'timeZone', 'timeZoneName', 'weekday', 'year',
 ]);
 const pluralOptions = /* @__PURE__ */ optionVocabulary([
-  'localeMatcher', 'type', 'notation', 'compactDisplay', 'minimumIntegerDigits',
-  'minimumFractionDigits', 'maximumFractionDigits', 'minimumSignificantDigits',
-  'maximumSignificantDigits', 'roundingIncrement', 'roundingMode', 'roundingPriority',
-  'trailingZeroDisplay',
+  'compactDisplay', 'localeMatcher', 'maximumFractionDigits', 'maximumSignificantDigits',
+  'minimumFractionDigits', 'minimumIntegerDigits', 'minimumSignificantDigits', 'notation',
+  'roundingIncrement', 'roundingMode', 'roundingPriority', 'trailingZeroDisplay', 'type',
 ]);
 const collatorOptions = /* @__PURE__ */ optionVocabulary([
-  'usage', 'localeMatcher', 'collation', 'numeric', 'caseFirst', 'sensitivity', 'ignorePunctuation',
+  'caseFirst', 'collation', 'ignorePunctuation', 'localeMatcher', 'numeric', 'sensitivity',
+  'usage',
 ]);
-const displayNamesOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'style', 'type', 'fallback', 'languageDisplay']);
-const listOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'type', 'style']);
-const relativeOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'numberingSystem', 'style', 'numeric']);
-const segmenterOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'granularity']);
+const displayNamesOptions = /* @__PURE__ */ optionVocabulary(['fallback', 'languageDisplay', 'localeMatcher', 'style', 'type']);
+const listOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'style', 'type']);
+const relativeOptions = /* @__PURE__ */ optionVocabulary(['localeMatcher', 'numberingSystem', 'numeric', 'style']);
+const segmenterOptions = /* @__PURE__ */ optionVocabulary(['granularity', 'localeMatcher']);
 
 interface CapturedFormatterOptions {
   readonly options: object | undefined;
@@ -178,6 +222,15 @@ function isCacheableOptionValue(value: unknown): boolean {
   return value === null || value === undefined ||
     typeof value === 'string' || typeof value === 'boolean' ||
     (typeof value === 'number' && Number.isFinite(value));
+}
+
+function sameCapturedEntries(a: readonly unknown[], b: readonly unknown[]): boolean {
+  const length = a.length;
+  if (length !== b.length) return false;
+  for (let index = 0; index < length; index += 1) {
+    if (!Object.is(a[index], b[index])) return false;
+  }
+  return true;
 }
 
 /** Capture values once so both the key and constructor see the same options. Descriptor checks
@@ -294,32 +347,29 @@ function getFormatter<T>(
       ? getCached(cache, safeLocale, () => create(safeLocale, undefined))
       : create(safeLocale, undefined);
   }
-  // Per-row template loops repeat one lookup with a fresh but equal options literal. Comparing
-  // its entries with the previous lookup's (by content, so a reused options object mutated in
-  // between is still re-resolved) skips materialization, sorted serialization, and LRU refresh.
+  // Per-row template loops repeat lookups with fresh but equal options literals. Comparing
+  // captured entries against recent lookups (by content, so a reused options object mutated in
+  // between is still re-resolved) skips key construction, materialization, and LRU refresh.
   const captured = captureFormatterOptions(safeLocale, options, vocabulary);
   const entries = captured.entries;
   if (!entries) return create(safeLocale, captured.options);
   if (!shared) return create(safeLocale, materializeCapturedOptions(entries));
-  const capturedOptions = (): object | undefined => materializeCapturedOptions(entries);
   // An oversized locale is never kept as a key, so it skips the recent lookups as well.
-  if (!isCacheableLocale(safeLocale)) return create(safeLocale, capturedOptions());
+  if (!isCacheableLocale(safeLocale)) return create(safeLocale, materializeCapturedOptions(entries));
   let recent = recentLookups.get(cache);
   if (!recent) recentLookups.set(cache, (recent = []));
-  for (let index = 0; index < recent.length; index++) {
+  for (let index = 0; index < recent.length; index += 1) {
     const hit = recent[index]!;
-    const previous = hit[0];
-    if (previous.length === entries.length && previous.every((entry, position) => Object.is(entry, entries[position]))) {
-      // Most recently used first, so a cold lookup evicts the coldest entry, not a hot one.
+    if (sameCapturedEntries(hit[0], entries)) {
+      // Most recently used first, shifted in place without temporary array allocation.
       if (index > 0) {
-        recent.splice(index, 1);
-        recent.unshift(hit);
+        for (let shift = index; shift > 0; shift -= 1) recent[shift] = recent[shift - 1]!;
+        recent[0] = hit;
       }
       return hit[1] as T;
     }
   }
-  const materialized = capturedOptions();
-  const value = getCached(cache, cacheKey(safeLocale, materialized), () => create(safeLocale, materialized));
+  const value = getCached(cache, entriesCacheKey(entries), () => create(safeLocale, materializeCapturedOptions(entries)));
   recent.unshift([entries, value]);
   if (recent.length > RECENT_LOOKUPS_PER_KIND) recent.length = RECENT_LOOKUPS_PER_KIND;
   return value;
@@ -352,14 +402,14 @@ export function getNumberFormat(
  */
 export function getPlainNumberFormat(locale: string, options?: Readonly<Intl.NumberFormatOptions>): Intl.NumberFormat {
   const safeLocale = resolveIntlLocale(locale);
-  return getCached(numberFormatCache, cacheKey(safeLocale, options), () => new Intl.NumberFormat(safeLocale, options));
+  return getCached(numberFormatCache, plainCacheKey(safeLocale, options), () => new Intl.NumberFormat(safeLocale, options));
 }
 
-const messageNumberOptions = Object.assign(Object.create(null) as Intl.NumberFormatOptions, {
-  maximumFractionDigits: 20,
-  useGrouping: false,
-});
-const messageNumberKey = cacheKey('', messageNumberOptions);
+const messageNumberOptions = /* @__PURE__ */ Object.assign(
+  /* @__PURE__ */ Object.create(null) as Intl.NumberFormatOptions,
+  { maximumFractionDigits: 20, useGrouping: false },
+);
+const messageNumberKey = '\u0000maximumFractionDigits=n20\u0000useGrouping=b0';
 
 /** Numeric message substitution uses one fixed option set across all callers. */
 export function getMessageNumberFormat(locale: string): Intl.NumberFormat {
@@ -386,9 +436,14 @@ export function getDateTimeFormat(locale: string | undefined, options?: Intl.Dat
   );
 }
 
+const TIME_OF_DAY_OPTIONS: Readonly<Intl.DateTimeFormatOptions> = /* @__PURE__ */ Object.freeze({
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
 /** Formats a locale-aware hour/minute clock time with the shared date-time formatter cache. */
 export function formatTimeOfDay(date: Date, locale: string): string {
-  return getDateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(date);
+  return getDateTimeFormat(locale, TIME_OF_DAY_OPTIONS).format(date);
 }
 
 /**
@@ -478,5 +533,5 @@ export function getDurationFormat(locale: string | undefined, style: DurationUni
   };
   if (!DurationFormat) return undefined;
   const safeLocale = resolveIntlLocale(locale);
-  return getCached(durationFormatCache, cacheKey(safeLocale, { style }), () => new DurationFormat(safeLocale, { style }));
+  return getCached(durationFormatCache, `${safeLocale}\u0000${style}`, () => new DurationFormat(safeLocale, { style }));
 }

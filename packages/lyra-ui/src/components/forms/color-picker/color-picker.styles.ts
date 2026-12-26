@@ -731,6 +731,39 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
     }
   }
+  @media (hover: none), (pointer: coarse) {
+    [part~="slider"] {
+      block-size: max(var(--lr-size-1-5rem), var(--_lr-touch-target-min));
+    }
+    [part~="input"] {
+      min-block-size: var(--_lr-touch-target-min);
+    }
+    [part~="swatch"] {
+      inline-size: var(
+        --lr-color-picker-palette-swatch-size,
+        var(--swatch-size, var(--_lr-touch-target-min))
+      );
+      block-size: var(
+        --lr-color-picker-palette-swatch-size,
+        var(--swatch-size, var(--_lr-touch-target-min))
+      );
+    }
+    [part~="grid-handle"]::after,
+    [part~="slider-handle"]::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: var(--_lr-touch-target-min);
+      block-size: var(--_lr-touch-target-min);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+    }
+    :host(:dir(rtl)) [part~="grid-handle"]::after,
+    :host(:dir(rtl)) [part~="slider-handle"]::after {
+      transform: translate(50%, -50%);
+    }
+  }
   ${formControlTouchFontFloor(css`[part~="input"]`, css`var(--lr-font-size-sm)`)}
   ${formControlLabelPlacement}
 `;

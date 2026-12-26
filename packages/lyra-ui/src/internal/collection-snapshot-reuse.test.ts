@@ -54,4 +54,46 @@ describe('collection snapshots assigned again', () => {
       frame.remove();
     }
   });
+
+  it('reuses owned flat records carrying readonly Date snapshots without re-cloning them on append', () => {
+    const first = snapshot([
+      { id: '1', text: 'hello', timestamp: new Date(1_700_000_000_000) },
+      { id: '2', text: 'world', timestamp: new Date(1_700_000_001_000) },
+    ]);
+    const added = { id: '3', text: 'next', timestamp: new Date(1_700_000_002_000) };
+    const second = snapshot([...first, added]);
+    expect(second[0] === first[0]).to.equal(true);
+    expect(second[1] === first[1]).to.equal(true);
+    expect(second[0]!['timestamp'] === first[0]!['timestamp']).to.equal(true);
+    expect(second[2] === added).to.equal(false);
+    expect((second[2]!['timestamp'] as Date).getTime()).to.equal(1_700_000_002_000);
+    expect(() => (second[0]!['timestamp'] as Date).setTime(0)).to.throw(TypeError);
+
+    // Event details still receive their own detached copies.
+    const detail = snapshotEventDetail({ entry: first[0] }, window) as { readonly entry: Row };
+    expect(detail.entry === first[0]).to.equal(false);
+    expect(detail.entry['timestamp'] === first[0]!['timestamp']).to.equal(false);
+    expect((detail.entry['timestamp'] as Date).getTime()).to.equal(1_700_000_000_000);
+
+    // Standalone owned Date snapshots reuse identity inside owned collections too.
+    const dates = snapshotPublicCollection([new Date(1000)], window) as readonly Date[];
+    const datesAgain = snapshotPublicCollection([...dates, new Date(2000)], window) as readonly Date[];
+    expect(datesAgain[0] === dates[0]).to.equal(true);
+    expect(datesAgain[1]!.getTime()).to.equal(2000);
+
+    // Budget accounting matches copied records, and cross-realm snapshots re-instantiate in the target realm.
+    const budgetTest = snapshot(first, { limits: { nodes: 4 } });
+    expect(budgetTest.length).to.equal(1);
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const realm = frame.contentWindow as Window & typeof globalThis;
+      const moved = snapshotPublicCollection(first, realm) as readonly Row[];
+      expect(moved[0] === first[0]).to.equal(false);
+      expect(Object.getPrototypeOf(moved[0]) === realm.Object.prototype).to.equal(true);
+      expect(moved[0]!['timestamp'] instanceof realm.Date).to.equal(true);
+    } finally {
+      frame.remove();
+    }
+  });
 });
