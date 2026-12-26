@@ -52,3 +52,4 @@
 - [lr-log-viewer.md](./data/lr-log-viewer.md) — `lr-log-viewer`
 - [lr-waterfall-chart.md](./data/lr-waterfall-chart.md) — `lr-waterfall-chart`
 - [lr-flame-graph.md](./data/lr-flame-graph.md) — `lr-flame-graph`
+- [lr-org-chart.md](./data/lr-org-chart.md) — `lr-org-chart`

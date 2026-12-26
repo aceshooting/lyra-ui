@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Walang datos',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'item',
     other: 'item',
   },
-  item: 'item',
   graphSourceRecords: 'Mga rekord ng graph',
   graphSourceNodes: 'Mga node',
   graphSourceEdges: 'Mga edge',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Babala',
   mediaCardOpenName: 'Buksan ang {name}',
   map: 'Mapa',
-  model: 'Modelo',
   select: 'Pumili',
   sourceListDefaultLabel: 'Mga pinagmulan',
   thinkingPanelLabel: 'Pag-iisip',

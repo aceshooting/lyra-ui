@@ -48,7 +48,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit, LYRA_DEFAULT_liteChartBarLabel } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { LyraHistogramBinLabelFormatter, LyraHistogramZone } from './histogram-shared.js';
 export type { LyraHistogramSample } from './histogram-buckets.js';
@@ -131,8 +131,13 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartPreparedSummary: LYRA_DEFAULT_chartPreparedSummary,
     chartPreparedUnavailable: LYRA_DEFAULT_chartPreparedUnavailable,
+    chartSummary: LYRA_DEFAULT_chartSummary,
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
+    chartTrendDecreasing: LYRA_DEFAULT_chartTrendDecreasing,
+    chartTrendFlat: LYRA_DEFAULT_chartTrendFlat,
+    chartTrendIncreasing: LYRA_DEFAULT_chartTrendIncreasing,
     histogramDistributionRange: LYRA_DEFAULT_histogramDistributionRange,
     histogramDistributionSummary: LYRA_DEFAULT_histogramDistributionSummary,
     histogramFrequency: LYRA_DEFAULT_histogramFrequency,

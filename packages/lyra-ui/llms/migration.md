@@ -163,7 +163,7 @@ hydration compares template strings.
 | `<lr-attachment-trigger>` | part | `trigger__control` | `trigger-control` | Rewritten where the component is proven |
 | `<lr-avatar-group>` | event | `lr-overflow-click` | `lr-overflow-activate` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-bar-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-bar-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-bar-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-bar-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-bar-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-bar-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -171,8 +171,8 @@ hydration compares template strings.
 | `<lr-bar-chart>` | property | `showDataTable` | `withDataTable` | Rewritten where the component is proven |
 | `<lr-bar-chart>` | property | `zoom` | `zoomable` | Rewritten where the component is proven |
 | `<lr-box-plot>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-box-plot>` | attribute | `legend` | `with-legend` | Rewritten on the component; selectors reported (not reflected) |
-| `<lr-box-plot>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-box-plot>` | attribute | `legend` | `with-legend` | Rewritten where the component is proven |
+| `<lr-box-plot>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-box-plot>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-box-plot>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-box-plot>` | property | `beginAtZero` | `withoutZeroBaseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
@@ -182,7 +182,7 @@ hydration compares template strings.
 | `<lr-browser-frame>` | css-property | `--lr-browser-frame-controller-background` | `--lr-browser-frame-controller-bg` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-browser-frame>` | property | `controls` | `withoutControls` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-bubble-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-bubble-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-bubble-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-bubble-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-bubble-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-bubble-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -197,7 +197,7 @@ hydration compares template strings.
 | `<lr-callout>` | part | `close-button__control` | `close-button-control` | Rewritten where the component is proven |
 | `<lr-carousel>` | attribute | `accessible-label` | `aria-label` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -282,7 +282,7 @@ hydration compares template strings.
 | `<lr-docx-viewer>` | css-property | `--lr-docx-viewer-search-match-background` | `--lr-docx-viewer-search-match-bg` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-docx-viewer>` | css-property | `--lr-docx-viewer-table-header-background` | `--lr-docx-viewer-table-header-bg` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-doughnut-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-doughnut-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-doughnut-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-doughnut-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-doughnut-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-doughnut-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -351,7 +351,7 @@ hydration compares template strings.
 | `<lr-highlight-layer>` | css-property | `--lr-highlight-layer-warning-background` | `--lr-highlight-layer-warning-bg` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-highlight-layer>` | property | `interactive` | `withoutInteraction` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-histogram>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-histogram>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-histogram>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-histogram>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-histogram>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-histogram>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -388,7 +388,7 @@ hydration compares template strings.
 | `<lr-lightbox>` | attribute | `show-counter` | `without-counter` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-lightbox>` | property | `showCounter` | `withoutCounter` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-line-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-line-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-line-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-line-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-line-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-line-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -397,8 +397,8 @@ hydration compares template strings.
 | `<lr-line-chart>` | property | `zoom` | `zoomable` | Rewritten where the component is proven |
 | `<lr-lite-chart>` | attribute | `accessible-label` | `aria-label` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-lite-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-lite-chart>` | attribute | `legend` | `with-legend` | Rewritten on the component; selectors reported (not reflected) |
-| `<lr-lite-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-lite-chart>` | attribute | `legend` | `with-legend` | Rewritten where the component is proven |
+| `<lr-lite-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-lite-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-lite-chart>` | property | `beginAtZero` | `withoutZeroBaseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-lite-chart>` | property | `legend` | `withLegend` | Rewritten where the component is proven |
@@ -444,7 +444,7 @@ hydration compares template strings.
 | `<lr-number-input>` | property | `steppers` | `withoutSteppers` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-page>` | event | `lr-nav-toggle` | `lr-nav-toggle-request` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-pie-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-pie-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-pie-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-pie-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-pie-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-pie-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -452,7 +452,7 @@ hydration compares template strings.
 | `<lr-pie-chart>` | property | `showDataTable` | `withDataTable` | Rewritten where the component is proven |
 | `<lr-pie-chart>` | property | `zoom` | `zoomable` | Rewritten where the component is proven |
 | `<lr-polar-area-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-polar-area-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-polar-area-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-polar-area-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-polar-area-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-polar-area-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -477,7 +477,7 @@ hydration compares template strings.
 | `<lr-push-to-talk>` | property | `showTimer` | `withoutTimer` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-qr-code>` | css-property | `--lr-qr-code-background` | `--lr-qr-code-bg` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-radar-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-radar-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-radar-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-radar-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-radar-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-radar-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -502,7 +502,7 @@ hydration compares template strings.
 | `<lr-retrieval-results>` | property | `dedupe` | `withoutDedupe` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-retrieval-results>` | property | `selectable` | `withoutSelection` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-scatter-chart>` | attribute | `begin-at-zero` | `without-zero-baseline` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
-| `<lr-scatter-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-scatter-chart>` | attribute | `show-data-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-scatter-chart>` | attribute | `zoom` | `zoomable` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-scatter-chart>` | css-property | `--lr-chart-tooltip-text` | `--lr-chart-tooltip-color` | Rewritten where the reach is unchanged, otherwise reported |
 | `<lr-scatter-chart>` | event | `lr-point-click` | `lr-point-activate` | Rewritten where the reach is unchanged, otherwise reported |
@@ -2016,6 +2016,8 @@ hydration compares template strings.
 | `<lr-agent-workspace>` | property | `composerMaxLength` | `composerMaxlength` | Rewritten where the component is proven |
 | `<lr-agent-workspace>` | property | `composerMinLength` | `composerMinlength` | Rewritten where the component is proven |
 | `<lr-agent-workspace>` | property | `composerReadOnly` | `composerReadonly` | Rewritten where the component is proven |
+| `<lr-app-rail>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
+| `<lr-app-rail>` | property | `withoutCloseButton` | `withoutClose` | Rewritten where the component is proven |
 | `<lr-artifact-panel>` | attribute | `hide-restore` | `without-restore` | Rewritten where the component is proven |
 | `<lr-artifact-panel>` | property | `hideRestore` | `withoutRestore` | Rewritten where the component is proven |
 | `<lr-bar-list>` | attribute | `selected` | `selected-key` | Rewritten where the component is proven |
@@ -2024,6 +2026,8 @@ hydration compares template strings.
 | `<lr-barcode>` | property | `displayValue` | `withoutValueText` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-calendar>` | attribute | `show-week-numbers` | `with-week-numbers` | Rewritten where the component is proven |
 | `<lr-calendar>` | property | `showWeekNumbers` | `withWeekNumbers` | Rewritten where the component is proven |
+| `<lr-chart-3d>` | attribute | `selected-id` | `selected-key` | Rewritten where the component is proven |
+| `<lr-chart-3d>` | property | `selectedId` | `selectedKey` | Rewritten where the component is proven |
 | `<lr-chat-composer>` | property | `maxLength` | `maxlength` | Rewritten where the component is proven |
 | `<lr-chat-composer>` | property | `minLength` | `minlength` | Rewritten where the component is proven |
 | `<lr-chat-composer>` | property | `readOnly` | `readonly` | Rewritten where the component is proven |
@@ -2039,51 +2043,127 @@ hydration compares template strings.
 | `<lr-commit-card>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
 | `<lr-country-picker>` | attribute | `flags` | `without-flags` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-country-picker>` | property | `flags` | `withoutFlags` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-diagram-viewer>` | attribute | `show-source` | `with-source` | Rewritten where the component is proven |
 | `<lr-diagram-viewer>` | attribute | `show-toolbar` | `without-toolbar` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-diagram-viewer>` | property | `showSource` | `withSource` | Rewritten where the component is proven |
 | `<lr-diagram-viewer>` | property | `showToolbar` | `withoutToolbar` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-dialog>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
+| `<lr-dialog>` | property | `withoutCloseButton` | `withoutClose` | Rewritten where the component is proven |
+| `<lr-document-viewer>` | attribute | `suppress-download` | `without-download` | Rewritten where the component is proven |
+| `<lr-document-viewer>` | property | `suppressDownload` | `withoutDownload` | Rewritten where the component is proven |
+| `<lr-drawer>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
+| `<lr-drawer>` | property | `withoutCloseButton` | `withoutClose` | Rewritten where the component is proven |
+| `<lr-editable>` | attribute | `select-on-focus` | `without-select-on-focus` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-editable>` | attribute | `show-controls` | `with-controls` | Rewritten where the component is proven |
+| `<lr-editable>` | property | `selectOnFocus` | `withoutSelectOnFocus` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-editable>` | property | `showControls` | `withControls` | Rewritten where the component is proven |
+| `<lr-entity-card>` | attribute | `without-focus-button` | `without-focus` | Rewritten where the component is proven |
+| `<lr-entity-card>` | property | `withoutFocusButton` | `withoutFocus` | Rewritten where the component is proven |
+| `<lr-entity-dossier>` | attribute | `without-focus-button` | `without-focus` | Rewritten where the component is proven |
+| `<lr-entity-dossier>` | property | `withoutFocusButton` | `withoutFocus` | Rewritten where the component is proven |
 | `<lr-env-list>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
 | `<lr-env-list>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
 | `<lr-flame-graph>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-flame-graph>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
+| `<lr-gantt>` | attribute | `selected-id` | `selected-key` | Rewritten on the component; selectors reported (not reflected) |
+| `<lr-gantt>` | property | `selectedId` | `selectedKey` | Rewritten where the component is proven |
+| `<lr-gauge>` | attribute | `show-thresholds` | `with-thresholds` | Rewritten where the component is proven |
+| `<lr-gauge>` | property | `showThresholds` | `withThresholds` | Rewritten where the component is proven |
+| `<lr-key-value-input>` | attribute | `allow-reorder` | `reorderable` | Rewritten where the component is proven |
+| `<lr-key-value-input>` | property | `allowReorder` | `reorderable` | Rewritten where the component is proven |
 | `<lr-lite-chart>` | attribute | `scale` | `scale-type` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-lite-chart>` | property | `scale` | `scaleType` | Rewritten where the component is proven |
 | `<lr-log-viewer>` | attribute | `show-sources` | `without-sources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-log-viewer>` | attribute | `show-timestamps` | `without-timestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-log-viewer>` | property | `showSources` | `withoutSources` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-log-viewer>` | property | `showTimestamps` | `withoutTimestamps` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-number-input>` | attribute | `without-spin-buttons` | `with-native-spin-buttons` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-number-input>` | property | `withoutSpinButtons` | `withNativeSpinButtons` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-pptx-viewer>` | attribute | `show-notes` | `with-notes` | Rewritten where the component is proven |
+| `<lr-pptx-viewer>` | property | `showNotes` | `withNotes` | Rewritten where the component is proven |
 | `<lr-prompt-input>` | property | `maxLength` | `maxlength` | Rewritten where the component is proven |
 | `<lr-prompt-input>` | property | `minLength` | `minlength` | Rewritten where the component is proven |
 | `<lr-prompt-input>` | property | `readOnly` | `readonly` | Rewritten where the component is proven |
+| `<lr-rich-text-editor>` | attribute | `input-rules` | `without-input-rules` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-rich-text-editor>` | property | `inputRules` | `withoutInputRules` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-section-nav>` | attribute | `open-details` | `without-open-details` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-section-nav>` | property | `openDetails` | `withoutOpenDetails` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-sequence-playback>` | attribute | `autoplay-interval` | `interval-ms` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-sequence-playback>` | property | `autoplayInterval` | `intervalMs` | Rewritten where the component is proven |
+| `<lr-sheet>` | attribute | `dismissible` | `without-dismiss` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-sheet>` | attribute | `modal` | `non-modal` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-sheet>` | attribute | `show-handle` | `without-handle` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-sheet>` | property | `dismissible` | `withoutDismiss` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-sheet>` | property | `modal` | `nonModal` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-sheet>` | property | `showHandle` | `withoutHandle` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-sparkline>` | attribute | `appearance` | `fill-style` | Rewritten where the component is proven |
+| `<lr-sparkline>` | property | `appearance` | `fillStyle` | Rewritten where the component is proven |
 | `<lr-stack-trace>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
 | `<lr-stack-trace>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-tab-group>` | attribute | `no-panels` | `without-panels` | Rewritten where the component is proven |
+| `<lr-tab-group>` | property | `noPanels` | `withoutPanels` | Rewritten where the component is proven |
+| `<lr-table>` | attribute | `filter-text` | `query` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-table>` | attribute | `group-headers` | `without-group-headers` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-table>` | property | `filterText` | `query` | Rewritten where the component is proven |
 | `<lr-table>` | property | `groupHeaders` | `withoutGroupHeaders` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-terminal>` | attribute | `without-copy-button` | `without-copy` | Rewritten where the component is proven |
 | `<lr-terminal>` | property | `withoutCopyButton` | `withoutCopy` | Rewritten where the component is proven |
+| `<lr-transfer-list>` | attribute | `allow-reorder` | `reorderable` | Rewritten where the component is proven |
 | `<lr-transfer-list>` | attribute | `show-counts` | `without-counts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-transfer-list>` | property | `allowReorder` | `reorderable` | Rewritten where the component is proven |
 | `<lr-transfer-list>` | property | `showCounts` | `withoutCounts` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | attribute | `selected-id` | `selected-key` | Rewritten on the component; selectors reported (not reflected) |
 | `<lr-waterfall-chart>` | attribute | `show-connectors` | `without-connectors` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-waterfall-chart>` | attribute | `show-table` | `with-data-table` | Rewritten where the component is proven |
 | `<lr-waterfall-chart>` | attribute | `show-values` | `without-values` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
+| `<lr-waterfall-chart>` | property | `selectedId` | `selectedKey` | Rewritten where the component is proven |
 | `<lr-waterfall-chart>` | property | `showConnectors` | `withoutConnectors` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-waterfall-chart>` | property | `showTable` | `withDataTable` | Rewritten where the component is proven |
 | `<lr-waterfall-chart>` | property | `showValues` | `withoutValues` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 
+| Component | Attribute | Inserted when absent to keep the Lyra 38 default |
+|---|---|---|
+| `<lr-agent-workspace>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-docx-viewer>` | `links` | `links="off"` |
+| `<lr-email-viewer>` | `links` | `links="off"` |
+| `<lr-html-viewer>` | `links` | `links="off"` |
+| `<lr-markdown>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-markdown-core>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-message-parts>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-native-time-input>` | `appearance` | `appearance="filled-outlined"` |
+| `<lr-streaming-text>` | `streaming-render` | `streaming-render="plain"` |
+| `<lr-streaming-text-core>` | `streaming-render` | `streaming-render="plain"` |
+
 | Component | Event | Detail change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
+| `<lr-action-bar>` | `lr-clear` | lr-clear is now a non-cancelable notification emitted after clearing is accepted; move preventDefault() to lr-clear-request. |
+| `<lr-action-bar>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } (LyraActionBarCloseDetail) instead of null; move preventDefault() to lr-close-request. |
+| `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
 | `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
+| `<lr-country-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
+| `<lr-currency-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
+| `<lr-data-grid>` | `lr-activate` | detail.value is now 1-based (matching lr-pagination and lr-data-grid.page) instead of 0-based. |
+| `<lr-data-grid>` | `lr-before-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
+| `<lr-data-grid>` | `lr-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
+| `<lr-data-grid>` | `lr-row-expand-request` | Read detail.rowKey; detail.key was removed to match lr-table. |
+| `<lr-data-grid>` | `lr-search-change` | Read detail.query; detail.searchTerm is deprecated. |
+| `<lr-dialog>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-document-library>` | `lr-query-change` | Read detail.query; detail.searchTerm is deprecated. |
+| `<lr-drawer>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
+| `<lr-emoji-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-entity-dossier>` | `lr-tab-show` | Read detail.name; detail.tabId is deprecated and carries the same tab. |
 | `<lr-knowledge-base-admin>` | `lr-tab-change` | Read detail.value; detail.activeTab is deprecated and carries the same tab. |
 | `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
+| `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason: LyraSheetCloseSource } ('escape' \| 'backdrop' \| 'close-button' \| 'drag') instead of { source } with 'keyboard'/'overlay'. |
+| `<lr-sheet>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason }; move preventDefault() to lr-close-request. |
+| `<lr-signature-pad>` | `lr-change` | detail now carries { value } (the PNG data URL, or '' when cleared) instead of null. |
 | `<lr-table>` | `lr-filter-change` | Read detail.query; detail.filterText is deprecated. |
 | `<lr-thread-list>` | `lr-filter-change` | Read detail.query; detail.text is deprecated. |
 | `<lr-thread-list>` | `lr-query-change` | Read detail.query; detail.text is deprecated. |
+| `<lr-time-zone-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
+| `<lr-toast-item>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
+| `<lr-unit-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 
 The following aliases were still published in Lyra 38 and are removed in Lyra 39. They are
 reported without rewriting: move listeners and matching removals together, preserve unrelated
@@ -2105,6 +2185,9 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-env-list>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-eval-run>` | `lr-example-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example. |
+| `<lr-gantt>` | `lr-task-move` | `lr-task-move-request` | Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request. |
+| `<lr-gantt>` | `lr-task-progress` | `lr-task-progress-request` | Cancelable task-progress proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-progress-request. |
+| `<lr-gantt>` | `lr-task-resize` | `lr-task-resize-request` | Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request. |
 | `<lr-json-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-markdown>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-markdown-core>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
@@ -2112,8 +2195,11 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-pivot-table>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-radio>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
 | `<lr-radio-button>` | `lr-radio-select-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
+| `<lr-scheduler>` | `lr-event-create` | `lr-event-create-request` | Cancelable event-creation proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-create-request. |
+| `<lr-scheduler>` | `lr-event-move` | `lr-event-move-request` | Cancelable event-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-move-request. |
+| `<lr-scheduler>` | `lr-event-resize` | `lr-event-resize-request` | Cancelable event-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-resize-request. |
 | `<lr-selection-toolbar>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
-| `<lr-sheet>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener. |
+| `<lr-sheet>` | `lr-request-close` | `lr-close-request` | The detail (LyraSheetRequestCloseDetail) is { reason: LyraSheetCloseSource } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener. |
 | `<lr-split-panel>` | `lr-reposition-request` | `lr-resize-request` | Both events fired for each proposed step with the same detail. Move preventDefault() to the lr-resize-request listener. |
 | `<lr-stack-trace>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-switch>` | `lr-switch-toggle-request` | `lr-change-request` | The replacement carries the same cancelable detail. Move preventDefault() to the replacement listener. |
@@ -2123,6 +2209,7 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-tool-approval-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-call-block>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-tool-result-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
+| `<lr-tool-result-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-tool-select-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }, with the same values. Move preventDefault() to the replacement listener. |
 | `<lr-tool-timeline>` | `lr-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. |
 | `<lr-xml-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
@@ -2130,28 +2217,128 @@ events with the same name, and check nested event targets and existing canonical
 | Component | Property | Semantic change in Lyra 39 (reported, never rewritten) |
 |---|---|---|
 | `<lr-agent-workspace>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-alert>` | `variant` | Canonical default is now 'brand' instead of 'primary'; 'primary' remains accepted and normalizes to 'brand'. |
+| `<lr-calendar-viewer>` | `maxEvents` | Changing maxEvents applies the new limit to the already-loaded calendar without refetching src; assign a new src to reload. |
+| `<lr-chat-viewport>` | `unreadStartIndex` | A transcript in a slotted lr-virtual-list also opens at this row. Leave it unset to open at the end. |
+| `<lr-code-block>` | `highlights` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-code-block-core>` | `highlights` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-code-editor>` | `diagnostics` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-contact-viewer>` | `maxContacts` | Changing maxContacts applies the new limit to the already-loaded contacts without refetching src; assign a new src to reload. |
+| `<lr-csv-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded CSV file without refetching src (files refused as too large still refetch); assign a new src to reload. |
+| `<lr-csv-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded CSV without refetching src; assign a new src to reload. |
+| `<lr-csv-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded CSV without refetching src; assign a new src to reload. |
+| `<lr-data-grid>` | `appearance` | Deprecated alias; migrate to frame ("card" \| "plain"), where "outlined" becomes frame="card". |
+| `<lr-data-grid>` | `columns` | A row whose column uses a formatter is now exactly as high as --row-height instead of one pixel taller; content that needs more room still expands the row. |
+| `<lr-data-grid>` | `page` | page is now 1-based (default 1) instead of 0-based, matching lr-table and lr-pagination; DataGridRequest.offset is (page - 1) * pageSize. |
+| `<lr-data-grid>` | `searchTerm` | Deprecated alias; migrate to query. |
+| `<lr-dataset-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded dataset without refetching src (files refused as too large still refetch); assign a new src to reload. |
+| `<lr-dataset-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
+| `<lr-dataset-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
+| `<lr-dialog>` | `open` | lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
+| `<lr-docx-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-drawer>` | `open` | lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed. |
+| `<lr-drilldown-panel>` | `path` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-drilldown-panel>` | `types` | An array changed in place and assigned again is ignored: assign a new array. |
+| `<lr-email-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
 | `<lr-file-tree>` | `nodes` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
+| `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-click. Set links="off" to keep links non-interactive. |
+| `<lr-json-schema-viewer>` | `schema` | schema and every JsonSchemaNode sub-schema now accept boolean schemas (true or false); TypeScript code reading sub-schemas must handle booleans. |
 | `<lr-markdown>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-markdown-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-menu-item>` | `variant` | Canonical default is now 'neutral' instead of 'default'; 'default' remains accepted and normalizes to 'neutral'. |
 | `<lr-message-parts>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
+| `<lr-native-time-input>` | `appearance` | Defaults to 'outlined' instead of 'filled-outlined', matching lr-input and lr-time-input. Set appearance="filled-outlined" to keep the previous treatment. |
 | `<lr-native-time-input>` | `type` | type is always 'time', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. |
-| `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. |
-| `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. |
+| `<lr-number-input>` | `type` | type is always 'number', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypadCommit, mask, formatValue and parseValue, which had no effect here, are also gone. LyraNumberInput no longer extends LyraInput, so instanceof LyraInput is now false. |
+| `<lr-openapi-viewer>` | `operationFetcher` | Each OpenapiOperationRequest.parameters entry now has the exported OpenapiOperationParameter shape with schema, style and explode fields. |
+| `<lr-recurrence-input>` | `type` | type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false. |
+| `<lr-spreadsheet-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded workbook without refetching src (files refused as too large still refetch); assign a new src to reload. |
+| `<lr-spreadsheet-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
+| `<lr-spreadsheet-viewer>` | `maxRows` | Changing maxRows applies the new limit to the already-loaded sheet without refetching src; assign a new src to reload. |
 | `<lr-streaming-text>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-streaming-text-core>` | `streamingRender` | Defaults to progressive: Markdown renders while it streams. Set streaming-render="plain" to keep the source as text until the end. |
 | `<lr-table>` | `expandedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
 | `<lr-table>` | `recycleRows` | Rows with only native content are reused by default; recycleRows now only adds rows with custom elements or media. Set withoutRowReuse to always create new rows. |
+| `<lr-table>` | `rows` | Rows with only native content are reused in place across updates by default; if code attaches DOM state or listeners to rendered rows, set without-row-reuse (withoutRowReuse) to force new rows. |
 | `<lr-table>` | `selectedRowKeys` | Reads as a frozen array instead of a Set; use includes() and length. Any iterable is still accepted. |
+| `<lr-time-strip>` | `segments` | --lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap. |
 | `<lr-tree>` | `data` | More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. |
 
 | Component | Kind | Deprecated name | Replacement (manual) |
 |---|---|---|---|
 | `<lr-data-grid>` | property | `autoCorrect` | `autocorrect` |
 | `<lr-eval-dataset>` | property | `autoCorrect` | `autocorrect` |
+| `<lr-image-editor>` | attribute | `density` | `size="s" or size="m"` |
+| `<lr-image-editor>` | property | `density` | `size="s" or size="m"` |
 | `<lr-prompt-studio>` | property | `autoCorrect` | `autocorrect` |
 | `<lr-table>` | property | `autoCorrect` | `autocorrect` |
 | `<lr-tool-approval-dialog>` | property | `autoCorrect` | `autocorrect` |
 | `<lr-tool-select-dialog>` | property | `autoCorrect` | `autocorrect` |
+
+Module migrations are report-only. Named imports and re-exports establish export ownership;
+namespace, dynamic and CommonJS imports require a module-level review. Window event listeners,
+root attribute bindings and selectors are reported without requiring a local module import.
+Computed module paths, computed event/attribute names and application re-export chains still
+need manual inspection. Review event detail, saved preferences and selector scope before updating.
+
+| Kind | Deprecated module or name | Replacement (manual) | Removal no earlier than |
+|---|---|---|---|
+| type | `./components/data/gantt/gantt.class.js#GanttColumn` | LyraGanttColumn | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttColumnField` | LyraGanttColumnField | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttDependency` | LyraGanttDependency | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttDependencyType` | LyraGanttDependencyType | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttMoveDetail` | LyraGanttMoveDetail | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttResizeDetail` | LyraGanttResizeDetail | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttResource` | LyraGanttResource | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttScale` | LyraGanttScale | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttTask` | LyraGanttTask | 41.0.0 |
+| type | `./components/data/gantt/gantt.class.js#GanttView` | LyraGanttView | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerChangeDetail` | LyraSchedulerChangeDetail | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerCreateDetail` | LyraSchedulerCreateDetail | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerEvent` | LyraSchedulerEvent | 41.0.0 |
+| type | `./components/data/scheduler/scheduler.class.js#SchedulerView` | LyraSchedulerView | 41.0.0 |
+| type | `./components/data/sparkline/sparkline.class.js#LyraSparklineAppearance` | LyraSparklineFillStyle | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapLayout` | LyraTileMapLayout | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapPosition` | LyraTileMapPosition | 41.0.0 |
+| type | `./components/data/tile-map/tile-map.class.js#TileMapRegion` | LyraTileMapRegion | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripAnnotation` | LyraTimeStripAnnotation | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripBandPlacement` | LyraTimeStripBandPlacement | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripEdge` | LyraTimeStripEdge | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripHatch` | LyraTimeStripHatch | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripKind` | LyraTimeStripKind | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripLaneMode` | LyraTimeStripLaneMode | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripMark` | LyraTimeStripMark | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripMarkLabelPlacement` | LyraTimeStripMarkLabelPlacement | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionFormatter` | LyraTimeStripPositionFormatter | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripPositionRole` | LyraTimeStripPositionRole | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripSegment` | LyraTimeStripSegment | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripStyle` | LyraTimeStripStyle | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripTable` | LyraTimeStripTable | 41.0.0 |
+| type | `./components/data/time-strip/time-strip.class.js#TimeStripTick` | LyraTimeStripTick | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryColumns` | LyraMasonryColumns | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryItemPlacement` | LyraMasonryItemPlacement | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutInput` | LyraMasonryLayoutInput | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryLayoutResult` | LyraMasonryLayoutResult | 41.0.0 |
+| type | `./components/layout/masonry/masonry.class.js#MasonryPacking` | LyraMasonryPacking | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeBarRun` | LyraBarcodeBarRun | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeError` | LyraBarcodeEncodeError | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeOptions` | LyraBarcodeEncodeOptions | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeResult` | LyraBarcodeEncodeResult | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeEncodeSuccess` | LyraBarcodeEncodeSuccess | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeErrorReason` | LyraBarcodeErrorReason | 41.0.0 |
+| type | `./components/media/barcode/barcode.class.js#BarcodeFormat` | LyraBarcodeFormat | 41.0.0 |
+| type | `./components/media/image-editor/image-editor.class.js#LyraImageEditorDensity` | LyraSize | 41.0.0 |
+| type | `./components/media/video/video.class.js#VideoState` | LyraVideoState | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarClearReason` | LyraActionBarClearReason | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarCloseReason` | LyraActionBarCloseReason | 41.0.0 |
+| type | `./components/overlays/action-bar/action-bar.class.js#ActionBarPlacement` | LyraActionBarPlacement | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationListItem` | LyraNotificationListItem | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationOpenDetail` | LyraNotificationOpenDetail | 41.0.0 |
+| type | `./components/overlays/notification-list/notification-list.class.js#NotificationReadRequestDetail` | LyraNotificationReadRequestDetail | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiHashHistory` | LyraOpenapiHashHistory | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationFetcher` | LyraOpenapiOperationFetcher | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationParameter` | LyraOpenapiOperationParameter | 41.0.0 |
+| type | `./components/viewers/openapi-viewer/openapi-viewer.class.js#OpenapiOperationRequest` | LyraOpenapiOperationRequest | 41.0.0 |
 
 Entries no component owns. A module specifier is rewritten where it is provably an import, re-export,
 dynamic import, `require()`, CSS `@import`, `<link href>`/`<script src>` or a `node_modules/` path, and in any
@@ -2160,10 +2347,26 @@ reported. A removed root or barrel export is re-bound as `New as Old` in the imp
 working. A removed custom property whose replacement is one custom property is rewritten to it. Other uses (a
 deep import, a namespace member), prefix or prose custom-property guidance and removed localization keys are
 reported as `GLOBAL_REVIEW`, acknowledged as `lyra-migrate-reviewed: GLOBAL_REVIEW:<name>`.
-A subpath or export marked Removed has no one-to-one successor, so its imports are only reported.
+A subpath, export or base-class member marked Removed has no one-to-one successor, so its uses are only reported.
 
 | Kind | From | To | Handling |
 |---|---|---|---|
+| changed-export | `JsonSchemaNode (package root)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `JsonSchemaNode (./components/agent-tools/schema-viewer/schema-viewer.class.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `JsonSchemaNode (./components/lr-json-schema-viewer.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `LyraNumberInput (./components/forms/input/number-input.class.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
+| changed-export | `LyraNumberInput (./components/lr-number-input.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
+| changed-export | `LyraRecurrenceInput (./components/forms/input/recurrence-input.class.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
+| changed-export | `LyraRecurrenceInput (./components/lr-recurrence-input.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
+| changed-export | `LyraSheetCloseSource (package root)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
+| changed-export | `LyraSheetCloseSource (./components/lr-sheet.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
+| changed-export | `LyraSheetCloseSource (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag'. |
+| changed-export | `LyraSheetRequestCloseDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `LyraSheetRequestCloseDetail (./components/lr-sheet.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `LyraSheetRequestCloseDetail (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `OpenapiOperationRequest (package root)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `OpenapiOperationRequest (./components/lr-openapi-viewer.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `OpenapiOperationRequest (./components/viewers/openapi-viewer/openapi-viewer.class.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
 | module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
@@ -2171,6 +2374,62 @@ A subpath or export marked Removed has no one-to-one successor, so its imports a
 | module | `@aceshooting/lyra-ui/components/media/map/map-loader.js` | Removed | Reported only. The loader is internal; set engine on lr-map, or import maplibre-gl or @aceshooting/lyra-map itself. Import MapLibreSourceDataDiff, MapLibreGeoJsonDiff and LyraMapFeatureRequirements from components/lr-map.js. |
 | module | `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js` | Removed | Reported only. The loader and its D3 types are internal; install the d3 peers and let lr-graph load them, or import the d3 packages directly. |
 | module | `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js` | Removed | Reported only. The loader and its Pptx adapter types are internal; install @aiden0z/pptx-renderer and let lr-pptx-viewer load it, or import that package itself. |
+| part | `<lr-dialog> ::part(close-button)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-drawer> ::part(close-button)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-dialog> ::part(close-button-control)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-drawer> ::part(close-button-control)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-dialog> ::part(close-button__base)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-drawer> ::part(close-button__base)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-dialog> ::part(close-button__button)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-drawer> ::part(close-button__button)` | Keep one rule for the button, and check that the combined declarations still fit. | Reported only. The close button is one native <button> carrying close-button, close-button__base, close-button-control and close-button__button, so rules targeting them now reach the same element. |
+| part | `<lr-recurrence-input> ::part(keypad)` | Delete the rule, or use lr-number-input for a numeric keypad. | Reported only. The control has no on-screen keypad, so the part is never rendered. |
+| part | `<lr-recurrence-input> ::part(keypad-key)` | Delete the rule, or use lr-number-input for a numeric keypad. | Reported only. The control has no on-screen keypad, so the part is never rendered. |
+| part | `<lr-recurrence-input> ::part(keypad-output)` | Delete the rule, or use lr-number-input for a numeric keypad. | Reported only. The control has no on-screen keypad, so the part is never rendered. |
+| part | `<lr-native-time-input> ::part(password-toggle)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-number-input> ::part(password-toggle)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-recurrence-input> ::part(password-toggle)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-native-time-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-number-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-recurrence-input> ::part(password-toggle-button)` | Use lr-input for a password field, or delete the rule. | Reported only. The control has no password toggle, so the part is never rendered. |
+| part | `<lr-log-viewer> ::part(row)` | Target ::part(expand-button) for aria-expanded styling and review styles that assumed [part="row"] was a <button>. | Reported only. Rows are now <div> elements instead of <button> so row text can be selected, and aria-expanded moved to [part="expand-button"]. |
+| retired-export | `LyraCheckboxGroupToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraCheckboxGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraCheckboxToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraCheckboxToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraChipToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraChipToggleRequestEvent (./events)` | Removed | Reported only. The event lr-chip-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraEventCreateEvent (./event-classes)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
+| retired-export | `LyraEventCreateEvent (./events)` | Removed | Reported only. The event lr-event-create is gone; import LyraEventCreateRequestEvent for lr-event-create-request. |
+| retired-export | `LyraEventMoveEvent (./event-classes)` | Removed | Reported only. The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request. |
+| retired-export | `LyraEventMoveEvent (./events)` | Removed | Reported only. The event lr-event-move is gone; import LyraEventMoveRequestEvent for lr-event-move-request. |
+| retired-export | `LyraEventResizeEvent (./event-classes)` | Removed | Reported only. The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request. |
+| retired-export | `LyraEventResizeEvent (./events)` | Removed | Reported only. The event lr-event-resize is gone; import LyraEventResizeRequestEvent for lr-event-resize-request. |
+| retired-export | `LyraExampleToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraExampleToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-example-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraRadioSelectRequestEvent (./event-classes)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraRadioSelectRequestEvent (./events)` | Removed | Reported only. The event lr-radio-select-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraRepositionRequestEvent (./event-classes)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
+| retired-export | `LyraRepositionRequestEvent (./events)` | Removed | Reported only. The event lr-reposition-request is gone; import LyraResizeRequestEvent for lr-resize-request. |
+| retired-export | `LyraResizeInputEvent (./event-classes)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
+| retired-export | `LyraResizeInputEvent (./events)` | Removed | Reported only. The event lr-resize-input is gone; import LyraResizeEvent for lr-resize. |
+| retired-export | `LyraSwitchToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraSwitchToggleRequestEvent (./events)` | Removed | Reported only. The event lr-switch-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraTaskMoveEvent (./event-classes)` | Removed | Reported only. The event lr-task-move is gone; import LyraTaskMoveRequestEvent for lr-task-move-request. |
+| retired-export | `LyraTaskMoveEvent (./events)` | Removed | Reported only. The event lr-task-move is gone; import LyraTaskMoveRequestEvent for lr-task-move-request. |
+| retired-export | `LyraTaskProgressEvent (./event-classes)` | Removed | Reported only. The event lr-task-progress is gone; import LyraTaskProgressRequestEvent for lr-task-progress-request. |
+| retired-export | `LyraTaskProgressEvent (./events)` | Removed | Reported only. The event lr-task-progress is gone; import LyraTaskProgressRequestEvent for lr-task-progress-request. |
+| retired-export | `LyraTaskResizeEvent (./event-classes)` | Removed | Reported only. The event lr-task-resize is gone; import LyraTaskResizeRequestEvent for lr-task-resize-request. |
+| retired-export | `LyraTaskResizeEvent (./events)` | Removed | Reported only. The event lr-task-resize is gone; import LyraTaskResizeRequestEvent for lr-task-resize-request. |
+| retired-export | `LyraToggleGroupToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToggleGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToggleToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToggleToggleRequestEvent (./events)` | Removed | Reported only. The event lr-toggle-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
+| retired-export | `LyraToolApprovalDecideRequestEvent (./event-classes)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-export | `LyraToolApprovalDecideRequestEvent (./events)` | Removed | Reported only. The event lr-tool-approval-decide-request is gone; import LyraApprovalDecisionRequestEvent for lr-approval-decision-request, and check the changed detail. |
+| retired-member | `LyraElement.beginAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
+| retired-member | `LyraElement.effectiveIntlLocale` | Removed | Reported only. Removed from LyraElement; use this.effectiveLocale directly with Intl APIs. |
+| retired-member | `LyraElement.endAbortableLoad` | Removed | Reported only. Removed from LyraElement; manage an AbortController directly in custom subclasses. |
+| retired-member | `LyraElement.resumeInterruptedLoad` | Removed | Reported only. Removed from LyraElement; manage load retries directly in custom subclasses. |
 
 ## Upstream compatibility spellings
 
@@ -2182,9 +2441,9 @@ For `lr-icon`, the retired `auto-width` attribute migrates to `canvas="auto"`. R
 
 | Ecosystem | Exact | Rewritten | Warning required | Conceptual only | Unsupported | Automatic | Manual |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Web Awesome | 31 | 46 | 20 | 0 | 2 | 77 | 22 |
+| Web Awesome | 31 | 43 | 23 | 0 | 2 | 74 | 25 |
 | Shoelace | 18 | 28 | 12 | 0 | 0 | 46 | 12 |
-| **Total** | **49** | **74** | **32** | **0** | **2** | **123** | **34** |
+| **Total** | **49** | **71** | **35** | **0** | **2** | **120** | **37** |
 
 ## Web Awesome (99)
 
@@ -2218,16 +2477,16 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-comparison>` | `<lr-image-comparer>` | `exact` | Automatic: tag and supported side-effect registration import. Before/after slotted surfaces with a keyboard-accessible range divider. |
 | `<wa-copy-button>` | `<lr-copy-button>` | `rewritten` | Automatic: tag/import plus events: wa-copy → lr-copy; events: wa-error → lr-error. |
 | `<wa-counter>` | `<lr-counter>` | `rewritten` | Automatic: tag/import plus events: wa-finish → lr-finish. |
-| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, and deprecates the unprefixed request event in favor of lr-request. Migrated code that mutates arrays or event details in place, assigns derived collections, listens for the removed alias, or relies on the unprefixed request event must be reviewed. |
+| `<wa-data-grid>` | `<lr-data-grid>` | `warning-required` | Manual: Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed. |
 | `<wa-date-input>` | `<lr-date-input>` | `warning-required` | Manual: Since 20.0.0 lr-date-input accepts the full shared LyraAppearance vocabulary (accent and plain in addition to the three upstream values). Every upstream value keeps its meaning, so migrated markup is unaffected; only exhaustive TypeScript switches over the narrower upstream union need review. Its lr-hide is cancelable except when disabling the field or making it readonly closes an open popup, which a listener cannot veto; handlers that rely on vetoing every hide need review. |
 | `<wa-date-picker>` | `<lr-date-picker>` | `rewritten` | Automatic: tag/import plus events: wa-focus-day → lr-focus-day; events: wa-view-change → lr-view-change. |
 | `<wa-details>` | `<lr-details>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show. |
-| `<wa-dialog>` | `<lr-dialog>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show; parts: close-button__base → close-button__button. |
+| `<wa-dialog>` | `<lr-dialog>` | `warning-required` | Manual: Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. |
 | `<wa-divider>` | `<lr-divider>` | `exact` | Automatic: tag and supported side-effect registration import. Horizontal or vertical semantic separator. |
 | `<wa-doughnut-chart>` | `<lr-doughnut-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Typed `<lr-chart>` subclasses with tag-specific defaults and the full writable `LyraChartType` vocabulary — same optional peer deps as `<lr-chart>`. |
-| `<wa-drawer>` | `<lr-drawer>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show; parts: close-button__base → close-button__button. |
+| `<wa-drawer>` | `<lr-drawer>` | `warning-required` | Manual: Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. |
 | `<wa-dropdown>` | `<lr-dropdown>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-select → lr-select; events: wa-show → lr-show. |
-| `<wa-dropdown-item>` | `<lr-dropdown-item>` | `rewritten` | Automatic: tag/import plus attributes: submenuOpen → submenu-open. |
+| `<wa-dropdown-item>` | `<lr-dropdown-item>` | `rewritten` | Automatic: tag/import plus attributes: submenuOpen → submenu-open. Equivalent surface representation: variant defaults default ≡ neutral; no source rewrite. |
 | `<wa-file-input>` | `<lr-file-input>` | `warning-required` | Manual: Lyra exposes dragging and fileCount as getter-only derived state. Migrated code that assigned either upstream field must instead drive them through drag interaction or the selected-files input contract. |
 | `<wa-format-bytes>` | `<lr-format-bytes>` | `exact` | Automatic: tag and supported side-effect registration import. |
 | `<wa-format-date>` | `<lr-format-date>` | `exact` | Automatic: tag and supported side-effect registration import. |
@@ -2237,7 +2496,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-input>` | `<lr-input>` | `rewritten` | Automatic: tag/import plus events: wa-clear → lr-clear; events: wa-invalid → lr-invalid. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
 | `<wa-intersection-observer>` | `<lr-intersection-observer>` | `rewritten` | Automatic: tag/import plus events: wa-intersect → lr-intersect. |
 | `<wa-known-date>` | `<lr-known-date>` | `rewritten` | Automatic: tag/import plus events: wa-invalid → lr-invalid; parts: label → form-control-label. |
-| `<wa-lightbox>` | `<lr-lightbox>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-item-change → lr-item-change; events: wa-show → lr-show. |
+| `<wa-lightbox>` | `<lr-lightbox>` | `warning-required` | Manual: Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. |
 | `<wa-lightbox-item>` | `<lr-lightbox-item>` | `exact` | Automatic: tag and supported side-effect registration import. Full-screen image and video viewer: slot `<lr-lightbox-item>` links (work without JavaScript) or drive it with `images`/`imageSource`; thumbnails, swipe, zoom, `lr-item-change`. |
 | `<wa-line-chart>` | `<lr-line-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Typed `<lr-chart>` subclasses with tag-specific defaults and the full writable `LyraChartType` vocabulary — same optional peer deps as `<lr-chart>`. |
 | `<wa-markdown>` | `<lr-markdown>` | `warning-required` | Manual: The source and target light-DOM Markdown content models and optional-peer runtime requirements are not mechanically equivalent; migration leaves the use unchanged and reports the required review. |
@@ -2268,7 +2527,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-select>` | `<lr-select>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-clear → lr-clear; events: wa-hide → lr-hide; events: wa-invalid → lr-invalid; events: wa-show → lr-show; parts: label → form-control-label; parts: tag__remove-button__base → tag__remove-button__button. |
 | `<wa-skeleton>` | `<lr-skeleton>` | `exact` | Automatic: tag and supported side-effect registration import. Loading placeholder (pulse/sheen). |
 | `<wa-slider>` | `<lr-slider>` | `rewritten` | Automatic: tag/import plus events: wa-invalid → lr-invalid; parts: tooltip__base → tooltip__tooltip. |
-| `<wa-sparkline>` | `<lr-sparkline>` | `rewritten` | Automatic: tag/import plus parts: base → sparkline. |
+| `<wa-sparkline>` | `<lr-sparkline>` | `rewritten` | Automatic: tag/import plus attributes: appearance → fill-style; properties: appearance → fillStyle; parts: base → sparkline. |
 | `<wa-spinner>` | `<lr-spinner>` | `exact` | Automatic: tag and supported side-effect registration import. Localized indeterminate busy indicator with reduced-motion support. |
 | `<wa-split-panel>` | `<lr-split-panel>` | `rewritten` | Automatic: tag/import plus events: wa-reposition → lr-reposition. |
 | `<wa-step>` | `<lr-step>` | `exact` | Automatic: tag and supported side-effect registration import. Linear or free step navigation with per-step completed, loading, disabled and attention states; drive it with `<lr-step>` children or a `steps` array. |
@@ -2278,7 +2537,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-tab-group>` | `<lr-tab-group>` | `rewritten` | Automatic: tag/import plus events: wa-tab-hide → lr-tab-hide; events: wa-tab-show → lr-tab-show. |
 | `<wa-tab-panel>` | `<lr-tab-panel>` | `rewritten` | Automatic: tag/import plus parts: base → tab-panel. |
 | `<wa-tag>` | `<lr-tag>` | `rewritten` | Automatic: tag/import plus events: wa-remove → lr-remove. |
-| `<wa-tag-input>` | `<lr-token-input>` | `rewritten` | Automatic: tag/import plus events: wa-clear → lr-clear; events: wa-create → lr-create; events: wa-invalid → lr-invalid; parts: tag__remove-button__base → tag__remove-button__button. |
+| `<wa-tag-input>` | `<lr-token-input>` | `rewritten` | Automatic: tag/import plus events: wa-clear → lr-clear; events: wa-create → lr-create; events: wa-invalid → lr-invalid; parts: tag__remove-button__base → tag__remove-button__button. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
 | `<wa-textarea>` | `<lr-textarea>` | `rewritten` | Automatic: tag/import plus events: wa-invalid → lr-invalid. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
 | `<wa-time-input>` | `<lr-time-input>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-clear → lr-clear; events: wa-hide → lr-hide; events: wa-invalid → lr-invalid; events: wa-show → lr-show. |
 | `<wa-timeline>` | `<lr-timeline>` | `rewritten` | Automatic: tag/import plus cssProperties: --gap → --lr-timeline-gap; cssProperties: --marker-size → --lr-timeline-marker-size; cssProperties: --icon-marker-size → --lr-timeline-icon-marker-size; cssProperties: --connector-color → --lr-timeline-connector-color; cssProperties: --connector-width → --lr-timeline-connector-width; cssProperties: --connector-gap → --lr-timeline-connector-gap. |
@@ -2314,9 +2573,9 @@ Shoelace relationships are classified independently; a same-suffix tag is never 
 | `<sl-color-picker>` | `<lr-color-picker>` | `rewritten` | Automatic: tag/import plus events: sl-blur → blur; events: sl-change → lr-change; events: sl-focus → focus; events: sl-input → lr-input; events: sl-invalid → lr-invalid. Equivalent surface representation: form defaults  ≡ null; size defaults medium ≡ m; no source rewrite. |
 | `<sl-copy-button>` | `<lr-copy-button>` | `rewritten` | Automatic: tag/import plus events: sl-copy → lr-copy; events: sl-error → lr-error. |
 | `<sl-details>` | `<lr-details>` | `rewritten` | Automatic: tag/import plus events: sl-after-hide → lr-after-hide; events: sl-after-show → lr-after-show; events: sl-hide → lr-hide; events: sl-show → lr-show. |
-| `<sl-dialog>` | `<lr-dialog>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. |
+| `<sl-dialog>` | `<lr-dialog>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events (lr-show and lr-close-request, replacing the retired sl-request-close); automatic migration therefore requires review of listener timing and preventDefault() behavior. |
 | `<sl-divider>` | `<lr-divider>` | `exact` | Automatic: tag and supported side-effect registration import. Horizontal or vertical semantic separator. |
-| `<sl-drawer>` | `<lr-drawer>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. |
+| `<sl-drawer>` | `<lr-drawer>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events (lr-show and lr-close-request, replacing the retired sl-request-close); automatic migration therefore requires review of listener timing and preventDefault() behavior. |
 | `<sl-dropdown>` | `<lr-dropdown>` | `warning-required` | Manual: Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior. |
 | `<sl-format-bytes>` | `<lr-format-bytes>` | `exact` | Automatic: tag and supported side-effect registration import. |
 | `<sl-format-date>` | `<lr-format-date>` | `exact` | Automatic: tag and supported side-effect registration import. |

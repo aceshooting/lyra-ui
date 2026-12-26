@@ -17,43 +17,42 @@ description: >
 dependency on Shoelace or Web Awesome. The tag list lives in `node_modules/@aceshooting/lyra-ui/llms/index.md`; never repeat a
 remembered count.
 
-## Look up the exact API before writing any `lr-*` markup
+## Look up the exact API before writing `lr-*` markup
 
-Never infer attributes, slots, events, parts or CSS custom properties from memory or from a
-similarly named component in another library.
+Never infer attributes, slots, events, parts or CSS custom properties from memory or another library.
 
 | Need | Read |
 |---|---|
 | Find a component by need | Search `node_modules/@aceshooting/lyra-ui/llms/index.md` |
 | A known tag's API, import, peers, snippet and gotchas | `node_modules/@aceshooting/lyra-ui/llms/components/<tag>.md` (e.g. `lr-table`) |
-| Component contracts | `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `localization-and-rtl.md` |
+| Component contracts | `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`, `events-and-types.md`, `data-and-ai-contracts.md`, `runtime-and-component-contracts.md`, `forms-and-accessibility.md`, `localization-and-rtl.md` |
 | Themes, CSS layers and CSP | `node_modules/@aceshooting/lyra-ui/llms/shared/styles-and-tokens.md`, `token-contracts.md`, `theme-runtime.md`, `native-styles-and-utilities.md` |
 | Integration, testing and helpers | `node_modules/@aceshooting/lyra-ui/llms/shared/frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md`, `utilities.md` |
 | Design tokens / optional peers | `node_modules/@aceshooting/lyra-ui/llms/tokens.md` / `node_modules/@aceshooting/lyra-ui/llms/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `node_modules/@aceshooting/lyra-ui/llms/migration.md` |
-| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `node_modules/@aceshooting/lyra-ui/llms/shared/v36-to-v37-migration.md`, `node_modules/@aceshooting/lyra-ui/llms/shared/v29-to-v30-migration.md` |
+| Version upgrades | `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28+); `node_modules/@aceshooting/lyra-ui/llms/migration.md` (`--origin=<profile>` on target CLI, e.g. `--origin=lyra-v38` on v39; `--help` lists profiles); `node_modules/@aceshooting/lyra-ui/llms/shared/v36-to-v37-migration.md`, `v29-to-v30-migration.md` |
 
 Without local references, use the public HTTP and MCP surfaces in [online-api.md](online-api.md)
 instead of guessing.
 
 ## Non-negotiable conventions
 
-- **Register one stable tag-shaped path per rendered tag**:
-  `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. The root `@aceshooting/lyra-ui` is
-  registration-free; `all.js` is a compatibility set that omits optional-peer tags (charts, maps,
-  graphs; list in `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`).
-- **Style through tokens and the style API.** Look, surface, density, mode and accent compose via
-  the style API or `data-lr-*` scope attributes; component knobs are documented `--lr-*` properties
+- **Register one stable tag path per tag**:
+  `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. Root `@aceshooting/lyra-ui`
+  registers nothing; `all.js` omits optional-peer tags (charts, maps, graphs;
+  `node_modules/@aceshooting/lyra-ui/llms/shared/imports-and-registration.md`).
+- **Style via tokens and the style API.** Compose look, surface, density, mode and accent via the
+  style API or `data-lr-*`; tune components via documented `--lr-*` tokens
   (`node_modules/@aceshooting/lyra-ui/llms/shared/styles-and-tokens.md`, `node_modules/@aceshooting/lyra-ui/llms/tokens.md`).
-- **Events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** with a typed `event.detail`,
-  non-cancelable unless documented; native wrappers relay only the native events they list.
-- **Complex values need property bindings** (an object attribute becomes `[object Object]`): Lit
-  `.rows=${rows}`, Vue `:rows.prop`, Angular `[rows]`, React 19+ natively, older React via a ref.
-- **Form controls are form-associated.** Read `effectiveDisabled`, not `disabled`, for the state
-  merged with an ancestor `<fieldset disabled>`.
-- **Localize component chrome separately from content** via `.strings` or `registerLyraLocale()`.
-  Locale imports register catalogs but do not select them: use `setLyraLocale()` or inherited
-  `lang`/`locale`, and apply `dir` explicitly (`node_modules/@aceshooting/lyra-ui/llms/shared/localization-and-rtl.md`).
+- **Events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** with typed `event.detail`,
+  non-cancelable unless documented; native wrappers relay only listed native events.
+- **Complex values need property bindings** (object attributes become `[object Object]`): Lit
+  `.rows=${rows}`, Vue `:rows.prop`, Angular `[rows]`, React 19+ natively, older React via ref.
+- **Form controls are form-associated.** Read `effectiveDisabled` (not `disabled`) to include
+  ancestor `<fieldset disabled>`.
+- **Localize chrome separately from content** via `.strings` or `registerLyraLocale()`. Locale
+  imports register without selecting: use `setLyraLocale()` or inherited `lang`/`locale`, and set
+  `dir` explicitly (`node_modules/@aceshooting/lyra-ui/llms/shared/localization-and-rtl.md`).
 
 ## Pitfalls (wrong → right)
 
@@ -75,10 +74,10 @@ Verify each name in the component file before use.
   `formatDuration`, `formatNumber`, `formatRelativeTime` (`utilities/format.js`) or `lr-format-*`.
 - Timer debounce → `lr-input` `debounce` + `lr-input-settled`. Post-commit undo → cancel
   `lr-change-request`; dismissal veto → `lr-close-request` (`lr-request-close` on dialog and drawer).
-- Native or hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
-  group/menu/typeahead/number field/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
+- Native/hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
+  group/menu/typeahead/number/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
   `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,
-  `lr-segmented`, `lr-dropdown`, `lr-combobox`, `lr-number-input`, the `confirm()` helper from
+  `lr-segmented`, `lr-dropdown`, `lr-combobox`, `lr-number-input`, `confirm()` from
   `@aceshooting/lyra-ui/components/overlays/dialog/confirm.js` (inline: `lr-confirm-bar`).
 - Bare `<p>` banners, empty and loading states → `lr-callout`, `lr-empty`, `lr-skeleton`.
 - Split panes restacked via parts → `lr-multi-split orientation-breakpoint`; docked side
@@ -103,19 +102,19 @@ changing startup or persistence. No font files ship
 
 ## Companion packages
 
-`@aceshooting/lyra-ide` (dev: editor data) and `@aceshooting/lyra-translations` (optional peer:
-locale catalogs, `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js` to lazy-load;
-exact imports in `@aceshooting/lyra-ui/locales.json`) install at lyra-ui's exact version, as does
-`@aceshooting/lyra-cdn` (single script tag for pages without a bundler). The others version
-independently; honour their peer ranges and read each installed README:
+`@aceshooting/lyra-ide` (dev: editor data), `@aceshooting/lyra-translations` (optional peer:
+catalogs, `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js`; imports in
+`@aceshooting/lyra-ui/locales.json`) and `@aceshooting/lyra-cdn` (no-bundler script tag) lockstep
+with lyra-ui. Others version independently; honour peer ranges and read each installed README:
 
 - `@aceshooting/lyra-flags`: `<lr-flag>` assets (`node_modules/@aceshooting/lyra-ui/llms/components/lr-flag.md`).
 - `@aceshooting/lyra-docs`: experimental `<lr-docx-editor>` and `<lr-xlsx-editor>`; core viewers stay in lyra-ui.
 - `@aceshooting/lyra-map`: default `<lr-map>` renderer; configure `lyraMapWorkerPlugin()` from
   `@aceshooting/lyra-map/vite` and await `map.prepareFeatures()` before adding new feature families.
-- `@aceshooting/lyra-3d`: optional WebGL engines for opted-in 3D views.
+- `@aceshooting/lyra-3d`: optional WebGL engines (`three` `>=0.188.0 <1` optional peer for
+  Three.js entries; `/graph-gl2`, `/graph-layout`, `/xr` need no `three`).
 - `@aceshooting/lyra-gen`: generated views, chat and dashboards; read [lyra-gen.md](lyra-gen.md)
-  first. A roadmap or adapter does not establish released support or protocol conformance.
+  first (roadmaps/adapters do not establish released support or conformance).
 - `@aceshooting/lyra-live`: model-backed `<lr-live-chat>` dashboards, connectors and server
   handler; read [lyra-live.md](lyra-live.md) first.
 

@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Duomenų nėra',
@@ -58,7 +57,6 @@ const strings: LyraLocaleStrings = {
     one: 'elementas',
     other: 'elementų',
   },
-  item: 'elementas',
   graphSourceRecords: 'Grafo įrašai',
   graphSourceNodes: 'Mazgai',
   graphSourceEdges: 'Briaunos',
@@ -148,7 +146,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Įspėjimas',
   mediaCardOpenName: 'Atidaryti {name}',
   map: 'Žemėlapis',
-  model: 'Modelis',
   select: 'Pasirinkti',
   sourceListDefaultLabel: 'Šaltiniai',
   thinkingPanelLabel: 'Mąstymas',

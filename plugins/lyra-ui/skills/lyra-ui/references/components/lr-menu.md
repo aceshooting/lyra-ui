@@ -163,7 +163,7 @@ A focusable action row owned by `<lr-menu>`. The host itself carries `role="menu
   removing the attribute restores `''`
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'`
 - `disabled: boolean = false`
-- `variant: 'default' | 'danger' = 'default'`
+- `variant: 'neutral' | 'danger' = 'neutral'` (legacy `'default'` normalizes to `'neutral'`)
 - `type: 'normal' | 'checkbox' | 'radio' = 'normal'` — for `size`, `variant` and `type`, an
   unsupported value or a removed attribute normalizes to the default, and an unsupported
   attribute is rewritten to it
@@ -240,14 +240,16 @@ item the same owning `<lr-menu>` owns directly whose `group` matches is unchecke
 Item activation itself is private owner plumbing, not a public child event. Listen for `lr-select`
 on the owning menu.
 
-**Slots:** default label, `icon`, `prefix`, `details`, `suffix`, and `submenu`. Display slots are
+**Slots:** default label, `start` (canonical leading content), `icon` / `prefix` (leading aliases),
+`details`, `end` (canonical trailing content), `suffix` (trailing alias), and `submenu`. Display slots are
 inert visual content; their accessibility-visible default-slot text names the focusable host. The
 submenu slot accepts either one nested `<lr-menu>` or direct mapped items. Long `details` and
 `suffix` content shrinks and ellipsizes within the allocated row in both directions rather than
 expanding the popup.
 
-**CSS parts:** `base`, `icon`, `prefix`, `label`, `details`, `suffix`, `checkmark`,
-`checked-icon`, `spinner`, `spinner__base`, `submenu-icon`, and `submenu`.
+**CSS parts:** `base`, `start`, `icon` (alias on `start`), `prefix`, `label`, `details`, `end`,
+`suffix` (alias on `end`), `checkmark`, `checked-icon`, `spinner`, `spinner__base`, `submenu-icon`,
+and `submenu`.
 
 **Themeable custom properties:** `--lr-menu-item-gap`, `--lr-menu-item-radius`,
 `--lr-menu-item-danger-color`, `--lr-menu-item-danger-hover-bg`,
@@ -367,8 +369,11 @@ while a link opening a new context can never lose the guard.
 **Events:** native, non-bubbling, composed, non-cancelable `focus` and `blur` (`FocusEvent`) when
 the focusable host gains or loses focus, plus the shared menu-item events above.
 
-**CSS parts:** the shared menu-item parts, except that the loading spinner is `spinner-base` (beside
-`spinner`).
+**Slots:** inherits the shared menu-item slots, including canonical `start` (leading) and `end`
+(trailing) alongside `icon`/`prefix`, `details`, `suffix`, and `submenu`.
+
+**CSS parts:** the shared menu-item parts (including `start` and `end`), except that the loading
+spinner is `spinner-base` (beside `spinner`).
 
 **Custom states:** `:state(active)` (the item has focus), `:state(checked)`, `:state(disabled)`,
 `:state(has-submenu)` (content in the `submenu` slot), `:state(link)` (`href` resolves to a safe link)

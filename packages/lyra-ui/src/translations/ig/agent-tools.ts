@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Ọnụọgụ oku ngwa ọrụ a na-egosi agaghị agafe {count}.',
   toolTimelineLoadError: 'Enweghị ike ibunye ihuenyo ngwa ọrụ.',
   toolSelectLimit: 'A na-egosi naanị ngwa ọrụ {count} mbụ.',
+  item: 'ihe',
   testResultsInputTooLarge: 'Nkọwa nsonaazụ ule gafere oke ngosi.',
   toolCall: 'Oku ngwa ọrụ',
   maximize: 'Mee ka o buru ibu',

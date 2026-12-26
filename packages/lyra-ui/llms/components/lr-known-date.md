@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `field-input`: `--lr-known-date-field-padding-block`, `--lr-known-date-field-padding-inline`, `--lr-known-date-field-font-size`, `--lr-form-control-touch-font-size-min`, `--lr-known-date-field-min-height`, `--lr-known-date-field-height`, `--lr-known-date-invalid-border-color`; `legend`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -17,7 +17,7 @@
 
 ## `lr-known-date`
 
-Each field references the visible error before its hint. Slotted messages replace the corresponding attribute text.
+Each field references the visible error before its hint. Hint and error render through the shared form-control chrome alongside their named slots.
 
 The field label accepts `--lr-form-control-label-font-size`,
 `--lr-form-control-label-font-weight`, and `--lr-form-control-label-color`.
@@ -61,7 +61,7 @@ paint on hover and press.
   declared size. `'small'`/`'medium'`/`'large'` are accepted as exact synonyms of `'s'`/`'m'`/`'l'`,
   so migrating from an upstream that spells them that way needs no attribute rewrite. Every tier
   resolves to at least the 24px pointer-target floor, so even `'2xs'` stays usable
-- `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute `error-text`)
+- `label: string = ''`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected), `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected), `hint: string = ''`, `errorText: string = ''` (attribute `error-text`)
 - `locale: string = ''` — BCP-47 override for field order and per-field label sampling only
   (redeclared non-reflecting over the base `locale`, like `lr-date-input`)
 - `autocomplete: string = ''` — the special value `'bday'` expands to
@@ -105,14 +105,13 @@ plus re-dispatched bubbling/composed `focus` and `blur` (`blur` fires once when 
 leaves all three fields, not per field-to-field Tab; each field receiving focus produces exactly
 one public `focus`, with the private trusted focus suppressed). A field-to-field focus event uses
 `relatedTarget: null` so shadow retargeting cannot suppress the host notification; external related
-targets are preserved. `input`/`change` detail is
-`{ value, day, month, year, field }` — `value` is the canonical ISO date or `''`, `day`/`month`/`year`
-are the live raw typed text, and `field` is `'day' | 'month' | 'year'`, whichever was last edited.
-`lr-input` and `lr-change` carry the same `{ value, day, month, year, field }` detail after their
-respective native events. `lr-invalid` (no detail) is emitted once as a bubbling/composed alias
-when native validity fails.
+targets are preserved. Native `input`/`change` are plain DOM events with no `.detail` payload;
+`lr-input` and `lr-change` carry the typed `{ value, day, month, year, field }` detail — `value` is
+the canonical ISO date or `''`, `day`/`month`/`year` are the live raw typed text, and `field` is
+`'day' | 'month' | 'year'`, whichever was last edited — right after their respective native events.
+`lr-invalid` (no detail) is emitted once as a bubbling/composed alias when native validity fails.
 
-**Slots:** `label`, `hint`, `error` (each replaces its matching property's text when slotted).
+**Slots:** `label` (replaces `label` text when slotted), `hint`, `error` (rendered alongside `hint`/`errorText` via shared form-control chrome).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —
@@ -219,6 +218,9 @@ The two height knobs work as a pair on `[part='field-input']`, the same way
 
 Further custom properties:
 
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-label-gap`: Space between the label and the fields (column gap in `start` placement, default `var(--lr-space-m)`; block gap above the fields in `top` placement or a collapsed start row, default `var(--lr-space-xs)`).
+- `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`): Control width below which `label-placement="start"` returns the label above the fields.
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.

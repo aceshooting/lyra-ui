@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** `@sgratzl/chartjs-chart-boxplot`, `chart.js` — see `llms/peers.md`
-- **Themeable via** 12 parts, 47 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 12 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `canvas`: `--lr-chart-canvas-hover-outline-color`, `--lr-chart-canvas-hover-outline-width`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -19,7 +19,7 @@
 
 The data table disclosure uses `--lr-box-plot-data-table-toggle-bg`, `--lr-box-plot-data-table-toggle-color` and
 `--lr-box-plot-data-table-toggle-border-color` at rest. Set `--lr-box-plot-data-table-toggle-inline-size` for its logical width
-and `--lr-box-plot-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token.
+and `--lr-box-plot-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token (`--lr-chart-data-table-toggle-bg`, `--lr-chart-data-table-toggle-color`, `--lr-chart-data-table-toggle-border-color`, `--lr-chart-data-table-toggle-inline-size`, and `--lr-chart-data-table-toggle-justify`).
 
 Box-and-whisker chart from a precomputed five-number summary (no raw sample data sent to the
 browser). Does **not** extend `LyraChart` — a deliberately bespoke API.
@@ -70,8 +70,10 @@ before the first chart connects, call `preloadCharts({ boxPlot: true })` instead
   previously assigned array or nested series data has no effect; create and reassign a new
   collection. Each series keeps at most its first 7,500 ÷ (number of series) boxes (a
   development-mode warning reports a trim), so a long series is shortened, never dropped.
-- `withLegend: boolean = false` (attribute `with-legend`) — renders a wrapping DOM legend whose
-  buttons toggle box-series visibility without clipping long labels.
+- `withLegend: boolean = false` (attribute `with-legend`, reflected) — renders a wrapping DOM legend whose
+  buttons toggle box-series visibility without clipping long labels (deliberately opt-in because
+  single/few-series box plots typically identify boxes by category label, unlike `lr-chart` and
+  `lr-histogram-core` which show their legend by default and opt out with `without-legend`).
 - `legendPosition: 'top'|'bottom'|'start'|'end' = 'bottom'` (attribute `legend-position`) — logical,
   responsive DOM legend placement
 - `height: string = '280px'` — valid CSS height used as a private fallback only. A consumer-set
@@ -92,9 +94,9 @@ before the first chart connects, call `preloadCharts({ boxPlot: true })` instead
   installed the tooltip keeps all five statistics: under the series name it lists min, Q1, median,
   Q3 and max, one per line, each formatted with its own `statistic` (`min`, `q1`, `median`, `q3`,
   `max`) plus the hovered box's source `datasetIndex`, `index`, `label` and `seriesLabel`.
-- `withDataTable: boolean = false` (attribute `with-data-table`) — reveals the accessible data
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — reveals the accessible data
   table.
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a
   localized disclosure button (`part="data-table-toggle"`) above the data table so a *sighted*
   reader can reveal the numbers on demand. `withDataTable` alone is all-or-nothing, which left
   consumers wrapping a duplicated table in their own `<details>`. With the toggle on,

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'ودھ توں ودھ {count} ٹول کالاں وکھائیاں گئیاں نیں۔',
   toolTimelineLoadError: 'ٹول دا ویو لوڈ نئیں ہو سکیا۔',
   toolSelectLimit: 'صرف پہلے {count} ٹول وکھائے گئے نیں۔',
+  item: 'آئٹم',
   testResultsInputTooLarge: 'ٹیسٹ نتیجیاں دی تفصیل وکھاؤن دی حد توں ودھ اے۔',
   toolCall: 'ٹول کال',
   maximize: 'ودھ توں ودھ کرو',

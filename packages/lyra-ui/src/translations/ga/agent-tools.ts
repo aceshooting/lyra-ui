@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Taispeántar {count} glao uirlise ar a mhéad.',
   toolTimelineLoadError: 'Níorbh fhéidir amharc na huirlise a lódáil.',
   toolSelectLimit: 'Ní thaispeántar ach an chéad {count} uirlis.',
+  item: 'mír',
   testResultsInputTooLarge: 'Sáraíonn sonraí na dtorthaí tástála an teorainn taispeána.',
   toolCall: 'Glao uirlise',
   maximize: 'Uasmhéadaigh',

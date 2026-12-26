@@ -98,6 +98,7 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-gantt--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-kanban--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-log-viewer--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-org-chart--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-pivot-table--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-radial-bar--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/data-display-sankey--docs</loc></url>
@@ -251,7 +252,9 @@
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/markdown--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/markdowncore--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/mcp-app--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-files-audio-player--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-files-audio-waveform--docs</loc></url>
+  <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-files-barcode-scanner--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-files-image-editor--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-pan-zoom--docs</loc></url>
   <url><loc>https://aceshooting.github.io/lyra-ui/?path=/docs/media-video--docs</loc></url>

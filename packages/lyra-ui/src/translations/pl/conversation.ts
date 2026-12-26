@@ -109,6 +109,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Użyj maksymalnie {max} znaków.',
   feedbackSingleReasonDescription: 'Wybierz najwyżej jeden powód.',
   suggestionsLabel: 'Sugerowane prompty',
+  model: 'Model',
   selectModel: 'Wybierz model…',
   modelSelectNoModels: 'Brak modeli',
   modelSelectRequired: 'Wybierz model.',

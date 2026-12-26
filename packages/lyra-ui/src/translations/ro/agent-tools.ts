@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Sunt afișate cel mult {count} apeluri de instrumente.',
   toolTimelineLoadError: 'Nu s-a putut încărca vizualizarea instrumentului.',
   toolSelectLimit: 'Sunt afișate doar primele {count} instrumente.',
+  item: 'element',
   testResultsInputTooLarge: 'Detaliile rezultatelor testelor depășesc limita de afișare.',
   toolCall: 'Apel de instrument',
   maximize: 'Maximizați',

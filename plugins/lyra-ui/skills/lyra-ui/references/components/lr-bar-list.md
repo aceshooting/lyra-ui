@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `33.2.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `selected` / `selected` since `unreleased`; use property `selected-key`; removal not before `40.0.0` — The value is a row key, and other collections name such a value a key.
+- **Deprecated property** `selected` / `selected` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a row key, and other collections name such a value a key.
 - **Optional peers** none
 - **Themeable via** 13 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)

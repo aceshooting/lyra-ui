@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Fără date',
@@ -56,7 +55,6 @@ const strings: LyraLocaleStrings = {
     few: 'elemente',
     other: 'de elemente',
   },
-  item: 'element',
   graphSourceRecords: 'Înregistrările grafului',
   graphSourceNodes: 'Noduri',
   graphSourceEdges: 'Muchii',
@@ -142,7 +140,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Avertisment',
   mediaCardOpenName: 'Deschideți {name}',
   map: 'Hartă',
-  model: 'Model',
   select: 'Selectați',
   sourceListDefaultLabel: 'Surse',
   thinkingPanelLabel: 'Gândire',

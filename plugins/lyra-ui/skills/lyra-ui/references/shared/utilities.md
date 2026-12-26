@@ -195,17 +195,17 @@ undefined, options?: FocusFormErrorOptions): boolean`.
   `createFallbackInternals(): ElementInternals`, `createStringArrayFormDataState(name: string,
 values: readonly string[]): FormData`, `readStringArrayFormDataState(state: string | File |
 FormData | null): string[]`, `isEmptyFormValue(value: unknown): boolean`, and
-  `FormAssociated<T, TValue = string>(Base: T, valueAdapter?:
-FormValueAdapter<TValue>): T & Constructor<FormAssociatedInterface<TValue> &
+  `FormAssociated<T extends Constructor<LitElement>, TValue = string, TName extends string | null = string>(Base: T, valueAdapter?:
+FormValueAdapter<TValue>): T & Constructor<FormAssociatedInterface<TValue, TName> &
 FormAssociatedSubclassInterface<TValue>>`.
   The exact adapter records are `FormValueAdapter<TValue> { readonly empty: TValue;
 toFormValue(value: TValue): FormSubmissionValue; toFormState?(value: TValue):
 FormSubmissionValue; isEmpty?(value: TValue): boolean; fromAttribute?(attribute: string): TValue;
 toAttribute?(value: TValue): string | null; fromFormState?(state: FormSubmissionValue): TValue }`
-  and `FormAssociatedInterface<TValue> { internals: ElementInternals; get name(): string; set
+  and `FormAssociatedInterface<TValue = string, TName extends string | null = string> { internals: ElementInternals; get name(): TName; set
 name(next: string | null); get value(): TValue; set value(next: TValue | null); get defaultValue(): TValue;
-set defaultValue(next: TValue | null); customError: string | null;
-disabled: boolean; required: boolean; readonly effectiveDisabled: boolean; get form():
+set defaultValue(next: TValue | null); get customError(): string | null; set customError(next: string | null);
+get disabled(): boolean; set disabled(next: boolean); get required(): boolean; set required(next: boolean); get effectiveDisabled(): boolean; get form():
 HTMLFormElement | null; set form(owner: FormOwnerValue); readonly labels: NodeList; readonly
 validity: ValidityState; readonly validationMessage: string; readonly willValidate: boolean;
 setFormValue(next: TValue): void; getForm(): HTMLFormElement | null; checkValidity(): boolean;
@@ -487,8 +487,10 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   scroll lock as part of deactivation and instead returns the release function, so a component with
   a visible exit animation can hold the lock until that animation actually finishes rather than the
   instant it starts closing; it is ignored (returns `undefined`) when the entry never requested
-  `lockScroll`.
-  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`,
+  `lockScroll`. `scrollbarWidth` optionally passes the document's scrollbar width in pixels
+  (`innerWidth` minus the root element's `clientWidth`) when the caller already read it in the same
+  task, which saves a layout on the first lock.
+  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`, `scrollbarWidth`,
   `suspendWhenUnrendered`, `onEscape`, `onBackdrop`, `preferredInitialFocus`,
   `beforeInitialFocus`, `restoreFocusTo`, `trapFocus`, `onTab`, and `deferredReturn` (resolved after
   the synchronous focus return of a restoring close: a deferred pass for a target the host only
@@ -505,11 +507,11 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   `auxiliaryRoots` resolves additional component-owned roots to include in a modal's interactive
   allowance and focus traversal; initial focus still targets the primary panel.
   Exact records are `OverlayActivationOptions { host: HTMLElement; panel: () => HTMLElement |
-null; modalRoot?: () => HTMLElement | null; auxiliaryRoots?: () => readonly HTMLElement[]; onEscape: () => void; onBackdrop?: () => void;
-preferredInitialFocus?: () => HTMLElement | null; beforeInitialFocus?: () => boolean;
-restoreFocusTo?: OverlayRestoreFocusTarget; modal?: boolean; trapFocus?: boolean; onTab?: () =>
-void; suspendWhenUnrendered?: boolean; lockScroll?: boolean; deferredReturn?: () =>
-DeferredFocusReturnPass | undefined }`, `OverlayDeactivateOptions {
+null; modalRoot?: (() => HTMLElement | null) | undefined; auxiliaryRoots?: (() => readonly HTMLElement[]) | undefined; onEscape: () => void; onBackdrop?: (() => void) | undefined;
+preferredInitialFocus?: (() => HTMLElement | null) | undefined; beforeInitialFocus?: (() => boolean) | undefined;
+restoreFocusTo?: OverlayRestoreFocusTarget | undefined; modal?: boolean | undefined; trapFocus?: boolean | undefined; onTab?: (() =>
+void) | undefined; suspendWhenUnrendered?: boolean | undefined; lockScroll?: boolean | undefined; scrollbarWidth?: number | undefined; deferredReturn?: (() =>
+DeferredFocusReturnPass | undefined) | undefined }`, `OverlayDeactivateOptions {
 restoreFocus?: boolean; deferScrollLockRelease?: boolean }`, and `OverlayHandle { focusInitial():
 void; focusAutofocus(): boolean; updateRestoreFocusTo(target: OverlayRestoreFocusTarget): void;
 deactivate(options?: OverlayDeactivateOptions): (() => void) | undefined; suspend(): void;
@@ -606,8 +608,7 @@ number; clearTimeout(handle: number): void }`.
   resolves a named accent using the host locale. Use the resulting name as the `name` value of
   `styleSelectedAccent` when rendering a selected-accent caption.
 
-  `resolveLyraScopedString(/* public names: host, key, defaults, overrides, fallback, values */):
-unknown` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
+  `resolveLyraScopedString(host: Element, key: string, defaults: Readonly<LyraLocaleStrings>, overrides?: LyraLocaleStrings, fallback?: string, values?: Record<string, string | number>): string` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
 override → fallback → registered-locale-catalog resolution chain, but against a caller-supplied
 `defaults` record instead of the complete `LYRA_DEFAULT_STRINGS` catalog, so resolving a handful
 of an application's own messages never needs the full compatibility catalog — pass a small

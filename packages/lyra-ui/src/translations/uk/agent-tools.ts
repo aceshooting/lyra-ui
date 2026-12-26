@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Показано не більше ніж {count} викликів інструментів.',
   toolTimelineLoadError: 'Не вдалося завантажити подання інструмента.',
   toolSelectLimit: 'Показано лише перші {count} інструментів.',
+  item: 'елемент',
   testResultsInputTooLarge: 'Подробиці результатів тестів перевищують межу відображення.',
   toolCall: 'Виклик інструмента',
   maximize: 'Розгорнути',

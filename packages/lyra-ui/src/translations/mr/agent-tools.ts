@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'जास्तीत जास्त {count} साधन-कॉल दाखवले आहेत.',
   toolTimelineLoadError: 'साधनाचे दृश्य लोड करता आले नाही.',
   toolSelectLimit: 'फक्त पहिली {count} साधने दाखवली आहेत.',
+  item: 'घटक',
   testResultsInputTooLarge: 'चाचणी निकालांचे तपशील प्रदर्शन मर्यादेपेक्षा जास्त आहेत.',
   toolCall: 'साधन-कॉल',
   maximize: 'मोठे करा',

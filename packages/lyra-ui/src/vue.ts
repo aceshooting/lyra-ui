@@ -73,6 +73,8 @@ export type LyraAttachmentChipVueProps = LyraVueCustomElement<'lr-attachment-chi
 
 export type LyraAttachmentTriggerVueProps = LyraVueCustomElement<'lr-attachment-trigger'>;
 
+export type LyraAudioPlayerVueProps = LyraVueCustomElement<'lr-audio-player'>;
+
 export type LyraAudioVisualizerVueProps = LyraVueCustomElement<'lr-audio-visualizer'>;
 
 export type LyraAudioWaveformVueProps = LyraVueCustomElement<'lr-audio-waveform'>;
@@ -92,6 +94,8 @@ export type LyraBarChartVueProps = LyraVueCustomElement<'lr-bar-chart'>;
 export type LyraBarListVueProps = LyraVueCustomElement<'lr-bar-list'>;
 
 export type LyraBarcodeVueProps = LyraVueCustomElement<'lr-barcode'>;
+
+export type LyraBarcodeScannerVueProps = LyraVueCustomElement<'lr-barcode-scanner'>;
 
 export type LyraBottomNavVueProps = LyraVueCustomElement<'lr-bottom-nav'>;
 
@@ -471,6 +475,8 @@ export type LyraOpenapiViewerVueProps = LyraVueCustomElement<'lr-openapi-viewer'
 
 export type LyraOptionVueProps = LyraVueCustomElement<'lr-option'>;
 
+export type LyraOrgChartVueProps = LyraVueCustomElement<'lr-org-chart'>;
+
 export type LyraOtpInputVueProps = LyraVueCustomElement<'lr-otp-input'>;
 
 export type LyraPageVueProps = LyraVueCustomElement<'lr-page'>;
@@ -780,6 +786,7 @@ export interface LyraVueGlobalComponents {
   'lr-artifact-panel': LyraArtifactPanelVueProps;
   'lr-attachment-chip': LyraAttachmentChipVueProps;
   'lr-attachment-trigger': LyraAttachmentTriggerVueProps;
+  'lr-audio-player': LyraAudioPlayerVueProps;
   'lr-audio-visualizer': LyraAudioVisualizerVueProps;
   'lr-audio-waveform': LyraAudioWaveformVueProps;
   'lr-av-player': LyraAvPlayerVueProps;
@@ -790,6 +797,7 @@ export interface LyraVueGlobalComponents {
   'lr-bar-chart': LyraBarChartVueProps;
   'lr-bar-list': LyraBarListVueProps;
   'lr-barcode': LyraBarcodeVueProps;
+  'lr-barcode-scanner': LyraBarcodeScannerVueProps;
   'lr-bottom-nav': LyraBottomNavVueProps;
   'lr-box-plot': LyraBoxPlotVueProps;
   'lr-branch-picker': LyraBranchPickerVueProps;
@@ -979,6 +987,7 @@ export interface LyraVueGlobalComponents {
   'lr-number-ticker': LyraNumberTickerVueProps;
   'lr-openapi-viewer': LyraOpenapiViewerVueProps;
   'lr-option': LyraOptionVueProps;
+  'lr-org-chart': LyraOrgChartVueProps;
   'lr-otp-input': LyraOtpInputVueProps;
   'lr-page': LyraPageVueProps;
   'lr-page-rail': LyraPageRailVueProps;

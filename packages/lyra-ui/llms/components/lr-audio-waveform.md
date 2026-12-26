@@ -18,9 +18,12 @@
 
 A compact player for one audio clip: its waveform, a play/pause button, seeking along the waveform,
 and an optional trim selection (start and end handles) whose range the host reads. Playback runs on
-a native `<audio>` element without browser chrome. Nothing is edited or exported: the component
-reports the selected range and the host does the cutting. Use `lr-av-player` for a transcript-synced
-recording player with native controls, and `lr-audio-visualizer` for live microphone input.
+a native `<audio>` element without browser chrome, attaches to an external host-owned
+`HTMLMediaElement` via `media`, or runs in controlled/presentational mode via `duration`,
+`currentTime` (`current-time`) and cancelable `lr-seek` (with `without-controls` to omit the
+built-in controls row). Nothing is edited or exported: the component reports the selected range and
+the host does the cutting. Use `lr-av-player` for a transcript-synced recording player with native
+controls, and `lr-audio-visualizer` for live microphone input.
 
 ```html
 <script type="module">
@@ -48,10 +51,22 @@ reports as unknown. `lr-peaks-load` (`detail: { peaks, duration }`) hands the
 result over so the host can cache it and pass `peaks` next time. Without either, a plain rail stands
 in for the waveform.
 
-**Sources.** `src` (default `''`) is validated before it reaches the `<audio>` element; an unsafe
-URL shows the error state. `data` (property only, `Blob | ArrayBuffer | null`, default `null`) plays
-local bytes, such as a recorder `Blob`, and takes precedence over `src`. `preload` is `none`,
-`metadata` (default) or `auto`; with `none` neither metadata nor a decode loads until playback.
+**Sources and modes.** `media` (property only, `HTMLMediaElement | null`, default `null`) binds to
+an external host-owned `<audio>` or `<video>` element and takes precedence over `src` and `data`
+for playback without rendering an internal `<audio>` element. The host retains ownership: the
+component never overwrites the external element's `muted`, `loop`, `volume` or `playbackRate`, and
+never calls `pause()` or `load()` when `media` is swapped, cleared or disconnected (only detaching
+its own listeners). Observing `emptied` resets player state for a new track without touching the
+external element. `src` (default `''`) is validated before it reaches the internal `<audio>`
+element; an unsafe URL shows the error state. `data` (property only, `Blob | ArrayBuffer | null`,
+default `null`) plays local bytes, such as a recorder `Blob`, and takes precedence over `src`.
+`preload` is `none`, `metadata` (default) or `auto`; with `none` neither metadata nor a decode
+loads until playback. Without `media`, `src` or `data`, setting `duration` (default `0`, seconds)
+and `currentTime` (`current-time`, default `0`, seconds) — optionally with `peaks` — runs in
+controlled mode: play controls stay inactive while seeking and trimming remain active whenever
+`duration > 0`. `withoutControls` (`without-controls`, boolean, reflected, default `false`) omits
+the `controls` part (play button, time text and selection text) so the host can render its own
+transport chrome.
 
 **Trim.** `trim` (default `false`) shows two slider handles. The range is `trimStart` (`trim-start`,
 default `0`) to `trimEnd` (`trim-end`, default `null`, the end of the clip), in seconds; `trimRange` returns the effective
@@ -66,13 +81,18 @@ stops at the selection end, and with `loop` (default `false`) repeats the select
 handle never moves it; only dragging does.
 
 **Playback API.** `play()` (returns the native promise), `pause()`, `toggle()`, `seek(seconds)`
-(reports `lr-time-change`), `reload()` (retries a failed clip or decode, stopped at the start; called while detached it waits
-for the next connection), and the `currentTime`
-accessor (silent seek). Read-only `duration` (seconds; 0 while unknown) and `paused`. `muted`
-(default `false`) mutes the audio. `disabled` (default `false`) blocks the play button, seeking and
-trimming. `label` names the player group when the host has no `aria-label`; omitted, it is the
-localized "Audio player". `focus()` moves to the play button and `click()` toggles playback. A
-detached host refuses `play()`, `toggle()` and `click()`.
+(emits cancelable `lr-seek`; unless prevented, seeks and reports `lr-time-change`), `reload()`
+(retries a failed clip or decode, stopped at the start; with external `media`, re-syncs state
+without calling `media.load()` and retries `decode` if owned `src` or `data` is present; called
+while detached it waits for the next connection), `currentTime` (`current-time`, default `0`;
+silent seek, clamped to `[0, duration]` in controlled mode or `>= 0` while `duration` is `0`), and
+`duration` (default `0`, seconds; reads finite media duration, else decoded duration, else
+host-supplied `duration`; shrinking it clamps `currentTime` in controlled mode). Read-only
+`paused`. `muted` (default `false`) mutes the internal audio element. `disabled` (default `false`)
+blocks the play button, seeking and trimming. `label` names the player group when the host has no
+`aria-label`; omitted, it is the localized "Audio player". `focus()` moves to the play button (or
+the `seek` slider when the button is disabled or omitted by `without-controls`) and `click()`
+activates the play button when present. A detached host refuses `play()`, `toggle()` and `click()`.
 
 **Time axis and keyboard.** The track is a physical left-to-right time axis in every text direction,
 like native media controls, so ArrowLeft and ArrowRight move earlier and later under `dir="rtl"`
@@ -87,17 +107,19 @@ duration and selection text form the text alternative. A media failure is announ
 once and a waveform failure politely once; playback is never announced. Under reduced motion the
 playhead steps with the media's time updates instead of every animation frame.
 
-**States.** No source shows the `empty` notice. A clip that cannot play shows `error` and disables
-playback. A waveform that is decoding or unavailable shows `waveform-status`; playback keeps working.
-A clip whose duration the browser reports as unknown (some streams and recorder output) keeps seeking
-and trimming disabled until a finite duration arrives or a decode supplies one.
+**States.** No `media`, `src`, `data`, `peaks` and `duration === 0` shows the `empty` notice. A
+clip that cannot play shows `error` and disables playback. A waveform that is decoding or
+unavailable shows `waveform-status`; playback keeps working. A clip whose duration the browser
+reports as unknown (some streams and recorder output) keeps seeking and trimming disabled until a
+finite duration arrives or a decode supplies one.
 
-**Events:** `lr-load` (`{ duration }`), `lr-play`, `lr-pause`, `lr-time-change` (`{ currentTime }`,
-at most four per second while playing plus one per seek), `lr-trim-input` and `lr-trim-change`
-(`{ start, end }`), `lr-peaks-load` (`{ peaks, duration }`), `lr-render-error` (`{ error, source }`
-with `source` `'media'` or `'waveform'`). None is cancelable. The native `ended`, `error`,
-`loadedmetadata`, `pause`, `play`, `timeupdate` and `volumechange` events are relayed from the host
-without bubbling.
+**Events:** `lr-load` (`{ duration }`), `lr-play`, `lr-pause`, `lr-seek` (`{ currentTime }`,
+cancelable; preventing it leaves the current position unchanged and suppresses its time-change
+notification), `lr-time-change` (`{ currentTime }`, at most four per second while playing plus one
+per seek), `lr-trim-input` and `lr-trim-change` (`{ start, end }`), `lr-peaks-load`
+(`{ peaks, duration }`), `lr-render-error` (`{ error, source }` with `source` `'media'` or
+`'waveform'`). Only `lr-seek` is cancelable. The native `ended`, `error`, `loadedmetadata`,
+`pause`, `play`, `timeupdate` and `volumechange` events are relayed from the host without bubbling.
 
 **CSS parts:** `base`, `track`, `waveform`, `waveform-played`, `rail`, `rail-played`, `selection`,
 `playhead`, `seek`, `trim-start`, `trim-end`, `controls`, `play-button`, `time`, `selection-text`,

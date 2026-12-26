@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 18 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 46 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -22,7 +22,7 @@ text field); a toolbar and keyboard shortcuts write Markdown syntax into it, and
 between the source, a rendered preview and both side by side. Form participation, the
 `label`/`hint`/`errorText` chrome, host `aria-label` forwarding and the native passthrough
 (`spellcheck`, `autocapitalize`, `autocorrect`, `wrap`, `autofocus`, `minlength`, `maxlength`)
-match `lr-textarea`. `appearance`, `size`, `pill`, `label-placement`, the character count and
+match `lr-textarea`. `appearance`, `size`, `pill`, the character count and
 `debounce` are not offered.
 
 `LyraMarkdownEditorMode` accepts `'write' | 'preview' | 'split'`. `LyraMarkdownEditorAction` accepts `'heading' | 'bold' | 'italic' | 'code' | 'link' | 'quote' | 'bulleted-list' | 'numbered-list'`.
@@ -102,6 +102,7 @@ toolbar.addEventListener('click', (event) => {
 | `readonly` | `readonly` | `boolean` | `false` | Bars edits and validation; hides the formatting buttons. |
 | `label` / `hint` / `errorText` | `label` / `hint` / `error-text` | `string` | `''` | Form-control chrome. |
 | `labelDisplay` | `label-display` | `'visible' \| 'hidden'` | `'visible'` | `hidden` keeps the label as the accessible name only. |
+| `labelPlacement` | `label-placement` | `'top' \| 'start'` | `'top'` | `start` puts the label in an inline-start column beside the editor; reflected. |
 | `minlength` / `maxlength` | same | `number \| undefined` | `undefined` | Length constraints. |
 | `defaultValue` | `value` | `string` | `''` | Reset value. |
 | `accessibleLabel` | `aria-label` | `string \| null` | `null` | Accessible name of the source; wins over label and placeholder. An empty value is preserved. |
@@ -148,10 +149,13 @@ mirrored under RTL for quote and bulleted list), `mode-switch`, `mode-button`
 follow the shared `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
 `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
 `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border` and
-`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-label-gap`,
+`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-height`,
+`--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`,
+`--lr-form-control-label-collapse-inline-size`,
 `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`,
 `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`,
+`--lr-form-control-radius`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`,
 `--lr-form-control-invalid-border-color`, `--lr-form-control-touch-font-size-min`,
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset`.

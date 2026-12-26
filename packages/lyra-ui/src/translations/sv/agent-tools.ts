@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Högst {count} verktygsanrop visas.',
   toolTimelineLoadError: 'Det gick inte att läsa in verktygsvyn.',
   toolSelectLimit: 'Endast de första {count} verktygen visas.',
+  item: 'objekt',
   testResultsInputTooLarge: 'Testresultatens detaljer överskrider visningsgränsen.',
   toolCall: 'Verktygsanrop',
   maximize: 'Maximera',

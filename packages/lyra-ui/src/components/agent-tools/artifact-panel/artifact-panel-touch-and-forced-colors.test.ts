@@ -41,7 +41,7 @@ describe('<lr-artifact-panel> coarse-pointer touch floor and forced colors', () 
       const root = await fixture<HTMLDivElement>(html`<div>
         <span id="hl" style="forced-color-adjust: none; background-color: Highlight; color: HighlightText;"></span>
         <span id="gray" style="forced-color-adjust: none; color: GrayText;"></span>
-        <lr-artifact-panel id="enabled" style="--lr-transition-fast: 0s">
+        <lr-artifact-panel data-lr-theme-scope id="enabled" style="--lr-transition-fast: 0s">
           <div>Preview</div>
           <pre slot="code">code</pre>
         </lr-artifact-panel>

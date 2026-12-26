@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Koʻpi bilan {count} ta vosita chaqiruvi koʻrsatilmoqda.',
   toolTimelineLoadError: 'Vosita koʻrinishini yuklab boʻlmadi.',
   toolSelectLimit: 'Faqat dastlabki {count} ta vosita koʻrsatilmoqda.',
+  item: 'element',
   testResultsInputTooLarge: 'Test natijalari tafsilotlari koʻrsatish chegarasidan oshib ketdi.',
   toolCall: 'Vosita chaqiruvi',
   maximize: 'Kattalashtirish',

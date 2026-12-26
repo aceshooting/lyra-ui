@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `appearance` / `appearance` since `unreleased`; use property `fill-style`; removal not before `41.0.0` — appearance is reserved for the shared surface vocabulary; sparkline area treatment uses fill-style.
 - **Optional peers** none
 - **Themeable via** 5 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -34,8 +34,10 @@ final value below `1e-18` in scientific notation. Invalid samples are omitted, s
 
 **Properties:**
 
-- `appearance: 'gradient'|'line'|'solid' = 'solid'` (reflected) — `solid` fills the area below the
-  stroke, `gradient` fades that fill toward the baseline, and `line` renders only the stroke
+- `fillStyle: 'gradient'|'line'|'solid' = 'solid'` (attribute `fill-style`, reflected) — `solid`
+  fills the area below the stroke, `gradient` fades that fill toward the baseline, and `line`
+  renders only the stroke. Deprecated `appearance` forwards to `fillStyle` without reflecting back
+  onto the host attribute
 - `curve: 'linear'|'natural'|'step' = 'linear'` (reflected) — straight segments, smooth cubic
   interpolation, or horizontal/vertical steps
 - `data: string | null = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
@@ -55,7 +57,7 @@ final value below `1e-18` in scientific notation. Invalid samples are omitted, s
   sparse length does no work for its holes
 - `mark: LyraSparklineMark = 'line'`, where `LyraSparklineMark = 'line'|'bar'` (reflected) —
   chooses line/path versus bounded rectangle geometry. Fill treatment remains solely on the
-  mirrored `appearance` axis
+  `fill-style` (`fillStyle`) axis
 - `min?: number` (defaults to data minimum)
 - `max?: number` (defaults to data maximum)
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — programmatic compatibility
@@ -93,7 +95,7 @@ It adds no table, CSV or source-selection event.
 **Slots:** none.
 
 **CSS parts:** `sparkline` is the outer SVG, `fill` is the
-area path for solid/gradient appearance, `line` is the stroke path, and the additive `bar` is each
+area path for solid/gradient fill style, `line` is the stroke path, and the additive `bar` is each
 extension-mode rectangle. `status` is the visible invalid-prepared-input message.
 
 **Themeable custom properties:** `--fill-color` (area/gradient stop color), `--line-color` (stroke
@@ -107,7 +109,7 @@ The scoped aliases `--lr-sparkline-line-color`, `--lr-sparkline-fill-color` and
 
 ```html
 <lr-sparkline
-  appearance="gradient"
+  fill-style="gradient"
   curve="natural"
   trend="positive"
   data="3 5 4 8 6 9 7"
@@ -126,7 +128,7 @@ The scoped aliases `--lr-sparkline-line-color`, `--lr-sparkline-fill-color` and
 - flat data (every value equal, so the auto-computed range spans zero) now renders a centered
   midline/mid-height bars instead of collapsing every point to the bottom edge, and a single-value
   additive `values` series renders a visible flat line. Mirrored `data` deliberately requires two
-  values. Every legacy rendering mode (`mark="line"` with any appearance, or `mark="bar"`)
+  values. Every legacy rendering mode (`mark="line"` with any fill style, or `mark="bar"`)
   retains at most 500 finite samples from `values` or numeric `data`: the first and last finite
   samples plus each source bucket's minimum and maximum, deduplicated and kept in source order.
   Buckets follow array positions or token offsets in the source string; plotted x positions follow
@@ -137,7 +139,7 @@ The scoped aliases `--lr-sparkline-line-color`, `--lr-sparkline-fill-color` and
 - Point order mirrors under RTL while the numeric sample order remains unchanged. There are no
   animations, so reduced-motion mode needs no alternate timing branch.
 - **9.0 migration:** rename additive `type="bar"`/`"line"` to `mark="bar"`/`"line"`. Replace
-  `type="area"` with `mark="line" appearance="solid"`. `values` is now property-only, matching its
+  `type="area"` with `mark="line" fill-style="solid"`. `values` is now property-only, matching its
   array type; use mirrored `data` for declarative space-separated samples.
 
 ---

@@ -222,6 +222,12 @@ component section instead of assuming every peer user renders an `<lr-skeleton>`
 degraded state. `lr-phone-input` is the exception to dynamic peer import: it takes a consumer-built
 adapter (`loadLibphonenumberAdapter()`) rather than importing `libphonenumber-js` itself.
 
+`@aceshooting/lyra-3d` declares `three` (`>=0.188.0 <1`) as its own optional peer dependency:
+zero-Three entries (`@aceshooting/lyra-3d/graph-gl2`, `@aceshooting/lyra-3d/graph-layout`,
+`@aceshooting/lyra-3d/xr`) install with `pnpm add @aceshooting/lyra-3d` alone, while
+Three.js-backed entries (`/core`, `/graph`, `/points`, `/panorama`, `/model`, `/map`) also require
+`three` (`pnpm add @aceshooting/lyra-3d three`). See `llms/peers.md` for component mappings.
+
 ### Bundling without an optional peer
 
 A peer you do not install needs no bundler configuration: published peer imports build without it.
@@ -256,17 +262,21 @@ new webpack.IgnorePlugin({ resourceRegExp: /^(dompurify|maplibre-gl|@aceshooting
 A bundler that resolves a peer you did install still places it in its own lazy chunk, so installing
 one does not grow the initial bundle.
 
-### Experimental DOCX editing companion
+### Experimental DOCX and XLSX editing companion
 
-Use `@aceshooting/lyra-docs` for editing; `lr-docx-viewer` remains a viewer in Lyra UI.
-The companion bundles a lazily loaded document engine. Its installed README owns
-installation, admission limits, lifecycle, exact supported structures and save receipts.
+Use `@aceshooting/lyra-docs` for editing; `lr-docx-viewer` and `lr-spreadsheet-viewer` remain
+viewers in Lyra UI. The companion ships `<lr-docx-editor>` and `<lr-xlsx-editor>` with lazily
+loaded document engines. Its installed README and
+[spreadsheet editor guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
+own installation, admission limits, lifecycle, exact supported structures and save receipts.
 
 ```ts
 import '@aceshooting/lyra-ui/theme.css';
 import '@aceshooting/lyra-docs/docx/editor';
 import '@aceshooting/lyra-docs/docx/editor.css';
 import { createDocxSession } from '@aceshooting/lyra-docs/docx';
+import '@aceshooting/lyra-docs/xlsx/editor';
+import { createXlsxSession } from '@aceshooting/lyra-docs/xlsx';
 ```
 
 `lr-docx-editor` provides command search (Ctrl/Command+K), bounded find excerpts and
@@ -307,5 +317,19 @@ engine gesture or promise arbitrary DOCX fidelity.
 
 The host persists bytes explicitly: `save()` returns a receipt; call
 `acknowledgeSaved(receipt)` only after durable persistence. Disconnect destroys the
-session and undo history. See the [companion README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/README.md)
+session and undo history.
+
+**Spreadsheet editing (`<lr-xlsx-editor>` and `createXlsxSession()`).** Import
+`@aceshooting/lyra-docs/xlsx/editor` to register `<lr-xlsx-editor>` (no separate stylesheet is
+required), or `@aceshooting/lyra-docs/xlsx/editor.class` for the class only. For headless or
+host-owned UI flows, import `createXlsxSession()`, `inspectXlsxPackage()`, and `fetchXlsxBytes()`
+from `@aceshooting/lyra-docs/xlsx`. The editor opens, edits and saves `.xlsx`, `.xlsm`, `.xltx` and
+`.xltm` workbooks in place, changing only edited cells while preserving styles, charts, comments,
+macros and custom parts (formulas are retained and editable without being recalculated; macros never
+run). It exposes `open()`, `openUrl()`, `close()`, `setCells()`, `undo()`, `redo()`, `save()`,
+`exportBytes()`, and `acknowledgeSaved(receipt)`, emits cancelable `lr-open-request`,
+`lr-before-open` and `lr-cell-edit-request`, and reads translations from the `xlsx-editor` family in
+`@aceshooting/lyra-translations`. See the
+[companion README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/README.md)
+and [spreadsheet editor guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
 for complete public types, bounds and guarded examples.

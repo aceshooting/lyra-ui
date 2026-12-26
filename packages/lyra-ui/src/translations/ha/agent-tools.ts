@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Kiran kayan aiki da ake nunawa bai wuce {count} ba.',
   toolTimelineLoadError: 'Ba a iya loda allon kayan aiki ba.',
   toolSelectLimit: 'Ana nuna kayan aiki {count} na farko kawai.',
+  item: 'abu',
   testResultsInputTooLarge: 'Bayanan dalla-dalla na sakamakon gwaji sun wuce iyakar nunawa.',
   toolCall: 'Kiran kayan aiki',
   maximize: 'Faɗaɗa zuwa iyaka',

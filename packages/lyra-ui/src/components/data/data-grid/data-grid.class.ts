@@ -384,10 +384,6 @@ import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_
 export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   LyraDataGridEventMap<Row>
 > {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -422,6 +418,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
   protected static override collectionSupport = eventCollectionSupport;
 
   protected static override readonly immutableEventDetails = DATA_GRID_IMMUTABLE_EVENTS;

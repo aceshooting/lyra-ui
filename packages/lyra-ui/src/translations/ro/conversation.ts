@@ -108,6 +108,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Folosiți cel mult {max} caractere.',
   feedbackSingleReasonDescription: 'Alegeți cel mult un motiv.',
   suggestionsLabel: 'Prompturi sugerate',
+  model: 'Model',
   selectModel: 'Selectați un model…',
   modelSelectNoModels: 'Niciun model',
   modelSelectRequired: 'Alegeți un model.',

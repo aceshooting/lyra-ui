@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Paling akeh {count} panggilan piranti sing ditampilake.',
   toolTimelineLoadError: 'Tampilan piranti ora bisa dimuat.',
   toolSelectLimit: 'Mung {count} piranti kapisan sing ditampilake.',
+  item: 'item',
   testResultsInputTooLarge: 'Rincian asil tes ngluwihi wates tampilan.',
   toolCall: 'Panggilan piranti',
   maximize: 'Maksimalake',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Høgst {count} verktøykall blir viste.',
   toolTimelineLoadError: 'Klarte ikkje å laste inn verktøyvisinga.',
   toolSelectLimit: 'Berre dei første {count} verktøya blir viste.',
+  item: 'element',
   testResultsInputTooLarge: 'Detaljane i testresultata overskrid visingsgrensa.',
   toolCall: 'Verktøykall',
   maximize: 'Maksimer',

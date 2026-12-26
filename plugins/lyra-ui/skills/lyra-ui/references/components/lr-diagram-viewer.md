@@ -7,7 +7,8 @@
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showToolbar` / `show-toolbar` since `unreleased`; use property `without-toolbar`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `showSource` / `show-source` since `unreleased`; use property `with-source`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
+- **Deprecated property** `showToolbar` / `show-toolbar` since `unreleased`; use property `without-toolbar`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** `dompurify` — see `llms/peers.md`
 - **Themeable via** 13 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `source-toggle`: `--lr-diagram-viewer-toggle-active-bg`; `viewport`: `--lr-diagram-viewer-max-height`, `--lr-diagram-viewer-min-height`
@@ -28,7 +29,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `code: string = ''` (attribute `code`) — Diagram source text. When empty, the viewer reads a light-DOM `<script type="text/plain">` element or fallback text from the default slot.
 - `format: LyraDiagramFormat = 'auto'` (attribute `format`, reflected) — `'auto' | 'mermaid' | 'flowchart' | 'sequence'`. Unsupported attribute values normalize to `'auto'`.
 - `zoom: number = 1` (attribute `zoom`) — Current zoom multiplier, clamped to `0.25..4`. Blank attributes restore `1`.
-- `showSource: boolean = false` (attribute `show-source`, reflected) — Switches between the rendered SVG canvas and the raw monospace source view.
+- `withSource: boolean = false` (attribute `with-source`, reflected) — Switches between the rendered SVG canvas and the raw monospace source view. The legacy `showSource` (`show-source`) alias is deprecated.
 - `withoutToolbar: boolean = false` (attribute `without-toolbar`, reflected) — Hides the zoom, source-toggle, and copy toolbar. The inverse `showToolbar: boolean = true` (attribute `show-toolbar`) is deprecated; it shares the same state, so the last write wins.
 - `label?: string` (attribute `label`) — Accessible label for the diagram region. A host `aria-label` attribute takes precedence.
 
@@ -38,7 +39,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `zoomIn(): void` — Increases `zoom` by `0.25` up to `4` and emits `lr-zoom-change`.
 - `zoomOut(): void` — Decreases `zoom` by `0.25` down to `0.25` and emits `lr-zoom-change`.
 - `resetZoom(): void` — Resets `zoom` to `1` (`100%`), returns the viewport scroll position to the origin (respecting reduced motion), and emits `lr-zoom-change`.
-- `toggleSource(): void` — Toggles `showSource`.
+- `toggleSource(): void` — Toggles `withSource`.
 - `copySource(): Promise<LyraClipboardWriteOutcome | undefined>` — Copies the active diagram source to the owner window's clipboard and reports the outcome via `lr-copy` / `lr-copy-error`.
 
 **Events:**
@@ -64,7 +65,7 @@ All rendered SVG output passes unconditionally through the optional `dompurify` 
 - `copy-button` — Copy-source button with confirmation feedback.
 - `viewport` — The scrollable diagram canvas viewport (supports pointer-drag panning when overflowing, Ctrl/Meta+wheel zoom, and `+`/`-`/`0` keyboard zoom).
 - `svg` — The transformed container holding the sanitized SVG output.
-- `source` — The raw monospace source code block (shown when `show-source` is active or as error fallback).
+- `source` — The raw monospace source code block (shown when `with-source` is active or as error fallback).
 - `error` — Localized fail-closed error banner.
 - `empty` — Localized empty-state message when no diagram source is provided.
 - `spinner` — Visible localized loading indicator during asynchronous renders.

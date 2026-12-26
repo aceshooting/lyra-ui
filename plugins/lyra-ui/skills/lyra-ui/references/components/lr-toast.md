@@ -113,10 +113,11 @@ A single notification.
 DOM. `toastItemElement: HTMLElement | null` exposes the live `[part="toast-item"]` surface (or
 `null` before rendering) and remains the same node across ordinary updates/reconnection.
 
-**Events:** `lr-show`, `lr-after-show`, `lr-hide`, `lr-after-hide`, `lr-close-request`, and `lr-close`. A dismissal emits cancelable `lr-hide` followed by cancelable `lr-close-request`.
-Both close events carry `detail.reason` (`close-button`, `timeout` or `programmatic`).
-`lr-show` and `lr-hide` are the
-cancelable before-transition veto points. The item stays hidden and inert throughout `lr-show`;
+**Events:** `lr-show`, `lr-after-show`, `lr-close-request`, `lr-hide`, `lr-close`, and `lr-after-hide`.
+`lr-show` (before showing) and `lr-close-request` (before hiding) are the single cancelable veto
+points. Once accepted, hiding commits and emits non-cancelable `lr-hide` and `lr-close`;
+`lr-close-request`, `lr-hide`, and `lr-close` all carry `detail.reason` (`close-button`, `timeout`,
+or `programmatic`). The item stays hidden and inert throughout `lr-show`;
 vetoing its initial request releases it from the region without an after-event or timer. Re-entering
 the same show/hide request from its own before-event coalesces onto that request, so the outer veto
 remains authoritative and the lifecycle event fires once. Vetoing an auto-dismiss expiry leaves the

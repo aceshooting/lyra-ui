@@ -150,10 +150,6 @@ export interface LyraImageEditorEventMap {
  * @since 33.3.0
  */
 export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -208,6 +204,10 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     sentencePair: LYRA_DEFAULT_sentencePair,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   protected static override collectionSupport = eventCollectionSupport;
 

@@ -384,10 +384,6 @@ export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
  * @since 4.0.0
  */
 export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -403,6 +399,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     rangeStart: LYRA_DEFAULT_rangeStart,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, srOnly, scrollOverflowFadeStyles, styles];
 

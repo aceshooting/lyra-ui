@@ -140,7 +140,7 @@ describe('systemic forced-colors contrast, descendant reset, and disabled exclus
     try {
       await setColorScheme('dark');
       const root = await fixture<HTMLDivElement>(html`
-        <div style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-border-width-thin: 1px; display: grid; gap: 16px; padding: 16px;">
+        <div data-lr-theme-scope style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-border-width-thin: 1px; display: grid; gap: 16px; padding: 16px;">
           ${probeMarkup}
           <style>
             ${hierarchySourceStyles.cssText}
@@ -357,7 +357,7 @@ describe('systemic forced-colors contrast, descendant reset, and disabled exclus
     try {
       await setColorScheme('dark');
       const root = await fixture<HTMLDivElement>(html`
-        <div style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-duration-base: 0ms; --lr-border-width-thin: 1px; display: grid; gap: 12px; padding: 16px;">
+        <div data-lr-theme-scope style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-duration-base: 0ms; --lr-border-width-thin: 1px; display: grid; gap: 12px; padding: 16px;">
           ${probeMarkup}
           <lr-log-viewer
             id="lv"

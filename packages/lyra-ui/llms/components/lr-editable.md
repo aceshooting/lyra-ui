@@ -7,9 +7,10 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `selectOnFocus` / `select-on-focus` since `unreleased`; use property `without-select-on-focus`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showControls` / `show-controls` since `unreleased`; use property `with-controls`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** none
-- **Themeable via** 14 parts, 34 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 14 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -37,7 +38,7 @@ corresponding text without throwing. Under a coarse pointer, the editing surface
   label="Project title"
   value="Quarterly roadmap"
   placeholder="Enter a title…"
-  show-controls
+  with-controls
 ></lr-editable>
 ```
 
@@ -82,12 +83,14 @@ corresponding text without throwing. Under a coarse pointer, the editing surface
 | `submitMode` | `submit-mode` | `LyraEditableSubmitMode` | `'both'` | Which interaction commits edits (`'both'`, `'enter'`, `'blur'`, or `'none'`). Invalid values normalize to `'both'`. Reflected. |
 | `multiline` | `multiline` | `boolean` | `false` | Renders `<textarea>` while editing, preserves line breaks in preview, and commits via `Ctrl+Enter`/`Cmd+Enter`. Reflected. |
 | `rows` | `rows` | `number` | `3` | Visible rows for the multiline `<textarea>` editor (clamped to `1`–`100`; blank attributes keep `3`). |
-| `selectOnFocus` | `select-on-focus` | `boolean` | `true` | Selects the entire text on entering edit mode. Set `select-on-focus="false"` to place the caret at the end instead. Reflected. |
-| `showControls` | `show-controls` | `boolean` | `false` | Renders inline edit, submit, and cancel icon buttons (`[part="controls"]`). Reflected. |
+| `withoutSelectOnFocus` | `without-select-on-focus` | `boolean` | `false` | Places the caret at the end instead of selecting the entire text on entering edit mode. Reflected. (Deprecated inverse: `selectOnFocus` / `select-on-focus`.) |
+| `withControls` | `with-controls` | `boolean` | `false` | Renders inline edit, submit, and cancel icon buttons (`[part="controls"]`). Reflected. (Deprecated alias: `showControls` / `show-controls`.) |
 | `disabled` | `disabled` | `boolean` | `false` | Disables interaction and bars constraint validation. Reflected synchronously. |
 | `readonly` | `readonly` | `boolean` | `false` | Prevents entering edit mode and suspends constraint validation while keeping preview focusable and form-submittable. Reflected. |
 | `required` | `required` | `boolean` | `false` | Participates in native constraint validation (`valueMissing`). Reflected synchronously. |
-| `label` | `label` | `string` | `''` | Visible label text rendered above the control. |
+| `label` | `label` | `string` | `''` | Visible label text rendered above or beside the control. |
+| `labelDisplay` | `label-display` | `'visible' \| 'hidden'` | `'visible'` | Controls whether the label renders visibly or stays screen-reader-only (`'hidden'`). Reflected. |
+| `labelPlacement` | `label-placement` | `'top' \| 'start'` | `'top'` | Positions the label above (`'top'`) or inline-start beside (`'start'`) the control. Reflected. |
 | `hint` | `hint` | `string` | `''` | Supporting hint text below the control. |
 | `errorText` | `error-text` | `string` | `''` | Error text below the control. |
 | `customError` | `custom-error` | `string \| null` | `null` | Reflected consumer-supplied validation message set via `setCustomValidity()`. |
@@ -158,10 +161,10 @@ Also inherits the read-only `FormAssociated` getters `effectiveDisabled`, `label
 | `preview-text` | Text container inside `preview` holding the live value, placeholder, or `preview` slot. |
 | `input` | The native `<input type="text">` rendered while `editing` and `!multiline`. |
 | `textarea` | The native `<textarea>` rendered while `editing` and `multiline`. |
-| `controls` | Container around inline edit, submit, and cancel icon buttons when `show-controls` is set. |
-| `edit-button` | Icon button that enters edit mode when `show-controls` is set and `!editing && !readonly`. |
-| `submit-button` | Icon button that commits the draft when `show-controls` is set and `editing`. |
-| `cancel-button` | Icon button that cancels the draft when `show-controls` is set and `editing`. |
+| `controls` | Container around inline edit, submit, and cancel icon buttons when `with-controls` is set. |
+| `edit-button` | Icon button that enters edit mode when `with-controls` is set and `!editing && !readonly`. |
+| `submit-button` | Icon button that commits the draft when `with-controls` is set and `editing`. |
+| `cancel-button` | Icon button that cancels the draft when `with-controls` is set and `editing`. |
 | `hint` | Supporting hint message below the control. |
 | `error` | Error message below the control. |
 
@@ -186,10 +189,10 @@ Also inherits the read-only `FormAssociated` getters `effectiveDisabled`, `label
 - `--lr-editable-focus-border-color` (default `var(--lr-color-brand)`) — Border color of the editing input or textarea while hovered or focused.
 - `--lr-editable-placeholder-color` (default `var(--lr-color-text-quiet)`) — Color of placeholder text in preview and edit modes.
 - `--lr-editable-font-family` (default `inherit`) — Font family of the preview and editing text surfaces.
-- `--lr-form-control-label-gap`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform` — Shared label typography and spacing hooks.
+- `--lr-form-control-label-gap`, `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`, `--lr-form-control-label-inline-size`, `--lr-form-control-label-collapse-inline-size`, `--lr-form-control-height` — Shared label typography, placement, and spacing hooks.
 - `--lr-form-control-required-content`, `--lr-form-control-required-color`, `--lr-form-control-required-offset` — Shared required-field marker hooks.
 - `--lr-form-control-invalid-border-color` — Resting border while matching `:state(user-invalid)`.
 - `--lr-form-control-focus-shadow` — Additive focus halo while focused.
 - `--lr-form-control-transition` — Opt-in border/halo transition on the editor.
 - `--lr-form-control-touch-font-size-min` — Touch font-size floor under coarse pointers.
-- `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius` — Inline action button hooks when `show-controls` is enabled.
+- `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-radius` — Inline action button hooks when `with-controls` is enabled.

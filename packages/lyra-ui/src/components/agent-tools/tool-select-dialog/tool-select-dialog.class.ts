@@ -333,10 +333,6 @@ interface ToolProjection {
  * @since 4.0.0
  */
 export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -356,6 +352,10 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['tools', 'selectedToolIds']);

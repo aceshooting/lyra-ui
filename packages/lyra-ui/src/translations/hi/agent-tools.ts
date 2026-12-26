@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'ज़्यादा से ज़्यादा {count} टूल कॉल दिखाए गए हैं।',
   toolTimelineLoadError: 'टूल का दृश्य लोड नहीं हो सका।',
   toolSelectLimit: 'सिर्फ़ पहले {count} टूल दिखाए गए हैं।',
+  item: 'आइटम',
   testResultsInputTooLarge: 'परीक्षण परिणामों का विवरण प्रदर्शन सीमा से अधिक है।',
   toolCall: 'टूल कॉल',
   maximize: 'अधिकतम करें',

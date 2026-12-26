@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'แสดงการเรียกใช้เครื่องมือไม่เกิน {count} รายการ',
   toolTimelineLoadError: 'โหลดมุมมองเครื่องมือไม่สำเร็จ',
   toolSelectLimit: 'แสดงเฉพาะเครื่องมือ {count} รายการแรก',
+  item: 'รายการ',
   testResultsInputTooLarge: 'รายละเอียดผลการทดสอบเกินขีดจำกัดการแสดงผล',
   toolCall: 'การเรียกใช้เครื่องมือ',
   maximize: 'ขยายใหญ่สุด',

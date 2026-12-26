@@ -7,7 +7,7 @@
 - **Family** `components/media/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `9.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `autoplayInterval` / `autoplay-interval` since `unreleased`; use property `interval-ms`; removal not before `40.0.0` — intervalMs names its unit, like the other time properties of the component.
+- **Deprecated property** `autoplayInterval` / `autoplay-interval` since `unreleased`; use property `interval-ms`; removal not before `41.0.0` — intervalMs names its unit, like the other time properties of the component.
 - **Optional peers** none
 - **Themeable via** 12 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `rate`: `--lr-sequence-playback-rate-active-bg`, `--lr-sequence-playback-rate-hover-bg`; `value`: `--lr-sequence-playback-value-font-family`, `--lr-sequence-playback-value-font-size`, `--lr-sequence-playback-value-font-weight`, `--lr-sequence-playback-value-min-width`, `--lr-sequence-playback-value-text-align`

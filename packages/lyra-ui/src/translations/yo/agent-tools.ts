@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Ìpè irinṣẹ́ tó pọ̀ jù {count} ni a fi hàn.',
   toolTimelineLoadError: 'A kò lè gbé ojú ìwòye irinṣẹ́ wọlé.',
   toolSelectLimit: 'Àwọn irinṣẹ́ àkọ́kọ́ {count} nìkan ni a fi hàn.',
+  item: 'ohun',
   testResultsInputTooLarge: 'Àlàyé àbájáde ìdánwò ti kọjá ààlà ìfihàn.',
   toolCall: 'Ìpè irinṣẹ́',
   maximize: 'Mú tóbi jù',

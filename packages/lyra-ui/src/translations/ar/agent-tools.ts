@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'يتم عرض {count} استدعاء أداة كحد أقصى.',
   toolTimelineLoadError: 'تعذّر تحميل عرض الأداة.',
   toolSelectLimit: 'يتم عرض أول {count} أداة فقط.',
+  item: 'عنصر',
   testResultsInputTooLarge: 'تفاصيل نتائج الاختبار تتجاوز حد العرض.',
   toolCall: 'استدعاء أداة',
   maximize: 'تكبير',

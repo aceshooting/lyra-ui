@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'No máximo {count} chamadas de ferramenta são exibidas.',
   toolTimelineLoadError: 'Não foi possível carregar a visualização da ferramenta.',
   toolSelectLimit: 'Somente as primeiras {count} ferramentas são exibidas.',
+  item: 'item',
   testResultsInputTooLarge: 'Os detalhes dos resultados dos testes excedem o limite de exibição.',
   toolCall: 'Chamada de ferramenta',
   maximize: 'Maximizar',

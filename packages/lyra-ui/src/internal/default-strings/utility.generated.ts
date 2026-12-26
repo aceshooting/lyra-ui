@@ -18,6 +18,7 @@ export const LYRA_DEFAULT_elementPickerCancelled: LyraMessage = 'Element picking
 export const LYRA_DEFAULT_elementPickerPicked: LyraMessage = 'Picked {label}';
 export const LYRA_DEFAULT_exportButtonLabel: LyraMessage = 'Export';
 export const LYRA_DEFAULT_exportFormatMenuLabel: LyraMessage = '{label} format';
+export const LYRA_DEFAULT_formatIecUnit: LyraMessage = '{prefix}{symbol}';
 export const LYRA_DEFAULT_iconLoadError: LyraMessage = 'The icon failed to load.';
 export const LYRA_DEFAULT_iconSanitizerMissing: LyraMessage = 'This icon needs the optional "dompurify" package installed to render safely.';
 export const LYRA_DEFAULT_iconTooLarge: LyraMessage = 'The icon file is too large to display.';

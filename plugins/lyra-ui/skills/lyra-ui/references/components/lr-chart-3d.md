@@ -7,7 +7,7 @@
 - **Family** `components/charts/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `30.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
-- **Deprecations** none
+- **Deprecated property** `selectedId` / `selected-id` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a row key, and other collections name such a value a key.
 - **Optional peers** `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
 - **Themeable via** 15 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -40,7 +40,8 @@ graphical renderer, so a failed WebGL view descends straight to the table.
   than 1,000,000 rows — are never drawn. The chart shows a localized `error` message that names the
   offending column (`data.x`) or the row ceiling, and announces it. Valid but empty data, and data
   whose rows are all hidden by `hiddenCategories`, show the separate `empty` message.
-- `selectedId: string = ''` (attribute `selected-id`) — the selected source row. Programmatic
+- `selectedKey: string = ''` (attribute `selected-key`, reflected; legacy `selectedId` /
+  `selected-id` deprecated) — the selected source row. Programmatic
   writes are silent and move the keyboard cursor and table page to that row when it is visible.
 - `label?: string` — the chart's accessible name. A non-blank host `aria-label` wins; unset uses the
   localized default. The name labels the group, the scrollable table region and the table caption.
@@ -87,7 +88,8 @@ When a point label is absent or contains only whitespace, the point ID names its
 **Optional WebGL renderer:**
 - `engine: Engine3dPreference = 'builtin'` — `'builtin'` shows only the table. `'webgl'` lazily
   requests `@aceshooting/lyra-3d/points`; any other value normalizes to `'builtin'`, so a typo never
-  opts an application into a download. Install the companion with `pnpm add @aceshooting/lyra-3d`.
+  opts an application into a download. Install the companion and `three` with
+  `pnpm add @aceshooting/lyra-3d three`.
 - The renderer mounts the first time the chart is on screen and exposed to users (not `hidden`,
   `inert` or `aria-hidden`), after a WebGL2 capability probe and before anything is downloaded.
   It receives all visible rows, so there is no sampling.

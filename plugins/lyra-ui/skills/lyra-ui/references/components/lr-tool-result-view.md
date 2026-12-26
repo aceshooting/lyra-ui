@@ -48,8 +48,9 @@ Direction: a text fallback (`::part(fallback-text)`) uses `unicode-bidi: plainte
   instead — falling back to the `"json"` behavior when `result` isn't a string, so setting
   `fallback="text"` defensively against an unpredictable result shape never renders broken output.
   Foreign runtime values normalize to the reflected `"json"` default.
-- `copyable: boolean = false` (reflected) — shows a copy-to-clipboard affordance alongside the
-  fallback view, for either `fallback` kind: forwarded to `<lr-json-viewer>`'s own `copyable` for
+- `copyable: boolean = false` (reflected) — shows an opt-in copy-to-clipboard affordance alongside the
+  fallback view (default-off like other inspection viewers, contrasting with code/log components
+  that opt out via `without-copy`), for either `fallback` kind: forwarded to `<lr-json-viewer>`'s own `copyable` for
   `"json"`, or a `<lr-copy-button>` rendered next to the text for `"text"`.
 - `status: 'pending'|'running'|'success'|'error'|'denied'|'incomplete' = 'success'` (reflected) — the outcome of
   the currently-rendered result, as reported by the matched renderer's own `context.reportStatus()`
@@ -62,7 +63,9 @@ Direction: a text fallback (`::part(fallback-text)`) uses `unicode-bidi: plainte
 before falling back to `<lr-json-viewer>`, whether because no renderer matched, a candidate
 renderer's `matches()` predicate threw during dispatch, a renderer's `load()` rejected, or its
 `render()` threw. `lr-status-change` (`detail: { status: ToolStatus }`) reports a committed
-status change with its normalized status.
+status change with its normalized status. `lr-copy-error` (`detail: { ok: false; text: string; reason: 'unavailable' | 'rejected'; error?: unknown }`)
+passes through clipboard write failures from the fallback `<lr-json-viewer>` or `<lr-copy-button>`
+while `copyable` is set.
 
 **Registration:** In browser bundles, the JSON viewer, standalone copy button, and loading skeleton
 register only when their corresponding fallback or loading view renders. A successful synchronous custom

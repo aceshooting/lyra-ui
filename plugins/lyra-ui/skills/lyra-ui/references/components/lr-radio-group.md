@@ -27,6 +27,10 @@ Place supplementary controls in `slot="toolbar"` between the group label and its
 The `toolbar` CSS part styles the wrapper. Toolbar controls are independent of option selection.
 Set `labelDisplay` to `hidden` (or `label-display="hidden"`) to visually hide the group label while preserving its accessible name.
 
+**Server rendering:** `render-and-hydrate`, static-safe. Its `lr-radio` options are served with
+their circles and the selection of the group's `value`; `lr-radio-button` options join their corners
+after hydration. Selecting an option needs the component's script.
+
 A labeled, keyboard-navigable group of `lr-radio` controls. Home/End and all four arrow keys move
 focus and select the next enabled radio, whatever the orientation: Down/Right select the next
 option and Up/Left the previous one. Left/Right mirror under RTL, and disabled options are skipped.

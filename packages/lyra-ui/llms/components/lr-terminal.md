@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `40.0.0` — Every component with a copy control uses the same name to remove it.
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `41.0.0` — Every component with a copy control uses the same name to remove it.
 - **Optional peers** none
 - **Themeable via** 17 parts, 18 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `copy-button`: `--lr-terminal-highlight-accent-bg`, `--lr-terminal-toolbar-button-hover-bg`; `download-button`: `--lr-terminal-highlight-accent-bg`, `--lr-terminal-toolbar-button-hover-bg`; `line`: `--lr-terminal-compact-line-padding-inline`; `toolbar`: `--lr-terminal-compact-toolbar-gap`, `--lr-terminal-compact-toolbar-padding`; `viewport`: `--lr-terminal-height`

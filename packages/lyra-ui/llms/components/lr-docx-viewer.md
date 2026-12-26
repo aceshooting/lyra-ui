@@ -155,11 +155,13 @@ highlight falling back to that same token would render as unhighlighted.
 `--lr-docx-viewer-search-match-active-color` style resting and active search matches.
 Highlight action buttons accept `--lr-docx-viewer-action-bg` (default `var(--lr-color-surface)`), `--lr-docx-viewer-action-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-docx-viewer-action-active-bg`.
 
-**Optional peer dependencies:** install `mammoth` and `dompurify` with `pnpm add mammoth dompurify`.
-The component registers an eager `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
-renderer with `<lr-document-viewer>` (a plain `render`, no `load()` hook — importing this module
-defines `<lr-docx-viewer>` immediately; only `mammoth`/`dompurify` themselves are loaded on demand)
-and matches `.docx` filenames when the MIME type is generic.
+**Optional peer dependencies:** install `mammoth` and `dompurify` with `pnpm add mammoth dompurify`
+for `.docx` files. Word 97–2003 binary documents (`.doc`) use a built-in reader that loads on demand
+and needs neither peer. The component registers eager `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
+and `application/msword` renderers with `<lr-document-viewer>` (plain `render` hooks, no `load()`
+hook — importing this module defines `<lr-docx-viewer>` immediately; only `mammoth`/`dompurify` or
+the built-in `.doc` reader load on demand) and matches `.docx` and `.doc` filenames when the MIME
+type is generic.
 
 A granular consumer (not importing the `all.js` compatibility bundle) who wants `<lr-docx-viewer>`'s
 own class module deferred too can instead import

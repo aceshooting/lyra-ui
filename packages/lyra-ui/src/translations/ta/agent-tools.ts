@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'அதிகபட்சம் {count} கருவி அழைப்புகள் காட்டப்படுகின்றன.',
   toolTimelineLoadError: 'கருவிக் காட்சியை ஏற்ற முடியவில்லை.',
   toolSelectLimit: 'முதல் {count} கருவிகள் மட்டுமே காட்டப்படுகின்றன.',
+  item: 'உருப்படி',
   testResultsInputTooLarge: 'சோதனை முடிவு விவரங்கள் காட்சி வரம்பை மீறுகின்றன.',
   toolCall: 'கருவி அழைப்பு',
   maximize: 'பெரிதாக்கு',

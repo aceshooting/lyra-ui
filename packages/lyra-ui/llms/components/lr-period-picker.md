@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 33 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `trigger`: `--lr-period-picker-trigger-inline-size`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -115,7 +115,13 @@ granularities in menu order.
 
 **CSS parts:** `base` (the `role="group"`, named by a host `aria-label`, else "Period"), `previous`,
 `next`, `previous-icon`, `next-icon`, `trigger`, `label`, `caret`, `popup` (the `role="dialog"`),
-`granularities`, `granularity`, `granularity-pressed`, `panel`, `date-picker`, `apply`.
+`granularities`, `granularity`, `granularity-pressed`, `panel`, `endpoint`, `endpoint-start`,
+`endpoint-end`, `date-picker`, `apply`. The composed `<lr-date-picker>` forwards its primary
+surfaces through `exportparts` as `picker-header`, `picker-grid`, `picker-day`,
+`picker-day-selected`, `picker-day-today`, `picker-day-range-start`, `picker-day-range-end`,
+`picker-day-range-inner`, `picker-view-grid`, `picker-view-item`, and `picker-view-item-selected`;
+the custom-range `<lr-known-date>` endpoints forward `endpoint-fields`, `endpoint-field`,
+`endpoint-label`, and `endpoint-input`.
 
 **CSS custom properties:**
 

@@ -237,10 +237,6 @@ export interface LyraToolApprovalDialogEventMap {
  * @since 4.0.0
  */
 export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -255,6 +251,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     toolApprovalHeading: LYRA_DEFAULT_toolApprovalHeading,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   private emitApproveRequest(detail: LyraToolApprovalDialogEventMap['lr-approve-request']['detail']): CustomEvent {
     const request = this.emit('lr-approve-request', Object.freeze(detail), { cancelable: true });

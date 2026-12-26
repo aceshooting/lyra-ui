@@ -80,6 +80,8 @@ export type LyraAttachmentChipSvelteProps = LyraSvelteElementProps<'lr-attachmen
 
 export type LyraAttachmentTriggerSvelteProps = LyraSvelteElementProps<'lr-attachment-trigger'>;
 
+export type LyraAudioPlayerSvelteProps = LyraSvelteElementProps<'lr-audio-player'>;
+
 export type LyraAudioVisualizerSvelteProps = LyraSvelteElementProps<'lr-audio-visualizer'>;
 
 export type LyraAudioWaveformSvelteProps = LyraSvelteElementProps<'lr-audio-waveform'>;
@@ -99,6 +101,8 @@ export type LyraBarChartSvelteProps = LyraSvelteElementProps<'lr-bar-chart'>;
 export type LyraBarListSvelteProps = LyraSvelteElementProps<'lr-bar-list'>;
 
 export type LyraBarcodeSvelteProps = LyraSvelteElementProps<'lr-barcode'>;
+
+export type LyraBarcodeScannerSvelteProps = LyraSvelteElementProps<'lr-barcode-scanner'>;
 
 export type LyraBottomNavSvelteProps = LyraSvelteElementProps<'lr-bottom-nav'>;
 
@@ -478,6 +482,8 @@ export type LyraOpenapiViewerSvelteProps = LyraSvelteElementProps<'lr-openapi-vi
 
 export type LyraOptionSvelteProps = LyraSvelteElementProps<'lr-option'>;
 
+export type LyraOrgChartSvelteProps = LyraSvelteElementProps<'lr-org-chart'>;
+
 export type LyraOtpInputSvelteProps = LyraSvelteElementProps<'lr-otp-input'>;
 
 export type LyraPageSvelteProps = LyraSvelteElementProps<'lr-page'>;
@@ -787,6 +793,7 @@ export interface LyraSvelteElements {
   'lr-artifact-panel': LyraArtifactPanelSvelteProps;
   'lr-attachment-chip': LyraAttachmentChipSvelteProps;
   'lr-attachment-trigger': LyraAttachmentTriggerSvelteProps;
+  'lr-audio-player': LyraAudioPlayerSvelteProps;
   'lr-audio-visualizer': LyraAudioVisualizerSvelteProps;
   'lr-audio-waveform': LyraAudioWaveformSvelteProps;
   'lr-av-player': LyraAvPlayerSvelteProps;
@@ -797,6 +804,7 @@ export interface LyraSvelteElements {
   'lr-bar-chart': LyraBarChartSvelteProps;
   'lr-bar-list': LyraBarListSvelteProps;
   'lr-barcode': LyraBarcodeSvelteProps;
+  'lr-barcode-scanner': LyraBarcodeScannerSvelteProps;
   'lr-bottom-nav': LyraBottomNavSvelteProps;
   'lr-box-plot': LyraBoxPlotSvelteProps;
   'lr-branch-picker': LyraBranchPickerSvelteProps;
@@ -986,6 +994,7 @@ export interface LyraSvelteElements {
   'lr-number-ticker': LyraNumberTickerSvelteProps;
   'lr-openapi-viewer': LyraOpenapiViewerSvelteProps;
   'lr-option': LyraOptionSvelteProps;
+  'lr-org-chart': LyraOrgChartSvelteProps;
   'lr-otp-input': LyraOtpInputSvelteProps;
   'lr-page': LyraPageSvelteProps;
   'lr-page-rail': LyraPageRailSvelteProps;
@@ -1153,6 +1162,7 @@ export interface LyraElementTagNameMap {
   'lr-artifact-panel': LyraComponentTypeMap['lr-artifact-panel']['element'];
   'lr-attachment-chip': LyraComponentTypeMap['lr-attachment-chip']['element'];
   'lr-attachment-trigger': LyraComponentTypeMap['lr-attachment-trigger']['element'];
+  'lr-audio-player': LyraComponentTypeMap['lr-audio-player']['element'];
   'lr-audio-visualizer': LyraComponentTypeMap['lr-audio-visualizer']['element'];
   'lr-audio-waveform': LyraComponentTypeMap['lr-audio-waveform']['element'];
   'lr-av-player': LyraComponentTypeMap['lr-av-player']['element'];
@@ -1163,6 +1173,7 @@ export interface LyraElementTagNameMap {
   'lr-bar-chart': LyraComponentTypeMap['lr-bar-chart']['element'];
   'lr-bar-list': LyraComponentTypeMap['lr-bar-list']['element'];
   'lr-barcode': LyraComponentTypeMap['lr-barcode']['element'];
+  'lr-barcode-scanner': LyraComponentTypeMap['lr-barcode-scanner']['element'];
   'lr-bottom-nav': LyraComponentTypeMap['lr-bottom-nav']['element'];
   'lr-box-plot': LyraComponentTypeMap['lr-box-plot']['element'];
   'lr-branch-picker': LyraComponentTypeMap['lr-branch-picker']['element'];
@@ -1352,6 +1363,7 @@ export interface LyraElementTagNameMap {
   'lr-number-ticker': LyraComponentTypeMap['lr-number-ticker']['element'];
   'lr-openapi-viewer': LyraComponentTypeMap['lr-openapi-viewer']['element'];
   'lr-option': LyraComponentTypeMap['lr-option']['element'];
+  'lr-org-chart': LyraComponentTypeMap['lr-org-chart']['element'];
   'lr-otp-input': LyraComponentTypeMap['lr-otp-input']['element'];
   'lr-page': LyraComponentTypeMap['lr-page']['element'];
   'lr-page-rail': LyraComponentTypeMap['lr-page-rail']['element'];

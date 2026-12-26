@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Babu bayanai',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'abu',
     other: 'abubuwa',
   },
-  item: 'abu',
   graphSourceRecords: 'Rikodin graf',
   graphSourceNodes: 'Mahaɗai',
   graphSourceEdges: 'Layukan haɗi',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Gargaɗi',
   mediaCardOpenName: 'Buɗe {name}',
   map: 'Taswira',
-  model: 'Samfuri',
   select: 'Zaɓa',
   sourceListDefaultLabel: 'Madogara',
   thinkingPanelLabel: 'Tunani',

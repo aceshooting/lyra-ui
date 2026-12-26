@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'کوئی ڈیٹا نئیں',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'آئٹم',
     other: 'آئٹمز',
   },
-  item: 'آئٹم',
   graphSourceRecords: 'گراف دے ریکارڈ',
   graphSourceNodes: 'نوڈ',
   graphSourceEdges: 'کنارے',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'چتاؤنی',
   mediaCardOpenName: '{name} کھولو',
   map: 'نقشہ',
-  model: 'ماڈل',
   select: 'چنو',
   sourceListDefaultLabel: 'ذرائع',
   thinkingPanelLabel: 'سوچ',

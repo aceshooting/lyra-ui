@@ -266,13 +266,13 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   `sync` exists for, and `lr-popup` never applied it either. It still applies with `sync` unset.
   A change applies live while the listbox is open: setting it sizes the open listbox, and unsetting
   it releases the copied width. An unsupported value, or removing the attribute, unsets it
-- `clearable: boolean = false` (reflected) — displays the clear button while there is something to
-  clear on **either** axis this control owns: a committed selection, or _visible_ filter text. See
-  "the clear button covers two axes" below
-- `withClear: boolean = false` (attribute `with-clear`) — Web Awesome's spelling of `clearable`;
-  either one enables the same clear button. Not deprecated: Web Awesome names this attribute
-  `with-clear` and Shoelace names it `clearable`, so honouring both is what keeps a mechanical tag
-  rename from silently dropping the control
+- `withClear: boolean = false` (attribute `with-clear`, reflected) — displays the clear button
+  while there is something to clear on **either** axis this control owns: a committed selection, or
+  _visible_ filter text. See "the clear button covers two axes" below
+- `clearable: boolean = false` — Shoelace's spelling of `withClear`, kept in sync without
+  reflecting a second attribute; either one enables the same clear button. Not deprecated: Web
+  Awesome names this attribute `with-clear` and Shoelace names it `clearable`, so honouring both is
+  what keeps a mechanical tag rename from silently dropping the control
 - `withoutExpandIcon: boolean = false` (attribute `without-expand-icon`, reflected) — omits the
   trailing `[part="expand-icon"]` dropdown chevron from the combobox row
 - `selectedOptions: ComboboxSourceRow[]` (attribute: false) — pre-selected `{ value, label, ... }`
@@ -558,7 +558,7 @@ root, so a retargeted `click` names no option and a keyboard commit produces no 
 an activation _does_ move the selection, `input`/`lr-input`/`change`/`lr-change` are emitted first, so
 either listener reads the settled selection. Not fired for typing, for a committed custom value matching no
 row, for the clear button, or for a programmatic `value` assignment.
-`lr-filter` (`detail: { value: string }`) reports the in-progress filter text on every user-driven
+`lr-filter` (`detail: { query: string }`) reports the in-progress filter text on every user-driven
 keystroke — the live as-you-typed search string, deliberately _not_ `value`, which is the committed
 selection. It is the supported way to read that text; reaching into the shadow root for
 `[part="combobox-input"]`'s value is not. Named `lr-filter` rather than `lr-input` precisely because
@@ -568,7 +568,7 @@ the listbox, and a programmatic `value` write blank the filter silently. `setRan
 replaces the requested or selected native text range, synchronizes the resulting query and visible
 options, and refreshes an async source when present; it preserves the committed selection.
 Activating the clear button is a user edit: when a query existed it emits `lr-filter` with
-`value: ''` before the clear transaction finishes.
+`query: ''` before the clear transaction finishes.
 `lr-show` and `lr-hide` report the start of listbox visibility transitions. `lr-show` is a
 cancelable veto point; `lr-hide` is cancelable for ordinary connected dismissal, but closes after
 disconnect or a positioning runtime failure are non-cancelable because they cannot honour a veto.
@@ -618,9 +618,9 @@ committed selection and an in-progress filter query, so the button renders whene
 something to clear, and one press clears both:
 
 - Clearing a selection emits `input`, `lr-input`, `change`, `lr-change`, then `lr-clear` — and, if the
-  query was also non-empty, `lr-filter` with an empty `value`.
+  query was also non-empty, `lr-filter` with an empty `query`.
 - A **query-only** clear (nothing selected, just typed text) emits `lr-filter` with an empty
-  `value` and deliberately **no** `change` and **no** `lr-clear`. There was no selection
+  `query` and deliberately **no** `change` and **no** `lr-clear`. There was no selection
   transition to report, so announcing one would be a lie. Don't listen for `lr-clear` to detect
   "the user emptied the field" — listen for `lr-filter` when you care about the query.
 - The query half of the render gate is scoped to states where the query is actually _visible_: an

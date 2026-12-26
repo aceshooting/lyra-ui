@@ -83,11 +83,13 @@ read-only. The inherited parts are `base`, `form-control`, `form-control-label`,
   `--lr-input-action-hover-color`, `--lr-input-border-color`, `--lr-input-control-height`,
   `--lr-form-control-height`, `--lr-input-control-min-height`, `--lr-input-fill`, `--lr-input-focus-border-color`,
   `--lr-input-font-family`, `--lr-input-font-size`, `--lr-input-font-variant-numeric`,
-  `--lr-input-gap`, `--lr-input-line-height`, `--lr-input-number-direction`, `--lr-input-padding-block`,
+  `--lr-input-gap`, `--lr-input-line-height`, `--lr-input-padding-block`,
   `--lr-input-padding-inline`, `--lr-input-placeholder-color`, `--lr-input-radius`,
-  `--lr-input-text-align`, `--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
-  `--lr-input-time-picker-focus-ring`, `--lr-input-time-picker-hover-bg`, and
-  `--lr-keypad-key-min-size`.
+  and `--lr-input-text-align`.
+
+Because `type` is fixed to `'text'`, the shared input base's `--lr-input-number-direction` and
+time-picker tokens (`--lr-input-time-picker-active-bg`, `--lr-input-time-picker-focus-bg`,
+`--lr-input-time-picker-focus-ring`, `--lr-input-time-picker-hover-bg`) do not apply here.
 
 ```js
 import { describeRecurrence } from '@aceshooting/lyra-ui/components/lr-recurrence-input.js';

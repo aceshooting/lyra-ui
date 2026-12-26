@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Εμφανίζονται έως {count} κλήσεις εργαλείων.',
   toolTimelineLoadError: 'Δεν ήταν δυνατή η φόρτωση της προβολής εργαλείου.',
   toolSelectLimit: 'Εμφανίζονται μόνο τα πρώτα {count} εργαλεία.',
+  item: 'στοιχείο',
   testResultsInputTooLarge: 'Οι λεπτομέρειες των αποτελεσμάτων δοκιμών υπερβαίνουν το όριο εμφάνισης.',
   toolCall: 'Κλήση εργαλείου',
   maximize: 'Μεγιστοποίηση',

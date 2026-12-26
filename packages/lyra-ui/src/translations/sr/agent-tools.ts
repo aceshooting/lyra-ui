@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Приказује се највише {count} позива алата.',
   toolTimelineLoadError: 'Приказ алата није могао да се учита.',
   toolSelectLimit: 'Приказује се само првих {count} алата.',
+  item: 'ставка',
   testResultsInputTooLarge: 'Детаљи резултата тестова премашују ограничење приказа.',
   toolCall: 'Позив алата',
   maximize: 'Максимизуј',

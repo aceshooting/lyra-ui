@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'En fazla {count} araç çağrısı gösteriliyor.',
   toolTimelineLoadError: 'Araç görünümü yüklenemedi.',
   toolSelectLimit: 'Yalnızca ilk {count} araç gösteriliyor.',
+  item: 'öğe',
   testResultsInputTooLarge: 'Test sonucu ayrıntıları görüntüleme sınırını aşıyor.',
   toolCall: 'Araç çağrısı',
   maximize: 'Büyüt',

@@ -7,7 +7,7 @@
 - **Family** `components/media/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `displayValue` / `display-value` since `unreleased`; use property `without-value-text`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `displayValue` / `display-value` since `unreleased`; use property `without-value-text`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 6 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -27,7 +27,7 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 
 - `value: string = ''` (attribute `value`) — data payload to encode. Finite numbers stringify;
   `null`, removed attributes, and other non-strings normalize to `''`.
-- `format: BarcodeFormat = 'code128'` (attribute `format`, reflected) — symbology used to encode
+- `format: LyraBarcodeFormat = 'code128'` (attribute `format`, reflected) — symbology used to encode
   `value`:
   - `'code128'` (default): printable ASCII (`0x20`–`0x7E`, up to 256 characters) with automatic
     Code B/C switching, standard start code, Modulo-103 checksum, and stop pattern.
@@ -65,48 +65,48 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
 - `background: string = ''` (attribute `background`) — explicit SVG background color override
   taking precedence over `--lr-barcode-bg` outside forced-colors mode.
 
-`type BarcodeFormat = 'code128' | 'ean13' | 'ean8' | 'upca' | 'code39' | 'itf14' | 'codabar'`
+`type LyraBarcodeFormat = 'code128' | 'ean13' | 'ean8' | 'upca' | 'code39' | 'itf14' | 'codabar'`
 
-`type BarcodeErrorReason = 'empty' | 'invalid-characters' | 'invalid-length' | 'invalid-checksum'`
+`type LyraBarcodeErrorReason = 'empty' | 'invalid-characters' | 'invalid-length' | 'invalid-checksum'`
 
 `LyraBarcodeErrorEventDetail {
-  readonly reason: BarcodeErrorReason;
+  readonly reason: LyraBarcodeErrorReason;
   readonly value: string;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
 }`
 
 `LyraBarcodeEventMap {
   'lr-error': CustomEvent<LyraBarcodeErrorEventDetail>;
 }`
 
-`BarcodeBarRun {
+`LyraBarcodeBarRun {
   readonly x: number;
   readonly width: number;
   readonly guard?: boolean;
 }`
 
-`BarcodeEncodeOptions {
+`LyraBarcodeEncodeOptions {
   readonly checkDigit?: boolean | undefined;
 }`
 
-`BarcodeEncodeSuccess {
+`LyraBarcodeEncodeSuccess {
   readonly ok: true;
-  readonly format: BarcodeFormat;
+  readonly format: LyraBarcodeFormat;
   readonly widths: readonly number[];
-  readonly bars: readonly BarcodeBarRun[];
+  readonly bars: readonly LyraBarcodeBarRun[];
   readonly totalModules: number;
   readonly normalizedText: string;
 }`
 
-`BarcodeEncodeError {
+`LyraBarcodeEncodeError {
   readonly ok: false;
-  readonly format: BarcodeFormat;
-  readonly reason: BarcodeErrorReason;
+  readonly format: LyraBarcodeFormat;
+  readonly reason: LyraBarcodeErrorReason;
 }`
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode.js`):**
 
-- `encodeBarcode(value: string, format?: BarcodeFormat, options?: BarcodeEncodeOptions): BarcodeEncodeResult`
+- `encodeBarcode(value: string, format?: LyraBarcodeFormat, options?: LyraBarcodeEncodeOptions): LyraBarcodeEncodeResult`
 - `computeGs1CheckDigit(dataDigits: string): number`
 - `computeCode39CheckChar(value: string): string`
 - `BARCODE_FORMATS`, `MAX_BARCODE_VALUE_LENGTH`

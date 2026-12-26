@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Maksimum {count} panggilan alat dipaparkan.',
   toolTimelineLoadError: 'Paparan alat tidak dapat dimuatkan.',
   toolSelectLimit: 'Hanya {count} alat pertama dipaparkan.',
+  item: 'item',
   testResultsInputTooLarge: 'Butiran hasil ujian melebihi had paparan.',
   toolCall: 'Panggilan alat',
   maximize: 'Maksimumkan',

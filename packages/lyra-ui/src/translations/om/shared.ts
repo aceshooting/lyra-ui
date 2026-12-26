@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Odeeffannoon hin jiru',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'wanta',
     other: 'wantoota',
   },
-  item: 'wanta',
   graphSourceRecords: 'Galmeewwan giraafii',
   graphSourceNodes: 'Noodota',
   graphSourceEdges: 'Qarqaroota',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Akeekkachiisa',
   mediaCardOpenName: '{name} bani',
   map: 'Kaartaa',
-  model: 'Moodeela',
   select: 'Filadhu',
   sourceListDefaultLabel: 'Maddoota',
   thinkingPanelLabel: 'Yaada',

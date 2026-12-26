@@ -415,10 +415,6 @@ export interface LyraCommandPaletteEventMap {
  * @since 4.0.0
  */
 export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -435,6 +431,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     tableLoadFailed: LYRA_DEFAULT_tableLoadFailed,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze([

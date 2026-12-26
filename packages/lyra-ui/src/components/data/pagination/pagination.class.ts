@@ -216,14 +216,6 @@ const STEP_PARTS = {
  * @since 4.0.0
  */
 export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
-  static {
-    installServerControlSupport();
-    installDeprecatedAliases();
-  }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    hideSinglePage: 'withoutSinglePage',
-  };
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -246,6 +238,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     previous: LYRA_DEFAULT_previous,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+    installDeprecatedAliases();
+  }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    hideSinglePage: 'withoutSinglePage',
+  };
 
   static override styles = [LyraElement.styles, sizes, styles];
 

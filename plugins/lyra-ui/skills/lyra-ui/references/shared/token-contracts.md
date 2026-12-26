@@ -146,9 +146,11 @@ filter applies to the element _and its descendants_ — drags the control's text
 its background. Mixing toward a partner colour has none of those properties: it is defined on the
 fill alone, it always moves, and it moves in the direction the surface actually needs.
 
-Making the partner follow the text colour is what makes the direction automatic. On a light surface
-the text is dark, so a hover darkens; on a dark surface it is light, so the identical declaration
-lightens. Components write it as:
+The default neutral mid-gray `#737373` (shared by the base fallback and the built-in Shadcn look)
+keeps the direction automatic across both modes with one value: mixing toward mid-gray darkens a
+light surface and lightens a dark one. Looks that prefer a foreground-tracking mix (such as
+Material) override `--lr-theme-color-mix-partner: currentColor` so hover and press move toward the
+element's text colour instead. Components write it as:
 
 ```css
 background: color-mix(
@@ -164,8 +166,8 @@ surface it sits on instead, which is why hovering one still moves.
 
 Because the two knobs are percentages, a theme can flatten or exaggerate **every** interaction in
 the library at once — `--lr-theme-color-mix-hover: 4%` for a restrained UI, `20%` for a punchy one —
-without touching a single component. Point `--lr-theme-color-mix-partner` at a concrete colour to
-override the follow-the-text behaviour where a surface needs a fixed direction.
+without touching a single component. Set `--lr-theme-color-mix-partner` to `currentColor` or another
+concrete colour when a theme wants a different mix target.
 
 ## Elevation
 
@@ -176,8 +178,8 @@ Five shadow steps, so elevation carries information instead of one shadow servin
 | `--lr-shadow-xs` | a raised affordance inside a control — a segmented control's selected thumb      |
 | `--lr-shadow-s`  | a small floating handle or a card lifted off the page — slider thumb, stat card  |
 | `--lr-shadow-m`  | an anchored, transient surface — menus, dropdowns, popovers, tooltips            |
-| `--lr-shadow-l`  | a persistent panel that owns its own region — dialog, drawer, toast, app rail    |
-| `--lr-shadow-xl` | the topmost surface on screen — command palette, fullscreen widget, tool dialogs |
+| `--lr-shadow-l`  | a persistent panel that owns its own region — drawer, toast, app rail                    |
+| `--lr-shadow-xl` | the topmost surface on screen — dialog, command palette, fullscreen widget, tool dialogs |
 
 `--lr-shadow` is an alias for `--lr-shadow-m`.
 

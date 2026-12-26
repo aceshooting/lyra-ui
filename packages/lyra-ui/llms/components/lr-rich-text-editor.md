@@ -7,16 +7,16 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `37.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `inputRules` / `input-rules` since `unreleased`; use property `without-input-rules`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** `dompurify`, `prosemirror-commands`, `prosemirror-history`, `prosemirror-inputrules`, `prosemirror-keymap`, `prosemirror-model`, `prosemirror-schema-list`, `prosemirror-state`, `prosemirror-view` — see `llms/peers.md`
-- **Themeable via** 19 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 46 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-rich-text-editor`
 
-Experimental. A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
+A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
 rich counterpart of `<lr-textarea>` and `<lr-markdown-editor>` for comments, descriptions and short
 documents. It is not a document editor: colours, fonts, alignment and embeds are out of scope,
 and its value never carries a `style` attribute. Semantic task lists (`task-list`) and tables (`table`)
@@ -57,22 +57,22 @@ a stored value.
 | `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
 | `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
 | `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |
-| `label`, `hint`, `error-text`, `label-display`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>`. |
+| `label`, `hint`, `error-text`, `label-display`, `label-placement`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>` (`label-placement` defaults to `'top'`). |
 | `minlength`, `maxlength` | | Limits on the plain text from `getText()` (`tooShort`/`tooLong`, using localized `inputTooShort`/`inputTooLong` messages). An image alone satisfies `required`. |
 | `images` | `'none'` | `'remote'` keeps images whose source is an absolute `https:` URL; `data:` and `blob:` never pass. Pasted and dropped files are never inserted. |
 | `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
 | `link-rel` | `''` | Author `rel` tokens; `opener` is stripped and `noopener noreferrer` is always added while a target is set. |
 | `link-schemes` | unset (`https http mailto relative`) | Link schemes to admit; other links lose their `href`. |
-| `input-rules` | `true` | Typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a paragraph converts it. |
+| `without-input-rules` | `false` | Disables Markdown-style prefix conversion (`# `–`###### `, `> `, `- `, `1. `, three backticks) at the start of a paragraph. Deprecated inverse alias: `input-rules` (`inputRules: boolean = true`). |
 | `spellcheck`, `autocapitalize`, `autocorrect`, `autofocus` | | Forwarded to the content. |
 | `aria-label` | | Accessible name of the content; wins over the label (property `accessibleLabel`). |
 | `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
 
-Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `errorText`, `withLabel`,
-`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `inputRules`, `taskList`, `accessibleLabel`, `customError`.
+Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `labelPlacement`, `errorText`, `withLabel`,
+`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `withoutInputRules` (deprecated inverse alias `inputRules`), `taskList`, `accessibleLabel`, `customError`.
 `defaultValue` is the reset value (the `value` attribute).
 
-`appearance`, `size`, `pill`, `label-placement`, a character count and `debounce` are not offered.
+`appearance`, `size`, `pill`, a character count and `debounce` are not offered.
 
 **Keyboard.** `Mod` is Ctrl, or Command on Apple platforms. Bold `Mod+B`, italic `Mod+I`, underline
 `Mod+U`, strikethrough `Mod+Shift+X`, code `Mod+E`, link `Mod+K`, quote `Mod+Shift+.`, bulleted list
@@ -127,10 +127,13 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
 `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
 `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border` and
-`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-label-gap`,
+`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-height`,
+`--lr-form-control-label-inline-size`, `--lr-form-control-label-gap`,
+`--lr-form-control-label-collapse-inline-size`,
 `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`,
 `--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`,
+`--lr-form-control-radius`, `--lr-form-control-focus-shadow`, `--lr-form-control-transition`,
 `--lr-form-control-invalid-border-color`, `--lr-form-control-touch-font-size-min`,
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset`.

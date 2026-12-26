@@ -42,7 +42,11 @@
     }
   },
   "assignments": {
-    "new-component-experimental": [],
+    "new-component-experimental": [
+      "lr-audio-player",
+      "lr-barcode-scanner",
+      "lr-org-chart"
+    ],
     "published-stable": [
       "lr-accordion",
       "lr-accordion-item",
@@ -470,6 +474,20 @@
       "rationale": "Form controls spell this property in lower case, as their attribute does."
     },
     {
+      "tag": "lr-app-rail",
+      "kind": "property",
+      "name": "withoutCloseButton",
+      "attribute": "without-close-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutClose",
+        "usage": "without-close"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components with a close action share the name without-close."
+    },
+    {
       "tag": "lr-artifact-panel",
       "kind": "property",
       "name": "hideRestore",
@@ -524,6 +542,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-chart-3d",
+      "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a row key, and other collections name such a value a key."
     },
     {
       "tag": "lr-chat-composer",
@@ -717,6 +749,48 @@
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
+      "tag": "lr-dialog",
+      "kind": "property",
+      "name": "withoutCloseButton",
+      "attribute": "without-close-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutClose",
+        "usage": "without-close"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components with a close action share the name without-close."
+    },
+    {
+      "tag": "lr-document-viewer",
+      "kind": "property",
+      "name": "suppressDownload",
+      "attribute": "suppress-download",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutDownload",
+        "usage": "without-download"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional action uses the shared without- prefix."
+    },
+    {
+      "tag": "lr-drawer",
+      "kind": "property",
+      "name": "withoutCloseButton",
+      "attribute": "without-close-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutClose",
+        "usage": "without-close"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components with a close action share the name without-close."
+    },
+    {
       "tag": "lr-editable",
       "kind": "property",
       "name": "selectOnFocus",
@@ -743,6 +817,34 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-entity-card",
+      "kind": "property",
+      "name": "withoutFocusButton",
+      "attribute": "without-focus-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFocus",
+        "usage": "without-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Action-hiding booleans omit the redundant -button suffix."
+    },
+    {
+      "tag": "lr-entity-dossier",
+      "kind": "property",
+      "name": "withoutFocusButton",
+      "attribute": "without-focus-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFocus",
+        "usage": "without-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Action-hiding booleans omit the redundant -button suffix."
     },
     {
       "tag": "lr-env-list",
@@ -784,6 +886,48 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Charts share the name with-data-table for the visible data table."
+    },
+    {
+      "tag": "lr-gantt",
+      "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a task key, and other collections name such a value a key."
+    },
+    {
+      "tag": "lr-gauge",
+      "kind": "property",
+      "name": "showThresholds",
+      "attribute": "show-thresholds",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withThresholds",
+        "usage": "with-thresholds"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
+      "tag": "lr-image-editor",
+      "kind": "property",
+      "name": "density",
+      "attribute": "density",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "size",
+        "usage": "size=\"s\" or size=\"m\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Component footprint uses the shared size ladder instead of a component-local density attribute."
     },
     {
       "tag": "lr-key-value-input",
@@ -840,6 +984,62 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-number-input",
+      "kind": "property",
+      "name": "withoutSpinButtons",
+      "attribute": "without-spin-buttons",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withNativeSpinButtons",
+        "usage": "with-native-spin-buttons"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-page",
+      "kind": "property",
+      "name": "disableNavigationToggle",
+      "attribute": "disable-navigation-toggle",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutNavigationToggle",
+        "usage": "without-navigation-toggle"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome control uses the shared without- prefix."
+    },
+    {
+      "tag": "lr-pagination",
+      "kind": "property",
+      "name": "hideSinglePage",
+      "attribute": "hide-single-page",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutSinglePage",
+        "usage": "without-single-page"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
+    },
+    {
+      "tag": "lr-pptx-viewer",
+      "kind": "property",
+      "name": "showNotes",
+      "attribute": "show-notes",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withNotes",
+        "usage": "with-notes"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
     },
     {
       "tag": "lr-prompt-input",
@@ -978,6 +1178,20 @@
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     },
     {
+      "tag": "lr-sparkline",
+      "kind": "property",
+      "name": "appearance",
+      "attribute": "appearance",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "fillStyle",
+        "usage": "fill-style"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "appearance is reserved for the shared surface vocabulary; sparkline area treatment uses fill-style."
+    },
+    {
       "tag": "lr-stack-trace",
       "kind": "property",
       "name": "withoutCopyButton",
@@ -990,6 +1204,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Every component with a copy control uses the same name to remove it."
+    },
+    {
+      "tag": "lr-tab-group",
+      "kind": "property",
+      "name": "noPanels",
+      "attribute": "no-panels",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutPanels",
+        "usage": "without-panels"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
     },
     {
       "tag": "lr-table",
@@ -1101,6 +1329,20 @@
     {
       "tag": "lr-waterfall-chart",
       "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a step key, and other collections name such a value a key."
+    },
+    {
+      "tag": "lr-waterfall-chart",
+      "kind": "property",
       "name": "showConnectors",
       "attribute": "show-connectors",
       "since": "unreleased",
@@ -1141,7 +1383,792 @@
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
     }
   ],
-  "exportDeprecations": [],
+  "exportDeprecations": [
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttColumn",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttColumn",
+        "usage": "LyraGanttColumn"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttColumnField",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttColumnField",
+        "usage": "LyraGanttColumnField"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttDependency",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttDependency",
+        "usage": "LyraGanttDependency"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttDependencyType",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttDependencyType",
+        "usage": "LyraGanttDependencyType"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttMoveDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttMoveDetail",
+        "usage": "LyraGanttMoveDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttResizeDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttResizeDetail",
+        "usage": "LyraGanttResizeDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttResource",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttResource",
+        "usage": "LyraGanttResource"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttScale",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttScale",
+        "usage": "LyraGanttScale"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttTask",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttTask",
+        "usage": "LyraGanttTask"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/gantt/gantt.class.js",
+      "name": "GanttView",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/gantt/gantt.class.js",
+        "name": "LyraGanttView",
+        "usage": "LyraGanttView"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/scheduler/scheduler.class.js",
+      "name": "SchedulerChangeDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/scheduler/scheduler.class.js",
+        "name": "LyraSchedulerChangeDetail",
+        "usage": "LyraSchedulerChangeDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/scheduler/scheduler.class.js",
+      "name": "SchedulerCreateDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/scheduler/scheduler.class.js",
+        "name": "LyraSchedulerCreateDetail",
+        "usage": "LyraSchedulerCreateDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/scheduler/scheduler.class.js",
+      "name": "SchedulerEvent",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/scheduler/scheduler.class.js",
+        "name": "LyraSchedulerEvent",
+        "usage": "LyraSchedulerEvent"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/scheduler/scheduler.class.js",
+      "name": "SchedulerView",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/scheduler/scheduler.class.js",
+        "name": "LyraSchedulerView",
+        "usage": "LyraSchedulerView"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/sparkline/sparkline.class.js",
+      "name": "LyraSparklineAppearance",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/sparkline/sparkline.class.js",
+        "name": "LyraSparklineFillStyle",
+        "usage": "LyraSparklineFillStyle"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "appearance is reserved for the shared surface vocabulary; sparkline area treatment uses LyraSparklineFillStyle."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/tile-map/tile-map.class.js",
+      "name": "TileMapLayout",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/tile-map/tile-map.class.js",
+        "name": "LyraTileMapLayout",
+        "usage": "LyraTileMapLayout"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/tile-map/tile-map.class.js",
+      "name": "TileMapPosition",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/tile-map/tile-map.class.js",
+        "name": "LyraTileMapPosition",
+        "usage": "LyraTileMapPosition"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/tile-map/tile-map.class.js",
+      "name": "TileMapRegion",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/tile-map/tile-map.class.js",
+        "name": "LyraTileMapRegion",
+        "usage": "LyraTileMapRegion"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripAnnotation",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripAnnotation",
+        "usage": "LyraTimeStripAnnotation"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripBandPlacement",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripBandPlacement",
+        "usage": "LyraTimeStripBandPlacement"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripEdge",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripEdge",
+        "usage": "LyraTimeStripEdge"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripHatch",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripHatch",
+        "usage": "LyraTimeStripHatch"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripKind",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripKind",
+        "usage": "LyraTimeStripKind"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripLaneMode",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripLaneMode",
+        "usage": "LyraTimeStripLaneMode"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripMark",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripMark",
+        "usage": "LyraTimeStripMark"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripMarkLabelPlacement",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripMarkLabelPlacement",
+        "usage": "LyraTimeStripMarkLabelPlacement"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripPositionFormatter",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripPositionFormatter",
+        "usage": "LyraTimeStripPositionFormatter"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripPositionRole",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripPositionRole",
+        "usage": "LyraTimeStripPositionRole"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripSegment",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripSegment",
+        "usage": "LyraTimeStripSegment"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripStyle",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripStyle",
+        "usage": "LyraTimeStripStyle"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripTable",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripTable",
+        "usage": "LyraTimeStripTable"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/data/time-strip/time-strip.class.js",
+      "name": "TimeStripTick",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/data/time-strip/time-strip.class.js",
+        "name": "LyraTimeStripTick",
+        "usage": "LyraTimeStripTick"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/layout/masonry/masonry.class.js",
+      "name": "MasonryColumns",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/layout/masonry/masonry.class.js",
+        "name": "LyraMasonryColumns",
+        "usage": "LyraMasonryColumns"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/layout/masonry/masonry.class.js",
+      "name": "MasonryItemPlacement",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/layout/masonry/masonry.class.js",
+        "name": "LyraMasonryItemPlacement",
+        "usage": "LyraMasonryItemPlacement"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/layout/masonry/masonry.class.js",
+      "name": "MasonryLayoutInput",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/layout/masonry/masonry.class.js",
+        "name": "LyraMasonryLayoutInput",
+        "usage": "LyraMasonryLayoutInput"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/layout/masonry/masonry.class.js",
+      "name": "MasonryLayoutResult",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/layout/masonry/masonry.class.js",
+        "name": "LyraMasonryLayoutResult",
+        "usage": "LyraMasonryLayoutResult"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/layout/masonry/masonry.class.js",
+      "name": "MasonryPacking",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/layout/masonry/masonry.class.js",
+        "name": "LyraMasonryPacking",
+        "usage": "LyraMasonryPacking"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeBarRun",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeBarRun",
+        "usage": "LyraBarcodeBarRun"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeEncodeError",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeEncodeError",
+        "usage": "LyraBarcodeEncodeError"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeEncodeOptions",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeEncodeOptions",
+        "usage": "LyraBarcodeEncodeOptions"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeEncodeResult",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeEncodeResult",
+        "usage": "LyraBarcodeEncodeResult"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeEncodeSuccess",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeEncodeSuccess",
+        "usage": "LyraBarcodeEncodeSuccess"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeErrorReason",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeErrorReason",
+        "usage": "LyraBarcodeErrorReason"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/barcode/barcode.class.js",
+      "name": "BarcodeFormat",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/barcode/barcode.class.js",
+        "name": "LyraBarcodeFormat",
+        "usage": "LyraBarcodeFormat"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/image-editor/image-editor.class.js",
+      "name": "LyraImageEditorDensity",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": ".",
+        "name": "LyraSize",
+        "usage": "LyraSize"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Component footprint uses the shared LyraSize vocabulary with size instead of a component-local density type."
+    },
+    {
+      "kind": "type",
+      "module": "./components/media/video/video.class.js",
+      "name": "VideoState",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/media/video/video.class.js",
+        "name": "LyraVideoState",
+        "usage": "LyraVideoState"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/action-bar/action-bar.class.js",
+      "name": "ActionBarClearReason",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/action-bar/action-bar.class.js",
+        "name": "LyraActionBarClearReason",
+        "usage": "LyraActionBarClearReason"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/action-bar/action-bar.class.js",
+      "name": "ActionBarCloseReason",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/action-bar/action-bar.class.js",
+        "name": "LyraActionBarCloseReason",
+        "usage": "LyraActionBarCloseReason"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/action-bar/action-bar.class.js",
+      "name": "ActionBarPlacement",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/action-bar/action-bar.class.js",
+        "name": "LyraActionBarPlacement",
+        "usage": "LyraActionBarPlacement"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/notification-list/notification-list.class.js",
+      "name": "NotificationListItem",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/notification-list/notification-list.class.js",
+        "name": "LyraNotificationListItem",
+        "usage": "LyraNotificationListItem"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/notification-list/notification-list.class.js",
+      "name": "NotificationOpenDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/notification-list/notification-list.class.js",
+        "name": "LyraNotificationOpenDetail",
+        "usage": "LyraNotificationOpenDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/overlays/notification-list/notification-list.class.js",
+      "name": "NotificationReadRequestDetail",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/overlays/notification-list/notification-list.class.js",
+        "name": "LyraNotificationReadRequestDetail",
+        "usage": "LyraNotificationReadRequestDetail"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+      "name": "OpenapiHashHistory",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+        "name": "LyraOpenapiHashHistory",
+        "usage": "LyraOpenapiHashHistory"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+      "name": "OpenapiOperationFetcher",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+        "name": "LyraOpenapiOperationFetcher",
+        "usage": "LyraOpenapiOperationFetcher"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+      "name": "OpenapiOperationParameter",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+        "name": "LyraOpenapiOperationParameter",
+        "usage": "LyraOpenapiOperationParameter"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    },
+    {
+      "kind": "type",
+      "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+      "name": "OpenapiOperationRequest",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "type",
+        "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
+        "name": "LyraOpenapiOperationRequest",
+        "usage": "LyraOpenapiOperationRequest"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Public component types use the Lyra* prefix; this unprefixed alias remains available through the deprecation window."
+    }
+  ],
   "history": {
     "source": "git-release-manifests",
     "manifestPath": "packages/lyra-ui/custom-elements.json",
@@ -49345,7 +50372,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "fd2002823c83778634693a53d226b3e92d7ed962da551b1ca21ae9a8d2e81d25",
+      "manifestSha256": "fbacf93a8d93f36de21e4da10715960ac14465904ef4e38c35eb8adbaedbcff4",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -49367,6 +50394,7 @@
         "lr-artifact-panel",
         "lr-attachment-chip",
         "lr-attachment-trigger",
+        "lr-audio-player",
         "lr-audio-visualizer",
         "lr-audio-waveform",
         "lr-av-player",
@@ -49377,6 +50405,7 @@
         "lr-bar-chart",
         "lr-bar-list",
         "lr-barcode",
+        "lr-barcode-scanner",
         "lr-bottom-nav",
         "lr-box-plot",
         "lr-branch-picker",
@@ -49566,6 +50595,7 @@
         "lr-number-ticker",
         "lr-openapi-viewer",
         "lr-option",
+        "lr-org-chart",
         "lr-otp-input",
         "lr-page",
         "lr-page-rail",

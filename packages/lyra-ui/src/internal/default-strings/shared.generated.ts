@@ -62,7 +62,6 @@ export const LYRA_DEFAULT_exportFailed: LyraMessage = 'Export failed';
 export const LYRA_DEFAULT_fieldRequired: LyraMessage = 'This field is required.';
 export const LYRA_DEFAULT_fileTypeAudio: LyraMessage = 'Audio';
 export const LYRA_DEFAULT_flowItemAnnouncement: LyraMessage = '{item} ({index} of {total})';
-export const LYRA_DEFAULT_formatIecUnit: LyraMessage = '{prefix}{symbol}';
 export const LYRA_DEFAULT_gitStatusAdded: LyraMessage = 'Added';
 export const LYRA_DEFAULT_gitStatusConflicted: LyraMessage = 'Conflicted';
 export const LYRA_DEFAULT_gitStatusDeleted: LyraMessage = 'Deleted';
@@ -97,7 +96,6 @@ export const LYRA_DEFAULT_inputPatternMismatch: LyraMessage = 'Use the requested
 export const LYRA_DEFAULT_inputTooLong: LyraMessage = 'Maximum length: {max}.';
 export const LYRA_DEFAULT_inputTooShort: LyraMessage = 'Minimum length: {min}.';
 export const LYRA_DEFAULT_invalidJson: LyraMessage = 'Invalid JSON.';
-export const LYRA_DEFAULT_item: LyraMessage = 'item';
 export const LYRA_DEFAULT_items: LyraMessage = {
     one: 'item',
     other: 'items',
@@ -119,7 +117,6 @@ export const LYRA_DEFAULT_map: LyraMessage = 'Map';
 export const LYRA_DEFAULT_markdownTableRegion: LyraMessage = 'Table';
 export const LYRA_DEFAULT_mediaCardOpenName: LyraMessage = 'Open {name}';
 export const LYRA_DEFAULT_menuLabel: LyraMessage = 'Menu';
-export const LYRA_DEFAULT_model: LyraMessage = 'Model';
 export const LYRA_DEFAULT_moveDown: LyraMessage = 'Move down';
 export const LYRA_DEFAULT_moveUp: LyraMessage = 'Move up';
 export const LYRA_DEFAULT_navigation: LyraMessage = 'Navigation';

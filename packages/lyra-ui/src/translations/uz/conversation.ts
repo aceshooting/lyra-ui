@@ -107,6 +107,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: '{max} ta yoki undan kam belgi ishlating.',
   feedbackSingleReasonDescription: 'Koʻpi bilan bitta sabab tanlang.',
   suggestionsLabel: 'Tavsiya etilgan promptlar',
+  model: 'Model',
   selectModel: 'Modelni tanlang…',
   modelSelectNoModels: 'Modellar yoʻq',
   modelSelectRequired: 'Modelni tanlang.',

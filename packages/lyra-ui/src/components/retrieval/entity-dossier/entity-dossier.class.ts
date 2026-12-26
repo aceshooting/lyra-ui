@@ -162,10 +162,6 @@ export type LyraEntityDossierDisclosureDetail =
  * @since 4.1.0
  */
 export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    withoutFocusButton: 'withoutFocus',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -177,6 +173,11 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     provenancePanelLabel: LYRA_DEFAULT_provenancePanelLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutFocusButton: 'withoutFocus',
+  };
   protected static override collectionSupport = collectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-retrieval-disclosure-change',

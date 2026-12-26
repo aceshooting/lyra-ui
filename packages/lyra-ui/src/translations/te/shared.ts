@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'డేటా లేదు',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'అంశం',
     other: 'అంశాలు',
   },
-  item: 'అంశం',
   graphSourceRecords: 'గ్రాఫ్ రికార్డులు',
   graphSourceNodes: 'నోడ్‌లు',
   graphSourceEdges: 'ఎడ్జ్‌లు',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'హెచ్చరిక',
   mediaCardOpenName: '{name}ను తెరవండి',
   map: 'మ్యాప్',
-  model: 'మోడల్',
   select: 'ఎంచుకోండి',
   sourceListDefaultLabel: 'మూలాలు',
   thinkingPanelLabel: 'ఆలోచన',

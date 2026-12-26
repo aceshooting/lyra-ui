@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Chưa có dữ liệu',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: 'mục',
   },
-  item: 'mục',
   graphSourceRecords: 'Bản ghi đồ thị',
   graphSourceNodes: 'Nút',
   graphSourceEdges: 'Cạnh',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Cảnh báo',
   mediaCardOpenName: 'Mở {name}',
   map: 'Bản đồ',
-  model: 'Mô hình',
   select: 'Chọn',
   sourceListDefaultLabel: 'Nguồn',
   thinkingPanelLabel: 'Đang suy nghĩ',

@@ -13,8 +13,8 @@ import type {
 } from '../../../internal/catalog-picker.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_model, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_model, LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraCatalog, LyraCatalogEntry } from '../../../internal/catalog-picker.js';

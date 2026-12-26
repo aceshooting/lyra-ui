@@ -10,7 +10,7 @@ describe('<lr-color-picker> forced-colors hover and press contrast', () => {
     try {
       const root = await fixture<HTMLDivElement>(html`<div style="padding: 24px">
         <span id="probe" style="forced-color-adjust: none; background-color: Highlight; color: CanvasText;"></span>
-        <lr-color-picker value="#336699" label="Accent" style="--lr-transition-fast: 0s"></lr-color-picker>
+        <lr-color-picker data-lr-theme-scope value="#336699" label="Accent" style="--lr-transition-fast: 0s"></lr-color-picker>
       </div>`);
       const probe = getComputedStyle(root.querySelector('#probe')!);
       const picker = root.querySelector<LyraColorPicker>('lr-color-picker')!;

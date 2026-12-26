@@ -269,6 +269,7 @@
     "./components/data/heatmap/heatmap.class.js": "./dist/components/data/heatmap/heatmap.class.js",
     "./components/data/kanban/kanban.class.js": "./dist/components/data/kanban/kanban.class.js",
     "./components/data/log-viewer/log-viewer.class.js": "./dist/components/data/log-viewer/log-viewer.class.js",
+    "./components/data/org-chart/org-chart.class.js": "./dist/components/data/org-chart/org-chart.class.js",
     "./components/data/pagination/pagination.class.js": "./dist/components/data/pagination/pagination.class.js",
     "./components/data/pivot-table/pivot-table.class.js": "./dist/components/data/pivot-table/pivot-table.class.js",
     "./components/data/radial-bar/radial-bar.class.js": "./dist/components/data/radial-bar/radial-bar.class.js",
@@ -469,6 +470,10 @@
       "types": "./dist/components/lr-attachment-trigger.d.ts",
       "default": "./dist/components/lr-attachment-trigger.js"
     },
+    "./components/lr-audio-player.js": {
+      "types": "./dist/components/lr-audio-player.d.ts",
+      "default": "./dist/components/lr-audio-player.js"
+    },
     "./components/lr-audio-visualizer.js": {
       "types": "./dist/components/lr-audio-visualizer.d.ts",
       "default": "./dist/components/lr-audio-visualizer.js"
@@ -504,6 +509,10 @@
     "./components/lr-bar-list.js": {
       "types": "./dist/components/lr-bar-list.d.ts",
       "default": "./dist/components/lr-bar-list.js"
+    },
+    "./components/lr-barcode-scanner.js": {
+      "types": "./dist/components/lr-barcode-scanner.d.ts",
+      "default": "./dist/components/lr-barcode-scanner.js"
     },
     "./components/lr-barcode.js": {
       "types": "./dist/components/lr-barcode.d.ts",
@@ -1266,6 +1275,10 @@
       "types": "./dist/components/lr-option.d.ts",
       "default": "./dist/components/lr-option.js"
     },
+    "./components/lr-org-chart.js": {
+      "types": "./dist/components/lr-org-chart.d.ts",
+      "default": "./dist/components/lr-org-chart.js"
+    },
     "./components/lr-otp-input.js": {
       "types": "./dist/components/lr-otp-input.d.ts",
       "default": "./dist/components/lr-otp-input.js"
@@ -1851,10 +1864,12 @@
     "./components/media/attachment-chip/attachment-chip.class.js": "./dist/components/media/attachment-chip/attachment-chip.class.js",
     "./components/media/attachment-chip/file-size.js": "./dist/components/media/attachment-chip/file-size.js",
     "./components/media/attachment-trigger/attachment-trigger.class.js": "./dist/components/media/attachment-trigger/attachment-trigger.class.js",
+    "./components/media/audio-player/audio-player.class.js": "./dist/components/media/audio-player/audio-player.class.js",
     "./components/media/audio-waveform/audio-waveform.class.js": "./dist/components/media/audio-waveform/audio-waveform.class.js",
     "./components/media/av-player/av-player.class.js": "./dist/components/media/av-player/av-player.class.js",
     "./components/media/avatar-group/avatar-group.class.js": "./dist/components/media/avatar-group/avatar-group.class.js",
     "./components/media/avatar/avatar.class.js": "./dist/components/media/avatar/avatar.class.js",
+    "./components/media/barcode-scanner/barcode-scanner.class.js": "./dist/components/media/barcode-scanner/barcode-scanner.class.js",
     "./components/media/barcode/barcode.class.js": "./dist/components/media/barcode/barcode.class.js",
     "./components/media/drop-zone/drop-zone.class.js": "./dist/components/media/drop-zone/drop-zone.class.js",
     "./components/media/file-icon/file-icon.class.js": "./dist/components/media/file-icon/file-icon.class.js",
@@ -2215,6 +2230,7 @@
     "./dist/components/conversation/agent-workspace/agent-workspace-core-register.js",
     "./dist/components/conversation/agent-workspace/agent-workspace-panels.js",
     "./dist/components/conversation/agent-workspace/agent-workspace-register.js",
+    "./dist/components/conversation/catalog-picker-element.js",
     "./dist/components/conversation/index.js",
     "./dist/components/conversation/prompt-input/prompt-input-register.js",
     "./dist/components/data/condition-builder/condition-builder-register.js",
@@ -2230,6 +2246,7 @@
     "./dist/components/layout/filter-bar/filter-bar-register.js",
     "./dist/components/layout/index.js",
     "./dist/components/lr-*.js",
+    "./dist/components/media/audio-player/audio-player-model.js",
     "./dist/components/media/flag/flag-peer-bulk-compact.js",
     "./dist/components/media/flag/flag-peer-bulk-standard.js",
     "./dist/components/media/flag/flag-peer-bulk.js",
@@ -2292,6 +2309,7 @@
     "./src/components/conversation/agent-workspace/agent-workspace-core-register.ts",
     "./src/components/conversation/agent-workspace/agent-workspace-panels.ts",
     "./src/components/conversation/agent-workspace/agent-workspace-register.ts",
+    "./src/components/conversation/catalog-picker-element.ts",
     "./src/components/conversation/index.ts",
     "./src/components/conversation/prompt-input/prompt-input-register.ts",
     "./src/components/data/condition-builder/condition-builder-register.ts",
@@ -2307,6 +2325,7 @@
     "./src/components/layout/filter-bar/filter-bar-register.ts",
     "./src/components/layout/index.ts",
     "./src/components/lr-*.ts",
+    "./src/components/media/audio-player/audio-player-model.ts",
     "./src/components/media/flag/flag-peer-bulk-compact.ts",
     "./src/components/media/flag/flag-peer-bulk-standard.ts",
     "./src/components/media/flag/flag-peer-bulk.ts",

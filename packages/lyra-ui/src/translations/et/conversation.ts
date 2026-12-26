@@ -107,6 +107,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Kasutage kuni {max} märki.',
   feedbackSingleReasonDescription: 'Valige kuni üks põhjus.',
   suggestionsLabel: 'Soovitatud viibad',
+  model: 'Mudel',
   selectModel: 'Valige mudel…',
   modelSelectNoModels: 'Mudeleid pole',
   modelSelectRequired: 'Valige mudel.',

@@ -7,7 +7,7 @@
 - **Family** `components/retrieval/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
-- **Deprecations** none
+- **Deprecated property** `withoutFocusButton` / `without-focus-button` since `unreleased`; use property `without-focus`; removal not before `41.0.0` — Action-hiding booleans omit the redundant -button suffix.
 - **Optional peers** none
 - **Themeable via** 13 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-entity-card-bg`, `--lr-entity-card-compact-gap`, `--lr-entity-card-compact-padding`
@@ -40,7 +40,8 @@ number; communityId?: string }`; field names deliberately mirror `lr-graph`'s `L
 - `types: LyraNodeTypeStyle[] = []` (attribute: false) — the same `lr-graph.nodeTypes`/
   `lr-graph-legend.types` entry shape, resolving `entity.type` to a label/color for the badge
 - `communityLabel: string = ''` (attribute `community-label`) — override text for the community chip
-- `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — hides the built-in
+- `withoutFocus: boolean = false` (attribute `without-focus`, reflected; legacy
+  `withoutFocusButton` / `without-focus-button` deprecated) — hides the built-in
   focus action, for pages with no graph.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the root padding and row gap for dense contexts (a dossier rendered in a

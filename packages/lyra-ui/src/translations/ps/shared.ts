@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'هېڅ معلومات نشته',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'توکی',
     other: 'توکي',
   },
-  item: 'توکی',
   graphSourceRecords: 'د ګراف ریکارډونه',
   graphSourceNodes: 'غوټې',
   graphSourceEdges: 'څنډې',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'خبرداری',
   mediaCardOpenName: '{name} پرانیستل',
   map: 'نقشه',
-  model: 'ماډل',
   select: 'غوره کول',
   sourceListDefaultLabel: 'سرچینې',
   thinkingPanelLabel: 'فکر کول',

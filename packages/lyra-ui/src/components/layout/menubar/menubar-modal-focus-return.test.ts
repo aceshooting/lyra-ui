@@ -19,7 +19,7 @@ describe('menubar and submenu nested modal focus return', () => {
   it('returns focus to the menubar item when a modal dialog opened from a menubar menu closes', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div>
-        <lr-menubar label="Application" style="--lr-transition-fast: 0ms">
+        <lr-menubar data-lr-theme-scope label="Application" style="--lr-transition-fast: 0ms">
           <lr-menubar-item id="file-item">
             File
             <lr-menu slot="menu">

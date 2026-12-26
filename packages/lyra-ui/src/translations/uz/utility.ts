@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'JSONʼni vaqtinchalik xotiraga nusxalash',
   circularReference: 'Siklik havola',
   copyDiff: 'Farqni nusxalash',

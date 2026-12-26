@@ -7,7 +7,7 @@
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `showNotes` / `show-notes` since `unreleased`; use property `with-notes`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** `@aiden0z/pptx-renderer` — see `llms/peers.md`
 - **Themeable via** 19 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `notes`: `--lr-pptx-viewer-notes-max-height`
@@ -60,7 +60,8 @@ recoverable `pptx-slide-render-error` diagnostic and retried by the next view ch
 reach the renderer one at a time and always clamped, including a `zoom` written from an `lr-load`
 listener before the viewer's next update.
 
-`showNotes: boolean = false` (attribute `show-notes`, reflected) shows the current slide's speaker
+`withNotes: boolean = false` (attribute `with-notes`, reflected; deprecated alias `showNotes` /
+`show-notes`, not reflected) shows the current slide's speaker
 notes as plain text in `[part="notes"]` below the slides and follows slide changes. The region is
 named by its visible localized label and scrolls past `--lr-pptx-viewer-notes-max-height`. A slide
 without notes shows the localized `notes-empty` state; notes that cannot be read show the localized
@@ -81,7 +82,7 @@ the previously focused element when it ends, or stays on the viewer when that el
 
 ```html
 <button type="button" id="present">Present</button>
-<lr-pptx-viewer id="deck" src="/files/deck.pptx" show-notes></lr-pptx-viewer>
+<lr-pptx-viewer id="deck" src="/files/deck.pptx" with-notes></lr-pptx-viewer>
 <script type="module">
   const deck = document.querySelector('#deck');
   const present = document.querySelector('#present');
@@ -110,8 +111,8 @@ No mode navigates the containing page. Links respond to click, middle click and 
 
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
 `maxBytes: number = 26214400` (attribute `max-bytes`, default 25 MiB, effective range 1–250 MiB),
-`zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
-`show-notes`, reflected), `name: string = ''`, `label?: string`,
+`zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `withNotes: boolean = false` (attribute
+`with-notes`, reflected; deprecated alias `showNotes` / `show-notes`, not reflected), `name: string = ''`, `label?: string`,
 `page: number = 1` (reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
 `page` while ready navigates to that slide. Omitting `label` reads back `undefined` and falls back to
 `name`, then a localized default; an explicit empty string clears it. `name` is also the visible
@@ -201,7 +202,7 @@ while its content overflows.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `header`, `name`,
 `notice`, `spinner`, `error`, `nav`, `previous-button`, `previous-icon`, `slide-count`,
-`next-button`, `next-icon`, `container`, `notes` (with `show-notes`, the labelled notes region,
+`next-button`, `next-icon`, `container`, `notes` (with `with-notes`, the labelled notes region,
 `aria-busy="true"` while notes are read), `notes-label`, `notes-text` (the current slide's notes,
 line breaks kept), `notes-empty`, `notes-unavailable`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
@@ -220,10 +221,13 @@ property, which writes this token inline. `--lr-pptx-viewer-notes-max-height` (d
 pressed fill.
 
 **Optional peer dependency:** install `@aiden0z/pptx-renderer` with
-`pnpm add @aiden0z/pptx-renderer`. The registry matches the official PPTX MIME type and `.pptx`
-filenames, declaring `{ anchors: ['text-quote', 'fragment', 'page'], search: true, textSelect: true }`
-capabilities and forwarding `anchor`/`highlights` to the mounted viewer. That forwarding preserves
-the request across the registry hop; it does not create stable fragment ids in renderer output.
+`pnpm add @aiden0z/pptx-renderer` for `.pptx` files (PowerPoint 97–2003 binary `.ppt`/`.pps`/`.pot`
+presentations use the built-in reader). The registry matches both the official PPTX MIME type
+(`application/vnd.openxmlformats-officedocument.presentationml.presentation`) with `.pptx` filenames
+and `application/vnd.ms-powerpoint` with `.ppt`, `.pps`, and `.pot` filenames, declaring
+`{ anchors: ['text-quote', 'fragment', 'page'], search: true, textSelect: true }` capabilities and
+forwarding `anchor`/`highlights` to the mounted viewer. That forwarding preserves the request across
+the registry hop; it does not create stable fragment ids in renderer output.
 
 Importing `components/lr-pptx-viewer.js` (this component's own registration entry) loads `<lr-pptx-viewer>`'s
 class module immediately. A granular consumer (not importing the `all.js` compatibility bundle) who

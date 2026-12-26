@@ -57,9 +57,8 @@ implementation. `LyraNativeTimeInput` is not a subclass of the public `LyraInput
 `help-text`, `hint-display`, `input-dir`, `inputmode`, `label`, `label-display`, `label-placement`, `match`, `maxlength`,
 `minlength`, `pattern`, `pill`, `placeholder`, `readonly`,
 `size`, `spellcheck`, `title`, `with-clear`, `with-hint`, `with-label`, and `without-spin-buttons`.
-They keep their `lr-input` meanings where applicable to a native time field; text constraints
-do not change its fixed `type="time"` behavior. One default differs:
-`appearance` is `'filled-outlined'` here (the Lyra 7 look), not `lr-input`'s `'outlined'`.
+They keep their `lr-input` meanings and defaults where applicable to a native time field (including
+`appearance="outlined"`); text constraints do not change its fixed `type="time"` behavior.
 
 **Inherited slots:** `clear-icon`, `help-text`, `prefix`, and `suffix`, alongside the
 label/hint/error/start/end slots.
@@ -130,5 +129,6 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
 - `--lr-input-text-align` (default `inherit`): Text alignment of the native input text.
-- `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
 - `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it.
+
+Because `type` is fixed to `'time'`, the shared input base's `--lr-input-number-direction` token does not apply here.

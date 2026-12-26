@@ -775,6 +775,17 @@ export class LyraClearEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventM
 }
 
 /**
+ * Class of every `lr-clear-request` event; `event instanceof LyraClearRequestEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraClearRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-clear-request']>> {
+  static override get eventName(): 'lr-clear-request' { return 'lr-clear-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-clear-request']>, options?: LyraEventOptions) {
+    super('lr-clear-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-close` event; `event instanceof LyraCloseEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -1174,6 +1185,17 @@ export class LyraDenyRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
 }
 
 /**
+ * Class of every `lr-detect` event; `event instanceof LyraDetectEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraDetectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-detect']>> {
+  static override get eventName(): 'lr-detect' { return 'lr-detect'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-detect']>, options?: LyraEventOptions) {
+    super('lr-detect', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-disconnect` event; `event instanceof LyraDisconnectEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -1433,6 +1455,17 @@ export class LyraElementPickCancelEvent extends LyraEvent<LyraEventDetailOf<Lyra
 }
 
 /**
+ * Class of every `lr-ended` event; `event instanceof LyraEndedEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraEndedEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-ended']>> {
+  static override get eventName(): 'lr-ended' { return 'lr-ended'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-ended']>, options?: LyraEventOptions) {
+    super('lr-ended', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-engine-fallback` event; `event instanceof LyraEngineFallbackEvent` is true
  * for the events components dispatch and narrows `detail`.
  */
@@ -1499,8 +1532,8 @@ export class LyraErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventM
 }
 
 /**
- * Class of every `lr-event-create-request` event; `event instanceof LyraEventCreateRequestEvent` is
- * true for the events components dispatch and narrows `detail`.
+ * Class of every `lr-event-create-request` event; `event instanceof LyraEventCreateRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
  */
 export class LyraEventCreateRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-create-request']>> {
   static override get eventName(): 'lr-event-create-request' { return 'lr-event-create-request'; }
@@ -1521,8 +1554,8 @@ export class LyraEventMoveRequestEvent extends LyraEvent<LyraEventDetailOf<LyraG
 }
 
 /**
- * Class of every `lr-event-resize-request` event; `event instanceof LyraEventResizeRequestEvent` is
- * true for the events components dispatch and narrows `detail`.
+ * Class of every `lr-event-resize-request` event; `event instanceof LyraEventResizeRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
  */
 export class LyraEventResizeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize-request']>> {
   static override get eventName(): 'lr-event-resize-request' { return 'lr-event-resize-request'; }
@@ -3771,6 +3804,17 @@ export class LyraPlayEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-playlist-end` event; `event instanceof LyraPlaylistEndEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraPlaylistEndEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-playlist-end']>> {
+  static override get eventName(): 'lr-playlist-end' { return 'lr-playlist-end'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-playlist-end']>, options?: LyraEventOptions) {
+    super('lr-playlist-end', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-point-activate` event; `event instanceof LyraPointActivateEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -4256,17 +4300,6 @@ export class LyraRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEven
 }
 
 /**
- * Class of every `lr-request-close` event; `event instanceof LyraRequestCloseEvent` is true for
- * the events components dispatch and narrows `detail`.
- */
-export class LyraRequestCloseEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-request-close']>> {
-  static override get eventName(): 'lr-request-close' { return 'lr-request-close'; }
-  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-request-close']>, options?: LyraEventOptions) {
-    super('lr-request-close', detail, options);
-  }
-}
-
-/**
  * Class of every `lr-reset` event; `event instanceof LyraResetEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -4627,6 +4660,17 @@ export class LyraSearchChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
   static override get eventName(): 'lr-search-change' { return 'lr-search-change'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-search-change']>, options?: LyraEventOptions) {
     super('lr-search-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-seek` event; `event instanceof LyraSeekEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraSeekEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-seek']>> {
+  static override get eventName(): 'lr-seek' { return 'lr-seek'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-seek']>, options?: LyraEventOptions) {
+    super('lr-seek', detail, options);
   }
 }
 
@@ -5075,6 +5119,17 @@ export class LyraStartEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventM
 }
 
 /**
+ * Class of every `lr-state-change` event; `event instanceof LyraStateChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraStateChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-state-change']>> {
+  static override get eventName(): 'lr-state-change' { return 'lr-state-change'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-state-change']>, options?: LyraEventOptions) {
+    super('lr-state-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-status-change` event; `event instanceof LyraStatusChangeEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -5417,6 +5472,17 @@ export class LyraTimeChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalE
 }
 
 /**
+ * Class of every `lr-time-update` event; `event instanceof LyraTimeUpdateEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTimeUpdateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-time-update']>> {
+  static override get eventName(): 'lr-time-update' { return 'lr-time-update'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-time-update']>, options?: LyraEventOptions) {
+    super('lr-time-update', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-toast-overflow` event; `event instanceof LyraToastOverflowEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -5633,6 +5699,17 @@ export class LyraTourTargetMissingEvent extends LyraEvent<LyraEventDetailOf<Lyra
   static override get eventName(): 'lr-tour-target-missing' { return 'lr-tour-target-missing'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-tour-target-missing']>, options?: LyraEventOptions) {
     super('lr-tour-target-missing', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-track-change` event; `event instanceof LyraTrackChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTrackChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-track-change']>> {
+  static override get eventName(): 'lr-track-change' { return 'lr-track-change'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-track-change']>, options?: LyraEventOptions) {
+    super('lr-track-change', detail, options);
   }
 }
 

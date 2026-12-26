@@ -8,9 +8,9 @@
 - **Family** `components/layout/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `8.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `noPanels` / `no-panels` since `unreleased`; use property `without-panels`; removal not before `41.0.0` — Hiding an optional chrome section uses the shared without- prefix.
 - **Optional peers** none
-- **Themeable via** 23 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `nav`: `--lr-tab-group-nav-justify`; `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`; `tab`: `--lr-tab-group-tab-flex`, `--lr-tab-group-tab-justify`, `--lr-tab-group-tab-white-space`; `tablist`: `--lr-tab-group-tablist-wrap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -159,8 +159,9 @@ selection.
   Vertical strips use native scrolling.
 - `mobileBreakpoint: string = '48rem'` (attribute `mobile-breakpoint`) — maximum allocated inline size
   at which a horizontal drawer-enabled strip moves into its drawer.
-- `noPanels: boolean = false` (attribute `no-panels`, reflected) — renders a navigation landmark
-  with native route links, omits the body and panels, and marks the active route with `aria-current="page"`.
+- `withoutPanels: boolean = false` (attribute `without-panels`, reflected) — renders a navigation
+  landmark with native route links, omits the body and panels, and marks the active route with
+  `aria-current="page"`. Deprecated alias: `noPanels: boolean = false` (`no-panels`, non-reflected).
 - `fixedScrollControls: boolean = false` (reflected, attribute `fixed-scroll-controls`) —
   keeps both controls laid out across an overflowing range. Without it, the start control is hidden
   at the logical start and the end control is hidden at the logical end; an exhausted control is a
@@ -189,7 +190,7 @@ group.show("activity");
 group.focusTab("activity");
 ```
 
-**Navigation without panels.** For routes whose content lives outside the group, set `no-panels`, give each `lr-tab` a route key in `panel` and a destination in `href`, and bind `active` to the current route. The strip becomes a navigation landmark. Its links have native Tab order, Enter and modified-click behavior, and the active route has `aria-current="page"`. Arrow keys and Home/End move focus without changing routes. The group omits the body and panel relationships. Both drawer and More-menu overflow work with these links.
+**Navigation without panels.** For routes whose content lives outside the group, set `without-panels` (legacy alias `no-panels`), give each `lr-tab` a route key in `panel` and a destination in `href`, and bind `active` to the current route. The strip becomes a navigation landmark. Its links have native Tab order, Enter and modified-click behavior, and the active route has `aria-current="page"`. Arrow keys and Home/End move focus without changing routes. The group omits the body and panel relationships. Both drawer and More-menu overflow work with these links.
 
 **Responsive drawer.** Set `overflow="drawer"` on a horizontal tab group to replace the strip with a navigation button at or below its allocated `mobile-breakpoint` (default `48rem`). For example, `<lr-tab-group overflow="drawer" mobile-breakpoint="900px" aria-label="Sections">` names both the button and the drawer. The drawer uses the original tab labels, icons, links, disabled states and selected panel. Choosing a tab follows the usual selection request and events, then returns focus to the button. Above the breakpoint the usual horizontal strip returns. Side placements keep their vertical strip.
 
@@ -334,7 +335,9 @@ The tab buttons themselves take `--lr-tab-group-tab-padding` (default
 `var(--lr-space-s) var(--lr-space-xs)`), `--lr-tab-group-tab-font-size` (default `inherit`),
 `--lr-tab-group-tab-min-block-size` (default `auto`, for a taller touch-friendly strip),
 `--lr-tab-group-tab-flex` (default `0 0 auto`; set `1 1 0%` for equal-width tabs),
-`--lr-tab-group-tab-justify` (default `normal`; set `center` to centre equal-width labels), and
+`--lr-tab-group-tab-justify` (default `normal`; set `center` to centre equal-width labels),
+`--lr-tab-group-tab-max-inline-size` (default `none`; caps each tab of a horizontal strip, where a
+longer label ends in an ellipsis and stays the full accessible name), and
 `--lr-tab-group-tab-white-space` (default `nowrap`; set `normal` to wrap long labels); because the
 group renders the real tab button, these are set on the group or an ancestor, not on `<lr-tab>`.
 `--lr-tab-group-tablist-wrap` (default `nowrap`, or `wrap` under `overflow="wrap"`) sets

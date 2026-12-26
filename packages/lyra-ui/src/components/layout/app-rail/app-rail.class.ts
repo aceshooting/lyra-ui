@@ -434,10 +434,6 @@ export interface LyraAppRailEventMap {
  * @since 4.0.0
  */
 export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    withoutCloseButton: 'withoutClose',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -452,6 +448,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     toggleNavigation: LYRA_DEFAULT_toggleNavigation,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutCloseButton: 'withoutClose',
+  };
 
   constructor() {
     super();

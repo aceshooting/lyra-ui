@@ -7,9 +7,10 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showConnectors` / `show-connectors` since `unreleased`; use property `without-connectors`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `40.0.0` — Charts share the name with-data-table for the visible data table.
-- **Deprecated property** `showValues` / `show-values` since `unreleased`; use property `without-values`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `selectedId` / `selected-id` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a step key, and other collections name such a value a key.
+- **Deprecated property** `showConnectors` / `show-connectors` since `unreleased`; use property `without-connectors`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
+- **Deprecated property** `showValues` / `show-values` since `unreleased`; use property `without-values`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 21 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -45,16 +46,19 @@ or when the admission bound is exceeded.
   dashed bridge connectors from each bar's ending total to the next bar.
 - `withoutValues: boolean = false` (attribute `without-values`, reflected) — leaves out the formatted
   value labels beside each bar.
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in
+  polarity and total legend.
 - `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — toggles visual presentation of
-  the accessible `Step` / `Delta` / `Running Total` data table below the chart. The table button
-  switches it too.
+  the accessible `Step` / `Delta` / `Running Total` data table below the chart. The always-rendered
+  `table-toggle` header button switches it too (no opt-in `data-table-toggle` property is needed).
 - `showConnectors: boolean = true` (attribute `show-connectors`), `showValues: boolean = true` (attribute
   `show-values`) and `showTable: boolean = false` (attribute `show-table`) — deprecated; use the three
   properties above, the first two with the opposite meaning.
 - `formatValue?: (value: number, step?: LyraWaterfallStep) => string` (property only) — custom value
   formatter. Unset, throwing, or nullish results fall back to `Intl.NumberFormat(effectiveLocale)`
   with explicit signs (`+`/`-`) for non-zero deltas.
-- `selectedId?: string` (attribute `selected-id`) — identifier of the currently selected step.
+- `selectedKey?: string` (attribute `selected-key`) — identifier of the currently selected step.
+- `selectedId?: string` (attribute `selected-id`) — deprecated; use `selectedKey` (`selected-key`).
 - `label?: string` (attribute `label`) — accessible chart name. A host `aria-label` takes precedence.
 - `emptyLabel?: string` (attribute `empty-label`) — custom empty-state message when `steps` has no
   valid entries. Defaults to the localized `noData` copy.

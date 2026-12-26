@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ဒေတာမရှိပါ',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: 'အရာများ',
   },
-  item: 'အရာ',
   graphSourceRecords: 'ဂရပ်မှတ်တမ်းများ',
   graphSourceNodes: 'နိုဒ်များ',
   graphSourceEdges: 'အနားများ',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'သတိပေးချက်',
   mediaCardOpenName: '{name} ကို ဖွင့်ရန်',
   map: 'မြေပုံ',
-  model: 'မော်ဒယ်',
   select: 'ရွေးရန်',
   sourceListDefaultLabel: 'အရင်းအမြစ်များ',
   thinkingPanelLabel: 'စဉ်းစားနေသည်',

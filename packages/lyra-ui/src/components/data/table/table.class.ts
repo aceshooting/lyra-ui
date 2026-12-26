@@ -262,10 +262,6 @@ const DEFAULT_PAGE_SIZE = 100;
 export class LyraTable<T = unknown, K extends string | number = string | number> extends LyraElement<
   LyraTableEventMap<T, K>
 > {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -296,6 +292,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, styles, srOnly];
 

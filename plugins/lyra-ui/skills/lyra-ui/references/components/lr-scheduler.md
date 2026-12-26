@@ -20,9 +20,9 @@ Day, week and work-week time-grid views of the same events `lr-calendar` shows b
 component never changes `events`: create, move and resize gestures end in cancelable request
 events the host applies by assigning a new array.
 
-`SchedulerView` accepts `'day' | 'week' | 'work-week'`.
+`LyraSchedulerView` accepts `'day' | 'week' | 'work-week'`.
 
-**Events data.** `events: SchedulerEvent[] = []` (attribute: false). A `SchedulerEvent` is an
+**Events data.** `events: LyraSchedulerEvent[] = []` (attribute: false). A `LyraSchedulerEvent` is an
 `lr-calendar` `CalendarEvent` (`id?`, `date`, `title`, `color?`, `textColor?`, `data?`) plus
 `end?` and `allDay?`, which `lr-calendar` ignores, so one array feeds both components without
 conversion. `date` and `end` accept a `Date`, epoch milliseconds, an ISO day (`YYYY-MM-DD`, an
@@ -37,11 +37,11 @@ segment per day.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-scheduler.js`):
 
-`SchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
+`LyraSchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
 
-`SchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
+`LyraSchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
 
-`SchedulerChangeDetail { readonly event: SchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+`LyraSchedulerChangeDetail { readonly event: LyraSchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
 
 **Properties:**
 
@@ -86,9 +86,9 @@ token change (theme attribute and colour-scheme changes are picked up automatica
 - `lr-range-change` — `{ viewDate, start: Date, end: Date, startDay, endDay }`: navigation changed
   the visible days; fetch that range here. `start` and `end` are midnight in `timeZone`, `startDay`
   and `endDay` the same bounds as ISO days. The end is exclusive: a one-day view ends on the next day.
-- `lr-event-create` — cancelable, `{ start: Date, end: Date, allDay, startDay?, endDay? }`.
-- `lr-event-move` — cancelable, `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
-- `lr-event-resize` — cancelable, same detail; only a timed event's end changes.
+- `lr-event-create-request` — cancelable, `{ start: Date, end: Date, allDay, startDay?, endDay? }`.
+- `lr-event-move-request` — cancelable, `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
+- `lr-event-resize-request` — cancelable, same detail; only a timed event's end changes.
 
 All-day proposals also carry ISO `startDay` and exclusive `endDay`; store those (not `start`, which
 is midnight in `timeZone`) so the record stays all-day on the same days. Unless a listener calls
@@ -102,7 +102,7 @@ visible hours and days; a timed move across midnight carries focus to the next d
 collapsed layout then shows.
 
 ```js
-scheduler.addEventListener('lr-event-move', (event) => {
+scheduler.addEventListener('lr-event-move-request', (event) => {
   const { event: record, start, end, allDay, startDay, endDay } = event.detail;
   const placement = allDay ? { date: startDay, end: endDay, allDay: true } : { date: start, end, allDay: false };
   scheduler.events = scheduler.events.map((item) => item === record ? { ...item, ...placement } : item);
@@ -171,7 +171,7 @@ from its fill, as in `lr-calendar`.
     { id: 'standup', date: '2026-03-10T09:00', end: '2026-03-10T09:30', title: 'Standup' },
     { id: 'offsite', date: '2026-03-11', end: '2026-03-13', title: 'Offsite' },
   ];
-  scheduler.addEventListener('lr-event-create', (event) => {
+  scheduler.addEventListener('lr-event-create-request', (event) => {
     const { start, end } = event.detail;
     scheduler.events = [...scheduler.events, { date: start, end, title: 'New meeting' }];
   });

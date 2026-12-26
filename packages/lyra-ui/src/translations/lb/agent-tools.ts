@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Héchstens {count} Tool-Opriff ginn ugewisen.',
   toolTimelineLoadError: 'D’Tool-Usiicht konnt net geluede ginn.',
   toolSelectLimit: 'Nëmmen déi éischt {count} Tools ginn ugewisen.',
+  item: 'Element',
   testResultsInputTooLarge: 'D’Detailer vun den Testresultater iwwerschreiden d’Affichagelimitt.',
   toolCall: 'Tool-Opruff',
   maximize: 'Maximéieren',

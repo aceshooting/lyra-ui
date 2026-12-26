@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Gan sonraí',
@@ -60,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: 'mír',
     two: 'mhír',
   },
-  item: 'mír',
   graphSourceRecords: 'Taifid an ghraif',
   graphSourceNodes: 'Nóid',
   graphSourceEdges: 'Imill',
@@ -154,7 +152,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Rabhadh',
   mediaCardOpenName: 'Oscail {name}',
   map: 'Léarscáil',
-  model: 'Samhail',
   select: 'Roghnaigh',
   sourceListDefaultLabel: 'Foinsí',
   thinkingPanelLabel: 'Smaointeoireacht',

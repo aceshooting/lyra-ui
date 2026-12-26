@@ -26,10 +26,10 @@ The interactive viewport has a separate accessible name, supplied by `modelViewe
 Listen for `lr-render-error` for source and format failures. The viewer also emits `lr-engine-fallback` when a source, format, engine or WebGL failure leaves the alternative visible.
 
 A bounded, static 3D model and point-cloud preview for glTF, GLB, STL, OBJ, PLY, XYZ and PCD files.
-It renders with the model engine of the optional `@aceshooting/lyra-3d` companion (`pnpm add
-@aceshooting/lyra-3d`), loaded through a lazy `import('@aceshooting/lyra-3d/model')`, and only for a
-nonempty, supported, URL-policy-approved source: an empty `src`, an unsupported format, a blocked
-URL or a browser without WebGL2 downloads neither the model nor the companion. The element has no
+It renders with the model engine of the optional `@aceshooting/lyra-3d` companion
+(`pnpm add @aceshooting/lyra-3d three`), loaded through a lazy `import('@aceshooting/lyra-3d/model')`,
+and only for a nonempty, supported, URL-policy-approved source: an empty `src`, an unsupported format,
+a blocked URL or a browser without WebGL2 downloads neither the model nor the companion. The element has no
 built-in renderer, so a visible text alternative and, whenever `src` passes the safe-download
 policy, a guarded download link stay on screen in every state (idle, loading, ready, empty, failed
 and context lost). The model viewer reaches the companion through the lazy model entry.

@@ -90,10 +90,6 @@ const DECISION_LABEL_KEY: Record<PermissionRuleDecision, string> = {
  * @since 22.0.0
  */
 export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -108,6 +104,10 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     permissionRulesScope: LYRA_DEFAULT_permissionRulesScope,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['rules']);
 

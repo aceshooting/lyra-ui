@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Tiek rādīti ne vairāk kā {count} rīku izsaukumi.',
   toolTimelineLoadError: 'Neizdevās ielādēt rīka skatu.',
   toolSelectLimit: 'Tiek rādīti tikai pirmie {count} rīki.',
+  item: 'vienums',
   testResultsInputTooLarge: 'Testu rezultātu informācija pārsniedz attēlošanas ierobežojumu.',
   toolCall: 'Rīka izsaukums',
   maximize: 'Maksimizēt',

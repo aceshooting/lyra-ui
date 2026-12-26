@@ -116,12 +116,11 @@ signal; stale-result protection does not make an abort-ignoring provider settle 
 
 **Events:** cancelable `lr-show`, followed by `lr-after-show` once the open panel has rendered and its
 enter animation has finished;
-conditionally cancelable `lr-hide` (`detail: LyraLightboxHideDetail = { source: Element }`):
-cancelable before a requested close, non-cancelable when an open instance unmounts. A requested
-close then emits cancelable `lr-close-request` with `{ reason: LyraLightboxCloseReason }`.
-An accepted dismissal sets `open = false` and emits non-cancelable `lr-close` with the same reason
-object. Use
-`lr-close-request` for vetoes and `lr-close` for accepted dismissals.
+a requested close emits cancelable `lr-close-request` with `{ reason: LyraLightboxCloseReason }`.
+An accepted dismissal sets `open = false` and emits non-cancelable `lr-hide`
+(`detail: LyraLightboxHideDetail = { reason: LyraLightboxCloseReason }`) and non-cancelable
+`lr-close` with the same reason object. Use
+`lr-close-request` for vetoes and `lr-hide`/`lr-close` for accepted dismissals (or unmount).
 `lr-after-hide` follows once the exit animation has finished. Both after-events fire straight after
 the render under `prefers-reduced-motion` or a zero duration, `show()`/`hide()` resolve with them,
 and a transition interrupted by the opposite one emits no after-event. The closing surface keeps its

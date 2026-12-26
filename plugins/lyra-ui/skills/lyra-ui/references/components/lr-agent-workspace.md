@@ -7,9 +7,9 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.2.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `composerMaxLength` since `unreleased`; use property `composerMaxlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `composerMinLength` since `unreleased`; use property `composerMinlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `composerReadOnly` since `unreleased`; use property `composerReadonly`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerMaxLength` since `unreleased`; use property `composerMaxlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerMinLength` since `unreleased`; use property `composerMinlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerReadOnly` since `unreleased`; use property `composerReadonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 17 parts, 4 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -165,6 +165,8 @@ RetrievalChunk[] }`) — forwarded from the built-in retrieval results.
   `{ attempt: number; messageId?: string }`, from `@aceshooting/lyra-ui/ai`) — forwarded from the
   built-in agent run. The distinct retry name prevents a rendered message or attachment retry from
   being mistaken for a whole-run retry.
+- `lr-render-error` (`detail: { error: unknown }`) — forwarded from composed message renderers
+  (including `fenceRenderers` failures on `message.text` and `message.parts`).
 
 The original `lr-link-activate` event from built-in Markdown bubbles through the workspace with
 `detail: { href: string }`.
@@ -240,3 +242,6 @@ wins over the shadow stylesheet regardless of specificity.
 
 `streamingRender: MarkdownStreamingRender = 'progressive'` (attribute `streaming-render`, not
 reflected) forwards to each message's `lr-message-parts`. The legacy message text route is unchanged.
+
+`fenceRenderers?: MarkdownFenceRenderers` (property only) forwards to the Markdown of every message,
+with or without `parts`; see `lr-markdown`. Unset shows fenced blocks as code.

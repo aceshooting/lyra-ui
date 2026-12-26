@@ -258,10 +258,6 @@ class LyraAvPlayerBase extends LyraElement<LyraAvPlayerEventMap> {}
  * @since 4.0.0
  */
 export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -285,6 +281,10 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     viewerHighlightLabel: LYRA_DEFAULT_viewerHighlightLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, styles, srOnly];
 

@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'Detuo JSON na klipbọọdụ',
   circularReference: 'Ntụaka na-agba okirikiri',
   copyDiff: 'Detuo ọdịiche',

@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `40.0.0` — Charts share the name with-data-table for the visible data table.
+- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
 - **Optional peers** none
 - **Themeable via** 20 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-flame-graph-padding`
@@ -32,8 +32,8 @@ accessible summary table (`withDataTable`).
 | `search` | `search` | Case-insensitive query matching frame `name`, `category`, or `detail`, highlighting matches and showing non-overlapping matched share. Defaults to `''`. |
 | `differential` | `differential` | Colors frames by regression or improvement relative to `baselineValue`. Defaults to `false`. Reflected. |
 | `focusedId` | `focused-id` | Zoomed root frame ID. Unset shows the full root tree. |
-| `withDataTable` | `with-data-table` | Displays the accessible summary table of top visible frames; the table button switches it too. Defaults to `false`. Reflected. |
-| `showTable` | `show-table` | Deprecated alias of `withDataTable`. Defaults to `false`. Reflected. |
+| `withDataTable` | `with-data-table` | Displays the accessible summary table of top visible frames; the always-rendered `table-toggle` toolbar button switches it too (no opt-in `data-table-toggle` property is needed). Defaults to `false`. Reflected. |
+| `showTable` | `show-table` | Deprecated alias of `withDataTable`. Defaults to `false`. Not reflected. |
 | `label` | `label` | Accessible flame graph name. A host `aria-label` takes precedence. Defaults to `''`. |
 | `paintStats` | — | Readonly statistics from the latest canvas paint (`drawnFrames`, `culledFrames`, `cssWidth`, `cssHeight`, `dpr`), or `null` before first paint. |
 

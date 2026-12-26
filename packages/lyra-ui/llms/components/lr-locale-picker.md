@@ -85,7 +85,7 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   the catalog while the listbox is open keeps keyboard navigation valid: an active row beyond the
   new end is rehomed to the last remaining row. Arrow/Home/End/typeahead changes scroll the active
   owned option into nearest view after render; replacement and disconnect cancel stale scrolls.
-- `searchable: boolean = false` — add a search field inside the open menu. Substring matching
+- `searchable: boolean = false` (reflected) — add a search field inside the open menu. Substring matching
   ignores case and accents across language tags, native names, English names, localized names and
   caller labels; for example, `german` finds Deutsch even in a French interface, where `allemand`
   also matches. Filtering emits no selection events and does not invoke a
@@ -243,7 +243,8 @@ blurs whichever internal control holds focus (trigger, search input or Retry). `
 a consumer-supplied error ("that locale is not enabled for your account"): a non-empty message
 raises `customError` and blocks submission, `''` restores the picker's own computed validity so a
 required picker with nothing committed goes back to `valueMissing`. It survives every
-`value`/`required` change and a form reset. `getForm()` returns the browser-resolved owning form.
+`value`/`required` change and a form reset. `resetValidity()` clears the custom error and
+recomputes intrinsic constraints. `getForm()` returns the browser-resolved owning form.
 
 The open list is a nonmodal overlay: only its topmost owner handles Escape and outside pointer
 dismissal; Escape clears an unfinished search first, then closes and restores the trigger, while

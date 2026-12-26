@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Es mostren com a màxim {count} crides a eines.',
   toolTimelineLoadError: 'No s’ha pogut carregar la vista de l’eina.',
   toolSelectLimit: 'Només es mostren les primeres {count} eines.',
+  item: 'element',
   testResultsInputTooLarge: 'Els detalls dels resultats de proves superen el límit de visualització.',
   toolCall: 'Crida a eina',
   maximize: 'Maximitza',

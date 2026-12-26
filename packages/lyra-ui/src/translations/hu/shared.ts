@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Nincs adat',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'elem',
     other: 'elem',
   },
-  item: 'elem',
   graphSourceRecords: 'Gráfrekordok',
   graphSourceNodes: 'Csomópontok',
   graphSourceEdges: 'Élek',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Figyelmeztetés',
   mediaCardOpenName: 'Megnyitás: {name}',
   map: 'Térkép',
-  model: 'Modell',
   select: 'Kijelölés',
   sourceListDefaultLabel: 'Források',
   thinkingPanelLabel: 'Gondolkodás',

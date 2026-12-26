@@ -130,6 +130,7 @@ misreported as a value-serialization failure.
   over `default` for this same materialization, and additionally renders that field's control
   `readonly` so the locked value is visible and submitted but not editable.
 - `name: string = ''` — submission key for optional native `<form>` participation
+- `defaultValue` (attribute: false) — clone-owned form-reset baseline captured on first render via `FormAssociated`
 - `disabled: boolean = false` (reflected)
 - `customError: string | null = null` (attribute `custom-error`) — reflected consumer validation
   message
@@ -173,6 +174,7 @@ misreported as a value-serialization failure.
   re-runs the validity sync) and a `form.reset()`, matching a native control. The message is
   whole-control state exposed as `errors.base`; it is caller-supplied content and is used verbatim,
   never localized.
+- `resetValidity(): void` — clears only the consumer custom error and recomputes intrinsic schema/value validity.
 - `click(): void` — forwards a host click to the first generated field's control, so the form
   behaves like a single control under both a `<label>`-driven and a programmatic click; a no-op
   while `disabled`.

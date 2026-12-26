@@ -167,10 +167,6 @@ const invert: LyraAliasMapping = (value) => !value;
  * @since 38.3.0
  */
 export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -206,6 +202,10 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     feedbackCommentLabel: LYRA_DEFAULT_feedbackCommentLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['comments']);

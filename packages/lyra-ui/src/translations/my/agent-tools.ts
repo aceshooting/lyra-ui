@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'ကိရိယာခေါ်ဆိုမှု {count} ခုအထိသာ ပြထားသည်။',
   toolTimelineLoadError: 'ကိရိယာပြကွက်ကို ဖွင့်၍ မရပါ။',
   toolSelectLimit: 'ပထမဆုံး ကိရိယာ {count} ခုကိုသာ ပြထားသည်။',
+  item: 'အရာ',
   testResultsInputTooLarge: 'စမ်းသပ်မှုရလဒ် အသေးစိတ်များသည် ပြသနိုင်သည့် ကန့်သတ်ချက်ကို ကျော်လွန်နေသည်။',
   toolCall: 'ကိရိယာခေါ်ဆိုမှု',
   maximize: 'အကြီးဆုံးပြရန်',

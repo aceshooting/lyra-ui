@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Prikazani so samo prvi klici orodij (največ {count}).',
   toolTimelineLoadError: 'Prikaza orodja ni bilo mogoče naložiti.',
   toolSelectLimit: 'Prikazana so samo prva orodja (največ {count}).',
+  item: 'element',
   testResultsInputTooLarge: 'Podrobnosti rezultatov testov presegajo omejitev prikaza.',
   toolCall: 'Klic orodja',
   maximize: 'Maksimiraj',

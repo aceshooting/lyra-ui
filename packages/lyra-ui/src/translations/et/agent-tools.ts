@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Kuvatakse kuni {count} tööriistakutset.',
   toolTimelineLoadError: 'Tööriista vaadet ei õnnestunud laadida.',
   toolSelectLimit: 'Kuvatakse ainult esimesed {count} tööriista.',
+  item: 'üksus',
   testResultsInputTooLarge: 'Testitulemuste üksikasjad ületavad kuvamispiirangu.',
   toolCall: 'Tööriistakutse',
   maximize: 'Maksimeeri',

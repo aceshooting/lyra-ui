@@ -97,7 +97,8 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   rendered as gutter severity markers (distinct shapes for error, warning, and info under both
   standard and `forced-colors` palettes) and an accessible list (`part="diagnostics"`) wired into
   the textarea's `aria-describedby`. Entries with invalid lines, unsupported severities, or blank
-  messages are ignored.
+  messages are ignored. Reassigning the same array reference after mutating it in place is ignored;
+  assign a new array to update diagnostics.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width
   shared by the native textarea and text measurement. Explicit property/attribute assignment wins
   over `--lr-code-editor-tab-size`; otherwise the token controls the rendered tab width. Sanitized

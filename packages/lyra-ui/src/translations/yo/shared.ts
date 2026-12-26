@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Kò sí dátà',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: 'ohun',
   },
-  item: 'ohun',
   graphSourceRecords: 'Àwọn àkọsílẹ̀ gráfù',
   graphSourceNodes: 'Àwọn nóòdù',
   graphSourceEdges: 'Àwọn ìsopọ̀',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Ikilọ',
   mediaCardOpenName: 'Ṣí {name}',
   map: 'Màpù',
-  model: 'Àwòṣe',
   select: 'Yan',
   sourceListDefaultLabel: 'Àwọn orísun',
   thinkingPanelLabel: 'Ń ronú',

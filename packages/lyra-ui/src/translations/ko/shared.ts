@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: '데이터 없음',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: '항목',
   },
-  item: '항목',
   graphSourceRecords: '그래프 레코드',
   graphSourceNodes: '노드',
   graphSourceEdges: '연결선',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: '경고',
   mediaCardOpenName: '{name} 열기',
   map: '지도',
-  model: '모델',
   select: '선택',
   sourceListDefaultLabel: '출처',
   thinkingPanelLabel: '생각 중',

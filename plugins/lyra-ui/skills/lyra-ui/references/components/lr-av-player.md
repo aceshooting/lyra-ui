@@ -175,7 +175,8 @@ selects the owned playback-rate toolbar treatment; `'clear'` uses a white foregr
 gradient scrim, while browser-owned native media controls are unchanged,
 `rates: readonly number[] = [0.75, 1, 1.25, 1.5, 2]` (attribute: false),
 `cues: readonly LyraAvCue[] = []` (attribute: false), `peaks: readonly number[] = []`
-(attribute: false), and `tracks: readonly LyraAvTrack[] = []` (attribute: false). Each collection is
+(attribute: false), `tracks: readonly LyraAvTrack[] = []` (attribute: false), and
+`mediaSession: LyraMediaSessionInput = null` (attribute: false). Each collection is
 normalized synchronously on assignment into a bounded, cloned, frozen snapshot when its legacy
 route is active; mutate by assigning a new collection. The inherited
 anchor-target surface is `highlights: readonly LyraHighlight[] = []` (property only; assign a new
@@ -197,6 +198,17 @@ media rather than the error state. Removing the `src`, `name` or `poster` attrib
 
 `poster` is ignored for audio and is validated with the same safe media-source allowlist as `src`
 before reaching the native video element; an unsafe poster URL is omitted.
+
+**Opt-in Media Session API:** `mediaSession: LyraMediaSessionInput = null` (attribute: false)
+defaults to disabled with zero `navigator.mediaSession` writes. Set `true` to enable with fallback
+metadata from host `aria-label`/`name` and safe video `poster`, or pass a
+`LyraMediaSessionConfig` (`{ title?, artist?, album?, artwork?, skipSeconds? }`). Artwork URLs are
+allowlisted (allowing safe web/blob/relative URLs and `data:image/*`, rejecting executable schemes
+and non-image `data:` URLs), capped at 16 entries, cloned, and frozen. Starting playback claims
+ownership for the host window's `MediaSession`, publishes `MediaMetadata`, syncs safe finite
+`setPositionState()`, and registers `play`, `pause`, `seekbackward`, `seekforward`, and `seekto`
+(using `fastSeek` when available) with per-action error guards. Disabling or disconnecting clears
+only while this player still owns the session, never clobbering a newer active player.
 
 Runtime legacy input is normalized before it reaches media, canvas, or `Intl`: cue/highlight times
 and waveform peaks are clamped to their valid ranges; non-finite native duration/current time

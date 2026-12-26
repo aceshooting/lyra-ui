@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: '最多显示{count}次工具调用。',
   toolTimelineLoadError: '无法加载工具视图。',
   toolSelectLimit: '仅显示前{count}个工具。',
+  item: '项',
   testResultsInputTooLarge: '测试结果详情超出显示上限。',
   toolCall: '工具调用',
   maximize: '最大化',

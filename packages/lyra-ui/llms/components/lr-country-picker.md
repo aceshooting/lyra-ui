@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `25.5.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `flags` / `flags` since `unreleased`; use property `without-flags`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `flags` / `flags` since `unreleased`; use property `without-flags`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 16 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -53,7 +53,7 @@ may display regional-indicator letters; the visible country name remains the ide
 The `flag` CSS part styles decorative flags in both locations.
 
 **Shared field contract.** The country, time-zone and unit pickers compose `lr-select` by default
-and `lr-combobox` when `searchable` is `true` (default `false`). Their catalogs are copied and
+and `lr-combobox` when `searchable` is `true` (default `false`, reflected). Their catalogs are copied and
 frozen; reassign to change rows. Omitted, `undefined` or `null` restores defaults, and `[]` offers
 no options. At most 1024 input rows are examined; invalid rows are skipped, the first valid
 normalized identifier wins, and caller order is preserved. `group` adds headings for contiguous
@@ -124,8 +124,8 @@ listener resolve a user choice or clear by assigning `value`, as in `lr-currency
 `lr-show` proposes opening the options and can be vetoed. `lr-hide` proposes closing them and can
 be vetoed during an ordinary close. `lr-after-show` and `lr-after-hide` report completion.
 `lr-activate` reports activation of an enabled option, including reselection. `lr-clear` reports
-that the clear action emptied the selection. `lr-load-error` reports a failure to load the optional
-searchable picker. The compact control remains available.
+that the clear action emptied the selection. `lr-load-error` (`detail: { error }`) reports a failure
+to load the optional searchable picker. The compact control remains available.
 
 An accepted user choice or clear synchronously updates the form value, then emits one
 `input`, `lr-input`, `change`, `lr-change` sequence. Prefixed details have readonly `value: string`

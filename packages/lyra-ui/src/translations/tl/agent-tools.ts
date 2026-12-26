@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Hanggang {count} tawag ng tool lang ang ipinapakita.',
   toolTimelineLoadError: 'Hindi ma-load ang view ng tool.',
   toolSelectLimit: 'Ang unang {count} tool lang ang ipinapakita.',
+  item: 'item',
   testResultsInputTooLarge: 'Lampas sa limitasyon ng pagpapakita ang mga detalye ng resulta ng pagsubok.',
   toolCall: 'Tawag ng tool',
   maximize: 'Palakihin',

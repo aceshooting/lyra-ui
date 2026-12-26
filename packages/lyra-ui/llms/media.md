@@ -40,3 +40,5 @@
 - [lr-image-editor.md](./media/lr-image-editor.md) — `lr-image-editor`
 - [lr-audio-waveform.md](./media/lr-audio-waveform.md) — `lr-audio-waveform`
 - [lr-barcode.md](./media/lr-barcode.md) — `lr-barcode`
+- [lr-barcode-scanner.md](./media/lr-barcode-scanner.md) — `lr-barcode-scanner`
+- [lr-audio-player.md](./media/lr-audio-player.md) — `lr-audio-player`

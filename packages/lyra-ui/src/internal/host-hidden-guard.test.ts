@@ -28,10 +28,10 @@ describe('hostTokens systemic [hidden] guard', () => {
             display: flex;
           }
         </style>
-        <lr-select id="sel" label="Choice" style="--lr-transition-fast: 0s">
+        <lr-select data-lr-theme-scope id="sel" label="Choice" style="--lr-transition-fast: 0s">
           <lr-option value="a">Alpha</lr-option>
         </lr-select>
-        <lr-popover id="pop" style="--lr-transition-fast: 0s">
+        <lr-popover data-lr-theme-scope id="pop" style="--lr-transition-fast: 0s">
           <button slot="anchor" type="button">Open</button>
           <div>Popover body</div>
         </lr-popover>
@@ -41,7 +41,7 @@ describe('hostTokens systemic [hidden] guard', () => {
         <lr-menu label="Actions">
           <lr-menu-item value="share">
             Share
-            <lr-menu id="sub" slot="submenu" style="--lr-transition-fast: 0s">
+            <lr-menu data-lr-theme-scope id="sub" slot="submenu" style="--lr-transition-fast: 0s">
               <lr-menu-item value="mail">Email</lr-menu-item>
             </lr-menu>
           </lr-menu-item>

@@ -107,6 +107,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Benotzt héchstens {max} Zeechen.',
   feedbackSingleReasonDescription: 'Wielt héchstens ee Grond.',
   suggestionsLabel: 'Virgeschloe Prompten',
+  model: 'Modell',
   selectModel: 'E Modell auswielen…',
   modelSelectNoModels: 'Keng Modeller',
   modelSelectRequired: 'Wielt w.e.g. e Modell aus.',

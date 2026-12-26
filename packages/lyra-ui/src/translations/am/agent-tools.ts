@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'ቢበዛ {count} የመሣሪያ ጥሪዎች ይታያሉ።',
   toolTimelineLoadError: 'የመሣሪያውን እይታ መጫን አልተቻለም።',
   toolSelectLimit: 'የመጀመሪያዎቹ {count} መሣሪያዎች ብቻ ይታያሉ።',
+  item: 'ንጥል',
   testResultsInputTooLarge: 'የሙከራ ውጤቶች ዝርዝር ከማሳያው ገደብ ይበልጣል።',
   toolCall: 'የመሣሪያ ጥሪ',
   maximize: 'አሳድግ',

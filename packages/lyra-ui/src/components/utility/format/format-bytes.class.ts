@@ -8,7 +8,7 @@ import { byteFormat, formatByteAmount, formatWithFallbacks, type LyraFormatBytes
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_formatIecUnit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_formatIecUnit } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

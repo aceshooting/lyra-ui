@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
   noData: 'データなし',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: '件',
   },
-  item: '件',
   graphSourceRecords: 'グラフのレコード',
   graphSourceNodes: 'ノード',
   graphSourceEdges: 'エッジ',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: '警告',
   mediaCardOpenName: '{name} を開く',
   map: '地図',
-  model: 'モデル',
   select: '選択',
   sourceListDefaultLabel: '出典',
   thinkingPanelLabel: '思考',

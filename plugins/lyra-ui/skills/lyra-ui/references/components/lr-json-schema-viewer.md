@@ -33,7 +33,8 @@ region's accessible name; no visible heading, so an empty value falls back to th
 properties/patternProperties/additionalProperties/items, readonly required/enum/examples,
 `multipleOf`/`exclusiveMinimum`/`exclusiveMaximum`/`uniqueItems`/`deprecated`, composition and
 conditional branches (`oneOf`/`anyOf`/`allOf`/`not`/`if`/`then`/`else`), and const/default while
-preserving unknown schema keywords. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
+preserving unknown schema keywords. A sub-schema is a `JsonSchemaNode` or a boolean, and `schema` itself also
+accepts `true` and `false`, which read back as `{}` and `{ not: {} }`. `SchemaValidationIssue = { path: string; message: string; severity?: 'error' | 'warning'
 | 'info' }`. At runtime, a Swagger-style boolean or string `required` keyword is treated as no
 JSON-Schema required-property list, and named as an omitted keyword, instead of rejecting the entire tree.
 

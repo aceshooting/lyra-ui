@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 12 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -46,12 +46,12 @@ are those documented for `lr-histogram`.
 `yLabel: string | null = null` (`y-label`), `withoutZeroBaseline: boolean = false`
 (`without-zero-baseline`), `scaleType: LyraChartScaleType = 'linear'` (`scale-type`),
 `maxRecords: number = 1000` (`max-records`; a `distribution` must fit every bin),
-`withoutLegend: boolean = false` (`without-legend`), `withoutTooltip: boolean = false`
-(`without-tooltip`), `legendPosition: LyraChartLegendPosition = 'top'` (`legend-position`;
+`withoutLegend: boolean = false` (`without-legend`, reflected), `withoutTooltip: boolean = false`
+(`without-tooltip`, reflected), `legendPosition: LyraChartLegendPosition = 'top'` (`legend-position`;
 `start`/`end` are logical, `left`/`right` stay physical under RTL, `auto` picks an end-side
 legend above 480px and a bottom legend below), `hiddenDatasets`, `datasetKeys`,
-`hiddenDatasetKeys`, `withDataTable: boolean = false` (`with-data-table`),
-`dataTableToggle: boolean = false` (`data-table-toggle`), `syncGroup: string = ''`
+`hiddenDatasetKeys`, `withDataTable: boolean = false` (`with-data-table`, reflected),
+`dataTableToggle: boolean = false` (`data-table-toggle`, reflected), `syncGroup: string = ''`
 (`sync-group`), `annotations` (x positions are zero-based bin indexes),
 `axes: LyraChartAxes = 'both'`, `grid: LyraChartGrid = 'both'`, `valueFormatter` (tick, tooltip
 and table surfaces) and `formatter`. `labels` and `datasets` are derived and read-only.
@@ -64,9 +64,11 @@ and table surfaces) and `formatter`. `labels` and `datasets` are derived and rea
 
 **Slots:** `data-table`. **CSS parts:** `base`, `plot`, `limit`, `error`, plus the forwarded
 `data-table`, `data-table-toggle`, `description`, `legend`, `legend-item`, `legend-item-hidden`,
-`legend-swatch` and `sync-crosshair`. Bars paint from `--fill-color-1` through `--fill-color-6`,
-falling back to `--lr-chart-color-N`; the `--lr-chart-*` tokens style the plot as on
-`lr-lite-chart`.
+`legend-swatch` and `sync-crosshair`. Bars paint from `--lr-histogram-fill-color-1`,
+`--lr-histogram-fill-color-2`, `--lr-histogram-fill-color-3`, `--lr-histogram-fill-color-4`,
+`--lr-histogram-fill-color-5`, and `--lr-histogram-fill-color-6` (with legacy `--fill-color-1`
+through `--fill-color-6` accepted as fallback aliases), falling back to `--lr-chart-color-N`; the
+`--lr-chart-*` tokens style the plot as on `lr-lite-chart`.
 
 ```html
 <script type="module">

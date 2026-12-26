@@ -7,7 +7,9 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `appearance` / `appearance` since `unreleased`; use property `frame="card" or frame="plain"`; removal not before `41.0.0` — Container treatments across components use the shared frame vocabulary ('card' | 'plain').
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `searchTerm` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Optional peers** none
 - **Themeable via** 67 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -60,7 +62,10 @@ changing borrowed row content or callback-dependent external state in place.
 
 **Properties:**
 
-- `appearance: 'outlined' | 'plain' = 'outlined'` (`appearance`, reflected).
+- `frame: 'card' | 'plain' = 'card'` (`frame`, reflected) — bounded card or borderless container
+  treatment.
+- `appearance: 'outlined' | 'plain' = 'outlined'` (`appearance`, deprecated) — deprecated alias of
+  `frame` (`'outlined'` maps to `'card'`, `'plain'` maps to `'plain'`).
 - `childRows: string | ((row) => readonly Row[] | undefined) | null = null` (`child-rows`) — dot path or
   callback for nested rows. Tree sorting stays within each parent and paging keeps a subtree with
   its top-level parent. Projection is iterative, cycle-safe, and bounded to `maxRows` total rows and
@@ -113,7 +118,7 @@ changing borrowed row content or callback-dependent external state in place.
 - `loading: boolean = false` (`loading`, reflected).
 - `maxMultiSort: number = 0` (`max-multi-sort`) — zero means unlimited; the oldest sort is dropped
   when a positive limit is reached.
-- `page: number = 0` (`page`, reflected) — zero-based.
+- `page: number = 1` (`page`, reflected) — one-based.
 - `pageCount: number` (read-only, JS-only).
 - `paginationFormat: 'standard' | 'compact' = 'standard'` (`pagination-format`) selects the numbered pager or page field. Set `paginationWithSummary` (`pagination-with-summary`) to show the item range in `page-summary`. Grouped client pages count top-level groups.
 - `unknownTotal: boolean = false` (`unknown-total`) enables an open-ended server pager: previous/next around a page-number field, with no page count or summary. Set `hasNext` (`has-next`, defaults to true) to false at the final page.
@@ -130,7 +135,8 @@ changing borrowed row content or callback-dependent external state in place.
 - `rowKey: string | ((row: Row) => DataGridKey | null | undefined) | null = null` (`row-key`) — dot
   path/callback for stable identity. Selection/expansion keys accept iterables and read back frozen.
 - `searchFn: ((value, term, row) => boolean) | null = null` (JS-only).
-- `searchTerm: string = ''` (JS-only).
+- `query: string = ''` (`query`) — controlled global search query.
+- `searchTerm: string = ''` (JS-only, deprecated) — deprecated alias of `query`.
 - `selectable: '' | 'single' | 'multiple' | 'none' = 'none'` (`selectable`, reflected) — a bare
   `selectable` attribute means `multiple`.
 - `selectableRows: ((row) => boolean) | null = null` (JS-only).
@@ -160,7 +166,7 @@ changing borrowed row content or callback-dependent external state in place.
 - `withoutSortRemoval: boolean = false` (`without-sort-removal`, reflected).
 - `withSearch: boolean = false` (`with-search`, reflected).
 
-`DataGridColumn<Row>` accepts `id`, dot-path `field`, `label`, `align`, numeric `width` /
+`DataGridColumn<Row>` accepts `id`, dot-path `field`, `label`, `align`, `cellAlign(row)`, numeric `width` /
 `minWidth` / `maxWidth`, `flex`, `formatter(value, row)`, `cellTitle(row)`, computed `value(row)`,
 `sortable`, `sortFn`, `comparator`, `sortDescFirst`, `sortUndefined`, `searchable`, `filterable`,
 `filterType`, `filterFn`, `hidden`, `hideable`, `resizable`, `movable`, `pinnable`, `pinned`,
@@ -169,6 +175,8 @@ changing borrowed row content or callback-dependent external state in place.
 action column: its formatter receives `undefined`, and it is not sorted or searched by default.
 An omitted or explicitly blank (or whitespace-only) `label` both render the same humanized
 `field`/`id` fallback for the header cell — only a non-blank `label` overrides it.
+`cellAlign(row)` aligns one body cell in a column that mixes texts and numbers; `undefined` keeps
+`align`, which the header and footer always follow.
 `cellTitle(row) => string | undefined` mirrors `<lr-table>`'s `columns[].cellTitle`, setting the
 native `title` for ellipsized text or a timestamp behind relative text. Returning `undefined` or
 `''` omits `title`, preserving an ancestor's tooltip.
@@ -220,7 +228,7 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   (`{ source, rejected }`, each `{ rowKey, columnId, value, message }`) reports every rejection.
 - Every change (`source`: `'editor' | 'paste' | 'cut' | 'clear' | 'undo' | 'redo'`) is proposed
   by cancelable `lr-cell-edit-request` (`{ source, changes }`, each
-  `{ rowKey, columnId, row, previousValue, value }`) before it replaces the rows in `data`, then
+  `{ rowKey, columnId, columnKey, row, previousValue, value }`) before it replaces the rows in `data`, then
   `lr-cell-edit` (`{ source, changes, data }`, each change also carrying `nextRow`). Veto to persist
   or own the data yourself (controlled hosts keep their own history); a listener that replaces
   `data`, disconnects the grid or turns `editable` off retires the proposal. Setters run only after
@@ -398,19 +406,19 @@ keeps the previous width and discards preview. Only a primary-button drag resize
 double-click without movement emits neither event. `pointerup` commits; cancel/lost capture restores the
 exact pre-gesture width, emits it with `finished: false` after live movement, never canceled
 `finished: true`. `lr-data-error`, `lr-filter-change`, `lr-page-change`;
-`lr-search-change` (`{ searchTerm }` after user edits/clears `with-search`, not programmatic
+`lr-search-change` (`{ query }` plus deprecated `searchTerm` after user edits/clears `with-search`, not programmatic
 writes); `lr-row-collapse`, `lr-row-expand`, `lr-group-collapse`, and `lr-group-expand` (`{ key, columnId, value, rows }` group snapshots); `lr-row-select` (canonical
 `{ selectedRowKeys, selectedRows }`, plus `selectedKeys`);
 row expand/collapse details use canonical `rowKey` plus mirrored `key`. Cancelable
-`lr-sort-request` (readonly `{ sort }`) precedes `lr-sort-change`; veto leaves sort unchanged
+`lr-sort-request` (readonly `{ phase: 'request', sort, sortKey, sortDir }`) precedes `lr-sort-change` (`{ phase: 'commit', sort, sortKey, sortDir }`); veto leaves sort unchanged
 and suppresses `lr-sort-change`.
 Cancelable `lr-row-select-request` proposes frozen `{ selectedRowKeys }` before `lr-row-select`; veto
 keeps the selection and suppresses `lr-row-select`. Cancelable `lr-row-expand-request` proposes
-`{ row, rowKey, key, expanded }` before `lr-row-expand` or `lr-row-collapse`; veto leaves the row
+`{ row, rowKey, expanded }` before `lr-row-expand` or `lr-row-collapse`; veto leaves the row
 unchanged. Each user selection, sort or row expansion emits exactly one request and, when accepted,
 one commit event; a user group expansion is not cancelable and emits only `lr-group-expand` or
 `lr-group-collapse`.
-`lr-before-page-change` proposes zero-based `{ page, pageSize, offset }` for page navigation and page-size changes; `offset` is `page * pageSize`, and `lr-page-change` and each `dataSource` request carry the same `offset`. An accepted pager activation also emits `lr-activate` with zero-based `{ value }`, including activation of the current page.
+`lr-before-page-change` proposes one-based `{ page, pageSize, offset }` for page navigation and page-size changes; `offset` is `(page - 1) * pageSize`, and `lr-page-change` and each `dataSource` request carry the same `offset`. An accepted pager activation also emits `lr-activate` with one-based `{ value }`, including activation of the current page.
 `lr-cell-edit-request` (cancelable `{ source, changes }`), `lr-cell-edit` (`{ source, changes, data }`),
 `lr-cell-edit-invalid` (`{ source, rejected }`) and `lr-cell-range-change` (`{ range }`) carry the
 editing and cell-range contract described under **Editing, cell ranges and clipboard**.

@@ -7,7 +7,7 @@
 - **Family** `components/retrieval/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.1.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
-- **Deprecations** none
+- **Deprecated property** `withoutFocusButton` / `without-focus-button` since `unreleased`; use property `without-focus`; removal not before `41.0.0` — Action-hiding booleans omit the redundant -button suffix.
 - **Optional peers** none
 - **Themeable via** 9 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -55,7 +55,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape
   forwarded to both `lr-chunk-inspector` and `lr-provenance-panel`
 - `groupByRelation: boolean = false` (attribute `group-by-relation`) — forwarded to `lr-neighbor-list`
 - `expandable: boolean = false` — forwarded to `lr-neighbor-list`
-- `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — forwarded to
+- `withoutFocus: boolean = false` (attribute `without-focus`, reflected; legacy
+  `withoutFocusButton` / `without-focus-button` deprecated) — forwarded to
   `lr-entity-card`.
 - `headingLevel?: LyraHeadingLevel` (attribute `heading-level`) — forwarded to `lr-entity-card`'s
   title, so the entity heading can sit at the page's outline level; `'none'` drops its heading

@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'Cóipeáil an JSON chuig an ngearrthaisce',
   circularReference: 'Tagairt chiorclach',
   copyDiff: 'Cóipeáil an difríocht',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Panglobana {count} panggilan pakakas nu dipintonkeun.',
   toolTimelineLoadError: 'Pintonan pakakas teu bisa dimuat.',
   toolSelectLimit: 'Ngan {count} pakakas munggaran nu dipintonkeun.',
+  item: 'item',
   testResultsInputTooLarge: 'Rincian hasil tés ngaleuwihan wates tampilan.',
   toolCall: 'Panggilan pakakas',
   maximize: 'Gedékeun',

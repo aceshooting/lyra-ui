@@ -85,7 +85,7 @@ import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionIndexed, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_codeRegionWithLanguageIndexed, LYRA_DEFAULT_copyCode, LYRA_DEFAULT_copyCodeIndexed, LYRA_DEFAULT_markdownTableRegionIndexed } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_markdownTableRegion } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_markdownTableRegion, LYRA_DEFAULT_open, LYRA_DEFAULT_popover, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 type MarkdownProgressiveRuntime = typeof import('./markdown-progressive-runtime.js');
@@ -245,12 +245,21 @@ class LyraMarkdownRuntimeElement extends LyraElement<MarkdownRuntimeEventMap> {
     codeRegionIndexed: LYRA_DEFAULT_codeRegionIndexed,
     codeRegionWithLanguage: LYRA_DEFAULT_codeRegionWithLanguage,
     codeRegionWithLanguageIndexed: LYRA_DEFAULT_codeRegionWithLanguageIndexed,
+    collapse: LYRA_DEFAULT_collapse,
     copiedToClipboard: LYRA_DEFAULT_copiedToClipboard,
+    copy: LYRA_DEFAULT_copy,
     copyCode: LYRA_DEFAULT_copyCode,
     copyCodeIndexed: LYRA_DEFAULT_copyCodeIndexed,
     copyFailed: LYRA_DEFAULT_copyFailed,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
+    loading: LYRA_DEFAULT_loading,
+    map: LYRA_DEFAULT_map,
     markdownTableRegion: LYRA_DEFAULT_markdownTableRegion,
     markdownTableRegionIndexed: LYRA_DEFAULT_markdownTableRegionIndexed,
+    open: LYRA_DEFAULT_open,
+    popover: LYRA_DEFAULT_popover,
+    select: LYRA_DEFAULT_select,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 }

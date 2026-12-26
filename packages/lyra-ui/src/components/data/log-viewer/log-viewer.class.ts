@@ -205,10 +205,6 @@ export type {
  * @since 38.3.0
  */
 export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -255,6 +251,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['levels']);

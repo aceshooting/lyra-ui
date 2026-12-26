@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-3d`, `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 25 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 25 parts, 16 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `video-wrapper`: `--lr-video-radius`, `--lr-video-shadow`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -17,7 +17,7 @@
 
 ## `lr-video`
 
-Experimental inline native video player with custom controls, safe declarative sources/tracks,
+Inline native video player with custom controls, safe declarative sources/tracks,
 selectable captions, and bounded WebVTT thumbnail previews. It mirrors the public Web Awesome Video
 API under the `lr-` prefix. Import the granular registration entry with
 `import '@aceshooting/lyra-ui/components/lr-video.js'`.
@@ -56,8 +56,8 @@ accepted), `duration: number = 0` (live/read-only in normal use), `iconLibrary: 
 and `pause()`, since assigning it throws in strict-mode code), `poster: string = ''`, `preload: 'auto'
 | 'metadata' | 'none' = 'metadata'`, `playbackRate: number = 1` (attribute `playback-rate`;
 clamped to the native `0.0625..16` range, removing the attribute restores `1`, and native rate
-changes update it, matching `lr-av-player`), `src: string = ''`, `thumbnails: string = ''`, `title: string =
-''`, and `volume: number = 1`. The private native `<video>` always carries `playsinline`; native
+changes update it, matching `lr-av-player`), `src: string = ''`, `thumbnails: string = ''`, `title: string = ''`, `volume: number = 1`, and
+`mediaSession: LyraMediaSessionInput = null` (attribute: false). The private native `<video>` always carries `playsinline`; native
 browser controls stay disabled because the selected Lyra preset owns the control surface.
 `autoplayOnVisible` does not start a video merely because it is visible: it pauses a currently
 playing video when it leaves view and resumes only that visibility-owned pause when it returns.
@@ -75,7 +75,7 @@ realm. While the poster is visible, its button is the only exposed play action; 
 control-bar play toggle is hidden until the poster is dismissed.
 
 **Player sizing:** `aspectRatio: 'fixed' | 'auto' = 'fixed'` (`aspect-ratio`, reflected) uses
-`--aspect-ratio` by default. In `auto`, the player adopts the native video's display dimensions
+`--lr-video-aspect-ratio` (falling back to legacy `--aspect-ratio`, default `16 / 9`) by default. In `auto`, the player adopts the native video's display dimensions
 when metadata arrives and updates on native video resize. It uses the CSS ratio while those
 dimensions are unavailable. `fit: 'default' | 'contain' = 'default'` (reflected) controls how the
 player fills its allocation. `contain` centers the player within the available width and height
@@ -165,15 +165,17 @@ volume range's `aria-valuetext` is its locale-formatted percentage. Before durat
 the same range remains in the DOM as a disabled `0..0` control with its value text intact,
 avoiding a disappearing/reappearing semantic target.
 
-**Themeable custom properties:** `--aspect-ratio` (default `16 / 9`, the fixed player surface
-ratio and the fallback while auto dimensions are unavailable),
+**Themeable custom properties:** `--lr-video-aspect-ratio` (default `16 / 9`, the fixed player
+surface ratio and the fallback while auto dimensions are unavailable; legacy `--aspect-ratio`
+accepted as fallback),
 `--lr-video-radius` (default `var(--lr-radius)`, corner radius of `video-wrapper`),
 `--lr-video-shadow` (default `none`, box shadow of `video-wrapper`),
-`--controls-background` (default
-`var(--lr-color-overlay-strong)`), `--controls-color` (default
-`var(--lr-color-on-strong-overlay)`), and
-`--poster-play-button-background` (default `var(--lr-color-surface-overlay)`). These exact names are
-kept for mechanical Web Awesome migration. Lyra also supplies
+`--lr-video-controls-bg` (default `var(--lr-color-overlay-strong)`; legacy `--controls-background`
+accepted as fallback), `--lr-video-controls-color` (default `var(--lr-color-on-strong-overlay)`;
+legacy `--controls-color` accepted as fallback), and
+`--lr-video-poster-play-button-bg` (default `var(--lr-color-surface-overlay)`; legacy
+`--poster-play-button-background` accepted as fallback). The canonical `--lr-video-*` tokens win
+when both are set, while the unprefixed aliases remain as compatibility fallbacks. Lyra also supplies
 `--lr-video-poster-play-button-hover-bg` (default is the existing hover color mix) and
 `--lr-video-poster-play-button-hover-border-color` (default `var(--lr-color-brand)`), plus
 `--lr-video-poster-play-button-active-bg` for its press. The control-bar buttons, selects and volume
@@ -182,12 +184,14 @@ take `--lr-video-controls-hover-bg`, `--lr-video-controls-hover-border-color` (d
 fill mixed one step further.
 
 Caption and playback-rate selectors remain native `<select>` controls with decorative, pointer-inert
-chevrons; their option foreground and background inherit `--controls-color` and
-`--controls-background`. Controls, elapsed/title text, caption text, and selectors consistently use
-the semantic strong-overlay foreground. The fallback remains legible in light and dark themes.
+chevrons; their option foreground and background inherit `--lr-video-controls-color` (or legacy
+`--controls-color`) and `--lr-video-controls-bg` (or legacy `--controls-background`). Controls,
+elapsed/title text, caption text, and selectors consistently use the semantic strong-overlay
+foreground. The fallback remains legible in light and dark themes.
 The poster play button and its glyph instead default to `--lr-color-text` against their
-`--lr-color-surface-overlay` surface. An explicit `--controls-color` retains final precedence on
-both poster and overlay controls, and forced-colors mode remains UA-owned.
+`--lr-color-surface-overlay` surface. An explicit `--lr-video-controls-color` (or legacy
+`--controls-color`) retains final precedence on both poster and overlay controls, and forced-colors
+mode remains UA-owned.
 
 **RTL behavior:** surrounding controls follow the inherited direction, while the elapsed-media axis
 stays physical left-to-right. Native ArrowRight advances and ArrowLeft rewinds the timeline in both
@@ -221,3 +225,13 @@ The picture-in-picture control stays available while a session is active, so it 
 left even after entry is withdrawn. Thumbnail track timestamps follow the WebVTT grammar
 (`mm:ss.ttt` or `hh:mm:ss.ttt`, minutes and seconds below 60); any other timing line skips its cue.
 Thumbnail image URLs are checked against the video's own document.
+
+**Opt-in Media Session API:** `mediaSession` defaults to `null` (disabled; zero
+`navigator.mediaSession` writes). Assign `true` to use `title` and safe `poster` fallbacks or a
+`LyraMediaSessionConfig` (`{ title?, artist?, album?, artwork?, skipSeconds? }`) for explicit
+metadata and seek step. Artwork URLs are allowlisted (blocking executable schemes and non-image
+`data:` URLs), capped at 16 entries, cloned, and frozen. Playback claims session ownership, syncs
+finite `setPositionState()`, registers guarded `play`, `pause`, `seekbackward`, `seekforward`, and
+`seekto` (`fastSeek` when available) handlers, and clears cleanly on disconnect or disable without
+overwriting a newer owner. When nested inside an `<lr-video-playlist>` with Media Session enabled,
+the playlist coordinates ownership and track navigation.

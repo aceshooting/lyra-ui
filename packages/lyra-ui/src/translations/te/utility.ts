@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'JSONను క్లిప్‌బోర్డ్‌కు కాపీ చేయండి',
   circularReference: 'చక్రీయ సూచన',
   copyDiff: 'మార్పుల తేడాను కాపీ చేయండి',

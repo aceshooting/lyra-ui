@@ -157,10 +157,6 @@ export interface LyraSequencePlaybackEventMap {
  * @since 9.0.0
  */
 export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -178,6 +174,10 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     previous: LYRA_DEFAULT_previous,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, styles];
 

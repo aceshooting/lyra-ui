@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Data ezali te',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'eloko',
     other: 'biloko',
   },
-  item: 'eloko',
   graphSourceRecords: 'Ba enregistrements ya graphe',
   graphSourceNodes: 'Ba nœud',
   graphSourceEdges: 'Ba arêtes',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Likebisi',
   mediaCardOpenName: 'Fungola {name}',
   map: 'Karte',
-  model: 'Modèle',
   select: 'Pona',
   sourceListDefaultLabel: 'Ba source',
   thinkingPanelLabel: 'Kokanisa',

@@ -48202,7 +48202,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "fd2002823c83778634693a53d226b3e92d7ed962da551b1ca21ae9a8d2e81d25",
+      "manifestSha256": "fbacf93a8d93f36de21e4da10715960ac14465904ef4e38c35eb8adbaedbcff4",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -48224,6 +48224,7 @@
         "lr-artifact-panel",
         "lr-attachment-chip",
         "lr-attachment-trigger",
+        "lr-audio-player",
         "lr-audio-visualizer",
         "lr-audio-waveform",
         "lr-av-player",
@@ -48234,6 +48235,7 @@
         "lr-bar-chart",
         "lr-bar-list",
         "lr-barcode",
+        "lr-barcode-scanner",
         "lr-bottom-nav",
         "lr-box-plot",
         "lr-branch-picker",
@@ -48423,6 +48425,7 @@
         "lr-number-ticker",
         "lr-openapi-viewer",
         "lr-option",
+        "lr-org-chart",
         "lr-otp-input",
         "lr-page",
         "lr-page-rail",

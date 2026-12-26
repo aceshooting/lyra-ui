@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Teu aya data',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: 'item',
   },
-  item: 'item',
   graphSourceRecords: 'Rékaman graf',
   graphSourceNodes: 'Node',
   graphSourceEdges: 'Tumbu',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Pépéling',
   mediaCardOpenName: 'Buka {name}',
   map: 'Peta',
-  model: 'Modél',
   select: 'Pilih',
   sourceListDefaultLabel: 'Sumber',
   thinkingPanelLabel: 'Pamikiran',

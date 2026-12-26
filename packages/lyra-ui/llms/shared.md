@@ -64,6 +64,11 @@ In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
 `lr-link-activate` by default without opening external links. Review `event.detail.href`
 before opening a destination. Reserve `links="native"` for trusted files.
 
+For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>` and review
+[Migrating from Lyra 38 to Lyra 39](./migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38)
+and `CHANGELOG.md` for unified request events, table row reuse, large-tree windowing, progressive
+Markdown streaming, closed peer loader subpaths, and renamed options.
+
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
 registration-free `.class.js` subpath, the split SSR/hydration entries, and the current style API.
@@ -135,7 +140,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 348
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 351
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -291,38 +296,46 @@ also renders that component.
 
 `@aceshooting/lyra-cdn` is a companion package with a pre-bundled build of every component: lit,
 tslib, Floating UI, every optional peer, the locale catalogs and the `@aceshooting/lyra-gen`,
-`@aceshooting/lyra-docs`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d` and
-`@aceshooting/lyra-flags` companions are inlined into relative, code-split chunks, so one tag is the
-whole install. Only the chunks of the components the page renders are fetched.
+`@aceshooting/lyra-docs`, `@aceshooting/lyra-live`, `@aceshooting/lyra-map`, `@aceshooting/lyra-3d`
+and `@aceshooting/lyra-flags` companions are inlined into relative, code-split chunks, so one tag is
+the whole install. Only the chunks of the components the page renders are fetched.
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/theme.css">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn@VERSION/dist/lyra-ui.loader.js"></script>
 
-<lr-button variant="primary">Save</lr-button>
+<lr-button variant="brand">Save</lr-button>
 <lr-markdown math content="**Total:** $x^2$"></lr-markdown>
 ```
 
 It versions together with `@aceshooting/lyra-ui`; pin an exact version in production. Also published
-beside the loader: `theme.css`, `theme-core.css`, `density.css`, `accents.css`, `accent-roles.css`,
-`design-tokens.css`, `native.css`, `utilities.css` and `docx-editor.css`.
+beside the loader: every public `@aceshooting/lyra-ui` stylesheet (`theme.css`, `theme-core.css`,
+`density.css`, `accents.css`, `accent-roles.css`, `preferences.css`, `design-tokens.css`,
+`tokens-root.css`, `native.css`, `reservations.css`, `utilities.css`, `palette.css`,
+`looks/{shadcn,material,data,terminal,high-contrast}.css`, `surfaces/glass.css`) plus
+`docx-editor.css`.
 
 - The loader starts the autoloader on `DOMContentLoaded` (immediately when the document is already
-  parsed) and keeps watching insertions. It injects no styles or inline script.
+  parsed) and keeps watching insertions. It injects no styles or inline script (pages with a strict
+  CSP need no `'unsafe-inline'`; cross-origin PDF/MapLibre workers need `worker-src 'self' blob:`).
 - Every optional peer is bundled, so every component is enabled: charts, maps, PDF, Office, e-book,
   e-mail and calendar viewers, Markdown with math and syntax highlighting, 3D views and flags. The
   workers PDF.js, lyra-map, MapLibre and lyra-3d need ship beside the chunks and are configured
   automatically, including from a cross-origin CDN; lyra-3d's layout and model workers fall back to
   the main thread there, as they do wherever a module worker cannot start.
-- The catalog for the document's `lang` loads automatically, and again when it changes: the exact
-  tag when one ships, otherwise its base language (`fr-FR` uses `fr`). The loader re-exports
-  `loadLyraLocale()` for other languages on the page.
-- `<lr-gen-view>`, `<lr-gen-devtools>` and `<lr-docx-editor>` load when they first appear, and
-  `<lr-flag>` resolves country and language flags without registering a flag peer. The APIs are
-  modules beside the loader: `dist/lyra-gen.js` (the lyra-gen root plus both elements),
-  `dist/lyra-docs.js` (the DOCX contracts plus the editor) and `dist/phone-numbers.js`
+- The catalog for the document's `lang` loads automatically, and again when it changes (including
+  under manual `start()`): the exact tag when one ships, otherwise the closest shipped tag in the
+  same script (`fr-FR` uses `fr`, `no`/`no-NO` uses `nb`). The loader re-exports `loadLyraLocale()`
+  for other languages on the page.
+- `<lr-gen-view>`, `<lr-gen-devtools>`, `<lr-docx-editor>`, `<lr-xlsx-editor>` and `<lr-live-chat>`
+  load when they first appear, and `<lr-flag>` resolves country and language flags without
+  registering a flag peer. The APIs are modules beside the loader: `dist/lyra-gen.js` (the lyra-gen
+  root plus both elements), `dist/lyra-docs.js` (the DOCX contracts plus `<lr-docx-editor>`),
+  `dist/lyra-docs-xlsx.js` (the XLSX contracts plus `<lr-xlsx-editor>`), `dist/lyra-live.js` (the
+  lyra-live root plus `<lr-live-chat>`) and `dist/phone-numbers.js`
   (`el.adapter = await loadPhoneNumberAdapter()` gives `<lr-phone-input>` the bundled
-  `libphonenumber-js`). Link `docx-editor.css` on pages that render the editor.
+  `libphonenumber-js`). Link `docx-editor.css` on pages that render `<lr-docx-editor>`;
+  `<lr-xlsx-editor>` needs no separate stylesheet.
 - Script attributes: `data-lyra-optional-peers` narrows the enabled peers to a comma-separated list
   (`none` disables them all; the default is every peer), `data-lyra-autoload-events`, the opt-out
   `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`), which loads the module without
@@ -409,7 +422,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@38/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@VERSION/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }
@@ -688,9 +701,9 @@ transcript-feed is the current scroll-follow state; `map.legendOpen` is disclosu
 `poll-status.active` is runtime activity; `callout.open` is its current visibility; and
 `pagination.hasNext` and `table.hasNext` report availability when a server total is unknown.
 `accordion-item.isTabbable` is a property-only internal state, with no public attribute.
-`number-input.withoutSpinButtons` intentionally hides duplicate browser spin chrome beside the
-component's own steppers; its presence-based `true` default accepts the literal HTML value
-`"false"`. These true-default properties remain intentional and accept that literal value.
+`number-input.withNativeSpinButtons` opts into browser spin chrome (superseding the deprecated
+true-default inverse `withoutSpinButtons`). The remaining true-default properties above are
+intentional and accept the literal HTML value `"false"`.
 
 ### Large collection sources
 
@@ -976,9 +989,11 @@ first arrives are replayed when it does, so pages that never use external labels
 - **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
   `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
   `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`,
-  `lr-code-editor`, `lr-otp-input`, `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`,
-  `lr-date-time-input`, `lr-phone-input`, `lr-country-picker`, `lr-currency-picker`,
-  `lr-time-zone-picker`, `lr-unit-picker`, `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
+  `lr-code-editor`, `lr-editable`, `lr-key-value-input`, `lr-search-query-input`,
+  `lr-transfer-list`, `lr-tree-select`, `lr-checkbox`, `lr-radio`, `lr-switch`, `lr-otp-input`,
+  `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`, `lr-date-time-input`, `lr-phone-input`,
+  `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`,
+  `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
   equivalent with the same `setValidity`/default-capture behavior — `lr-slider` because its value
   is numeric (and its range submission has two entries), `lr-combobox` because its value
   can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
@@ -1002,10 +1017,11 @@ The display choice affects the `form-control-label` part only: hint/error text, 
 relationships, required semantics and validation are unchanged. It does not hide the whole control.
 The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-recurrence-input`,
 `lr-native-time-input`, `lr-time-input`, `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`,
-`lr-rich-text-editor`, `lr-code-editor`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
-`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
-`lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`
-and `lr-voice-picker`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
+`lr-rich-text-editor`, `lr-code-editor`, `lr-key-value-input`, `lr-search-query-input`,
+`lr-transfer-list`, `lr-tree-select`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
+`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`,
+`lr-token-input`, `lr-locale-picker`, `lr-country-picker`, `lr-currency-picker`,
+`lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`, `lr-voice-picker`, and `lr-chip`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
 `label-display="visible"` to add its field caption. Supporting text follows each component's own
 hint/error API; `lr-segmented` provides a hint, not form validation or an error field.
 
@@ -1036,10 +1052,11 @@ Hints and errors align under the field when the column has a length or percentag
 `auto` they start at the row’s inline-start edge. With a hidden or absent label the field
 uses the full row. Placement preserves the native label association.
 
-Input (including number, recurrence and native-time input), textarea, select, combobox, date, time,
-duration, phone, token and OTP inputs, code editor, signature pad, color, emoji and file pickers,
-locale and catalog pickers (country, currency, time zone and unit), model select and voice
-picker support start placement. The horizontal slider includes its readout in the label column
+Input (including number, recurrence and native-time input), textarea, select, combobox, tree
+select, transfer list, key-value input, search query input, date, time, duration, phone, token and
+OTP inputs, code editor, signature pad, color, emoji and file pickers, locale and catalog pickers
+(country, currency, time zone and unit), model select and voice picker support start placement. The
+horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
 their toolbar below the options. Segmented controls keep their label above.
 
@@ -1682,7 +1699,10 @@ surfaces. Custom palettes must preserve both kinds of pairing.
 private `--_lr-*` names. **Not in the document layer (`tokens-root.css` / adopted layer):**
 `--lr-ramp-*` (tooling-only), `--lr-color-chart-*` (declared at document and colour scopes by
 `theme.css` and `theme-core.css`, and per host on chart components), the graph and terminal
-palettes (per host, on the components that draw with them), the form-control ladder, and the
+palettes (per host, on the components that draw with them), the eight form-control outputs
+(`--lr-form-control-font-size`, `--lr-form-control-height-2xs`, `--lr-form-control-height-xs`,
+`--lr-form-control-height-s`, `--lr-form-control-height-m`, `--lr-form-control-height-l`,
+`--lr-form-control-height-xl`, and `--lr-form-control-radius`, resolved on form-control hosts), and the
 per-element names `--lr-icon-button-size`, `--lr-radius-button`, `--lr-safe-area-inline-start` and
 `--lr-safe-area-inline-end`. If you need one of these, ask for it to be added to the stable subset
 rather than reading it from the document.
@@ -1745,9 +1765,14 @@ and the mode it sees. The list is closed: `:root`; the mode scopes `.lr-light`, 
   `applyLyraStyleScope(el, { accent: '#7c3aed' })`, which writes the `data-lr-accent="custom"`
   boundary, or set the `--lr-theme-color-neutral-*-loud` inputs on the region too.
 - **Which inputs need a scope.** Only the `--lr-theme-*` inputs the layer consumes (listed in
-  `llms/tokens.md`). Inputs read on the host itself keep working on any element: the chart,
-  graph and terminal palettes, the form-control heights and radius, the icon-button size, the
-  button radius, scrollbar and progress-ring inputs.
+  `llms/tokens.md`). Inputs read directly on component hosts or utilities keep working on any
+  element without a theme scope: the chart, graph and terminal palettes, the form-control heights,
+  font size and radius, the icon-button size, the button radius, scrollbar inputs
+  (`--lr-theme-scrollbar-*`), scroll-region hover outline inputs
+  (`--lr-theme-scroll-region-hover-outline-*`), glass surface inputs (`--lr-theme-surface-*`),
+  utility typography hooks (`--lr-theme-heading-letter-spacing`, `--lr-theme-font-weight-light`),
+  and the component theme inputs (`--lr-theme-icon-stroke-width`,
+  `--lr-theme-progress-ring-track-width`, `--lr-theme-swatch-picker-fill-size`).
 
 **Application shadow roots.** Custom properties inherit across shadow boundaries; selectors do not.
 A scope _inside_ your own component's shadow root therefore needs the layer adopted in that root.
@@ -1940,9 +1965,11 @@ filter applies to the element _and its descendants_ — drags the control's text
 its background. Mixing toward a partner colour has none of those properties: it is defined on the
 fill alone, it always moves, and it moves in the direction the surface actually needs.
 
-Making the partner follow the text colour is what makes the direction automatic. On a light surface
-the text is dark, so a hover darkens; on a dark surface it is light, so the identical declaration
-lightens. Components write it as:
+The default neutral mid-gray `#737373` (shared by the base fallback and the built-in Shadcn look)
+keeps the direction automatic across both modes with one value: mixing toward mid-gray darkens a
+light surface and lightens a dark one. Looks that prefer a foreground-tracking mix (such as
+Material) override `--lr-theme-color-mix-partner: currentColor` so hover and press move toward the
+element's text colour instead. Components write it as:
 
 ```css
 background: color-mix(
@@ -1958,8 +1985,8 @@ surface it sits on instead, which is why hovering one still moves.
 
 Because the two knobs are percentages, a theme can flatten or exaggerate **every** interaction in
 the library at once — `--lr-theme-color-mix-hover: 4%` for a restrained UI, `20%` for a punchy one —
-without touching a single component. Point `--lr-theme-color-mix-partner` at a concrete colour to
-override the follow-the-text behaviour where a surface needs a fixed direction.
+without touching a single component. Set `--lr-theme-color-mix-partner` to `currentColor` or another
+concrete colour when a theme wants a different mix target.
 
 ### Elevation
 
@@ -1970,8 +1997,8 @@ Five shadow steps, so elevation carries information instead of one shadow servin
 | `--lr-shadow-xs` | a raised affordance inside a control — a segmented control's selected thumb      |
 | `--lr-shadow-s`  | a small floating handle or a card lifted off the page — slider thumb, stat card  |
 | `--lr-shadow-m`  | an anchored, transient surface — menus, dropdowns, popovers, tooltips            |
-| `--lr-shadow-l`  | a persistent panel that owns its own region — dialog, drawer, toast, app rail    |
-| `--lr-shadow-xl` | the topmost surface on screen — command palette, fullscreen widget, tool dialogs |
+| `--lr-shadow-l`  | a persistent panel that owns its own region — drawer, toast, app rail                    |
+| `--lr-shadow-xl` | the topmost surface on screen — dialog, command palette, fullscreen widget, tool dialogs |
 
 `--lr-shadow` is an alias for `--lr-shadow-m`.
 
@@ -2869,7 +2896,8 @@ rules and no colors except a timeline's marker and rail (below).
 own stylesheet uses** — `--lr-chart-height` / `--lr-size-280px` for the chart family,
 `--lr-map-height` for `lr-map`, `--lr-canvas-reserved-height` for graph/canvas surfaces,
 `--lr-flag-aspect-ratio` for `lr-flag`, `--lr-form-control-height` for the field controls,
-`--lr-checkbox-label-indent` and `--lr-icon-button-size` for `lr-checkbox`, `--lr-badge-min-height`,
+`--lr-checkbox-label-indent` and `--lr-icon-button-size` for `lr-checkbox`,
+`--lr-radio-label-indent` and `--lr-radio-circle-size` for `lr-radio`, `--lr-progress-track-height` for `lr-progress-bar`, `--lr-badge-min-height`,
 `--lr-badge-padding-inline` and `--lr-badge-font-size` for `lr-badge`, `--lr-chat-composer-padding`
 for `lr-chat-composer` (plus its `--lr-line-height-normal` textarea line under
 `actions-layout="below"`), and so on.
@@ -2877,15 +2905,20 @@ for `lr-chat-composer` (plus its `--lr-line-height-normal` textarea line under
 Covered tags: the chart family, `lr-map`, `lr-flag`, `lr-flow-canvas`, `lr-graph`,
 `lr-knowledge-graph-explorer`, the inline form-control row (`lr-input`, `lr-number-input`,
 `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-color-picker`, `lr-button`,
-`lr-icon-button`), `lr-checkbox`, `lr-badge`, `lr-chat-composer`, the vertical flow
-`lr-timeline`/`lr-timeline-item` pair, and the tab trio `lr-tab-group`/`lr-tab`/`lr-tab-panel`.
+`lr-icon-button`), `lr-checkbox`, `lr-radio`, `lr-radio-button`,
+`lr-progress-bar`, `lr-badge`, `lr-chat-composer`, the vertical flow
+`lr-timeline`/`lr-timeline-item` pair, the tab trio `lr-tab-group`/`lr-tab`/`lr-tab-panel`,
+`lr-card`, `lr-table`, `lr-stat`, `lr-callout`, `lr-empty`, `lr-icon` and `lr-option` (hidden, as in
+a closed list). A card reserves its padding, border and slotted header and footer regions, not
+slotted media. A table reserves its header and one row, because its rows arrive as properties: set
+`min-block-size` on a table that is known to have more.
 A timeline is the one reservation that paints color: its markers and rail, from the
 `--lr-timeline-marker-*`/`--lr-timeline-rail-*` tokens, plus CSS-counter step numbers for an
 `ordered` timeline, so a static page reads as a complete list before upgrade. Before upgrade a tab group lays its descriptors out as one
 row of tab-sized boxes and shows only the panel that will be shown (the one marked `active`, else
 the first), for the default top `placement`. The text-bearing reservations (`lr-checkbox`,
 `lr-badge`, the tab trio) also set `font-family: var(--lr-font)`, as every defined Lyra host does,
-because the reserved box is measured from the same text. The badge and checkbox reservations cover
+because the reserved box is measured from the same text. The badge, checkbox and radio reservations cover
 their default `m` size; a non-default `size` reserves the default footprint. That is the point of shipping it rather than documenting measured pixel values: a hand-written
 reservation rots silently the moment a component's default changes, whereas these track it, and
 theming a component through its documented custom property re-themes its reservation with it.
@@ -4376,6 +4409,12 @@ component section instead of assuming every peer user renders an `<lr-skeleton>`
 degraded state. `lr-phone-input` is the exception to dynamic peer import: it takes a consumer-built
 adapter (`loadLibphonenumberAdapter()`) rather than importing `libphonenumber-js` itself.
 
+`@aceshooting/lyra-3d` declares `three` (`>=0.188.0 <1`) as its own optional peer dependency:
+zero-Three entries (`@aceshooting/lyra-3d/graph-gl2`, `@aceshooting/lyra-3d/graph-layout`,
+`@aceshooting/lyra-3d/xr`) install with `pnpm add @aceshooting/lyra-3d` alone, while
+Three.js-backed entries (`/core`, `/graph`, `/points`, `/panorama`, `/model`, `/map`) also require
+`three` (`pnpm add @aceshooting/lyra-3d three`). See `llms/peers.md` for component mappings.
+
 ### Bundling without an optional peer
 
 A peer you do not install needs no bundler configuration: published peer imports build without it.
@@ -4410,17 +4449,21 @@ new webpack.IgnorePlugin({ resourceRegExp: /^(dompurify|maplibre-gl|@aceshooting
 A bundler that resolves a peer you did install still places it in its own lazy chunk, so installing
 one does not grow the initial bundle.
 
-### Experimental DOCX editing companion
+### Experimental DOCX and XLSX editing companion
 
-Use `@aceshooting/lyra-docs` for editing; `lr-docx-viewer` remains a viewer in Lyra UI.
-The companion bundles a lazily loaded document engine. Its installed README owns
-installation, admission limits, lifecycle, exact supported structures and save receipts.
+Use `@aceshooting/lyra-docs` for editing; `lr-docx-viewer` and `lr-spreadsheet-viewer` remain
+viewers in Lyra UI. The companion ships `<lr-docx-editor>` and `<lr-xlsx-editor>` with lazily
+loaded document engines. Its installed README and
+[spreadsheet editor guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
+own installation, admission limits, lifecycle, exact supported structures and save receipts.
 
 ```ts
 import '@aceshooting/lyra-ui/theme.css';
 import '@aceshooting/lyra-docs/docx/editor';
 import '@aceshooting/lyra-docs/docx/editor.css';
 import { createDocxSession } from '@aceshooting/lyra-docs/docx';
+import '@aceshooting/lyra-docs/xlsx/editor';
+import { createXlsxSession } from '@aceshooting/lyra-docs/xlsx';
 ```
 
 `lr-docx-editor` provides command search (Ctrl/Command+K), bounded find excerpts and
@@ -4461,7 +4504,21 @@ engine gesture or promise arbitrary DOCX fidelity.
 
 The host persists bytes explicitly: `save()` returns a receipt; call
 `acknowledgeSaved(receipt)` only after durable persistence. Disconnect destroys the
-session and undo history. See the [companion README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/README.md)
+session and undo history.
+
+**Spreadsheet editing (`<lr-xlsx-editor>` and `createXlsxSession()`).** Import
+`@aceshooting/lyra-docs/xlsx/editor` to register `<lr-xlsx-editor>` (no separate stylesheet is
+required), or `@aceshooting/lyra-docs/xlsx/editor.class` for the class only. For headless or
+host-owned UI flows, import `createXlsxSession()`, `inspectXlsxPackage()`, and `fetchXlsxBytes()`
+from `@aceshooting/lyra-docs/xlsx`. The editor opens, edits and saves `.xlsx`, `.xlsm`, `.xltx` and
+`.xltm` workbooks in place, changing only edited cells while preserving styles, charts, comments,
+macros and custom parts (formulas are retained and editable without being recalculated; macros never
+run). It exposes `open()`, `openUrl()`, `close()`, `setCells()`, `undo()`, `redo()`, `save()`,
+`exportBytes()`, and `acknowledgeSaved(receipt)`, emits cancelable `lr-open-request`,
+`lr-before-open` and `lr-cell-edit-request`, and reads translations from the `xlsx-editor` family in
+`@aceshooting/lyra-translations`. See the
+[companion README](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/README.md)
+and [spreadsheet editor guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
 for complete public types, bounds and guarded examples.
 
 ## Framework integration
@@ -4605,6 +4662,26 @@ browser global such as `EyeDropper` — reproduces the server's answer on the hy
 corrects itself on the next update, so a slotted override lands one frame after hydration; a
 browser-only mount is unaffected and renders the final result the first time. Layout/observer/canvas/media work
 begins after hydration, and remote content is client-only.
+
+### Edits made before hydration
+
+A visitor can type into a server-rendered native control before the component's script arrives.
+Hydration keeps that text, the caret and the focus. Once the first render is complete, the component
+receives the native `input` event (and `change` and `blur` when the visitor has already left the
+control), so the value, `FormData`, validity and dirty state are those of ordinary typing and the
+usual `input` and `lr-input` events reach your listeners. The same holds for native checkboxes,
+ranges, selects and picked files inside a component. A different value assigned before the first
+update wins over the edit; assigning the value the server rendered does not discard it. Listeners
+added after the first update miss the event, so read `value` when you attach late.
+
+### Data the server did not have
+
+An object or a filled array assigned to a property without an attribute (`items`, `data`, `options`)
+after the definition loads but before the first update is newer than plain server markup. The
+element then renders on the client in the same shadow root instead of hydrating. When a Lit server
+template bound the property, hydration adopts the served nodes as before. If the first browser render
+does not fit the server markup for another reason, the element also renders on the client, restores
+focus, and the development build warns once per tag (`lyra-hydration:mismatch`).
 
 **Localized server output.** The server renderer gives a component no ancestors, so an ancestor
 `lang` (`<html lang="fr">`, `<div lang="fr">`) reaches only the browser. The server resolves
@@ -5354,17 +5431,17 @@ undefined, options?: FocusFormErrorOptions): boolean`.
   `createFallbackInternals(): ElementInternals`, `createStringArrayFormDataState(name: string,
 values: readonly string[]): FormData`, `readStringArrayFormDataState(state: string | File |
 FormData | null): string[]`, `isEmptyFormValue(value: unknown): boolean`, and
-  `FormAssociated<T, TValue = string>(Base: T, valueAdapter?:
-FormValueAdapter<TValue>): T & Constructor<FormAssociatedInterface<TValue> &
+  `FormAssociated<T extends Constructor<LitElement>, TValue = string, TName extends string | null = string>(Base: T, valueAdapter?:
+FormValueAdapter<TValue>): T & Constructor<FormAssociatedInterface<TValue, TName> &
 FormAssociatedSubclassInterface<TValue>>`.
   The exact adapter records are `FormValueAdapter<TValue> { readonly empty: TValue;
 toFormValue(value: TValue): FormSubmissionValue; toFormState?(value: TValue):
 FormSubmissionValue; isEmpty?(value: TValue): boolean; fromAttribute?(attribute: string): TValue;
 toAttribute?(value: TValue): string | null; fromFormState?(state: FormSubmissionValue): TValue }`
-  and `FormAssociatedInterface<TValue> { internals: ElementInternals; get name(): string; set
+  and `FormAssociatedInterface<TValue = string, TName extends string | null = string> { internals: ElementInternals; get name(): TName; set
 name(next: string | null); get value(): TValue; set value(next: TValue | null); get defaultValue(): TValue;
-set defaultValue(next: TValue | null); customError: string | null;
-disabled: boolean; required: boolean; readonly effectiveDisabled: boolean; get form():
+set defaultValue(next: TValue | null); get customError(): string | null; set customError(next: string | null);
+get disabled(): boolean; set disabled(next: boolean); get required(): boolean; set required(next: boolean); get effectiveDisabled(): boolean; get form():
 HTMLFormElement | null; set form(owner: FormOwnerValue); readonly labels: NodeList; readonly
 validity: ValidityState; readonly validationMessage: string; readonly willValidate: boolean;
 setFormValue(next: TValue): void; getForm(): HTMLFormElement | null; checkValidity(): boolean;
@@ -5646,8 +5723,10 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   scroll lock as part of deactivation and instead returns the release function, so a component with
   a visible exit animation can hold the lock until that animation actually finishes rather than the
   instant it starts closing; it is ignored (returns `undefined`) when the entry never requested
-  `lockScroll`.
-  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`,
+  `lockScroll`. `scrollbarWidth` optionally passes the document's scrollbar width in pixels
+  (`innerWidth` minus the root element's `clientWidth`) when the caller already read it in the same
+  task, which saves a layout on the first lock.
+  `OverlayActivationOptions` exposes `host`, `panel`, optional `modalRoot`, `auxiliaryRoots`, `modal`, `lockScroll`, `scrollbarWidth`,
   `suspendWhenUnrendered`, `onEscape`, `onBackdrop`, `preferredInitialFocus`,
   `beforeInitialFocus`, `restoreFocusTo`, `trapFocus`, `onTab`, and `deferredReturn` (resolved after
   the synchronous focus return of a restoring close: a deferred pass for a target the host only
@@ -5664,11 +5743,11 @@ animationName: string, options?: LyraGetAnimationOptions): LyraResolvedElementAn
   `auxiliaryRoots` resolves additional component-owned roots to include in a modal's interactive
   allowance and focus traversal; initial focus still targets the primary panel.
   Exact records are `OverlayActivationOptions { host: HTMLElement; panel: () => HTMLElement |
-null; modalRoot?: () => HTMLElement | null; auxiliaryRoots?: () => readonly HTMLElement[]; onEscape: () => void; onBackdrop?: () => void;
-preferredInitialFocus?: () => HTMLElement | null; beforeInitialFocus?: () => boolean;
-restoreFocusTo?: OverlayRestoreFocusTarget; modal?: boolean; trapFocus?: boolean; onTab?: () =>
-void; suspendWhenUnrendered?: boolean; lockScroll?: boolean; deferredReturn?: () =>
-DeferredFocusReturnPass | undefined }`, `OverlayDeactivateOptions {
+null; modalRoot?: (() => HTMLElement | null) | undefined; auxiliaryRoots?: (() => readonly HTMLElement[]) | undefined; onEscape: () => void; onBackdrop?: (() => void) | undefined;
+preferredInitialFocus?: (() => HTMLElement | null) | undefined; beforeInitialFocus?: (() => boolean) | undefined;
+restoreFocusTo?: OverlayRestoreFocusTarget | undefined; modal?: boolean | undefined; trapFocus?: boolean | undefined; onTab?: (() =>
+void) | undefined; suspendWhenUnrendered?: boolean | undefined; lockScroll?: boolean | undefined; scrollbarWidth?: number | undefined; deferredReturn?: (() =>
+DeferredFocusReturnPass | undefined) | undefined }`, `OverlayDeactivateOptions {
 restoreFocus?: boolean; deferScrollLockRelease?: boolean }`, and `OverlayHandle { focusInitial():
 void; focusAutofocus(): boolean; updateRestoreFocusTo(target: OverlayRestoreFocusTarget): void;
 deactivate(options?: OverlayDeactivateOptions): (() => void) | undefined; suspend(): void;
@@ -5765,8 +5844,7 @@ number; clearTimeout(handle: number): void }`.
   resolves a named accent using the host locale. Use the resulting name as the `name` value of
   `styleSelectedAccent` when rendering a selected-accent caption.
 
-  `resolveLyraScopedString(/* public names: host, key, defaults, overrides, fallback, values */):
-unknown` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
+  `resolveLyraScopedString(host: Element, key: string, defaults: Readonly<LyraLocaleStrings>, overrides?: LyraLocaleStrings, fallback?: string, values?: Record<string, string | number>): string` is a scoped variant of `resolveLyraString()` (see "Localization"): the same
 override → fallback → registered-locale-catalog resolution chain, but against a caller-supplied
 `defaults` record instead of the complete `LYRA_DEFAULT_STRINGS` catalog, so resolving a handful
 of an application's own messages never needs the full compatibility catalog — pass a small

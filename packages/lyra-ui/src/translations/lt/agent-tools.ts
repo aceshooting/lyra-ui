@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Rodoma ne daugiau kaip {count} įrankių iškvietimų.',
   toolTimelineLoadError: 'Nepavyko įkelti įrankio rodinio.',
   toolSelectLimit: 'Rodomi tik pirmieji įrankiai: {count}.',
+  item: 'elementas',
   testResultsInputTooLarge: 'Testo rezultatų informacija viršija rodymo ribą.',
   toolCall: 'Įrankio iškvietimas',
   maximize: 'Išdidinti',

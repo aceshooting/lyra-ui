@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'JSON क्लिपबोर्डमा प्रतिलिपि गर्नुहोस्',
   circularReference: 'चक्रीय सन्दर्भ',
   copyDiff: 'भिन्नता प्रतिलिपि गर्नुहोस्',

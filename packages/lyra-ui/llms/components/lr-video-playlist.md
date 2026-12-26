@@ -16,7 +16,7 @@
 
 ## `lr-video-playlist`
 
-Experimental direct-child `<lr-video>` playlist with a visible current-video stage and
+Direct-child `<lr-video>` playlist with a visible current-video stage and
 keyboard-navigable item list. It mirrors the public Web Awesome Video Playlist API under the `lr-`
 prefix. Import the granular registration entry with
 `import '@aceshooting/lyra-ui/components/lr-video-playlist.js'`.
@@ -37,7 +37,8 @@ video children. Assign the same value before the server and browser first render
 visible but disabled while live children are unavailable; after hydration, each child's live
 title/poster/duration and native `inert` state become authoritative in a corrective update that
 reuses the server-rendered row nodes. Once live children have been observed, later removal does not
-make stale seed rows reappear.
+make stale seed rows reappear. `mediaSession: LyraMediaSessionInput = null` (attribute: false) opts
+into coordinated Media Session API support across playlist tracks.
 
 **Methods:** `goTo(index)` selects a finite integer direct-child index, read from the live children
 (a video appended in the same task is reachable); invalid, fractional, and
@@ -132,3 +133,13 @@ The first 10,000 slots of `items` are copied into a frozen snapshot holding only
 `title`, `poster`, `duration` and `unavailable` fields; an accessor or revoked proxy reads as absent,
 and later mutation of the assigned array changes nothing. With `repeat="one"`, a playlist removed
 while restarting does not resume playback.
+
+**Opt-in Media Session API:** When `mediaSession` is `true` or a `LyraMediaSessionConfig`, the
+playlist coordinates Media Session ownership for its active `<lr-video>` child with zero
+`navigator.mediaSession` writes while disabled (`null` or `false`). Track metadata combines the
+active child's `title` and safe `poster` (plus any per-track child `mediaSession` overrides) with
+playlist-level `artist`, `album`, `artwork`, `title`, and `skipSeconds` fallbacks. Playback and
+seek actions (`play`, `pause`, `seekbackward`, `seekforward`, `seekto`) proxy to the active video,
+while `previoustrack` and `nexttrack` are registered whenever an enabled previous or next track
+exists and invoke `previous()` / `next()`. Metadata, handlers, and finite position state update
+across track switches and clear cleanly on disconnect, disable, or when no enabled track remains.

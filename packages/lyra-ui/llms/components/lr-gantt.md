@@ -7,7 +7,7 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `37.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `selectedId` / `selected-id` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a task key, and other collections name such a value a key.
 - **Optional peers** none
 - **Themeable via** 36 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -21,10 +21,10 @@ dependency connectors, progress, milestones and a resource timeline view of the 
 component never schedules and never changes its inputs: move, resize, progress and reassignment
 gestures end in cancelable request events the host applies by assigning a new array.
 
-`GanttView` accepts `'tasks' | 'resources'`; `GanttScale` accepts
+`LyraGanttView` accepts `'tasks' | 'resources'`; `LyraGanttScale` accepts
 `'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'`.
 
-**Tasks data.** `tasks: GanttTask[] = []` (attribute: false). `id` is required and unique (records
+**Tasks data.** `tasks: LyraGanttTask[] = []` (attribute: false). `id` is required and unique (records
 without one, and later records repeating one, are omitted). `start` is inclusive and `end`
 exclusive; both accept a `Date`, epoch milliseconds, an ISO day (`YYYY-MM-DD`, a day task that
 snaps and reports in whole days) or an ISO date-time (a zone-less one is a wall time in
@@ -39,30 +39,30 @@ reports the rest. Assign a new array to update.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
 
-`GanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`
+`LyraGanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`
 
-`GanttDependency { readonly from: string; readonly to: string; readonly type?: GanttDependencyType; readonly data?: unknown }`
-with `GanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish'`.
+`LyraGanttDependency { readonly from: string; readonly to: string; readonly type?: LyraGanttDependencyType; readonly data?: unknown }`
+with `LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish'`.
 
-`GanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`
+`LyraGanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`
 
-`GanttColumn { readonly field: GanttColumnField; readonly label?: string; readonly width?: string }`
-with `GanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource'`.
+`LyraGanttColumn { readonly field: LyraGanttColumnField; readonly label?: string; readonly width?: string }`
+with `LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource'`.
 
-`GanttMoveDetail { readonly task: GanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`
+`LyraGanttMoveDetail { readonly task: LyraGanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`
 
-`GanttResizeDetail { readonly task: GanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+`LyraGanttResizeDetail { readonly task: LyraGanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
 
 **Properties:**
 
-- `dependencies: GanttDependency[] = []` (attribute: false) — orthogonal connectors in
+- `dependencies: LyraGanttDependency[] = []` (attribute: false) — orthogonal connectors in
   `view="tasks"` for visible dependencies touching the mounted row window, default type
   `finish-to-start`; dangling endpoints and self-edges are omitted, at most 20,000 are used. A
   violated dependency gets the `dependency-conflict` part and is described as not satisfied. Each
   bar's description lists what it depends on and what it blocks in both views.
-- `resources: GanttResource[] = []` (attribute: false) — rows of the resource view, in order (at
+- `resources: LyraGanttResource[] = []` (attribute: false) — rows of the resource view, in order (at
   most 1,000); a last "Unassigned" row collects tasks without a known `resourceId`.
-- `columns: GanttColumn[] = [{ field: 'title' }, { field: 'start' }, { field: 'end' }]`
+- `columns: LyraGanttColumn[] = [{ field: 'title' }, { field: 'start' }, { field: 'end' }]`
   (attribute: false) — at most six from the fixed field set, duplicates dropped; the title column
   is always first. `label` overrides the localized header, `width` is a CSS length.
 - `view: 'tasks' | 'resources' = 'tasks'` (reflected) — the task tree, or one row per resource with
@@ -79,7 +79,8 @@ with `GanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | '
   and snapping; `auto` follows the locale.
 - `editable: boolean = false` (reflected) — enables move, resize, progress and reassignment
   requests.
-- `selectedId: string = ''` (attribute `selected-id`) — the selected task; selection writes it.
+- `selectedKey: string = ''` (attribute `selected-key`) — the selected task; selection writes it.
+- `selectedId: string = ''` (attribute `selected-id`) — deprecated; use `selectedKey` (`selected-key`).
 - `tableInlineSize: string = ''` (attribute `table-inline-size`) — CSS width of the table; empty
   uses `--lr-gantt-table-inline-size`. The splitter writes it.
 - `withoutTable`, `withoutHeader`, `withoutDependencies`, `withoutTodayMarker`,
@@ -96,10 +97,10 @@ ancestors), `expandAll()`, `collapseAll()`. Smooth scrolling stops under reduced
 
 - `lr-task-select` — `{ task }`, the caller's record.
 - `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed.
-- `lr-task-move` — cancelable, `GanttMoveDetail`; in the resource view a vertical move also carries
+- `lr-task-move-request` — cancelable, `LyraGanttMoveDetail`; in the resource view a vertical move also carries
   `resourceId` and `previousResourceId`.
-- `lr-task-resize` — cancelable, `GanttResizeDetail`.
-- `lr-task-progress` — cancelable, `{ task, progress, previousProgress }` (0–1).
+- `lr-task-resize-request` — cancelable, `LyraGanttResizeDetail`.
+- `lr-task-progress-request` — cancelable, `{ task, progress, previousProgress }` (0–1).
 - `lr-scale-change` — `{ scale, previousScale }`: zooming changed the scale.
 - `lr-range-change` — `{ start: Date, end: Date }`: the visible time span settled after scrolling
   or zooming.
@@ -112,7 +113,7 @@ restores the original placement and announces the cancellation. Moving a task ne
 successors or children.
 
 ```js
-gantt.addEventListener('lr-task-move', (event) => {
+gantt.addEventListener('lr-task-move-request', (event) => {
   const { task, start, end, startDay, endDay, resourceId } = event.detail;
   const placement = startDay ? { start: startDay, end: endDay } : { start, end };
   gantt.tasks = gantt.tasks.map((item) => item === task

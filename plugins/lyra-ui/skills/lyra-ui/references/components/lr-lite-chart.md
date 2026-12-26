@@ -7,9 +7,9 @@
 - **Family** `components/charts/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
-- **Deprecated property** `scale` / `scale` since `unreleased`; use property `scale-type`; removal not before `40.0.0` — scaleType is the spelling lr-chart and lr-histogram use for the value axis scale.
+- **Deprecated property** `scale` / `scale` since `unreleased`; use property `scale-type`; removal not before `41.0.0` — scaleType is the spelling lr-chart and lr-histogram use for the value axis scale.
 - **Optional peers** none
-- **Themeable via** 48 parts, 56 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 48 parts, 63 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -188,7 +188,7 @@ newest window in view.
 
 The data table disclosure uses `--lr-lite-chart-data-table-toggle-bg`, `--lr-lite-chart-data-table-toggle-color` and
 `--lr-lite-chart-data-table-toggle-border-color` at rest. Set `--lr-lite-chart-data-table-toggle-inline-size` for its logical width
-and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token.
+and `--lr-lite-chart-data-table-toggle-justify` for its grid alignment. Each falls back to the corresponding chart-family token (`--lr-chart-data-table-toggle-bg`, `--lr-chart-data-table-toggle-color`, `--lr-chart-data-table-toggle-border-color`, `--lr-chart-data-table-toggle-inline-size`, and `--lr-chart-data-table-toggle-justify`).
 
 `categoryAlignment?: LyraLiteChartCategoryAlignment` (attribute `category-alignment`) controls
 categorical line and bar placement in `layout="fit"`. Set `band` to center each mark in its
@@ -313,7 +313,10 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - Series without an explicit color use `--lr-chart-color-1`..`--lr-chart-color-8` by dataset
   index; the ninth series reuses the first color, and so on. Give more than eight series a
   distinguishing color through `color` (raw `datasets`) or `seriesColors` (prepared data).
-- `withLegend: boolean = false` (attribute `with-legend`) shows a named group of legend items:
+- `withLegend: boolean = false` (attribute `with-legend`, reflected) shows a named group of legend items
+  (deliberately opt-in because single-series and compact lite charts typically label marks directly,
+  unlike `lr-chart` and `lr-histogram-core` which show their legend by default and opt out with
+  `without-legend`):
   series toggle buttons on Cartesian charts (reflecting `dash` on swatches via `data-dash`,
   omitting `legend: false` series, collapsing series sharing `legendGroup` into one toggle, and
   rendering `timeComparison.bands` entries that opt in with `legend: true` using `data-encoding="band"` swatches) and slice
@@ -357,7 +360,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   older surface-specific hooks, which remain available as compatibility fallbacks.
   Every surface names this chart's single value scale as `axis: 'y'`, and the `visual` surface now
   carries the category `index` as well as the series, so one formatter written against
-  `lr-chart`'s dual-axis context serves both components unchanged.
+  `lr-chart`'s dual-axis context serves both components unchanged. On pie and doughnut charts the
+  visual, table and spoken contexts of a slice also carry `percentage`: its share, from 0 to 1, of
+  the sum of the absolute finite values in the same dataset.
 - `tableCellFormatter?: LyraLiteChartTableCellFormatter` (attribute: false) — formats each finite
   numeric cell in the built-in multi-series accessible table. The callback receives `(value,
   context)`, where `context` is `{ kind: 'value' | 'total'; datasetIndex: number | null; index:
@@ -366,12 +371,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 - `tableTotals: boolean = false` (attribute `table-totals`) — adds a localized total column to the
   multi-series accessible table when `type="bar"` and `stacked` are both active. Ignored for
   grouped bars, line charts, and the single-series `data-list`.
-- `withDataTable: boolean = false` (attribute `with-data-table`) — makes the generated accessible
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — makes the generated accessible
   table visible rather than screen-reader-only. Same meaning as `lr-chart`'s property of the same
   name.
   While it is hidden and a sampled chart holds more than 2,000 values, the table or data list carries
   an evenly spread sample of 64 rows; a visible table shows every sampled row.
-- `dataTableToggle: boolean = false` (attribute `data-table-toggle`) — renders a
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a
   localized disclosure button (`part="data-table-toggle"`, with `aria-expanded` and
   `aria-controls`) above the table, so a *sighted* reader can reveal the numbers on demand;
   `withDataTable` then becomes the disclosure's **initial** state rather than its whole behavior.
@@ -383,7 +388,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   state. Unset, nothing renders and behavior is unchanged.
   Themeable via `--lr-lite-chart-data-table-toggle-hover-bg` and
   `--lr-lite-chart-data-table-toggle-active-bg`, which fall back to the family-wide
-  `--lr-chart-data-table-toggle-hover-bg`/`-active-bg` and then to `var(--lr-color-brand-quiet)` and
+  `--lr-chart-data-table-toggle-hover-bg` and `--lr-chart-data-table-toggle-active-bg` and then to `var(--lr-color-brand-quiet)` and
   that colour mixed by `--lr-color-mix-active`. The button sits in its own row directly above the
   table.
 - `layout: 'fit' | 'scroll' = 'fit'` (reflected) — `'fit'` (default) is the original squeeze-the-
@@ -597,6 +602,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   shift down with their categories, and entries left entirely outside the window are removed;
   label and category-ID references are unchanged. `appendData()` is inactive while `preparedData`
   is supplied.
+  The buffer behind long streams loads at the first append on an SVG chart and together with the
+  canvas renderer on a canvas chart. Until it is there, or when it cannot load, appends redraw the
+  chart through its normal update; the data and every public property are the same either way.
 
 **Prepared whole-source data:** use `prepareLyraSeriesData` or `prepareLyraCategoryData` from
 `@aceshooting/lyra-ui/utilities/data-preparation.js`, or supply a compatible bounded descriptor.
@@ -949,4 +957,4 @@ Their transparent pointer targets retain their own radius.
 ### High-density Canvas 2D fast path
 
 - `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when total numeric points reach `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
-- `canvasThreshold: number = 2500` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.
+- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing and zero SVG mark churn.

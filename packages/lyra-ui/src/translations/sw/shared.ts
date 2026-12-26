@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Hakuna data',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'kipengee',
     other: 'vipengee',
   },
-  item: 'kipengee',
   graphSourceRecords: 'Rekodi za grafu',
   graphSourceNodes: 'Nodi',
   graphSourceEdges: 'Viungo',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Onyo',
   mediaCardOpenName: 'Fungua {name}',
   map: 'Ramani',
-  model: 'Modeli',
   select: 'Chagua',
   sourceListDefaultLabel: 'Vyanzo',
   thinkingPanelLabel: 'Inafikiri',

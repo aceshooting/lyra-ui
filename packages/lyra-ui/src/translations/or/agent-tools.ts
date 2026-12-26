@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'ସର୍ବାଧିକ {count}ଟି ଟୁଲ୍ କଲ୍ ଦେଖାଯାଏ।',
   toolTimelineLoadError: 'ଟୁଲ୍ ଦୃଶ୍ୟ ଲୋଡ୍ କରିହେଲା ନାହିଁ।',
   toolSelectLimit: 'କେବଳ ପ୍ରଥମ {count}ଟି ଟୁଲ୍ ଦେଖାଯାଏ।',
+  item: 'ବସ୍ତୁ',
   testResultsInputTooLarge: 'ପରୀକ୍ଷା ଫଳାଫଳର ବିବରଣୀ ପ୍ରଦର୍ଶନ ସୀମା ଅତିକ୍ରମ କରିଛି।',
   toolCall: 'ଟୁଲ୍ କଲ୍',
   maximize: 'ବଡ଼ କରନ୍ତୁ',

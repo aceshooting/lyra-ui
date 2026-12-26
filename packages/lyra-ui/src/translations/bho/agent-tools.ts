@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'अधिकतम {count} टूल कॉल देखावल गइल बा।',
   toolTimelineLoadError: 'टूल व्यू लोड ना हो सकल।',
   toolSelectLimit: 'सिर्फ पहिला {count} टूल देखावल गइल बा।',
+  item: 'चीज',
   testResultsInputTooLarge: 'टेस्ट नतीजा के ब्योरा देखावे के सीमा से बेसी बा।',
   toolCall: 'टूल कॉल',
   maximize: 'बड़ करीं',

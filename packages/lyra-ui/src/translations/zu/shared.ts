@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Ayikho idatha',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'into',
     other: 'izinto',
   },
-  item: 'into',
   graphSourceRecords: 'Amarekhodi egrafu',
   graphSourceNodes: 'Amanodi',
   graphSourceEdges: 'Imiphetho',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Isexwayiso',
   mediaCardOpenName: 'Vula u-{name}',
   map: 'Imephu',
-  model: 'Imodeli',
   select: 'Khetha',
   sourceListDefaultLabel: 'Imithombo',
   thinkingPanelLabel: 'Ukucabanga',

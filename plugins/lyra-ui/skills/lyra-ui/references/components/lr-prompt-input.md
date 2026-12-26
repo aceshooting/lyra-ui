@@ -7,11 +7,11 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `7.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** none
-- **Themeable via** 11 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 23 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -133,6 +133,10 @@ replaces the built-in composer action.
 
 **CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
+The composed `<lr-chat-composer>` forwards `composer-base`, `composer-toolbar`, `composer-row`,
+`composer-textarea`, and `composer-action-button` via `exportparts`; `<lr-prompt-queue>` forwards
+`queue-base`, `queue-heading`, `queue-list`, `queue-item`, `queue-editor`, `queue-actions`, and
+`queue-action`.
 
 **Themeable custom properties:** `--lr-prompt-input-control-width` (default `var(--lr-size-12rem)`) is
 the preferred width of each generated model, voice, and source control before wrapping.

@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'Kopírovat JSON do schránky',
   circularReference: 'Cyklický odkaz',
   copyDiff: 'Kopírovat rozdíly',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'حداکثر {count} فراخوانی ابزار نمایش داده می‌شود.',
   toolTimelineLoadError: 'بارگذاری نمای ابزار ممکن نشد.',
   toolSelectLimit: 'تنها نخستین {count} ابزار نمایش داده می‌شود.',
+  item: 'مورد',
   testResultsInputTooLarge: 'جزئیات نتایج آزمایش از حد نمایش بیشتر است.',
   toolCall: 'فراخوانی ابزار',
   maximize: 'بزرگ‌کردن',

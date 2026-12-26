@@ -343,10 +343,6 @@ const pathOf = (key: string): string[] => {
  * @since 36.2.0
  */
 export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -388,6 +384,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     pivotTableZoneValues: LYRA_DEFAULT_pivotTableZoneValues,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, styles, srOnly];
 

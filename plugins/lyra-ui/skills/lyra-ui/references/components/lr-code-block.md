@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `40.0.0` — Every component with a copy control uses the same name to remove it.
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `41.0.0` — Every component with a copy control uses the same name to remove it.
 - **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 21 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-code-block-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `code`: `--lr-code-block-font`; `header`: `--lr-code-block-language-bg`; `language`: `--lr-code-block-language-bg`, `--lr-code-block-language-color`; `pre`: `--lr-code-block-font`, `--lr-code-block-tab-size`
@@ -88,7 +88,9 @@ through an activatable gutter reuses the source lines and updates the previous a
   focus, focus follows the clamped surviving line; moving focus elsewhere during that update wins.
 - `highlights: readonly LyraHighlight[] = []` (attribute: false) — host-supplied highlights to paint over the
   code (the shared anchor-target `LyraHighlight` contract from `internal/document-anchors.ts`). Only
-  `line-range` anchors are meaningful here — every other `LyraAnchor` kind is ignored.
+  `line-range` anchors are meaningful here — every other `LyraAnchor` kind is ignored. Reassigning
+  the same array reference after mutating it in place is ignored; assign a new array to update
+  highlights.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the `highlights`
   entry, if any, currently treated as active (`data-active` on its lines).
 - `anchorKinds: LyraAnchor['kind'][] = ['line-range']` — readonly, for the shared anchor-target

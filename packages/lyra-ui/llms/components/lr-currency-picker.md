@@ -95,7 +95,7 @@ An explicit `positioningStrategy` (attribute `positioning-strategy`) of `"fixed"
 overrides inherited `--lr-positioning-strategy`; with neither, the list uses `absolute` in both
 modes.
 Keyboard navigation and ISO-code type-ahead use the select contract by default. Set
-`searchable` (default `false`) to enable a text filter matching codes, localized names, literal
+`searchable` (default `false`, reflected) to enable a text filter matching codes, localized names, literal
 labels, and regular/narrow symbols. Typing only filters; it does not change `value` or emit
 selection events. A query matching the current displayed code follows the combobox convention
 of showing the complete list. An empty or unmatched query never creates a currency.
@@ -131,8 +131,8 @@ updates, resets, locale changes and catalog replacements emit no change event. N
 `lr-show` proposes opening the options and can be vetoed. `lr-hide` proposes closing them and can
 be vetoed during an ordinary close. `lr-after-show` and `lr-after-hide` report completion.
 `lr-activate` reports activation of an enabled option, including reselection. `lr-clear` reports
-that the clear action emptied the selection. `lr-load-error` reports a failure to load the optional
-searchable picker. The compact control remains available.
+that the clear action emptied the selection. `lr-load-error` (`detail: { error }`) reports a failure
+to load the optional searchable picker. The compact control remains available.
 
 **Slots:** `label`, `hint`, `error` — custom field copy, each replacing the matching property;
 `start` and `end` — trigger adornments. There is no option/default content slot; bind `currencies`

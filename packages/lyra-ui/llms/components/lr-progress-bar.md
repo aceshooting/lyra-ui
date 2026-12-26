@@ -20,6 +20,9 @@
 A determinate or indeterminate progress bar with an independently visible label and optional
 formatted percentage.
 
+**Server rendering:** `render-and-hydrate`, static-safe, like `lr-progress-ring`. Slotted label text
+becomes the accessible name after hydration; set `label` when the served page must name the bar.
+
 **Properties:** `value` (reflected), `max`, `indeterminate` (reflected), `variant` (reflected), `withValue` (`with-value`),
 `label` (mapped accessible-name property), the read-only `indicator` element and `indicatorOffset` (the unfilled
 percentage of the track; `65` while indeterminate), shared with the ring, and `size: LyraSize = 'm'` (reflected) —

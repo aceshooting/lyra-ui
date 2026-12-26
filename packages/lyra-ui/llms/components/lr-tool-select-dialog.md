@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged.
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — Every other component spells the native autocorrect hint as the boolean autocorrect property; the attribute is unchanged.
 - **Optional peers** none
 - **Themeable via** 26 parts, 24 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-tool-select-dialog-body-hover-outline-color`, `--lr-tool-select-dialog-body-hover-outline-offset`, `--lr-tool-select-dialog-body-hover-outline-style`, `--lr-tool-select-dialog-body-hover-outline-width`; `search-input`: `--lr-tool-select-dialog-search-hover-border-color`

@@ -81,20 +81,20 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
 
 **Additional API surface:**
 
-- `type MasonryPacking = 'balanced' | 'sequential';`, `type MasonryColumns = number | 'auto';`
+- `type LyraMasonryPacking = 'balanced' | 'sequential';`, `type LyraMasonryColumns = number | 'auto';`
 
-`MasonryLayoutInput {
+`LyraMasonryLayoutInput {
   readonly containerWidth: number;
-  readonly columns: MasonryColumns;
+  readonly columns: LyraMasonryColumns;
   readonly minColumnWidth: number;
   readonly columnGap: number;
   readonly rowGap: number;
-  readonly packing: MasonryPacking;
+  readonly packing: LyraMasonryPacking;
   readonly itemHeights: readonly number[];
   readonly rtl: boolean;
 }`
 
-`MasonryItemPlacement {
+`LyraMasonryItemPlacement {
   readonly index: number;
   readonly column: number;
   readonly x: number;
@@ -103,11 +103,11 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly height: number;
 }`
 
-`MasonryLayoutResult {
+`LyraMasonryLayoutResult {
   readonly columns: number;
   readonly columnWidth: number;
   readonly height: number;
-  readonly items: readonly MasonryItemPlacement[];
+  readonly items: readonly LyraMasonryItemPlacement[];
 }`
 
 `LyraMasonryLayoutDetail {
@@ -118,10 +118,10 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-masonry.js`):**
 
-- `computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutResult`
-- `normalizeMasonryColumns(value: unknown): MasonryColumns`
-- `normalizeMasonryPacking(value: unknown): MasonryPacking`
-- `resolveMasonryColumnCount(containerWidth: number, columns: MasonryColumns, minColumnWidth: number, columnGap: number): number`
+- `computeMasonryLayout(input: LyraMasonryLayoutInput): LyraMasonryLayoutResult`
+- `normalizeMasonryColumns(value: unknown): LyraMasonryColumns`
+- `normalizeMasonryPacking(value: unknown): LyraMasonryPacking`
+- `resolveMasonryColumnCount(containerWidth: number, columns: LyraMasonryColumns, minColumnWidth: number, columnGap: number): number`
 - `resolveMasonryColumnWidth(containerWidth: number, columnCount: number, columnGap: number): number`
 
 ```html

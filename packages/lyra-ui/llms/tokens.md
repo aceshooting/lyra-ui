@@ -41,7 +41,13 @@ coarse-pointer floor per element and reads the subtree input `--lr-icon-button-s
 `--lr-radius-button` (it reads the form-control radius a control declares on itself) and the
 logical `--lr-safe-area-inline-*` aliases (mirrored under each element's own direction) are
 re-declared on every host, so an ancestor value for them is replaced at the first component.
-Every other shared output inherits. The focus ring (`--lr-focus-ring` and its three parts) is
+The eight form-control outputs (`--lr-form-control-font-size`,
+`--lr-form-control-height-2xs`, `--lr-form-control-height-xs`, `--lr-form-control-height-s`,
+`--lr-form-control-height-m`, `--lr-form-control-height-l`, `--lr-form-control-height-xl`, and
+`--lr-form-control-radius`) are also outside the document token layer (`:root` / `tokens-root.css`):
+form controls resolve them on their own host from the matching `--lr-theme-form-control-*` inputs
+(or an ancestor `--lr-form-control-*` override), alongside per-size `--lr-form-control-height`.
+Every other shared output inherits from the document layer. The focus ring (`--lr-focus-ring` and its three parts) is
 part of the document layer: `outline: var(--lr-focus-ring)` works on any application element
 once the layer applies.
 
@@ -52,11 +58,11 @@ host still resolves its own copy.
 Without those stylesheets, and for the graph (`--lr-graph-*`) and terminal (`--lr-terminal-*`)
 palettes, the outputs resolve only inside the components; read their `--lr-theme-*` inputs.
 
-## Inputs read on the host (64)
+## Inputs read on the host (76)
 
 These work on any element, theme scope or not. Every other `--lr-theme-*` input needs a theme scope.
 
-`--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-form-control-font-size`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-icon-button-size`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
+`--lr-theme-border-radius-button`, `--lr-theme-color-chart-1`, `--lr-theme-color-chart-2`, `--lr-theme-color-chart-3`, `--lr-theme-color-chart-4`, `--lr-theme-color-chart-5`, `--lr-theme-color-chart-6`, `--lr-theme-color-chart-7`, `--lr-theme-color-chart-8`, `--lr-theme-color-chart-diverging-1`, `--lr-theme-color-chart-diverging-2`, `--lr-theme-color-chart-diverging-3`, `--lr-theme-color-chart-sequential-1`, `--lr-theme-color-chart-sequential-2`, `--lr-theme-color-chart-sequential-3`, `--lr-theme-font-weight-light`, `--lr-theme-form-control-font-size`, `--lr-theme-form-control-height-2xs`, `--lr-theme-form-control-height-l`, `--lr-theme-form-control-height-m`, `--lr-theme-form-control-height-s`, `--lr-theme-form-control-height-xl`, `--lr-theme-form-control-height-xs`, `--lr-theme-form-control-radius`, `--lr-theme-graph-cat-1`, `--lr-theme-graph-cat-2`, `--lr-theme-graph-cat-3`, `--lr-theme-graph-cat-4`, `--lr-theme-graph-cat-5`, `--lr-theme-graph-cat-6`, `--lr-theme-graph-cat-7`, `--lr-theme-graph-cat-8`, `--lr-theme-heading-letter-spacing`, `--lr-theme-icon-button-size`, `--lr-theme-scroll-region-hover-outline-color`, `--lr-theme-scroll-region-hover-outline-width`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`, `--lr-theme-surface-blur`, `--lr-theme-surface-glass-dark-share`, `--lr-theme-surface-highlight`, `--lr-theme-surface-opacity`, `--lr-theme-surface-saturation`, `--lr-theme-terminal-bg-black`, `--lr-theme-terminal-bg-blue`, `--lr-theme-terminal-bg-bright-black`, `--lr-theme-terminal-bg-bright-blue`, `--lr-theme-terminal-bg-bright-cyan`, `--lr-theme-terminal-bg-bright-green`, `--lr-theme-terminal-bg-bright-magenta`, `--lr-theme-terminal-bg-bright-red`, `--lr-theme-terminal-bg-bright-white`, `--lr-theme-terminal-bg-bright-yellow`, `--lr-theme-terminal-bg-cyan`, `--lr-theme-terminal-bg-green`, `--lr-theme-terminal-bg-magenta`, `--lr-theme-terminal-bg-red`, `--lr-theme-terminal-bg-white`, `--lr-theme-terminal-bg-yellow`, `--lr-theme-terminal-color-black`, `--lr-theme-terminal-color-blue`, `--lr-theme-terminal-color-bright-black`, `--lr-theme-terminal-color-bright-blue`, `--lr-theme-terminal-color-bright-cyan`, `--lr-theme-terminal-color-bright-green`, `--lr-theme-terminal-color-bright-magenta`, `--lr-theme-terminal-color-bright-red`, `--lr-theme-terminal-color-bright-white`, `--lr-theme-terminal-color-bright-yellow`, `--lr-theme-terminal-color-cyan`, `--lr-theme-terminal-color-green`, `--lr-theme-terminal-color-magenta`, `--lr-theme-terminal-color-red`, `--lr-theme-terminal-color-white`, `--lr-theme-terminal-color-yellow`
 
 ## Component theme inputs (3)
 
@@ -80,15 +86,15 @@ custom property set on an element still wins.
 | `--lr-color-border` | `--lr-theme-color-surface-border` | `#919191` | dark: `var(--_lr-glass-qualified-border, var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, #646464)))`<br>forcedColors: `ButtonText` |
 | `--lr-color-border-strong` | `--lr-theme-color-border-strong` | `#919191` | dark: `var(--_lr-glass-qualified-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, #646464)))`<br>forcedColors: `ButtonText` |
 | `--lr-color-border-subtle` | `--lr-theme-color-surface-border-subtle` | `color-mix(in srgb, #e5e5e5 var(--_lr-subtle-mix,100%), var(--lr-color-border))` | dark: `var(--_lr-preference-control-color, var(--lr-theme-color-surface-border-subtle, color-mix(in srgb, rgb(255 255 255 / 0.1) var(--_lr-subtle-mix,100%), var(--lr-color-border))))`<br>forcedColors: `ButtonText` |
-| `--lr-color-brand-border-loud` | `--lr-theme-color-brand-border-loud` | `rgb(21 85 62)` | dark: `var(--lr-theme-color-brand-border-loud, rgb(93 220 173))` |
-| `--lr-color-brand-border-normal` | `--lr-theme-color-brand-border-normal` | `rgb(65 134 109)` | dark: `var(--lr-theme-color-brand-border-normal, rgb(46 170 125))` |
-| `--lr-color-brand-border-quiet` | `--lr-theme-color-brand-border-quiet` | `rgb(178 238 216)` | dark: `var(--lr-theme-color-brand-border-quiet, rgb(38 111 84))` |
-| `--lr-color-brand-fill-loud` | `--lr-theme-color-brand-fill-loud` | `rgb(26 106 77)` | dark: `var(--lr-theme-color-brand-fill-loud, rgb(52 211 153))` |
-| `--lr-color-brand-fill-normal` | `--lr-theme-color-brand-fill-normal` | `rgb(143 231 199)` | dark: `var(--lr-theme-color-brand-fill-normal, rgb(42 141 105))` |
-| `--lr-color-brand-fill-quiet` | `--lr-theme-color-brand-fill-quiet` | `rgb(227 249 241)` | dark: `var(--lr-theme-color-brand-fill-quiet, rgb(32 70 56))` |
-| `--lr-color-brand-on-loud` | `--lr-theme-color-brand-on-loud` | `rgb(255 255 255)` | dark: `var(--lr-theme-color-brand-on-loud, rgb(0 0 0))` |
-| `--lr-color-brand-on-normal` | `--lr-theme-color-brand-on-normal` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-normal, rgb(0 0 0))` |
-| `--lr-color-brand-on-quiet` | `--lr-theme-color-brand-on-quiet` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-quiet, rgb(255 255 255))` |
+| `--lr-color-brand-border-loud` | `--lr-theme-color-brand-border-loud` | `rgb(21 85 62)` | dark: `var(--lr-theme-color-brand-border-loud, rgb(93 220 173))`<br>forcedColors: `ButtonText` |
+| `--lr-color-brand-border-normal` | `--lr-theme-color-brand-border-normal` | `rgb(65 134 109)` | dark: `var(--lr-theme-color-brand-border-normal, rgb(46 170 125))`<br>forcedColors: `ButtonText` |
+| `--lr-color-brand-border-quiet` | `--lr-theme-color-brand-border-quiet` | `rgb(178 238 216)` | dark: `var(--lr-theme-color-brand-border-quiet, rgb(38 111 84))`<br>forcedColors: `ButtonText` |
+| `--lr-color-brand-fill-loud` | `--lr-theme-color-brand-fill-loud` | `rgb(26 106 77)` | dark: `var(--lr-theme-color-brand-fill-loud, rgb(52 211 153))`<br>forcedColors: `LinkText` |
+| `--lr-color-brand-fill-normal` | `--lr-theme-color-brand-fill-normal` | `rgb(143 231 199)` | dark: `var(--lr-theme-color-brand-fill-normal, rgb(42 141 105))`<br>forcedColors: `Canvas` |
+| `--lr-color-brand-fill-quiet` | `--lr-theme-color-brand-fill-quiet` | `rgb(227 249 241)` | dark: `var(--lr-theme-color-brand-fill-quiet, rgb(32 70 56))`<br>forcedColors: `Canvas` |
+| `--lr-color-brand-on-loud` | `--lr-theme-color-brand-on-loud` | `rgb(255 255 255)` | dark: `var(--lr-theme-color-brand-on-loud, rgb(0 0 0))`<br>forcedColors: `Canvas` |
+| `--lr-color-brand-on-normal` | `--lr-theme-color-brand-on-normal` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-normal, rgb(0 0 0))`<br>forcedColors: `CanvasText` |
+| `--lr-color-brand-on-quiet` | `--lr-theme-color-brand-on-quiet` | `rgb(0 0 0)` | dark: `var(--lr-theme-color-brand-on-quiet, rgb(255 255 255))`<br>forcedColors: `CanvasText` |
 | `--lr-color-chart-1` | `--lr-theme-color-chart-1` | `#0e006e` | dark: `var(--lr-theme-color-chart-1, #bbff94)`<br>forcedColors: `Highlight` |
 | `--lr-color-chart-2` | `--lr-theme-color-chart-2` | `#315fdd` | dark: `var(--lr-theme-color-chart-2, #ffbce8)`<br>forcedColors: `LinkText` |
 | `--lr-color-chart-3` | `--lr-theme-color-chart-3` | `#4d011a` | dark: `var(--lr-theme-color-chart-3, #2bd66a)`<br>forcedColors: `CanvasText` |
@@ -103,41 +109,41 @@ custom property set on an element still wins.
 | `--lr-color-chart-sequential-1` | `--lr-theme-color-chart-sequential-1` | `#e5e5e5` | dark: `var(--lr-theme-color-chart-sequential-1, #262626)`<br>forcedColors: `CanvasText` |
 | `--lr-color-chart-sequential-2` | `--lr-theme-color-chart-sequential-2` | `#737373` | dark: `var(--lr-theme-color-chart-sequential-2, #a3a3a3)`<br>forcedColors: `Canvas` |
 | `--lr-color-chart-sequential-3` | `--lr-theme-color-chart-sequential-3` | `#171717` | dark: `var(--lr-theme-color-chart-sequential-3, #fafafa)`<br>forcedColors: `Highlight` |
-| `--lr-color-danger-border-loud` | `--lr-theme-color-danger-border-loud` | `#890415` | dark: `var(--lr-theme-color-danger-border-loud, #f86b66)` |
-| `--lr-color-danger-border-normal` | `--lr-theme-color-danger-border-normal` | `#dc3e41` | dark: `var(--lr-theme-color-danger-border-normal, #dc3e41)` |
-| `--lr-color-danger-border-quiet` | `--lr-theme-color-danger-border-quiet` | `#ffa099` | dark: `var(--lr-theme-color-danger-border-quiet, #5c010a)` |
-| `--lr-color-danger-fill-loud` | `--lr-theme-color-danger-fill-loud` | `#d6000a` | dark: `var(--lr-theme-color-danger-fill-loud, #ff6467)` |
-| `--lr-color-danger-fill-normal` | `--lr-theme-color-danger-fill-normal` | `#ffa099` | dark: `var(--lr-theme-color-danger-fill-normal, #bb0320)` |
-| `--lr-color-danger-fill-quiet` | `--lr-theme-color-danger-fill-quiet` | `#ffe9e6` | dark: `var(--lr-theme-color-danger-fill-quiet, #5c010a)` |
-| `--lr-color-danger-on-loud` | `--lr-theme-color-danger-on-loud` | `#ffffff` | dark: `var(--lr-theme-color-danger-on-loud, #0a0a0a)` |
-| `--lr-color-danger-on-normal` | `--lr-theme-color-danger-on-normal` | `#000001` | dark: `var(--lr-theme-color-danger-on-normal, #edeef1)` |
-| `--lr-color-danger-on-quiet` | `--lr-theme-color-danger-on-quiet` | `#000001` | dark: `var(--lr-theme-color-danger-on-quiet, #edeef1)` |
+| `--lr-color-danger-border-loud` | `--lr-theme-color-danger-border-loud` | `#890415` | dark: `var(--lr-theme-color-danger-border-loud, #f86b66)`<br>forcedColors: `ButtonText` |
+| `--lr-color-danger-border-normal` | `--lr-theme-color-danger-border-normal` | `#dc3e41` | dark: `var(--lr-theme-color-danger-border-normal, #dc3e41)`<br>forcedColors: `ButtonText` |
+| `--lr-color-danger-border-quiet` | `--lr-theme-color-danger-border-quiet` | `#ffa099` | dark: `var(--lr-theme-color-danger-border-quiet, #5c010a)`<br>forcedColors: `ButtonText` |
+| `--lr-color-danger-fill-loud` | `--lr-theme-color-danger-fill-loud` | `#d6000a` | dark: `var(--lr-theme-color-danger-fill-loud, #ff6467)`<br>forcedColors: `LinkText` |
+| `--lr-color-danger-fill-normal` | `--lr-theme-color-danger-fill-normal` | `#ffa099` | dark: `var(--lr-theme-color-danger-fill-normal, #bb0320)`<br>forcedColors: `Canvas` |
+| `--lr-color-danger-fill-quiet` | `--lr-theme-color-danger-fill-quiet` | `#ffe9e6` | dark: `var(--lr-theme-color-danger-fill-quiet, #5c010a)`<br>forcedColors: `Canvas` |
+| `--lr-color-danger-on-loud` | `--lr-theme-color-danger-on-loud` | `#ffffff` | dark: `var(--lr-theme-color-danger-on-loud, #0a0a0a)`<br>forcedColors: `Canvas` |
+| `--lr-color-danger-on-normal` | `--lr-theme-color-danger-on-normal` | `#000001` | dark: `var(--lr-theme-color-danger-on-normal, #edeef1)`<br>forcedColors: `CanvasText` |
+| `--lr-color-danger-on-quiet` | `--lr-theme-color-danger-on-quiet` | `#000001` | dark: `var(--lr-theme-color-danger-on-quiet, #edeef1)`<br>forcedColors: `CanvasText` |
 | `--lr-color-mix-active` | `--lr-theme-color-mix-active` | `22%` | — |
 | `--lr-color-mix-hover` | `--lr-theme-color-mix-hover` | `12%` | — |
 | `--lr-color-mix-partner` | `--lr-theme-color-mix-partner` | `#737373` | — |
-| `--lr-color-neutral-border-loud` | `--lr-theme-color-neutral-border-loud` | `rgb(21 85 62)` | dark: `var(--lr-theme-color-neutral-border-loud, rgb(93 220 173))` |
-| `--lr-color-neutral-border-normal` | `--lr-theme-color-neutral-border-normal` | `#737373` | dark: `var(--lr-theme-color-neutral-border-normal, #a1a1a1)` |
-| `--lr-color-neutral-border-quiet` | `--lr-theme-color-neutral-border-quiet` | `#e5e5e5` | dark: `var(--lr-theme-color-neutral-border-quiet, #262626)` |
-| `--lr-color-neutral-fill-loud` | `--lr-theme-color-neutral-fill-loud` | `rgb(26 106 77)` | dark: `var(--lr-theme-color-neutral-fill-loud, rgb(52 211 153))` |
-| `--lr-color-neutral-fill-normal` | `--lr-theme-color-neutral-fill-normal` | `#e5e5e5` | dark: `var(--lr-theme-color-neutral-fill-normal, #404040)` |
-| `--lr-color-neutral-fill-quiet` | `--lr-theme-color-neutral-fill-quiet` | `#f5f5f5` | dark: `var(--lr-theme-color-neutral-fill-quiet, #262626)` |
-| `--lr-color-neutral-on-loud` | `--lr-theme-color-neutral-on-loud` | `rgb(255 255 255)` | dark: `var(--lr-theme-color-neutral-on-loud, rgb(0 0 0))` |
-| `--lr-color-neutral-on-normal` | `--lr-theme-color-neutral-on-normal` | `#171717` | dark: `var(--lr-theme-color-neutral-on-normal, #fafafa)` |
-| `--lr-color-neutral-on-quiet` | `--lr-theme-color-neutral-on-quiet` | `#171717` | dark: `var(--lr-theme-color-neutral-on-quiet, #fafafa)` |
+| `--lr-color-neutral-border-loud` | `--lr-theme-color-neutral-border-loud` | `rgb(21 85 62)` | dark: `var(--lr-theme-color-neutral-border-loud, rgb(93 220 173))`<br>forcedColors: `ButtonText` |
+| `--lr-color-neutral-border-normal` | `--lr-theme-color-neutral-border-normal` | `#737373` | dark: `var(--lr-theme-color-neutral-border-normal, #a1a1a1)`<br>forcedColors: `ButtonText` |
+| `--lr-color-neutral-border-quiet` | `--lr-theme-color-neutral-border-quiet` | `#e5e5e5` | dark: `var(--lr-theme-color-neutral-border-quiet, #262626)`<br>forcedColors: `ButtonText` |
+| `--lr-color-neutral-fill-loud` | `--lr-theme-color-neutral-fill-loud` | `rgb(26 106 77)` | dark: `var(--lr-theme-color-neutral-fill-loud, rgb(52 211 153))`<br>forcedColors: `ButtonText` |
+| `--lr-color-neutral-fill-normal` | `--lr-theme-color-neutral-fill-normal` | `#e5e5e5` | dark: `var(--lr-theme-color-neutral-fill-normal, #404040)`<br>forcedColors: `Canvas` |
+| `--lr-color-neutral-fill-quiet` | `--lr-theme-color-neutral-fill-quiet` | `#f5f5f5` | dark: `var(--lr-theme-color-neutral-fill-quiet, #262626)`<br>forcedColors: `Canvas` |
+| `--lr-color-neutral-on-loud` | `--lr-theme-color-neutral-on-loud` | `rgb(255 255 255)` | dark: `var(--lr-theme-color-neutral-on-loud, rgb(0 0 0))`<br>forcedColors: `Canvas` |
+| `--lr-color-neutral-on-normal` | `--lr-theme-color-neutral-on-normal` | `#171717` | dark: `var(--lr-theme-color-neutral-on-normal, #fafafa)`<br>forcedColors: `CanvasText` |
+| `--lr-color-neutral-on-quiet` | `--lr-theme-color-neutral-on-quiet` | `#171717` | dark: `var(--lr-theme-color-neutral-on-quiet, #fafafa)`<br>forcedColors: `CanvasText` |
 | `--lr-color-no-data` | `--lr-theme-color-no-data` | `rgb(128 128 128 / 25%)` | — |
 | `--lr-color-on-strong-overlay` | `--lr-theme-color-on-strong-overlay` | `#ffffff` | forcedColors: `CanvasText` |
 | `--lr-color-overlay` | `--lr-theme-color-overlay` | `rgb(0 0 0 / 0.5)` | dark: `var(--lr-theme-color-overlay, rgb(0 0 0 / 0.72))` |
 | `--lr-color-overlay-strong` | `--lr-theme-color-overlay-strong` | `rgb(0 0 0 / 0.92)` | dark: `var(--lr-theme-color-overlay-strong, rgb(0 0 0 / 0.95))` |
 | `--lr-color-shadow` | `--lr-theme-color-shadow` | `#000` | — |
-| `--lr-color-success-border-loud` | `--lr-theme-color-success-border-loud` | `#00571f` | dark: `var(--lr-theme-color-success-border-loud, #67b374)` |
-| `--lr-color-success-border-normal` | `--lr-theme-color-success-border-normal` | `#3e9550` | dark: `var(--lr-theme-color-success-border-normal, #3e9550)` |
-| `--lr-color-success-border-quiet` | `--lr-theme-color-success-border-quiet` | `#91d09a` | dark: `var(--lr-theme-color-success-border-quiet, #013912)` |
-| `--lr-color-success-fill-loud` | `--lr-theme-color-success-fill-loud` | `#0c7830` | dark: `var(--lr-theme-color-success-fill-loud, #67b374)` |
-| `--lr-color-success-fill-normal` | `--lr-theme-color-success-fill-normal` | `#91d09a` | dark: `var(--lr-theme-color-success-fill-normal, #0c7830)` |
-| `--lr-color-success-fill-quiet` | `--lr-theme-color-success-fill-quiet` | `#d3fbd8` | dark: `var(--lr-theme-color-success-fill-quiet, #013912)` |
-| `--lr-color-success-on-loud` | `--lr-theme-color-success-on-loud` | `#edeef1` | dark: `var(--lr-theme-color-success-on-loud, #000001)` |
-| `--lr-color-success-on-normal` | `--lr-theme-color-success-on-normal` | `#000001` | dark: `var(--lr-theme-color-success-on-normal, #edeef1)` |
-| `--lr-color-success-on-quiet` | `--lr-theme-color-success-on-quiet` | `#000001` | dark: `var(--lr-theme-color-success-on-quiet, #edeef1)` |
+| `--lr-color-success-border-loud` | `--lr-theme-color-success-border-loud` | `#00571f` | dark: `var(--lr-theme-color-success-border-loud, #67b374)`<br>forcedColors: `ButtonText` |
+| `--lr-color-success-border-normal` | `--lr-theme-color-success-border-normal` | `#3e9550` | dark: `var(--lr-theme-color-success-border-normal, #3e9550)`<br>forcedColors: `ButtonText` |
+| `--lr-color-success-border-quiet` | `--lr-theme-color-success-border-quiet` | `#91d09a` | dark: `var(--lr-theme-color-success-border-quiet, #013912)`<br>forcedColors: `ButtonText` |
+| `--lr-color-success-fill-loud` | `--lr-theme-color-success-fill-loud` | `#0c7830` | dark: `var(--lr-theme-color-success-fill-loud, #67b374)`<br>forcedColors: `LinkText` |
+| `--lr-color-success-fill-normal` | `--lr-theme-color-success-fill-normal` | `#91d09a` | dark: `var(--lr-theme-color-success-fill-normal, #0c7830)`<br>forcedColors: `Canvas` |
+| `--lr-color-success-fill-quiet` | `--lr-theme-color-success-fill-quiet` | `#d3fbd8` | dark: `var(--lr-theme-color-success-fill-quiet, #013912)`<br>forcedColors: `Canvas` |
+| `--lr-color-success-on-loud` | `--lr-theme-color-success-on-loud` | `#edeef1` | dark: `var(--lr-theme-color-success-on-loud, #000001)`<br>forcedColors: `Canvas` |
+| `--lr-color-success-on-normal` | `--lr-theme-color-success-on-normal` | `#000001` | dark: `var(--lr-theme-color-success-on-normal, #edeef1)`<br>forcedColors: `CanvasText` |
+| `--lr-color-success-on-quiet` | `--lr-theme-color-success-on-quiet` | `#000001` | dark: `var(--lr-theme-color-success-on-quiet, #edeef1)`<br>forcedColors: `CanvasText` |
 | `--lr-color-surface` | `--lr-theme-color-surface-default` | `#ffffff` | dark: `var(--lr-theme-color-surface-default, #0a0a0a)`<br>forcedColors: `Canvas` |
 | `--lr-color-surface-container` | `--lr-theme-color-surface-container` | `var(--lr-color-surface-raised)` | forcedColors: `Canvas` |
 | `--lr-color-surface-container-high` | `--lr-theme-color-surface-container-high` | `var(--lr-color-surface-overlay)` | forcedColors: `Canvas` |
@@ -148,15 +154,15 @@ custom property set on an element still wins.
 | `--lr-color-surface-raised` | `--lr-theme-color-surface-raised` | `#fafafa` | dark: `var(--lr-theme-color-surface-raised, #171717)`<br>forcedColors: `Canvas` |
 | `--lr-color-text` | `--lr-theme-color-text-normal` | `#0a0a0a` | dark: `var(--lr-theme-color-text-normal, #fafafa)`<br>forcedColors: `CanvasText` |
 | `--lr-color-text-quiet` | `--lr-theme-color-text-quiet` | `#737373` | dark: `var(--_lr-glass-qualified-text-quiet, var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, #a1a1a1)))`<br>forcedColors: `CanvasText` |
-| `--lr-color-warning-border-loud` | `--lr-theme-color-warning-border-loud` | `#624001` | dark: `var(--lr-theme-color-warning-border-loud, #c39554)` |
-| `--lr-color-warning-border-normal` | `--lr-theme-color-warning-border-normal` | `#a77526` | dark: `var(--lr-theme-color-warning-border-normal, #a77526)` |
-| `--lr-color-warning-border-quiet` | `--lr-theme-color-warning-border-quiet` | `#ddb781` | dark: `var(--lr-theme-color-warning-border-quiet, #402801)` |
-| `--lr-color-warning-fill-loud` | `--lr-theme-color-warning-fill-loud` | `#855905` | dark: `var(--lr-theme-color-warning-fill-loud, #c39554)` |
-| `--lr-color-warning-fill-normal` | `--lr-theme-color-warning-fill-normal` | `#ddb781` | dark: `var(--lr-theme-color-warning-fill-normal, #855905)` |
-| `--lr-color-warning-fill-quiet` | `--lr-theme-color-warning-fill-quiet` | `#ffebd2` | dark: `var(--lr-theme-color-warning-fill-quiet, #402801)` |
-| `--lr-color-warning-on-loud` | `--lr-theme-color-warning-on-loud` | `#edeef1` | dark: `var(--lr-theme-color-warning-on-loud, #000001)` |
-| `--lr-color-warning-on-normal` | `--lr-theme-color-warning-on-normal` | `#000001` | dark: `var(--lr-theme-color-warning-on-normal, #edeef1)` |
-| `--lr-color-warning-on-quiet` | `--lr-theme-color-warning-on-quiet` | `#000001` | dark: `var(--lr-theme-color-warning-on-quiet, #edeef1)` |
+| `--lr-color-warning-border-loud` | `--lr-theme-color-warning-border-loud` | `#624001` | dark: `var(--lr-theme-color-warning-border-loud, #c39554)`<br>forcedColors: `ButtonText` |
+| `--lr-color-warning-border-normal` | `--lr-theme-color-warning-border-normal` | `#a77526` | dark: `var(--lr-theme-color-warning-border-normal, #a77526)`<br>forcedColors: `ButtonText` |
+| `--lr-color-warning-border-quiet` | `--lr-theme-color-warning-border-quiet` | `#ddb781` | dark: `var(--lr-theme-color-warning-border-quiet, #402801)`<br>forcedColors: `ButtonText` |
+| `--lr-color-warning-fill-loud` | `--lr-theme-color-warning-fill-loud` | `#855905` | dark: `var(--lr-theme-color-warning-fill-loud, #c39554)`<br>forcedColors: `CanvasText` |
+| `--lr-color-warning-fill-normal` | `--lr-theme-color-warning-fill-normal` | `#ddb781` | dark: `var(--lr-theme-color-warning-fill-normal, #855905)`<br>forcedColors: `Canvas` |
+| `--lr-color-warning-fill-quiet` | `--lr-theme-color-warning-fill-quiet` | `#ffebd2` | dark: `var(--lr-theme-color-warning-fill-quiet, #402801)`<br>forcedColors: `Canvas` |
+| `--lr-color-warning-on-loud` | `--lr-theme-color-warning-on-loud` | `#edeef1` | dark: `var(--lr-theme-color-warning-on-loud, #000001)`<br>forcedColors: `Canvas` |
+| `--lr-color-warning-on-normal` | `--lr-theme-color-warning-on-normal` | `#000001` | dark: `var(--lr-theme-color-warning-on-normal, #edeef1)`<br>forcedColors: `CanvasText` |
+| `--lr-color-warning-on-quiet` | `--lr-theme-color-warning-on-quiet` | `#000001` | dark: `var(--lr-theme-color-warning-on-quiet, #edeef1)`<br>forcedColors: `CanvasText` |
 | `--lr-duration-ambient` | `--lr-theme-duration-slow` | `1.8s` | reducedMotion: `0.001ms` |
 | `--lr-duration-base` | `--lr-theme-duration-normal` | `180ms` | reducedMotion: `0.001ms` |
 | `--lr-duration-fast` | `--lr-theme-duration-fast` | `120ms` | reducedMotion: `0.001ms` |

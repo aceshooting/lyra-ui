@@ -9,7 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 28 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 29 parts, 39 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -51,8 +52,10 @@ saved query whose Load or delete action holds focus (for example after an accept
 save-name input when the list becomes empty. Updates that did not remove the focused control never
 move external focus. A saved query with a blank `name` is labelled by its `id`.
 
-**Properties and getters:** clone-owned frozen `value: GraphQuery`; `customError` (`custom-error`),
-`label`, `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
+**Properties and getters:** clone-owned frozen `value: GraphQuery`; `defaultValue` (attribute: false;
+form-reset baseline snapshot); `customError` (`custom-error`),
+`label`, `labelDisplay: 'visible' | 'hidden' = 'visible'` (`label-display`, reflected),
+`labelPlacement: 'top' | 'start' = 'top'` (`label-placement`, reflected), `labels`, `name`, `disabled`, `effectiveDisabled`; clone-owned frozen
 `nodeTypeOptions: readonly GraphQueryTypeOption[]`, `relationshipTypeOptions: readonly
 GraphQueryTypeOption[]`, and `savedQueries: readonly GraphQuerySavedItem[]`; `hopLimit`, frozen
 `errors`, `form`, `validity`, `validationMessage`, and `willValidate`. Type-option values and saved
@@ -64,8 +67,8 @@ Create and reassign a new value, options array, or saved-query array after chang
 previous caller-owned object cannot change the builder's assigned snapshots.
 
 **Methods and form callbacks:** `getForm()`, `focus(options?)`, `blur()`, `click()`,
-`checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `formDisabledCallback(disabled)`,
-`formResetCallback()`, and `formStateRestoreCallback(state, mode?)`.
+`checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`,
+`formDisabledCallback(disabled)`, `formResetCallback()`, and `formStateRestoreCallback(state, mode?)`.
 
 `setCustomValidity(message)` (new in 8.0.0) is the standard channel for a server-side rejection
 ("no graph is loaded for that tenant") that neither of the control's own constraints can express. A
@@ -105,7 +108,7 @@ eight phased action events (four requests and four accepted notifications).
 Migration note: veto save in `lr-query-save-request`, not `lr-query-save`; the existing
 `lr-query-*` action events are accepted, non-cancelable notifications. **Slots:** `actions`,
 `label`, `hint`, `error`. **CSS
-parts:** `base`, `form-control-label` (`label` remains as a compatibility alias on the same node),
+parts:** `base`, `form-control`, `form-control-label` (`label` remains as a compatibility alias on the same node),
 `hint`, `error` (the three form-control chrome parts every
 form-associated control in this library exposes — see `lr-select`), `path-fields`, `start-input`,
 `end-input`, `relationship-picker`, `relationship-chips`, `node-type-picker`, `node-type-chips`,
@@ -144,6 +147,13 @@ being shadowed by a declaration on the component host. An unset
 
 Further custom properties:
 
+- `--lr-form-control-height`: Single-line field height; a start-placed label aligns to the first line of the builder.
+- `--lr-form-control-label-inline-size` (default `30%`): Label column width while `label-placement="start"`; `auto` sizes the column to the label text.
+- `--lr-form-control-label-gap`: Space between the label and the builder (column gap in `start` placement, default `var(--lr-space-m)`; block gap above the builder in `top` placement or a collapsed start row, default `var(--lr-space-xs)`).
+- `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`): Control width below which `label-placement="start"` returns the label above the builder.
 - `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
 - `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
+- `--lr-form-control-required-content` (default `' *'`): Required marker appended to the label.
+- `--lr-form-control-required-color` (default `var(--lr-color-danger)`): Required-marker color.
+- `--lr-form-control-required-offset` (default `0`): Inline space between the label text and the required marker.

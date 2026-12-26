@@ -7,7 +7,9 @@
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showHandle` / `show-handle` since `unreleased`; use property `without-handle`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `dismissible` / `dismissible` since `unreleased`; use property `without-dismiss`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `modal` / `modal` since `unreleased`; use property `non-modal`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showHandle` / `show-handle` since `unreleased`; use property `without-handle`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 11 parts, 22 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -20,16 +22,16 @@ Interactive multi-detent sheet overlay anchored to any logical viewport edge (`b
 `start`, or `end`) with pointer/touch drag physics, velocity-aware detent snapping, optional
 drag-to-dismiss, and modal or non-modal (modeless) presentation.
 
-Built on a native `<dialog>` top-layer element (`showModal()` when `modal` is `true`; `show()`
-when `modal` is `false` so underlying maps, canvases, or dashboards remain interactive) coordinated
+Built on a native `<dialog>` top-layer element (`showModal()` by default; `show()` when
+`non-modal` is set so underlying maps, canvases, or dashboards remain interactive) coordinated
 with Lyra's shared overlay stack for Escape ordering, focus trapping, focus return, and document
 scroll locking.
 
 ### Attributes & properties
 
 - `open: boolean = false` (attribute `open`, reflected) — whether the sheet is open. Assigning after
-  initial render runs the cancelable `lr-show` / `lr-hide` lifecycle; initial markup `<lr-sheet open>`
-  opens silently.
+  initial render runs the cancelable `lr-show` / `lr-close-request` lifecycle; initial markup
+  `<lr-sheet open>` opens silently.
 - `placement: LyraSheetPlacement = 'bottom'` (`'bottom' | 'top' | 'start' | 'end'`, attribute
   `placement`, reflected) — viewport edge to anchor to. Logical `start` and `end` mirror
   automatically under RTL.
@@ -38,26 +40,31 @@ scroll locking.
   and sorted ascending (capped at 16 stops).
 - `activeDetent: number = 0` (attribute `active-detent`, reflected) — active 0-based index into
   `detents`. Blank attributes preserve `0`; out-of-range indices clamp to `[0, detents.length - 1]`.
-- `modal: boolean = true` (attribute `modal`, reflected; set `modal="false"` to opt out) — when
-  `true`, opens via `showModal()` with a backdrop scrim, focus trap, and document scroll lock; when
-  `false`, opens via `show()` without a scrim or scroll lock so background content stays clickable.
-- `dismissible: boolean = true` (attribute `dismissible`, reflected; set `dismissible="false"` to
-  disable built-in dismissal) — controls whether the close button, backdrop click, Escape key, and
-  dragging below the lowest detent can request dismissal. Programmatic `hide()` always works.
+- `nonModal: boolean = false` (attribute `non-modal`, reflected) — when `true`, opens modelessly
+  via `show()` without a scrim, focus trap, or scroll lock so background content stays clickable;
+  when `false` (default), opens modally via `showModal()`.
+- `modal: boolean = true` (attribute `modal`) — deprecated inverse of `non-modal`.
+- `withoutDismiss: boolean = false` (attribute `without-dismiss`, reflected) — disables built-in
+  dismissal affordances (close button, backdrop click, Escape key, and dragging below the lowest
+  detent). Programmatic `hide()` always works.
+- `dismissible: boolean = true` (attribute `dismissible`) — deprecated inverse of
+  `without-dismiss`.
 - `label: string = ''` (attribute `label`) — visible header title when the `label` slot is empty.
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) — suppresses the header
   row completely.
 - `withoutHandle: boolean = false` (attribute `without-handle`, reflected) — hides the draggable,
   keyboard-accessible detent handle (`role="slider"`).
-- `showHandle: boolean = true` (attribute `show-handle`, reflected) — deprecated; use
+- `showHandle: boolean = true` (attribute `show-handle`) — deprecated; use
   `without-handle`, which has the opposite meaning. When both are written, the later one wins.
 
 ### Methods
 
 - `show(detentIndex?: number): Promise<void>` — opens the sheet (optionally snapping to
   `detentIndex`), resolving after `lr-after-show`.
-- `hide(): Promise<void>` — closes the sheet unless vetoed by `lr-hide`, resolving after
-  `lr-after-hide`.
+- `close(reason?: LyraSheetCloseReason): Promise<void>` — requests closing with `reason` (default
+  `'api'`) via cancelable `lr-close-request`, then commits `open = false`, emits non-cancelable
+  `lr-hide` and `lr-close` with `{ reason }`, and resolves after `lr-after-hide`.
+- `hide(): Promise<void>` — alias for `close('api')`.
 - `snapTo(detentIndex: number): void` — snaps to the clamped `detentIndex`, emitting `lr-snap-change`
   and announcing the new size when the active detent changes.
 
@@ -72,11 +79,14 @@ scroll locking.
 
 - `lr-show` — cancelable event fired before opening (`preventDefault()` keeps the sheet closed).
 - `lr-after-show` — fired after the open transition completes.
-- `lr-hide` — cancelable event fired before closing (`preventDefault()` keeps the sheet open), except when an open sheet is removed from the document, where it is non-cancelable.
+- `lr-close-request` — single cancelable proposal fired before closing, covering built-in affordances
+  (`'escape'`, `'backdrop'`, `'close-button'`, `'drag'`), `close()`, `hide()`, and `open = false`,
+  with detail `{ reason }`. `preventDefault()` keeps the sheet open.
+- `lr-hide` — non-cancelable notification emitted immediately after a close is accepted (or when an
+  open sheet unmounts) with detail `{ reason }`.
+- `lr-close` — non-cancelable notification emitted after a close is accepted (or when an open sheet
+  unmounts) with detail `{ reason }`.
 - `lr-after-hide` — fired after the close transition completes.
-- `lr-close-request` — cancelable event fired by built-in dismissal affordances, before `lr-hide`,
-  with detail `{ reason: 'escape' | 'backdrop' | 'close-button' | 'drag' }`. `preventDefault()` keeps
-  the sheet open. `hide()` and setting `open` do not fire it.
 - `lr-snap-change` — fired when the active detent changes via drag, keyboard navigation, or
   `snapTo()` with detail `{ index: number; detent: number }`.
 
@@ -102,10 +112,18 @@ scroll locking.
 
 `type LyraSheetPlacement = 'bottom' | 'top' | 'start' | 'end';`
 
-`type LyraSheetCloseSource = 'escape' | 'backdrop' | 'close-button' | 'drag';`
+`type LyraSheetCloseReason = 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | (string & Record<never, never>);`
+
+`type LyraSheetCloseSource = LyraSheetCloseReason;`
+
+`LyraSheetCloseDetail {
+  readonly reason: LyraSheetCloseReason;
+}`
+
+`type LyraSheetHideDetail = LyraSheetCloseDetail;`
 
 `LyraSheetRequestCloseDetail {
-  readonly reason: LyraSheetCloseSource;
+  readonly reason: LyraSheetCloseReason;
 }`
 
 `LyraSheetSnapChangeDetail {
@@ -116,9 +134,10 @@ scroll locking.
 `LyraSheetEventMap {
   'lr-show': CustomEvent<null>;
   'lr-after-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
-  'lr-after-hide': CustomEvent<null>;
   'lr-close-request': CustomEvent<LyraSheetRequestCloseDetail>;
+  'lr-hide': CustomEvent<LyraSheetHideDetail>;
+  'lr-close': CustomEvent<LyraSheetCloseDetail>;
+  'lr-after-hide': CustomEvent<null>;
   'lr-snap-change': CustomEvent<LyraSheetSnapChangeDetail>;
 }`
 

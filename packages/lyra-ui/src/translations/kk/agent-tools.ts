@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Ең көбі {count} құрал шақыруы көрсетіледі.',
   toolTimelineLoadError: 'Құрал көрінісін жүктеу мүмкін болмады.',
   toolSelectLimit: 'Тек алғашқы {count} құрал көрсетіледі.',
+  item: 'элемент',
   testResultsInputTooLarge: 'Тест нәтижелерінің мәліметтері көрсету шегінен асады.',
   toolCall: 'Құрал шақыруы',
   maximize: 'Барынша үлкейту',

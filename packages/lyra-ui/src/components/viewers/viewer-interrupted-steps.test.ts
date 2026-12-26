@@ -265,7 +265,7 @@ describe('hostile packages', () => {
 
 describe('diagrams', () => {
   it('uses the light palette when a colour cannot be measured', async () => {
-    const box = await fixture<HTMLElement>(litHtml`<div style="--lr-color-surface: #000"></div>`);
+    const box = await fixture<HTMLElement>(litHtml`<div data-lr-theme-scope style="--lr-color-surface: #000"></div>`);
     const native = HTMLCanvasElement.prototype.getContext;
     const offscreen = Object.getOwnPropertyDescriptor(window, 'OffscreenCanvas');
     HTMLCanvasElement.prototype.getContext = (() => null) as never;

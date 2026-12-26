@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Der vises højst {count} værktøjskald.',
   toolTimelineLoadError: 'Værktøjsvisningen kunne ikke indlæses.',
   toolSelectLimit: 'Kun de første {count} værktøjer vises.',
+  item: 'element',
   testResultsInputTooLarge: 'Detaljerne for testresultaterne overskrider visningsgrænsen.',
   toolCall: 'Værktøjskald',
   maximize: 'Maksimer',

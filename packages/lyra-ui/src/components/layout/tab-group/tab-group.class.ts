@@ -278,10 +278,6 @@ export interface LyraTabGroupEventMap {
  * @since 8.0.0
  */
 export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    noPanels: 'withoutPanels',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -293,6 +289,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     tabGroupMore: LYRA_DEFAULT_tabGroupMore,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    noPanels: 'withoutPanels',
+  };
 
   static override styles = [LyraElement.styles, scrollOverflowFadeStyles, styles];
   private readonly hostDescription = new HostDescriptionController(

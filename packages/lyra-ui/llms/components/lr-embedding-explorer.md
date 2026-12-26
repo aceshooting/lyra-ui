@@ -125,7 +125,9 @@ attribute or `label`, `accessibleLabel` names the plot. A non-blank authored hos
 coordinates are omitted.
 `maxRenderedPoints: number = 1000` (attribute `max-rendered-points`) controls the evenly sampled
 point budget. Finite values clamp to 1–10,000; invalid values use 1,000. A selected point outside
-the sample is additionally retained. Replace `points` to change the owned input.
+the sample is additionally retained. `withoutLegend: boolean = false` (attribute `without-legend`,
+reflected) omits the built-in cluster legend while keeping point colors, accessible descriptions and
+interaction intact. Replace `points` to change the owned input.
 Blank point ids and later duplicates are also omitted first-wins before empty state, roving focus,
 selection, rendering, or events.
 Pointer and programmatic focus synchronize the single roving tab stop, and every point keeps at

@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Maʼlumot yoʻq',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'element',
     other: 'element',
   },
-  item: 'element',
   graphSourceRecords: 'Graf yozuvlari',
   graphSourceNodes: 'Tugunlar',
   graphSourceEdges: 'Qirralar',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Ogohlantirish',
   mediaCardOpenName: '{name}ni ochish',
   map: 'Xarita',
-  model: 'Model',
   select: 'Tanlash',
   sourceListDefaultLabel: 'Manbalar',
   thinkingPanelLabel: 'Fikrlash',

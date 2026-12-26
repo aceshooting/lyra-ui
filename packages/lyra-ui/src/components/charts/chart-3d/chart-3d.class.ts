@@ -145,10 +145,6 @@ function readonlySnapshot(source: ReadonlySet<number>): ReadonlySet<number> {
  * @since 30.0.0
  */
 export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    selectedId: 'selectedKey',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -180,6 +176,11 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     previous: LYRA_DEFAULT_previous,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    selectedId: 'selectedKey',
+  };
 
   static override styles = [LyraElement.styles, chartTokens, styles];
 

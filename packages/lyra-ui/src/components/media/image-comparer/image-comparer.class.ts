@@ -87,10 +87,6 @@ const IMAGE_COMPARER_ORIENTATION = horizontalOrientationConverter;
  * @since 4.0.0
  */
 export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -98,6 +94,10 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     imageComparerLabel: LYRA_DEFAULT_imageComparerLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   static override styles = [LyraElement.styles, styles];
 

@@ -7,7 +7,7 @@
 - **Family** `components/viewers/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `suppressDownload` / `suppress-download` since `unreleased`; use property `without-download`; removal not before `41.0.0` — Hiding an optional action uses the shared without- prefix.
 - **Optional peers** none
 - **Themeable via** 4 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -78,7 +78,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   renderer is contained as the localized error state rather than escaping the update.
 - `alt?: string` — media alt text forwarded to the resolved renderer, for image-like renderers.
   Unset lets the renderer derive its fallback; an explicit `''` preserves decorative media.
-- `suppressDownload: boolean = false` (attribute `suppress-download`) — leaves out the viewer's download
+- `withoutDownload: boolean = false` (attribute `without-download`, reflected; deprecated alias
+  `suppressDownload` / `suppress-download`, not reflected) — leaves out the viewer's download
   action, for example where readers may view a document but not export it. It hides a control and
   protects nothing, since the browser has already received the file. Actions of the open renderer,
   such as downloading an archive entry, are unaffected.
@@ -151,7 +152,7 @@ shadow content; later loading and error transitions use the pre-mounted shared d
 polite and assertive sinks, respectively; `spinner` and `error` — the shared loading treatment and
 the generic error text inside `body`;
 `download-link` — the native download action, rendered when the effective source passes Lyra's safe-link policy
-and `suppress-download` is unset.
+and `without-download` is unset.
 For local data, the shell owns the download URL and revokes it on source replacement, modal
 close, or detach. A later open or reconnect can recreate it from the retained data.
 

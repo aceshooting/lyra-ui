@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Hiển thị tối đa {count} lần gọi công cụ.',
   toolTimelineLoadError: 'Không thể tải chế độ xem công cụ.',
   toolSelectLimit: 'Chỉ hiển thị {count} công cụ đầu tiên.',
+  item: 'mục',
   testResultsInputTooLarge: 'Chi tiết kết quả kiểm thử vượt quá giới hạn hiển thị.',
   toolCall: 'Lần gọi công cụ',
   maximize: 'Phóng to',

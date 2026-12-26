@@ -7,16 +7,17 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showCounts` / `show-counts` since `unreleased`; use property `without-counts`; removal not before `40.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `allowReorder` / `allow-reorder` since `unreleased`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
+- **Deprecated property** `showCounts` / `show-counts` since `unreleased`; use property `without-counts`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
-- **Themeable via** 45 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 46 parts, 32 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-transfer-list`
 
-Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ items (RBAC roles, table columns, permissions, catalog items) between Available and Selected panes. Features built-in fixed-height windowed rendering for panes with more than 100 items, per-pane search filtering, select-all/none checkboxes, Shift+Click range selection, keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`/`Space`/`Enter`, plus `Alt+ArrowUp`/`Alt+ArrowDown` when `allow-reorder` is enabled), multi-entry `FormData` submission, RTL directional mirroring, and narrow-container vertical stacking.
+Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ items (RBAC roles, table columns, permissions, catalog items) between Available and Selected panes. Features built-in fixed-height windowed rendering for panes with more than 100 items, per-pane search filtering, select-all/none checkboxes, Shift+Click range selection, keyboard navigation (`ArrowDown`/`ArrowUp`/`Home`/`End`/`Space`/`Enter`, plus `Alt+ArrowUp`/`Alt+ArrowDown` when `reorderable` is enabled), multi-entry `FormData` submission, RTL directional mirroring, and narrow-container vertical stacking.
 
 ### Attributes & properties
 
@@ -24,23 +25,23 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 - `value: readonly string[]` — selected item values in order; submits one `FormData` entry per value under `name`. Reflected `value` attribute (comma-separated) sets `defaultValue`. Default `[]`.
 - `defaultValue: readonly string[]` — reset default restored by `formResetCallback()`. Mirrors the comma-separated `value` content attribute. Default `[]`.
 - `searchable: boolean` — show per-pane search inputs for filtering available and selected lists. Default `false`.
-- `allow-reorder` / `allowReorder: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`.
+- `reorderable: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `available-label` / `availableLabel: string` — custom heading for the available pane (defaults to localized `'Available'`). Default `''`.
 - `selected-label` / `selectedLabel: string` — custom heading for the selected pane (defaults to localized `'Selected'`). Default `''`.
 - `without-counts` / `withoutCounts: boolean` — hide the checked/total item counts inside each pane header. Default `false`.
 - `show-counts` / `showCounts: boolean` — deprecated inverse of `without-counts`. Default `true`; replace `show-counts="false"` with `without-counts`. When both are set, the last write wins.
 - `readonly: boolean` — prevent interactive transfers and reordering while keeping panes browsable and focusable. Default `false`.
-- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
 
-`focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+`focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, plus `static validators`.
 
 ### Slots
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error-text` (alias `error`) — custom validation error content.
+- `error` — custom validation error content.
 
 ### Events
 
@@ -52,7 +53,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox--checked`, `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox-checked` (legacy alias `item-checkbox--checked`), `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
 
 ### CSS custom properties
 
@@ -112,7 +113,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
   available-label="Available roles"
   selected-label="Assigned roles"
   searchable
-  allow-reorder
+  reorderable
   required
 ></lr-transfer-list>
 ```

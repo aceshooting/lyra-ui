@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'Kopēt JSON starpliktuvē',
   circularReference: 'Cikliska atsauce',
   copyDiff: 'Kopēt atšķirības',

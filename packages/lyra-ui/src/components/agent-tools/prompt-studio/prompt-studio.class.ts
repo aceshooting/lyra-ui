@@ -149,10 +149,6 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @since 7.0.0
  */
 export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -181,6 +177,10 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     promptStudioVersions: LYRA_DEFAULT_promptStudioVersions,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['messages', 'variables', 'versions']);

@@ -52,7 +52,7 @@ describe('lr-app-rail-item contrast in Lyra solid look', () => {
     for (const highlight of ['base', 'row'] as const) {
       it(`maintains >= 4.5:1 contrast for current item across rest, hover, and active (${mode}, highlight="${highlight}")`, async () => {
         const scope = await fixture<HTMLElement>(html`
-          <div style="--lr-transition-fast: 0s" @click=${(event: Event) => { event.preventDefault(); }}>
+          <div data-lr-theme-scope style="--lr-transition-fast: 0s" @click=${(event: Event) => { event.preventDefault(); }}>
             <lr-app-rail force-mode="full" label="Navigation">
               <lr-app-rail-item id="current-item" current highlight=${highlight} href="/inbox">Inbox</lr-app-rail-item>
               <lr-app-rail-item id="other-item" highlight=${highlight} href="/archive">Archive</lr-app-rail-item>
@@ -146,7 +146,7 @@ describe('lr-app-rail-item contrast in Lyra solid look', () => {
 
   it('preserves an explicit --lr-app-rail-item-current-color override across hover and active', async () => {
     const scope = await fixture<HTMLElement>(html`
-      <div
+      <div data-lr-theme-scope
         style="
           --lr-transition-fast: 0s;
           --lr-app-rail-item-current-bg: rgb(0, 51, 102);

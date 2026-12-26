@@ -7,9 +7,9 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `40.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `maxLength` since `unreleased`; use property `maxlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `minLength` since `unreleased`; use property `minlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `readOnly` since `unreleased`; use property `readonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** none
 - **Themeable via** 10 parts, 25 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `action-button`: `--lr-chat-composer-busy-bg`; `base`: `--lr-chat-composer-bg`, `--lr-chat-composer-padding`, `--lr-chat-composer-gap`, `--lr-chat-composer-focus-shadow`; `chips`: `--lr-chat-composer-chips-gap`, `--lr-chat-composer-chips-max-block-size`; `textarea`: `--lr-chat-composer-busy-bg`

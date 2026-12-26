@@ -18,7 +18,7 @@
 
 The close control is a native `<button>` (`close-button`, alias `close-button__base`) that reads the shared icon-button tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`.
 
-The `appearance` property accepts `filled-outlined` (default), `filled`, `outlined`, `plain`, and `accent`. Style the panel with `--lr-alert-bg`, `--lr-alert-border-color`, `--lr-alert-color`, `--lr-alert-radius`, and `--lr-alert-shadow`. After `lr-hide`, the cancelable `lr-close-request` and committed `lr-close` report `detail.reason` as `close-button`, `timeout`, or `programmatic`.
+The `appearance` property accepts `filled-outlined` (default), `filled`, `outlined`, `plain`, and `accent`. Style the panel with `--lr-alert-bg`, `--lr-alert-border-color`, `--lr-alert-color`, `--lr-alert-radius`, and `--lr-alert-shadow`. Closing emits a single cancelable `lr-close-request` followed, once accepted, by non-cancelable `lr-hide` and `lr-close`, all carrying `detail.reason` (`close-button`, `timeout`, or `programmatic`).
 
 A closed-by-default alert that carries the pinned Shoelace alert surface under the `lr-` prefix,
 plus one additive Lyra property (`size`) that is inert until you set it.
@@ -51,11 +51,11 @@ when migrated markup relies on `open`, timed dismissal, countdown, or identity-p
   rather than a density knob — and its optical pull-out toward the panel edge is clamped to the
   tier's own gutter, so the two smallest tiers cannot push it through the panel's clipped border. An
   unsupported value normalizes to the omitted state and removes the attribute.
-- `variant: 'primary' | 'brand' | 'success' | 'neutral' | 'warning' | 'danger' = 'primary'` (reflected) —
-  `primary` and `brand` resolve through Lyra's shared brand semantic tokens. `neutral` never paints
+- `variant: 'brand' | 'primary' | 'success' | 'neutral' | 'warning' | 'danger' = 'brand'` (reflected) —
+  `brand` (and legacy alias `primary`) resolve through Lyra's shared brand semantic tokens. `neutral` never paints
   from the brand-tied loud tier: its outlined/plain text and default icon use the body text colour,
   and its `accent` fill uses the neutral normal fill and its on-colour, as on `lr-callout`.
-  Unsupported attributes and untyped property writes normalize to reflected `primary`.
+  Unsupported attributes and untyped property writes normalize to reflected `brand`.
 - `duration: number = Infinity` — milliseconds before automatic dismissal. Removing the attribute
   restores `Infinity` and keeps the alert open. An explicit `0` dismisses immediately when eligible.
   Hover or focus pauses the timer, and leaving interaction restarts the full duration. A hidden
@@ -92,10 +92,12 @@ stale observations from its previous stack cannot change its active/queued state
 disconnect discards managed work, so reconnecting that old region cannot resurrect an already-settled
 alert toast.
 
-**Events:** `lr-show`, `lr-after-show`, `lr-hide`, and `lr-after-hide`, `lr-close-request`, and `lr-close`. A dismissal emits cancelable `lr-hide` followed by cancelable `lr-close-request`.
-Both close events carry `detail.reason` (`close-button`, `timeout` or `programmatic`).
-The transition events bubble and compose with empty detail. `lr-show` and `lr-hide` are cancelable veto points; their `lr-after-*` counterparts are
-noncancelable. A transition interrupted by the opposite state does not emit the stale after-event.
+**Events:** `lr-show`, `lr-after-show`, `lr-close-request`, `lr-hide`, `lr-close`, and `lr-after-hide`.
+`lr-show` (before opening) and `lr-close-request` (before closing) are the single cancelable veto
+points. Once accepted, closing commits `open = false` and emits non-cancelable `lr-hide` and
+`lr-close`; `lr-close-request`, `lr-hide`, and `lr-close` all carry `detail.reason` (`close-button`,
+`timeout`, or `programmatic`). The settled `lr-after-*` counterparts are non-cancelable with empty
+detail. A transition interrupted by the opposite state does not emit the stale after-event.
 When an accepted hide removes the focused close action, focus moves to the nearest available
 composed action. A veto keeps focus in place, and a listener-selected external destination wins.
 An accepted show/hide interrupted by a same-task move resumes and emits exactly one matching

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Amakholi amathuluzi angaphezu kuka-{count} awaboniswa.',
   toolTimelineLoadError: 'Ukubuka ithuluzi akulayisekanga.',
   toolSelectLimit: 'Kuboniswa amathuluzi angu-{count} okuqala kuphela.',
+  item: 'into',
   testResultsInputTooLarge: 'Imininingwane yemiphumela yokuhlola yeqa umkhawulo wokubonisa.',
   toolCall: 'Ikholi yethuluzi',
   maximize: 'Khulisa',

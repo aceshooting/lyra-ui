@@ -7,7 +7,7 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `allowReorder` / `allow-reorder` since `unreleased`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
 - **Optional peers** none
 - **Themeable via** 20 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-key-value-input-fill`, `--lr-key-value-input-border-color`, `--lr-key-value-input-radius`, `--lr-key-value-input-padding`, `--lr-key-value-input-invalid-border-color`; `footer`: `--lr-key-value-input-gap`; `form-control-label`: `--lr-form-control-required-content`; `rows`: `--lr-key-value-input-gap`
@@ -72,7 +72,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `allowDuplicates: boolean = false` (attribute `allow-duplicates`, reflected) — When `false`, duplicate non-empty keys among enabled rows render a localized inline `row-error` and raise `badInput` validity.
 - `allowDisable: boolean = false` (attribute `allow-disable`, reflected) — Renders per-row enable checkboxes; disabled rows remain visible but are omitted from `value` and duplicate/pattern checks.
 - `allowSecret: boolean = false` (attribute `allow-secret`, reflected) — Renders per-row mask/reveal buttons switching the value input between `type="password"` and `type="text"`.
-- `allowReorder: boolean = false` (attribute `allow-reorder`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering.
+- `reorderable: boolean = false` (attribute `reorderable`, reflected) — Renders per-row move up/down buttons and enables `Alt+ArrowUp` / `Alt+ArrowDown` keyboard row reordering. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `maxEntries: number = 100` (attribute `max-entries`) — Maximum row count enforced by the Add button, `.env` paste, and `rangeOverflow` validation (clamped to `[1, 10_000]`).
 - `keyPlaceholder?: string` (attribute `key-placeholder`) — Placeholder for key inputs; falls back to localized `"Key"` when unset or removed.
 - `valuePlaceholder?: string` (attribute `value-placeholder`) — Placeholder for value inputs; falls back to localized `"Value"` when unset or removed.
@@ -105,7 +105,6 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `label` — Custom label content.
 - `hint` — Supporting hint content.
 - `error` — Validation error content.
-- `error-text` — Alias for the `error` slot.
 
 ### Events
 
@@ -131,8 +130,8 @@ Inputs use native first-strong text direction when populated and inherit host di
 - `value-input` — Native value text or password input.
 - `row-actions` — Action buttons container at the inline-end of a row.
 - `secret-button` — Per-row mask/reveal toggle button (`allow-secret`).
-- `move-up-button` — Per-row move-up button (`allow-reorder`).
-- `move-down-button` — Per-row move-down button (`allow-reorder`).
+- `move-up-button` — Per-row move-up button (`reorderable`).
+- `move-down-button` — Per-row move-down button (`reorderable`).
 - `remove-button` — Per-row remove button.
 - `description` — Per-row description note.
 - `row-error` — Per-row inline validation error.
@@ -173,7 +172,7 @@ Inputs use native first-strong text direction when populated and inherit host di
   value-format="env"
   allow-disable
   allow-secret
-  allow-reorder
+  reorderable
   key-pattern="[A-Z][A-Z0-9_]*"
 ></lr-key-value-input>
 ```

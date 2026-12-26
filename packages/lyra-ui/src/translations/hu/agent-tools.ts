@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Legfeljebb {count} eszközhívás látható.',
   toolTimelineLoadError: 'Nem sikerült betölteni az eszköznézetet.',
   toolSelectLimit: 'Csak az első {count} eszköz látható.',
+  item: 'elem',
   testResultsInputTooLarge: 'A teszteredmények részletei meghaladják a megjelenítési korlátot.',
   toolCall: 'Eszközhívás',
   maximize: 'Teljes méret',

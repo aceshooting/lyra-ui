@@ -7,7 +7,7 @@
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `hideRestore` / `hide-restore` since `unreleased`; use property `without-restore`; removal not before `40.0.0` — Optional parts are removed with the without- prefix, not hide-.
+- **Deprecated property** `hideRestore` / `hide-restore` since `unreleased`; use property `without-restore`; removal not before `41.0.0` — Optional parts are removed with the without- prefix, not hide-.
 - **Optional peers** none
 - **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `view-button`: `--lr-artifact-panel-view-active-color`

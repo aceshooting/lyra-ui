@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Ei tietoja',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'kohde',
     other: 'kohdetta',
   },
-  item: 'kohde',
   graphSourceRecords: 'Graafin tietueet',
   graphSourceNodes: 'Solmut',
   graphSourceEdges: 'Kaaret',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Varoitus',
   mediaCardOpenName: 'Avaa {name}',
   map: 'Kartta',
-  model: 'Malli',
   select: 'Valitse',
   sourceListDefaultLabel: 'Lähteet',
   thinkingPanelLabel: 'Päättely',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Waamicha meeshaa {count} caalu hin agarsiifamu.',
   toolTimelineLoadError: 'Mul’ata meeshaa fe’uun hin milkoofne.',
   toolSelectLimit: 'Meeshaalee jalqabaa {count} qofa agarsiifameera.',
+  item: 'wanta',
   testResultsInputTooLarge: 'Balʼinni buʼaawwan qormaataa daangaa agarsiisaa caala.',
   toolCall: 'Waamicha meeshaa',
   maximize: 'Guddisi',

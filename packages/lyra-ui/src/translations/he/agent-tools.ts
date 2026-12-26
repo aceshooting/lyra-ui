@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'מוצגות לכל היותר {count} קריאות כלי.',
   toolTimelineLoadError: 'לא ניתן היה לטעון את תצוגת הכלי.',
   toolSelectLimit: 'מוצגים רק {count} הכלים הראשונים.',
+  item: 'פריט',
   testResultsInputTooLarge: 'פרטי תוצאות הבדיקות חורגים ממגבלת התצוגה.',
   toolCall: 'קריאת כלי',
   maximize: 'הגדל',

@@ -2233,6 +2233,32 @@ lr-map::part(attribution) { --lr-icon-button-size: var(--lr-size-24px); }
 
 Keep that target at least 24px in both axes. This leaves navigation controls at their existing size.
 
+Tokens alone, without part rules, give a round credits button that opens into a panel in its corner,
+and a scale that is centred text without a ruler:
+
+```css
+lr-map {
+  --lr-map-attribution-toggle-size: 2.25rem;
+  /* Half the button: a circle while closed, rounded panel corners while open. */
+  --lr-map-attribution-radius: 1.125rem;
+  --lr-map-attribution-compact-padding: 0;
+  --lr-map-attribution-expanded-padding: var(--lr-space-xs) var(--lr-space-s);
+  --lr-map-attribution-max-inline-size: 20rem;
+  --lr-map-scale-bar-display: none;
+  --lr-map-scale-radius: var(--lr-radius-pill);
+}
+```
+
+```ts
+map.controls = { scale: true, attribution: { compact: true, initialExpanded: false } };
+```
+
+The credits wrap inside the panel, beside the button, in either text direction and in any corner
+(`controls.attribution.position`). Add `--lr-map-attribution-border` and
+`--lr-map-attribution-shadow` for a frame; `--lr-map-scale-min-inline-size` widens the scale around
+its centred text. Leave `--lr-map-attribution-toggle-radius` and `--lr-map-control-radius` unset, or
+set the first to `var(--lr-radius-pill)`, to keep the hover fill round.
+
 `geolocate-control` targets the native geolocation control's whole wrapper; `geolocate` remains its
 button. Apply layout offsets to the wrapper to avoid enlarging the button's painted group.
 `attribution-content` targets the credits inside `attribution`, separately from `attribution-toggle`.

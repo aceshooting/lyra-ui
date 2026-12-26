@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'د وسیلو تر ډېره {count} غوښتنې ښودل کېږي.',
   toolTimelineLoadError: 'د وسیلې لید نه شو راوړل کېدای.',
   toolSelectLimit: 'یوازې لومړۍ {count} وسیلې ښودل کېږي.',
+  item: 'توکی',
   testResultsInputTooLarge: 'د ازموینې د پایلو تفصیل د ښودلو له حده زیات دی.',
   toolCall: 'د وسیلې غوښتنه',
   maximize: 'لویول',

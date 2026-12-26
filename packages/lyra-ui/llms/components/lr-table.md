@@ -7,10 +7,11 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `40.0.0` — The native autocorrect property is a boolean.
-- **Deprecated property** `groupHeaders` / `group-headers` since `unreleased`; use property `without-group-headers`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `filterText` / `filter-text` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
+- **Deprecated property** `groupHeaders` / `group-headers` since `unreleased`; use property `without-group-headers`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
-- **Themeable via** 66 parts, 96 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 66 parts, 97 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -30,8 +31,7 @@ scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing col
 
 Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid (danger border) and associate the visible message, painted in the danger tone, with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values; a value that overflows to an infinity is refused like a malformed one, and the editor stays open. A localized persistent (`'always'`) numeric editor keeps a draft in progress across unrelated `rows` updates, commits once per Enter, and keeps its own request, validity and settle events inside the table.
 
-The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
-renders skeleton loading rows.
+The default entry registers `lr-pagination`, `lr-skeleton`, `lr-empty`, and `lr-spinner` lazily the first time the table pages, renders skeleton rows, enters an empty/error state, or shows the loading spinner.
 
 Locale changes recollate and filter the view without activating a row. Header and body have
 separate roving tab stops. After a controlled update, each restores its focused key or uses
@@ -128,7 +128,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   background always matches its own row's effective fill — striped, selected, hovered, or pressed —
   rather than painting a flat opaque surface over that state; a sticky header cell is unaffected
   (headers are never striped/selected) and keeps its plain surface fill, see
-  `--lr-table-row-selected-bg`/`--lr-table-row-stripe-bg` below; `footer` renders a
+  `--lr-table-row-selected-bg`, `--lr-table-row-stripe-bg`, `--lr-table-row-hover-bg`,
+  `--lr-table-row-activation-bg`, and `--lr-table-row-active-bg` below; `footer` renders a
   sticky-bottom footer cell for that column, computed from every currently-rendered row (post-sort,
   pre-pagination) — e.g. a column total — omit it for a column with no footer value, and a
   `[part='foot']` (`<tfoot>`) only renders at all when at least one column defines `footer` (a
@@ -177,14 +178,15 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the generated `<td>` — e.g. the untruncated text behind an ellipsized cell, or a formatted
   timestamp behind a relative one;
   `resizable` adds a focusable separator `[part='resize-handle']` and emits `lr-column-resize` with
-  the live width in CSS pixels. Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
+  `{ columnKey, columnId, width, finished }` (`finished: false` for live pointer previews and
+  `finished: true` for committed pointer/keyboard widths). Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
   `maxWidth`; explicit pixel `minWidth`/`maxWidth` values (a single `px` length, any letter case)
   bound both input paths, and any other value falls back to the themed minimum. Only a primary
   button press starts a drag. The separator
   exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes, its current
   value always clamped into that range. Only the
-  _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
+  _commit_ is vetoable — see `lr-column-resize-request` (`{ columnKey, columnId, width }`) under Events. A canceled or vetoed drag
   restores the separator's value with the width. Stacked tables hide the handle, since column
   widths do not apply to stacked cards.
 - **`cellStyle` beats `heatValue`, always.** `styleMap` applies element-level declarations via CSSOM
@@ -377,7 +379,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `selectedRowKeys: readonly (string | number)[] = []` (attribute: false; `readonly K[]` on a
   parameterized element) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
-  toggles membership. Malformed and whitespace-only string keys are omitted, while valid
+  toggles membership. Programmatic updates to `selectionMode`, `maxSelected`, or `selectedRowKeys`
+  clamp silently without emitting `lr-selection-change`. Malformed and whitespace-only string keys are omitted, while valid
   unmatched/off-page keys remain controlled state for server pagination. Reading the assigned
   iterable stops after a bounded number of entries even when they are all duplicates or invalid,
   and an assignment made while it is being read (from its own iterator) wins. Assign an array, a `Set` or any
@@ -398,10 +401,11 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   announce them. No effect with `withoutRowReuse`.
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
-- `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the
-  attribute clears the effective filter safely while retaining native removal readback (and offers
-  no clear control for it); a later supplied value filters normally. The field re-asserts this
-  value on every render, so a listener that resets it during `lr-filter-change` is reflected.
+- `query: string = ''` (attribute `query`) — controlled filter query. Removing the attribute clears
+  the effective filter safely while retaining native removal readback (and offers no clear control
+  for it); a later supplied value filters normally. The field re-asserts this value on every render,
+  so a listener that resets it during `lr-filter-change` is reflected.
+- `filterText: string = ''` (attribute `filter-text`, deprecated) — deprecated alias of `query`.
 - `filter?: (row: T, text: string) => boolean` (attribute: false) — typed predicate used by the
   filter field; when omitted, rows are matched against their JSON representation. Default search
   reuses locale-folded text for primitive and frozen scalar records. Mutable rows, nested containers,
@@ -466,7 +470,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   both with the chosen `pageSize` and the `page` that keeps the current first row in view; client
   mode applies both, server mode leaves `pageSize` and `page` controlled. Empty, the default,
   renders no selector
-- Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
+- Editable columns emit `lr-cell-edit` (`{ row, rowKey, columnKey, columnId, value }`) on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
   group row wherever this key changes between consecutive rendered rows (compared as `Map` keys
   are, so consecutive `NaN` keys stay one group). Supply `rows` with each
@@ -630,7 +634,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   column × footer row). Only rendered when both `rowTotal` is set **and** at least one column defines
   `footer` — otherwise there is no footer row for it to occupy, and this renders nothing
 
-Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-filter-gap` controls spacing inside `[part='filter-label']`, `--lr-table-cell-overflow`/`--lr-table-cell-text-overflow` control cell truncation, `--lr-table-cell-white-space` (default `inherit`) sets default `white-space` on body cells (per-column `truncate` and `wrap` take precedence), `--lr-table-numeric-variant` (default `tabular-nums`) sets `font-variant-numeric` on end-aligned body, footer, group-footer and row-total cells, `--lr-table-cell-editor-min-inline-size` (default `0`) sets a minimum inline size on inline cell editors, and `[part~='sort-icon']` renders `display: inline-flex; align-items: center`. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
+Page Up and Page Down move focus by a page through available rows. When the rows become empty while focus is in the grid, focus moves to the empty state's heading (programmatically focusable, not a Tab stop); focus elsewhere on the page is left alone. The default text filter ignores case and accents and announces the filtered count. `--lr-table-filter-gap` controls spacing inside `[part='filter-label']`, `--lr-table-cell-overflow`/`--lr-table-cell-text-overflow` control cell truncation, `--lr-table-cell-white-space` (default `inherit`) sets default `white-space` on body cells (per-column `truncate` and `wrap` take precedence), `--lr-table-numeric-variant` (default `tabular-nums`) sets `font-variant-numeric` on end-aligned body, footer, group-footer and row-total cells, `--lr-table-numeric-font-family` (default `inherit`; for example `var(--lr-font-mono)`) sets their font family, `--lr-table-cell-editor-min-inline-size` (default `0`) sets a minimum inline size on inline cell editors, and `[part~='sort-icon']` renders `display: inline-flex; align-items: center`. `--lr-table-row-hover-bg`, `--lr-table-row-active-bg`, `--lr-table-sortable-header-hover-bg` and `--lr-table-sortable-header-active-bg` control their respective pointer states. `--lr-table-control-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-table-control-active-bg` do the same for the filter field, editable cells and cell editor, row-expand toggle, more button and reveal-columns button.
 
 **Methods:**
 
@@ -843,8 +847,11 @@ own `sticky` cell when `aria-selected="true"`.
 `--lr-table-row-stripe-bg` (default `transparent`) — the background of alternating body rows,
 including each row's own `sticky` column cell. The
 component marks the alternating rows itself; this does not affect group, expanded, hover, or selected rows. A
-row's hover and pressed fills reach its `sticky` column cell the same way, through an internal
-custom property rather than a themeable token, since neither state has a public hook today.
+row's hover and pressed fills are themed through the public `--lr-table-row-hover-bg` (plus
+`--lr-table-row-activation-bg` when `row-activation` is set) and `--lr-table-row-active-bg`
+tokens; internally, the table propagates each row's resolved fill down to its `sticky` column
+cells via a private custom property so sticky cells match every row state without needing a
+separate sticky-cell token.
 `--lr-table-header-sorted-bg` (default `var(--lr-table-header-bg, var(--lr-table-surface, var(--lr-color-surface)))`) and `--lr-table-header-sorted-color` (default
 `var(--lr-table-header-color, inherit)`) restyle the **currently-sorted** column's header cell (`[aria-sort]` other than `none`),
 including a `sticky` column's own header cell. The opaque surface default prevents body rows from

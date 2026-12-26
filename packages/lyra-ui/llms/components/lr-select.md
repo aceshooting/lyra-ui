@@ -258,8 +258,9 @@ the normal combobox trigger continues to expose `aria-required`.
   the chips — so pressing it clears the selection without opening the listbox. When keyboard
   activation removes the focused clear button, focus returns to the trigger unless a listener
   moved it elsewhere.
-- `clearable: boolean = false` — Shoelace's spelling of `withClear`; either one renders the same
-  button. Present so a mechanical `sl-select` → `lr-select` rename keeps the clear control
+- `clearable: boolean = false` — Shoelace's spelling of `withClear`, kept in sync without
+  reflecting a second attribute; either one renders the same button. Present so a mechanical
+  `sl-select` → `lr-select` rename keeps the clear control
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins if both
   are present. `withLabel`/`withHint` (`with-label`/`with-hint`) are SSR slot-presence hints
 - `getTag?: LyraSelectTagRenderer` (attribute: false) — `(option: LyraOption, index: number) =>

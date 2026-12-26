@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'M’hemmx data',
@@ -60,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: 'element',
     two: 'elementi',
   },
-  item: 'element',
   graphSourceRecords: 'Rekords tal-graff',
   graphSourceNodes: 'Nodi',
   graphSourceEdges: 'Truf',
@@ -154,7 +152,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Twissija',
   mediaCardOpenName: 'Iftaħ {name}',
   map: 'Mappa',
-  model: 'Mudell',
   select: 'Agħżel',
   sourceListDefaultLabel: 'Sorsi',
   thinkingPanelLabel: 'Raġunament',

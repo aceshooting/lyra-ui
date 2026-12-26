@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Nav datu',
@@ -56,7 +55,6 @@ const strings: LyraLocaleStrings = {
     other: 'vienumi',
     zero: 'vienumi',
   },
-  item: 'vienums',
   graphSourceRecords: 'Grafa ieraksti',
   graphSourceNodes: 'Mezgli',
   graphSourceEdges: 'Šķautnes',
@@ -142,7 +140,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Brīdinājums',
   mediaCardOpenName: 'Atvērt {name}',
   map: 'Karte',
-  model: 'Modelis',
   select: 'Atlasīt',
   sourceListDefaultLabel: 'Avoti',
   thinkingPanelLabel: 'Domāšana',

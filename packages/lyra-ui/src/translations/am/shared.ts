@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ምንም ውሂብ የለም',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'ንጥል',
     other: 'ንጥሎች',
   },
-  item: 'ንጥል',
   graphSourceRecords: 'የግራፍ መዝገቦች',
   graphSourceNodes: 'ኖዶች',
   graphSourceEdges: 'ጠርዞች',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'ማስጠንቀቂያ',
   mediaCardOpenName: '{name}ን ክፈት',
   map: 'ካርታ',
-  model: 'ሞዴል',
   select: 'ምረጥ',
   sourceListDefaultLabel: 'ምንጮች',
   thinkingPanelLabel: 'በማሰብ ላይ',

@@ -10,7 +10,7 @@
 - **Deprecations** none
 - **Optional peers** none
 - **Themeable via** 22 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `dropzone-icon`: `--lr-file-input-dropzone-icon-size`; `file`: `--lr-file-input-file-bg`, `--lr-file-input-file-border-color`, `--lr-file-input-file-radius`; `file-input`: `--lr-file-input-accept-bg`, `--lr-file-input-accept-border-color`, `--lr-file-input-compact-padding`, `--lr-file-input-dropzone-padding`, `--lr-file-input-radius`, `--lr-file-input-reject-bg`, `--lr-file-input-reject-border-color`; `file-thumbnail`: `--lr-file-input-thumbnail-size`; `form-control-label`: `--lr-form-control-required-content`; `remove-button`: `--lr-file-input-remove-hover-bg`
+- **Tokens by part** (prefer these over a `::part()` rule) `dropzone-icon`: `--lr-file-input-dropzone-icon-size`; `file`: `--lr-file-input-file-radius`, `--lr-file-input-file-bg`, `--lr-file-input-file-border-color`; `file-input`: `--lr-file-input-dropzone-padding`, `--lr-file-input-radius`, `--lr-file-input-compact-padding`, `--lr-file-input-accept-border-color`, `--lr-file-input-accept-bg`, `--lr-file-input-reject-border-color`, `--lr-file-input-reject-bg`; `file-thumbnail`: `--lr-file-input-thumbnail-size`; `form-control-label`: `--lr-form-control-required-content`; `remove-button`: `--lr-file-input-remove-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -63,7 +63,7 @@ The shared file-intake event detail and rejection types are available as type-on
   drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`.
-- `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
+- `name: string | null = null`, `defaultValue` (attribute: false; form-reset baseline from `FormAssociated`), `required: boolean = false`, `form`, `labels`, `validity`,
   `validationMessage`, and `willValidate` — standard form-associated surface. One file submits as a
   `File`; `multiple` submits repeated entries under `name`
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message;
@@ -117,6 +117,9 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
+- `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
+  `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and
+  required semantics are unaffected
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected; an unsupported
   value or a removed attribute reads back as `top`) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
@@ -124,8 +127,8 @@ The shared file-intake event detail and rejection types are available as type-on
   [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement). The selected-file list wraps under the field like the hint
 - `errorText: string = ''` (attribute `error-text`) — plain-text owned validation feedback. When
   it is empty, a `customError` message is rendered when present; otherwise an intrinsic validation
-  message appears after the control has been interacted with. Rich `error` slot content replaces
-  that text.
+  message appears after the control has been interacted with. Rich `error` slot content renders
+  alongside `errorText` via the shared form-control hint/error chrome.
 - `withLabel: boolean = false`, `withHint: boolean = false`, and `withError: boolean = false`
   (attributes `with-label`, `with-hint`, and `with-error`) — SSR slot-presence hints. Use
   `with-error` when the rich `error` slot is populated in initial declarative-shadow-DOM output,

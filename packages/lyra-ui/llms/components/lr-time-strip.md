@@ -135,8 +135,8 @@ to change the height of each row, `--lr-time-strip-track-bg` (default `transpare
 `--lr-time-strip-track-radius` (default `0`) to style the primary track (under
 `forced-colors: active`, `[part="track"]` automatically paints a `Canvas` fill and `CanvasText`
 border), `--lr-time-strip-segment-border` (default `transparent`) for the default segment inset border,
-`--lr-time-strip-segment-separator` (default `none`) for an inline-end border shorthand separating
-adjacent solid segments, `--lr-time-strip-segment-radius` (default `0`) for segment corner radius,
+`--lr-time-strip-segment-separator` (default `none`) for a border shorthand between two segments
+that touch (none after the last one or before a gap; outlined segments keep their own border), `--lr-time-strip-segment-radius` (default `0`) for segment corner radius,
 `--lr-time-strip-segment-min-inline-size` (default `0`) for a minimum segment width,
 `--lr-time-strip-band-color` (default `var(--lr-color-text)`) and `--lr-time-strip-band-height`
 (default `var(--lr-space-2xs)`) for secondary intervals, `--lr-time-strip-mark-border` (default
@@ -147,60 +147,60 @@ adjacent solid segments, `--lr-time-strip-segment-radius` (default `0`) for segm
 - **`components-data-time-strip-time-strip-contracts`** — Interval, axis position, and segment appearance types.
   Import the types from `@aceshooting/lyra-ui/components/data/time-strip/time-strip.class.js`.
 
-  `TimeStripEdge {
+  `LyraTimeStripEdge {
     readonly start: number;
     readonly end: number;
     readonly label?: string;
   }`
 
-  `TimeStripSegment {
+  `LyraTimeStripSegment {
     readonly start: number;
     readonly end: number;
     readonly label?: string;
     readonly kind: string;
     readonly color?: string;
     readonly edgeColor?: string;
-    readonly hatch?: TimeStripHatch | null;
+    readonly hatch?: LyraTimeStripHatch | null;
     readonly shortLabel?: string;
   }`
-  The segment inherits `start`, `end`, and `label` from `TimeStripEdge`.
+  The segment inherits `start`, `end`, and `label` from `LyraTimeStripEdge`.
 
-  `TimeStripAnnotation {
+  `LyraTimeStripAnnotation {
     readonly start: number;
     readonly end: number;
     readonly label: string;
   }`
-  The annotation inherits `start` and `end` from `TimeStripEdge`.
+  The annotation inherits `start` and `end` from `LyraTimeStripEdge`.
 
-  `TimeStripTick {
+  `LyraTimeStripTick {
     readonly value: number;
     readonly label: string;
   }`
 
-  `TimeStripMark {
+  `LyraTimeStripMark {
     readonly value: number;
     readonly label?: string;
   }`
 
-  `TimeStripBandPlacement` accepts `'top' | 'bottom'`.
-  `TimeStripLaneMode` accepts `'single' | 'pack'`.
-  `TimeStripMarkLabelPlacement` accepts `'none' | 'top' | 'bottom'`.
-  `TimeStripPositionFormatter` takes a numeric position and an optional `TimeStripPositionRole`.
-  `TimeStripPositionRole` accepts `'start' | 'end' | 'tick' | 'mark'`.
-  `TimeStripTable` accepts `'disclosure' | 'hidden' | 'none'`.
-  `TimeStripStyle` accepts `'solid' | 'outline' | 'pattern'`; only a `solid` kind paints a hatch.
+  `LyraTimeStripBandPlacement` accepts `'top' | 'bottom'`.
+  `LyraTimeStripLaneMode` accepts `'single' | 'pack'`.
+  `LyraTimeStripMarkLabelPlacement` accepts `'none' | 'top' | 'bottom'`.
+  `LyraTimeStripPositionFormatter` takes a numeric position and an optional `LyraTimeStripPositionRole`.
+  `LyraTimeStripPositionRole` accepts `'start' | 'end' | 'tick' | 'mark'`.
+  `LyraTimeStripTable` accepts `'disclosure' | 'hidden' | 'none'`.
+  `LyraTimeStripStyle` accepts `'solid' | 'outline' | 'pattern'`; only a `solid` kind paints a hatch.
 
-  `TimeStripHatch {
+  `LyraTimeStripHatch {
     readonly label: string;
     readonly color?: string;
   }`
 
-  `TimeStripKind {
+  `LyraTimeStripKind {
     readonly kind: string;
     readonly label?: string;
     readonly color?: string;
     readonly edgeColor?: string;
-    readonly hatch?: TimeStripHatch;
+    readonly hatch?: LyraTimeStripHatch;
     readonly height?: number;
-    readonly style?: TimeStripStyle;
+    readonly style?: LyraTimeStripStyle;
   }`

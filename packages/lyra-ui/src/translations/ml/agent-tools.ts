@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'പരമാവധി {count} ടൂൾ കോളുകളാണ് കാണിക്കുന്നത്.',
   toolTimelineLoadError: 'ടൂൾ കാഴ്ച ലോഡ് ചെയ്യാനായില്ല.',
   toolSelectLimit: 'ആദ്യത്തെ {count} ടൂളുകൾ മാത്രമാണ് കാണിക്കുന്നത്.',
+  item: 'ഇനം',
   testResultsInputTooLarge: 'പരിശോധനാഫലങ്ങളുടെ വിശദാംശങ്ങൾ പ്രദർശനപരിധി കവിയുന്നു.',
   toolCall: 'ടൂൾ കോൾ',
   maximize: 'വലുതാക്കുക',

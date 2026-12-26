@@ -1030,7 +1030,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "c6ba9dc75d0fa69a1690",
+      "fingerprint": "fe798af2585cb132d6ef",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1046,7 +1046,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "689c37598f1150f5cd8c",
+      "fingerprint": "48552ceae4083bbffda9",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1094,7 +1094,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "ce118579fb26cfb08350",
+      "fingerprint": "39b6e55c71227b3e59a8",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1110,7 +1110,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "b95fbf3734f60d1e9b1b",
+      "fingerprint": "9547a03f96a94083e6c5",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -11716,7 +11716,7 @@
       }
     },
     {
-      "module": "src/components/layout/multi-split/multi-split-panel-layout.ts",
+      "module": "src/components/layout/multi-split/multi-split.class.ts",
       "exportName": "LyraMultiSplitToggleDetail",
       "kind": "interface",
       "fingerprint": "7d20a3f16dc71ce12f63",
@@ -19692,7 +19692,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "38217bbb080ec77c78e1",
+      "fingerprint": "e161bbe8a7a81f9f29e8",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -20434,7 +20434,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "9279b0558eff6438d78e",
+      "fingerprint": "48cfd6f06d311235daec",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -25419,7 +25419,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "73294e4be6cfb414ff16",
+      "fingerprint": "ad802f407b9fbaa144c1",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25436,7 +25436,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "ba5ded4205db0c33109c",
+      "fingerprint": "27142e04e46d2a9ab047",
       "routes": [
         "src/svelte.ts"
       ],
@@ -25453,7 +25453,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "825ba8f3ea7849470efa",
+      "fingerprint": "35f55d70a7486f6fd35b",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -28303,7 +28303,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "e83c6746e143ae987ddd",
+      "fingerprint": "4f665b2b7ae3c8e369b9",
       "routes": [
         "src/vue.ts"
       ],

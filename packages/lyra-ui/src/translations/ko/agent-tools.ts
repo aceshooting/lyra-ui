@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: '최대 {count}개의 도구 호출만 표시됩니다.',
   toolTimelineLoadError: '도구 보기를 불러오지 못했습니다.',
   toolSelectLimit: '처음 {count}개의 도구만 표시됩니다.',
+  item: '항목',
   testResultsInputTooLarge: '테스트 결과 세부 정보가 표시 한도를 초과합니다.',
   toolCall: '도구 호출',
   maximize: '최대화',

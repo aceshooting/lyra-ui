@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'وڌ ۾ وڌ {count} ٽول ڪالون ڏيکاريل آهن.',
   toolTimelineLoadError: 'ٽول جو ڏيک لوڊ نه ٿي سگهيو.',
   toolSelectLimit: 'رڳو پهريان {count} ٽول ڏيکاريل آهن.',
+  item: 'شيءِ',
   testResultsInputTooLarge: 'ٽيسٽ جي نتيجن جا تفصيل ڏيکارڻ جي حد کان وڌ آهن.',
   toolCall: 'ٽول ڪال',
   maximize: 'وڏو ڪريو',

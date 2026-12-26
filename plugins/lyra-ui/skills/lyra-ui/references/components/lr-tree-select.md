@@ -28,7 +28,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `cascade: 'none' | 'down' | 'both'` — multi-select cascade behavior (`'down'` cascades to descendants; `'both'` also computes tri-state `aria-checked="mixed"` on ancestors). Default `'none'`.
 - `leaf-only` / `leafOnly: boolean` — branch nodes toggle expand/collapse instead of selecting. Default `false`.
 - `searchable: boolean` — show a search box inside the popup that filters nodes while preserving and auto-expanding ancestor paths. Default `false`.
-- `clearable: boolean` / `with-clear` (`withClear: boolean`) — show a clear button while a selection is present. Default `false`.
+- `with-clear` (`withClear: boolean`, reflected) / `clearable: boolean` (synced non-reflected alias) — show a clear button while a selection is present. Default `false`.
 - `placeholder: string` — placeholder text when nothing is selected. Default `''`.
 - `open: boolean` — popup open state. Default `false`.
 - `max-tag-count` / `maxTagCount: number` — visible chips before collapsing into `+N more` (`0` = unlimited). Default `3`.
@@ -37,17 +37,17 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `pill: boolean` — pill-shaped trigger corners. Default `false`.
 - `readonly: boolean` — prevent interactive changes while keeping the trigger focusable. Default `false`.
 - `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`.
-- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
+- `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
 
-`show()`, `hide()`, `focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`.
+`show()`, `hide()`, `focus(options?)`, `blur()`, `click()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, `resetValidity()`, `getForm()`, plus `static validators`.
 
 ### Slots
 
 - `label` — custom label content.
 - `hint` — custom hint content.
-- `error-text` (alias `error`) — custom validation error content.
+- `error` — custom validation error content.
 - `start` — decorative adornment at the inline-start of the trigger.
 - `end` — decorative adornment at the inline-end of the trigger, before the expand icon.
 

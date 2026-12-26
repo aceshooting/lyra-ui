@@ -7,9 +7,9 @@
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutSpinButtons` / `without-spin-buttons` since `unreleased`; use property `with-native-spin-buttons`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
-- **Themeable via** 24 parts, 42 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 24 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `input-wrapper`: `--lr-input-gap`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -158,12 +158,12 @@ Stepper switches:
 
 - `withoutSteppers: boolean = false` (attribute `without-steppers`, not reflected) — hides the
   increment/decrement pair the control row renders by default.
-- `withoutSpinButtons: boolean = true` (attribute `without-spin-buttons`, reflected) — the same
-  knob `lr-input` exposes, but **defaulted the other way here** (`lr-input`'s default is `false`),
-  so the component's own steppers are never shown alongside the browser's built-in spin buttons.
-  It is `true`-defaulting, so `without-spin-buttons="false"` / `.withoutSpinButtons=${false}`
-  brings the native pair back. The two properties are independent: `without-steppers
-without-spin-buttons="false"` returns the field to a plain native `<input type="number">`.
+- `withNativeSpinButtons: boolean = false` (attribute `with-native-spin-buttons`, reflected;
+  deprecated inverse `withoutSpinButtons: boolean = true` / `without-spin-buttons`, not reflected) —
+  brings back the browser's built-in spin buttons, which `<lr-number-input>` hides by default so
+  the component's own steppers are not shown beside native spinners. The two switches are
+  independent: `without-steppers with-native-spin-buttons` returns the field to a plain native
+  `<input type="number">`.
 
 Each stepper drives the inherited `stepUp()`/`stepDown()`, so `min`/`max` clamping and decimal
 handling stay the platform's. Unlike those silent methods, a stepper **click** is a user edit and
@@ -235,7 +235,7 @@ The exact-320px RTL story keeps long label/hint copy and both fixed-size stepper
 <lr-number-input
   label="Quantity"
   without-steppers
-  without-spin-buttons="false"
+  with-native-spin-buttons
 ></lr-number-input>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-number-input.js";
@@ -244,12 +244,10 @@ The exact-320px RTL story keeps long label/hint copy and both fixed-size stepper
 
 **Known gotchas:**
 
-- **`without-spin-buttons` defaults to `true` here.** Only the literal string `"false"` parses as
-  `false`; every other attribute value — including an empty one, and including _removing_ the
-  attribute — parses as `true`. So `?without-spin-buttons=${false}` and a removed attribute cannot
-  reset it; use the `="false"` attribute value or the `.withoutSpinButtons=${false}` property
-  binding. It reflects as an empty attribute while `true` and is absent while `false`; assert the
-  rendered result, not the attribute's presence.
+- **Legacy `without-spin-buttons` defaults to `true` here.** Prefer the false-default
+  `with-native-spin-buttons` attribute (`withNativeSpinButtons`) instead. On the deprecated inverse
+  `without-spin-buttons`, only the literal string `"false"` parses as `false`, and it is no longer
+  reflected onto the host.
 - `clearable`/`clear-button`/`lr-clear` are inert: the clear action only renders for
   `type="text"`/`"search"`. `minlength`/`maxlength`/`pattern` are inert too — the
   platform ignores all three on `type="number"`; use `min`/`max`/`step` instead. With `localized`,
@@ -270,4 +268,5 @@ Further custom properties:
 - `--lr-input-text-align` (default `inherit`): Text alignment of the native input text.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
 - `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
+- `--lr-keypad-key-min-size` (default `var(--lr-icon-button-size)`): Minimum inline and block size for each on-screen keypad button.
 - `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it.

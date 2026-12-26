@@ -92,8 +92,8 @@ import {
 import { DateInputDaySlotObserver, renderDateInputHost, type DateInputLocalizeKey } from './date-input-template.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_openCalendar } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chooseDate, LYRA_DEFAULT_dateInputFutureDisabled, LYRA_DEFAULT_dateInputPastDisabled, LYRA_DEFAULT_durationInputMaximum, LYRA_DEFAULT_durationInputMinimum, LYRA_DEFAULT_nextMonth, LYRA_DEFAULT_openCalendar, LYRA_DEFAULT_previousMonth, LYRA_DEFAULT_rangeEnd, LYRA_DEFAULT_rangeStart } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputInvalid, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateInputMinMessage, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_knownDateMonth, LYRA_DEFAULT_knownDateYear, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraDateInputFormat, LyraDateInputPlacement } from './date-input-format.js';
@@ -370,7 +370,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     durationInputMaximum: LYRA_DEFAULT_durationInputMaximum,
     durationInputMinimum: LYRA_DEFAULT_durationInputMinimum,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
+    knownDateMonth: LYRA_DEFAULT_knownDateMonth,
+    knownDateYear: LYRA_DEFAULT_knownDateYear,
+    next: LYRA_DEFAULT_next,
+    nextMonth: LYRA_DEFAULT_nextMonth,
     openCalendar: LYRA_DEFAULT_openCalendar,
+    previous: LYRA_DEFAULT_previous,
+    previousMonth: LYRA_DEFAULT_previousMonth,
+    rangeEnd: LYRA_DEFAULT_rangeEnd,
+    rangeStart: LYRA_DEFAULT_rangeStart,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END

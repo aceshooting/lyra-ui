@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'గరిష్ఠంగా {count} టూల్ కాల్‌లు మాత్రమే చూపబడుతున్నాయి.',
   toolTimelineLoadError: 'టూల్ వీక్షణను లోడ్ చేయలేకపోయాము.',
   toolSelectLimit: 'మొదటి {count} టూల్‌లు మాత్రమే చూపబడుతున్నాయి.',
+  item: 'అంశం',
   testResultsInputTooLarge: 'పరీక్ష ఫలితాల వివరాలు ప్రదర్శన పరిమితిని మించాయి.',
   toolCall: 'టూల్ కాల్',
   maximize: 'పెద్దదిగా చూపించండి',

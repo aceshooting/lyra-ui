@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `escapeClears` / `escape-clears` since `unreleased`; use property `without-escape-clears`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `escapeClears` / `escape-clears` since `unreleased`; use property `without-escape-clears`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 6 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `clear-button`: `--lr-action-bar-clear-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-active-border`, `--lr-icon-button-active-color`, `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-bg`, `--lr-icon-button-hover-border`, `--lr-icon-button-hover-color`, `--lr-icon-button-radius`; `toolbar`: `--lr-action-bar-padding`
@@ -37,32 +37,47 @@ on initial mount.
 
 - `open: boolean = false` (reflected) — Whether the action bar is visible and active.
 - `count: number = 0` — Selected item count formatted in the active locale for the default summary and polite announcements. Blank, negative, or non-finite values normalize to `0`.
-- `placement: ActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
+- `placement: LyraActionBarPlacement = 'bottom'` (reflected) — Edge anchor: `'bottom'` or `'top'`. Unsupported values normalize to `'bottom'`.
 - `sticky: boolean = false` (reflected) — Uses `position: sticky` inside a scroll container instead of `position: fixed` over the viewport.
 - `withoutEscapeClears: boolean = false` (attribute `without-escape-clears`, reflected) — Stops `Escape` from requesting that the selection be cleared while the bar is open.
-- `escapeClears: boolean = true` (attribute `escape-clears`, reflected) — Deprecated; use `without-escape-clears`, which has the opposite meaning. When both are written, the later one wins.
+- `escapeClears: boolean = true` (attribute `escape-clears`, not reflected) — Deprecated; use `without-escape-clears`, which has the opposite meaning. When both are written, the later one wins.
 - `label?: string` — Accessible name for the `role="toolbar"`. Omitting it (or blank/whitespace text) falls back to the localized `actionBarLabel` message (`"Selection actions"`).
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — Overrides the toolbar's accessible name; wins over `label` and the localized default.
 
 **Methods:**
 
-- `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear` event with `{ reason: 'programmatic' }`. Returns `true` when the clear proceeds and `false` when already closed or prevented.
+- `show(): void` — Opens the action bar through the cancelable `lr-show` lifecycle; no-op when already open.
+- `close(reason?: LyraActionBarCloseReason): boolean` — Requests closing with `reason` (default `'api'`) through the cancelable `lr-close-request` lifecycle, returning `true` when accepted.
+- `hide(): void` — Alias for `close('api')`.
+- `clear(): boolean` — Programmatically requests clearing selection, emitting a cancelable `lr-clear-request` event with `{ reason: 'programmatic' }`, followed by `close('programmatic')` and non-cancelable `lr-clear` once committed. Returns `true` when the clear proceeds and `false` when already closed or prevented.
 - `focus(options?: FocusOptions): void` — Moves focus to the active roving toolbar stop (or defers until first render if called before mount).
+- `blur(): void` — Removes focus from the active control inside the action bar, if any.
 
 **TypeScript contracts:**
 
-`ActionBarPlacement = 'bottom' | 'top'`
+`LyraActionBarPlacement = 'bottom' | 'top'` (deprecated alias: `ActionBarPlacement`)
 
-`ActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'`
+`LyraActionBarClearReason = 'clear-button' | 'escape' | 'programmatic'` (deprecated alias: `ActionBarClearReason`)
+
+`LyraActionBarCloseReason = LyraActionBarClearReason | 'api' | 'unmount' | (string & Record<never, never>)` (deprecated alias: `ActionBarCloseReason`)
 
 `LyraActionBarClearDetail {
-  readonly reason: ActionBarClearReason;
+  readonly reason: LyraActionBarClearReason;
+}`
+
+`LyraActionBarCloseDetail {
+  readonly reason: LyraActionBarCloseReason;
 }`
 
 `LyraActionBarEventMap {
+  'lr-clear-request': CustomEvent<LyraActionBarClearDetail>;
   'lr-clear': CustomEvent<LyraActionBarClearDetail>;
   'lr-show': CustomEvent<null>;
-  'lr-hide': CustomEvent<null>;
+  'lr-after-show': CustomEvent<null>;
+  'lr-close-request': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-hide': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-close': CustomEvent<LyraActionBarCloseDetail>;
+  'lr-after-hide': CustomEvent<null>;
 }`
 
 **Slots:**
@@ -73,9 +88,14 @@ on initial mount.
 
 **Events:**
 
-- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open without `without-escape-clears` (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
-- `lr-show` (`CustomEvent<null>`) — Fired after `open` transitions from `false` to `true` after initial mount.
-- `lr-hide` (`CustomEvent<null>`) — Fired after `open` transitions from `true` to `false` after initial mount.
+- `lr-clear-request` (`CustomEvent<LyraActionBarClearDetail>`, cancelable) — Fired before clearing selection when the clear button is activated (`reason: 'clear-button'`), `Escape` is pressed while open without `without-escape-clears` (`reason: 'escape'`), or `clear()` is called (`reason: 'programmatic'`). Call `preventDefault()` to keep the bar open.
+- `lr-clear` (`CustomEvent<LyraActionBarClearDetail>`) — Non-cancelable notification emitted after a clear request is accepted and the bar commits closed, carrying the same `{ reason }` detail.
+- `lr-show` (`CustomEvent<null>`, cancelable) — Fired before the bar opens after initial mount; `preventDefault()` keeps it closed.
+- `lr-after-show` (`CustomEvent<null>`) — Fired after the show animation completes (or immediately under reduced motion).
+- `lr-close-request` (`CustomEvent<LyraActionBarCloseDetail>`, cancelable) — Single cancelable proposal before closing; detail is `{ reason }`. `preventDefault()` keeps the bar open.
+- `lr-hide` (`CustomEvent<LyraActionBarCloseDetail>`) — Non-cancelable notification emitted immediately after a close is accepted (or on lasting unmount with `{ reason: 'unmount' }`).
+- `lr-close` (`CustomEvent<LyraActionBarCloseDetail>`) — Non-cancelable notification emitted after a close is accepted (or on lasting unmount with `{ reason: 'unmount' }`).
+- `lr-after-hide` (`CustomEvent<null>`) — Fired after the bar finishes hiding (or on lasting unmount).
 
 **CSS parts:** `toolbar`, `count`, `actions`, `end`, `clear-button`, `clear-icon`.
 

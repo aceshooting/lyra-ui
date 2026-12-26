@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Enintään {count} työkalukutsua näytetään.',
   toolTimelineLoadError: 'Työkalunäkymän lataaminen epäonnistui.',
   toolSelectLimit: 'Vain ensimmäiset {count} työkalua näytetään.',
+  item: 'kohde',
   testResultsInputTooLarge: 'Testitulosten yksityiskohdat ylittävät näyttörajan.',
   toolCall: 'Työkalukutsu',
   maximize: 'Suurenna',

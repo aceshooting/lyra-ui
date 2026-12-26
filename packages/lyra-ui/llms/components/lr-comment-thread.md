@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `allowReply` / `allow-reply` since `unreleased`; use property `without-reply`; removal not before `40.0.0` — Parts that are on by default are turned off with a without- member.
+- **Deprecated property** `allowReply` / `allow-reply` since `unreleased`; use property `without-reply`; removal not before `41.0.0` — Parts that are on by default are turned off with a without- member.
 - **Optional peers** none
 - **Themeable via** 16 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`

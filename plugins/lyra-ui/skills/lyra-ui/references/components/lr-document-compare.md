@@ -41,7 +41,9 @@ is absent, it uses the localized comparison label. Dynamic host-label changes up
 - `diffLayout: 'unified' | 'split' = 'unified'` (attribute `diff-layout`, reflected) — forwarded
   to `lr-diff-view` in diff mode. Invalid property or attribute values normalize to `unified` and
   repair the reflected attribute.
-- `copyable: boolean = false` — forwards the diff copy action.
+- `copyable: boolean = false` (reflected) — forwards the opt-in diff copy action (deliberately
+  default-off like the other inspection viewers, contrasting with code/log components that default
+  copy on and opt out via `without-copy`).
 - `language: string = ''`, `languages?: Record<string, ShikiLanguageInput>` (the latter
   attribute: false) — optional syntax highlighting forwarded to the diff. A runtime non-string
   `language` is treated as `''` without coercion.

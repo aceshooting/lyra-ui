@@ -9,7 +9,7 @@
 - **Release history** `@aceshooting/lyra-live` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 21 parts, 8 custom properties — see `packages/lyra-live/custom-elements.json`
+- **Themeable via** 26 parts, 8 custom properties — see `packages/lyra-live/custom-elements.json`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---

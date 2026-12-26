@@ -7,8 +7,8 @@
 - **Family** `components/data/` — see `llms/index.md` for its siblings
 - **Status** `experimental` since `38.3.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showSources` / `show-sources` since `unreleased`; use property `without-sources`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `showTimestamps` / `show-timestamps` since `unreleased`; use property `without-timestamps`; removal not before `40.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showSources` / `show-sources` since `unreleased`; use property `without-sources`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showTimestamps` / `show-timestamps` since `unreleased`; use property `without-timestamps`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 77 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `viewport`: `--lr-log-viewer-height`

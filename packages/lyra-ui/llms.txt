@@ -34,7 +34,13 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
 - For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
   and [notebooks](./llms/components/lr-notebook-viewer.md).
+- For v39, run `npx lyra-ui-migrate --origin=lyra-v38` and read the
+  [v38→v39 migration guide](./llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38).
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
+- [Data, preparation and AI contracts](./llms/shared/data-and-ai-contracts.md) covers collection
+  sources, data preparation helpers and `@aceshooting/lyra-ui/ai` types.
+- [Runtime, theme, testing and component contracts](./llms/shared/runtime-and-component-contracts.md)
+  covers autoloader, framework declarations, SSR, testing helpers, theme APIs and component contracts.
 - [Forms and accessibility](./llms/shared/forms-and-accessibility.md) covers native controls,
   accessible names and form chrome.
 - [Styles and tokens](./llms/shared/styles-and-tokens.md) covers theme scopes, surfaces, density,
@@ -51,12 +57,13 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 - [Shared utilities](./llms/shared/utilities.md) covers helpers, simulation time and map integrations.
 - `@aceshooting/*` companions at this version: `lyra-translations` (locales), `lyra-ide` (editor
   data), `lyra-cdn` (script-tag build). Own versions: `lyra-map`, `lyra-3d`, `lyra-gen` (generated
-  views), `lyra-live` (model chat with live dashboards), `lyra-docs` (DOCX editor), `lyra-flags`.
+  views), `lyra-live` (model chat with live dashboards), `lyra-docs` (DOCX and XLSX editors), `lyra-flags`.
 - [llms/tokens.md](./llms/tokens.md): every design token, including its theme input and fallback or
   its derived value, as applicable.
 - [llms/peers.md](./llms/peers.md): which optional peer dependency each component needs.
-- [llms/migration.md](./llms/migration.md): every pinned `wa-*`/`sl-*` mapping's
-  exact/rewritten/warning/conceptual/unsupported decision and safe codemod rules.
+- [llms/migration.md](./llms/migration.md): pinned `wa-*`/`sl-*` mappings and Lyra major upgrade
+  profiles (including `--origin=lyra-v38`), with exact/rewritten/warning/conceptual/unsupported
+  decisions and safe codemod rules.
 - [CHANGELOG.md](./CHANGELOG.md): chronological release notes, including breaking changes and
   post-major minor/patch additions and fixes — read it before upgrading.
 - [README.md](./README.md): install, catalog, theming, accessibility, commands.
@@ -105,7 +112,7 @@ privacy rules.
 
 - **Form controls & inputs** (`components/forms/`, 47) — `lr-combobox`, `lr-option`, `lr-select`, `lr-date-picker`, `lr-date-input`, `lr-date-time-input`, `lr-textarea`, `lr-button`, `lr-icon-button`, `lr-input`, `lr-number-input`, `lr-time-input`, `lr-native-time-input`, `lr-phone-input`, `lr-time-range`, `lr-swatch-picker`, `lr-checkbox`, `lr-switch`, `lr-slider`, `lr-radio`, `lr-radio-button`, `lr-otp-input`, `lr-radio-group`, `lr-checkbox-group`, `lr-token-input`, `lr-code-editor`, `lr-color-picker`, `lr-emoji-picker`, `lr-rubric-form`, `lr-locale-picker`, `lr-toggle`, `lr-toggle-group`, `lr-currency-picker`, `lr-country-picker`, `lr-time-zone-picker`, `lr-unit-picker`, `lr-signature-pad`, `lr-period-picker`, `lr-recurrence-input`, `lr-duration-input`, `lr-markdown-editor`, `lr-rich-text-editor`, `lr-tree-select`, `lr-search-query-input`, `lr-key-value-input`, `lr-transfer-list`, `lr-editable`
 
-- **Data display, dashboards & flow canvas** (`components/data/`, 45) — `lr-sparkline`, `lr-stat`, `lr-data-grid`, `lr-table`, `lr-pagination`, `lr-gauge`, `lr-funnel`, `lr-word-cloud`, `lr-heatmap`, `lr-sequence-strip`, `lr-tree`, `lr-tree-item`, `lr-flow-canvas`, `lr-flow-node`, `lr-flow-minimap`, `lr-flow-controls`, `lr-flow-run-status`, `lr-context-meter`, `lr-calendar`, `lr-timeline`, `lr-timeline-item`, `lr-file-tree`, `lr-env-list`, `lr-description-list`, `lr-document-library`, `lr-graph-query-builder`, `lr-condition-builder`, `lr-treemap`, `lr-sankey`, `lr-chord`, `lr-choropleth`, `lr-bar-list`, `lr-radial-bar`, `lr-category-bar`, `lr-todo-list`, `lr-time-strip`, `lr-tile-map`, `lr-pivot-table`, `lr-data-view`, `lr-kanban`, `lr-scheduler`, `lr-gantt`, `lr-log-viewer`, `lr-waterfall-chart`, `lr-flame-graph`
+- **Data display, dashboards & flow canvas** (`components/data/`, 46) — `lr-sparkline`, `lr-stat`, `lr-data-grid`, `lr-table`, `lr-pagination`, `lr-gauge`, `lr-funnel`, `lr-word-cloud`, `lr-heatmap`, `lr-sequence-strip`, `lr-tree`, `lr-tree-item`, `lr-flow-canvas`, `lr-flow-node`, `lr-flow-minimap`, `lr-flow-controls`, `lr-flow-run-status`, `lr-context-meter`, `lr-calendar`, `lr-timeline`, `lr-timeline-item`, `lr-file-tree`, `lr-env-list`, `lr-description-list`, `lr-document-library`, `lr-graph-query-builder`, `lr-condition-builder`, `lr-treemap`, `lr-sankey`, `lr-chord`, `lr-choropleth`, `lr-bar-list`, `lr-radial-bar`, `lr-category-bar`, `lr-todo-list`, `lr-time-strip`, `lr-tile-map`, `lr-pivot-table`, `lr-data-view`, `lr-kanban`, `lr-scheduler`, `lr-gantt`, `lr-log-viewer`, `lr-waterfall-chart`, `lr-flame-graph`, `lr-org-chart`
 
 - **Layout, navigation & structure** (`components/layout/`, 44) — `lr-multi-split`, `lr-split-panel`, `lr-widget`, `lr-carousel`, `lr-carousel-item`, `lr-button-group`, `lr-scroller`, `lr-tab-group`, `lr-stepper`, `lr-tab`, `lr-step`, `lr-tab-panel`, `lr-control-group`, `lr-reorder-list`, `lr-reorder-item`, `lr-segmented`, `lr-virtual-list`, `lr-app-rail`, `lr-app-rail-item`, `lr-app-rail-group`, `lr-bottom-nav`, `lr-responsive-panel`, `lr-menu-label`, `lr-menu`, `lr-menu-item`, `lr-dropdown-item`, `lr-menubar`, `lr-menubar-item`, `lr-dock-panel`, `lr-card`, `lr-command-palette`, `lr-details`, `lr-accordion`, `lr-accordion-item`, `lr-breadcrumb`, `lr-breadcrumb-item`, `lr-dashboard-grid`, `lr-drilldown-panel`, `lr-filter-bar`, `lr-page`, `lr-navigation-menu`, `lr-navigation-menu-item`, `lr-section-nav`, `lr-masonry`
 
@@ -113,7 +120,7 @@ privacy rules.
 
 - **Utilities, formatting & observers** (`components/utility/`, 26) — `lr-export-button`, `lr-copy-button`, `lr-resize-observer`, `lr-intersection-observer`, `lr-mutation-observer`, `lr-json-viewer`, `lr-live-region`, `lr-poll-status`, `lr-mention-popover`, `lr-diff-view`, `lr-icon`, `lr-visually-hidden`, `lr-divider`, `lr-format-number`, `lr-format-date`, `lr-format-bytes`, `lr-format-duration`, `lr-relative-time`, `lr-known-date`, `lr-random-content`, `lr-tour`, `lr-style-panel`, `lr-counter`, `lr-number-ticker`, `lr-transfer-manager`, `lr-element-picker`
 
-- **Media, files & maps** (`components/media/`, 27) — `lr-flag`, `lr-sequence-playback`, `lr-map`, `lr-map-anchor`, `lr-drop-zone`, `lr-file-input`, `lr-image-comparer`, `lr-zoomable-frame`, `lr-pan-zoom`, `lr-attachment-chip`, `lr-file-icon`, `lr-media-card`, `lr-attachment-trigger`, `lr-avatar`, `lr-animated-image`, `lr-animation`, `lr-avatar-group`, `lr-lightbox`, `lr-lightbox-item`, `lr-qr-code`, `lr-image-viewer`, `lr-av-player`, `lr-video`, `lr-video-playlist`, `lr-image-editor`, `lr-audio-waveform`, `lr-barcode`
+- **Media, files & maps** (`components/media/`, 29) — `lr-flag`, `lr-sequence-playback`, `lr-map`, `lr-map-anchor`, `lr-drop-zone`, `lr-file-input`, `lr-image-comparer`, `lr-zoomable-frame`, `lr-pan-zoom`, `lr-attachment-chip`, `lr-file-icon`, `lr-media-card`, `lr-attachment-trigger`, `lr-avatar`, `lr-animated-image`, `lr-animation`, `lr-avatar-group`, `lr-lightbox`, `lr-lightbox-item`, `lr-qr-code`, `lr-image-viewer`, `lr-av-player`, `lr-video`, `lr-video-playlist`, `lr-image-editor`, `lr-audio-waveform`, `lr-barcode`, `lr-barcode-scanner`, `lr-audio-player`
 
 - **Charts** (`components/charts/`, 14) — `lr-chart`, `lr-lite-chart`, `lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart`, `lr-histogram`, `lr-histogram-core`, `lr-box-plot`, `lr-chart-3d`
 

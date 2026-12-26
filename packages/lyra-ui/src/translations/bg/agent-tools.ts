@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Показани са най-много {count} извиквания на инструменти.',
   toolTimelineLoadError: 'Изгледът на инструмента не можа да се зареди.',
   toolSelectLimit: 'Показани са само първите {count} инструмента.',
+  item: 'елемент',
   testResultsInputTooLarge: 'Подробностите за резултатите от тестовете надвишават ограничението за показване.',
   toolCall: 'Извикване на инструмент',
   maximize: 'Увеличи до максимум',

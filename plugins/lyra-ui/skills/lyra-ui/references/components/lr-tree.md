@@ -106,7 +106,8 @@ from a smaller tree:
 - An item for an unmounted row, for example in `selectedItems`, is not in the document. Its identity
   and your own classes and listeners on it last as long as its id stays in `data`.
 - A row's event is dispatched on `<lr-tree>` when that row is not mounted. The detail is the same.
-- Expanding and collapsing is not animated.
+- Expanding and collapsing is not animated. A motion in progress when the tree passes the threshold
+  ends at once, with its `lr-after-expand` or `lr-after-collapse`.
 - Browser find-in-page finds unmounted rows (label, description and badges) in browsers that support
   `hidden="until-found"`; in others it finds mounted rows only.
 

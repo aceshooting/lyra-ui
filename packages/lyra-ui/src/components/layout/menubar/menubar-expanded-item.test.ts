@@ -13,7 +13,7 @@ function press(target: Element, key: string): KeyboardEvent {
 }
 
 async function mount(): Promise<LyraMenubar> {
-  const bar = await fixture<LyraMenubar>(html`<lr-menubar label="Application" style="--lr-transition-fast:0ms">
+  const bar = await fixture<LyraMenubar>(html`<lr-menubar data-lr-theme-scope label="Application" style="--lr-transition-fast:0ms">
     <lr-menubar-item id="file">File<lr-menu slot="menu"><lr-menu-item id="find">Find <input aria-label="Text"></lr-menu-item></lr-menu></lr-menubar-item>
     <lr-menubar-item id="edit">Edit <input id="inline" aria-label="Scale"><lr-menu slot="menu"><lr-menu-item>Undo</lr-menu-item></lr-menu></lr-menubar-item>
     <lr-menubar-item id="view">View<lr-menu slot="menu"><lr-menu-item>Zoom</lr-menu-item></lr-menu></lr-menubar-item>

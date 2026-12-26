@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Hadi miito {count} ya zana ndiyo inayoonyeshwa.',
   toolTimelineLoadError: 'Mwonekano wa zana haukuweza kupakiwa.',
   toolSelectLimit: 'Zana {count} za kwanza pekee ndizo zinazoonyeshwa.',
+  item: 'kipengee',
   testResultsInputTooLarge: 'Maelezo ya matokeo ya majaribio yanazidi kikomo cha uonyeshaji.',
   toolCall: 'Wito wa zana',
   maximize: 'Panua kabisa',

@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
   noData: '无数据',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: '项',
   },
-  item: '项',
   graphSourceRecords: '图谱记录',
   graphSourceNodes: '节点',
   graphSourceEdges: '边',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: '警告',
   mediaCardOpenName: '打开{name}',
   map: '地图',
-  model: '模型',
   select: '选择',
   sourceListDefaultLabel: '来源',
   thinkingPanelLabel: '思考过程',

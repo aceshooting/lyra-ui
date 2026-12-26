@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Ba appel ya outil {count} koleka te nde emonisami.',
   toolTimelineLoadError: 'Tokoki te kocharger bolakisi ya esaleli.',
   toolSelectLimit: 'Ba outil {count} ya liboso nde emonisami.',
+  item: 'eloko',
   testResultsInputTooLarge: 'Makambo ya mikemike ya ba résultats ya test eleki ndelo ya kolakisa.',
   toolCall: 'Appel ya outil',
   maximize: 'Kolisá kino na monene',

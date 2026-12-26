@@ -145,10 +145,6 @@ function typeBadgeStyle(color: string | undefined): Record<string, string> {
  * @since 4.0.0
  */
 export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
-  static { installDeprecatedAliases(); }
-  protected static override deprecatedAliases: LyraDeprecatedAliases = {
-    withoutFocusButton: 'withoutFocus',
-  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -164,6 +160,11 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     valueTruncated: LYRA_DEFAULT_valueTruncated,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutFocusButton: 'withoutFocus',
+  };
 
   static override get observedAttributes(): string[] {
     return [...super.observedAttributes, 'aria-level'];

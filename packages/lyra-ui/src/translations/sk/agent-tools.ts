@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Zobrazuje sa najviac {count} volaní nástrojov.',
   toolTimelineLoadError: 'Zobrazenie nástroja sa nepodarilo načítať.',
   toolSelectLimit: 'Zobrazuje sa len prvých {count} nástrojov.',
+  item: 'položka',
   testResultsInputTooLarge: 'Podrobnosti výsledkov testov prekračujú limit zobrazenia.',
   toolCall: 'Volanie nástroja',
   maximize: 'Maximalizovať',

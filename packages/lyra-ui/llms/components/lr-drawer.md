@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutCloseButton` / `without-close-button` since `unreleased`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
 - **Optional peers** none
 - **Themeable via** 16 parts, 61 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`
@@ -40,7 +40,8 @@ the slide animation are its own.
   larger) and rounds its corners with `--lr-overlay-radius` (default `var(--lr-radius-container)`).
   Off by default, so the drawer stays square and edge-flush.
 - `heading?: string`, `label: string = ''`,
-  `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected),
+  `withoutClose: boolean = false` (attribute `without-close`, reflected; legacy
+  `withoutCloseButton` / `without-close-button` deprecated),
   `noHeader: boolean = false` (attribute `no-header`, Shoelace's spelling, reflected),
   `withoutHeader: boolean = false` (attribute `without-header`, Web Awesome's spelling, reflected;
   neither is deprecated), `withFooter: boolean = false` (attribute `with-footer`, reflected; SSR
@@ -77,11 +78,11 @@ reason `'close-action'`. Lookup, nesting, vetoes and disabled/inert handling fol
 declarative rules; `data-dialog` never addresses a drawer and `data-drawer` never addresses a
 dialog.
 
-**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), `lr-after-hide`, and
-`lr-initial-focus` (cancelable), `lr-request-close` (cancelable, detail source), and `lr-close`
-(`detail: { reason: DialogCloseReason }`, non-cancelable), plus cancelable `lr-close-request`
-with the same detail — all inherited unchanged from
-`lr-dialog`; see that section for details and veto rules. `lr-after-show` /
+**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-initial-focus` (cancelable),
+`lr-close-request` (single cancelable proposal with `{ reason: DialogCloseReason }`), `lr-hide`
+(non-cancelable notification with `{ reason: DialogCloseReason }`), `lr-close` (non-cancelable
+accepted dismissal with `{ reason: DialogCloseReason }`), and `lr-after-hide` — all inherited
+unchanged from `lr-dialog`; see that section for details and veto rules. `lr-after-show` /
 `lr-after-hide` fire once the slide animation has finished, so they are deferred by roughly one
 animation compared with the state flip. **`lr-close` is not drawer-scoped, same as on `lr-dialog`:**
 several components nested inside a drawer (`lr-callout`, `lr-tab`/`lr-tab-group`, the tool dialogs,

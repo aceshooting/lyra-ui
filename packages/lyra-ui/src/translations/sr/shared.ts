@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Нема података',
@@ -56,7 +55,6 @@ const strings: LyraLocaleStrings = {
     one: 'ставка',
     other: 'ставки',
   },
-  item: 'ставка',
   graphSourceRecords: 'Записи графа',
   graphSourceNodes: 'Чворови',
   graphSourceEdges: 'Везе',
@@ -142,7 +140,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Упозорење',
   mediaCardOpenName: 'Отвори {name}',
   map: 'Мапа',
-  model: 'Модел',
   select: 'Изабери',
   sourceListDefaultLabel: 'Извори',
   thinkingPanelLabel: 'Размишљање',

@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Jintwerew mhux aktar minn {count} sejħiet tal-għodda.',
   toolTimelineLoadError: 'Il-veduta tal-għodda ma setgħetx titgħabba.',
   toolSelectLimit: 'Qed jintwerew biss l-ewwel {count} għodod.',
+  item: 'element',
   testResultsInputTooLarge: 'Id-dettalji tar-riżultati tat-testijiet jaqbżu l-limitu tal-wiri.',
   toolCall: 'Sejħa tal-għodda',
   maximize: 'Immassimizza',

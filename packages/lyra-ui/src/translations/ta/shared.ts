@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'தரவு இல்லை',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'உருப்படி',
     other: 'உருப்படிகள்',
   },
-  item: 'உருப்படி',
   graphSourceRecords: 'வரைபடப் பதிவுகள்',
   graphSourceNodes: 'முனைகள்',
   graphSourceEdges: 'விளிம்புகள்',
@@ -136,7 +134,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'எச்சரிக்கை',
   mediaCardOpenName: '{name}-ஐத் திற',
   map: 'வரைபடம்',
-  model: 'மாதிரி',
   select: 'தேர்ந்தெடு',
   sourceListDefaultLabel: 'மூலங்கள்',
   thinkingPanelLabel: 'சிந்தனை',

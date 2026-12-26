@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'সর্বোচ্চ {count}টি টুল কল দেখানো হচ্ছে।',
   toolTimelineLoadError: 'টুলের ভিউ লোড করা যায়নি।',
   toolSelectLimit: 'শুধু প্রথম {count}টি টুল দেখানো হচ্ছে।',
+  item: 'আইটেম',
   testResultsInputTooLarge: 'পরীক্ষার ফলাফলের বিবরণ প্রদর্শনের সীমা অতিক্রম করেছে।',
   toolCall: 'টুল কল',
   maximize: 'সর্বোচ্চ বড় করুন',

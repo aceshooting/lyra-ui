@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 7 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -26,7 +26,7 @@ html`<lr-tile-map label="Orders by country" value-label="Orders" with-data-table
 
 The `regions` property accepts rows with the following shape.
 
-`TileMapRegion {
+`LyraTileMapRegion {
   readonly code: string;
   readonly value: number;
   readonly label?: string;
@@ -36,12 +36,12 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 
 **Properties:**
 
-- `regions: readonly TileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
+- `regions: readonly LyraTileMapRegion[] = []` (attribute: false) — at most 256 records, identified by
   case-insensitive code; the first valid duplicate wins
-- `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
+- `layout: LyraTileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
   arrangement; ignored while `tiles` is set
-- `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
-  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
+- `tiles?: Readonly<Record<string, LyraTileMapPosition>>` (attribute: false) — custom positions keyed by
+  uppercase code; `LyraTileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
   after 4,096 keys (the grid's cell count), and only own data positions are read
 - `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
   takes precedence for the plot and table names. Blank or whitespace-only text never names anything:
@@ -50,7 +50,9 @@ The default `europe` layout and the `world` layout use country codes. `us-states
   table keeps a real caption
 - `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
   omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
-- `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
+- `withDataTable: boolean = false` (attribute `with-data-table`, reflected) — shows the ranked table visually, or starts it expanded when `dataTableToggle` is set
+- `dataTableToggle: boolean = false` (attribute `data-table-toggle`, reflected) — renders a localized `data-table-toggle` disclosure button to show or hide the ranked table while keeping it available to assistive technology
+- `withoutLegend: boolean = false` (attribute `without-legend`, reflected) — omits the built-in scale legend
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
 
@@ -61,4 +63,4 @@ The legend uses the minimum and maximum plotted values, including negative value
 
 ### CSS parts
 
-`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.
+`base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale, `data-table-toggle` for the opt-in disclosure button, and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.

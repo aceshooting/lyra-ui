@@ -78,6 +78,8 @@ export type LyraAttachmentChipReactProps = LyraReactElementProps<'lr-attachment-
 
 export type LyraAttachmentTriggerReactProps = LyraReactElementProps<'lr-attachment-trigger'>;
 
+export type LyraAudioPlayerReactProps = LyraReactElementProps<'lr-audio-player'>;
+
 export type LyraAudioVisualizerReactProps = LyraReactElementProps<'lr-audio-visualizer'>;
 
 export type LyraAudioWaveformReactProps = LyraReactElementProps<'lr-audio-waveform'>;
@@ -97,6 +99,8 @@ export type LyraBarChartReactProps = LyraReactElementProps<'lr-bar-chart'>;
 export type LyraBarListReactProps = LyraReactElementProps<'lr-bar-list'>;
 
 export type LyraBarcodeReactProps = LyraReactElementProps<'lr-barcode'>;
+
+export type LyraBarcodeScannerReactProps = LyraReactElementProps<'lr-barcode-scanner'>;
 
 export type LyraBottomNavReactProps = LyraReactElementProps<'lr-bottom-nav'>;
 
@@ -476,6 +480,8 @@ export type LyraOpenapiViewerReactProps = LyraReactElementProps<'lr-openapi-view
 
 export type LyraOptionReactProps = LyraReactElementProps<'lr-option'>;
 
+export type LyraOrgChartReactProps = LyraReactElementProps<'lr-org-chart'>;
+
 export type LyraOtpInputReactProps = LyraReactElementProps<'lr-otp-input'>;
 
 export type LyraPageReactProps = LyraReactElementProps<'lr-page'>;
@@ -785,6 +791,7 @@ export interface LyraReactIntrinsicElements {
   'lr-artifact-panel': LyraArtifactPanelReactProps;
   'lr-attachment-chip': LyraAttachmentChipReactProps;
   'lr-attachment-trigger': LyraAttachmentTriggerReactProps;
+  'lr-audio-player': LyraAudioPlayerReactProps;
   'lr-audio-visualizer': LyraAudioVisualizerReactProps;
   'lr-audio-waveform': LyraAudioWaveformReactProps;
   'lr-av-player': LyraAvPlayerReactProps;
@@ -795,6 +802,7 @@ export interface LyraReactIntrinsicElements {
   'lr-bar-chart': LyraBarChartReactProps;
   'lr-bar-list': LyraBarListReactProps;
   'lr-barcode': LyraBarcodeReactProps;
+  'lr-barcode-scanner': LyraBarcodeScannerReactProps;
   'lr-bottom-nav': LyraBottomNavReactProps;
   'lr-box-plot': LyraBoxPlotReactProps;
   'lr-branch-picker': LyraBranchPickerReactProps;
@@ -984,6 +992,7 @@ export interface LyraReactIntrinsicElements {
   'lr-number-ticker': LyraNumberTickerReactProps;
   'lr-openapi-viewer': LyraOpenapiViewerReactProps;
   'lr-option': LyraOptionReactProps;
+  'lr-org-chart': LyraOrgChartReactProps;
   'lr-otp-input': LyraOtpInputReactProps;
   'lr-page': LyraPageReactProps;
   'lr-page-rail': LyraPageRailReactProps;

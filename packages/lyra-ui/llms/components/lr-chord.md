@@ -29,8 +29,9 @@ focus on a ribbon highlights that ribbon and dims the others.
 | `label` | `label` | Accessible chart name. A host `aria-label` takes precedence. |
 | `description` | `description` | Optional accessible chart description. |
 | `loading` | `loading` | Shows the loading state. Defaults to `false`. |
-| `withDataTable` | `with-data-table` | Shows the data table visually. Defaults to `false`. |
-| `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
+| `withDataTable` | `with-data-table` | Shows the data table visually (reflected). Defaults to `false`. |
+| `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table (reflected). Defaults to `false`. |
+| `withoutLegend` | `without-legend` | Omits the built-in entity legend (reflected). Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` for displayed and accessible values. Formatting follows the effective locale by default. |
 
 Each row and column follows the order of `entities`. Give each entity a unique, nonempty string

@@ -9,14 +9,14 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 11 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 20 parts, 14 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-date-time-input`
 
-Experimental form-associated field for one date and time. The calendar and segmented time editor
+Form-associated field for one date and time. The calendar and segmented time editor
 follow the field's effective locale. Both editors contribute to one form value under `name`.
 
 ```html
@@ -50,13 +50,19 @@ host, and its calendar and time editor render when the browser upgrades the elem
   form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
   support localized editing and validation, and a registered custom message locale reaches both
   editors.
+- `size: LyraSize = 'm'` (reflected) — visual size forwarded to both the date and time editors.
+- `appearance: LyraAppearance = 'outlined'` (reflected) — visual appearance forwarded to both editors.
+- `pill: boolean = false` (reflected) — pill corners forwarded to both editors.
+- `withClear: boolean = false` (attribute `with-clear`, reflected; synced non-reflected alias `clearable: boolean = false`) — shows clear controls on both editors when populated.
+- `labelDisplay: LyraLabelDisplay = 'visible'` (attribute `label-display`, reflected) — controls whether the label renders visibly or screen-reader-only (`'hidden'`).
+- `labelPlacement: LyraLabelPlacement = 'top'` (attribute `label-placement`, reflected) — places the label above (`'top'`) or inline-start beside (`'start'`) the editors.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the
   editor group.
 
 - `customError` (attribute `custom-error`) supplies a validation message that survives form reset.
 
-**Events:** native `input` and `change` notifications and their typed aliases `lr-input`
-and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
+**Events:** native `input`, `change`, `focus`, and `blur` notifications and the typed aliases
+`lr-input` and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid form
 submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
 `reportValidity()`, and `setCustomValidity()`) for constraint feedback. The browser's validation
 bubble anchors to the date editor. The editors' own popup, clear and validity events
@@ -72,14 +78,23 @@ hint and error (see External descriptions in the forms guide). While the field m
 
 **CSS parts:** `form-control` groups the field and its chrome, `form-control-label` wraps its
 `label` part (the caption text), `base` holds the editors, and `date` and `time` expose the respective editor hosts.
+`date-input-wrapper`, `date-input`, `date-clear-button`, `date-expand-button`, `date-popup`, and
+`date-picker` forward the primary `<lr-date-input>` surfaces via `exportparts`; `time-input-wrapper`,
+`time-input`, `time-segment`, `time-clear-button`, `time-expand-button`, and `time-popup` forward
+the primary `<lr-time-input>` surfaces.
 `hint` and `error` hold supporting text and validation feedback.
 
 **Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and
 `click()` activates the date editor when enabled. `getForm()` returns the owning form.
 `resetValidity()` clears the custom error and evaluates the current field constraints.
+Also exposes `static validators`.
 
 The caption supports `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
 `--lr-form-control-label-color`, `--lr-form-control-label-line-height`, `--lr-form-control-label-text-align`,
-`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. Use
-`--lr-form-control-required-content`, `--lr-form-control-required-color`, and
-`--lr-form-control-required-offset` to style its required marker.
+`--lr-form-control-label-text-transform`, and `--lr-form-control-label-gap`. With
+`label-placement="start"`, `--lr-form-control-height` aligns the label to the first line of the
+editors, `--lr-form-control-label-inline-size` (default `30%`) sets the label column width, and
+`--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`) sets the width below
+which the label collapses above the editors. Use `--lr-form-control-required-content`,
+`--lr-form-control-required-color`, and `--lr-form-control-required-offset` to style its required
+marker.

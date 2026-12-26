@@ -91,6 +91,7 @@ const strings: LyraLocaleStrings = {
   toolTimelineLimit: 'Na maximum {count} tool calls dem show.',
   toolTimelineLoadError: 'Di tool view no fit load.',
   toolSelectLimit: 'Na only di first {count} tools dem show.',
+  item: 'thing',
   testResultsInputTooLarge: 'Di test result details pass di display limit.',
   toolCall: 'Call tool',
   maximize: 'Make am full size',

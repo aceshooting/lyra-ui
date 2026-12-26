@@ -6,6 +6,7 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  formatIecUnit: '{prefix}{symbol}',
   copyJson: 'Kopyahin ang JSON sa clipboard',
   circularReference: 'Pabilog na sanggunian',
   copyDiff: 'Kopyahin ang diff',

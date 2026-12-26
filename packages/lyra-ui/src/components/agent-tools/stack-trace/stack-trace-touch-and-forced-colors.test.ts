@@ -37,7 +37,7 @@ describe('<lr-stack-trace> coarse-pointer touch floor and forced colors', () => 
     if (!(await enterForcedColors())) return;
     try {
       const el = await fixture<LyraStackTrace>(html`
-        <lr-stack-trace style="--lr-transition-fast: 0s" .trace=${sampleTrace}></lr-stack-trace>
+        <lr-stack-trace data-lr-theme-scope style="--lr-transition-fast: 0s" .trace=${sampleTrace}></lr-stack-trace>
       `);
       await el.updateComplete;
 

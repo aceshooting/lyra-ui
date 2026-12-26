@@ -260,10 +260,6 @@ interface PendingMessageFeedbackSubmission {
  * @since 4.0.0
  */
 export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap> {
-  static {
-    installServerControlSupport();
-  }
-
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -286,6 +282,10 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static {
+    installServerControlSupport();
+  }
 
   private emitFeedbackSubmitRequest(detail: LyraMessageFeedbackEventMap['lr-feedback-submit-request']['detail']): CustomEvent {
     const request = this.emit('lr-feedback-submit-request', Object.freeze(detail), { cancelable: true });

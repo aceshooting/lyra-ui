@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Enweghị data',
@@ -54,7 +53,6 @@ const strings: LyraLocaleStrings = {
     one: 'ihe',
     other: 'ihe',
   },
-  item: 'ihe',
   graphSourceRecords: 'Ndekọ graf',
   graphSourceNodes: 'Ebe njikọ',
   graphSourceEdges: 'Ahịrị njikọ',
@@ -132,7 +130,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'Ịdọ aka ná ntị',
   mediaCardOpenName: 'Mepee {name}',
   map: 'Maapụ',
-  model: 'Nlereanya',
   select: 'Họrọ',
   sourceListDefaultLabel: 'Isi mmalite',
   thinkingPanelLabel: 'Echiche',

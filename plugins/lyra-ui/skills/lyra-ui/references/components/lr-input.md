@@ -125,12 +125,12 @@ at `m`); `l` and `xl` keep their 40px and 56px heights.
   password-manager field detection. The internal `<label for>` tracks that id; without a host `id`,
   the input uses `id="input"`
 - `placeholder: string = ''`
-- `clearable: boolean = false` (reflected) — shows a localized clear action while a `text` or
-  `search` input has a value; clearing preserves input focus
-- `withClear: boolean = false` (attribute `with-clear`) — Web Awesome's spelling of `clearable`;
-  either one shows the same action. Inherited by `lr-number-input` and `lr-native-time-input`,
-  where it is inert because their native types render no clear action. The separate segmented
-  `lr-time-input` implements its own `with-clear` action
+- `withClear: boolean = false` (attribute `with-clear`, reflected) — shows a localized clear action
+  while a `text` or `search` input has a value; clearing preserves input focus. Inherited by
+  `lr-number-input` and `lr-native-time-input`, where it is inert because their native types render
+  no clear action. The separate segmented `lr-time-input` implements its own `with-clear` action
+- `clearable: boolean = false` — Shoelace's spelling of `withClear`, kept in sync without
+  reflecting a second attribute; either one shows the same action
 - `readonly: boolean = false` (reflected) — forwarded to the native input and disables clearing;
   the clear action then shows a `not-allowed` cursor and `--lr-opacity-disabled`
 - `label: string = ''`
@@ -145,6 +145,8 @@ at `m`); `l` and `xl` keep their 40px and 56px heights.
   programmatic display/parse callbacks for custom text formatting
 - `helpText: string = ''` (attribute `help-text`) — Shoelace alias for `hint`; `hint` wins when both
   are set. `withLabel`/`withHint` (`with-label`/`with-hint`) provide optional SSR slot-presence hints
+- Text typed into the server-rendered field before hydration becomes the value; see
+  [Edits made before hydration](../shared/frameworks-and-ssr.md#edits-made-before-hydration)
 - `errorText: string = ''` (attribute `error-text`) — consumer validation text; the field never
   renders its own `validationMessage`. While invalid after interaction the host carries
   `data-invalid`, the attribute every Lyra field publishes next to

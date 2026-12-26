@@ -42,7 +42,7 @@ describe('agent-tools interactive forced-colors cues', () => {
           style="--lr-transition-interactive: none"
           .files=${[{ id: 'f1', path: 'src/a.ts', hunks: [{ id: 'h1', before: 'a', after: 'b' }] }]}
         ></lr-change-review>
-        <lr-commit-card
+        <lr-commit-card data-lr-theme-scope
           style="--lr-transition-fast: 0s"
           hash="abc1234"
           message="Refactor"

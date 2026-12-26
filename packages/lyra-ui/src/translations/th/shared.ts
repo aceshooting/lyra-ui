@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  formatIecUnit: '{prefix}{symbol}',
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ไม่มีข้อมูล',
@@ -52,7 +51,6 @@ const strings: LyraLocaleStrings = {
   items: {
     other: 'รายการ',
   },
-  item: 'รายการ',
   graphSourceRecords: 'ระเบียนกราฟ',
   graphSourceNodes: 'โหนด',
   graphSourceEdges: 'เส้นเชื่อม',
@@ -130,7 +128,6 @@ const strings: LyraLocaleStrings = {
   timelineItemVariantWarning: 'คำเตือน',
   mediaCardOpenName: 'เปิด {name}',
   map: 'แผนที่',
-  model: 'โมเดล',
   select: 'เลือก',
   sourceListDefaultLabel: 'แหล่งที่มา',
   thinkingPanelLabel: 'กำลังคิด',

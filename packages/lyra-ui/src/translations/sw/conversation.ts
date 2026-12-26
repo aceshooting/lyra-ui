@@ -107,6 +107,7 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Tumia vibambo {max} au vichache zaidi.',
   feedbackSingleReasonDescription: 'Chagua sababu moja tu au usichague yoyote.',
   suggestionsLabel: 'Mapendekezo ya maagizo',
+  model: 'Modeli',
   selectModel: 'Chagua modeli…',
   modelSelectNoModels: 'Hakuna modeli',
   modelSelectRequired: 'Chagua modeli.',

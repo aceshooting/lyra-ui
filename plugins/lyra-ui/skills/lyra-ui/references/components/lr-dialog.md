@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` — see `llms/index.md` for its siblings
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecations** none
+- **Deprecated property** `withoutCloseButton` / `without-close-button` since `unreleased`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
 - **Optional peers** none
 - **Themeable via** 16 parts, 50 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`
@@ -34,7 +34,7 @@ The public panel and body retain their scrolling and focus behavior.
 A modal/overlay: `role="dialog"`, focus-trapped while open, dismissible via Escape or (opt-in) a
 backdrop click, and scroll-locks the document for as long as it's open. Mapped chrome is present by
 default: `label` renders as a visible title and a localized close button renders unless
-`without-close-button` is set. `without-close-button` plus either header-suppression spelling
+`without-close` is set. `without-close` plus either header-suppression spelling
 support custom chrome: `no-header` is
 Shoelace's name and `without-header` is Web Awesome's. Both are current upstream spellings, both are
 read, and neither is deprecated.
@@ -56,8 +56,9 @@ read, and neither is deprecated.
   then drops its own role and `aria-level`, re-checked whenever the slot's content changes.
 - `heading?: string` — legacy visible-title fallback, after the `label` slot and `label` property;
   it has no effect when a direct light-DOM heading already supplies custom chrome
-- `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected) — removes the
-  localized close (X) button, which renders by default.
+- `withoutClose: boolean = false` (attribute `without-close`, reflected) — removes the
+  localized close (X) button, which renders by default. The legacy `withoutCloseButton` /
+  `without-close-button` alias remains accepted (deprecated, not reflected).
 - `noHeader: boolean = false` (attribute `no-header`, reflected) — Shoelace's spelling
   (`sl-dialog`'s `no-header`), which suppresses the entire header row
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) —
@@ -123,10 +124,11 @@ menuItem.addEventListener('click', () => {
   focus moved elsewhere in the meantime is never taken back. It also covers an opener that loses
   focus while the host reacts to the close. When the opener sat in a popup that has closed since,
   such as a dropdown's menu row, focus goes to that popup's own return target (the dropdown
-  trigger). When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
+  trigger). When the opener was removed, such as a deleted row's button, focus goes to the control that
+  took its place, else to the nearest one around it. When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
   `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
-  `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
+  `'close-button'` by the built-in header close button (rendered unless `without-close` is
   set); `'close-action'` by a declarative `data-dialog="close"` (or, in a drawer,
   `data-drawer="close"`) action; `'api'`
   covers `close()` with no argument, `hide()`, and `open = false`; `'unmount'` is emitted
@@ -139,20 +141,18 @@ menuItem.addEventListener('click', () => {
 
 - `lr-show` — cancelable pre-open veto
 - `lr-after-show` — opening animation finished
-- `lr-hide` — cancelable pre-close veto; detail is `{ source: Element }`, the host or built-in
-  affordance that requested the transition
-- `lr-after-hide` — closing animation finished
 - `lr-initial-focus` — cancelable immediately before the first automatic focus movement. A
   CSS-hidden dialog defers it until rendered; reconnecting the same open activation does not repeat
   it.
-- `lr-request-close` — cancelable request from a built-in affordance; detail source is
-  `'close-button' | 'keyboard' | 'overlay'`. Veto stops the close lifecycle. Direct `close()` and
-  `hide()` calls do not emit this request event.
-- `lr-close-request` — cancelable proposal with `{ reason: DialogCloseReason }`, after `lr-hide`
-  and before state changes. Preventing default keeps the dialog open.
+- `lr-close-request` — single cancelable proposal before closing with `{ reason: DialogCloseReason }`.
+  Covers built-in controls (`'escape'`, `'backdrop'`, `'close-button'`, `'close-action'`),
+  `hide()`, `open = false`, and `close()`. Preventing default keeps the dialog open.
+- `lr-hide` — non-cancelable notification emitted immediately after a close is accepted (or when an
+  open dialog unmounts); detail is `{ reason: DialogCloseReason }`.
 - `lr-close` — non-cancelable accepted dismissal with `{ reason: DialogCloseReason }`. It fires
   after `open` becomes false. External removal while open reports `{ reason: 'unmount' }`.
   Filter by event target to distinguish the owning dialog from nested component dismissals.
+- `lr-after-hide` — closing animation finished
 
 The two `lr-after-*` events are never cancelable.
 
@@ -171,10 +171,9 @@ Awesome documents, so migrated markup keeps working:
   that `id`. The id is looked up in the trigger's own tree (its shadow root or document) first, then
   in its document. An id that matches nothing, or matches something other than a dialog, is ignored.
 - Activating a descendant with `data-dialog="close"` (including one inside a descendant's open
-  shadow root) closes the nearest owning dialog with reason `'close-action'`; `lr-hide`'s
-  `detail.source` is the action element. A nested dialog consumes its own close action, so its
-  parent stays open. `lr-request-close` is not emitted.
-- Both use the ordinary lifecycle, so `lr-show`, `lr-hide` and `lr-close-request` can veto them.
+  shadow root) closes the nearest owning dialog with reason `'close-action'`. A nested dialog
+  consumes its own close action, so its parent stays open.
+- Both use the ordinary lifecycle, so `lr-show` and `lr-close-request` can veto them.
 - Activation is a `click`, so Enter/Space on a native or custom button counts. A `disabled`,
   `aria-disabled="true"` or inert action does nothing, and so does a click whose default was already
   prevented.
@@ -184,9 +183,9 @@ Awesome documents, so migrated markup keeps working:
 - `<lr-drawer>` uses `data-drawer` instead; `data-dialog` never addresses a drawer.
 
 The open sequence is `lr-show` → `lr-initial-focus` (when focus would move) → `lr-after-show`; the
-direct close sequence is `lr-hide` → `lr-close-request` → state change → `lr-close` → `lr-after-hide`.
-A built-in dismissal prepends `lr-request-close`. **Both state pre-events fire _before_ the state changes**, so reading
-`el.open` inside an `lr-show`/`lr-hide` handler returns the _old_ value.
+close sequence is `lr-close-request` → state change → `lr-hide` → `lr-close` → `lr-after-hide`.
+**`lr-show` and `lr-close-request` fire _before_ the state changes**, so reading
+`el.open` inside either handler returns the _old_ value.
 
 `lr-after-show`/`lr-after-hide` settle after the public registry animations `dialog.show` /
 `dialog.hide` (panel) and `dialog.overlay.show` / `dialog.overlay.hide` (backdrop). Per-element
@@ -230,8 +229,9 @@ The close button is one native `<button>` painted from the shared `--lr-icon-but
 four of its part names style the same painted surface. Importing `<lr-dialog>` or `<lr-drawer>` does
 not register `<lr-icon-button>`; import that component where an application uses it.
 
-**The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls,
-so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
+**The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls
+(the panel itself clips with `overflow: hidden`, so header and footer stay in view without a rule of
+your own), so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
 becomes a gratuitous stop, and so does a body set to `--lr-dialog-body-overflow: hidden`, which
 hands scrolling to its content. Resize and content changes update the body's tabindex as its overflow
 changes; `<lr-drawer>` uses the same behavior.
@@ -245,16 +245,13 @@ It never steals initial focus from real content: an `[autofocus]` element wins, 
 focusable control _inside_ the body, and the body itself is used only when there is nothing else to
 focus. So a dialog full of form controls focuses its first control, and a dialog full of text is scrollable with the arrow keys, Page Up/Down and Home/End once Tab reaches it.
 
-**Border reaches the close button the same way background/color/radius do.** This
-component paints no resting border of its own, so it relays no `--_lr-icon-button-border-default`
-into the close control's private fallback tier — but that absence is not a gap. The public
-`--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm of the token
-chain, resolved by ordinary custom-property inheritance regardless of whether this component
-relays a default for that same property, so setting it on this element or an ancestor reaches the
-close control exactly as the background/color/radius tokens do. A component with no resting
-border simply has no default to relay, which is different from border theming being broken. Size
-remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or the
-application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
+**Border reaches the close button the same way background/color/radius do.** The native `<button>`
+close control paints no resting border by default (`transparent`), and reads `--lr-icon-button-border`
+(plus its `-hover` and `-active` variants) first in its fallback chain before `--lr-dialog-close-border*`.
+Setting those custom properties on this element or an ancestor therefore styles the close control's
+border directly through ordinary inheritance, the same way background, color and radius tokens do.
+Size remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or
+the application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
 `--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
 The close button reads `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`,
@@ -458,7 +455,7 @@ if (ok) deleteConversation();
 
 Resolves `true` only when the confirm button is pressed — Escape, a backdrop click, and the cancel
 button all resolve `false`. It sets `lightDismiss = true` on its transient dialog explicitly, so the
-backdrop-click branch works, and `withoutCloseButton = true`, so it renders no header close button. Mounts a
+backdrop-click branch works, and `withoutClose = true`, so it renders no header close button. Mounts a
 transient `<lr-dialog>` on `document.body` for the duration
 of the call and removes it after its exit animation, rather than reusing a persistent page-level region
 (contrast `lr-toast`'s `toaster.ts`). It remains interactive above an already-open native modal through
@@ -484,8 +481,8 @@ with `className`:
 - Every dismissal path (confirm button, cancel button, Escape, backdrop click) funnels through
   `<lr-dialog>`'s own `close()`/`lr-close` event, so there is exactly one place that
   resolves the promise and tears the dialog down — a consumer never needs to (and shouldn't) call
-  `.remove()` itself. `lr-close` is not cancelable: veto a dismissal through `lr-hide` or
-  `lr-close-request`, which leaves `confirm()` pending and mounted.
+  `.remove()` itself. `lr-close` is not cancelable: veto a dismissal through `lr-close-request`,
+  which leaves `confirm()` pending and mounted.
 - The neutral confirm button pairs `--lr-color-on-brand` with `--lr-color-brand`; the danger
   variant pairs `--lr-color-on-danger` with `--lr-color-danger`. Each of those resolves through its
   variant's row of the semantic grid (`--lr-color-<variant>-fill-loud` /
@@ -533,7 +530,7 @@ through the active locale, exactly as `confirm()`'s do.
 Everything else matches `confirm()`: a transient `<lr-dialog>` on `document.body` with
 `lightDismiss` on and no header close button, removed after its exit animation; `title` is the
 header title at `headingLevel`; `size` and `className` are forwarded; dismissal funnels through
-`close()`/`lr-close`, so a `lr-hide` or `lr-close-request` veto keeps it open; focus returns to the
+`close()`/`lr-close`, so an `lr-close-request` veto keeps it open; focus returns to the
 opener once it settles. Actions are `<lr-button>` elements in the `footer` slot carrying
 `data-lr-prompt-action="cancel" | "confirm"`, and `description` becomes a zero-specificity
 `<p data-lr-prompt-description>` above the field, so `--lr-dialog-*`, `--lr-input-*` and
