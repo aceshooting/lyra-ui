@@ -7,6 +7,10 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   wordCloudLegend: 'Word cloud colour key',
+  orgChartLabel: 'Organisation chart',
+  orgChartEmpty: 'No organisation data',
+  orgChartSearchLabel: 'Search organisation chart',
+  orgChartMinimapLabel: 'Organisation chart overview',
   pivotTableEmpty: 'No data to summarise.',
   pivotTableRecordLimit: 'Only the first {count} records are summarised.',
   heatmapDecorationLimit: 'Only the first {count} heatmap colours, legend stops, and annotations are shown.',

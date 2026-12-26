@@ -9,6 +9,8 @@ const strings: LyraLocaleStrings = {
   mapInitializationFailed: 'The map could not be initialised.',
   mapPickAtCenter: 'Pick at map centre',
   mapDrawAtCenter: 'Add vertex at map centre',
+  barcodeScannerTorchOn: 'Turn torch on',
+  barcodeScannerTorchOff: 'Turn torch off',
 };
 
 registerLyraLocaleDelta('en-GB', 'en', strings, { dir: 'ltr' });

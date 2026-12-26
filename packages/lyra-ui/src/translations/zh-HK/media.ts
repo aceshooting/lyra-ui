@@ -13,6 +13,8 @@ const strings: LyraLocaleStrings = {
   mapMissingLibrary: '此組件需要安裝選用的 "{package}" 套件才能繪製地圖。',
   mapActivate: '顯示互動地圖',
   mapSquareMeters: '{value}平方米',
+  barcodeScannerTorchOn: '開啟電筒',
+  barcodeScannerTorchOff: '關閉電筒',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });

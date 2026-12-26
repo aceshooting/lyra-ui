@@ -41,6 +41,11 @@ const strings: LyraLocaleStrings = {
   mapDrawAtCenter: 'Agregar un vértice en el centro del mapa',
   mapDrawingTooFewVertices: 'Agregue al menos {count} vértices antes de finalizar',
   mapDrawingEditInstructions: 'Use las teclas de flecha para mover este vértice; mantenga presionada Mayús para dar pasos más grandes. Re Pág y Av Pág seleccionan vértices. Inicio y Fin seleccionan el primer y el último vértice visibles.',
+  barcodeScannerIdle: 'La cámara está apagada. Inicie la cámara o escanee desde una imagen.',
+  barcodeScannerIdleNoFallback: 'La cámara está apagada. Inicie la cámara para escanear.',
+  barcodeScannerErrorPermissionDenied: 'Se denegó el acceso a la cámara. Permita el acceso a la cámara o escanee desde una imagen.',
+  barcodeScannerErrorOverconstrained: 'Este dispositivo no admite la configuración de cámara solicitada.',
+  barcodeScannerErrorUnsupported: 'El escaneo con cámara en vivo no es compatible con este navegador.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });
