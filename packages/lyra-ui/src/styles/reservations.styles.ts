@@ -364,8 +364,8 @@ export const reservationStyles: CSSResult = css`
       display: none;
       flex: 0 0 100%;
     }
-    lr-tab-group:not(:defined):not([no-panels]) > lr-tab-panel:not(:defined)[active],
-    lr-tab-group:not(:defined):not([no-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
+    lr-tab-group:not(:defined):not([no-panels]):not([without-panels]) > lr-tab-panel:not(:defined)[active],
+    lr-tab-group:not(:defined):not([no-panels]):not([without-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
       display: block;
       padding-block-start: var(--lr-space-xs, 0.25rem);
     }

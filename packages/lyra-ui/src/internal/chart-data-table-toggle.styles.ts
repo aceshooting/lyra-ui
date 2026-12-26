@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { visuallyHidden } from './a11y.js';
+import { visuallyHidden } from './a11y.styles.js';
 import { forcedColorsInteractiveOutline } from './forced-colors.styles.js';
 import {
   activeFill,

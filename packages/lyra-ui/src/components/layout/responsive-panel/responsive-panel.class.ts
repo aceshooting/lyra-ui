@@ -21,10 +21,10 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import {
   activateOverlay,
-  composedContains,
-  deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,

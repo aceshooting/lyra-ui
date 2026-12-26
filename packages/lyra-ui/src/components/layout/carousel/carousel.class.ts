@@ -27,7 +27,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';

@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { srOnly } from './a11y.js';
+import { srOnly } from './a11y.styles.js';
 import { acquireAnnouncementSink } from './announcer.js';
 import '../components/lr-live-region.js';
 import '../components/lr-visually-hidden.js';

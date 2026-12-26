@@ -1,5 +1,5 @@
 import { css, type CSSResultGroup } from 'lit';
-import { visuallyHidden } from './a11y.js';
+import { visuallyHidden } from './a11y.styles.js';
 import { tightContainerQuery } from './container-breakpoints.styles.js';
 import { focusRing, focusRingShorthandOutline, iconHitTarget } from './interactive-control.styles.js';
 import { chartTokens } from './specialist-host-tokens.styles.js';

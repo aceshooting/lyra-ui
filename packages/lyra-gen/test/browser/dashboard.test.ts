@@ -187,7 +187,7 @@ describe('controlled generated dashboard composition', () => {
       await dashboard.refresh(); await loaded(dashboard);
       let updates = 0;
       const off = dashboard.shared.subscribe('records', 'observer', () => { updates++; });
-      table(dashboard).filterText = 'North';
+      table(dashboard).query = 'North';
       dashboard.shared.update('inventory', 'host', { filters: { region: 'Independent' } });
       const mark = chart(dashboard).shadowRoot!.querySelector<SVGElement>('[part="bar"][data-index="1"]')!;
       await focusByKeyboard(mark as unknown as HTMLElement);
@@ -195,11 +195,11 @@ describe('controlled generated dashboard composition', () => {
       await waitUntil(() => dashboard.shared.snapshot('records').selection[0] === 'South');
       expect(updates).to.equal(1);
       expect([...table(dashboard).selectedRowKeys]).to.deep.equal(['South']);
-      expect(table(dashboard).filterText).to.equal('North');
+      expect(table(dashboard).query).to.equal('North');
       expect(dashboard.shared.snapshot('inventory').filters).to.deep.equal({ region: 'Independent' });
       expect(dashboard.selected.textContent).to.equal('Selected: South');
       expect(chart(dashboard).description).to.equal('Selected: South');
-      table(dashboard).filterText = '';
+      table(dashboard).query = '';
       await table(dashboard).updateComplete;
       await focusByKeyboard(table(dashboard).rowElement('North')!);
       await sendKeys({ press: 'Enter' });
@@ -308,12 +308,12 @@ describe('controlled generated dashboard composition', () => {
       const view = dashboard.binding.panel('table')!;
       const note = view.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-gen-id="note"]')!;
       note.value = 'Parent draft'; note.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true })); await view.updateComplete;
-      table(dashboard).filterText = 'N';
+      table(dashboard).query = 'N';
       const filter = dashboard.root.querySelector<HTMLInputElement>('input[name="category"]')!;
       await focusByKeyboard(filter); await sendKeys({ type: 'North' }); await sendKeys({ press: 'Tab' });
       await waitUntil(() => chart(dashboard).labels.length === 1 && chart(dashboard).labels[0] === 'North');
       expect(table(dashboard).rows.map(row => row.c0)).to.deep.equal(['North']);
-      expect(table(dashboard).filterText).to.equal('N');
+      expect(table(dashboard).query).to.equal('N');
       expect(requests.at(-1)?.category).to.equal('North');
       expect(requests.at(-1)?.limit).to.equal(20);
       dashboard.root.style.blockSize = '320px'; dashboard.root.style.overflow = 'auto'; dashboard.root.scrollTop = 100;
@@ -327,7 +327,7 @@ describe('controlled generated dashboard composition', () => {
       await waitUntil(() => dashboard.detail.hidden);
       expect(dashboard.binding.panel('table') === view).to.equal(true);
       expect(note.value).to.equal('Parent draft');
-      expect(table(dashboard).filterText).to.equal('N');
+      expect(table(dashboard).query).to.equal('N');
       expect(dashboard.shared.snapshot('records').selection).to.deep.equal(['North']);
       expect(dashboard.shared.snapshot('query').filters['category']).to.equal('North');
       expect(dashboard.root.scrollTop).to.equal(before);

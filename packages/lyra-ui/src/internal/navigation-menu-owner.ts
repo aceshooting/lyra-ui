@@ -5,7 +5,8 @@
  * member that would become permanent public API.
  */
 
-import { composedContains, observeOverlayStack, type OverlayStackEntrySnapshot } from './overlay-stack.js';
+import { composedContains } from './composed-tree.js';
+import { observeOverlayStack, type OverlayStackEntrySnapshot } from './overlay-stack.js';
 
 /** How the owning menu currently lays its items out. */
 export type NavigationMenuLayout = 'bar' | 'stacked';

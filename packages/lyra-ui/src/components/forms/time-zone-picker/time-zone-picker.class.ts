@@ -1,6 +1,7 @@
 import { html, nothing, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { composedContains } from '../../../internal/composed-tree.js';

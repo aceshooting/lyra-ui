@@ -1,16 +1,18 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import {
-  composedParentElement,
   hasRealContent,
   highestReachableWindow,
   hostAriaLabel,
+  nextId,
+  sharedRealmRegistry,
+} from './a11y.js';
+import { srOnly } from './a11y.styles.js';
+import {
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,
-  nextId,
-  sharedRealmRegistry,
-  srOnly,
-} from './a11y.js';
+} from './accessibility-exposure.js';
+import { composedParentElement } from './active-element.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { tag } from './prefix.js';
 

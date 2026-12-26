@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { pageOverflow } from '../../test/scroll-lock-state.js';
-import { composedContains, deepActiveElement } from './overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from './active-element.js';
+import { composedContains } from './composed-tree.js';
 import '../components/lr-dialog.js';
 import '../components/lr-drawer.js';
 import '../components/lr-responsive-panel.js';

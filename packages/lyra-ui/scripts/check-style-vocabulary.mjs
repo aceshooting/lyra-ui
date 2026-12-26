@@ -506,15 +506,7 @@ export function offVocabularyAliasFindings(
  * Shrink-only grandfathered backlogs for pre-existing components pending harmonization.
  * Any newly added violation fails immediately, and any fixed entry fails as stale until removed.
  */
-export const SHARED_PROPERTY_BACKLOG = new Set([
-  'src/components/charts/chart/chart.class.ts:LyraChart.size:reflect',
-  'src/components/charts/chart/chart.class.ts:LyraChart.size:converter',
-  'src/components/conversation/prompt-input/prompt-input.class.ts:LyraPromptInput.frame:reflect',
-  'src/components/conversation/prompt-input/prompt-input.class.ts:LyraPromptInput.frame:converter',
-  'src/components/layout/carousel/carousel.class.ts:LyraCarousel.orientation:reflect',
-  'src/components/layout/carousel/carousel.class.ts:LyraCarousel.orientation:converter',
-  'src/components/overlays/badge/badge.class.ts:LyraBadge.variant:converter',
-]);
+export const SHARED_PROPERTY_BACKLOG = new Set([]);
 export const OFF_VOCABULARY_ALIAS_BACKLOG = new Set([
   'src/components/data/data-grid/data-grid-types.ts:DataGridAppearance',
   'src/components/forms/radio/radio.class.ts:RadioAppearance',

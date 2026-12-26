@@ -640,6 +640,33 @@ describe("reservations.css", () => {
     expect(emDefault.getBoundingClientRect().height).to.be.greaterThan(emCompact.getBoundingClientRect().height);
     expect(alignmentKeyword(getComputedStyle(emCompact).alignItems)).to.equal('flex-start');
   });
+
+  it('hides undefined tab panels under both without-panels and no-panels', async () => {
+    await loadStylesheet('reservations.css');
+    const el = await fixture<HTMLElement>(html`
+      <div>
+        <lr-tab-group id="default">
+          <lr-tab>One</lr-tab>
+          <lr-tab-panel id="default-first">First</lr-tab-panel>
+          <lr-tab-panel id="default-second">Second</lr-tab-panel>
+        </lr-tab-group>
+        <lr-tab-group id="without" without-panels>
+          <lr-tab>One</lr-tab>
+          <lr-tab-panel id="without-active" active>Hidden</lr-tab-panel>
+          <lr-tab-panel id="without-first">Hidden</lr-tab-panel>
+        </lr-tab-group>
+        <lr-tab-group id="legacy" no-panels>
+          <lr-tab>One</lr-tab>
+          <lr-tab-panel id="legacy-active" active>Hidden</lr-tab-panel>
+        </lr-tab-group>
+      </div>
+    `);
+    expect(getComputedStyle(el.querySelector('#default-first')!).display).to.equal('block');
+    expect(getComputedStyle(el.querySelector('#default-second')!).display).to.equal('none');
+    expect(getComputedStyle(el.querySelector('#without-active')!).display).to.equal('none');
+    expect(getComputedStyle(el.querySelector('#without-first')!).display).to.equal('none');
+    expect(getComputedStyle(el.querySelector('#legacy-active')!).display).to.equal('none');
+  });
 });
 
 it("spans the static 12-column grid and collapses it to 6 and 1 columns by container width", async () => {

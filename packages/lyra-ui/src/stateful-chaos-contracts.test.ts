@@ -297,7 +297,7 @@ function tableCommands(): fc.Arbitrary<Iterable<fc.AsyncCommand<TableModel, Tabl
     .map((query) => ({
       check: () => true,
       async run(m, r) {
-        r.el.filterText = query;
+        r.el.query = query;
         await r.el.updateComplete;
         expect(r.el.viewRows.length).to.be.at.most(m.rowCount);
         if (query === 'no-match') expect(r.el.viewRows.length).to.equal(0);

@@ -1,16 +1,18 @@
 import { expect } from '@open-wc/testing';
 import {
+  isHandledOrComposingKey,
+  isRepeatedActivationKey,
+  shouldIgnoreActivationKey,
+  shouldIgnoreNavigationKey,
+} from './key-guards.js';
+import {
   capIndexedOptionWindow,
   isCatalogOptionAvailable,
   isCatalogOptionAvailableWithinOwner,
   isCatalogOwnerInertOrHidden,
-  isHandledOrComposingKey,
-  isRepeatedActivationKey,
   isRovingTargetAvailable,
   resolveCatalogListboxRenderState,
   resolveListMove,
-  shouldIgnoreActivationKey,
-  shouldIgnoreNavigationKey,
   syncReflectedOptionSelection,
 } from './list-navigation.js';
 

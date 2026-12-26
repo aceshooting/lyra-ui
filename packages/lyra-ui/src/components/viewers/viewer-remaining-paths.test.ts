@@ -138,7 +138,7 @@ it('stops a jump in an archive at its work limit', async () => {
 });
 
 it('leaves the zoom keys alone while a diagram shows its source', async () => {
-  const viewer = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer show-source .code=${'graph TD; A-->B'}></lr-diagram-viewer>`);
+  const viewer = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer with-source .code=${'graph TD; A-->B'}></lr-diagram-viewer>`);
   const zoom = viewer.zoom;
   const event = new KeyboardEvent('keydown', { key: '+', bubbles: true, composed: true, cancelable: true });
   viewer.shadowRoot!.querySelector('[part~="base"]')!.dispatchEvent(event);

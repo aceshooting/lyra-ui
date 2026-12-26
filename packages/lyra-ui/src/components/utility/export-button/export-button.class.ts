@@ -29,7 +29,7 @@ import {
   exportDelimiterConverter,
   exportLineEndingConverter,
 } from '../../../internal/export-text-converters.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styles } from './export-button.styles.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {

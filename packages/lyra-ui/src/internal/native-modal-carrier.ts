@@ -3,7 +3,7 @@ import { ref } from 'lit/directives/ref.js';
 import { nextId } from './a11y.js';
 import { OwnedTimeout } from './owned-timer.js';
 import { authoredOverlayInert } from './overlay-manager.js';
-import { composedContains } from './overlay-stack.js';
+import { composedContains } from './composed-tree.js';
 import { getActiveNativeModal, registerNativeModalContext } from './native-modal-context.js';
 
 export interface NativeModalCarrierOptions {

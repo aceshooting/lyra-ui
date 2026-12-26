@@ -1,5 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import { activateOverlayStack, deepActiveElement, observeOverlayStack, type OverlayStackHandle } from './overlay-stack.js';
+import { deepActiveElementIn as deepActiveElement } from './active-element.js';
+import { activateOverlayStack, observeOverlayStack, type OverlayStackHandle } from './overlay-stack.js';
 
 function createPanelHost(doc: Document = document) {
   const host = doc.createElement('section');

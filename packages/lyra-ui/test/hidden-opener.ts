@@ -1,6 +1,6 @@
 import { waitUntil } from '@open-wc/testing';
 import { focusAfterPointer } from './wtr-focus.js';
-import { deepActiveElement } from '../src/internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../src/internal/active-element.js';
 
 export interface HiddenOpenerScenario {
   /** Element that emits `closeEvent` when the overlay is dismissed. */

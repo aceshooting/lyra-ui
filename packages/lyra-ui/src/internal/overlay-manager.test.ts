@@ -2,7 +2,8 @@ import { expect, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusAfterPointer } from '../../test/wtr-focus.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
-import { activateOverlay, deepActiveElement, suspendLyraModalsFor } from './overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from './active-element.js';
+import { activateOverlay, suspendLyraModalsFor } from './overlay-manager.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import { createOverlay, LateAutofocusProbe } from '../../test/overlay-manager-fixtures.js';
 

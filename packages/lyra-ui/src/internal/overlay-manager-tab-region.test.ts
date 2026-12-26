@@ -1,5 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
-import { activateOverlay, collectFocusableElements, deepActiveElement } from './overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from './active-element.js';
+import { activateOverlay, collectFocusableElements } from './overlay-manager.js';
 import { createOverlay, waitForCondition, LateAutofocusProbe } from '../../test/overlay-manager-fixtures.js';
 
 afterEach(() => {

@@ -1,4 +1,5 @@
-import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove, shouldIgnoreNavigationKey } from './list-navigation.js';
+import { shouldIgnoreNavigationKey } from './key-guards.js';
+import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
 
 const NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 

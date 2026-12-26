@@ -1,5 +1,5 @@
 import { css, type CSSResult } from 'lit';
-import { visuallyHidden } from './a11y.js';
+import { visuallyHidden } from './a11y.styles.js';
 
 /**
  * Raises every listbox option row to the touch-target minimum under a touch or coarse pointer.
