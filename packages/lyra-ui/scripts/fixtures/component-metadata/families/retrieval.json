@@ -39,5 +39,34 @@
     "compatibility-stable": [],
     "introduced-stable": []
   },
-  "deprecations": []
+  "deprecations": [
+    {
+      "tag": "lr-entity-card",
+      "kind": "property",
+      "name": "withoutFocusButton",
+      "attribute": "without-focus-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFocus",
+        "usage": "without-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Action-hiding booleans omit the redundant -button suffix."
+    },
+    {
+      "tag": "lr-entity-dossier",
+      "kind": "property",
+      "name": "withoutFocusButton",
+      "attribute": "without-focus-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFocus",
+        "usage": "without-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Action-hiding booleans omit the redundant -button suffix."
+    }
+  ]
 }

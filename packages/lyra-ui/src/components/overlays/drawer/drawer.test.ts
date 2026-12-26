@@ -1,3 +1,4 @@
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { pageOverflow } from "../../../../test/scroll-lock-state.js";
 import { expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
@@ -939,17 +940,43 @@ describe('lr-drawer renamed members', () => {
   const panelName = (el: LyraDrawer): string | null =>
     el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('aria-label');
 
-  it('removes the close button with without-close-button and keeps it by default', async () => {
+  it('removes the close button with without-close and keeps deprecated without-close-button synced without reflection', async () => {
     const bare = await mount('<lr-drawer open label="Title">Body</lr-drawer>');
-    expect(bare.withoutCloseButton).to.be.false;
+    expect(bare.withoutClose).to.be.false;
     expect(closeButtons(bare)).to.equal(1);
+    expect(bare.hasAttribute('without-close')).to.be.false;
     expect(bare.hasAttribute('without-close-button')).to.be.false;
     await bare.close('api');
-    const without = await mount('<lr-drawer open label="Title" without-close-button>Body</lr-drawer>');
+
+    const without = await mount('<lr-drawer open label="Title" without-close>Body</lr-drawer>');
+    expect(without.withoutClose).to.be.true;
+    expect(without.withoutCloseButton).to.be.true;
+    expect(without.hasAttribute('without-close')).to.be.true;
+    expect(without.hasAttribute('without-close-button')).to.be.false;
     expect(closeButtons(without)).to.equal(0);
     expect('closable' in without).to.equal(false);
     await expect(without).to.be.accessible();
     await without.close('api');
+
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-drawer', kind: 'property', name: 'withoutCloseButton' }],
+      async () => {
+        const aliased = await mount('<lr-drawer open label="Title" without-close-button>Body</lr-drawer>');
+        expect(aliased.withoutClose).to.be.true;
+        expect(aliased.withoutCloseButton).to.be.true;
+        expect(aliased.hasAttribute('without-close')).to.be.true;
+        expect(closeButtons(aliased)).to.equal(0);
+        aliased.withoutCloseButton = false;
+        await aliased.updateComplete;
+        expect(aliased.withoutClose).to.be.false;
+        expect(aliased.hasAttribute('without-close')).to.be.false;
+        expect(closeButtons(aliased)).to.equal(1);
+        await aliased.close('api');
+      },
+    );
+    expect(warnings.map((warning) => warning.key)).to.deep.equal([
+      'lyra-deprecated:lr-drawer:property:withoutCloseButton',
+    ]);
   });
 
   it('names the panel through host aria-label while ignoring accessible-label', async () => {

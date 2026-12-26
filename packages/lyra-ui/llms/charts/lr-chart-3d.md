@@ -24,7 +24,8 @@ graphical renderer, so a failed WebGL view descends straight to the table.
   than 1,000,000 rows — are never drawn. The chart shows a localized `error` message that names the
   offending column (`data.x`) or the row ceiling, and announces it. Valid but empty data, and data
   whose rows are all hidden by `hiddenCategories`, show the separate `empty` message.
-- `selectedId: string = ''` (attribute `selected-id`) — the selected source row. Programmatic
+- `selectedKey: string = ''` (attribute `selected-key`, reflected; legacy `selectedId` /
+  `selected-id` deprecated) — the selected source row. Programmatic
   writes are silent and move the keyboard cursor and table page to that row when it is visible.
 - `label?: string` — the chart's accessible name. A non-blank host `aria-label` wins; unset uses the
   localized default. The name labels the group, the scrollable table region and the table caption.

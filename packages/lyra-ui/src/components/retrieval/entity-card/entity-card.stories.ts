@@ -55,7 +55,7 @@ export const HeadingLevelToken: Story = {
 };
 
 export const NoFocusButton: Story = {
-  render: () => html`<lr-entity-card .entity=${entity} .types=${types()} without-focus-button></lr-entity-card>`,
+  render: () => html`<lr-entity-card .entity=${entity} .types=${types()} without-focus></lr-entity-card>`,
 };
 
 export const Narrow: Story = {

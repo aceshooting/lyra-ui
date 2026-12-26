@@ -31,7 +31,10 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import type { LyraOrientation } from '../../../internal/shared-unions.js';
+import {
+  horizontalOrientationConverter,
+  type LyraOrientation,
+} from '../../../internal/shared-unions.js';
 import { tag } from '../../../internal/prefix.js';
 import { styles } from './carousel.styles.js';
 import { appendLoopClones, loopCloneFor } from './carousel-loop.js';
@@ -278,9 +281,20 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.setPaginationState(Boolean(value));
   }
 
+  private _orientation: LyraCarouselOrientation = 'horizontal';
   /** Scroll axis of the slides.
    * @default 'horizontal' */
-  @property({ useDefault: true }) orientation: LyraCarouselOrientation = 'horizontal';
+  @property({ reflect: true, converter: horizontalOrientationConverter })
+  get orientation(): LyraCarouselOrientation {
+    return this._orientation;
+  }
+  set orientation(next: LyraCarouselOrientation) {
+    const normalized = horizontalOrientationConverter.normalizeReflected(this, 'orientation', next);
+    const old = this._orientation;
+    if (old === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', old);
+  }
   /** Lets a mouse drag scroll the slides.
    * @default false */
   @property({ type: Boolean, attribute: 'mouse-dragging', reflect: true })

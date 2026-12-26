@@ -90,6 +90,20 @@ const immutableTreeSelectionDrift = (member) => [
 
 const WA_DATA_GRID_V9_DRIFT = [
   {
+    code: 'deprecation-mismatch',
+    section: 'attributes',
+    member: 'appearance',
+    expected: false,
+    actual: 'frame',
+  },
+  {
+    code: 'reflection-mismatch',
+    section: 'attributes',
+    member: 'appearance',
+    expected: true,
+    actual: false,
+  },
+  {
     code: 'type-mismatch',
     section: 'attributes',
     member: 'child-rows',
@@ -102,6 +116,13 @@ const WA_DATA_GRID_V9_DRIFT = [
     member: 'group-by',
     expected: 'string | string[] | null',
     actual: 'string | readonly string[] | null',
+  },
+  {
+    code: 'default-mismatch',
+    section: 'attributes',
+    member: 'page',
+    expected: 0,
+    actual: 1,
   },
   {
     code: 'event-type-mismatch',
@@ -149,7 +170,15 @@ const WA_DATA_GRID_V9_DRIFT = [
     section: 'events',
     member: 'wa-sort-change',
     expected: 'Event',
-    actual: 'CustomEvent<Readonly<{ sort: DataGridSortingState }>>',
+    actual:
+      "CustomEvent< Readonly<{ phase: 'commit'; sort: DataGridSortingState; sortKey: string; sortDir: 'asc' | 'desc'; }> >",
+  },
+  {
+    code: 'deprecation-mismatch',
+    section: 'properties',
+    member: 'appearance',
+    expected: false,
+    actual: 'frame',
   },
   {
     code: 'type-mismatch',
@@ -194,6 +223,13 @@ const WA_DATA_GRID_V9_DRIFT = [
     actual: 'readonly number[]',
   },
   {
+    code: 'deprecation-mismatch',
+    section: 'properties',
+    member: 'searchTerm',
+    expected: false,
+    actual: 'query',
+  },
+  {
     code: 'type-mismatch',
     section: 'properties',
     member: 'selectedKeys',
@@ -225,6 +261,33 @@ const shoelaceLifecycleCancelabilityDrift = (hideCancelable) => [
     actual: 'always',
   },
 ];
+
+const SHOELACE_MODAL_LIFECYCLE_DRIFT = [
+  { code: 'missing-event', section: 'events', member: 'sl-request-close' },
+  {
+    code: 'cancelability-mismatch',
+    section: 'events',
+    member: 'sl-show',
+    expected: 'never',
+    actual: 'always',
+  },
+];
+
+const SHOELACE_MODAL_LIFECYCLE_RATIONALE =
+  'Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events (lr-show and lr-close-request, replacing the retired sl-request-close); automatic migration therefore requires review of listener timing and preventDefault() behavior.';
+
+const WA_MODAL_HIDE_VETO_DRIFT = [
+  {
+    code: 'cancelability-mismatch',
+    section: 'events',
+    member: 'wa-hide',
+    expected: 'always',
+    actual: 'never',
+  },
+];
+
+const WA_MODAL_HIDE_VETO_RATIONALE =
+  'Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request.';
 
 const SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE =
   'Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior.';
@@ -289,9 +352,6 @@ const DECISION_OVERRIDES = new Map([
     },
   ],
   ...[
-    ['sl-alert', 'always'],
-    ['sl-dialog', 'conditional'],
-    ['sl-drawer', 'always'],
     ['sl-dropdown', 'always'],
     ['sl-tooltip', 'always'],
   ].map(([tag, hideCancelable]) => [
@@ -300,6 +360,38 @@ const DECISION_OVERRIDES = new Map([
       classification: 'warning-required',
       rationale: SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE,
       expectedDrift: shoelaceLifecycleCancelabilityDrift(hideCancelable),
+    },
+  ]),
+  [
+    'sl-alert',
+    {
+      classification: 'warning-required',
+      rationale: SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE,
+      expectedDrift: [
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    },
+  ],
+  ...['sl-dialog', 'sl-drawer'].map((tag) => [
+    tag,
+    {
+      classification: 'warning-required',
+      rationale: SHOELACE_MODAL_LIFECYCLE_RATIONALE,
+      expectedDrift: SHOELACE_MODAL_LIFECYCLE_DRIFT,
+    },
+  ]),
+  ...['wa-dialog', 'wa-drawer', 'wa-lightbox'].map((tag) => [
+    tag,
+    {
+      classification: 'warning-required',
+      rationale: WA_MODAL_HIDE_VETO_RATIONALE,
+      expectedDrift: WA_MODAL_HIDE_VETO_DRIFT,
     },
   ]),
   [
@@ -352,7 +444,7 @@ const DECISION_OVERRIDES = new Map([
     {
       classification: 'warning-required',
       rationale:
-        'Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, and deprecates the unprefixed request event in favor of lr-request. Migrated code that mutates arrays or event details in place, assigns derived collections, listens for the removed alias, or relies on the unprefixed request event must be reviewed.',
+        'Lyra snapshots collection inputs and event details synchronously into frozen readonly values, removes the redundant wa-data-request alias, uses 1-based page numbering, deprecates appearance (in favor of frame), searchTerm (in favor of query), and the unprefixed request event (in favor of lr-request). Migrated code that mutates arrays or event details in place, assigns derived collections, relies on 0-based page numbering, listens for the removed alias, or uses deprecated names must be reviewed.',
       expectedDrift: WA_DATA_GRID_V9_DRIFT,
     },
   ],
@@ -671,14 +763,21 @@ export function reviewedMigrationDecision(upstreamTag) {
 }
 
 const BEHAVIOR_PARITY_OVERRIDES = new Map([
-  ...['sl-alert', 'sl-dialog', 'sl-drawer', 'sl-dropdown', 'sl-tooltip'].map(
-    (tag) => [
-      tag,
-      {
-        behaviorReviewFlags: ['lifecycle-event-cancelability-and-phase'],
-      },
-    ]
-  ),
+  ...[
+    'sl-alert',
+    'sl-dialog',
+    'sl-drawer',
+    'sl-dropdown',
+    'sl-tooltip',
+    'wa-dialog',
+    'wa-drawer',
+    'wa-lightbox',
+  ].map((tag) => [
+    tag,
+    {
+      behaviorReviewFlags: ['lifecycle-event-cancelability-and-phase'],
+    },
+  ]),
   [
     'sl-carousel',
     {
@@ -1149,6 +1248,10 @@ export function mappingDecisions({
         // `auto-width` is the boolean spelling of `canvas="auto"`; the rule carries the value.
         rewrites.attributes = [...rewrites.attributes, { from: 'auto-width', to: 'canvas', value: 'auto' }];
         rewrites.properties = [...rewrites.properties, { from: 'autoWidth', to: 'canvas', value: 'auto' }];
+      }
+      if (upstreamTag === 'wa-sparkline') {
+        rewrites.attributes = [...rewrites.attributes, { from: 'appearance', to: 'fill-style' }];
+        rewrites.properties = [...rewrites.properties, { from: 'appearance', to: 'fillStyle' }];
       }
       if (REVIEWED_CSS_PROPERTY_REWRITES.has(upstreamTag)) {
         rewrites.cssProperties = REVIEWED_CSS_PROPERTY_REWRITES.get(upstreamTag).map((rule) => ({ ...rule }));

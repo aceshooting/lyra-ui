@@ -459,7 +459,7 @@ describe('lr-chart-3d optional renderer', () => {
       const host = peer.host!;
       host.pick(1, PICK);
       expect(selections).to.deep.equal([{ id: 'row-3', index: 3 }]);
-      expect(el.selectedId).to.equal('row-3');
+      expect(el.selectedKey).to.equal('row-3');
       for (const invalid of [2, 99, -1, 0.5, Number.NaN, null]) host.pick(invalid, PICK);
       expect(selections.length).to.equal(1);
       host.pick(0, PICK);
@@ -472,7 +472,7 @@ describe('lr-chart-3d optional renderer', () => {
       const el = await chart('engine=webgl', columns(4));
       await ready(el);
       expect(peer.states.at(-1)).to.deep.equal({ selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 });
-      el.selectedId = 'row-2';
+      el.selectedKey = 'row-2';
       await waitUntil(() => peer.states.at(-1)!.selected.has(2));
       peer.host!.hover(3);
       expect(peer.states.at(-1)!.hover).to.equal(3);
@@ -726,7 +726,7 @@ describe('lr-chart-3d optional renderer', () => {
       expect(text(el, 'engine-notice')).to.contain('The 3D view lost its graphics context.');
       expect(el.shadowRoot!.querySelectorAll('tbody tr').length).to.equal(3);
       el.camera = { yaw: 1, pitch: 0, distance: 8, target: { x: 1, y: 0, z: 0 } };
-      el.selectedId = 'row-1';
+      el.selectedKey = 'row-1';
       await el.updateComplete;
       const writes = peer.cameras.length;
       host.restored!();
@@ -901,7 +901,7 @@ describe('lr-chart-3d optional renderer', () => {
     expect(peer.states.at(-1)!.hover).to.equal(5);
     peer.host!.pick(5, PICK);
     expect(picked).to.deep.equal(['row-5']);
-    expect(el.selectedId).to.equal('row-5');
+    expect(el.selectedKey).to.equal('row-5');
 
     el.data = columns(2);
     await el.updateComplete;

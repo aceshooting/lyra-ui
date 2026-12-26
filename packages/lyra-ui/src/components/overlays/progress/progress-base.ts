@@ -2,11 +2,9 @@ import { nothing, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { semanticVariantConverter } from '../../../internal/semantic-variant.js';
-import type { LyraVariant } from '../../../internal/variants.js';
+import { variantConverter, type LyraVariant } from '../../../internal/variants.js';
 import {
   formatProgressPercent,
-  normalizeProgressVariant,
   progressPercent,
   progressSafeMax,
   progressSafeValue,
@@ -17,7 +15,7 @@ import { blankNumberConverter, declaredDefaultConverter } from '../../../interna
 /** The library's one semantic-tone vocabulary. */
 export type LyraProgressVariant = LyraVariant;
 
-const PROGRESS_VARIANT = semanticVariantConverter('brand');
+const PROGRESS_VARIANT = variantConverter('brand');
 
 /** Properties whose changes leave the slotted label's content and exposure as they were, so the
  *  label observer can keep its binding across the frequent value ticks of a running task. */
@@ -44,7 +42,7 @@ export abstract class LyraProgressBase extends LyraElement {
     return this._variant;
   }
   set variant(next: LyraProgressVariant) {
-    const normalized = PROGRESS_VARIANT.normalizeReflected(this, 'variant', next) as LyraProgressVariant;
+    const normalized = PROGRESS_VARIANT.normalizeReflected(this, 'variant', next);
     const old = this._variant;
     if (old === normalized) return;
     this._variant = normalized;
@@ -77,7 +75,6 @@ export abstract class LyraProgressBase extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('variant')) this.variant = normalizeProgressVariant(this.variant);
     if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every((key) => LABEL_NEUTRAL_PROPERTIES.has(key)))
       this.labelTextObserver.preserveBindingForNextUpdate();
   }

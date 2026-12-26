@@ -17,7 +17,7 @@ The public panel and body retain their scrolling and focus behavior.
 A modal/overlay: `role="dialog"`, focus-trapped while open, dismissible via Escape or (opt-in) a
 backdrop click, and scroll-locks the document for as long as it's open. Mapped chrome is present by
 default: `label` renders as a visible title and a localized close button renders unless
-`without-close-button` is set. `without-close-button` plus either header-suppression spelling
+`without-close` is set. `without-close` plus either header-suppression spelling
 support custom chrome: `no-header` is
 Shoelace's name and `without-header` is Web Awesome's. Both are current upstream spellings, both are
 read, and neither is deprecated.
@@ -39,8 +39,9 @@ read, and neither is deprecated.
   then drops its own role and `aria-level`, re-checked whenever the slot's content changes.
 - `heading?: string` — legacy visible-title fallback, after the `label` slot and `label` property;
   it has no effect when a direct light-DOM heading already supplies custom chrome
-- `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected) — removes the
-  localized close (X) button, which renders by default.
+- `withoutClose: boolean = false` (attribute `without-close`, reflected) — removes the
+  localized close (X) button, which renders by default. The legacy `withoutCloseButton` /
+  `without-close-button` alias remains accepted (deprecated, not reflected).
 - `noHeader: boolean = false` (attribute `no-header`, reflected) — Shoelace's spelling
   (`sl-dialog`'s `no-header`), which suppresses the entire header row
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) —
@@ -110,7 +111,7 @@ menuItem.addEventListener('click', () => {
   took its place, else to the nearest one around it. When none of these can take focus, focus is left where it is. `lr-drawer` inherits the same behavior.
   `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
-  `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
+  `'close-button'` by the built-in header close button (rendered unless `without-close` is
   set); `'close-action'` by a declarative `data-dialog="close"` (or, in a drawer,
   `data-drawer="close"`) action; `'api'`
   covers `close()` with no argument, `hide()`, and `open = false`; `'unmount'` is emitted
@@ -440,7 +441,7 @@ if (ok) deleteConversation();
 
 Resolves `true` only when the confirm button is pressed — Escape, a backdrop click, and the cancel
 button all resolve `false`. It sets `lightDismiss = true` on its transient dialog explicitly, so the
-backdrop-click branch works, and `withoutCloseButton = true`, so it renders no header close button. Mounts a
+backdrop-click branch works, and `withoutClose = true`, so it renders no header close button. Mounts a
 transient `<lr-dialog>` on `document.body` for the duration
 of the call and removes it after its exit animation, rather than reusing a persistent page-level region
 (contrast `lr-toast`'s `toaster.ts`). It remains interactive above an already-open native modal through

@@ -576,7 +576,7 @@ export const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
         'attribute',
         ['appearance'],
         "'accent' | 'filled' | 'outlined' | 'plain' | 'filled-outlined'",
-        'CalloutAppearance',
+        'CalloutAppearance | undefined',
       ],
       [
         'attribute',

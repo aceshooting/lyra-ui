@@ -18,9 +18,11 @@ import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentRef } from '../../../ai/types.js';
 import {
   autocorrectConverter,
+  literalSetConverter,
   spellcheckFromAttributeConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
+import { frameConverter } from '../../../internal/variants.js';
 import {
   LyraElement,
   type LyraEmitArgs,
@@ -86,6 +88,19 @@ import { LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_val
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const promptItemId = (item: { id: string }): string => item.id;
+
+const PROMPT_INPUT_ACTIONS_LAYOUT = literalSetConverter<ChatComposerActionsLayout>(
+  ['inline', 'stacked', 'below'],
+  'inline',
+);
+const PROMPT_INPUT_TOOLBAR_PLACEMENT = literalSetConverter<ChatComposerToolbarPlacement>(
+  ['above', 'actions'],
+  'above',
+);
+const PROMPT_INPUT_TOOLBAR_ALIGN = literalSetConverter<ChatComposerToolbarAlign>(
+  ['start', 'end'],
+  'start',
+);
 
 const PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES: readonly string[] = Object.freeze([
   'attachments',
@@ -438,15 +453,84 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ type: Boolean, attribute: 'submit-disabled' }) submitDisabled = false;
   /** Forwarded to the composed composer: a busy composer shows a disabled Send instead of Stop. */
   @property({ type: Boolean, attribute: 'without-stop' }) withoutStop = false;
-  /** Forwarded to the composed composer: `'plain'` removes its border, background and padding. */
-  @property() frame: ChatComposerFrame = 'card';
+  private _frame: ChatComposerFrame = 'card';
+  /** Forwarded to the composed composer: `'plain'` removes its border, background and padding.
+   * @default 'card' */
+  @property({ reflect: true, converter: frameConverter })
+  get frame(): ChatComposerFrame {
+    return this._frame;
+  }
+  set frame(next: ChatComposerFrame) {
+    const normalized = frameConverter.normalizeReflected(this, 'frame', next);
+    const previous = this._frame;
+    if (previous === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', previous);
+  }
+
+  private _actionsLayout: ChatComposerActionsLayout = 'inline';
   /** Forwarded to the composed composer: `'stacked'` arranges `start` above `end` beside the textarea;
-   *  `'below'` puts both on one row under a full-width textarea. */
-  @property({ attribute: 'actions-layout' }) actionsLayout: ChatComposerActionsLayout = 'inline';
-  /** Forwarded toolbar position; data-driven model/voice/source controls remain above the composer. */
-  @property({ attribute: 'toolbar-placement' }) toolbarPlacement: ChatComposerToolbarPlacement = 'above';
-  /** Forwarded toolbar alignment. `'end'` places a bottom-row toolbar beside the end actions. */
-  @property({ attribute: 'toolbar-align' }) toolbarAlign: ChatComposerToolbarAlign = 'start';
+   *  `'below'` puts both on one row under a full-width textarea.
+   * @default 'inline' */
+  @property({
+    reflect: true,
+    attribute: 'actions-layout',
+    converter: PROMPT_INPUT_ACTIONS_LAYOUT,
+  })
+  get actionsLayout(): ChatComposerActionsLayout {
+    return this._actionsLayout;
+  }
+  set actionsLayout(next: ChatComposerActionsLayout) {
+    const normalized = PROMPT_INPUT_ACTIONS_LAYOUT.normalizeReflected(this, 'actions-layout', next);
+    const previous = this._actionsLayout;
+    if (previous === normalized) return;
+    this._actionsLayout = normalized;
+    this.requestUpdate('actionsLayout', previous);
+  }
+
+  private _toolbarPlacement: ChatComposerToolbarPlacement = 'above';
+  /** Forwarded toolbar position; data-driven model/voice/source controls remain above the composer.
+   * @default 'above' */
+  @property({
+    reflect: true,
+    attribute: 'toolbar-placement',
+    converter: PROMPT_INPUT_TOOLBAR_PLACEMENT,
+  })
+  get toolbarPlacement(): ChatComposerToolbarPlacement {
+    return this._toolbarPlacement;
+  }
+  set toolbarPlacement(next: ChatComposerToolbarPlacement) {
+    const normalized = PROMPT_INPUT_TOOLBAR_PLACEMENT.normalizeReflected(this, 'toolbar-placement', next);
+    if (this.hasUpdated && !this.hasAttribute('toolbar-placement')) {
+      this.setAttribute('toolbar-placement', normalized);
+    }
+    const previous = this._toolbarPlacement;
+    if (previous === normalized) return;
+    this._toolbarPlacement = normalized;
+    this.requestUpdate('toolbarPlacement', previous);
+  }
+
+  private _toolbarAlign: ChatComposerToolbarAlign = 'start';
+  /** Forwarded toolbar alignment. `'end'` places a bottom-row toolbar beside the end actions.
+   * @default 'start' */
+  @property({
+    reflect: true,
+    attribute: 'toolbar-align',
+    converter: PROMPT_INPUT_TOOLBAR_ALIGN,
+  })
+  get toolbarAlign(): ChatComposerToolbarAlign {
+    return this._toolbarAlign;
+  }
+  set toolbarAlign(next: ChatComposerToolbarAlign) {
+    const normalized = PROMPT_INPUT_TOOLBAR_ALIGN.normalizeReflected(this, 'toolbar-align', next);
+    if (this.hasUpdated && !this.hasAttribute('toolbar-align')) {
+      this.setAttribute('toolbar-align', normalized);
+    }
+    const previous = this._toolbarAlign;
+    if (previous === normalized) return;
+    this._toolbarAlign = normalized;
+    this.requestUpdate('toolbarAlign', previous);
+  }
   /** Minimum visible rows forwarded to the composed composer (default `1`). */
   // numeric-guard-exempt: pass-through to <lr-chat-composer>, which normalizes its row limits.
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
@@ -1230,7 +1314,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       (Array.isArray(this.commandItems) && this.commandItems.length > 0) ||
       this.activeSuggestion,
     );
-    this.hasLazyChildrenRendered = queue.length > 0 || hasSuggestions;
+    this.hasLazyChildrenRendered = attachments.length > 0 || queue.length > 0 || hasSuggestions;
     const controls = this.renderControls();
     const hasControlsSlot = controls !== nothing || this.slotPresence.has('controls');
     return html`<section

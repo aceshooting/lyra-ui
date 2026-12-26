@@ -45,17 +45,17 @@ describe('retrieval canonical public properties', () => {
     expect(ctor.elementProperties.has('compact')).to.equal(false);
     expect(ctor.elementProperties.has('size')).to.equal(true);
   });
-  it('lr-entity-card exposes withoutFocusButton without reactive showFocusButton', () => {
+  it('lr-entity-card exposes withoutFocus without reactive showFocusButton', () => {
     const element = document.createElement('lr-entity-card');
     const ctor = element.constructor as typeof ReactiveElement;
     expect(ctor.elementProperties.has('showFocusButton')).to.equal(false);
-    expect(ctor.elementProperties.has('withoutFocusButton')).to.equal(true);
+    expect(ctor.elementProperties.has('withoutFocus')).to.equal(true);
   });
-  it('lr-entity-dossier exposes withoutFocusButton without reactive showFocusButton', () => {
+  it('lr-entity-dossier exposes withoutFocus without reactive showFocusButton', () => {
     const element = document.createElement('lr-entity-dossier');
     const ctor = element.constructor as typeof ReactiveElement;
     expect(ctor.elementProperties.has('showFocusButton')).to.equal(false);
-    expect(ctor.elementProperties.has('withoutFocusButton')).to.equal(true);
+    expect(ctor.elementProperties.has('withoutFocus')).to.equal(true);
   });
   it('lr-graph-legend exposes withoutInteraction without reactive interactive', () => {
     const element = document.createElement('lr-graph-legend');

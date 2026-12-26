@@ -153,6 +153,34 @@
       "rationale": "Charts share the name with-data-table for the visible data table."
     },
     {
+      "tag": "lr-gantt",
+      "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a task key, and other collections name such a value a key."
+    },
+    {
+      "tag": "lr-gauge",
+      "kind": "property",
+      "name": "showThresholds",
+      "attribute": "show-thresholds",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withThresholds",
+        "usage": "with-thresholds"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
+    },
+    {
       "tag": "lr-log-viewer",
       "kind": "property",
       "name": "showSources",
@@ -179,6 +207,34 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-pagination",
+      "kind": "property",
+      "name": "hideSinglePage",
+      "attribute": "hide-single-page",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutSinglePage",
+        "usage": "without-single-page"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome section uses the shared without- prefix."
+    },
+    {
+      "tag": "lr-sparkline",
+      "kind": "property",
+      "name": "appearance",
+      "attribute": "appearance",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "fillStyle",
+        "usage": "fill-style"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "appearance is reserved for the shared surface vocabulary; sparkline area treatment uses fill-style."
     },
     {
       "tag": "lr-table",
@@ -220,6 +276,20 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
+      "tag": "lr-waterfall-chart",
+      "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a step key, and other collections name such a value a key."
     },
     {
       "tag": "lr-waterfall-chart",

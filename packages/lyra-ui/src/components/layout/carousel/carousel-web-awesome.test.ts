@@ -97,6 +97,19 @@ describe("Web Awesome carousel surface", () => {
     await el.updateComplete;
     expect(el.pagination).to.be.true;
     expect(el.shadowRoot!.querySelector('[part~="pagination"]')).to.exist;
+
+    el.orientation = "vertical";
+    await el.updateComplete;
+    expect(el.getAttribute("orientation")).to.equal("vertical");
+    expect(el.matches('[orientation="vertical"]')).to.equal(true);
+    el.orientation = "diagonal" as LyraCarousel["orientation"];
+    await el.updateComplete;
+    expect(el.orientation).to.equal("horizontal");
+    expect(el.getAttribute("orientation")).to.equal("horizontal");
+    el.setAttribute("orientation", "bogus");
+    await el.updateComplete;
+    expect(el.orientation).to.equal("horizontal");
+    expect(el.getAttribute("orientation")).to.equal("horizontal");
   });
 
   it("moves focus to the viewport before a method makes the focused slide inert", async () => {

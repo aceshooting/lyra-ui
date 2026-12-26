@@ -46,7 +46,9 @@ Direction: a text fallback (`::part(fallback-text)`) uses `unicode-bidi: plainte
 before falling back to `<lr-json-viewer>`, whether because no renderer matched, a candidate
 renderer's `matches()` predicate threw during dispatch, a renderer's `load()` rejected, or its
 `render()` threw. `lr-status-change` (`detail: { status: ToolStatus }`) reports a committed
-status change with its normalized status.
+status change with its normalized status. `lr-copy-error` (`detail: { ok: false; text: string; reason: 'unavailable' | 'rejected'; error?: unknown }`)
+passes through clipboard write failures from the fallback `<lr-json-viewer>` or `<lr-copy-button>`
+while `copyable` is set.
 
 **Registration:** In browser bundles, the JSON viewer, standalone copy button, and loading skeleton
 register only when their corresponding fallback or loading view renders. A successful synchronous custom

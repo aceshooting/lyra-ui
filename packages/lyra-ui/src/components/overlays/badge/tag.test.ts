@@ -684,6 +684,14 @@ it("round-trips tag-only and shared upstream tokens through attributes, properti
   expect((el.cloneNode(true) as LyraTag).outerHTML).to.contain(
     'variant="primary"'
   );
+
+  el.variant = "bogus" as LyraTag["variant"];
+  el.size = "bogus" as LyraTag["size"];
+  await el.updateComplete;
+  expect(el.variant).to.equal("neutral");
+  expect(el.getAttribute("variant")).to.equal("neutral");
+  expect(el.size).to.equal("m");
+  expect(el.getAttribute("size")).to.equal("m");
 });
 
 /**

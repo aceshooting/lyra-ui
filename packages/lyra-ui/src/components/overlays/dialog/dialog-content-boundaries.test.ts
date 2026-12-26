@@ -13,7 +13,7 @@ function panelName(el: LyraDialog): string {
 describe('dialog content boundary contracts', () => {
   it('makes horizontal-only prose overflow keyboard reachable and removes the stop after content shrinks', async () => {
     const el = await fixture<LyraDialog>(html`
-      <lr-dialog label="Wide content" without-close-button
+      <lr-dialog label="Wide content" without-close
         style="--lr-dialog-width: 300px; --lr-dialog-height: 250px; --lr-duration-base: 0ms">
         <div style="inline-size: 1800px; block-size: 20px">Wide non-interactive content</div>
       </lr-dialog>

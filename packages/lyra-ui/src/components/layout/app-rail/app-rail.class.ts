@@ -16,6 +16,8 @@ import {
 import { property, query } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
@@ -226,7 +228,7 @@ export interface LyraAppRailEventMap {
  *   is never obscured. `withoutToggle` only suppresses it in its OUTSIDE/closed position (the
  *   "open" trigger, redundant once a consumer wires an external `trigger`/`for`); it stays visible
  *   once reparented inside the open panel, since it is then the only in-panel dismiss control.
- *   `withoutCloseButton` hides it in that open, in-panel position instead.
+ *   `withoutClose` hides it in that open, in-panel position instead.
  * @csspart toggle-icon - The decorative wrapper around `[part="toggle"]`'s glyph.
  * @csspart backdrop - The mobile overlay's scrim. Visible while open.
  * @csspart collapse-toggle - The opt-in desktop collapse control, rendered inside
@@ -431,6 +433,10 @@ export interface LyraAppRailEventMap {
  * @since 4.0.0
  */
 export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutCloseButton: 'withoutClose',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -613,9 +619,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  for example by setting `open = false`; without one, Escape and the backdrop are the only
    *  dismiss paths. Slotted content can style itself for the overlay from the reflected
    *  `mode="mobile"` and `open` attributes. Has no effect outside `'mobile'` mode. This is
-   *  `lr-dialog`'s `without-close-button` spelling. `false` (the default) keeps the close control.
+   *  `lr-dialog`'s `without-close` spelling. `false` (the default) keeps the close control.
    *  @default false */
-  @property({ type: Boolean, reflect: true, attribute: 'without-close-button' }) withoutCloseButton = false;
+  @property({ type: Boolean, reflect: true, attribute: 'without-close' }) withoutClose = false;
+
+  /** Hides the built-in close control inside the open mobile overlay. @deprecated Use `without-close`.
+   *  @default false */
+  @property({ type: Boolean, attribute: 'without-close-button' }) withoutCloseButton = false;
 
   /** Opts the desktop rail into auto-hide ("peek") mode: it rests as the `'icon-only'` strip and,
    *  while the pointer moves inside it or keyboard focus enters it, expands to the full rail as an
@@ -1264,9 +1274,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     const overlayActive = this.mobileOverlay.active;
     const nativeModalRequested = this.mobileOverlay.nativeModalRequested;
     const hideHeader = this.withoutHeader || (!this.hasVisibleHeaderSlot && !showCollapse && !showPin);
+    const hideInPanelClose = mobile && this.open && this.withoutClose;
     return this.mobileOverlay.renderModal(html`<button
         part="toggle"
         type="button"
+        style=${styleMap(hideInPanelClose ? { display: 'none' } : {})}
         aria-expanded=${this.open ? 'true' : 'false'}
         aria-controls=${this.navId}
         aria-label=${this.contentOnly ? (this.open ? this.localize('collapse') : this.localize('expand')) : this.localize('toggleNavigation')}

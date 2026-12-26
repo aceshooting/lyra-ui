@@ -421,7 +421,20 @@ it('fills a compact plot while retaining accessible data, keyboard actions and e
   el.config = undefined;
   el.size = 'm';
   await el.updateComplete;
+  expect(el.getAttribute('size')).to.equal('m');
   await waitUntil(() => runtime()!.scales['y']!.width > 0, 'leaving compact restores ordinary axes');
+  el.size = 'bogus' as LyraChart['size'];
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  el.setAttribute('size', 'small');
+  await el.updateComplete;
+  expect(el.size).to.equal('small');
+  expect(el.getAttribute('size')).to.equal('small');
+  el.setAttribute('size', 'invalid');
+  await el.updateComplete;
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
   await expect(el).to.be.accessible();
 });
 

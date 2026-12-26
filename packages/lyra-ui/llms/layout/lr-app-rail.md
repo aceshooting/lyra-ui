@@ -153,8 +153,9 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   `collapsible`/`auto-hide` is set. When unset and neither `collapsible` nor `auto-hide` shows a
   header control, `[part="header"]` also collapses automatically if every slotted `header` child
   carries `hidden`.
-- `withoutCloseButton: boolean = false` (reflected, attribute `without-close-button`, the same
-  spelling as `lr-dialog`) — hides that built-in close control inside the open mobile overlay, for
+- `withoutClose: boolean = false` (reflected, attribute `without-close`, the same
+  spelling as `lr-dialog`; legacy `withoutCloseButton` / `without-close-button` deprecated and
+  un-reflected) — hides that built-in close control inside the open mobile overlay, for
   an application that renders its own close control in the panel. Only the open-state control is
   hidden: the closed-state toggle still renders (unless `without-toggle` is also set), and Escape,
   a backdrop click and focus return to the opener keep working. The application's own control must
@@ -167,7 +168,7 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
     .own-close { display: none; }
     lr-app-rail[mode='mobile'][open] .own-close { display: inline-flex; }
   </style>
-  <lr-app-rail without-close-button>
+  <lr-app-rail without-close>
     <span slot="header">Acme <button class="own-close" type="button">Done</button></span>
     …
   </lr-app-rail>
@@ -336,7 +337,7 @@ like `<lr-dialog>`'s in-panel close button, then moved back to its resting posit
 immediately ahead of `[part="panel"]`, once closed; the same button element is reused throughout,
 never destroyed/recreated, so a reference captured before opening remains valid after closing, and
 it renders as its own reserved row ahead of the `header` slot rather than an absolute overlay on
-top of it, so a wide/slotted header is never obscured; `withoutCloseButton` hides it in that open,
+top of it, so a wide/slotted header is never obscured; `withoutClose` hides it in that open,
 in-panel position), `toggle-icon` (the decorative wrapper around
 the toggle's glyph), `backdrop`, `panel` (`base`/`panel` are mutually exclusive on the same
 underlying element — see above), `resizer` (the `resizable` opt-in's drag handle, only rendered while

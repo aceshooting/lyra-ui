@@ -23,7 +23,8 @@ the slide animation are its own.
   larger) and rounds its corners with `--lr-overlay-radius` (default `var(--lr-radius-container)`).
   Off by default, so the drawer stays square and edge-flush.
 - `heading?: string`, `label: string = ''`,
-  `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected),
+  `withoutClose: boolean = false` (attribute `without-close`, reflected; legacy
+  `withoutCloseButton` / `without-close-button` deprecated),
   `noHeader: boolean = false` (attribute `no-header`, Shoelace's spelling, reflected),
   `withoutHeader: boolean = false` (attribute `without-header`, Web Awesome's spelling, reflected;
   neither is deprecated), `withFooter: boolean = false` (attribute `with-footer`, reflected; SSR

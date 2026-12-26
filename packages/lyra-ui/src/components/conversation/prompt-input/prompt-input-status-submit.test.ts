@@ -427,6 +427,36 @@ it("forwards frame, actions-layout and the toolbar slot to the composed composer
   const composer = el.shadowRoot!.querySelector("lr-chat-composer") as LyraChatComposer;
   await composer.updateComplete;
   expect([composer.frame, composer.actionsLayout]).to.deep.equal(["plain", "stacked"]);
+  expect([el.getAttribute("frame"), el.getAttribute("actions-layout")]).to.deep.equal(["plain", "stacked"]);
+  el.frame = "bogus" as LyraPromptInput["frame"];
+  el.actionsLayout = "bogus" as LyraPromptInput["actionsLayout"];
+  el.toolbarPlacement = "bogus" as LyraPromptInput["toolbarPlacement"];
+  el.toolbarAlign = "bogus" as LyraPromptInput["toolbarAlign"];
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect([el.frame, el.actionsLayout, el.toolbarPlacement, el.toolbarAlign]).to.deep.equal([
+    "card",
+    "inline",
+    "above",
+    "start",
+  ]);
+  expect([
+    el.getAttribute("frame"),
+    el.getAttribute("actions-layout"),
+    el.getAttribute("toolbar-placement"),
+    el.getAttribute("toolbar-align"),
+  ]).to.deep.equal(["card", "inline", "above", "start"]);
+  el.setAttribute("frame", "bogus");
+  el.setAttribute("actions-layout", "bogus");
+  el.setAttribute("toolbar-placement", "bogus");
+  el.setAttribute("toolbar-align", "bogus");
+  await el.updateComplete;
+  expect([el.frame, el.actionsLayout, el.toolbarPlacement, el.toolbarAlign]).to.deep.equal([
+    "card",
+    "inline",
+    "above",
+    "start",
+  ]);
   await waitUntil(() => {
     const slot = composer.shadowRoot!.querySelector('slot[name="toolbar"]') as HTMLSlotElement;
     return slot.assignedElements({ flatten: true }).some((node) => node.id === "tb");

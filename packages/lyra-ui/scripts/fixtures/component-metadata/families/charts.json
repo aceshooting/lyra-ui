@@ -25,6 +25,20 @@
   },
   "deprecations": [
     {
+      "tag": "lr-chart-3d",
+      "kind": "property",
+      "name": "selectedId",
+      "attribute": "selected-id",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "selectedKey",
+        "usage": "selected-key"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "The value is a row key, and other collections name such a value a key."
+    },
+    {
       "tag": "lr-lite-chart",
       "kind": "property",
       "name": "scale",

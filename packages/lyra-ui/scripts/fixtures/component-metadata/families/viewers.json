@@ -63,6 +63,34 @@
       },
       "removalNotBefore": "41.0.0",
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
+    },
+    {
+      "tag": "lr-document-viewer",
+      "kind": "property",
+      "name": "suppressDownload",
+      "attribute": "suppress-download",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutDownload",
+        "usage": "without-download"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional action uses the shared without- prefix."
+    },
+    {
+      "tag": "lr-pptx-viewer",
+      "kind": "property",
+      "name": "showNotes",
+      "attribute": "show-notes",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withNotes",
+        "usage": "with-notes"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Optional parts that are off by default use the with- prefix."
     }
   ]
 }

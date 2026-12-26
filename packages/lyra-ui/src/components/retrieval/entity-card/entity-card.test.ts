@@ -1,3 +1,4 @@
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
 import '../../lr-entity-card.js';
@@ -166,30 +167,60 @@ it('fires lr-entity-select exactly once from one click', async () => {
   expect(selectCount).to.equal(1);
 });
 
-it('hides the focus button when withoutFocusButton is set', async () => {
+it('hides the focus button when withoutFocus is set and reflects without-focus only', async () => {
   const el = (await fixture(
     html`<lr-entity-card></lr-entity-card>`
   )) as LyraEntityCard;
   el.entity = entity;
-  el.withoutFocusButton = true;
+  el.withoutFocus = true;
   await el.updateComplete;
+  expect(el.hasAttribute('without-focus')).to.equal(true);
+  expect(el.hasAttribute('without-focus-button')).to.equal(false);
+  expect(el.withoutFocusButton).to.equal(true);
   expect(
     el.shadowRoot!.querySelectorAll('[part="focus-button"]').length
   ).to.equal(0);
 });
 
-it('without-focus-button (plain HTML attribute) also hides the focus button', async () => {
+it('without-focus (plain HTML attribute) also hides the focus button', async () => {
   const el = (await fixture(
     html`<lr-entity-card
-      without-focus-button
+      without-focus
       .entity=${entity}
     ></lr-entity-card>`
   )) as LyraEntityCard;
   await el.updateComplete;
-  expect(el.withoutFocusButton).to.be.true;
+  expect(el.withoutFocus).to.be.true;
+  expect(el.hasAttribute('without-focus')).to.equal(true);
+  expect(el.hasAttribute('without-focus-button')).to.equal(false);
   expect(
     el.shadowRoot!.querySelectorAll('[part="focus-button"]').length
   ).to.equal(0);
+});
+
+it('keeps deprecated without-focus-button synced with without-focus without reflection and warns once in dev', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-entity-card', kind: 'property', name: 'withoutFocusButton' }],
+    async () => {
+      const el = (await fixture(
+        html`<lr-entity-card without-focus-button .entity=${entity}></lr-entity-card>`
+      )) as LyraEntityCard;
+      await el.updateComplete;
+      expect(el.withoutFocus).to.equal(true);
+      expect(el.withoutFocusButton).to.equal(true);
+      expect(el.hasAttribute('without-focus')).to.equal(true);
+      expect(el.shadowRoot!.querySelectorAll('[part="focus-button"]').length).to.equal(0);
+
+      el.withoutFocusButton = false;
+      await el.updateComplete;
+      expect(el.withoutFocus).to.equal(false);
+      expect(el.hasAttribute('without-focus')).to.equal(false);
+      expect(el.shadowRoot!.querySelectorAll('[part="focus-button"]').length).to.equal(1);
+    },
+  );
+  expect(warnings.map((warning) => warning.key)).to.deep.equal([
+    'lyra-deprecated:lr-entity-card:property:withoutFocusButton',
+  ]);
 });
 
 it('is accessible with a full entity', async () => {
@@ -476,10 +507,10 @@ describe('lr-entity-card retired show-focus-button alias', () => {
   const observe = (el: LyraEntityCard): string => String(el.shadowRoot!.querySelectorAll('[part="focus-button"]').length);
   const mount = (markup: ReturnType<typeof html>) => fixture<LyraEntityCard>(markup);
 
-  it('applies without-focus-button with canonical defaults', async () => {
+  it('applies without-focus with canonical defaults', async () => {
     let canonical = '';
     let plain = '';
-    canonical = observe(await mount(html`<lr-entity-card .entity=${entity} without-focus-button></lr-entity-card>`));
+    canonical = observe(await mount(html`<lr-entity-card .entity=${entity} without-focus></lr-entity-card>`));
     plain = observe(await mount(html`<lr-entity-card .entity=${entity}></lr-entity-card>`));
     expect(canonical).to.not.equal(plain);
   });
@@ -543,9 +574,9 @@ it('takes its title level from heading-level ahead of a host aria-level and hono
 });
 
 describe('lr-entity-card actions region', () => {
-  it('drops the empty actions wrapper with without-focus-button and nothing slotted', async () => {
+  it('drops the empty actions wrapper with without-focus and nothing slotted', async () => {
     const el = (await fixture(
-      html`<lr-entity-card without-focus-button .entity=${entity}></lr-entity-card>`
+      html`<lr-entity-card without-focus .entity=${entity}></lr-entity-card>`
     )) as LyraEntityCard;
     const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
     expect(getComputedStyle(actions).display).to.equal('none');
@@ -553,7 +584,7 @@ describe('lr-entity-card actions region', () => {
 
   it('keeps the actions wrapper for slotted actions or the default focus button', async () => {
     const slotted = (await fixture(
-      html`<lr-entity-card without-focus-button .entity=${entity}><button slot="actions">Pin</button></lr-entity-card>`
+      html`<lr-entity-card without-focus .entity=${entity}><button slot="actions">Pin</button></lr-entity-card>`
     )) as LyraEntityCard;
     const slottedActions = slotted.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
     expect(getComputedStyle(slottedActions).display).to.equal('flex');

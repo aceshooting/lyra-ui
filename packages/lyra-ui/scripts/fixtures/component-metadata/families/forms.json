@@ -116,6 +116,20 @@
       "rationale": "Components that support item reordering share the reorderable boolean property."
     },
     {
+      "tag": "lr-number-input",
+      "kind": "property",
+      "name": "withoutSpinButtons",
+      "attribute": "without-spin-buttons",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withNativeSpinButtons",
+        "usage": "with-native-spin-buttons"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "A boolean that defaults to true cannot be switched off by leaving its attribute out."
+    },
+    {
       "tag": "lr-rich-text-editor",
       "kind": "property",
       "name": "inputRules",

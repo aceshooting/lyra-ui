@@ -987,7 +987,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           .strings=${this.strings}
           .types=${this.types}
           .communityLabel=${this.communityLabel}
-          .withoutFocusButton=${this.withoutFocusButton}
+          .withoutFocus=${this.withoutFocusButton}
           @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) =>
             this.onEntityActivate(nodeId, entity.entityId, event)}
         ></lr-entity-card>`

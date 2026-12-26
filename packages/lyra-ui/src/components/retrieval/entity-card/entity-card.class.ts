@@ -11,6 +11,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { isNonBlankIdentity, isRecord } from '../retrieval-identity.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
@@ -144,6 +145,10 @@ function typeBadgeStyle(color: string | undefined): Record<string, string> {
  * @since 4.0.0
  */
 export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutFocusButton: 'withoutFocus',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -189,6 +194,9 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
   /** Display label for `entity.communityId`'s chip; falls back to the raw id. */
   @property({ attribute: 'community-label' }) communityLabel = '';
   /** Hides the built-in focus action, for pages with no graph. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-focus' })
+  withoutFocus = false;
+  /** Hides the built-in focus action. @deprecated Use `without-focus`. */
   @property({ type: Boolean, attribute: 'without-focus-button' })
   withoutFocusButton = false;
 
@@ -293,9 +301,9 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
           <span part="title" role=${titleLevel ? 'heading' : nothing} aria-level=${titleLevel ?? nothing}
             >${titleText}</span
           >
-          <div part="actions" ?hidden=${this.withoutFocusButton && !this.slotPresence.has('actions')}>
+          <div part="actions" ?hidden=${this.withoutFocus && !this.slotPresence.has('actions')}>
             <slot name="actions"></slot>
-            ${!this.withoutFocusButton
+            ${!this.withoutFocus
               ? html`<lr-button
                   part="focus-button"
                   size="s"

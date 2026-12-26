@@ -345,6 +345,8 @@
     "wa-rich-text-editor": "lr-rich-text-editor is an original, experimental editor whose value is a sanitized HTML fragment and whose attributes, events and parts follow this library's form-control conventions rather than the upstream surface, so the tag is not rewritten mechanically; port each usage to lr-rich-text-editor by hand. lr-docx-editor in @aceshooting/lyra-docs edits DOCX documents and is not a migration target either."
   },
   "unaliasedEvents": {
+    "sl-dialog sl-request-close": "Lyra retired lr-request-close and routes every dismissal veto through the single cancelable lr-close-request event (with lr-hide as a non-cancelable post-accept notification).",
+    "sl-drawer sl-request-close": "Lyra retired lr-request-close and routes every dismissal veto through the single cancelable lr-close-request event (with lr-hide as a non-cancelable post-accept notification).",
     "wa-data-grid wa-data-request": "Lyra exposes the same server-request detail through the preferred `lr-request` event and retains `request` as a deprecated compatibility event. It does not dispatch `wa-data-request`.",
     "wa-stepper detail": "Web Awesome 3.15's published manifest lists the `WaStepChangeEvent` type of `wa-step-change` as an event named `detail`; no `detail` event is dispatched upstream, so Lyra has nothing to alias. The real event maps to `lr-step-change`."
   },

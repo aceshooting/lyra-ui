@@ -645,30 +645,90 @@ test('C-567 accordion readonly event-detail snapshot is reviewed warning-require
 
 test('Shoelace lifecycle cancelability differences require migration warnings', () => {
   const cases = [
-    ['sl-alert', 'lr-alert', 'always'],
-    ['sl-dialog', 'lr-dialog', 'conditional'],
-    ['sl-drawer', 'lr-drawer', 'always'],
-    ['sl-dropdown', 'lr-dropdown', 'always'],
-    ['sl-tooltip', 'lr-tooltip', 'always'],
+    [
+      'sl-alert',
+      'lr-alert',
+      [
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    ],
+    [
+      'sl-dialog',
+      'lr-dialog',
+      [
+        { code: 'missing-event', section: 'events', member: 'sl-request-close' },
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    ],
+    [
+      'sl-drawer',
+      'lr-drawer',
+      [
+        { code: 'missing-event', section: 'events', member: 'sl-request-close' },
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    ],
+    [
+      'sl-dropdown',
+      'lr-dropdown',
+      [
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-hide',
+          expected: 'never',
+          actual: 'always',
+        },
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    ],
+    [
+      'sl-tooltip',
+      'lr-tooltip',
+      [
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-hide',
+          expected: 'never',
+          actual: 'always',
+        },
+        {
+          code: 'cancelability-mismatch',
+          section: 'events',
+          member: 'sl-show',
+          expected: 'never',
+          actual: 'always',
+        },
+      ],
+    ],
   ];
 
-  for (const [upstreamTag, targetTag, targetHide] of cases) {
-    const expectedDrift = [
-      {
-        code: 'cancelability-mismatch',
-        section: 'events',
-        member: 'sl-hide',
-        expected: 'never',
-        actual: targetHide,
-      },
-      {
-        code: 'cancelability-mismatch',
-        section: 'events',
-        member: 'sl-show',
-        expected: 'never',
-        actual: 'always',
-      },
-    ];
+  for (const [upstreamTag, targetTag, expectedDrift] of cases) {
     const decision = reviewedMigrationDecision(upstreamTag);
     assert.equal(decision?.classification, 'warning-required');
     assert.deepEqual(decision?.expectedDrift, expectedDrift);

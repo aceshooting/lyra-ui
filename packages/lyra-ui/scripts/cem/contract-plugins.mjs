@@ -371,6 +371,11 @@ export function effectiveAttributeContractsPlugin(packageRootUrl = defaultPackag
               }
               member.default = resolved;
               attribute.default = resolved;
+              if (!member.type?.text && typeof resolved === 'string') {
+                if (/^'[^']*'$/.test(resolved)) member.type = { text: 'string' };
+                else if (/^-?\d+(?:\.\d+)?$/.test(resolved)) member.type = { text: 'number' };
+                else if (resolved === 'true' || resolved === 'false') member.type = { text: 'boolean' };
+              }
             } else if (attribute.default !== undefined) {
               const resolved = resolveDefault(attribute.default, ownerPath);
               if (resolved === undefined) {

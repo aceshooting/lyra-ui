@@ -283,6 +283,17 @@ it("round-trips valid upstream size spellings without canonicalizing the public 
     "large"
   );
   expect(mutations).to.include("large");
+
+  el.setAttribute("size", "bogus");
+  await el.updateComplete;
+  expect(el.size).to.equal("m");
+  expect(el.getAttribute("size")).to.equal("m");
+  expect(el.dataset["effectiveSize"]).to.equal("m");
+
+  el.size = "giant" as LyraRating["size"];
+  await el.updateComplete;
+  expect(el.size).to.equal("m");
+  expect(el.getAttribute("size")).to.equal("m");
 });
 
 it("keeps one host slider owner across a hydration-shaped mount and reconnect", async () => {

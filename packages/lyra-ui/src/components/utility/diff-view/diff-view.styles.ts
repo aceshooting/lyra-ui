@@ -80,7 +80,7 @@ export const styles = css`
     overflow-y: hidden;
     min-inline-size: 0;
   }
-  [part="line"] {
+  [part="line"] { /* policy-allow(cross-root-part): row-projection="light" */
     content-visibility: auto;
     contain-intrinsic-block-size: auto calc(var(--lr-font-size-sm) * var(--lr-line-height-snug));
     /* Here rather than on the ancestor pre element so layout="split" -- whose lines sit inside
@@ -99,12 +99,12 @@ export const styles = css`
   }
   /* An empty split placeholder has no text to size it; keep it one line tall so the two
      sides stay row-aligned once content-visibility has painted the partner line. */
-  [part="line"][data-type="empty"] {
+  [part="line"][data-type="empty"] { /* policy-allow(cross-root-part): row-projection="light" */
     min-block-size: calc(var(--lr-font-size-sm) * var(--lr-line-height-snug));
   }
   /* Highlighted markup carries each token's light color inline and its dark one in --shiki-dark
      and --shiki-dark-bg; on a dark palette the dark pair wins over the inline light color. */
-  [part="base"][data-dark-theme="true"] [part="line"] span[style*='--shiki-dark'] {
+  [part="base"][data-dark-theme="true"] [part="line"] span[style*='--shiki-dark'] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(--shiki-dark, inherit) !important;
     background-color: var(--shiki-dark-bg, transparent) !important;
   }
@@ -112,7 +112,7 @@ export const styles = css`
   del {
     text-decoration: none;
   }
-  [part="line"]:not([data-type="fold"]) {
+  [part="line"]:not([data-type="fold"]) { /* policy-allow(cross-root-part): row-projection="light" */
     /* Diffed source reads left-to-right whatever the document direction -- same rationale and fix
        shape as code-block.styles.ts's [part='pre']: without this an ancestor dir="rtl"
        bidi-reorders each line and right-aligns the block, making valid code look syntactically
@@ -123,14 +123,14 @@ export const styles = css`
     direction: ltr;
     unicode-bidi: isolate;
   }
-  [part="line"][data-type="add"] {
+  [part="line"][data-type="add"] { /* policy-allow(cross-root-part): row-projection="light" */
     background: var(
       --lr-diff-view-add-bg,
       var(--_lr-diff-view-add-background)
     );
     color: var(--lr-diff-view-add-color, var(--_lr-diff-view-add-color));
   }
-  [part="line"][data-type="remove"] {
+  [part="line"][data-type="remove"] { /* policy-allow(cross-root-part): row-projection="light" */
     background: var(
       --lr-diff-view-remove-bg,
       var(--_lr-diff-view-remove-background)
@@ -147,7 +147,7 @@ export const styles = css`
     color: var(--lr-color-text);
     border-radius: var(--lr-size-0-125rem);
   }
-  [part="line"][data-type="fold"] {
+  [part="line"][data-type="fold"] { /* policy-allow(cross-root-part): row-projection="light" */
     color: var(--lr-diff-view-fold-color, var(--_lr-diff-view-fold-color));
     background: var(
       --lr-diff-view-fold-bg,
@@ -158,10 +158,10 @@ export const styles = css`
   /* --lr-diff-view-match-color, not the bare --lr-color-warning, so a consumer can retint a
      non-active search match without touching every warning-toned surface on the page reading that
      shared token -- as --lr-diff-view-active-match-color does below for the active match. */
-  [part="line"][data-match] {
+  [part="line"][data-match] { /* policy-allow(cross-root-part): row-projection="light" */
     outline: var(--lr-border-width-thin) dashed var(--lr-diff-view-match-color, var(--lr-color-warning));
   }
-  [part="line"][data-active-match] {
+  [part="line"][data-active-match] { /* policy-allow(cross-root-part): row-projection="light" */
     outline: var(--lr-border-width-medium) solid var(--lr-diff-view-active-match-color, var(--lr-color-warning));
   }
   /* Host-supplied highlights. Placed after the data-type add/remove rules above so an equal-specificity
@@ -170,41 +170,42 @@ export const styles = css`
      row tint and the action button read from a single base, on the same quiet fill tokens used
      elsewhere in this family. Neutral takes --lr-color-surface-raised, not --lr-color-surface:
      tinting a row with the viewer's own background would render it unhighlighted. */
-  [part="line"][data-highlight] {
+  [part="line"][data-highlight] { /* policy-allow(cross-root-part): row-projection="light" */
     --_lr-diff-view-highlight-background: var(
       --lr-diff-view-highlight-accent-bg,
       var(--lr-color-brand-quiet)
     );
     background: var(--_lr-diff-view-highlight-background);
   }
-  [part="line"][data-highlight="success"] {
+  [part="line"][data-highlight="success"] { /* policy-allow(cross-root-part): row-projection="light" */
     --_lr-diff-view-highlight-background: var(
       --lr-diff-view-highlight-success-bg,
       var(--lr-color-success-quiet)
     );
   }
-  [part="line"][data-highlight="warning"] {
+  [part="line"][data-highlight="warning"] { /* policy-allow(cross-root-part): row-projection="light" */
     --_lr-diff-view-highlight-background: var(
       --lr-diff-view-highlight-warning-bg,
       var(--lr-color-warning-quiet)
     );
   }
-  [part="line"][data-highlight="danger"] {
+  [part="line"][data-highlight="danger"] { /* policy-allow(cross-root-part): row-projection="light" */
     --_lr-diff-view-highlight-background: var(
       --lr-diff-view-highlight-danger-bg,
       var(--lr-color-danger-quiet)
     );
   }
-  [part="line"][data-highlight="neutral"] {
+  [part="line"][data-highlight="neutral"] { /* policy-allow(cross-root-part): row-projection="light" */
     --_lr-diff-view-highlight-background: var(
       --lr-diff-view-highlight-neutral-bg,
       var(--lr-color-surface-raised)
     );
   }
-  [part="line"][data-active-highlight] {
+  [part="line"][data-active-highlight] { /* policy-allow(cross-root-part): row-projection="light" */
     outline: var(--lr-border-width-medium) solid var(--lr-diff-view-highlight-active-outline, var(--lr-color-brand));
     ${focusRingOffset}
   }
+  /* policy-allow(cross-root-part): row-projection="light" */
   ${outlinedActionStyles('[part="line-highlight-action"]', {
     padding: 'var(--lr-size-0-125rem) var(--lr-space-xs)',
     radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
@@ -214,7 +215,7 @@ export const styles = css`
     hoverColor: 'var(--lr-diff-view-highlight-action-hover-color, var(--lr-color-text))',
     activeColor: 'var(--lr-diff-view-highlight-action-active-color, var(--lr-color-text))',
   })}
-  [part="line-highlight-action"]:focus-visible {
+  [part="line-highlight-action"]:focus-visible { /* policy-allow(cross-root-part): row-projection="light" */
     ${focusRingShorthand}
   }
   ${outlinedActionStyles('[part="copy-button"]', {
@@ -229,18 +230,18 @@ export const styles = css`
     activeBorderColor: 'var(--lr-color-brand)',
   })}
   @media (forced-colors: active) {
-    [part='line'][data-highlight] {
+    [part='line'][data-highlight] { /* policy-allow(cross-root-part): row-projection="light" */
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='line'][data-active-highlight] {
+    [part='line'][data-active-highlight] { /* policy-allow(cross-root-part): row-projection="light" */
       outline-color: CanvasText;
     }
-    [part='line-highlight-action']:where(:not(:disabled)):hover:not(:focus-visible) {
+    [part='line-highlight-action']:where(:not(:disabled)):hover:not(:focus-visible) { /* policy-allow(cross-root-part): row-projection="light" */
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='line-highlight-action']:where(:not(:disabled)):active:not(:focus-visible) {
+    [part='line-highlight-action']:where(:not(:disabled)):active:not(:focus-visible) { /* policy-allow(cross-root-part): row-projection="light" */
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

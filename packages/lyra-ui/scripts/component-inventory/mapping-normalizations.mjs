@@ -92,18 +92,6 @@ const reviewedCancelabilityEquivalence = (event, upstream, target) => ({
   target,
 });
 
-// The one reviewable narrowing: Lyra keeps the event cancelable on every path the upstream tag
-// documents and adds a path of its own that announces itself non-cancelable, which drops the
-// summary label from `always` to `conditional` without taking any documented veto away. `addedPath`
-// records which Lyra-only path that is, so the claim survives in the generated inventory instead of
-// living only in a reviewer's head.
-const reviewedCancelabilityPathAddition = (event, addedPath) => ({
-  event,
-  upstream: 'always',
-  target: 'conditional',
-  addedPath,
-});
-
 // Both upstream and Lyra create one modal-coordination controller per instance. Their published
 // manifests serialize the two original implementations differently (`new Modal(this)` versus the
 // structurally equivalent object literal), so compare the exact reviewed runtime representations
@@ -168,6 +156,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
       ['property', ['form'], false, true],
     ],
   ],
+  ['sl-carousel', [['attribute', ['orientation'], false, true]]],
   [
     'sl-checkbox',
     [
@@ -263,6 +252,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
       ['property', ['form', 'required'], false, true],
     ],
   ],
+  ['wa-carousel', [['attribute', ['orientation'], false, true]]],
   [
     'wa-checkbox',
     [
@@ -334,13 +324,13 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   // The `disableSticky` accessor has no manifest attribute link (see the attribute-property entry),
   // so the analyzer cannot see the mirror; at runtime the accessor is the attribute, which the
   // page tests pin, so serialized DOM matches upstream's reflected property.
-  ['wa-page', [['attribute', ['disable-sticky'], true, false]]],
+  ['wa-page', [['attribute', ['disable-navigation-toggle', 'disable-sticky'], true, false]]],
   [
     'wa-pagination',
     [
       [
         'attribute',
-        ['hide-single-page', 'with-edges', 'with-summary', 'without-nav'],
+        ['with-edges', 'with-summary', 'without-nav'],
         false,
         true,
       ],
@@ -364,7 +354,7 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-rating',
     [
-      ['attribute', ['disabled'], false, true],
+      ['attribute', ['default-value', 'disabled'], false, true],
       ['property', ['form'], false, true],
     ],
   ],
@@ -462,8 +452,6 @@ const REVIEWED_DEPRECATION_EQUIVALENCE_GROUPS = new Map([
     'wa-details',
     'wa-dropdown',
     'wa-known-date',
-    'wa-page',
-    'wa-pagination',
     'wa-progress-bar',
     'wa-progress-ring',
     'wa-rating',
@@ -473,6 +461,22 @@ const REVIEWED_DEPRECATION_EQUIVALENCE_GROUPS = new Map([
     'wa-tab-panel',
     'wa-tree',
   ].map((tag) => [tag, [['parts', ['base'], true, null, false, null]]]),
+  [
+    'wa-page',
+    [
+      ['parts', ['base'], true, null, false, null],
+      ['attributes', ['disable-navigation-toggle'], false, null, true, 'withoutNavigationToggle'],
+      ['properties', ['disableNavigationToggle'], false, null, true, 'withoutNavigationToggle'],
+    ],
+  ],
+  [
+    'wa-pagination',
+    [
+      ['parts', ['base'], true, null, false, null],
+      ['attributes', ['hide-single-page'], false, null, true, 'withoutSinglePage'],
+      ['properties', ['hideSinglePage'], false, null, true, 'withoutSinglePage'],
+    ],
+  ],
   // Exported parts upstream deprecated in favor of component-named exports; the target keeps
   // them undeprecated beside the replacement where it publishes one.
   ...[
@@ -579,6 +583,7 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
       ],
     },
   ],
+  ['sl-carousel', [['attribute', ['orientation'], false, true]]],
   [
     'sl-checkbox',
     {
@@ -734,6 +739,7 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
     'wa-button',
     { defaultEquivalences: [reviewedDefaultEquivalence('name', null, '')] },
   ],
+  ['wa-carousel', [['attribute', ['orientation'], false, true]]],
   [
     'wa-checkbox',
     { defaultEquivalences: [reviewedDefaultEquivalence('name', null, '')] },
@@ -759,6 +765,14 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
       defaultEquivalences: [
         reviewedDefaultEquivalence('filter-debounce', 250, 200),
         reviewedPropertyDefaultEquivalence('filterDebounce', 250, 200),
+      ],
+      methodParameterTypeEquivalences: [
+        reviewedMethodParameterTypeEquivalence(
+          'formStateRestoreCallback',
+          'state',
+          'string | File | FormData | null',
+          'FormSubmissionValue',
+        ),
       ],
     },
   ],
@@ -827,14 +841,10 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
     },
   ],
   [
-    'wa-dialog',
+    'wa-dropdown-item',
     {
-      cancelabilityPathAdditions: [
-        reviewedCancelabilityPathAddition(
-          'wa-hide',
-          'an open dialog removed from the document, where the close has already happened and no ' +
-            'veto could undo it; every dismissal path the upstream tag documents stays cancelable'
-        ),
+      defaultEquivalences: [
+        reviewedDefaultEquivalence('variant', 'default', 'neutral'),
       ],
     },
   ],
@@ -858,16 +868,12 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
       cancelabilityEquivalences: [
         reviewedCancelabilityEquivalence('wa-invalid', 'never', 'always'),
       ],
-    },
-  ],
-  [
-    'wa-lightbox',
-    {
-      cancelabilityPathAdditions: [
-        reviewedCancelabilityPathAddition(
-          'wa-hide',
-          'an open lightbox removed from the document, where the close has already happened and no ' +
-            'veto could undo it; every dismissal path the upstream tag documents stays cancelable'
+      methodParameterTypeEquivalences: [
+        reviewedMethodParameterTypeEquivalence(
+          'formStateRestoreCallback',
+          'state',
+          'string | File | FormData | null',
+          'FormSubmissionValue',
         ),
       ],
     },
@@ -965,16 +971,11 @@ const REVIEWED_MAPPING_NORMALIZATIONS = new Map([
     { defaultEquivalences: [reviewedDefaultEquivalence('name', null, '')] },
   ],
   [
-    // The published lr-token-input manifest documents these runtime defaults only in prose; adding
-    // manifest defaults would change the published contract, and the runtime values already match.
     'wa-tag-input',
     {
+      defaultEquivalences: [reviewedDefaultEquivalence('name', null, '')],
       derivedDefaultEquivalences: [
-        { memberKind: 'attribute', member: 'custom-error', upstream: null, target: 'null (no custom error)' },
-        { memberKind: 'attribute', member: 'disabled', upstream: false, target: 'false (boolean attribute absent)' },
-        { memberKind: 'attribute', member: 'name', upstream: null, target: 'empty name (unnamed control)' },
         { memberKind: 'attribute', member: 'readonly', upstream: false, target: 'false (boolean attribute absent)' },
-        { memberKind: 'attribute', member: 'required', upstream: false, target: 'false (boolean attribute absent)' },
       ],
     },
   ],

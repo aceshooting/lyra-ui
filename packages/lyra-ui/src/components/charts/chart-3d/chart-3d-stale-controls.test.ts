@@ -60,7 +60,7 @@ describe('lr-chart-3d controls retained after the data is cleared', () => {
     await el.updateComplete;
     expect(part(el, 'row-button')!.dataset['id']).to.equal('row-200');
     selections.length = 0;
-    const selectedBefore = el.selectedId;
+    const selectedBefore = el.selectedKey;
     el.data = null;
     await el.updateComplete;
     expect(part(el, 'empty')).to.exist;
@@ -73,7 +73,7 @@ describe('lr-chart-3d controls retained after the data is cleared', () => {
     await el.updateComplete;
 
     expect(selections).to.have.length(0);
-    expect(el.selectedId).to.equal(selectedBefore);
+    expect(el.selectedKey).to.equal(selectedBefore);
     expect(part(el, 'empty')).to.exist;
   });
 });
@@ -120,7 +120,7 @@ for (const control of ['cursor', 'row-button'] as const) {
     }, { capture: true, once: true });
     part(el, control)!.click();
     expect(ids).to.deep.equal([]);
-    expect(el.selectedId).to.equal('');
+    expect(el.selectedKey).to.equal('');
     await el.updateComplete;
     part(el, control)!.click();
     expect(ids).to.deep.equal(['replacement']);

@@ -649,3 +649,65 @@ it('forwards primary date and time editor surfaces through prefixed exportparts'
   expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="clear-button"]')!).opacity).to.equal('0.7');
   expect(getComputedStyle(timeField.shadowRoot!.querySelector('[part~="expand-button"]')!).opacity).to.equal('0.85');
 });
+
+it('renders form-control chrome layouts for label-placement="start", label-display="hidden", and hint/error slots', async () => {
+  const wrap = await fixture<HTMLDivElement>(html`
+    <div style="inline-size: 640px">
+      <lr-date-time-input
+        label="Scheduled time"
+        hint="Uses local clock"
+        error-text="Required slot error"
+        label-placement="start"
+      ><span slot="hint"> extra hint</span><span slot="error"> extra error</span></lr-date-time-input>
+    </div>
+  `);
+  const el = wrap.querySelector<HTMLElementTagNameMap['lr-date-time-input']>('lr-date-time-input')!;
+  await el.updateComplete;
+
+  const labelEl = el.shadowRoot!.querySelector<HTMLElement>('[part="form-control-label"]')!;
+  const baseEl = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const hintEl = el.shadowRoot!.querySelector<HTMLElement>('[part="hint"]')!;
+  const errorEl = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+  const groupEl = el.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
+
+  // Wide label-placement="start": label sits inline-start beside the editors; hint/error indent under editors.
+  expect(labelEl.getBoundingClientRect().right).to.be.at.most(baseEl.getBoundingClientRect().left + 1);
+  expect(parseFloat(getComputedStyle(hintEl).paddingInlineStart)).to.be.greaterThan(0);
+  expect(parseFloat(getComputedStyle(errorEl).paddingInlineStart)).to.be.greaterThan(0);
+
+  // Sibling slot semantics from renderFormControlHintError(): property text and slotted node coexist.
+  expect(hintEl.textContent).to.include('Uses local clock');
+  expect(hintEl.querySelector<HTMLSlotElement>('slot[name="hint"]')!.assignedElements().length).to.equal(1);
+  expect(errorEl.textContent).to.include('Required slot error');
+  expect(errorEl.querySelector<HTMLSlotElement>('slot[name="error"]')!.assignedElements().length).to.equal(1);
+
+  // Narrow width collapses start-placed label above the editors.
+  wrap.style.inlineSize = '240px';
+  await el.updateComplete;
+  expect(labelEl.getBoundingClientRect().bottom).to.be.at.most(baseEl.getBoundingClientRect().top + 1);
+
+  // label-display="hidden" visually hides only the label while preserving aria-labelledby and hint/error visibility.
+  wrap.style.inlineSize = '640px';
+  el.labelDisplay = 'hidden';
+  await el.updateComplete;
+  expect(labelEl.getBoundingClientRect().width).to.be.at.most(1);
+  expect(groupEl.getAttribute('aria-labelledby')).to.equal('date-time-label');
+  expect(hintEl.getBoundingClientRect().height).to.be.greaterThan(0);
+  expect(errorEl.getBoundingClientRect().height).to.be.greaterThan(0);
+
+  // Direct JS invalid writes normalize cleanly.
+  el.size = 'bogus' as typeof el.size;
+  el.appearance = 'bogus' as typeof el.appearance;
+  el.labelDisplay = 'bogus' as typeof el.labelDisplay;
+  el.labelPlacement = 'bogus' as typeof el.labelPlacement;
+  await el.updateComplete;
+  expect([el.size, el.appearance, el.labelDisplay, el.labelPlacement]).to.deep.equal([
+    'm', 'outlined', 'visible', 'top',
+  ]);
+  expect([
+    el.getAttribute('size'),
+    el.getAttribute('appearance'),
+    el.getAttribute('label-display'),
+    el.getAttribute('label-placement'),
+  ]).to.deep.equal(['m', 'outlined', 'visible', 'top']);
+});

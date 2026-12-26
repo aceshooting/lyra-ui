@@ -71,7 +71,7 @@ const cases = [
   [
     'lr-dialog',
     'closable',
-    'withoutCloseButton'
+    'withoutClose'
   ],
   [
     'lr-dock-panel',
@@ -86,7 +86,7 @@ const cases = [
   [
     'lr-drawer',
     'closable',
-    'withoutCloseButton'
+    'withoutClose'
   ],
   [
     'lr-drilldown-panel',
@@ -170,13 +170,30 @@ for (const [tagName, retired, canonical] of cases) {
   });
 }
 
-for (const tagName of ['lr-input', 'lr-number-input']) {
+for (const tagName of ['lr-input', 'lr-number-input'] as const) {
   it(`${tagName} keeps the mirrored noSpinButtons behavior`, async () => {
     const el = await fixture(document.createElement(tagName)) as HTMLElement & {
-      noSpinButtons: boolean; withoutSpinButtons: boolean; updateComplete: Promise<unknown>;
+      noSpinButtons: boolean;
+      withoutSpinButtons: boolean;
+      withNativeSpinButtons?: boolean;
+      updateComplete: Promise<unknown>;
     };
     expect(el instanceof LyraInput).to.equal(tagName === 'lr-input');
-    expect(el.withoutSpinButtons).to.equal(tagName === 'lr-number-input');
+    if (tagName === 'lr-number-input') {
+      expect(el.withNativeSpinButtons).to.equal(false);
+      el.withNativeSpinButtons = true;
+      el.noSpinButtons = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('input')!.hasAttribute('data-without-spin-buttons')).to.equal(true);
+      expect(el.withNativeSpinButtons, 'the mirrored flag remains independent').to.equal(true);
+      el.noSpinButtons = false;
+      el.withNativeSpinButtons = false;
+      expect(el.noSpinButtons, 'canonical writes do not mutate the mirrored flag').to.equal(false);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('input')!.hasAttribute('data-without-spin-buttons')).to.equal(true);
+      return;
+    }
+    expect(el.withoutSpinButtons).to.equal(false);
     el.withoutSpinButtons = false;
     el.noSpinButtons = true;
     await el.updateComplete;

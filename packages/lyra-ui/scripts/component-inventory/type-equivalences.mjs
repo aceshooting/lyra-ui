@@ -436,7 +436,7 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
         'attribute',
         ['appearance'],
         "'gradient' | 'line' | 'solid'",
-        'LyraSparklineAppearance',
+        'LyraSparklineFillStyle',
       ],
       [
         'attribute',
@@ -482,28 +482,6 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
 // review boundary: event types are otherwise compared literally after prefix normalization, so a
 // changed alias, newly broad `unknown`, or unrelated event cannot inherit an exception.
 const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
-  [
-    'sl-dialog',
-    [
-      [
-        'event',
-        ['sl-request-close'],
-        "{ source: 'close-button' | 'keyboard' | 'overlay' }",
-        'CustomEvent<LyraDialogRequestCloseDetail>',
-      ],
-    ],
-  ],
-  [
-    'sl-drawer',
-    [
-      [
-        'event',
-        ['sl-request-close'],
-        "{ source: 'close-button' | 'keyboard' | 'overlay' }",
-        'CustomEvent<LyraDialogRequestCloseDetail>',
-      ],
-    ],
-  ],
   [
     'sl-include',
     [
@@ -681,23 +659,6 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
         ['wa-include-error'],
         '{ status: number }',
         'CustomEvent<LyraIncludeErrorDetail>',
-      ],
-    ],
-  ],
-  [
-    'wa-known-date',
-    [
-      [
-        'event',
-        ['change'],
-        'Event',
-        'Event & { readonly detail: LyraKnownDateEventDetail }',
-      ],
-      [
-        'event',
-        ['input'],
-        'InputEvent',
-        'InputEvent & { readonly detail: LyraKnownDateEventDetail }',
       ],
     ],
   ],

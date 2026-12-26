@@ -53,6 +53,20 @@
       "rationale": "Booleans default to false, so an option that is on by default is turned off with a without-* attribute."
     },
     {
+      "tag": "lr-image-editor",
+      "kind": "property",
+      "name": "density",
+      "attribute": "density",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "size",
+        "usage": "size=\"s\" or size=\"m\""
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Component footprint uses the shared size ladder instead of a component-local density attribute."
+    },
+    {
       "tag": "lr-sequence-playback",
       "kind": "property",
       "name": "autoplayInterval",

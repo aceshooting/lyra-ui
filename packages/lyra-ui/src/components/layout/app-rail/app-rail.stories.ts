@@ -167,12 +167,12 @@ function closeOwningRail(event: Event): void {
 }
 
 export const OwnMobileCloseControl: Story = {
-  name: "Own mobile close control (without-close-button)",
+  name: "Own mobile close control (without-close)",
   parameters: {
     docs: {
       description: {
         story:
-          'Set `without-close-button` when the application renders its own close control inside the open mobile overlay. Only the built-in close in the open panel is hidden; the closed-state toggle, Escape, the backdrop and focus return keep working. The application control dismisses the overlay with `open = false`. Slotted content keys its overlay-only styling off the rail\'s reflected `mode="mobile"` and `open` attributes.',
+          'Set `without-close` when the application renders its own close control inside the open mobile overlay. Only the built-in close in the open panel is hidden; the closed-state toggle, Escape, the backdrop and focus return keep working. The application control dismisses the overlay with `open = false`. Slotted content keys its overlay-only styling off the rail\'s reflected `mode="mobile"` and `open` attributes.',
       },
     },
   },
@@ -183,7 +183,7 @@ export const OwnMobileCloseControl: Story = {
         lr-app-rail[mode="mobile"][open] .own-close { display: inline-flex; }
       </style>
       <lr-app-rail
-        without-close-button
+        without-close
         label="Primary"
         mobile-breakpoint="9999px"
         style="block-size:100%;"

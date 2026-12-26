@@ -23,7 +23,8 @@ number; communityId?: string }`; field names deliberately mirror `lr-graph`'s `L
 - `types: LyraNodeTypeStyle[] = []` (attribute: false) — the same `lr-graph.nodeTypes`/
   `lr-graph-legend.types` entry shape, resolving `entity.type` to a label/color for the badge
 - `communityLabel: string = ''` (attribute `community-label`) — override text for the community chip
-- `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — hides the built-in
+- `withoutFocus: boolean = false` (attribute `without-focus`, reflected; legacy
+  `withoutFocusButton` / `without-focus-button` deprecated) — hides the built-in
   focus action, for pages with no graph.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the root padding and row gap for dense contexts (a dossier rendered in a

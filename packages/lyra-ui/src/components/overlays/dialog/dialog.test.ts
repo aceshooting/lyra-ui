@@ -240,7 +240,7 @@ it('close() sets open false, emits with the given reason, and is idempotent once
 
 it('moves focus into the panel to the first focusable element when opened', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button><button>first</button><button>second</button></lr-dialog>`,
+    html`<lr-dialog label="Untitled" without-close><button>first</button><button>second</button></lr-dialog>`,
   )) as LyraDialog;
   const first = el.querySelector('button') as HTMLButtonElement;
   let initialFocusEvents = 0;
@@ -257,7 +257,7 @@ it('moves focus into the panel to the first focusable element when opened', asyn
 });
 
 it('focuses the panel itself as a fallback when there is nothing focusable', async () => {
-  const el = (await fixture(html`<lr-dialog label="Untitled" without-close-button><p>no controls</p></lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog label="Untitled" without-close><p>no controls</p></lr-dialog>`)) as LyraDialog;
   el.open = true;
   await el.updateComplete;
 
@@ -276,7 +276,7 @@ it('returns focus to the element that was focused before the dialog opened', asy
   document.body.appendChild(trigger);
   trigger.focus();
 
-  const el = (await fixture(html`<lr-dialog label="Untitled" without-close-button><button>inside</button></lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog label="Untitled" without-close><button>inside</button></lr-dialog>`)) as LyraDialog;
   const inside = el.querySelector('button') as HTMLButtonElement;
   el.open = true;
   await el.updateComplete;
@@ -387,7 +387,7 @@ it('re-activates an open dialog when reconnecting without an existing overlay ha
 
 it('traps Tab focus inside the panel, wrapping last->first and first->last', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button open
+    html`<lr-dialog label="Untitled" without-close open
       ><button>first</button
       ><div slot="footer"><button>last</button></div></lr-dialog
     >`,
@@ -420,7 +420,7 @@ it('traps Tab focus inside the panel, wrapping last->first and first->last', asy
 
 it('makes an overflowing body a keyboard stop when it holds no interactive content', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button open
+    html`<lr-dialog label="Untitled" without-close open
       ><p style="block-size: 300vh">long prose with no controls</p></lr-dialog
     >`,
   )) as LyraDialog;
@@ -439,7 +439,7 @@ it('makes an overflowing body a keyboard stop when it holds no interactive conte
 
 it('still prefers a control inside an overflowing body over the body scroller itself', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button open
+    html`<lr-dialog label="Untitled" without-close open
       ><button id="inner">act</button>
       <p style="block-size: 300vh">long prose</p></lr-dialog
     >`,
@@ -512,7 +512,7 @@ it('adds an overflowing prose body to sequential Tab order after a narrow resize
 });
 
 it('prevents Tab from doing anything when there is nothing focusable', async () => {
-  const el = (await fixture(html`<lr-dialog label="Untitled" without-close-button open><p>no controls</p></lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog label="Untitled" without-close open><p>no controls</p></lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
 
   const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
@@ -523,7 +523,7 @@ it('prevents Tab from doing anything when there is nothing focusable', async () 
 
 it('does not intercept a forward Tab press that is not leaving the last focusable element', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button open><button>a</button><button>b</button></lr-dialog>`,
+    html`<lr-dialog label="Untitled" without-close open><button>a</button><button>b</button></lr-dialog>`,
   )) as LyraDialog;
   await el.updateComplete;
   const a = el.querySelector<HTMLButtonElement>('button');
@@ -538,7 +538,7 @@ it('does not intercept a forward Tab press that is not leaving the last focusabl
 
 it('traps Tab/Shift+Tab at a slotted element whose focusable target lives in its own shadow root', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled" without-close-button open
+    html`<lr-dialog label="Untitled" without-close open
       ><dialog-test-shadow-input></dialog-test-shadow-input
       ><div slot="footer"><button>last</button></div></lr-dialog
     >`,
@@ -742,7 +742,7 @@ it('a slotted heading still wins over `heading` when both are present', async ()
 });
 
 it('a consumer-slotted heading keeps working completely unchanged when `heading` is left unset', async () => {
-  const el = (await fixture(html`<lr-dialog open without-close-button><h2>Real heading</h2></lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open without-close><h2>Real heading</h2></lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
 

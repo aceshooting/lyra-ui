@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { nextFrame } from '../../../../test/frames.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -87,7 +88,7 @@ describe('lr-chart-3d data table', () => {
   });
 
   it('adds the diameter column for bubble charts, names categories and renders both aria-pressed values', async () => {
-    const el = await fixture<LyraChart3d>(html`<lr-chart-3d lang="en" type="bubble" selected-id="row-1" .data=${columns(3, {
+    const el = await fixture<LyraChart3d>(html`<lr-chart-3d lang="en" type="bubble" selected-key="row-1" .data=${columns(3, {
       size: Float32Array.of(8, 16, 24), category: Uint16Array.of(0, 1, 0), categories: ['Control', 'Treatment'],
     })}></lr-chart-3d>`);
     expect(headers(el)).to.deep.equal(['Label', 'X', 'Y', 'Z', 'Diameter (CSS pixels)', 'Category']);
@@ -237,15 +238,52 @@ describe('lr-chart-3d selection and hidden categories', () => {
     await el.updateComplete;
     expect(selections).to.deep.equal([{ id: 'row-2', index: 2 }]);
     expect(Object.isFrozen(selections[0])).to.equal(true);
-    expect([el.selectedId, pressed(el)]).to.deep.equal(['row-2', ['false', 'false', 'true', 'false']]);
-    el.selectedId = 'row-3';
+    expect([el.selectedKey, pressed(el)]).to.deep.equal(['row-2', ['false', 'false', 'true', 'false']]);
+    expect(el.getAttribute('selected-key')).to.equal('row-2');
+    expect(el.hasAttribute('selected-id')).to.equal(false);
+    el.selectedKey = 'row-3';
     await el.updateComplete;
     expect(pressed(el)).to.deep.equal(['false', 'false', 'false', 'true']);
     expect(cursorText(el)).to.equal('row-3, row 4 of 4');
-    el.selectedId = 'missing';
+    el.selectedKey = 'missing';
     await el.updateComplete;
     expect(pressed(el)).to.deep.equal(['false', 'false', 'false', 'false']);
     expect(selections.length).to.equal(1);
+  });
+
+  it('keeps deprecated selected-id synced with selected-key without reflecting and honors listener veto writes', async () => {
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-chart-3d', kind: 'property', name: 'selectedId' }],
+      async () => {
+        const el = await mount(columns(4), 'selected-id=row-1');
+        expect(el.selectedKey).to.equal('row-1');
+        expect(el.selectedId).to.equal('row-1');
+        expect(el.getAttribute('selected-key')).to.equal('row-1');
+        expect(pressed(el)).to.deep.equal(['false', 'true', 'false', 'false']);
+
+        el.selectedKey = 'row-2';
+        await el.updateComplete;
+        expect(el.selectedId).to.equal('row-2');
+        expect(el.getAttribute('selected-key')).to.equal('row-2');
+        expect(el.getAttribute('selected-id')).to.equal('row-1');
+
+        el.selectedId = 'row-3';
+        await el.updateComplete;
+        expect(el.selectedKey).to.equal('row-3');
+        expect(el.getAttribute('selected-key')).to.equal('row-3');
+        expect(pressed(el)).to.deep.equal(['false', 'false', 'false', 'true']);
+
+        el.selectedId = '';
+        await el.updateComplete;
+        el.addEventListener('lr-chart-row-select-request', () => { el.selectedId = ''; }, { once: true });
+        parts(el, 'row-button')[1]!.click();
+        expect(el.selectedKey).to.equal('');
+        expect(el.selectedId).to.equal('');
+      },
+    );
+    expect(warnings.map((warning) => warning.key)).to.deep.equal([
+      'lyra-deprecated:lr-chart-3d:property:selectedId',
+    ]);
   });
 
   it('hides categories without changing the identity or source index of the remaining rows', async () => {
@@ -305,7 +343,7 @@ describe('lr-chart-3d selection and hidden categories', () => {
     el.camera = undefined;
     await el.updateComplete;
     expect(el.shadowRoot!.innerHTML).to.equal(before);
-    expect([el.camera, [...el.hiddenCategories], el.selectedId, el.label]).to.deep.equal([undefined, [], '', undefined]);
+    expect([el.camera, [...el.hiddenCategories], el.selectedKey, el.label]).to.deep.equal([undefined, [], '', undefined]);
   });
 });
 
@@ -532,7 +570,7 @@ describe('lr-chart-3d allocation', () => {
 
 describe('lr-chart-3d theme, forced colors and motion', () => {
   it('follows the color scheme through its tokens', async () => {
-    const el = await mount(columns(3), 'selected-id=row-1');
+    const el = await mount(columns(3), 'selected-key=row-1');
     await setColorScheme('light');
     try {
       await nextFrame();
@@ -555,7 +593,7 @@ describe('lr-chart-3d theme, forced colors and motion', () => {
   });
 
   it('marks the selected row with a system-color outline under forced colors', async function () {
-    const el = await mount(columns(3), 'selected-id=row-1');
+    const el = await mount(columns(3), 'selected-key=row-1');
     const outline = () => parts(el, 'row-button').map((button) => getComputedStyle(button).outlineStyle);
     expect(outline()).to.deep.equal(['none', 'none', 'none']);
     try {
@@ -603,12 +641,12 @@ describe('lr-chart-3d theme, forced colors and motion', () => {
 
 describe('lr-chart-3d lifecycle', () => {
   it('keeps its selection through a disconnect and reconnect and still responds to the keyboard', async () => {
-    const el = await mount(columns(4), 'selected-id=row-2');
+    const el = await mount(columns(4), 'selected-key=row-2');
     const parent = el.parentElement!;
     el.remove();
     parent.append(el);
     await el.updateComplete;
-    expect(el.selectedId).to.equal('row-2');
+    expect(el.selectedKey).to.equal('row-2');
     expect(pressed(el)).to.deep.equal(['false', 'false', 'true', 'false']);
     const cursor = part(el, 'cursor')!;
     await focusByKeyboard(cursor);
@@ -675,7 +713,7 @@ it('retains accessible rows and selection across real document adoption', async 
     expect(el.ownerDocument === frame.contentDocument).to.equal(true);
     expect(buttonIds(el)).to.deep.equal(['row-0', 'row-1', 'row-2']);
     parts(el, 'row-button')[1]!.click(); await el.updateComplete;
-    expect(el.selectedId).to.equal('row-1');
+    expect(el.selectedKey).to.equal('row-1');
     expect(selections).to.deep.equal([{ id: 'row-1', index: 1 }]);
     parent.appendChild(el); await el.updateComplete;
     expect(el.ownerDocument === document).to.equal(true);
@@ -723,12 +761,12 @@ it('honors selection vetoes and listener changes to the selection or rows', asyn
   el.addEventListener('lr-chart-row-select-request', event => event.preventDefault(), { once: true });
   select();
   expect(pressed(el)).to.deep.equal(['false', 'false', 'false']);
-  el.addEventListener('lr-chart-row-select-request', () => { el.selectedId = ''; }, { once: true });
+  el.addEventListener('lr-chart-row-select-request', () => { el.selectedKey = ''; }, { once: true });
   select();
-  expect(el.selectedId).to.equal('');
-  el.addEventListener('lr-chart-row-select-request', () => { el.selectedId = 'row-2'; }, { once: true });
+  expect(el.selectedKey).to.equal('');
+  el.addEventListener('lr-chart-row-select-request', () => { el.selectedKey = 'row-2'; }, { once: true });
   select();
-  expect(el.selectedId).to.equal('row-2');
+  expect(el.selectedKey).to.equal('row-2');
   el.addEventListener('lr-chart-row-select-request', () => { el.data = columns(1); }, { once: true });
   select();
   expect(selections).to.deep.equal([]);
@@ -751,7 +789,7 @@ it('themes the selected row and the hover surface independently', async () => {
   el.style.setProperty('--lr-chart-3d-selected-color', 'rgb(4, 5, 6)');
   el.style.setProperty('--lr-chart-3d-control-hover-bg', 'rgb(7, 8, 9)');
   el.style.setProperty('--lr-chart-3d-control-active-border-color', 'rgb(10, 11, 12)');
-  el.selectedId = 'row-0';
+  el.selectedKey = 'row-0';
   await el.updateComplete;
   const [selected, other] = parts(el, 'row-button');
   await waitUntil(() => getComputedStyle(selected!).backgroundColor === 'rgb(1, 2, 3)');
@@ -793,7 +831,7 @@ it('paints a distinct pressed background mix on the selected row button', async 
   el.style.setProperty('--lr-color-mix-partner', 'rgb(255, 255, 255)');
   el.style.setProperty('--lr-color-mix-hover', '20%');
   el.style.setProperty('--lr-color-mix-active', '50%');
-  el.selectedId = 'row-0';
+  el.selectedKey = 'row-0';
   await el.updateComplete;
   const selected = parts(el, 'row-button')[0]!;
   await setReducedMotion('reduce');

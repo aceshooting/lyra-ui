@@ -56,6 +56,34 @@
   },
   "deprecations": [
     {
+      "tag": "lr-app-rail",
+      "kind": "property",
+      "name": "withoutCloseButton",
+      "attribute": "without-close-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutClose",
+        "usage": "without-close"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Components with a close action share the name without-close."
+    },
+    {
+      "tag": "lr-page",
+      "kind": "property",
+      "name": "disableNavigationToggle",
+      "attribute": "disable-navigation-toggle",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutNavigationToggle",
+        "usage": "without-navigation-toggle"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Hiding an optional chrome control uses the shared without- prefix."
+    },
+    {
       "tag": "lr-section-nav",
       "kind": "property",
       "name": "openDetails",

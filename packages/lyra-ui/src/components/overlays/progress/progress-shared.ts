@@ -15,9 +15,9 @@ import {
   type ComposedAccessibilityTextOptions,
 } from '../../../internal/accessibility-visibility.js';
 
-const PROGRESS_VARIANTS = ['neutral', 'brand', 'primary', 'success', 'warning', 'danger'];
+const PROGRESS_VARIANTS = ['neutral', 'brand', 'success', 'warning', 'danger'];
 
-/** An unsupported `variant` falls back to the documented `brand` default; `primary` stays an alias. */
+/** An unsupported `variant` falls back to the documented `brand` default. */
 export function normalizeProgressVariant<T extends string>(variant: T): T | 'brand' {
   return PROGRESS_VARIANTS.includes(variant) ? variant : 'brand';
 }

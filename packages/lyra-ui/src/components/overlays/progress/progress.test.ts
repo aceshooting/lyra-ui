@@ -859,8 +859,16 @@ it('falls back to the brand variant for an unsupported value, like the other ton
   expect(ring.getAttribute('variant')).to.equal('brand');
   expect(paint(bar)).to.equal(paint(brand));
   bar.variant = 'primary' as LyraProgressBar['variant'];
+  ring.variant = 'primary' as LyraProgressRing['variant'];
+  await Promise.all([bar.updateComplete, ring.updateComplete]);
+  expect(bar.variant).to.equal('brand');
+  expect(bar.getAttribute('variant')).to.equal('brand');
+  expect(ring.variant).to.equal('brand');
+  expect(ring.getAttribute('variant')).to.equal('brand');
+  bar.variant = 'bogus' as LyraProgressBar['variant'];
   await bar.updateComplete;
-  expect(bar.getAttribute('variant')).to.equal('primary');
+  expect(bar.variant).to.equal('brand');
+  expect(bar.getAttribute('variant')).to.equal('brand');
 });
 
 it('mirrors the indeterminate bar sweep under dir="rtl" with reversed keyframes', async () => {

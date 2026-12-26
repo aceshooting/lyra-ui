@@ -356,6 +356,7 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
   [
     'lr-chart-3d',
     {
+      selectedKey: { default: "''", attribute: 'selected-key', reflects: true },
       selectedId: { default: "''", attribute: 'selected-id' },
     },
   ],
@@ -581,7 +582,7 @@ export function documentAnchorTargetClassNames(sources) {
   const classPattern =
     /\b(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)\s+extends\s+([A-Za-z_$][\w$]*)/gu;
   const composedBasePattern =
-    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(DocumentAnchorTarget|TextViewerTarget)\s*\(/gu;
+    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(DocumentAnchorTarget|DocumentAnchorTargetBase|TextViewerTarget)\s*\(/gu;
   for (const source of sources) {
     for (const match of source.matchAll(classPattern)) {
       inheritance.push([match[1], match[2]]);
@@ -598,6 +599,7 @@ export function documentAnchorTargetClassNames(sources) {
     for (const [derived, base] of inheritance) {
       if (
         base !== 'DocumentAnchorTarget' &&
+        base !== 'DocumentAnchorTargetBase' &&
         base !== 'TextViewerTarget' &&
         !adopters.has(base)
       ) {

@@ -1,3 +1,4 @@
+import { posix as posixPath } from 'node:path';
 import { normalizeSourcePath } from './manifest-sort.mjs';
 
 // Resolve backing fields and @default tags by declaring class before linking accessors.
@@ -10,9 +11,17 @@ const ownerKey = (module, declaration, member) =>
     ? classKey(member.inheritedFrom.module ?? module.path, member.inheritedFrom.name)
     : classKey(module.path, declaration.name);
 
+function resolveImportPath(fromModulePath, specifier) {
+  if (!specifier || !specifier.startsWith('.')) return undefined;
+  const fromDir = posixPath.dirname(normalizeSourcePath(fromModulePath));
+  return normalizeSourcePath(posixPath.normalize(posixPath.join(fromDir, specifier)));
+}
+
 export function accessorBackingDefaultsPlugins() {
   const defaultsByClass = new Map();
   const accessorsByClass = new Map();
+  const fieldsByClass = new Map();
+  const delegatedLookups = [];
   const unwrap = (ts, expression) => {
     let current = expression;
     while (
@@ -37,7 +46,21 @@ export function accessorBackingDefaultsPlugins() {
       const key = classKey(moduleDoc.path, node.name.text);
       // Same-file literal constants resolve here; an imported constant needs an `@default` tag.
       const constants = new Map();
+      const imports = new Map();
       for (const statement of node.getSourceFile().statements) {
+        if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+          const targetPath = resolveImportPath(moduleDoc.path, statement.moduleSpecifier.text);
+          const named = statement.importClause?.namedBindings;
+          if (targetPath && named && ts.isNamedImports(named)) {
+            for (const element of named.elements) {
+              imports.set(element.name.text, {
+                path: targetPath,
+                exported: (element.propertyName ?? element.name).text,
+              });
+            }
+          }
+          continue;
+        }
         if (!ts.isVariableStatement(statement)) continue;
         for (const variable of statement.declarationList.declarations) {
           if (ts.isIdentifier(variable.name) && variable.initializer) {
@@ -46,11 +69,23 @@ export function accessorBackingDefaultsPlugins() {
         }
       }
       const fields = new Map();
+      const delegates = new Map();
       for (const member of node.members) {
         if (!ts.isPropertyDeclaration(member)) continue;
-        const text = member.initializer ? unwrap(ts, member.initializer).getText().trim() : undefined;
-        fields.set(member.name.getText(), text !== undefined && constants.has(text) ? constants.get(text) : text);
+        const fieldName = member.name.getText();
+        const init = member.initializer ? unwrap(ts, member.initializer) : undefined;
+        if (init && ts.isNewExpression(init) && ts.isIdentifier(init.expression)) {
+          const ctorName = init.expression.text;
+          const imported = imports.get(ctorName);
+          delegates.set(
+            fieldName,
+            imported ? classKey(imported.path, imported.exported) : classKey(moduleDoc.path, ctorName),
+          );
+        }
+        const text = init ? init.getText().trim() : undefined;
+        fields.set(fieldName, text !== undefined && constants.has(text) ? constants.get(text) : text);
       }
+      if (fields.size > 0) fieldsByClass.set(key, fields);
       const defaults = new Map();
       const accessors = new Set();
       const uninitialized = new Set();
@@ -69,25 +104,51 @@ export function accessorBackingDefaultsPlugins() {
         const statements = member.body?.statements ?? [];
         if (statements.length !== 1 || !ts.isReturnStatement(statements[0])) continue;
         const returned = unwrap(ts, statements[0].expression);
-        if (
-          !returned ||
-          !ts.isPropertyAccessExpression(returned) ||
-          returned.expression.kind !== ts.SyntaxKind.ThisKeyword
-        )
-          continue;
-        const backing = returned.name.getText();
-        if (!fields.has(backing)) continue;
-        const initializer = fields.get(backing);
-        // An uninitialized backing field is the accessor form of an optional `@property` field:
-        // it has no default, exactly like its plain-field siblings.
-        if (initializer === undefined) uninitialized.add(name);
-        else if (SIMPLE_DEFAULT.test(initializer)) defaults.set(name, initializer);
+        if (!returned || !ts.isPropertyAccessExpression(returned)) continue;
+        if (returned.expression.kind === ts.SyntaxKind.ThisKeyword) {
+          const backing = returned.name.getText();
+          if (!fields.has(backing)) continue;
+          const initializer = fields.get(backing);
+          // An uninitialized backing field is the accessor form of an optional `@property` field:
+          // it has no default, exactly like its plain-field siblings.
+          if (initializer === undefined) uninitialized.add(name);
+          else if (SIMPLE_DEFAULT.test(initializer)) defaults.set(name, initializer);
+        } else if (
+          ts.isPropertyAccessExpression(returned.expression) &&
+          returned.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+        ) {
+          const delegateField = returned.expression.name.getText();
+          const targetClassKey = delegates.get(delegateField);
+          if (targetClassKey) {
+            delegatedLookups.push({
+              owner: key,
+              accessor: name,
+              targetClassKey,
+              targetField: returned.name.getText(),
+            });
+          }
+        }
       }
       if (defaults.size > 0) defaultsByClass.set(key, defaults);
       for (const name of uninitialized) accessors.delete(name);
       if (accessors.size > 0) accessorsByClass.set(key, accessors);
     },
     packageLinkPhase({ customElementsManifest }) {
+      for (const { owner, accessor, targetClassKey, targetField } of delegatedLookups) {
+        const targetFields = fieldsByClass.get(targetClassKey);
+        if (!targetFields?.has(targetField)) continue;
+        const initializer = targetFields.get(targetField);
+        if (initializer === undefined) {
+          accessorsByClass.get(owner)?.delete(accessor);
+        } else if (SIMPLE_DEFAULT.test(initializer)) {
+          let ownerDefaults = defaultsByClass.get(owner);
+          if (!ownerDefaults) {
+            ownerDefaults = new Map();
+            defaultsByClass.set(owner, ownerDefaults);
+          }
+          if (!ownerDefaults.has(accessor)) ownerDefaults.set(accessor, initializer);
+        }
+      }
       for (const module of customElementsManifest.modules ?? []) {
         for (const declaration of module.declarations ?? []) {
           for (const member of declaration.members ?? []) {

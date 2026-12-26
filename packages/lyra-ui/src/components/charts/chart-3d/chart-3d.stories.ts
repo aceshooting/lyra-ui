@@ -55,7 +55,7 @@ export const Default: Story = {
 
 /** Bubble charts add the diameter column; categories keep their names. */
 export const Bubble: Story = {
-  render: () => html`<lr-chart-3d label="Sample measurements" type="bubble" selected-id="east" .data=${samples}></lr-chart-3d>`,
+  render: () => html`<lr-chart-3d label="Sample measurements" type="bubble" selected-key="east" .data=${samples}></lr-chart-3d>`,
 };
 
 /** Only control samples can be selected. */

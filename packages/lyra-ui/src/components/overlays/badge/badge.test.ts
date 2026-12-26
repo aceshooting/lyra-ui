@@ -179,15 +179,25 @@ it("preserves every valid upstream variant and size spelling as the observable p
   expect(mutations).to.include("large");
 });
 
-it("keeps unsupported variant and size writes observable while rendering safe fallbacks", async () => {
+it("normalizes unsupported variant and size writes on both attribute and property paths", async () => {
   const el = (await fixture(html`
     <lr-badge variant="unknown" size="huge">Safe badge</lr-badge>
   `)) as LyraBadge;
 
-  expect(el.variant).to.equal("unknown");
-  expect(el.size).to.equal("huge");
+  expect(el.variant).to.equal("neutral");
+  expect(el.getAttribute("variant")).to.equal("neutral");
+  expect(el.size).to.equal("m");
+  expect(el.getAttribute("size")).to.equal("m");
   expect(el.dataset["effectiveVariant"]).to.equal("neutral");
   expect(el.dataset["effectiveSize"]).to.equal("m");
+
+  el.variant = "bogus" as LyraBadge["variant"];
+  el.size = "bogus" as LyraBadge["size"];
+  await el.updateComplete;
+  expect(el.variant).to.equal("neutral");
+  expect(el.getAttribute("variant")).to.equal("neutral");
+  expect(el.size).to.equal("m");
+  expect(el.getAttribute("size")).to.equal("m");
 });
 
 it('recognizes text forwarded through a composed slot in either adornment position', async () => {

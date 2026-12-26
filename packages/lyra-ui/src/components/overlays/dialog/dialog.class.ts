@@ -11,6 +11,7 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { html, isServer, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
@@ -60,7 +61,7 @@ const DIALOG_HEADING_LEVEL = headingLevelConverter('3');
  * Reason a dialog was dismissed, forwarded as the `lr-close` event
  * detail. `'escape'` and `'backdrop'` are emitted by the dialog's own built-in
  * dismiss triggers; `'close-button'` by the built-in header close button
- * (rendered unless `without-close-button` is set); `'close-action'` by an activated descendant
+ * (rendered unless `without-close` is set); `'close-action'` by an activated descendant
  * carrying the declarative close attribute (`data-dialog="close"`, or `data-drawer="close"` inside
  * `<lr-drawer>`); `'unmount'` is emitted when the dialog is
  * removed from the DOM while still open by something other than its own
@@ -124,7 +125,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * modal dialog would make this host inert, a native modal carrier inside the shadow root keeps the
  * content interactive without moving the host or its slotted children. The mapped
  * `label` property renders as a visible title and the close affordance is present by default;
- * `without-close-button` plus either header-suppression spelling support custom chrome. `no-header` is
+ * `without-close` plus either header-suppression spelling support custom chrome. `no-header` is
  * Shoelace's name for it and `without-header` is Web Awesome's; both are current upstream
  * spellings, neither is deprecated, and both are read.
  *
@@ -173,7 +174,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  *
  * A close (X) button renders in the header row by default (creating one, with no heading text, if
  * neither `heading` nor the `label` slot is set) and closes the dialog via the same `close()` path
- * as Escape/backdrop-dismiss, with reason `'close-button'`; `without-close-button` removes it.
+ * as Escape/backdrop-dismiss, with reason `'close-button'`; `without-close` removes it.
  *
  * Declarative actions open and close the dialog from markup alone. Activating any element with
  * `data-dialog="open <id>"` (a click, so keyboard activation of a button counts) opens the
@@ -220,12 +221,6 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @event lr-after-show - The dialog is open and its enter animation has finished. Descendants
  *   emit the same name; handle it as this dialog's event only when
  *   `event.target === event.currentTarget`.
- * @event lr-hide - The dialog is about to close, for every dismissal path. Cancelable —
- *   `preventDefault()` keeps it open and stops `lr-close` from firing at all. Detail is
- *   `{ source: Element }`, the affordance or host that requested the transition. The single
- *   exception is an open dialog being removed from the document: the close has already happened
- *   and cannot be undone, so that one is announced non-cancelable. Descendants emit the same
- *   name; handle it as this dialog's event only when `event.target === event.currentTarget`.
  * @event lr-after-hide - The dialog is closed and its exit animation has finished. Descendants
  *   emit the same name; handle it as this dialog's event only when
  *   `event.target === event.currentTarget`.
@@ -255,7 +250,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @csspart dialog - Web Awesome alias on the panel.
  * @csspart header - The header row, rendered when the `label` slot is filled, `label`/`heading`
  *   is set (and no heading is slotted into the default slot), `header-actions` is filled, and/or
- *   the close button is rendered (`without-close-button` is not set) — and never when `noHeader` or
+ *   the close button is rendered (`without-close` is not set) — and never when `noHeader` or
  *   `withoutHeader` is set.
  * @csspart heading - The visible title inside `header` (a block wrapper); also carries `title` and
  *   `label`, and owns the configured heading semantics unless opted out or the `label` slot holds
@@ -263,7 +258,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @csspart title - Mapped alias on the visible title.
  * @csspart header-actions - The wrapper around the `header-actions` slot.
  * @csspart close-button - The built-in close button, rendered inside `header`
- *   unless `without-close-button` is set.
+ *   unless `without-close` is set.
  * @csspart close-button__base - Mapped alias on the close button, on the same node.
  * @csspart close-button__button - Web Awesome-named alias on the close button, on the same node.
  * @csspart close-button-control - Alias on the close button, on the same node. Its background,
@@ -371,6 +366,10 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @since 4.0.0
  */
 export class LyraDialog extends LyraElement<LyraDialogEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutCloseButton: 'withoutClose',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -439,7 +438,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   /** Removes the built-in close (X) button from the header row. Without it the button renders
    *  (creating the header row, with no heading text, if `label` and `heading` are unset), wired to
    *  the same `close()` path Escape/backdrop-dismiss already use, with reason `'close-button'`. */
-  @property({ type: Boolean, attribute: 'without-close-button', reflect: true })
+  @property({ type: Boolean, attribute: 'without-close', reflect: true })
+  withoutClose = false;
+
+  /** Removes the built-in close (X) button from the header row. @deprecated Use `without-close`. */
+  @property({ type: Boolean, attribute: 'without-close-button' })
   withoutCloseButton = false;
 
   /** Suppresses the header row entirely, whatever `heading`, the close button, the `label` slot or the
@@ -1418,7 +1421,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const hasExplicitName = hasHostName || Boolean(explicitName);
     const useHeadingForName = !hasExplicitName && renderHeading;
     const showHeader =
-      !suppressHeader && (renderHeading || this.hasHeaderActionsSlot || !this.withoutCloseButton);
+      !suppressHeader && (renderHeading || this.hasHeaderActionsSlot || !this.withoutClose);
     this.slottedLabelHeading = renderHeading && this.hasLabelSlot && slotHoldsHeading(this, 'label');
     // A heading element slotted into `label` owns the semantics; a second heading would nest them.
     const headingLevel = this.slottedLabelHeading ? undefined : resolveHeadingLevel(this.headingLevel);
@@ -1439,7 +1442,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                         ><slot name="label" @slotchange=${this.onLabelSlotChange}>${this.label || this.heading}</slot></div>`
                     : nothing}${this.hasHeaderActionsSlot
                     ? html`<span part="header-actions"><slot name="header-actions"></slot></span>`
-                    : nothing}${!this.withoutCloseButton
+                    : nothing}${!this.withoutClose
                     ? html`<button
                           part="close-button close-button__base close-button-control close-button__button"
                           type="button"

@@ -8,13 +8,17 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import {
   appearanceConverter,
   normalizeSize,
-  optionalSizeConverter,
+  requiredSizeConverter,
   type LyraAppearance,
   type LyraSize,
   type LyraSizeStep,
   type LyraVariant,
 } from '../../../internal/variants.js';
-import { effectiveSemanticVariant, type SemanticVariant } from '../../../internal/semantic-variant.js';
+import {
+  effectiveSemanticVariant,
+  semanticVariantConverter,
+  type SemanticVariant,
+} from '../../../internal/semantic-variant.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
@@ -33,6 +37,7 @@ export type BadgeAppearance = LyraAppearance;
  *  `prefers-reduced-motion: reduce`. */
 export type BadgeAttention = 'none' | 'pulse' | 'bounce';
 
+const BADGE_VARIANT = semanticVariantConverter('neutral');
 const BADGE_APPEARANCE = appearanceConverter('filled-outlined');
 const BADGE_ATTENTION = literalSetConverter<BadgeAttention>(['none', 'pulse', 'bounce'], 'none');
 
@@ -143,14 +148,40 @@ export class LyraBadge<
 > extends LyraElement<Events> {
   static override styles = [LyraElement.styles, variants, styles];
 
-  /** Semantic palette. Every valid upstream spelling remains observable verbatim; rendering uses
-   * the private canonical value instead of rewriting the public property or reflected attribute. */
-  @property({ reflect: true }) variant: Variant = 'neutral' as Variant;
+  private _variant: Variant = 'neutral' as Variant;
+
+  /** Semantic palette. Every valid upstream spelling remains observable verbatim; unsupported
+   * values normalize to `'neutral'`.
+   * @default 'neutral' */
+  @property({ reflect: true, converter: BADGE_VARIANT })
+  get variant(): Variant {
+    return this._variant;
+  }
+  set variant(next: Variant) {
+    const normalized = this.normalizeVariant(next);
+    const old = this._variant;
+    if (old === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', old);
+  }
+
+  private _size: BadgeSize = 'm';
 
   /** Visual density on the shared `2xs`–`xl` ladder. `m` preserves the original badge
-   * dimensions. Valid `small`/`medium`/`large` values round-trip exactly. */
-  // reflected-converter-exempt: unsupported writes remain observable on size while rendering normalizes via data-effective-size
-  @property({ reflect: true }) size: BadgeSize = 'm';
+   * dimensions. Valid `small`/`medium`/`large` values round-trip verbatim; unsupported values
+   * normalize to `'m'`.
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): BadgeSize {
+    return this._size;
+  }
+  set size(next: BadgeSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
 
   private _appearance: BadgeAppearance = 'filled-outlined';
 
@@ -213,13 +244,16 @@ export class LyraBadge<
   // `:empty` never matches -- real emptiness is tracked in JS and reflected through `hidden`.
   private readonly slotPresence = new SlotPresenceController(this);
 
+  protected normalizeVariant(next: unknown): Variant {
+    return BADGE_VARIANT.normalizeReflected(this, 'variant', next) as Variant;
+  }
+
   protected get effectiveVariant(): LyraVariant {
     return effectiveSemanticVariant(this.variant);
   }
 
   protected get effectiveSize(): LyraSizeStep {
-    const valid = optionalSizeConverter.normalize(this.size);
-    return valid === undefined ? 'm' : normalizeSize(valid);
+    return normalizeSize(this.size);
   }
 
   protected override willUpdate(changed: PropertyValues): void {

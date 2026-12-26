@@ -5,13 +5,13 @@ import type { LyraEntityCard } from './entity-card.class.js';
 describe('lr-entity-card lazy sub-tag registration', () => {
   it('registers each optional child only when its branch first renders', async () => {
     const el = await fixture<LyraEntityCard>(
-      html`<lr-entity-card without-focus-button .entity=${{ id: 'e1', label: 'Minimal' }}></lr-entity-card>`,
+      html`<lr-entity-card without-focus .entity=${{ id: 'e1', label: 'Minimal' }}></lr-entity-card>`,
     );
     for (const tagName of ['lr-empty', 'lr-badge', 'lr-button', 'lr-result-field', 'lr-chip']) {
       expect(customElements.get(tagName), `${tagName} stays undefined for minimal card`).to.equal(undefined);
     }
 
-    el.withoutFocusButton = false;
+    el.withoutFocus = false;
     await el.updateComplete;
     expect(customElements.get('lr-button')).to.not.equal(undefined);
     expect(customElements.get('lr-badge')).to.equal(undefined);

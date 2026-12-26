@@ -2704,5 +2704,204 @@
     "reports": [
       "POLARITY_REVIEW:inputRules"
     ]
+  },
+  {
+    "entry": "renames lr-app-rail attribute without-close-button",
+    "syntax": "html",
+    "input": "<lr-app-rail without-close-button></lr-app-rail>",
+    "expected": "<lr-app-rail without-close></lr-app-rail>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-app-rail property withoutCloseButton",
+    "syntax": "react",
+    "input": "<lr-app-rail withoutCloseButton={value} />",
+    "expected": "<lr-app-rail withoutClose={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chart-3d attribute selected-id",
+    "syntax": "html",
+    "input": "<lr-chart-3d selected-id=\"row-1\"></lr-chart-3d>",
+    "expected": "<lr-chart-3d selected-key=\"row-1\"></lr-chart-3d>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-chart-3d property selectedId",
+    "syntax": "react",
+    "input": "<lr-chart-3d selectedId={value} />",
+    "expected": "<lr-chart-3d selectedKey={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-dialog attribute without-close-button",
+    "syntax": "html",
+    "input": "<lr-dialog without-close-button></lr-dialog>",
+    "expected": "<lr-dialog without-close></lr-dialog>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-dialog property withoutCloseButton",
+    "syntax": "react",
+    "input": "<lr-dialog withoutCloseButton={value} />",
+    "expected": "<lr-dialog withoutClose={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-drawer attribute without-close-button",
+    "syntax": "html",
+    "input": "<lr-drawer without-close-button></lr-drawer>",
+    "expected": "<lr-drawer without-close></lr-drawer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-drawer property withoutCloseButton",
+    "syntax": "react",
+    "input": "<lr-drawer withoutCloseButton={value} />",
+    "expected": "<lr-drawer withoutClose={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-entity-card attribute without-focus-button",
+    "syntax": "html",
+    "input": "<lr-entity-card without-focus-button></lr-entity-card>",
+    "expected": "<lr-entity-card without-focus></lr-entity-card>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-entity-card property withoutFocusButton",
+    "syntax": "react",
+    "input": "<lr-entity-card withoutFocusButton={value} />",
+    "expected": "<lr-entity-card withoutFocus={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-entity-dossier attribute without-focus-button",
+    "syntax": "html",
+    "input": "<lr-entity-dossier without-focus-button></lr-entity-dossier>",
+    "expected": "<lr-entity-dossier without-focus></lr-entity-dossier>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-entity-dossier property withoutFocusButton",
+    "syntax": "react",
+    "input": "<lr-entity-dossier withoutFocusButton={value} />",
+    "expected": "<lr-entity-dossier withoutFocus={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-gantt attribute selected-id",
+    "syntax": "html",
+    "input": "<lr-gantt selected-id=\"alpha\"></lr-gantt>",
+    "expected": "<lr-gantt selected-key=\"alpha\"></lr-gantt>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-gantt property selectedId",
+    "syntax": "react",
+    "input": "<lr-gantt selectedId={value} />",
+    "expected": "<lr-gantt selectedKey={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sparkline attribute appearance",
+    "syntax": "html",
+    "input": "<lr-sparkline appearance=\"line\"></lr-sparkline>",
+    "expected": "<lr-sparkline fill-style=\"line\"></lr-sparkline>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-sparkline property appearance",
+    "syntax": "lit",
+    "input": "html`<lr-sparkline .appearance=${mode}></lr-sparkline>`;",
+    "expected": "html`<lr-sparkline .fillStyle=${mode}></lr-sparkline>`;",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart attribute selected-id",
+    "syntax": "html",
+    "input": "<lr-waterfall-chart selected-id=\"step-1\"></lr-waterfall-chart>",
+    "expected": "<lr-waterfall-chart selected-key=\"step-1\"></lr-waterfall-chart>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-waterfall-chart property selectedId",
+    "syntax": "react",
+    "input": "<lr-waterfall-chart selectedId={value} />",
+    "expected": "<lr-waterfall-chart selectedKey={value} />",
+    "reports": []
+  },
+  {
+    "entry": "reviews lr-image-editor attribute density",
+    "syntax": "html",
+    "input": "<lr-image-editor density=\"compact\"></lr-image-editor>",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:density"
+    ]
+  },
+  {
+    "entry": "reviews lr-image-editor property density",
+    "syntax": "lit",
+    "input": "html`<lr-image-editor .density=${mode}></lr-image-editor>`;",
+    "reports": [
+      "DEPRECATED_MEMBER_REVIEW:density"
+    ]
+  },
+  {
+    "entry": "renames lr-document-viewer attribute suppress-download",
+    "syntax": "html",
+    "input": "<lr-document-viewer suppress-download></lr-document-viewer>",
+    "expected": "<lr-document-viewer without-download></lr-document-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-document-viewer property suppressDownload",
+    "syntax": "react",
+    "input": "<lr-document-viewer suppressDownload={value} />",
+    "expected": "<lr-document-viewer withoutDownload={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-gauge attribute show-thresholds",
+    "syntax": "html",
+    "input": "<lr-gauge show-thresholds></lr-gauge>",
+    "expected": "<lr-gauge with-thresholds></lr-gauge>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-gauge property showThresholds",
+    "syntax": "react",
+    "input": "<lr-gauge showThresholds={value} />",
+    "expected": "<lr-gauge withThresholds={value} />",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-number-input attribute without-spin-buttons",
+    "syntax": "html",
+    "input": "<lr-number-input without-spin-buttons=\"false\"></lr-number-input>",
+    "expected": "<lr-number-input with-native-spin-buttons></lr-number-input>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-number-input property withoutSpinButtons",
+    "syntax": "lit",
+    "input": "html`<lr-number-input .withoutSpinButtons=${on}></lr-number-input>`;",
+    "reports": [
+      "POLARITY_REVIEW:withoutSpinButtons"
+    ]
+  },
+  {
+    "entry": "renames lr-pptx-viewer attribute show-notes",
+    "syntax": "html",
+    "input": "<lr-pptx-viewer show-notes></lr-pptx-viewer>",
+    "expected": "<lr-pptx-viewer with-notes></lr-pptx-viewer>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-pptx-viewer property showNotes",
+    "syntax": "react",
+    "input": "<lr-pptx-viewer showNotes={value} />",
+    "expected": "<lr-pptx-viewer withNotes={value} />",
+    "reports": []
   }
 ]

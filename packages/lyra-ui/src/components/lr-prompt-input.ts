@@ -14,16 +14,17 @@ export type { LyraMentionItem } from './utility/mention-popover/mention-popover.
 export type { LyraCatalog, LyraCatalogEntry } from '../internal/catalog-picker.js';
 export type { ChatComposerStatus } from '../internal/chat-composer-status.js';
 export * from './conversation/prompt-input/prompt-input.class.js';
-import './lr-attachment-chip.js';
+export type {} from './lr-attachment-chip.js';
 import './lr-attachment-trigger.js';
 import './lr-chat-composer.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
 import { LyraPromptInput } from './conversation/prompt-input/prompt-input.class.js';
 
-// The model, voice and source pickers, the queue and the suggestion popup register the first time
-// their data is set.
+// The attachment chips, model/voice/source pickers, queue and suggestion popup register the first
+// time their data is set.
 defineLazyChildren('prompt-input', {
+  'attachment-chip': () => import('./lr-attachment-chip.js'),
   'model-select': () => import('./lr-model-select.js'),
   'voice-picker': () => import('./lr-voice-picker.js'),
   'source-picker': () => import('./lr-source-picker.js'),

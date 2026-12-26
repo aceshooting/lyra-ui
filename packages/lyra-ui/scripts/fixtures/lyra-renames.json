@@ -8940,6 +8940,18 @@
           "to": "composerReadonly"
         },
         {
+          "tag": "lr-app-rail",
+          "kind": "attribute",
+          "from": "without-close-button",
+          "to": "without-close"
+        },
+        {
+          "tag": "lr-app-rail",
+          "kind": "property",
+          "from": "withoutCloseButton",
+          "to": "withoutClose"
+        },
+        {
           "tag": "lr-artifact-panel",
           "kind": "attribute",
           "from": "hide-restore",
@@ -8988,6 +9000,18 @@
           "kind": "property",
           "from": "showWeekNumbers",
           "to": "withWeekNumbers"
+        },
+        {
+          "tag": "lr-chart-3d",
+          "kind": "attribute",
+          "from": "selected-id",
+          "to": "selected-key"
+        },
+        {
+          "tag": "lr-chart-3d",
+          "kind": "property",
+          "from": "selectedId",
+          "to": "selectedKey"
         },
         {
           "tag": "lr-chat-composer",
@@ -9112,6 +9136,42 @@
           "polarity": "inverted"
         },
         {
+          "tag": "lr-dialog",
+          "kind": "attribute",
+          "from": "without-close-button",
+          "to": "without-close"
+        },
+        {
+          "tag": "lr-dialog",
+          "kind": "property",
+          "from": "withoutCloseButton",
+          "to": "withoutClose"
+        },
+        {
+          "tag": "lr-document-viewer",
+          "kind": "attribute",
+          "from": "suppress-download",
+          "to": "without-download"
+        },
+        {
+          "tag": "lr-document-viewer",
+          "kind": "property",
+          "from": "suppressDownload",
+          "to": "withoutDownload"
+        },
+        {
+          "tag": "lr-drawer",
+          "kind": "attribute",
+          "from": "without-close-button",
+          "to": "without-close"
+        },
+        {
+          "tag": "lr-drawer",
+          "kind": "property",
+          "from": "withoutCloseButton",
+          "to": "withoutClose"
+        },
+        {
           "tag": "lr-editable",
           "kind": "attribute",
           "from": "select-on-focus",
@@ -9138,6 +9198,30 @@
           "to": "withControls"
         },
         {
+          "tag": "lr-entity-card",
+          "kind": "attribute",
+          "from": "without-focus-button",
+          "to": "without-focus"
+        },
+        {
+          "tag": "lr-entity-card",
+          "kind": "property",
+          "from": "withoutFocusButton",
+          "to": "withoutFocus"
+        },
+        {
+          "tag": "lr-entity-dossier",
+          "kind": "attribute",
+          "from": "without-focus-button",
+          "to": "without-focus"
+        },
+        {
+          "tag": "lr-entity-dossier",
+          "kind": "property",
+          "from": "withoutFocusButton",
+          "to": "withoutFocus"
+        },
+        {
           "tag": "lr-env-list",
           "kind": "attribute",
           "from": "without-copy-button",
@@ -9160,6 +9244,30 @@
           "kind": "property",
           "from": "showTable",
           "to": "withDataTable"
+        },
+        {
+          "tag": "lr-gantt",
+          "kind": "attribute",
+          "from": "selected-id",
+          "to": "selected-key"
+        },
+        {
+          "tag": "lr-gantt",
+          "kind": "property",
+          "from": "selectedId",
+          "to": "selectedKey"
+        },
+        {
+          "tag": "lr-gauge",
+          "kind": "attribute",
+          "from": "show-thresholds",
+          "to": "with-thresholds"
+        },
+        {
+          "tag": "lr-gauge",
+          "kind": "property",
+          "from": "showThresholds",
+          "to": "withThresholds"
         },
         {
           "tag": "lr-key-value-input",
@@ -9212,6 +9320,32 @@
           "from": "showTimestamps",
           "to": "withoutTimestamps",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-number-input",
+          "kind": "attribute",
+          "from": "without-spin-buttons",
+          "to": "with-native-spin-buttons",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-number-input",
+          "kind": "property",
+          "from": "withoutSpinButtons",
+          "to": "withNativeSpinButtons",
+          "polarity": "inverted"
+        },
+        {
+          "tag": "lr-pptx-viewer",
+          "kind": "attribute",
+          "from": "show-notes",
+          "to": "with-notes"
+        },
+        {
+          "tag": "lr-pptx-viewer",
+          "kind": "property",
+          "from": "showNotes",
+          "to": "withNotes"
         },
         {
           "tag": "lr-prompt-input",
@@ -9314,6 +9448,18 @@
           "polarity": "inverted"
         },
         {
+          "tag": "lr-sparkline",
+          "kind": "attribute",
+          "from": "appearance",
+          "to": "fill-style"
+        },
+        {
+          "tag": "lr-sparkline",
+          "kind": "property",
+          "from": "appearance",
+          "to": "fillStyle"
+        },
+        {
           "tag": "lr-stack-trace",
           "kind": "attribute",
           "from": "without-copy-button",
@@ -9392,6 +9538,12 @@
         {
           "tag": "lr-waterfall-chart",
           "kind": "attribute",
+          "from": "selected-id",
+          "to": "selected-key"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "attribute",
           "from": "show-connectors",
           "to": "without-connectors",
           "polarity": "inverted"
@@ -9408,6 +9560,12 @@
           "from": "show-values",
           "to": "without-values",
           "polarity": "inverted"
+        },
+        {
+          "tag": "lr-waterfall-chart",
+          "kind": "property",
+          "from": "selectedId",
+          "to": "selectedKey"
         },
         {
           "tag": "lr-waterfall-chart",
@@ -9559,6 +9717,16 @@
           "tag": "lr-eval-dataset",
           "kind": "property",
           "name": "autoCorrect"
+        },
+        {
+          "tag": "lr-image-editor",
+          "kind": "attribute",
+          "name": "density"
+        },
+        {
+          "tag": "lr-image-editor",
+          "kind": "property",
+          "name": "density"
         },
         {
           "tag": "lr-prompt-studio",

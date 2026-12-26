@@ -305,16 +305,16 @@ const REVIEWED_CSS_DEFAULT_EQUIVALENCE_GROUPS = new Map([
       [
         '--connector-color',
         'var(--wa-color-neutral-fill-normal)',
-        'var(--lr-stepper-connector-color,var(--lr-color-neutral-fill-normal))',
+        'var(--lr-color-neutral-fill-normal)',
       ],
-      ['--connector-gap', '0.35em', 'var(--lr-stepper-connector-gap,var(--lr-size-0-35em))'],
+      ['--connector-gap', '0.35em', 'var(--lr-size-0-35em)'],
       [
         '--connector-width',
         'var(--wa-border-width-m)',
-        'var(--lr-stepper-connector-width,var(--lr-border-width-medium))',
+        'var(--lr-border-width-medium)',
       ],
-      ['--gap', 'var(--wa-space-l)', 'var(--lr-stepper-step-gap,var(--lr-space-m))'],
-      ['--marker-size', '2em', 'var(--lr-stepper-marker-size,var(--lr-size-2rem))'],
+      ['--gap', 'var(--wa-space-l)', 'var(--lr-space-m)'],
+      ['--marker-size', '2em', 'var(--lr-size-2rem)'],
     ],
   ],
   [

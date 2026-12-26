@@ -7,7 +7,8 @@ import { bdi, isolateText } from '../../../internal/bidi.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import {
   ENGINE_3D_PREFERENCE,
   ENGINE_3D_REASON_MESSAGE,
@@ -110,7 +111,7 @@ function readonlySnapshot(source: ReadonlySet<number>): ReadonlySet<number> {
  * Hidden categories remove rows from the view without changing the identity or source index of
  * the rows that remain, and a line breaks at a hidden row. The table shows 200 rows per page and
  * a keyboard cursor reaches every visible row, so no per-row DOM exists beyond the current page.
- * Programmatic writes to `selectedId` and `camera` are silent; user activation emits
+ * Programmatic writes to `selectedKey` and `camera` are silent; user activation emits
  * `lr-chart-row-select`, and camera gestures or the Fit control emit `lr-camera-change`.
  *
  * @customElement lr-chart-3d
@@ -144,6 +145,10 @@ function readonlySnapshot(source: ReadonlySet<number>): ReadonlySet<number> {
  * @since 30.0.0
  */
 export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    selectedId: 'selectedKey',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -223,14 +228,31 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   @property() label?: string | undefined;
 
   readonly #selectionGuard = new VetoWriteGuard();
+  #selectedKey = '';
   #selectedId = '';
 
-  /** ID of the selected source row, or empty for none. Programmatic writes do not emit events. */
-  @property({ attribute: 'selected-id' })
+  /** Key of the selected source row, or empty for none. Programmatic writes do not emit events.
+   * @default '' */
+  @property({ reflect: true, attribute: 'selected-key', converter: declaredDefaultConverter('') })
+  get selectedKey(): string { return this.#selectedKey; }
+  set selectedKey(key: string) {
+    const next = key ?? '';
+    const previous = this.#selectedKey;
+    this.#selectedKey = next;
+    markVetoGuardWrite(this.#selectionGuard);
+    if (previous !== next) this.requestUpdate('selectedKey', previous);
+  }
+
+  /** ID of the selected source row, or empty for none. @deprecated Use `selected-key` (`selectedKey`).
+   * @default '' */
+  @property({ attribute: 'selected-id', converter: declaredDefaultConverter('') })
   get selectedId(): string { return this.#selectedId; }
   set selectedId(id: string) {
-    this.#selectedId = id;
+    const next = id ?? '';
+    const previous = this.#selectedId;
+    this.#selectedId = next;
     markVetoGuardWrite(this.#selectionGuard);
+    if (previous !== next) this.requestUpdate('selectedId', previous);
   }
 
   /**
@@ -413,7 +435,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   #rebuildRows(): void {
     this.#rows = this.#admitted ? new Chart3dRows(this.#admitted, this.#hidden) : null;
-    this.cursor = Math.max(0, this.#rows?.visibleIndex(this.selectedId) ?? -1);
+    this.cursor = Math.max(0, this.#rows?.visibleIndex(this.selectedKey) ?? -1);
     this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
     this.#engineData = undefined;
     this.#engineInputs = [];
@@ -439,8 +461,8 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('selectedId') && this.#rows) {
-      const index = this.#rows.visibleIndex(this.selectedId);
+    if (changed.has('selectedKey') && this.#rows) {
+      const index = this.#rows.visibleIndex(this.selectedKey);
       if (index >= 0) {
         this.cursor = index;
         this.page = Math.floor(index / LARGE_DATA_PAGE_SIZE);
@@ -465,7 +487,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
         this.#engineData,
         this.renderRoot.querySelector<HTMLElement>('[part="engine"]') ?? undefined,
         this.engine,
-        this.#rows?.visibleIndex(this.selectedId) ?? -1,
+        this.#rows?.visibleIndex(this.selectedKey) ?? -1,
         this.focusWithin ? this.cursor : -1,
         this.#camera,
       );
@@ -548,7 +570,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
       commit: () => {
         if (!this.isConnected || this.#rows !== rows) return;
         this.#setCursor(index);
-        this.selectedId = row.id;
+        this.selectedKey = row.id;
         this.emit('lr-chart-row-select', detail);
       },
     });
@@ -611,7 +633,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
             const index = page.start + offset;
             const row = rows.row(index)!;
             return html`<tr part="row">
-              <th scope="row"><button part="row-button" type="button" data-id=${row.id} aria-pressed=${this.selectedId === row.id ? 'true' : 'false'} @click=${() => this.#activate(index, rows)}>${bdi(row.label)}</button></th>
+              <th scope="row"><button part="row-button" type="button" data-id=${row.id} aria-pressed=${this.selectedKey === row.id ? 'true' : 'false'} @click=${() => this.#activate(index, rows)}>${bdi(row.label)}</button></th>
               <td>${isolateText(this.#format(row.x), 'ltr')}</td>
               <td>${isolateText(this.#format(row.y), 'ltr')}</td>
               <td>${isolateText(this.#format(row.z), 'ltr')}</td>

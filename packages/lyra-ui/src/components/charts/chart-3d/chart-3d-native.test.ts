@@ -63,7 +63,7 @@ describe('lr-chart-3d actual companion integration', function () {
     expect(el.shadowRoot!.querySelectorAll('[part="engine"] canvas').length).to.equal(0);
     el.engine = 'webgl';
     const canvas = await ready(el);
-    const pixels = await capture(el, canvas, () => { el.selectedId = 'plain-center'; });
+    const pixels = await capture(el, canvas, () => { el.selectedKey = 'plain-center'; });
     expect(nearCenter(canvas, pixels, RED)).to.equal(true);
     expect(el.shadowRoot!.querySelectorAll('tbody tr').length).to.equal(3);
     const selected = oneEvent(el, 'lr-chart-row-select');
@@ -104,7 +104,7 @@ describe('lr-chart-3d actual companion integration', function () {
   it('N04 keeps one renderer through a real context loss, reports it once and repaints after restoration', async () => {
     const el = await fixture<LyraChart3d>(html`<lr-chart-3d data-lr-theme-scope engine="webgl" style=${scope} .data=${planar('lost')}></lr-chart-3d>`);
     const canvas = await ready(el);
-    expect(nearCenter(canvas, await capture(el, canvas, () => { el.selectedId = 'lost-center'; }), RED)).to.equal(true);
+    expect(nearCenter(canvas, await capture(el, canvas, () => { el.selectedKey = 'lost-center'; }), RED)).to.equal(true);
     const restore = await loseContext(el, canvas);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="engine-notice"]')?.textContent).to.contain('graphics context');

@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-dialog.js';
@@ -26,16 +27,18 @@ describe('mapped dialog compatibility', () => {
     await expect(el).to.be.accessible();
   });
 
-  it('supports no-header and without-close-button for the default close affordance', async () => {
+  it('supports no-header and without-close for the default close affordance', async () => {
     const noHeader = (await fixture(
       html`<lr-dialog open label="Title" no-header>Body</lr-dialog>`,
     )) as LyraDialog;
     expect((noHeader.shadowRoot!.querySelector('[part="header"]')) === (null)).to.equal(true);
 
     const noClose = (await fixture(
-      html`<lr-dialog open label="Title" without-close-button>Body</lr-dialog>`,
+      html`<lr-dialog open label="Title" without-close>Body</lr-dialog>`,
     )) as LyraDialog;
-    expect(noClose.withoutCloseButton).to.equal(true);
+    expect(noClose.withoutClose).to.equal(true);
+    expect(noClose.hasAttribute('without-close')).to.equal(true);
+    expect(noClose.hasAttribute('without-close-button')).to.equal(false);
     expect((noClose.shadowRoot!.querySelector('[part~="close-button"]')) === (null)).to.equal(true);
     expect(noClose.shadowRoot!.querySelector('[part="header"]')).to.exist;
   });
@@ -144,7 +147,7 @@ describe('mapped dialog compatibility', () => {
   it('defers lr-initial-focus while CSS-hidden and emits it once when rendered', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div style="display: none">
-        <lr-dialog label="Title" without-close-button><button id="hidden-dialog-target">Inside</button></lr-dialog>
+        <lr-dialog label="Title" without-close><button id="hidden-dialog-target">Inside</button></lr-dialog>
       </div>
     `);
     const el = wrapper.querySelector('lr-dialog') as LyraDialog;
@@ -167,7 +170,7 @@ describe('mapped dialog compatibility', () => {
 
   it('does not repeat lr-initial-focus during a synchronous reconnect', async () => {
     const el = (await fixture(
-      html`<lr-dialog label="Title" without-close-button><button id="reconnected-dialog-target">Inside</button></lr-dialog>`,
+      html`<lr-dialog label="Title" without-close><button id="reconnected-dialog-target">Inside</button></lr-dialog>`,
     )) as LyraDialog;
     let eventCount = 0;
     el.addEventListener('lr-initial-focus', () => eventCount++);
@@ -348,17 +351,43 @@ describe('lr-dialog renamed members', () => {
   const panelName = (el: LyraDialog): string | null =>
     el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('aria-label');
 
-  it('removes the close button with without-close-button and keeps it by default', async () => {
+  it('removes the close button with without-close and keeps deprecated without-close-button synced without reflection', async () => {
     const bare = await mount('<lr-dialog open label="Title">Body</lr-dialog>');
-    expect(bare.withoutCloseButton).to.be.false;
+    expect(bare.withoutClose).to.be.false;
     expect(closeButtons(bare)).to.equal(1);
+    expect(bare.hasAttribute('without-close')).to.be.false;
     expect(bare.hasAttribute('without-close-button')).to.be.false;
     await bare.close('api');
-    const without = await mount('<lr-dialog open label="Title" without-close-button>Body</lr-dialog>');
+
+    const without = await mount('<lr-dialog open label="Title" without-close>Body</lr-dialog>');
+    expect(without.withoutClose).to.be.true;
+    expect(without.withoutCloseButton).to.be.true;
+    expect(without.hasAttribute('without-close')).to.be.true;
+    expect(without.hasAttribute('without-close-button')).to.be.false;
     expect(closeButtons(without)).to.equal(0);
     expect('closable' in without).to.equal(false);
     await expect(without).to.be.accessible();
     await without.close('api');
+
+    const warnings = await captureDeprecationWarnings(
+      [{ tag: 'lr-dialog', kind: 'property', name: 'withoutCloseButton' }],
+      async () => {
+        const aliased = await mount('<lr-dialog open label="Title" without-close-button>Body</lr-dialog>');
+        expect(aliased.withoutClose).to.be.true;
+        expect(aliased.withoutCloseButton).to.be.true;
+        expect(aliased.hasAttribute('without-close')).to.be.true;
+        expect(closeButtons(aliased)).to.equal(0);
+        aliased.withoutCloseButton = false;
+        await aliased.updateComplete;
+        expect(aliased.withoutClose).to.be.false;
+        expect(aliased.hasAttribute('without-close')).to.be.false;
+        expect(closeButtons(aliased)).to.equal(1);
+        await aliased.close('api');
+      },
+    );
+    expect(warnings.map((warning) => warning.key)).to.deep.equal([
+      'lyra-deprecated:lr-dialog:property:withoutCloseButton',
+    ]);
   });
 
   it('names the panel through host aria-label while ignoring accessible-label', async () => {

@@ -39,7 +39,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape
   forwarded to both `lr-chunk-inspector` and `lr-provenance-panel`
 - `groupByRelation: boolean = false` (attribute `group-by-relation`) — forwarded to `lr-neighbor-list`
 - `expandable: boolean = false` — forwarded to `lr-neighbor-list`
-- `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — forwarded to
+- `withoutFocus: boolean = false` (attribute `without-focus`, reflected; legacy
+  `withoutFocusButton` / `without-focus-button` deprecated) — forwarded to
   `lr-entity-card`.
 - `headingLevel?: LyraHeadingLevel` (attribute `heading-level`) — forwarded to `lr-entity-card`'s
   title, so the entity heading can sit at the page's outline level; `'none'` drops its heading

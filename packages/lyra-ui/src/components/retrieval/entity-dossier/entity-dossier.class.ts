@@ -9,6 +9,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isNonBlankIdentity, isRecord } from '../retrieval-identity.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
@@ -161,6 +162,10 @@ export type LyraEntityDossierDisclosureDetail =
  * @since 4.1.0
  */
 export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutFocusButton: 'withoutFocus',
+  };
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -199,7 +204,10 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
   /** Forwarded to `lr-entity-card`'s own `headingLevel`, so the entity title can sit at the
    *  page's outline level (`none` drops its heading semantics). Unset, the card uses level 3. */
   @property({ attribute: 'heading-level' }) headingLevel?: LyraHeadingLevel;
-  /** Forwarded to `lr-entity-card`'s own `withoutFocusButton`. */
+  /** Forwarded to `lr-entity-card`'s own `withoutFocus`. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-focus' })
+  withoutFocus = false;
+  /** Forwarded to `lr-entity-card`'s own `withoutFocus`. @deprecated Use `without-focus`. */
   @property({ type: Boolean, attribute: 'without-focus-button' })
   withoutFocusButton = false;
 
@@ -303,7 +311,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
             .entity=${entity}
             .types=${this.types}
             .communityLabel=${this.communityLabel}
-            .withoutFocusButton=${this.withoutFocusButton}
+            .withoutFocus=${this.withoutFocus}
             .headingLevel=${this.headingLevel}
             .strings=${this.strings}
           ></lr-entity-card>

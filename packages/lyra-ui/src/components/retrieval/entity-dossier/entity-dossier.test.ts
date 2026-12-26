@@ -1,3 +1,4 @@
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
 import '../../lr-entity-dossier.js';
@@ -50,11 +51,12 @@ async function selectTab(el: LyraEntityDossier, index: number): Promise<void> {
   await el.updateComplete;
 }
 
-it('defaults to a null entity, empty collections, and withoutFocusButton=false', async () => {
+it('defaults to a null entity, empty collections, and withoutFocus=false', async () => {
   const el = (await fixture(html`<lr-entity-dossier></lr-entity-dossier>`)) as LyraEntityDossier;
   expect(el.entity).to.equal(null);
   expect(el.types).to.deep.equal([]);
   expect(el.communityLabel).to.equal('');
+  expect(el.withoutFocus).to.be.false;
   expect(el.withoutFocusButton).to.be.false;
   expect(el.confidence).to.equal(null);
   expect(el.neighbors).to.deep.equal([]);
@@ -73,30 +75,61 @@ it('renders the noData empty state and no tabs when entity is null', async () =>
   expect((el.shadowRoot!.querySelector('lr-tab-group')) == null).to.be.true;
 });
 
-it('renders lr-entity-card with entity/types/communityLabel/withoutFocusButton forwarded', async () => {
+it('renders lr-entity-card with entity/types/communityLabel/withoutFocus forwarded', async () => {
   const el = (await fixture(html`<lr-entity-dossier></lr-entity-dossier>`)) as LyraEntityDossier;
   el.entity = entity;
   el.types = [{ id: 'person', label: 'Person' }];
   el.communityLabel = 'Nobel laureates';
-  el.withoutFocusButton = true;
+  el.withoutFocus = true;
   await el.updateComplete;
+  expect(el.hasAttribute('without-focus')).to.equal(true);
+  expect(el.hasAttribute('without-focus-button')).to.equal(false);
   const card = el.shadowRoot!.querySelector('lr-entity-card') as LyraEntityCard;
   expect(card).to.exist;
   expect(card.entity).to.deep.equal(entity);
   expect(card.types).to.deep.equal([{ id: 'person', label: 'Person' }]);
   expect(card.communityLabel).to.equal('Nobel laureates');
-  expect(card.withoutFocusButton).to.be.true;
+  expect(card.withoutFocus).to.be.true;
 });
 
-it('honors the plain without-focus-button attribute form, not just a property binding', async () => {
+it('honors the plain without-focus attribute form, not just a property binding', async () => {
   const el = (await fixture(
-    html`<lr-entity-dossier without-focus-button></lr-entity-dossier>`,
+    html`<lr-entity-dossier without-focus></lr-entity-dossier>`,
   )) as LyraEntityDossier;
-  expect(el.withoutFocusButton).to.be.true;
+  expect(el.withoutFocus).to.be.true;
+  expect(el.hasAttribute('without-focus')).to.equal(true);
+  expect(el.hasAttribute('without-focus-button')).to.equal(false);
   el.entity = entity;
   await el.updateComplete;
   const card = el.shadowRoot!.querySelector('lr-entity-card') as LyraEntityCard;
-  expect(card.withoutFocusButton).to.be.true;
+  expect(card.withoutFocus).to.be.true;
+});
+
+it('keeps deprecated without-focus-button synced with without-focus without reflection and warns once in dev', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-entity-dossier', kind: 'property', name: 'withoutFocusButton' }],
+    async () => {
+      const el = (await fixture(
+        html`<lr-entity-dossier without-focus-button></lr-entity-dossier>`,
+      )) as LyraEntityDossier;
+      el.entity = entity;
+      await el.updateComplete;
+      expect(el.withoutFocus).to.equal(true);
+      expect(el.withoutFocusButton).to.equal(true);
+      expect(el.hasAttribute('without-focus')).to.equal(true);
+      const card = el.shadowRoot!.querySelector('lr-entity-card') as LyraEntityCard;
+      expect(card.withoutFocus).to.equal(true);
+
+      el.withoutFocusButton = false;
+      await el.updateComplete;
+      expect(el.withoutFocus).to.equal(false);
+      expect(el.hasAttribute('without-focus')).to.equal(false);
+      expect(card.withoutFocus).to.equal(false);
+    },
+  );
+  expect(warnings.map((warning) => warning.key)).to.deep.equal([
+    'lyra-deprecated:lr-entity-dossier:property:withoutFocusButton',
+  ]);
 });
 
 it('omits the confidence stat entirely when confidence is null (the default)', async () => {
@@ -407,13 +440,13 @@ it("contains the composed lr-tab-group's lr-activate on a real repeat pick of th
 });
 
 describe('lr-entity-dossier retired show-focus-button alias', () => {
-  const observe = (el: LyraEntityDossier): string => String((el.shadowRoot!.querySelector('lr-entity-card') as LyraEntityCard).withoutFocusButton);
+  const observe = (el: LyraEntityDossier): string => String((el.shadowRoot!.querySelector('lr-entity-card') as LyraEntityCard).withoutFocus);
   const mount = (markup: ReturnType<typeof html>) => fixture<LyraEntityDossier>(markup);
 
-  it('applies without-focus-button with canonical defaults', async () => {
+  it('applies without-focus with canonical defaults', async () => {
     let canonical = '';
     let plain = '';
-    canonical = observe(await mount(html`<lr-entity-dossier .entity=${entity} without-focus-button></lr-entity-dossier>`));
+    canonical = observe(await mount(html`<lr-entity-dossier .entity=${entity} without-focus></lr-entity-dossier>`));
     plain = observe(await mount(html`<lr-entity-dossier .entity=${entity}></lr-entity-dossier>`));
     expect(canonical).to.not.equal(plain);
   });

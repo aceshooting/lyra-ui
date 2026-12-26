@@ -53,7 +53,7 @@ export function createTransientDialog(
   // Escape, the backdrop and the cancel button as equal dismissal paths.
   dialog.lightDismiss = true;
   // Cancel, Escape and the backdrop already dismiss, so the header carries only the title.
-  dialog.withoutCloseButton = true;
+  dialog.withoutClose = true;
   dialog.label = options.title;
   dialog.headingLevel = options.headingLevel ?? '2';
   if (options.size) dialog.size = options.size;

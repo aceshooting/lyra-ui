@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraAppRail } from './app-rail.class.js';
 import '../../lr-app-rail.js';
@@ -32,25 +33,70 @@ function shadowActive(rail: LyraAppRail): string {
   return active ? active.getAttribute('part') ?? active.localName : document.activeElement?.localName ?? 'null';
 }
 
-async function mobileRail(withoutCloseButton: boolean, withoutToggle = false): Promise<LyraAppRail> {
+async function mobileRail(withoutClose: boolean, withoutToggle = false): Promise<LyraAppRail> {
   const rail = await fixture<LyraAppRail>(html`<lr-app-rail
-    ?without-close-button=${withoutCloseButton} ?without-toggle=${withoutToggle}
+    ?without-close=${withoutClose} ?without-toggle=${withoutToggle}
     style="--lr-transition-base:0ms"><button id="item">Inbox</button></lr-app-rail>`);
   setMobile(rail, true);
   await rail.updateComplete;
   return rail;
 }
 
-it('defaults withoutCloseButton to false and reflects it', async () => {
+it('defaults withoutClose to false, reflects without-close, and never reflects deprecated without-close-button', async () => {
   const rail = await fixture<LyraAppRail>(html`<lr-app-rail></lr-app-rail>`);
+  expect(rail.withoutClose).to.equal(false);
   expect(rail.withoutCloseButton).to.equal(false);
+  expect(rail.hasAttribute('without-close')).to.equal(false);
   expect(rail.hasAttribute('without-close-button')).to.equal(false);
-  rail.withoutCloseButton = true;
+  rail.withoutClose = true;
   await rail.updateComplete;
-  expect(rail.hasAttribute('without-close-button')).to.equal(true);
+  expect(rail.hasAttribute('without-close')).to.equal(true);
+  expect(rail.hasAttribute('without-close-button')).to.equal(false);
+  expect(rail.withoutCloseButton).to.equal(true);
 });
 
-it('keeps the in-panel close control when without-close-button is unset', async () => {
+it('keeps deprecated without-close-button synced with without-close without reflection and warns once in dev', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-app-rail', kind: 'property', name: 'withoutCloseButton' }],
+    async () => {
+      const authored = await fixture<LyraAppRail>(html`<lr-app-rail without-close-button style="--lr-transition-base:0ms"><button id="item">Inbox</button></lr-app-rail>`);
+      setMobile(authored, true);
+      authored.open = true;
+      await authored.updateComplete;
+      expect(authored.withoutClose).to.equal(true);
+      expect(authored.withoutCloseButton).to.equal(true);
+      expect(authored.hasAttribute('without-close')).to.equal(true);
+      expect(getComputedStyle(toggleOf(authored)).display).to.equal('none');
+
+      authored.removeAttribute('without-close-button');
+      await authored.updateComplete;
+      expect(authored.withoutClose).to.equal(false);
+      expect(authored.hasAttribute('without-close')).to.equal(false);
+      expect(getComputedStyle(toggleOf(authored)).display).to.not.equal('none');
+
+      const rail = await mobileRail(false);
+      rail.open = true;
+      await rail.updateComplete;
+      rail.withoutCloseButton = true;
+      await rail.updateComplete;
+      expect(rail.withoutClose).to.equal(true);
+      expect(rail.hasAttribute('without-close')).to.equal(true);
+      expect(rail.hasAttribute('without-close-button')).to.equal(false);
+      expect(getComputedStyle(toggleOf(rail)).display).to.equal('none');
+
+      rail.withoutCloseButton = false;
+      await rail.updateComplete;
+      expect(rail.withoutClose).to.equal(false);
+      expect(rail.hasAttribute('without-close')).to.equal(false);
+      expect(getComputedStyle(toggleOf(rail)).display).to.not.equal('none');
+    },
+  );
+  expect(warnings.map((warning) => warning.key)).to.deep.equal([
+    'lyra-deprecated:lr-app-rail:property:withoutCloseButton',
+  ]);
+});
+
+it('keeps the in-panel close control when without-close is unset', async () => {
   const rail = await mobileRail(false);
   rail.open = true;
   await rail.updateComplete;
@@ -80,7 +126,7 @@ it('also hides the open-state close control when without-toggle is set', async (
 });
 
 it('has no effect outside mobile mode', async () => {
-  const rail = await fixture<LyraAppRail>(html`<lr-app-rail without-close-button><button>Inbox</button></lr-app-rail>`);
+  const rail = await fixture<LyraAppRail>(html`<lr-app-rail without-close><button>Inbox</button></lr-app-rail>`);
   expect(rail.mode).to.equal('full');
   expect(getComputedStyle(toggleOf(rail)).display).to.equal('none');
   expect(rail.shadowRoot!.querySelector('[part="base"]')).to.not.equal(null);

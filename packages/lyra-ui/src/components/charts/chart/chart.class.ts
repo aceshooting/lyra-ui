@@ -29,7 +29,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import { chartDataTableVisible } from './chart-data-table.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { type LyraChartLegendKey, emitPreparedSourceSelection as emitSourceSelection, type LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import { enrichDatasetVisibilityProposal, resolveCanonicalHiddenDatasets } from './chart-keyed-visibility.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
@@ -708,8 +708,20 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Complete cartesian axis visibility, independent of grid (`y` also controls `y2`). */
   @property({ converter: { fromAttribute: (value) => normalizeChartGrid(value) } })
   axes: LyraChartAxes = 'both';
-  /** Plot density on the shared size scale (`s` and smaller use compact cartesian layout). */
-  @property() size: LyraSize = 'm';
+  #size: LyraSize = 'm';
+  /** Plot density on the shared size scale (`s` and smaller use compact cartesian layout).
+   * @default 'm' */
+  @property({ reflect: true, converter: requiredSizeConverter })
+  get size(): LyraSize {
+    return this.#size;
+  }
+  set size(next: LyraSize) {
+    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
+    const previous = this.#size;
+    if (previous === normalized) return;
+    this.#size = normalized;
+    this.requestUpdate('size', previous);
+  }
   /** Chart.js index axis (`'y'` renders horizontal bars/lines). */
   @property({ attribute: 'index-axis' }) indexAxis: LyraChartIndexAxis = 'x';
   /** Accessible chart label. A host `aria-label` still has highest precedence. */

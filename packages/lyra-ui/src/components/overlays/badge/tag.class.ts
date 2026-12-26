@@ -9,6 +9,8 @@ import {
   nearestExternalFocusTarget,
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { SEMANTIC_VARIANT_VALUES } from '../../../internal/semantic-variant.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { closeIcon } from '../../../internal/icons.js';
 import type { LyraVariant } from '../../../internal/variants.js';
@@ -27,6 +29,8 @@ export interface LyraTagEventMap {
 
 /** Badge tones plus Shoelace's tag-only plain-text treatment. */
 export type TagVariant = BadgeVariant | 'text';
+
+const TAG_VARIANT = literalSetConverter<TagVariant>([...SEMANTIC_VARIANT_VALUES, 'text'], 'neutral');
 
 /** `<lr-tag>` — the compact badge treatment with tag semantics: the same `variant`/`size`/
  * `appearance`/`pill`/`attention` surface as `<lr-badge>`, plus an optional remove affordance for
@@ -81,6 +85,21 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     withRemove: { attribute: 'with-remove', type: Boolean, noAccessor: true },
     removable: { attribute: 'removable', type: Boolean, noAccessor: true },
   };
+
+  /** Semantic palette plus Shoelace's tag-only `'text'` treatment. Unsupported values normalize
+   * to `'neutral'`.
+   * @default 'neutral' */
+  @property({ reflect: true, converter: TAG_VARIANT })
+  override get variant(): TagVariant {
+    return super.variant;
+  }
+  override set variant(next: TagVariant) {
+    super.variant = next;
+  }
+
+  protected override normalizeVariant(next: unknown): TagVariant {
+    return TAG_VARIANT.normalizeReflected(this, 'variant', next);
+  }
 
   protected override get effectiveVariant(): LyraVariant {
     return this.variant === 'text' ? 'neutral' : super.effectiveVariant;

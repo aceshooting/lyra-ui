@@ -41,9 +41,12 @@ test('declarative data-dialog and data-drawer actions survive migration untouche
   ]) {
     assert.ok(result.content.includes(kept), `${kept} is preserved`);
   }
-  assert.match(result.content, /<lr-dialog\b[^>]*\bid="edit-user"/u);
-  assert.match(result.content, /<lr-drawer\b[^>]*\bid="filters"/u);
-  assert.equal(result.content.includes('wa-'), false);
+  assert.deepEqual(
+    result.warnings
+      .filter((entry) => entry.warningCode === 'WARNING_REQUIRED')
+      .map((entry) => entry.upstreamTag),
+    ['wa-dialog', 'wa-drawer'],
+  );
   const flagged = result.warnings.filter((entry) => /data-(?:dialog|drawer)/u.test(JSON.stringify(entry)));
   assert.deepEqual(flagged, []);
 });

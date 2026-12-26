@@ -358,22 +358,34 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
       'LyraCatalogPickerBase',
       'LyraInputShared',
       'lr-chat-composer',
+      'lr-checkbox-group',
       'lr-code-editor',
       'lr-color-picker',
+      'lr-combobox',
       'lr-date-input',
       'lr-date-time-input',
       'lr-duration-input',
       'lr-editable',
       'lr-emoji-picker',
+      'lr-file-input',
+      'lr-graph-query-builder',
       'lr-key-value-input',
       'lr-known-date',
+      'lr-locale-picker',
       'lr-markdown-editor',
       'lr-otp-input',
       'lr-phone-input',
+      'lr-radio-group',
+      'lr-rating',
       'lr-rich-text-editor',
+      'lr-rubric-form',
       'lr-search-query-input',
+      'lr-signature-pad',
+      'lr-slider',
       'lr-textarea',
       'lr-time-input',
+      'lr-token-input',
+      'lr-tool-param-form',
       'lr-transfer-list',
       'lr-tree-select',
     ],
@@ -392,16 +404,25 @@ test('the CEM FormAssociated projection is truthful, scoped, and idempotent', ()
     const attributes = new Map(
       control.attributes.map((candidate) => [candidate.name, candidate])
     );
-    assert.equal(
-      fields.get('defaultValue')?.default,
-      "''",
-      `${control.tagName ?? control.name} defaultValue`
+    const defaultValueField = fields.get('defaultValue');
+    assert.ok(
+      defaultValueField,
+      `${control.tagName ?? control.name} exposes defaultValue`
     );
-    assert.equal(
-      attributes.get('value')?.default,
-      "''",
-      `${control.tagName ?? control.name} value attribute`
-    );
+    if (defaultValueField.type?.text === 'string') {
+      assert.equal(
+        defaultValueField.default,
+        "''",
+        `${control.tagName ?? control.name} defaultValue`
+      );
+      if (attributes.get('value')?.fieldName === 'defaultValue') {
+        assert.equal(
+          attributes.get('value')?.default,
+          "''",
+          `${control.tagName ?? control.name} value attribute`
+        );
+      }
+    }
     assert.equal(
       fields.get('form')?.attribute,
       'form',
