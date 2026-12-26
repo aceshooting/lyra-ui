@@ -156,3 +156,30 @@ it('tolerates focus requests when an unregistered control lives in a detached vi
     iframe.remove();
   }
 });
+
+it('strips trailing ASCII, CJK, and Urdu stops in linear time when composing score accessible labels', async () => {
+  const el = document.createElement('lr-rubric-form') as LyraRubricForm;
+  const longDots = `${'.'.repeat(20_000)}end`;
+  el.keys = [
+    { key: 's1', type: 'score', label: 'Clarity...', description: 'Rate clarity。', required: true },
+    { key: 's2', type: 'score', label: `${longDots}۔`, description: 'Linear scan', min: 1, max: 3, step: 1 },
+    { key: 's3', type: 'score', label: '...', description: 'All stops' },
+  ];
+  document.body.append(el);
+  try {
+    await el.updateComplete;
+    const controls = el.shadowRoot!.querySelectorAll<HTMLElement>('.control');
+    expect(controls.length).to.equal(3);
+    const label1 = controls[0]!.getAttribute('label') ?? '';
+    const label2 = controls[1]!.getAttribute('label') ?? '';
+    const label3 = controls[2]!.getAttribute('label') ?? '';
+    expect(label1.includes('Clarity..')).to.equal(false);
+    expect(label1.includes('Clarity')).to.equal(true);
+    expect(label1.includes('Rate clarity')).to.equal(true);
+    expect(label2.includes(longDots)).to.equal(true);
+    expect(label2.includes('۔')).to.equal(false);
+    expect(label3.includes('All stops')).to.equal(true);
+  } finally {
+    el.remove();
+  }
+});

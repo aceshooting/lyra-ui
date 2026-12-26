@@ -191,7 +191,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
       { removeEventListener() {}, play() {}, pause() {} },
     ]) {
       el.media = invalid as unknown as HTMLMediaElement;
-      expect(el.media).to.equal(null);
+      expect(el.media === null).to.equal(true);
     }
 
     const fake = createFakeMedia();
@@ -208,7 +208,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
     const el = await fixture<LyraAudioWaveform>(
       html`<lr-audio-waveform src="javascript:bad" .data=${wav()} .peaks=${PEAKS} .media=${fake.media}></lr-audio-waveform>`,
     );
-    expect(el.shadowRoot!.querySelector('audio')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('audio') === null).to.equal(true);
     expect(part(el, 'empty')).to.equal(null);
     expect(part(el, 'error')).to.equal(null);
     expect(el.duration).to.equal(12);
@@ -218,7 +218,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
     // Changing data/src while external media is active does not break playback or show sourceUnsafe.
     el.data = null;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('audio')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('audio') === null).to.equal(true);
     expect(part(el, 'error')).to.equal(null);
 
     // Clearing media reveals the underlying unsafe src and reports the media error.
@@ -241,7 +241,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
     expect(internalAudio).to.not.equal(null);
     el.media = fake.media;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('audio')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('audio') === null).to.equal(true);
     expect(el.duration).to.equal(12);
   });
 
@@ -510,7 +510,7 @@ describe('<lr-audio-waveform> external host-owned media', () => {
     const iframeDoc = iframe.contentDocument!;
     const iframeAudio = iframeDoc.createElement('audio');
     el.media = iframeAudio;
-    expect(el.media).to.equal(iframeAudio);
+    expect(el.media === iframeAudio).to.equal(true);
     const iframePlay = oneEvent(el, 'play');
     iframeAudio.dispatchEvent(new iframeDoc.defaultView!.Event('play'));
     const relayedEvent = await iframePlay;
@@ -660,7 +660,7 @@ describe('<lr-audio-waveform> controlled mode and cancelable lr-seek', () => {
     // Controlled mode without peaks hides [part="empty"] when duration > 0 and keeps play inactive.
     const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform duration="60" current-time="15"></lr-audio-waveform>`);
     expect(part(el, 'empty')).to.equal(null);
-    expect(el.shadowRoot!.querySelector('audio')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('audio') === null).to.equal(true);
     expect(el.duration).to.equal(60);
     expect(el.currentTime).to.equal(15);
     expect(part<HTMLButtonElement>(el, 'play-button')!.disabled).to.equal(true);
@@ -795,7 +795,7 @@ describe('<lr-audio-waveform> without-controls', () => {
     el.focus();
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('seek');
     el.blur();
-    expect(el.shadowRoot!.activeElement).to.equal(null);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
     el.click();
     expect(fake.plays()).to.equal(0);
 

@@ -73,6 +73,13 @@ const RUBRIC_CHILD_EVENTS = Object.freeze([
   ...BUILDER_CHILD_FOCUS_EVENTS,
   'lr-change-request',
 ]);
+const TRAILING_STOPS = new Set(['.', '。', '۔']);
+
+function stripTrailingStops(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_STOPS.has(text[end - 1]!)) end -= 1;
+  return text.slice(0, end);
+}
 
 export interface RubricKeyOption {
   readonly value: string;
@@ -1169,7 +1176,7 @@ export class LyraRubricForm extends FormAssociated(
       .filter((value): value is string => Boolean(value));
     const accessibleLabel = labelParts.reduce((acc, part, index) => {
       if (index === 0) return part;
-      const trimmed = acc.replace(/[.。۔]+$/u, '');
+      const trimmed = stripTrailingStops(acc);
       return `${trimmed}${separator}${part}`;
     }, '');
     if (this.isSegmentedScore(k)) {
