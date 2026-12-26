@@ -55,7 +55,11 @@ export function defineLazyChildren(owner: string, loaders: LazyChildLoaders): vo
  * children costs one selector query, so hosts that update often still gate the call on a cheap
  * condition for the state that renders those children.
  */
-export function loadLazyChildren(owner: string | LazyChildLoaders, root: ParentNode): Promise<boolean> | undefined {
+export function loadLazyChildren(
+  owner: string | LazyChildLoaders,
+  root: ParentNode | null | undefined,
+): Promise<boolean> | undefined {
+  if (!root || typeof root.querySelector !== 'function') return undefined;
   let children: LazyChildren | undefined;
   if (typeof owner === 'string') {
     children = owners.get(owner);
@@ -108,7 +112,7 @@ export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
 
 /** Triggers lazy child registration for `host`'s render root and records any active load. */
 export function ensureLazyChildren(
-  host: Element & { readonly renderRoot: ParentNode },
+  host: Element & { readonly renderRoot?: ParentNode | null },
   owner: string | LazyChildLoaders,
 ): void {
   const pending = loadLazyChildren(owner, host.renderRoot);

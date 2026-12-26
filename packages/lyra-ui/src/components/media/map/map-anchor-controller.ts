@@ -1,8 +1,7 @@
-import { css, html, type TemplateResult } from 'lit';
+import { css } from 'lit';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { closeIcon } from '../../../internal/icons.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import {
   mapAnchorClosePlacement,
@@ -1119,17 +1118,4 @@ export function createChildAnchors(
     engineReady: () => session.styleLoaded || session.engine.mapLoadEmitted,
     canvas: () => { try { return (session.map?.getCanvas?.() as HTMLCanvasElement | undefined) ?? null; } catch { return null; } },
   }, placement.childSet);
-}
-
-/** The `anchorClosable` action: localized text, or an icon button named by the same string. */
-export function renderAnchorClose(
-  host: MapHost,
-  view: Pick<MapServices['view'], 'localize'>,
-  onClose: () => void,
-): TemplateResult {
-  if (host.shadowRoot) adoptStyles(host.shadowRoot, mapAnchorSurfaceStyles.cssText);
-  return host.anchorCloseAppearance === 'icon'
-    ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${view.localize('close')} @click=${onClose}
-        ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
-    : html`<button type="button" part="anchor-close" @click=${onClose}>${view.localize('close')}</button>`;
 }

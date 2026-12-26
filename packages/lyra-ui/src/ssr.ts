@@ -197,6 +197,9 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('animated-image')]: {
     canvas: 'after-hydration', // decodes and paints animation frames onto a 2D canvas surface
   },
+  [tag('audio-player')]: {
+    mediaPlayback: 'after-hydration', // binds native audio playback, seeking, and playlist auto-advance after hydration
+  },
   [tag('audio-waveform')]: {
     canvas: 'after-hydration', // paints peaks after measuring the waveform track
     mediaPlayback: 'after-hydration', // native metadata enables the custom seek and trim controls
@@ -378,6 +381,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('mind-map')]: {
     layoutMeasurement: 'after-hydration', // resolves live computed token units and SVG geometry after hydration
     observers: 'after-hydration', // tracks allocation changes for fitted radial/tree layout
+  },
+  [tag('org-chart')]: {
+    layoutMeasurement: 'after-hydration', // measures viewport bounds to fit and center the chart after hydration
+    observers: 'after-hydration', // ResizeObserver tracks viewport allocation for zoom-to-fit and minimap bounds
   },
   [tag('realtime-session')]: {
     canvas: 'after-hydration', // composes lr-audio-visualizer, whose waveform paints onto a 2D canvas

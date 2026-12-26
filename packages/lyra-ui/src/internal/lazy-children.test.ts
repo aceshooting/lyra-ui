@@ -87,4 +87,13 @@ describe('loadLazyChildren', () => {
     expect(loadLazyChildren(loaders, root)).to.equal(undefined);
     expect(scans).to.equal(2);
   });
+
+  it('returns undefined without throwing when the root is absent or cannot be queried', () => {
+    let attempts = 0;
+    const loaders: LazyChildLoaders = { 'lazy-child-no-root': () => { attempts += 1; return Promise.resolve(); } };
+    expect(loadLazyChildren(loaders, undefined)).to.equal(undefined);
+    expect(loadLazyChildren(loaders, null)).to.equal(undefined);
+    expect(loadLazyChildren(loaders, {} as ParentNode)).to.equal(undefined);
+    expect(attempts).to.equal(0);
+  });
 });

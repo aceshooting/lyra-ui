@@ -220,8 +220,8 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
     if (!this.renderRoot) return;
+    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list');
     const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     if (changed.has('items')) this.repairItemFocus(heading);
     // Switching a mode, or a row between link and button, replaces the focused control.

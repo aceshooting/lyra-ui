@@ -11,7 +11,6 @@ import { html } from 'lit';
 import { chromium } from 'playwright';
 import {
   currencyPickerSsrCatalog,
-  currencyPickerSsrTemplate,
   packageDir,
   registrationDistPath,
   renderSsrMatrix,
@@ -70,10 +69,128 @@ if (hydrationTag) {
     `unknown hydration probe tag: ${hydrationTag}`
   );
 }
+// Shared between server SSR rendering and browser Lit `hydrate()` so property-bound probes produce
+// identical template digests and hydrate through the documented `@lit-labs/ssr-client` path.
+function buildPopulatedProbeTemplate(tag, litHtml, currencyCatalog) {
+  switch (tag) {
+    case 'lr-currency-picker':
+      return litHtml`<lr-currency-picker
+    data-ssr-probe="lr-currency-picker"
+    .currencies=${currencyCatalog}
+    value="USD"
+    name="currency"
+    form="currency-hydration-form"
+    label="Billing currency"
+    hint="For estimates"
+  ></lr-currency-picker>`;
+    case 'lr-flow-canvas':
+      return litHtml`<lr-flow-canvas
+          data-ssr-probe="lr-flow-canvas"
+          .nodes=${[
+            { id: 'fetch', data: { label: 'Fetch' }, position: { x: 0, y: 0 } },
+            {
+              id: 'answer',
+              data: { label: 'Answer' },
+              position: { x: 240, y: 0 },
+            },
+          ]}
+          .edges=${[{ id: 'fetch-answer', source: 'fetch', target: 'answer' }]}
+          ><span hidden data-ssr-light="lr-flow-canvas"></span
+        ></lr-flow-canvas>`;
+    case 'lr-dashboard-grid':
+      return litHtml`<lr-dashboard-grid
+          data-ssr-probe="lr-dashboard-grid"
+          .layout=${[
+            { cellId: 'summary', x: 0, y: 0, w: 3, h: 1, label: 'Summary' },
+          ]}
+          ><span hidden data-ssr-light="lr-dashboard-grid"></span
+        ></lr-dashboard-grid>`;
+    case 'lr-table':
+      return litHtml`<lr-table
+          data-ssr-probe="lr-table"
+          aria-label="Documents"
+          .columns=${[{ key: 'name', label: 'Name', cell: (row) => row.name }]}
+          .rows=${[{ name: 'Alpha.pdf' }]}
+          ><span hidden data-ssr-light="lr-table"></span
+        ></lr-table>`;
+    case 'lr-document-library':
+      return litHtml`<lr-document-library
+          data-ssr-probe="lr-document-library"
+          .documents=${[
+            { id: 'alpha', name: 'Alpha.pdf', mimeType: 'application/pdf' },
+          ]}
+          ><span hidden data-ssr-light="lr-document-library"></span
+        ></lr-document-library>`;
+    case 'lr-emoji-picker':
+      return litHtml`<lr-emoji-picker
+          data-ssr-probe="lr-emoji-picker"
+          .groups=${[
+            {
+              key: 'faces',
+              label: 'Faces',
+              emojis: Array.from({ length: 200 }, (_value, index) => ({
+                emoji: '😀',
+                name: `face-${index}`,
+              })),
+            },
+          ]}
+          ><span hidden data-ssr-light="lr-emoji-picker"></span
+        ></lr-emoji-picker>`;
+    case 'lr-virtual-list':
+      return litHtml`<lr-virtual-list
+          data-ssr-probe="lr-virtual-list"
+          aria-label="Results"
+          row-height="48"
+          .items=${['Alpha', 'Beta']}
+          .renderItem=${(item) => item}
+          ><span hidden data-ssr-light="lr-virtual-list"></span
+        ></lr-virtual-list>`;
+    case 'lr-video-playlist':
+      return litHtml`<lr-video-playlist
+          data-ssr-probe="lr-video-playlist"
+          .items=${[
+            {
+              title: 'Server introduction',
+              duration: 125,
+            },
+            { title: 'Unavailable lesson', unavailable: true },
+          ]}
+          ><lr-video
+            data-ssr-light="lr-video-playlist"
+            title="Server introduction"
+          ></lr-video
+          ><lr-video title="Unavailable lesson" inert></lr-video
+        ></lr-video-playlist>`;
+    case 'lr-multi-split':
+      return litHtml`<lr-multi-split data-ssr-probe="lr-multi-split" .sizes=${[50, 50]}
+          ><section data-ssr-light="lr-multi-split">One</section>
+          <section>Two</section></lr-multi-split
+        >`;
+    default:
+      return undefined;
+  }
+}
+
+const propertyBoundProbeTags = [
+  'lr-currency-picker',
+  'lr-flow-canvas',
+  'lr-dashboard-grid',
+  'lr-table',
+  'lr-document-library',
+  'lr-emoji-picker',
+  'lr-virtual-list',
+  'lr-video-playlist',
+  'lr-multi-split',
+];
+
 const statefulProbeMarkup = new Map([
   [
     'lr-currency-picker',
-    await collectResult(render(currencyPickerSsrTemplate(), { elementRenderers })),
+    await collectResult(
+      render(buildPopulatedProbeTemplate('lr-currency-picker', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
+    ),
   ],
   [
     'lr-copy-button',
@@ -374,105 +491,49 @@ const statefulProbeMarkup = new Map([
   [
     'lr-flow-canvas',
     await collectResult(
-      render(
-        html`<lr-flow-canvas
-          data-ssr-probe="lr-flow-canvas"
-          .nodes=${[
-            { id: 'fetch', data: { label: 'Fetch' }, position: { x: 0, y: 0 } },
-            {
-              id: 'answer',
-              data: { label: 'Answer' },
-              position: { x: 240, y: 0 },
-            },
-          ]}
-          .edges=${[{ id: 'fetch-answer', source: 'fetch', target: 'answer' }]}
-          ><span hidden data-ssr-light="lr-flow-canvas"></span
-        ></lr-flow-canvas>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-flow-canvas', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
     'lr-dashboard-grid',
     await collectResult(
-      render(
-        html`<lr-dashboard-grid
-          data-ssr-probe="lr-dashboard-grid"
-          .layout=${[
-            { cellId: 'summary', x: 0, y: 0, w: 3, h: 1, label: 'Summary' },
-          ]}
-          ><span hidden data-ssr-light="lr-dashboard-grid"></span
-        ></lr-dashboard-grid>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-dashboard-grid', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
     'lr-table',
     await collectResult(
-      render(
-        html`<lr-table
-          data-ssr-probe="lr-table"
-          aria-label="Documents"
-          .columns=${[{ key: 'name', label: 'Name', cell: (row) => row.name }]}
-          .rows=${[{ name: 'Alpha.pdf' }]}
-          ><span hidden data-ssr-light="lr-table"></span
-        ></lr-table>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-table', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
     'lr-document-library',
     await collectResult(
-      render(
-        html`<lr-document-library
-          data-ssr-probe="lr-document-library"
-          .documents=${[
-            { id: 'alpha', name: 'Alpha.pdf', mimeType: 'application/pdf' },
-          ]}
-          ><span hidden data-ssr-light="lr-document-library"></span
-        ></lr-document-library>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-document-library', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
     'lr-emoji-picker',
     await collectResult(
-      render(
-        html`<lr-emoji-picker
-          data-ssr-probe="lr-emoji-picker"
-          .groups=${[
-            {
-              key: 'faces',
-              label: 'Faces',
-              emojis: Array.from({ length: 200 }, (_value, index) => ({
-                emoji: '😀',
-                name: `face-${index}`,
-              })),
-            },
-          ]}
-          ><span hidden data-ssr-light="lr-emoji-picker"></span
-        ></lr-emoji-picker>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-emoji-picker', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
     'lr-virtual-list',
     await collectResult(
-      render(
-        html`<lr-virtual-list
-          data-ssr-probe="lr-virtual-list"
-          aria-label="Results"
-          row-height="48"
-          .items=${['Alpha', 'Beta']}
-          .renderItem=${(item) => item}
-          ><span hidden data-ssr-light="lr-virtual-list"></span
-        ></lr-virtual-list>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-virtual-list', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
@@ -489,24 +550,9 @@ const statefulProbeMarkup = new Map([
   [
     'lr-video-playlist',
     await collectResult(
-      render(
-        html`<lr-video-playlist
-          data-ssr-probe="lr-video-playlist"
-          .items=${[
-            {
-              title: 'Server introduction',
-              duration: 125,
-            },
-            { title: 'Unavailable lesson', unavailable: true },
-          ]}
-          ><lr-video
-            data-ssr-light="lr-video-playlist"
-            title="Server introduction"
-          ></lr-video
-          ><lr-video title="Unavailable lesson" inert></lr-video
-        ></lr-video-playlist>`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-video-playlist', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
@@ -552,13 +598,9 @@ const statefulProbeMarkup = new Map([
   [
     'lr-multi-split',
     await collectResult(
-      render(
-        html`<lr-multi-split data-ssr-probe="lr-multi-split" .sizes=${[50, 50]}
-          ><section data-ssr-light="lr-multi-split">One</section>
-          <section>Two</section></lr-multi-split
-        >`,
-        { elementRenderers }
-      )
+      render(buildPopulatedProbeTemplate('lr-multi-split', html, currencyPickerSsrCatalog), {
+        elementRenderers,
+      })
     ),
   ],
   [
@@ -774,6 +816,7 @@ const importMap = {
         }
       )
     ),
+    '@lit-labs/ssr-client': '/modules/ssr-client/index.js',
     '@lit-labs/ssr-client/': '/modules/ssr-client/',
     '@lit/reactive-element': '/modules/reactive-element/reactive-element.js',
     '@lit/reactive-element/': '/modules/reactive-element/',
@@ -822,60 +865,7 @@ const documentHtml = `<!doctype html>
     <form id="currency-hydration-form"></form>
     ${fixtureMarkup}
     <script>
-      // Property bindings do not serialize as attributes. Restore each populated probe's public
-      // model on the still-unupgraded host so its first browser render is meaningfully comparable
-      // with the property-driven declarative shadow DOM emitted by the server.
-      for (const fixture of document.querySelectorAll('[data-fixture-tag]')) {
-        const host = fixture.firstElementChild;
-        switch (host.localName) {
-          case 'lr-currency-picker':
-            host.currencies = ${JSON.stringify(currencyPickerSsrCatalog)};
-            break;
-          case 'lr-flow-canvas':
-            host.nodes = [
-              { id: 'fetch', data: { label: 'Fetch' }, position: { x: 0, y: 0 } },
-              { id: 'answer', data: { label: 'Answer' }, position: { x: 240, y: 0 } },
-            ];
-            host.edges = [{ id: 'fetch-answer', source: 'fetch', target: 'answer' }];
-            break;
-          case 'lr-dashboard-grid':
-            host.layout = [{ cellId: 'summary', x: 0, y: 0, w: 3, h: 1, label: 'Summary' }];
-            break;
-          case 'lr-table':
-            host.columns = [{ key: 'name', label: 'Name', cell: (row) => row.name }];
-            host.rows = [{ name: 'Alpha.pdf' }];
-            break;
-          case 'lr-document-library':
-            host.documents = [{ id: 'alpha', name: 'Alpha.pdf', mimeType: 'application/pdf' }];
-            break;
-          case 'lr-emoji-picker':
-            host.groups = [{
-              key: 'faces',
-              label: 'Faces',
-              emojis: Array.from(
-                { length: 200 },
-                (_value, index) => ({ emoji: '😀', name: 'face-' + index }),
-              ),
-            }];
-            break;
-          case 'lr-virtual-list':
-            host.items = ['Alpha', 'Beta'];
-            host.renderItem = (item) => item;
-            break;
-          case 'lr-video-playlist':
-            host.items = [
-              {
-                title: 'Server introduction',
-                duration: 125,
-              },
-              { title: 'Unavailable lesson', unavailable: true },
-            ];
-            break;
-          case 'lr-multi-split':
-            host.sizes = [50, 50];
-            break;
-        }
-      }
+      const propertyBoundProbeTags = new Set(${JSON.stringify(propertyBoundProbeTags)});
       globalThis.__lyraSemanticSnapshot = (host) => ({
         hostRole: host.getAttribute('role'),
         statusOwnerCount:
@@ -889,6 +879,8 @@ const documentHtml = `<!doctype html>
         tabindex: host.getAttribute('tabindex'),
         accessibleName: host.getAttribute('aria-label'),
         managedAccessibleName: host.getAttribute('data-lr-rating-managed-label'),
+        accessibleDescription: host.getAttribute('aria-description'),
+        managedAccessibleDescription: host.getAttribute('data-lr-rating-managed-description'),
         valueMin: host.getAttribute('aria-valuemin'),
         valueMax: host.getAttribute('aria-valuemax'),
         valueNow: host.getAttribute('aria-valuenow'),
@@ -1029,10 +1021,24 @@ const documentHtml = `<!doctype html>
           }];
         }),
       );
+      // Hold property-bound probes with defer-hydration until definitions are ready and
+      // @lit-labs/ssr-client hydrate() attaches their parent template and properties.
+      for (const fixture of document.querySelectorAll('[data-fixture-tag]')) {
+        const host = fixture.firstElementChild;
+        if (propertyBoundProbeTags.has(host.localName)) {
+          host.setAttribute('defer-hydration', '');
+        }
+      }
     </script>
     <script type="module">
+      const buildPopulatedProbeTemplate = ${buildPopulatedProbeTemplate.toString()};
+      const currencyCatalog = ${JSON.stringify(currencyPickerSsrCatalog)};
       try {
         const fixtures = [...document.querySelectorAll('[data-fixture-tag]')];
+        let resolvePopulatedHydrationStarted;
+        const populatedHydrationStarted = new Promise((resolve) => {
+          resolvePopulatedHydrationStarted = resolve;
+        });
         // Register every definition waiter before the registration entry starts upgrading
         // hosts. This captures node identity at Lit's first completed hydration update, rather
         // than after a component's legitimate post-hydration async state changes have rendered.
@@ -1056,6 +1062,9 @@ const documentHtml = `<!doctype html>
           const before = globalThis.__lyraBeforeHydration.get(tag);
           try {
             await customElements.whenDefined(host.localName);
+            if (propertyBoundProbeTags.has(host.localName)) {
+              await populatedHydrationStarted;
+            }
             if (host.updateComplete) {
               await withTimeout(host.updateComplete, tag + ' first update');
             }
@@ -1135,7 +1144,11 @@ const documentHtml = `<!doctype html>
         void firstHydrationComplete.catch(() => {});
         globalThis.__lyraHydrationStage = 'importing-hydration-support';
         await import('/dist/hydration.js');
-        const loader = await import('/dist/ssr.js');
+        const [{ hydrate }, { html: litHtml }, loader] = await Promise.all([
+          import('@lit-labs/ssr-client'),
+          import('lit'),
+          import('/dist/ssr.js'),
+        ]);
         // The hydration hook does not register elements. Exercise the documented browser
         // sequence: install the hook first, then load the normal registration entry.
         globalThis.__lyraHydrationStage = 'importing-registrations';
@@ -1152,6 +1165,12 @@ const documentHtml = `<!doctype html>
         if (missingDefinitions.length > 0) {
           throw new Error('registration imports completed without definitions: ' + missingDefinitions.join(', '));
         }
+        for (const fixture of fixtures) {
+          const host = fixture.firstElementChild;
+          const template = buildPopulatedProbeTemplate(host.localName, litHtml, currencyCatalog);
+          if (template) hydrate(template, fixture);
+        }
+        resolvePopulatedHydrationStarted();
         globalThis.__lyraHydrationStage = 'awaiting-first-updates';
         await firstHydrationComplete;
         globalThis.__lyraHydrationStage = 'awaiting-settled-updates';
@@ -1531,6 +1550,8 @@ try {
       tabindex: null,
       accessibleName: null,
       managedAccessibleName: null,
+      accessibleDescription: null,
+      managedAccessibleDescription: null,
       valueMin: null,
       valueMax: null,
       valueNow: null,
@@ -1559,13 +1580,15 @@ try {
       tabindex: '-1',
       accessibleName: 'Quality score',
       managedAccessibleName: null,
+      accessibleDescription: 'This field is required.',
+      managedAccessibleDescription: 'This field is required.',
       valueMin: '0',
       valueMax: '7',
       valueNow: '3',
       valueText: '3',
       disabled: 'true',
       readonly: 'true',
-      required: 'true',
+      required: null,
     };
     for (const [phase, semantics] of semanticPhases(ratingHydration)) {
       assert.deepEqual(

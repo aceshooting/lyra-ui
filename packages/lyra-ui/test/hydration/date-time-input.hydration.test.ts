@@ -14,7 +14,10 @@ it('upgrades the server date-time field host in place and submits its single ins
   `);
   const form = server.querySelector('form')!;
   const field = form.querySelector<LyraDateTimeInput>('lr-date-time-input')!;
-  expect(field.shadowRoot === null).to.equal(true);
+  const serverShadow = field.shadowRoot;
+  expect(serverShadow !== null).to.equal(true);
+  expect(serverShadow!.querySelector('lr-date-input') !== null).to.equal(true);
+  expect(serverShadow!.querySelector('lr-time-input') !== null).to.equal(true);
   expect(field.getAttribute('value')).to.equal(value);
 
   const container = server.defaultView!.frameElement!.parentElement!;
@@ -22,6 +25,7 @@ it('upgrades the server date-time field host in place and submits its single ins
   container.append(form);
   await field.updateComplete;
   expect(form.querySelector('lr-date-time-input') === field).to.equal(true);
+  expect(field.shadowRoot === serverShadow).to.equal(true);
   const date = field.shadowRoot!.querySelector('lr-date-input')!;
   const time = field.shadowRoot!.querySelector('lr-time-input')!;
   await waitUntil(() => date.shadowRoot !== null && time.shadowRoot !== null);

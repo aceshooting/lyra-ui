@@ -163,9 +163,21 @@ function normalizeCapabilities(value: unknown): readonly LyraAttachmentCapabilit
 
 function isCanonicalCapabilitySnapshot(
   source: unknown,
+  normalized: readonly LyraAttachmentCapability[],
 ): source is readonly LyraAttachmentCapability[] {
   // A WeakSet lookup reads no property of `source`, so a hostile value cannot throw here.
-  return typeof source === 'object' && source !== null && OWNED_CAPABILITY_SNAPSHOTS.has(source);
+  if (typeof source !== 'object' || source === null) return false;
+  if (OWNED_CAPABILITY_SNAPSHOTS.has(source)) return true;
+  try {
+    return (
+      Array.isArray(source) &&
+      Object.isFrozen(source) &&
+      source.length === normalized.length &&
+      source.every((item, index) => item === normalized[index])
+    );
+  } catch {
+    return false;
+  }
 }
 
 export interface LyraAttachmentTriggerEventMap {
@@ -492,7 +504,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     if (changed.has('disabled') && this.disabled) void this.dropdownEl?.hide?.();
     if (changed.has('capabilities')) {
       const normalized = normalizeCapabilities(this.capabilities);
-      if (!isCanonicalCapabilitySnapshot(this.capabilities)) this.capabilities = normalized;
+      if (!isCanonicalCapabilitySnapshot(this.capabilities, normalized)) this.capabilities = normalized;
       if (normalized.length <= 1 && this.menuBuilt) this.menuBuilt = false;
     }
     if (

@@ -1,4 +1,4 @@
-import { isServer, nothing, type TemplateResult } from 'lit';
+import type { TemplateResult } from 'lit';
 import { finiteRange } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { isFiniteCoordinate, readPeerCamera } from './map-fit.js';
@@ -11,12 +11,9 @@ import {
   type LyraMapTrackPoint,
   type LyraMapPlaybackTrackOptions,
 } from './map-track-playback.js';
+import { renderPlaybackControls } from './map-playback-control.js';
 import { mapOwnValue } from './map-readers.js';
 import type { MapHost, MapServices } from './map-session-context.js';
-
-type PlaybackControlModule = typeof import('./map-playback-control.js');
-let playbackControlModule: PlaybackControlModule | undefined;
-let playbackControlPromise: Promise<PlaybackControlModule | undefined> | undefined;
 
 declare module './map-session-context.js' {
   interface MapServices { readonly playback: MapTrackPlayer; }
@@ -103,23 +100,7 @@ export class MapTrackPlayer {
     else host.jumpTo(options);
   }
 
-  renderPlaybackControls(): TemplateResult | typeof nothing {
-    if (isServer) return nothing;
-    if (playbackControlModule) {
-      return playbackControlModule.renderPlaybackControls(this.host, this.session, this.points, this.#trackTime);
-    }
-    if (!playbackControlPromise) {
-      playbackControlPromise = import('./map-playback-control.js').then(
-        mod => { playbackControlModule = mod; return mod; },
-        () => { playbackControlPromise = undefined; return undefined; },
-      );
-    }
-    const load = playbackControlPromise.then(mod => {
-      if (mod && this.host.isConnected && this.host.playbackControls) {
-        this.host.requestUpdate('trackUiRevision', null);
-      }
-    });
-    this.session.trackUiLoad(load);
-    return nothing;
+  renderPlaybackControls(): TemplateResult {
+    return renderPlaybackControls(this.host, this.session, this.points, this.#trackTime);
   }
 }

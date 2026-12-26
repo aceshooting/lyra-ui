@@ -382,7 +382,7 @@ export class AppRailMobileOverlayController {
       if (panel.firstChild !== toggle) panel.insertBefore(toggle, panel.firstChild);
       return;
     }
-    if (toggle.nextSibling !== panel) panel.parentNode?.insertBefore(toggle, panel);
+    if (toggle.parentNode !== panel.parentNode) panel.parentNode?.insertBefore(toggle, panel);
   }
 
   syncExternalTriggerA11y(): void {
