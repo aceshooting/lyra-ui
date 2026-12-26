@@ -25,6 +25,7 @@ export const styles = css`
     overflow: hidden;
   }
 
+  /* no-hover-state: [part='base'] is a non-interactive programmatic focus container; every interactive child is a composed Lyra control with its own hover state. */
   [part='base']:focus:not(:focus-visible) { outline: none; }
 
   [part='toolbar'] {

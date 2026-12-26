@@ -77,6 +77,9 @@ export function shikiHasLoadedLanguage(hl: ShikiHighlighter, lang: string): bool
   }
 }
 
+/** Additional grammars maintained by the library; each loads the first time it is requested. */
+const BUILTIN_CUSTOM_LANGUAGE_NAMES = /* @__PURE__ */ new Set(['gcl', 'greycat']);
+
 /** Loads a recognized grammar on demand, allowing a failed chunk to be retried. */
 export async function loadShikiLanguage(
   hl: ShikiHighlighter,
@@ -86,10 +89,16 @@ export async function loadShikiLanguage(
   const normalizedLanguage = normalizeShikiLanguage(lang);
   if (shikiHasLoadedLanguage(hl, normalizedLanguage)) return true;
   const bundled = bundledByHighlighter.get(hl);
-  const custom = customLanguages && Object.hasOwn(customLanguages, normalizedLanguage) ? customLanguages[normalizedLanguage] : undefined;
-  if (!custom && bundled && !Object.hasOwn(bundled, normalizedLanguage)) return false;
+  const explicitCustom = customLanguages && Object.hasOwn(customLanguages, normalizedLanguage)
+    ? customLanguages[normalizedLanguage]
+    : undefined;
+  const isBuiltinCustom = !explicitCustom && BUILTIN_CUSTOM_LANGUAGE_NAMES.has(normalizedLanguage);
+  if (!explicitCustom && !isBuiltinCustom && bundled && !Object.hasOwn(bundled, normalizedLanguage)) return false;
   try {
-    await hl.loadLanguage(custom ?? normalizedLanguage);
+    const grammar = explicitCustom ?? (isBuiltinCustom
+      ? (await import('./greycat-language.js')).GREYCAT_LANGUAGE
+      : normalizedLanguage);
+    await hl.loadLanguage(grammar);
     return true;
   } catch {
     return false;

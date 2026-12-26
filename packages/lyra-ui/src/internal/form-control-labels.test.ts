@@ -2,16 +2,18 @@ import { expect } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
 import { VALIDITY_ANCHOR } from './anchored-validity.js';
 import {
-  captureFormInternals,
   EXTERNAL_LABEL_HOST_SEMANTICS,
   ExternalLabelController,
   installFormControlLabelSupport,
   loadExternalLabelAssociation,
-  resolveExternalLabels,
-  resolveExternalLabelText,
   type ExternalLabelHostSemanticOperation,
   type ExternalLabelHost,
 } from './form-control-labels.js';
+import {
+  captureFormInternals,
+  resolveExternalLabels,
+  resolveExternalLabelText,
+} from './form-control-label-core.js';
 import { tag } from './prefix.js';
 
 import '../components/lr-tool-param-form.js';

@@ -3,6 +3,8 @@ import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.
 import { activeFill, disabledControl, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 export const styles = css`
@@ -42,6 +44,7 @@ export const styles = css`
     background: var(--lr-color-overlay);
   }
   [part="dialog"] {
+    position: relative;
     inline-size: min(
       var(
         --lr-command-palette-max-inline-size,
@@ -278,6 +281,9 @@ export const styles = css`
     justify-content: center;
     gap: var(--lr-space-s);
   }
+
+  ${glassIndependentRootStyles}
+  ${glassSurface('[part="dialog"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`)}
 
   @media (forced-colors: active) {
     [part="command"][data-active="true"] {

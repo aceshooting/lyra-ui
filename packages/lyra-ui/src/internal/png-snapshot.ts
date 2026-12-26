@@ -2,8 +2,6 @@ import { resolveCanvasColor } from './canvas-color.js';
 import { readCanvasRgba, toRgbaString } from './canvas-rgba.js';
 import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-encode.js';
 
-export { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-encode.js';
-
 /** Plot bitmap dimensions in pixels. Omitted dimensions use the corresponding allocated plot dimension. */
 export interface LyraChartSnapshotOptions {
   readonly width?: number | undefined;

@@ -5,12 +5,12 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from './announcer.js';
 import { LyraElement } from './lyra-element.js';
 import {
   DocumentAnchorTarget,
-  HIGHLIGHT_CANDIDATE_LIMIT,
   HIGHLIGHT_SNAPSHOT_LIMIT,
-  observeTextSelection,
   prioritizedHighlightCandidates,
   type LyraAnchorTargetEventMap,
 } from './anchor-target.js';
+import { HIGHLIGHT_CANDIDATE_LIMIT } from './anchor-target-base.js';
+import { observeTextSelection } from './text-selection-observer.js';
 import type { LyraAnchor, LyraHighlight } from './document-anchors.js';
 import { defineElement } from './prefix.js';
 import { resetMouse, sendMouse } from '../../test/wtr-mouse.js';

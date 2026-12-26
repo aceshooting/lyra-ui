@@ -10,7 +10,6 @@ import {
   focusRingOutline,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 
@@ -81,7 +80,7 @@ export const styles = css`
   [part='reset-button'],
   [part='table-toggle'] {
     ${iconHitTarget}
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -297,7 +296,7 @@ export const styles = css`
 
   [part='table-row-button'] {
     ${iconHitTarget}
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     display: inline-flex;
     align-items: center;
     justify-content: flex-start;
@@ -363,13 +362,6 @@ export const styles = css`
     [part='table-row-button'] {
       transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part~='breadcrumb-item'],
-  :host([data-lr-motion='reduce']) [part='reset-button'],
-  :host([data-lr-motion='reduce']) [part='table-toggle'],
-  :host([data-lr-motion='reduce']) [part='table-row-button'] {
-    transition: none;
   }
 
   ${forcedColorsInteractiveOutline(

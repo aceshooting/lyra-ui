@@ -3,7 +3,7 @@ import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import { getMarkdownDepsIfLoaded, loadMarkdownDeps } from './markdown-loader.js';
 import { getKatex } from './katex-loader.js';
-import type { ShikiHighlighter } from '../code-block/shiki-types.js';
+import type { ShikiHighlighter } from '../../../internal/shiki/core.js';
 import { createMarkdownKatexState, tokenizeMarkdownHighlight } from './markdown-shared.js';
 
 it('retries a missing sanitizer and only caches complete Markdown dependencies', async () => {

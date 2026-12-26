@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { toRgba } from '../../../../test/color-contrast.js';
 import '../../lr-tour.js';
 import '../../lr-dialog.js';
 import type { LyraDialog } from '../../lr-dialog.js';
@@ -160,5 +161,6 @@ it('paints a step targeting dialog content above the open lr-dialog', async () =
 it('paints the step panel with the shared overlay-surface family', async () => {
   const wrapper = await fixture<HTMLElement>(html`<div style="--lr-overlay-surface: rgb(1, 2, 3)">${markup()}</div>`);
   const tour = await openTour(wrapper);
-  expect(getComputedStyle(popover(tour)).backgroundColor).to.equal('rgb(1, 2, 3)');
+  tour.setAttribute('data-lr-surface', 'solid');
+  expect(toRgba(getComputedStyle(popover(tour)).backgroundColor)).to.deep.equal([1, 2, 3, 255]);
 });

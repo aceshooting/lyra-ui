@@ -19,7 +19,6 @@ import {
   disabledControl,
   focusRing,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -30,7 +29,10 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-    --_lr-form-control-transition: var(--lr-form-control-transition, border-color var(--lr-transition-fast));
+    --_lr-form-control-transition: var(
+      --_lr-motion-animation,
+      var(--lr-form-control-transition, border-color var(--lr-transition-fast))
+    );
   }
 
   [part='form-control'] {
@@ -72,7 +74,7 @@ export const styles = css`
     line-height: var(--lr-line-height-normal);
     text-align: start;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='preview'][aria-readonly='true'] {
@@ -180,6 +182,11 @@ export const styles = css`
   ${iconActionStyles("[part='edit-button']")}
   ${iconActionStyles("[part='submit-button']")}
   ${iconActionStyles("[part='cancel-button']")}
+  [part='edit-button'],
+  [part='submit-button'],
+  [part='cancel-button'] {
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
+  }
 
   [part='form-control'],
   [part='form-control-label'],
@@ -204,17 +211,6 @@ export const styles = css`
     [part='cancel-button'] {
       transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) {
-    --_lr-form-control-transition: none;
-  }
-
-  :host([data-lr-motion='reduce']) [part='preview'],
-  :host([data-lr-motion='reduce']) [part='edit-button'],
-  :host([data-lr-motion='reduce']) [part='submit-button'],
-  :host([data-lr-motion='reduce']) [part='cancel-button'] {
-    transition: none;
   }
 
   ${forcedColorsInteractiveOutline("[part='preview']:where(:not(:disabled):not([aria-readonly='true']))")}

@@ -15,7 +15,6 @@ import {
 
 export {
   syncAriaControlsElements,
-  syncAriaDescribedByElements,
 } from './aria-reflection.js';
 
 /** An IDREF relationship that can be projected from a host onto its semantic owner. */

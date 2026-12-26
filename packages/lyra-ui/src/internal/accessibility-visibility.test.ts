@@ -4,14 +4,14 @@ import {
   composedAccessibilityTextResult,
   isHostLayoutRendered,
   isAccessibilitySubtreeExcluded,
-  isAccessibilityVisibilityHidden,
   isAccessibilityVisible,
-  isAriaTrue,
   accessibleTextRecordsMatter,
   bindAccessibleTextObserver,
   observeAccessibleTextReferences,
   releaseAccessibleTextReferences,
 } from './accessibility-visibility.js';
+import { isAccessibilityVisibilityHidden } from './accessibility-exposure.js';
+import { isAriaTrue } from './aria-values.js';
 
 /** WebKit proves nothing about ancestors, see `ancestorsAreRendered()`. */
 const readsEveryAncestor = CSS.supports('-webkit-backdrop-filter', 'none');

@@ -909,9 +909,14 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
             aria-label=${this.localize('documentLibrarySearchPlaceholder')}
             @input=${this.stopOwnedEvent}
             @change=${this.stopOwnedEvent}
+            @focus=${this.stopOwnedEvent}
+            @blur=${this.stopOwnedEvent}
             @lr-input=${this.onSearchInput}
             @lr-change=${this.stopOwnedEvent}
             @lr-change-request=${this.stopOwnedEvent}
+            @lr-clear=${this.stopOwnedEvent}
+            @lr-invalid=${this.stopOwnedEvent}
+            @lr-input-settled=${this.stopOwnedEvent}
           ></lr-input>
           ${this.rendersTagFilter
             ? html`<lr-combobox .strings=${this.strings}
@@ -934,6 +939,11 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
                 @lr-filter=${this.stopOwnedEvent}
                 @lr-clear=${this.stopOwnedEvent}
                 @lr-invalid=${this.stopOwnedEvent}
+                @lr-select=${this.stopOwnedEvent}
+                @lr-option-change=${this.stopOwnedEvent}
+                @lr-input-settled=${this.stopOwnedEvent}
+                @focus=${this.stopOwnedEvent}
+                @blur=${this.stopOwnedEvent}
               >${this.renderTagOptions(tags)}</lr-combobox>`
             : nothing}
         </div>

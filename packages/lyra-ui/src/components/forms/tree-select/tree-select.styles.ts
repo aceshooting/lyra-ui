@@ -7,8 +7,9 @@ import {
   focusRingOutlineFrom,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   forcedColorsInteractiveOutline,
@@ -139,7 +140,7 @@ export const styles = css`
     font-size: var(--lr-tree-select-font-size, var(--_lr-tree-select-font-size));
     text-align: start;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='trigger']:focus-visible {
@@ -294,7 +295,7 @@ export const styles = css`
     min-inline-size: min(var(--lr-icon-button-size), var(--_lr-tree-select-expand-size));
     min-block-size: min(var(--lr-icon-button-size), var(--_lr-tree-select-expand-size));
     line-height: var(--lr-line-height-none);
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
   [part='expand-icon'] svg {
     transform: rotate(90deg);
@@ -362,7 +363,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part~='tag__remove-button']:hover:where(:not(:disabled)) {
@@ -400,7 +401,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   .control[data-clearable] > [part='tags'] {
@@ -455,7 +456,11 @@ export const styles = css`
     ${overlaySurfaceControlEdge}
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     ${anchoredPopupReveal}
-    transition-property: opacity, transform;
+    transition: var(
+      --_lr-motion-animation,
+      opacity var(--lr-transition-fast),
+      transform var(--lr-transition-fast)
+    );
   }
   :host([open]) [part='popup'][data-positioned] {
     ${anchoredPopupOpen}
@@ -505,7 +510,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='search-clear']:hover:where(:not(:disabled)) {
@@ -557,7 +562,7 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     font-weight: var(--lr-font-weight-semibold);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part='retry-button']:hover:where(:not(:disabled)) {
     background: var(
@@ -602,7 +607,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     text-align: start;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
   [part~='node']:focus-visible {
     ${focusRing}
@@ -638,7 +643,7 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
   [part='toggle']:hover {
@@ -664,6 +669,9 @@ export const styles = css`
     expanded: "[part~='node'][aria-expanded='true'] [part='toggle-icon']",
     collapsedRtl: ":host(:dir(rtl)) [part~='node'][aria-expanded='false'] [part='toggle-icon']",
   })}
+  [part='toggle-icon'] {
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
+  }
 
   @keyframes lr-tree-select-spin {
     to {
@@ -758,21 +766,12 @@ export const styles = css`
       animation: none;
     }
   }
-  :host([data-lr-motion='reduce']) [part='popup'],
-  :host([data-lr-motion='reduce']) [part='expand-icon'],
-  :host([data-lr-motion='reduce']) [part='toggle-icon'],
-  :host([data-lr-motion='reduce']) [part='trigger'],
-  :host([data-lr-motion='reduce']) [part~='node'],
-  :host([data-lr-motion='reduce']) [part='toggle'],
-  :host([data-lr-motion='reduce']) [part='clear-button'],
-  :host([data-lr-motion='reduce']) [part~='tag__remove-button'],
-  :host([data-lr-motion='reduce']) [part='search-clear'],
-  :host([data-lr-motion='reduce']) [part='retry-button'] {
-    transition: none;
-  }
-  :host([data-lr-motion='reduce']) [part='spinner'] {
-    animation: none;
-  }
+
+  ${glassIndependentRootStyles}
+  ${glassSurface(
+    "[part='popup']",
+    css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
+  )}
 
   ${formControlInvalidBorder(css`[part='trigger']`)}
   ${formControlTouchFontFloor(

@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 
 export const styles = css`
   :host {
@@ -75,4 +76,6 @@ export const styles = css`
   :host(:not([placement="top-start"], [placement="bottom-start"], [placement="top-center"], [placement="bottom-center"])) [part="stack"] {
     justify-self: end;
   }
+
+  ${glassIndependentRootStyles}
 `;

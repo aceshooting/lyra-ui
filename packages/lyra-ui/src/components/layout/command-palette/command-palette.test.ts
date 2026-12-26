@@ -1,6 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { toRgba } from '../../../../test/color-contrast.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-command-palette.js';
 import '../../lr-dialog.js';
@@ -550,15 +551,15 @@ it("renders the search-input's ::placeholder in the shared quiet-text token's co
   // Reads the actual rendered pseudo-element, so a rule that stops matching the real DOM fails.
   const el = (await fixture(
     html`<lr-command-palette
-      style="--lr-color-text-quiet: rgb(12, 34, 56)"
+      data-lr-surface="solid"
+      data-lr-theme-scope
+      style="--lr-theme-color-text-quiet: rgb(12, 34, 56)"
     ></lr-command-palette>`
   )) as LyraCommandPalette;
   el.openPalette();
   await el.updateComplete;
   const input = el.shadowRoot!.querySelector("input") as HTMLInputElement;
-  expect(getComputedStyle(input, "::placeholder").color).to.equal(
-    "rgb(12, 34, 56)"
-  );
+  expect(toRgba(getComputedStyle(input, "::placeholder").color)).to.deep.equal([12, 34, 56, 255]);
   expect(getComputedStyle(input, "::placeholder").opacity).to.equal("1");
 });
 
@@ -870,10 +871,10 @@ it('announces localized positive result counts once per changed result, includin
 });
 
 it('paints its dialog with the shared overlay-surface family', async () => {
-  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette style="--lr-overlay-surface: rgb(1, 2, 3)"></lr-command-palette>`);
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette data-lr-surface="solid" style="--lr-overlay-surface: rgb(1, 2, 3)"></lr-command-palette>`);
   el.openPalette();
   await el.updateComplete;
-  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="dialog"]')!).backgroundColor).to.equal('rgb(1, 2, 3)');
+  expect(toRgba(getComputedStyle(el.shadowRoot!.querySelector('[part="dialog"]')!).backgroundColor)).to.deep.equal([1, 2, 3, 255]);
   el.close();
 });
 

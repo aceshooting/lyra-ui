@@ -3,6 +3,7 @@ import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
+import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, svg, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -542,6 +543,11 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     },
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal, () => this);
+
+  constructor() {
+    super();
+    new GlassScrollLayer(this, '[part="popover"]', () => this.open);
+  }
   private placeCleanup?: DeferredOperationHandle;
   private spotlightCleanup?: () => void;
   private interactiveKeyboardTarget?: HTMLElement;
@@ -1203,7 +1209,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         aria-describedby=${this.nativeModal.requested ? nothing : describedBy || nothing}
         ?data-unanchored=${this.unanchored}
         @keydown=${this.onPopoverKeyDown}
-      ><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
+      ><span class="glass-scroll-layer" aria-hidden="true"></span><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
         ? html`<div part="progress"><span part="progress-text" id=${this.progressTextId}>${fallbackName}</span><span class="dots">${this.steps.map(
             (_s, index) =>
               html`<span

@@ -6,10 +6,9 @@ import {
   acquireAriaDescription,
   acquireResolvedAriaRelationship,
   syncAriaControlsElements,
-  syncAriaDescribedByElements,
   type ResolvedAriaRelationship,
 } from './aria-controls.js';
-import { resolveIdReferencesIn } from './aria-reflection.js';
+import { resolveIdReferencesIn, syncAriaDescribedByElements } from './aria-reflection.js';
 
 function controllerHost(onAdd: (controller: ReactiveController) => void): HTMLElement & ReactiveControllerHost {
   return Object.assign(document.createElement('div'), {

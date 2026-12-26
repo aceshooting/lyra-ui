@@ -4,16 +4,18 @@ import {
   getLyraLocale,
   registerLyraLocale,
   setLyraLocale,
-  getLyraLocaleDirection,
   getRegisteredLyraLocales,
-  subscribeLyraLocaleRegistry,
-  subscribeLyraLocale,
   LYRA_DEFAULT_STRINGS,
-  resolveLocalizedParts,
   resolveLyraDirection,
   resolveLyraLocale,
   resolveLyraString,
 } from './localization.js';
+import {
+  getLyraLocaleDirection,
+  resolveLocalizedParts,
+  subscribeLyraLocale,
+  subscribeLyraLocaleRegistry,
+} from './localization-runtime.js';
 import '../components/lr-sparkline.js';
 import '../translations/ar.js';
 import '../translations/de.js';

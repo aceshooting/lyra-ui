@@ -765,7 +765,7 @@ describe("shiki highlighting (real peer)", () => {
     // its class-normalization ternary directly with synthetic hast nodes. Mirrors code-block.test.ts's
     // own "the patch must be undone afterward" convention for monkey-patching this shared singleton.
     const { loadShikiHighlighter } = await import(
-      "../code-block/code-loader.js"
+      "../../../internal/shiki/full.js"
     );
     const hl = await loadShikiHighlighter();
     if (!hl) return; // shiki peer not installed in this environment -- covered elsewhere
@@ -825,7 +825,7 @@ describe("shiki highlighting (real peer)", () => {
 
   it("marks a fenced block as permanently failed (no cache entry, plain fallback) when codeToHtml throws mid-tokenization", async () => {
     const { loadShikiHighlighter } = await import(
-      "../code-block/code-loader.js"
+      "../../../internal/shiki/full.js"
     );
     const hl = await loadShikiHighlighter();
     if (!hl) return; // shiki peer not installed in this environment -- covered elsewhere
@@ -859,7 +859,7 @@ describe("shiki highlighting (real peer)", () => {
 
   it("does not leave an unhandled rejection when a highlighter's getLoadedLanguages() call throws, and still shows a sibling block's highlighted output (highlightPending()'s missing catch)", async () => {
     const { loadShikiHighlighter } = await import(
-      "../code-block/code-loader.js"
+      "../../../internal/shiki/full.js"
     );
     const hl = await loadShikiHighlighter();
     if (!hl) return; // shiki peer not installed in this environment -- covered elsewhere

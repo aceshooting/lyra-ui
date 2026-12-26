@@ -6,10 +6,10 @@ import {
   resolveLyraDirection,
   resolveLyraLocale,
   setLyraLocale,
-  subscribeLyraLocale,
 } from "./localization.js";
 import {
   registerLyraExactLocale,
+  subscribeLyraLocale,
   subscribeLyraLocaleForHost,
 } from "./localization-runtime.js";
 import { LyraElement } from "./lyra-element.js";

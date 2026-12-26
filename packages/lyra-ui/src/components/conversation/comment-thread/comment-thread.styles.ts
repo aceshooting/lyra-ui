@@ -10,7 +10,6 @@ import {
   focusRing,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { containerHost, limitNote, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
@@ -278,7 +277,7 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-xs);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='reaction']:where([aria-pressed='true']) {
@@ -339,7 +338,7 @@ export const styles = css`
     font: inherit;
     font-size: var(--lr-font-size-xs);
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   .comment-action-btn:hover:not(:disabled) {
@@ -442,7 +441,7 @@ export const styles = css`
     font: inherit;
     line-height: var(--lr-line-height-normal);
     resize: vertical;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   /* no-pressed-state: [part='composer-input'] is a textarea -- pressing it raises the focus ring. */
@@ -494,7 +493,7 @@ export const styles = css`
     white-space: normal;
     overflow-wrap: anywhere;
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   :where([part='submit-button'], .primary-btn):hover:where(:not(:disabled)) {
@@ -575,6 +574,12 @@ export const styles = css`
     }
   }
 
+  .secondary-btn,
+  .comment-action-btn,
+  .reply-cancel-btn {
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
+  }
+
   @media (prefers-reduced-motion: reduce) {
     [part='reaction'],
     [part='submit-button'],
@@ -586,16 +591,5 @@ export const styles = css`
     .reply-cancel-btn {
       transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part='reaction'],
-  :host([data-lr-motion='reduce']) [part='submit-button'],
-  :host([data-lr-motion='reduce']) [part='composer-input'],
-  :host([data-lr-motion='reduce']) .edit-input,
-  :host([data-lr-motion='reduce']) .secondary-btn,
-  :host([data-lr-motion='reduce']) .primary-btn,
-  :host([data-lr-motion='reduce']) .comment-action-btn,
-  :host([data-lr-motion='reduce']) .reply-cancel-btn {
-    transition: none;
   }
 `;

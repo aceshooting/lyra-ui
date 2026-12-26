@@ -74,16 +74,15 @@ export const styles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     [part='base'][data-ready][data-animated] ::slotted(:not([hidden])) {
-      transition: transform
-        var(
-          --_lr-motion-duration,
-          var(--lr-masonry-transition-duration, var(--lr-duration-base))
-        )
-        var(--lr-easing-standard);
+      transition: var(
+        --_lr-motion-animation,
+        transform
+          var(
+            --_lr-motion-duration,
+            var(--lr-masonry-transition-duration, var(--lr-duration-base))
+          )
+          var(--lr-easing-standard)
+      );
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part='base'][data-ready][data-animated] ::slotted(:not([hidden])) {
-    transition: none;
   }
 `;

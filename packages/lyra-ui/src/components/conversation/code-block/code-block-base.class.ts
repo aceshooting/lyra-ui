@@ -18,8 +18,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import type { LyraHighlight, LyraAnchor, TextSelectRect } from '../../../internal/document-anchors.js';
-import { SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighter } from './shiki-types.js';
-import { normalizeShikiLanguage } from '../../../internal/shiki/core.js';
+import { normalizeShikiLanguage, SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighter } from '../../../internal/shiki/core.js';
 import { subscribeCodeGrammars } from './code-grammar-registry.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';

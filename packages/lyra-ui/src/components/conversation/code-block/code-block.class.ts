@@ -1,7 +1,7 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
-import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from './shiki-types.js';
+import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../../internal/shiki/core.js';
 import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues } from 'lit';

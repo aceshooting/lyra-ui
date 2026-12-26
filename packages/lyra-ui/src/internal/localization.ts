@@ -24,17 +24,13 @@ export type {
 
 export {
   getLyraLocale,
-  getLyraLocaleDirection,
   getRegisteredLyraLocaleKeys,
   getRegisteredLyraLocales,
   registerLyraLocale,
   registerLyraLocaleDelta,
-  resolveLocalizedParts,
   resolveLyraDirection,
   resolveLyraLocale,
   setLyraLocale,
-  subscribeLyraLocale,
-  subscribeLyraLocaleRegistry,
 } from './localization-runtime.js';
 
 // The spread order is the review order shared by all translations. Assemble it inside

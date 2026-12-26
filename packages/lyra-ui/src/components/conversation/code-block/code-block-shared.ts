@@ -33,8 +33,8 @@ import { ref } from 'lit/directives/ref.js';
 import {
   normalizeShikiLanguage,
   type ShikiHighlighterCore,
-} from './shiki-types.js';
-import type { ShikiTransformer } from './shiki-types.js';
+  type ShikiTransformer,
+} from '../../../internal/shiki/core.js';
 import type {
   LyraAnchor,
   LyraHighlight,

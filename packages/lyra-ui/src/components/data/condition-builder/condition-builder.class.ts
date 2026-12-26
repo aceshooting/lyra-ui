@@ -1,7 +1,7 @@
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -658,7 +658,11 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]);
+    containShadowChildEvents(root, [
+      ...BUILDER_CHILD_EVENTS,
+      ...BUILDER_CHILD_FOCUS_EVENTS,
+      ...OWNED_CONTROL_EVENTS,
+    ]);
     return root;
   }
 

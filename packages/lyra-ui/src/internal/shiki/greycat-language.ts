@@ -1,4 +1,4 @@
-import type { ShikiLanguageInput } from './shiki-types.js';
+import type { ShikiLanguageInput } from './core.js';
 
 // Duration-unit / time / float suffixes GCL's number lexer actually
 // recognizes (`us|ms|min|hour|day`, `time`, `f`/`F`) -- the lexer accepts any

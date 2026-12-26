@@ -55,6 +55,7 @@ import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAU
  *  export outcomes) keep bubbling past the host: the workspace offers no other route to them. */
 const childEvents = [
   'input', 'change', 'lr-change', 'lr-invalid', 'lr-toggle', 'lr-toggle-request', 'lr-show', 'lr-hide',
+  'focus', 'blur',
 ];
 
 const MAX_RENDERED_MESSAGES = 500;
@@ -633,9 +634,10 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     return Math.max(0, messages.length - MAX_RENDERED_MESSAGES);
   }
 
-  protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed);
-    containShadowChildEvents(this.renderRoot, childEvents);
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, childEvents);
+    return root;
   }
 
   private renderHeading(text: string, section = false): TemplateResult {

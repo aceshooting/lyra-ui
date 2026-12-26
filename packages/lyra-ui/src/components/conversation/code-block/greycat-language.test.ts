@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
-import { GREYCAT_LANGUAGE } from './greycat-language.js';
-import { loadShikiHighlighter, loadShikiLanguage } from './code-loader.js';
-import type { ShikiHighlighter } from './code-loader.js';
+import { GREYCAT_LANGUAGE } from '../../../internal/shiki/greycat-language.js';
+import { loadShikiHighlighter, loadShikiLanguage } from '../../../internal/shiki/full.js';
+import type { ShikiHighlighter } from '../../../internal/shiki/core.js';
 
 // The GreyCat (GCL) TextMate grammar (`greycat-language.ts`) is checked here against real GCL
 // syntax -- not by analogy to TypeScript/JS -- sourced from the `greycat` skill's reference docs

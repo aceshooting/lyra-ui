@@ -32,8 +32,7 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
-import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter } from '../code-block/shiki-types.js';
-import type { ShikiTransformer } from '../code-block/shiki-types.js';
+import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter, type ShikiTransformer } from '../../../internal/shiki/core.js';
 import {
   loadMarkdownDeps,
   getMarkdownDepsIfLoaded,

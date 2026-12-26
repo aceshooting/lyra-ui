@@ -2,7 +2,8 @@ import { expect } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
 import { deepActiveElementIn } from './active-element.js';
 import { VALIDITY_ANCHOR } from './anchored-validity.js';
-import { ExternalLabelController, resolveExternalLabels } from './form-control-labels.js';
+import { ExternalLabelController } from './form-control-labels.js';
+import { resolveExternalLabels } from './form-control-label-core.js';
 
 type LabelHost = HTMLElement & ReactiveControllerHost & { anchor: HTMLElement | null };
 

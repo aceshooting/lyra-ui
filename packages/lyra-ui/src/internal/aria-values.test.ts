@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { isAriaTrue, validAriaCurrent, validAriaPressed } from './aria-values.js';
-import { isAriaTrue as visibilityIsAriaTrue } from './accessibility-visibility.js';
+import * as accessibilityVisibility from './accessibility-visibility.js';
 
 describe('aria-values', () => {
   it('reads an ASCII case-insensitive, trimmed true token', () => {
@@ -11,8 +11,8 @@ describe('aria-values', () => {
     expect(isAriaTrue(null)).to.equal(false);
   });
 
-  it('stays the same function the accessibility-visibility module exports', () => {
-    expect(visibilityIsAriaTrue === isAriaTrue).to.equal(true);
+  it('is not re-exported by the accessibility-visibility barrel', () => {
+    expect('isAriaTrue' in accessibilityVisibility).to.equal(false);
   });
 
   it('validates aria-pressed with property precedence over raw host attributes', () => {

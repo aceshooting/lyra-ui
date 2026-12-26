@@ -11,7 +11,7 @@ import 'shiki/themes/github-light.mjs';
 import 'shiki/themes/github-dark.mjs';
 import { markdownHighlightKey, type PendingHighlight } from './markdown-shared.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
-import { loadShikiHighlighterCore, resolvedShikiLanguages } from '../code-block/shiki-types.js';
+import { loadShikiHighlighterCore, resolvedShikiLanguages } from '../../../internal/shiki/core.js';
 
 let requestedGrammarLoads = 0;
 const authoredLanguageLoaders = {

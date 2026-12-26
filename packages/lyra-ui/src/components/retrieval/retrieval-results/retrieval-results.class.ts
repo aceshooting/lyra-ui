@@ -1265,6 +1265,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
             @input=${this.stopOwnedEvent}
             @lr-input=${this.stopOwnedEvent}
             @change=${this.stopOwnedEvent}
+            @lr-invalid=${this.stopOwnedEvent}
+            @focus=${this.stopOwnedEvent}
+            @blur=${this.stopOwnedEvent}
             @lr-change=${(event: Event) => {
               event.stopPropagation();
               this.toggleSelect(chunk);

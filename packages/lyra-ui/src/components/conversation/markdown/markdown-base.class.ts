@@ -1,7 +1,7 @@
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import type { PropertyDeclaration, PropertyValues, TemplateResult } from 'lit';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
-import { normalizeShikiLanguage } from '../code-block/shiki-types.js';
+import { normalizeShikiLanguage, type ShikiLanguageSource } from '../../../internal/shiki/core.js';
 import { property, state } from 'lit/decorators.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -38,7 +38,6 @@ import type {
   LyraAnchor,
   LyraAnchorKind,
 } from '../../../internal/document-anchors.js';
-import type { ShikiLanguageSource } from '../code-block/shiki-types.js';
 import type {
   LyraMarkedParser,
   MarkdownDeps,

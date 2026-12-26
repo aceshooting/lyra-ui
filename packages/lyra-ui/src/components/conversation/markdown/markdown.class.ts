@@ -13,10 +13,14 @@ import {
 import {
   loadShikiHighlighter,
   loadShikiLanguage,
+} from '../../../internal/shiki/full.js';
+import {
   normalizeShikiLanguage,
   type ShikiHighlighter,
-} from '../code-block/code-loader.js';
-import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../../internal/shiki/core.js';
+  type ShikiLanguageInput,
+  type ShikiLanguageLoader,
+  type ShikiLanguageSource,
+} from '../../../internal/shiki/core.js';
 import {
   createMarkdownKatexState,
   tokenizeMarkdownHighlight,

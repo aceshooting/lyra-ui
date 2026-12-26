@@ -3,6 +3,8 @@ import {
   forcedColorsDivider,
   forcedColorsInteractiveOutline,
 } from '../../../internal/forced-colors.styles.js';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
@@ -10,7 +12,6 @@ import {
   focusRingInset,
   focusRingInwardOffset,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurfaceFill } from '../../../internal/overlay-surface.styles.js';
 
@@ -82,9 +83,12 @@ export const styles = css`
     backdrop-filter: var(--lr-sheet-backdrop-filter, none);
     opacity: var(--_lr-sheet-backdrop-opacity, 1);
     pointer-events: auto;
-    transition: opacity
-      var(--_lr-motion-duration, var(--lr-sheet-backdrop-duration, var(--lr-duration-fast)))
-      var(--lr-easing-standard);
+    transition: var(
+      --_lr-motion-animation,
+      opacity
+        var(--_lr-motion-duration, var(--lr-sheet-backdrop-duration, var(--lr-duration-fast)))
+        var(--lr-easing-standard)
+    );
   }
 
   [part='backdrop'][hidden] {
@@ -133,11 +137,13 @@ export const styles = css`
     pointer-events: auto;
     padding-block-end: var(--lr-safe-area-bottom);
     padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
-    transition:
+    transition: var(
+      --_lr-motion-animation,
       block-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
         var(--lr-easing-standard),
       inline-size var(--_lr-motion-duration, var(--lr-sheet-duration, var(--lr-duration-base)))
-        var(--lr-easing-standard);
+        var(--lr-easing-standard)
+    );
   }
 
   :host([data-closing]) [part='panel'] {
@@ -208,7 +214,7 @@ export const styles = css`
     cursor: grab;
     touch-action: none;
     user-select: none;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='handle']:hover {
@@ -293,7 +299,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-sheet-close-color, var(--lr-color-text-quiet));
     cursor: pointer;
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }
 
@@ -367,12 +373,15 @@ export const styles = css`
     }
   }
 
-  :host([data-lr-motion='reduce']) [part='panel'],
-  :host([data-lr-motion='reduce']) [part='backdrop'],
-  :host([data-lr-motion='reduce']) [part='handle'],
-  :host([data-lr-motion='reduce']) [part='close-button'] {
-    transition: none;
+  ${glassIndependentRootStyles}
+  dialog[part='base']:modal {
+    --_lr-glass-parent-opacity: initial !important;
+    --_lr-glass-blocker: var(--_lr-surface-root-filter, initial) !important;
   }
+  ${glassSurface(
+    "[part='panel']",
+    css`var(--lr-sheet-bg, var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest))))`,
+  )}
 
   ${forcedColorsDivider(
     "[part='handle-bar']",

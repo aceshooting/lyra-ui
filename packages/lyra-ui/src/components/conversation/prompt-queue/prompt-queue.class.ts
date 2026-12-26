@@ -602,6 +602,10 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       @input=${this.containNativeEvent}
       @change=${this.containNativeEvent}
       @lr-change=${this.containNativeEvent}
+      @lr-change-request=${this.containNativeEvent}
+      @lr-input-settled=${this.containNativeEvent}
+      @lr-clear=${this.containNativeEvent}
+      @lr-invalid=${this.containNativeEvent}
       @focus=${this.containNativeEvent}
       @blur=${this.containNativeEvent}
     >

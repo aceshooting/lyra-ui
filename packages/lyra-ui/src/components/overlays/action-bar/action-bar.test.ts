@@ -6,6 +6,7 @@ import { activateOverlay } from '../../../internal/overlay-manager.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { ActionBarPlacement, LyraActionBar, LyraActionBarClearDetail } from './action-bar.class.js';
 import '../../lr-action-bar.js';
 import '../../lr-button.js';
@@ -763,20 +764,59 @@ describe('<lr-action-bar>', () => {
     }
   });
 
-  it('maintains visible border and contrast in forced-colors mode', async function () {
+  it('maintains visible border, contrast, and distinct hover/active outlines in forced-colors mode', async function () {
     if (!(await enterForcedColors())) this.skip();
-    const el = await fixture<LyraActionBar>(html`
-      <lr-action-bar open count="3">
-        <button type="button">Archive</button>
-      </lr-action-bar>
-    `);
-    await el.updateComplete;
+    try {
+      const host = await fixture<HTMLDivElement>(html`
+        <div style="--lr-transition-interactive: none;">
+          <span id="hl" style="forced-color-adjust: none; background-color: Highlight; color: HighlightText;"></span>
+          <span id="canvas-outline" style="forced-color-adjust: none; outline: 1px solid CanvasText;"></span>
+          <span id="hl-text-outline" style="forced-color-adjust: none; outline: 2px double HighlightText;"></span>
+          <lr-action-bar open count="3" data-lr-motion="reduce">
+            <button type="button">Archive</button>
+          </lr-action-bar>
+        </div>
+      `);
+      const el = host.querySelector<LyraActionBar>('lr-action-bar')!;
+      await el.updateComplete;
 
-    const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
-    expect(getComputedStyle(toolbar).borderTopStyle).to.equal('solid');
-    expect(Number.parseFloat(getComputedStyle(toolbar).borderTopWidth)).to.be.at.least(1);
-    await entranceSettled(el);
-    await expect(el).to.be.accessible();
+      const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+      expect(getComputedStyle(toolbar).borderTopStyle).to.equal('solid');
+      expect(Number.parseFloat(getComputedStyle(toolbar).borderTopWidth)).to.be.at.least(1);
+      await entranceSettled(el);
+      await expect(el).to.be.accessible();
+
+      const hl = getComputedStyle(host.querySelector('#hl')!);
+      const canvasOutline = getComputedStyle(host.querySelector('#canvas-outline')!);
+      const hlTextOutline = getComputedStyle(host.querySelector('#hl-text-outline')!);
+      const clearBtn = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+
+      await hoverUntilMatched(clearBtn, 'clear-button never hovered');
+      await waitUntil(
+        () =>
+          getComputedStyle(clearBtn).backgroundColor === hl.backgroundColor &&
+          getComputedStyle(clearBtn).color === hl.color &&
+          getComputedStyle(clearBtn).outlineStyle === 'solid' &&
+          getComputedStyle(clearBtn).outlineColor === canvasOutline.outlineColor,
+        'clear-button forced-colors hover did not paint Highlight fill with CanvasText inset outline',
+      );
+      if (CSS.supports('forced-color-adjust', 'none')) {
+        expect(getComputedStyle(clearBtn).getPropertyValue('forced-color-adjust')).to.equal('none');
+      }
+
+      await sendMouse({ type: 'down' });
+      await waitUntil(
+        () =>
+          getComputedStyle(clearBtn).outlineStyle === 'double' &&
+          getComputedStyle(clearBtn).outlineColor === hlTextOutline.outlineColor &&
+          getComputedStyle(clearBtn).outlineColor !== hl.backgroundColor,
+        'clear-button forced-colors press did not paint a contrasting double HighlightText outline',
+      );
+      await sendMouse({ type: 'move', position: [0, 0] });
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+    }
   });
 
   it('does not steal focus from an unrelated background control on close', async () => {

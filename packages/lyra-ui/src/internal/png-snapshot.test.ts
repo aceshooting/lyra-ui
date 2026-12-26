@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { encodeSnapshotPng, PngSnapshotController } from './png-snapshot.js';
+import { PngSnapshotController } from './png-snapshot.js';
+import { encodeSnapshotPng } from './png-encode.js';
 
 function makeImageCanvas(width = 16, height = 12): HTMLCanvasElement {
   const canvas = document.createElement('canvas');

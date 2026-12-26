@@ -13,7 +13,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { BUILDER_CHILD_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { styles } from './filter-bar.styles.js';
 import {
@@ -117,9 +117,10 @@ const ACTIVE_FILTERS_DISPLAY = literalSetConverter<LyraFilterBarActiveFiltersDis
   'all',
 );
 const CONTAINED_CONTROL_EVENTS = [
-  ...BUILDER_CHILD_EVENTS.filter(type => type.startsWith('lr-')),
-  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-option-change',
-  'lr-select', 'lr-menu-item-change-request', 'lr-chip-change', 'lr-overflow-toggle',
+  ...BUILDER_CHILD_EVENTS,
+  ...BUILDER_CHILD_FOCUS_EVENTS,
+  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error',
+  'lr-menu-item-change-request', 'lr-chip-change', 'lr-overflow-toggle',
 ];
 
 /**

@@ -32,7 +32,7 @@ import {
   observeTextSelection,
   textSelectionShadowRoots,
 } from '../../../internal/text-selection-observer.js';
-import { downloadBlob } from '../../../internal/csv.js';
+import { downloadBlob } from '../../../internal/download.js';
 import type {
   LyraAnchor,
   LyraHighlight,

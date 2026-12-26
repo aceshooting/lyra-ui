@@ -7,7 +7,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -1083,7 +1083,11 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]);
+    containShadowChildEvents(root, [
+      ...BUILDER_CHILD_EVENTS,
+      ...BUILDER_CHILD_FOCUS_EVENTS,
+      ...OWNED_CONTROL_EVENTS,
+    ]);
     return root;
   }
 

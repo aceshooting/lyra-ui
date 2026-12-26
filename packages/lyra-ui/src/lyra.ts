@@ -419,7 +419,7 @@ export type {
   ShikiHighlighter,
 } from './components/conversation/code-block/shiki-types.js';
 
-export type { NotificationDismissReason } from './components/overlays/toast/toast-region-protocol.js';
+export type { NotificationDismissReason } from './internal/toast-region-protocol.js';
 
 export { LyraElement } from './internal/lyra-element.js';
 export { FormAssociated } from './internal/form-associated.js';

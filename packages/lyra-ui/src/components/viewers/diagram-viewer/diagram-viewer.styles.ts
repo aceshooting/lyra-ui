@@ -197,7 +197,7 @@ export const styles = css`
     display: inline-block;
     transform: scale(var(--_lr-diagram-zoom, 1));
     transform-origin: 0 0;
-    transition: transform var(--lr-transition-fast);
+    transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
   }
 
   :host(:dir(rtl)) [part='svg'] {
@@ -271,10 +271,6 @@ export const styles = css`
     [part='svg'] {
       transition: none !important;
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part='svg'] {
-    transition: none;
   }
 
   @media (forced-colors: active) {

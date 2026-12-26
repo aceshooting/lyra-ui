@@ -11,7 +11,7 @@ import {
 import {
   normalizeShikiLanguage,
   type ShikiLanguageSource,
-} from '../code-block/shiki-types.js';
+} from '../../../internal/shiki/core.js';
 import {
   createMarkdownKatexState,
   tokenizeMarkdownHighlight,

@@ -1,7 +1,7 @@
 import { expect, nextFrame, waitUntil } from '@open-wc/testing';
 import { preloadMarkdown } from '../../lr-markdown.js';
 import jsonGrammar from 'shiki/langs/json.mjs';
-import type { ShikiLanguageInput } from '../code-block/shiki-types.js';
+import type { ShikiLanguageInput } from '../../../internal/shiki/core.js';
 import { markdownHighlightKey, type PendingHighlight } from './markdown-shared.js';
 
 it('preserves unset concrete grammar identity and isolates shared output after loader changes', async () => {

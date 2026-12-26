@@ -5,7 +5,7 @@ import { preloadMarkdown as preloadMarkdownCore } from '../../lr-markdown-core.j
 import type { LyraMarkdownCore } from '../../lr-markdown-core.js';
 import { LyraMarkdownCore as LyraMarkdownCoreClass } from './markdown-core.class.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
-import { loadShikiHighlighterCore, type ShikiLanguageInput } from '../code-block/shiki-types.js';
+import { loadShikiHighlighterCore, type ShikiLanguageInput } from '../../../internal/shiki/core.js';
 import { assertMarkdownTemplateWhitespace } from '../../../../test/contracts/markdown-template-whitespace.js';
 import { normalizeMarkdownLeadingTabs } from './markdown-shared.js';
 

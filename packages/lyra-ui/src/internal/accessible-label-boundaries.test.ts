@@ -6,13 +6,13 @@ import {
 } from './accessibility-visibility.js';
 import { acquireAriaControls } from './aria-controls.js';
 import { resolveIdReferencesIn } from './aria-reflection.js';
+import { loadExternalLabelAssociation } from './form-control-labels.js';
 import {
   isCurrentlyAssociatedLabel,
-  loadExternalLabelAssociation,
   observeExternalLabelAssociations,
   resolveExternalLabels,
   resolveExternalLabelText,
-} from './form-control-labels.js';
+} from './form-control-label-core.js';
 
 before(() => loadExternalLabelAssociation());
 

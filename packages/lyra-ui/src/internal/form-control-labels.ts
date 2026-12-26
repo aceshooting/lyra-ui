@@ -43,12 +43,7 @@ import {
 } from './form-control-label-core.js';
 
 export {
-  captureFormInternals,
-  isCurrentlyAssociatedLabel,
   loadExternalLabelAssociation,
-  observeExternalLabelAssociations,
-  resolveExternalLabels,
-  resolveExternalLabelText,
   type ExternalLabelHost,
 } from './form-control-label-core.js';
 

@@ -7,7 +7,6 @@ import {
   focusRing,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { blockHost, inlineSizeContainer, limitNote } from '../../../internal/layout-fragments.styles.js';
 
@@ -78,7 +77,7 @@ export const styles = css`
 
   [part='table-toggle'] {
     ${iconHitTarget}
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     --_lr-wf-toggle-bg: var(--lr-color-surface);
     display: inline-flex;
     align-items: center;
@@ -171,7 +170,11 @@ export const styles = css`
   }
 
   .bar-fill {
-    transition: opacity var(--lr-transition-fast), stroke-width var(--lr-transition-fast);
+    transition: var(
+      --_lr-motion-animation,
+      opacity var(--lr-transition-fast),
+      stroke-width var(--lr-transition-fast)
+    );
   }
 
   .bar-fill-positive {
@@ -430,10 +433,5 @@ export const styles = css`
     .bar-fill {
       transition: none;
     }
-  }
-
-  :host([data-lr-motion='reduce']) [part='table-toggle'],
-  :host([data-lr-motion='reduce']) .bar-fill {
-    transition: none;
   }
 `;

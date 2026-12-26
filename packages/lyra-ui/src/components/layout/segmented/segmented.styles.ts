@@ -262,6 +262,14 @@ export const styles = css`
       var(--lr-segmented-segment-min-inline-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
     );
   }
+  :host([layout='wrap'][label-break='word']) [part="segment-label"],
+  :host([layout='wrap'][label-break='word']) .segment-label-text,
+  :host([layout='wrap'][label-break='word']) .segment-label-reserve,
+  :host([layout='grid'][label-break='word']) [part="segment-label"],
+  :host([layout='grid'][label-break='word']) .segment-label-text,
+  :host([layout='grid'][label-break='word']) .segment-label-reserve {
+    min-inline-size: auto;
+  }
   :host([layout='grid'][label-break='word']) [part="base"] {
     grid-template-columns: repeat(var(--lr-segmented-columns, 3), minmax(min-content, 1fr));
   }

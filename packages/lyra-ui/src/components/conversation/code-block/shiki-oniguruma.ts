@@ -1,5 +1,5 @@
 import { unwrapOptionalPeerDefault } from '../../../internal/optional-peer-capabilities.js';
-import type { ShikiRegexEngine } from './shiki-types.js';
+import type { ShikiRegexEngine } from '../../../internal/shiki/core.js';
 
 /** Creates the opt-in Oniguruma engine using the reviewed packaged binary. No work runs until called. */
 export function createShikiOnigurumaEngine(): Promise<ShikiRegexEngine> {

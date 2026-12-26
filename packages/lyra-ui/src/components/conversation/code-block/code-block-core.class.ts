@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   normalizeShikiLanguage,
   type ShikiLanguageSource,
-} from './shiki-types.js';
+} from '../../../internal/shiki/core.js';
 import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
 import { styles } from './code-block.styles.js';
 import { LyraCodeBlockBase, type LyraCodeBlockBaseEventMap } from './code-block-base.class.js';

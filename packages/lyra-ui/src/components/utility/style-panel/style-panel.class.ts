@@ -8,7 +8,7 @@ import { tag } from '../../../internal/prefix.js';
 import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
-import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -401,7 +401,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     containShadowChildEvents(root, [
-      ...BUILDER_CHILD_EVENTS, 'lr-change-request',
+      ...BUILDER_CHILD_EVENTS,
+      ...BUILDER_CHILD_FOCUS_EVENTS,
+      'lr-change-request',
+      'lr-load-error',
     ]);
     return root;
   }

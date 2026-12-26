@@ -1,6 +1,9 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
+import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
+import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
 export const styles = css`
@@ -194,6 +197,12 @@ export const styles = css`
       animation: none;
     }
   }
+  ${glassScrollLayerStyles}
+  [part="popover"] > .glass-scroll-layer {
+    margin-block-end: calc(-1 * var(--lr-space-m));
+  }
+  ${glassIndependentRootStyles}
+  ${glassSurface('[part="popover"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-highest)))`, undefined, true)}
   @media (forced-colors: active) {
     [part="spotlight"] {
       border-color: Highlight;

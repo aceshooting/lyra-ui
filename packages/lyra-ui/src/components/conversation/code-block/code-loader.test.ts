@@ -12,6 +12,7 @@ import type { ShikiHighlighter, ShikiLanguageInput } from "./shiki-types.js";
 
 import {
   loadShikiHighlighter as loadSharedHighlighter,
+  loadShikiLanguage as loadSharedLanguage,
   shikiHasLoadedLanguage as sharedHasLoadedLanguage,
 } from '../../../internal/shiki/full.js';
 import { loadShikiHighlighterCore as loadSharedCore } from '../../../internal/shiki/core.js';
@@ -19,6 +20,7 @@ import { shikiHasLoadedLanguage } from './code-loader.js';
 
 it('uses one full highlighter and fine-grained core across the public and shared entry points', () => {
   expect(loadShikiHighlighter === loadSharedHighlighter).to.equal(true);
+  expect(loadShikiLanguage === loadSharedLanguage).to.equal(true);
   expect(loadShikiHighlighterCore === loadSharedCore).to.equal(true);
   expect(shikiHasLoadedLanguage === sharedHasLoadedLanguage).to.equal(true);
 });

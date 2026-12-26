@@ -1,5 +1,4 @@
 import { css } from 'lit';
-import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
@@ -9,7 +8,6 @@ import {
   focusRingRoom,
   hoverFill,
   iconHitTarget,
-  interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
@@ -17,6 +15,7 @@ export const styles = css`
   :host {
     display: none;
     box-sizing: border-box;
+    min-inline-size: 0;
     container-type: inline-size;
     contain-intrinsic-inline-size: var(--lr-size-20rem);
     pointer-events: none;
@@ -166,7 +165,7 @@ export const styles = css`
     cursor: pointer;
     ${iconHitTarget}
     ${iconCentring}
-    ${interactiveTransition}
+    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
 
   [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):hover {
@@ -246,16 +245,10 @@ export const styles = css`
     }
   }
 
-  :host([data-lr-motion='reduce']) [part='toolbar'] {
-    animation: none;
-  }
-
   ${glassSurface(
     "[part='toolbar']",
     css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`,
   )}
-
-  ${forcedColorsInteractiveOutline("[part='clear-button']:where(:not(:disabled):not([aria-disabled='true']))")}
 
   @media (forced-colors: active) {
     [part='toolbar'] {
@@ -266,8 +259,19 @@ export const styles = css`
 
     [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):hover,
     [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):active {
+      forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
+    }
+
+    [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+
+    [part='clear-button']:where(:not(:disabled):not([aria-disabled='true'])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

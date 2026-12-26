@@ -45,8 +45,8 @@ function contentRange(content: Element): Range {
 }
 
 describe('observeTextSelection', () => {
-  it('is the implementation anchor-target re-exports', () => {
-    expect(anchorTarget.observeTextSelection === observeTextSelection).to.equal(true);
+  it('is not re-exported by the anchor-target barrel', () => {
+    expect('observeTextSelection' in anchorTarget).to.equal(false);
   });
 
   it('lists the host and content shadow roots once each, and none for light-DOM content', async () => {

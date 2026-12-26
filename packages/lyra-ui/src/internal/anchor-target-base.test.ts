@@ -74,11 +74,13 @@ function selectContent(host: HTMLElement): () => void {
 }
 
 describe('DocumentAnchorTargetBase', () => {
-  it('is the base the text-capable mixin and its re-exports share', () => {
-    expect(anchorTarget.DocumentAnchorTargetBase === DocumentAnchorTargetBase).to.equal(true);
+  it('is the base the text-capable mixin shares without re-exporting dead barrel bindings', () => {
+    expect('DocumentAnchorTargetBase' in anchorTarget).to.equal(false);
+    expect('HIGHLIGHT_CANDIDATE_LIMIT' in anchorTarget).to.equal(false);
     expect(anchorTarget.prioritizedHighlightCandidates === prioritizedHighlightCandidates).to.equal(true);
-    expect(anchorTarget.HIGHLIGHT_CANDIDATE_LIMIT).to.equal(HIGHLIGHT_CANDIDATE_LIMIT);
     expect(anchorTarget.HIGHLIGHT_SNAPSHOT_LIMIT).to.equal(HIGHLIGHT_SNAPSHOT_LIMIT);
+    expect(typeof DocumentAnchorTargetBase).to.equal('function');
+    expect(HIGHLIGHT_CANDIDATE_LIMIT).to.be.greaterThan(0);
   });
 
   it('navigates anchors and highlight ids without the text-quote default', async () => {

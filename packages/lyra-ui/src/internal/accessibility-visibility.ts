@@ -21,12 +21,9 @@ import { readOnlyDelivery, subscribeInheritedAttributes, type InheritedAttribute
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
 import { flattenedAssignedNodesOf } from './safe-dom-read.js';
-export { composedParentElement } from './active-element.js';
-export { isAriaTrue } from './aria-values.js';
 export type { AccessibilityElementState } from './accessibility-exposure.js';
 export {
   isAccessibilitySubtreeExcluded,
-  isAccessibilityVisibilityHidden,
   isAccessibilityVisible,
   isHostLayoutRendered,
 } from './accessibility-exposure.js';
