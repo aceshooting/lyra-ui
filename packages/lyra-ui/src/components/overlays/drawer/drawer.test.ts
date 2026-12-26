@@ -220,7 +220,7 @@ it("flips the private enter-animation default under RTL without declaring the pu
 it("keeps an inherited enter offset authoritative while a direct host value wins normally", async function () {
   const wrapper = await fixture<HTMLElement>(html`
     <div style="--lr-drawer-enter-x: 23px">
-      <lr-drawer contained placement="start" heading="Filters"
+      <lr-drawer open contained placement="start" heading="Filters"
         ><p>Body</p></lr-drawer
       >
     </div>
@@ -487,9 +487,6 @@ describe("slide animation", () => {
         ><p>Body</p></lr-drawer
       >`
     )) as LyraDrawer;
-    const panel = el.shadowRoot!.querySelector(
-      '[part~="panel"]'
-    ) as HTMLElement;
     const releasePanel = setAnimation(el, "drawer.showStart", {
       keyframes: [
         { transform: "translateX(-14px)" },
@@ -507,6 +504,9 @@ describe("slide animation", () => {
     try {
       const shown = el.show();
       await el.updateComplete;
+      const panel = el.shadowRoot!.querySelector(
+        '[part~="panel"]'
+      ) as HTMLElement;
       const animation = panel
         .getAnimations()
         .find((candidate) => candidate.id === "drawer.showStart");

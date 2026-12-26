@@ -656,7 +656,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       void this.forceClose({ focusTrigger: false });
     }
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
-    if (changed.has('open') && this.open) this.popupHidden = false;
+    if (changed.has('open') && this.open) {
+      this.popupHidden = !this.resolveAnchor(this.resolveInteractionTrigger() ?? null);
+    }
     if (changed.has('anchor') || changed.has('virtualElement') || changed.has('for') || changed.has('forElement')) {
       this.anchorPositioned = false;
     }
@@ -702,7 +704,14 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       changed.has('arrowPadding') ||
       changed.has('popupRole')
     ) {
-      if (this.open && this.isConnected) this.positionPopup();
+      if (this.open && this.isConnected) {
+        this.inUpdated = true;
+        try {
+          this.positionPopup();
+        } finally {
+          this.inUpdated = false;
+        }
+      }
       else if (changed.has('open')) this.invalidatePositioning();
       if (changed.has('open')) {
         if (this.open) {
@@ -755,7 +764,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       this.interactions.startLightDismiss();
       if (wasPreviouslyActivated) this.overlayHandle!.resume();
       else this.activatePopoverOverlay();
-      this.popupHidden = false;
+      this.popupHidden = !this.resolveAnchor();
       this.positionPopup();
     }
   }
@@ -872,7 +881,27 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.overlayHandle = activateNonmodalOverlay({
       host: this,
       panel: () => this.renderRoot.querySelector('[part~="popup"]') as HTMLElement | null,
-      onEscape: () => void this.hide(),
+      onEscape: () => {
+        const doc = this.ownerDocument;
+        const activeBefore = deepActiveElementIn(doc);
+        const insideBoundary =
+          activeBefore !== null &&
+          (this.isInsideLightDismissBoundary([activeBefore]) ||
+            (this.anchor instanceof Element &&
+              (activeBefore === this.anchor || this.anchor.contains(activeBefore))));
+        const target = this.restoreFocusTarget();
+        void this.hide();
+        // When Escape dismissed a popover while focus sat on its own external anchor or boundary
+        // (not inside the host), return focus to the trigger unless a close listener moved focus.
+        if (insideBoundary && !this.open && deepActiveElementIn(doc) === activeBefore) {
+          const resolved = typeof target === 'function' ? target() : target;
+          if (resolved?.isConnected && resolved.ownerDocument === doc) {
+            this.interactions.runWithSuppressedFocusOpen(() => {
+              resolved.focus();
+            });
+          }
+        }
+      },
       restoreFocusTo: this.restoreFocusTarget(),
     });
   }
@@ -942,6 +971,22 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     });
   }
 
+  private inUpdated = false;
+  private popupHiddenSyncToken = 0;
+
+  private syncPopupHidden(hidden: boolean, popup: HTMLElement | null): void {
+    if (this.popupHidden === hidden) return;
+    if (popup) popup.hidden = hidden;
+    if (!this.inUpdated) {
+      this.popupHidden = hidden;
+      return;
+    }
+    const token = ++this.popupHiddenSyncToken;
+    queueMicrotask(() => {
+      if (token === this.popupHiddenSyncToken && this.isConnected) this.popupHidden = hidden;
+    });
+  }
+
   protected positionPopup(): void {
     if (!this.renderRoot) return;
     this.invalidatePositioning();
@@ -953,8 +998,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       this.positionedAnchor = undefined;
       this._resolvedPlacement = null;
       this.anchorPositioned = false;
+      if (this.open && !anchor) this.syncPopupHidden(true, popup);
       return;
     }
+    this.syncPopupHidden(false, popup);
     if (anchor !== this.positionedAnchor) {
       this.anchorPositioned = false;
     }

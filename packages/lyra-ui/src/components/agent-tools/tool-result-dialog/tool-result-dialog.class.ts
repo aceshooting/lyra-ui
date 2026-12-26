@@ -255,6 +255,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal);
   private overlay?: OverlayHandle;
+  private hasOpened = false;
   private readonly titleId = nextId('tool-result-dialog-title');
 
   constructor() {
@@ -270,11 +271,15 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.open) this.hasOpened = true;
     // A hydrating first render must reproduce the server markup, which never saw the light DOM;
     // the seed re-reads the children right after it, so a slotted footer is revealed.
     this.seedFirstRenderState(() => {
       this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
     });
+    if (changed.has('open') && this.open) {
+      this.hasFooterSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'footer');
+    }
     if (changed.has('open')) {
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
@@ -405,6 +410,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
   }
 
   override render(): TemplateResult {
+    if (!this.open && !this.hasOpened) return html``;
     const durationMs = this.safeDurationMs;
     const hostLabel = this.getAttribute('aria-label');
     const panelLabel = hostLabel?.trim()

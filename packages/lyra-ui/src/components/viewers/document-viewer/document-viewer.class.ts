@@ -6,6 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { documentRendererRegistrySource } from '../../../internal/document-renderer-registry-ownership.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
@@ -394,14 +395,32 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.renderState = { kind: 'fallback' };
   }
 
+  /** Opener captured on the viewer's own open tick so the inner dialog never loses focus return
+   *  if the opener blurs or disconnects before the shell dialog runs its own update. */
+  private dialogOpener: HTMLElement | null = null;
+
+  override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
+    if (name === 'open' && this.open && !oldValue && !this.inline && this.isConnected) {
+      this.dialogOpener = captureFocusReturnOpener(this);
+    }
+    super.requestUpdate(name, oldValue, options);
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.dialogOpener = null;
     this.detached.flush();
     this.announcements.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.inline && this.open && (changed.has('open') || changed.has('inline')) && !this.dialogOpener && this.isConnected) {
+      this.dialogOpener = captureFocusReturnOpener(this);
+    }
+    if (this.inline && changed.has('inline')) {
+      this.dialogOpener = null;
+    }
     if (!this.showingDocument || !(this.payload ? this.payload.file.data : this.localData)) this.objectUrl.clear();
     if (!this.showingDocument) {
       if (changed.has('open') || changed.has('inline')) {
@@ -832,6 +851,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     event.stopPropagation();
     // The parent can finish updating while the body is still hidden inside the opening dialog.
     if (event.type === 'lr-after-show') this.scrollRegions.sync();
+    if (event.type === 'lr-after-hide' && !this.open) this.dialogOpener = null;
   };
 
   private onDialogClose = (event: CustomEvent<LyraDialogCloseDetail>): void => {
@@ -966,6 +986,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     return html`
       <lr-dialog
         ?open=${this.open}
+        .returnFocusTo=${this.dialogOpener}
         label=${normalizeLabel(file.name) ?? this.localize('documentViewerLabel')}
         .strings=${this.strings}
         aria-label=${hostAriaLabel(this) ?? nothing}

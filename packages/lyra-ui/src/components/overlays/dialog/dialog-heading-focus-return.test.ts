@@ -27,15 +27,19 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) for (const [removed, expe
 for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
   describe(`${tag} label-slot heading semantics`, () => {
     it('renders a neutral block wrapper with the default heading semantics and unchanged type', async () => {
-      const el = await fixture<LyraDialog>(`<${tag} label="Settings"></${tag}>`);
-      const wrapper = headingWrapper(el);
-      expect(wrapper.localName).to.equal('div');
-      expect(wrapper.getAttribute('role')).to.equal('heading');
-      expect(wrapper.getAttribute('aria-level')).to.equal('3');
-      const style = getComputedStyle(wrapper);
-      expect(style.display).to.equal('block');
-      expect(style.marginBlockStart).to.equal('0px');
-      expect(style.flexGrow).to.equal('1');
+      const el = await fixture<LyraDialog>(`<${tag} open label="Settings" style="${motionless}"></${tag}>`);
+      try {
+        const wrapper = headingWrapper(el);
+        expect(wrapper.localName).to.equal('div');
+        expect(wrapper.getAttribute('role')).to.equal('heading');
+        expect(wrapper.getAttribute('aria-level')).to.equal('3');
+        const style = getComputedStyle(wrapper);
+        expect(style.display).to.equal('block');
+        expect(style.marginBlockStart).to.equal('0px');
+        expect(style.flexGrow).to.equal('1');
+      } finally {
+        await el.hide();
+      }
     });
 
     it('drops the wrapper role and level while the label slot holds a heading element', async () => {
@@ -68,21 +72,25 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
     });
 
     it('re-derives the wrapper semantics when the label content is swapped', async () => {
-      const el = await fixture<LyraDialog>(`<${tag}><span slot="label">Plain</span></${tag}>`);
-      const wrapper = headingWrapper(el);
-      expect(wrapper.getAttribute('role')).to.equal('heading');
-      el.querySelector('span')!.remove();
-      const heading = document.createElement('h2');
-      heading.slot = 'label';
-      heading.textContent = 'Real';
-      el.append(heading);
-      await waitUntil(() => !headingWrapper(el).hasAttribute('role'), 'role dropped for the slotted h2');
-      heading.remove();
-      const span = document.createElement('span');
-      span.slot = 'label';
-      span.textContent = 'Plain again';
-      el.append(span);
-      await waitUntil(() => headingWrapper(el).getAttribute('role') === 'heading', 'role restored');
+      const el = await fixture<LyraDialog>(`<${tag} open style="${motionless}"><span slot="label">Plain</span></${tag}>`);
+      try {
+        const wrapper = headingWrapper(el);
+        expect(wrapper.getAttribute('role')).to.equal('heading');
+        el.querySelector('span')!.remove();
+        const heading = document.createElement('h2');
+        heading.slot = 'label';
+        heading.textContent = 'Real';
+        el.append(heading);
+        await waitUntil(() => !headingWrapper(el).hasAttribute('role'), 'role dropped for the slotted h2');
+        heading.remove();
+        const span = document.createElement('span');
+        span.slot = 'label';
+        span.textContent = 'Plain again';
+        el.append(span);
+        await waitUntil(() => headingWrapper(el).getAttribute('role') === 'heading', 'role restored');
+      } finally {
+        await el.hide();
+      }
     });
   });
 

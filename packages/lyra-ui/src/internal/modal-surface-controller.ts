@@ -8,6 +8,9 @@ import {
   captureFocusReturnOpener,
   scheduleDeferredFocusReturn,
 } from './deferred-focus-return.js';
+import { deepActiveElementIn } from './active-element.js';
+import { composedContains } from './composed-tree.js';
+import { isComposedFocusAvailable } from './focus-navigation.js';
 
 const presentations = new WeakMap<Document, Set<ModalSurfaceController>>();
 
@@ -73,25 +76,38 @@ export class ModalSurfaceController {
     hadOverlay: boolean,
     deactivate: () => void,
     isCurrent: () => boolean,
-    options: { readonly keepPresentation?: boolean } = {},
+    options: { readonly keepPresentation?: boolean; readonly settled?: Promise<unknown> } = {},
   ): void {
+    const doc = this.host.ownerDocument;
+    const activeBefore = deepActiveElementIn(doc);
+    const focusLost =
+      !activeBefore ||
+      activeBefore === doc.body ||
+      activeBefore === doc.documentElement ||
+      !activeBefore.isConnected ||
+      !isComposedFocusAvailable(activeBefore);
+    const focusInside = activeBefore !== null && composedContains(this.host, activeBefore);
+    const preserveExternal = !focusLost && !focusInside;
     if (options.keepPresentation) this.beginClose();
     else this.hide();
     deactivate();
     const opener = this.opener;
     this.opener = null;
-    if (hadOverlay && opener && this.host.isConnected) {
+    if (hadOverlay && opener && this.host.isConnected && !preserveExternal) {
+      const landed = deepActiveElementIn(doc);
       scheduleDeferredFocusReturn({
         host: this.host,
         candidates: () => [opener],
+        settled: options.settled,
         isCurrent,
+        landedIsFallback: landed !== activeBefore,
       });
     }
   }
 
-  disconnect(): void {
+  disconnect(options?: { readonly preserveSurviving?: boolean }): void {
     this.hide();
-    cancelDeferredFocusReturn(this.host);
+    cancelDeferredFocusReturn(this.host, options);
   }
 
   /**

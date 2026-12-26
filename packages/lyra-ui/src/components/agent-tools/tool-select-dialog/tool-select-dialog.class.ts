@@ -436,6 +436,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal);
   private overlay?: OverlayHandle;
+  private hasOpened = false;
   private canonicalToolsCache?: readonly CanonicalTool[];
   private canonicalSelectedToolIdsCache?: readonly string[];
   private canonicalSelectedToolIdsSource?: readonly string[];
@@ -467,6 +468,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.open) this.hasOpened = true;
     if (changed.has('tools')) {
       this.canonicalToolsCache = undefined;
       this.renderedToolLimit = MAX_RENDERED_TOOLS;
@@ -921,6 +923,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   }
 
   override render(): TemplateResult {
+    if (!this.open && !this.hasOpened) return html``;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const tools = this.canonicalTools;
     const { selectedIds, selectedCount } = this.selectionSummary();

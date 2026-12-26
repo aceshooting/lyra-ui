@@ -664,3 +664,106 @@ describe('overlay-stack base readings', () => {
     }
   });
 });
+
+describe('overlay-stack focus preservation and nested modal recovery', () => {
+  it('preserves focus already moved outside a closing non-modal overlay', () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Opener';
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    document.body.append(opener, outside);
+    const nonmodal = createPanelHost();
+    let handle: OverlayStackHandle | undefined;
+    try {
+      opener.focus();
+      handle = activateOverlayStack({
+        host: nonmodal.host,
+        panel: () => nonmodal.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      outside.focus();
+      handle.deactivate();
+      expect(deepActiveElement(document) === outside).to.equal(true);
+    } finally {
+      handle?.deactivate({ restoreFocus: false });
+      nonmodal.host.remove();
+      opener.remove();
+      outside.remove();
+    }
+  });
+
+  it('scopes removed-opener recovery inside a parent modal and records opener owners on updateRestoreFocusTo', () => {
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    const parentTrigger = document.createElement('button');
+    parentTrigger.textContent = 'Parent trigger';
+    document.body.append(outside, parentTrigger);
+
+    const parent = createPanelHost();
+    const child = createPanelHost();
+    const menuOverlay = createPanelHost();
+    let parentHandle: OverlayStackHandle | undefined;
+    let childHandle: OverlayStackHandle | undefined;
+    let menuHandle: OverlayStackHandle | undefined;
+    try {
+      // 1. Removed opener inside a nested modal lands on a sibling inside the parent modal.
+      parentTrigger.focus();
+      parentHandle = activateOverlayStack({
+        host: parent.host,
+        panel: () => parent.panel,
+        modal: true,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      parent.first.focus();
+      childHandle = activateOverlayStack({
+        host: child.host,
+        panel: () => child.panel,
+        modal: true,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      child.first.focus();
+      parent.first.remove();
+      childHandle.deactivate();
+      expect(deepActiveElement(document) === parent.last).to.equal(true);
+      parentHandle.deactivate({ restoreFocus: false });
+
+      // 2. updateRestoreFocusTo records the owning overlay so closing it falls back to its opener.
+      parentTrigger.focus();
+      menuHandle = activateOverlayStack({
+        host: menuOverlay.host,
+        panel: () => menuOverlay.panel,
+        modal: false,
+        trapFocus: false,
+        onEscape: () => undefined,
+      });
+      menuOverlay.first.focus();
+      childHandle = activateOverlayStack({
+        host: child.host,
+        panel: () => child.panel,
+        modal: true,
+        trapFocus: true,
+        restoreFocusTo: outside,
+        onEscape: () => undefined,
+      });
+      childHandle.updateRestoreFocusTo(menuOverlay.first);
+      child.first.focus();
+      menuHandle.deactivate({ restoreFocus: false });
+      menuOverlay.host.hidden = true;
+      childHandle.deactivate();
+      expect(deepActiveElement(document) === parentTrigger).to.equal(true);
+    } finally {
+      childHandle?.deactivate({ restoreFocus: false });
+      menuHandle?.deactivate({ restoreFocus: false });
+      parentHandle?.deactivate({ restoreFocus: false });
+      parent.host.remove();
+      child.host.remove();
+      menuOverlay.host.remove();
+      outside.remove();
+      parentTrigger.remove();
+    }
+  });
+});

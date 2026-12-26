@@ -96,12 +96,22 @@ describe('lr-popover focus return', () => {
 });
 
 describe('lr-popover hide()', () => {
-  it('returns focus to the trigger by default', async () => {
+  it('returns focus to the trigger by default when focus is inside the popover, and preserves unrelated external focus', async () => {
     const el = (await fixture(
-      html`<lr-popover open><button slot="trigger">Open</button><p>Details</p></lr-popover>`,
+      html`<lr-popover open><button slot="trigger">Open</button><button id="inside">Details</button></lr-popover>`,
     )) as LyraPopover;
     await el.updateComplete;
-    const trigger = el.querySelector('button') as HTMLButtonElement;
+    const trigger = el.querySelector('button[slot="trigger"]') as HTMLButtonElement;
+    const inside = el.querySelector('#inside') as HTMLButtonElement;
+    inside.focus();
+    el.hide();
+    await el.updateComplete;
+    expect(el.open).to.be.false;
+    expect((document.activeElement) === (trigger)).to.equal(true);
+
+    // Non-modal close must not steal focus already sitting on an unrelated outside control.
+    await el.show();
+    await el.updateComplete;
     const outside = document.createElement('button');
     document.body.appendChild(outside);
     outside.focus();
@@ -109,7 +119,7 @@ describe('lr-popover hide()', () => {
       el.hide();
       await el.updateComplete;
       expect(el.open).to.be.false;
-      expect((document.activeElement) === (trigger)).to.equal(true);
+      expect((document.activeElement) === (outside)).to.equal(true);
     } finally {
       document.body.removeChild(outside);
     }

@@ -18,14 +18,14 @@ function assertiveSinkTexts(): string[] {
 describe('editing', () => {
   it('does not render an edit button when readonly is set', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="delete_file" .readonly=${true}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="delete_file" .readonly=${true}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     expect(el.shadowRoot!.querySelectorAll('[part="edit-button"]').length).to.equal(0);
   });
 
   it('honors the plain HTML attribute form readonly (not just a JS property binding)', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="delete_file" readonly></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="delete_file" readonly></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     expect(el.readonly).to.be.true;
     expect(el.shadowRoot!.querySelectorAll('[part="edit-button"]').length).to.equal(0);
@@ -47,7 +47,7 @@ describe('editing', () => {
 
   it('defaults readonly to false when the attribute is entirely absent', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="delete_file"></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="delete_file"></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     expect(el.readonly).to.be.false;
     expect(editButton(el).localName).to.equal('lr-button');
@@ -55,7 +55,7 @@ describe('editing', () => {
 
   it('swaps to a textarea pre-filled with pretty-printed JSON when Edit is clicked', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     editButton(el).click();
     await el.updateComplete;
@@ -120,7 +120,7 @@ describe('editing', () => {
     const circular: Record<string, unknown> = {};
     circular['self'] = circular;
     const el = await fixture<LyraToolApprovalDialog>(html`
-      <lr-tool-approval-dialog tool-name="unsafe_args" .args=${circular}></lr-tool-approval-dialog>
+      <lr-tool-approval-dialog open tool-name="unsafe_args" .args=${circular}></lr-tool-approval-dialog>
     `);
 
     expect(() => editButton(el).click()).to.not.throw();
@@ -136,7 +136,7 @@ describe('editing', () => {
 
   it('shows an inline error and disables Approve when the textarea content is invalid JSON', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     editButton(el).click();
     await el.updateComplete;
@@ -348,7 +348,7 @@ describe('editing', () => {
 
   it('clears the error and re-enables Approve once the textarea content becomes valid JSON again', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     editButton(el).click();
     await el.updateComplete;
@@ -366,7 +366,7 @@ describe('editing', () => {
 
   it('reverts to the original args and the read-only view when Cancel is clicked', async () => {
     const el = (await fixture(
-      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+      html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
     )) as LyraToolApprovalDialog;
     editButton(el).click();
     await el.updateComplete;
@@ -398,6 +398,7 @@ describe('editing', () => {
   it('forwards configurable native editing properties to the raw-JSON textarea', async () => {
     const el = (await fixture(
       html`<lr-tool-approval-dialog
+        open
         .args=${ARGS}
         .spellcheck=${true}
         autocapitalize="sentences"

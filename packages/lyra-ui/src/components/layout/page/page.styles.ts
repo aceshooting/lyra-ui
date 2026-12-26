@@ -330,13 +330,15 @@ export const styles = css`
     transition: background-color var(--lr-transition-base),
       visibility var(--lr-transition-base);
   }
+  :host([view="mobile"]) [part~="dialog-wrapper"][hidden],
   :host([view="mobile"][disable-navigation-toggle]:not([nav-open])) [part~="dialog-wrapper"] {
-    display: none;
+    display: none !important;
   }
   :host([view="mobile"][nav-open]) [part~="dialog-wrapper"] {
     visibility: visible;
     pointer-events: auto;
     background: var(--lr-page-navigation-backdrop-bg, var(--lr-color-overlay));
+    transition: background-color var(--lr-transition-base), visibility 0s;
   }
   :host([view="mobile"]) [part~="drawer"] {
     position: absolute;

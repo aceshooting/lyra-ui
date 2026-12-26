@@ -59,6 +59,9 @@ export const styles = css`
      leaking through during the transition. A closed panel fills the control but adds nothing to its
      width: a percentage minimum counts as zero while the control is sized to its content. Its width
      goes at the end of the closing transition, so the text is not wrapped anew meanwhile. */
+  [part="panel"][hidden] {
+    display: none !important;
+  }
   [part="panel"] {
     display: grid;
     grid-template-rows: 0fr;

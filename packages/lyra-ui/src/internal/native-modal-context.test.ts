@@ -68,7 +68,7 @@ describe('native modal discovery fallbacks', () => {
     });
   }
 
-  it('detaches temporary focus invalidation listeners once the microtask probe cache clears', async () => {
+  it('skips focus listeners when no native modal is open and detaches them once a modal probe cache clears', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
     const doc = frame.contentDocument!;
     let attached = 0;
@@ -84,9 +84,21 @@ describe('native modal discovery fallbacks', () => {
     }) as typeof doc.removeEventListener;
 
     expect(getActiveNativeModal(doc) === null).to.equal(true);
-    expect(attached).to.equal(2);
-    await Promise.resolve();
-    expect(attached).to.equal(0);
+    expect(attached, 'fast path attaches zero focus listeners when no native modal exists').to.equal(0);
+
+    const dialog = doc.createElement('dialog');
+    dialog.innerHTML = '<button>Inside</button>';
+    doc.body.append(dialog);
+    dialog.showModal();
+    try {
+      expect(getActiveNativeModal(doc) === dialog).to.equal(true);
+      expect(attached).to.equal(2);
+      await Promise.resolve();
+      expect(attached).to.equal(0);
+    } finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
   });
 
   it('invalidates the same-task cache when an unregistered dialog opens or closes without focus events', async () => {
@@ -128,7 +140,7 @@ describe('native modal discovery fallbacks', () => {
     }
   });
 
-  it('disconnects the temporary open-attribute observer when the microtask probe cache clears', async () => {
+  it('skips open-attribute observers when no native modal is open and disconnects them once a modal probe cache clears', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
     const view = frame.contentWindow!;
     const doc = frame.contentDocument!;
@@ -146,12 +158,21 @@ describe('native modal discovery fallbacks', () => {
       }
     }
     Object.defineProperty(view, 'MutationObserver', { configurable: true, value: CountingObserver });
+    const dialog = doc.createElement('dialog');
+    dialog.innerHTML = '<button>Inside</button>';
     try {
       expect(getActiveNativeModal(doc) === null).to.equal(true);
+      expect(activeObservers, 'fast path attaches zero observers when no native modal exists').to.equal(0);
+
+      doc.body.append(dialog);
+      dialog.showModal();
+      expect(getActiveNativeModal(doc) === dialog).to.equal(true);
       expect(activeObservers).to.equal(1);
       await Promise.resolve();
       expect(activeObservers).to.equal(0);
     } finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
       if (original) Object.defineProperty(view, 'MutationObserver', original);
       else Reflect.deleteProperty(view, 'MutationObserver');
     }

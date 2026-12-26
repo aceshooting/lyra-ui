@@ -110,23 +110,33 @@ interface ModalDocumentState {
   inerted: Map<HTMLElement, boolean>;
   pendingInertWrites: Map<HTMLElement, boolean[]>;
   observer?: MutationObserver;
+  observerCtor?: typeof MutationObserver;
   observedRoots: Set<Document | ShadowRoot>;
   /** Parents whose direct children the last pass classified; a childList record elsewhere is irrelevant. */
   allowedParents: Set<ParentNode>;
   inertUpdateQueued: boolean;
   started: boolean;
   unsubscribeStack?: () => void;
+  idleCancel?: () => void;
+}
+
+interface RenderedStateSlot {
+  controller: RenderedStateController;
+  panel: () => HTMLElement | null;
+  onChange: (rendered: boolean) => void;
+  active: boolean;
 }
 
 const EMPTY_STACK: OverlayStackSnapshot = {
   entries: [],
 };
 const modalStates = new WeakMap<Document, ModalDocumentState>();
+const renderedStateSlots = new WeakMap<HTMLElement, RenderedStateSlot>();
 
 /** The host's authored inert state, excluding this manager's temporary background lease. */
 export function authoredOverlayInert(host: HTMLElement): boolean {
   const state = modalStates.get(host.ownerDocument);
-  if (!state) return host.inert;
+  if (!state || !state.started) return host.inert;
   const records = state.observer?.takeRecords();
   if (records?.length) handleMutations(state, records);
   return state.inerted.get(host) ?? host.inert;
@@ -157,6 +167,7 @@ function scheduleInertUpdate(state: ModalDocumentState): void {
   state.inertUpdateQueued = true;
   queueMicrotask(() => {
     state.inertUpdateQueued = false;
+    if (!state.started) return;
     applyTopmostInert(state);
   });
 }
@@ -195,6 +206,7 @@ function movesStackHost(state: ModalDocumentState, record: MutationRecord): bool
 }
 
 function handleMutations(state: ModalDocumentState, records: MutationRecord[]): void {
+  if (!state.started) return;
   const prunedExternalModal = pruneExternalModalSuspensions(state);
   let needsInertUpdate = prunedExternalModal;
   for (let index = 0; index < records.length; index++) {
@@ -281,32 +293,65 @@ function observeMutationRoot(state: ModalDocumentState, root: Document | ShadowR
   state.observedRoots.add(root);
 }
 
+function cancelIdleCleanup(state: ModalDocumentState): void {
+  const cancel = state.idleCancel;
+  state.idleCancel = undefined;
+  cancel?.();
+}
+
+function disposeModalObserver(state: ModalDocumentState): void {
+  cancelIdleCleanup(state);
+  state.unsubscribeStack?.();
+  state.unsubscribeStack = undefined;
+  state.observer?.disconnect();
+  state.observer = undefined;
+  state.observerCtor = undefined;
+  state.observedRoots.clear();
+  state.pendingInertWrites.clear();
+}
+
 function startModalState(state: ModalDocumentState): void {
   if (state.started) return;
-  state.started = true;
+  cancelIdleCleanup(state);
   const Observer = state.document.defaultView?.MutationObserver ?? MutationObserver;
-  state.observer = new Observer((records) => handleMutations(state, records));
-  observeMutationRoot(state, state.document);
-  state.unsubscribeStack = observeOverlayStack(state.document, (snapshot) => {
-    state.snapshot = snapshot;
-    applyTopmostInert(state);
-  });
+  if (state.observer && state.observerCtor !== Observer) {
+    disposeModalObserver(state);
+  }
+  state.started = true;
+  if (!state.observer) {
+    state.observerCtor = Observer;
+    state.observer = new Observer((records) => handleMutations(state, records));
+    observeMutationRoot(state, state.document);
+  }
+  if (!state.unsubscribeStack) {
+    state.unsubscribeStack = observeOverlayStack(state.document, (snapshot) => {
+      state.snapshot = snapshot;
+      if (state.started) applyTopmostInert(state);
+    });
+  }
 }
 
 function stopModalState(state: ModalDocumentState): void {
   if (!state.started) return;
   state.started = false;
-  state.unsubscribeStack?.();
-  state.unsubscribeStack = undefined;
   absorbPendingInertRecords(state);
   for (const [element, intended] of state.inerted) element.inert = intended;
   state.inerted.clear();
-  state.observer?.disconnect();
-  state.observer = undefined;
-  state.observedRoots.clear();
   state.allowedParents = new Set();
   state.pendingInertWrites.clear();
-  state.snapshot = EMPTY_STACK;
+  state.observer?.takeRecords();
+  // Retain the document-wide observer across one macrotask turn so rapid modal open/close cycles
+  // reuse it instead of allocating and attaching a new subtree observer on every toggle, while
+  // idle pages and post-teardown checks still settle with zero active observers.
+  const timerHost = state.document.defaultView ?? globalThis;
+  const id = timerHost.setTimeout(() => {
+    state.idleCancel = undefined;
+    if (!state.started) {
+      disposeModalObserver(state);
+      state.snapshot = EMPTY_STACK;
+    }
+  }, 0);
+  state.idleCancel = () => timerHost.clearTimeout(id);
 }
 
 function stopModalStateIfIdle(state: ModalDocumentState): void {
@@ -482,6 +527,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   let releaseModalState: (() => void) | undefined;
   let releaseScrollLock: (() => void) | undefined;
   let renderedState: RenderedStateController | undefined;
+  let renderedStateSlot: RenderedStateSlot | undefined;
   let explicitlySuspended = false;
   let { scrollbarWidth } = options;
   const coreHandle = activateOverlayStack({
@@ -508,7 +554,13 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
       releaseModal?.();
       return deferredRelease;
     },
-    onDeactivate: () => renderedState?.stop(),
+    onDeactivate: () => {
+      if (renderedStateSlot) {
+        renderedStateSlot.active = false;
+        renderedStateSlot.onChange = () => undefined;
+      }
+      renderedState?.stop();
+    },
   });
 
   // Lit's SSR renderer constructs component instances without a browser-owned `ownerDocument`.
@@ -517,7 +569,26 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   if (!coreHandle.isActive()) return coreHandle;
 
   if (options.suspendWhenUnrendered) {
-    renderedState = new RenderedStateController(options.host, options.panel, (rendered) => {
+    let slot = renderedStateSlots.get(options.host);
+    if (!slot) {
+      const created: RenderedStateSlot = {
+        panel: options.panel,
+        onChange: () => undefined,
+        active: false,
+        controller: undefined as unknown as RenderedStateController,
+      };
+      created.controller = new RenderedStateController(
+        options.host,
+        () => created.panel(),
+        (rendered) => {
+          if (created.active) created.onChange(rendered);
+        },
+      );
+      slot = created;
+      renderedStateSlots.set(options.host, slot);
+    }
+    slot.panel = options.panel;
+    slot.onChange = (rendered) => {
       if (!coreHandle.isActive()) return;
       if (!rendered || explicitlySuspended) {
         coreHandle.suspend();
@@ -526,7 +597,10 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
       const wasTopmost = coreHandle.isTopmost();
       coreHandle.resume();
       if (!wasTopmost && coreHandle.isTopmost()) queueMicrotask(() => coreHandle.focusInitial());
-    });
+    };
+    slot.active = true;
+    renderedStateSlot = slot;
+    renderedState = slot.controller;
     renderedState.start();
   }
   // Only a registration within this call may use the reading: the page can change before a later one.

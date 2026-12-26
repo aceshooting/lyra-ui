@@ -18,7 +18,7 @@ customElements.define('dialog-test-shadow-input', DialogTestShadowInput);
 describe('aria-label host attribute (ARIA-name forwarding)', () => {
   it('wins over the label prop -- previously silently ignored', async () => {
     const el = (await fixture(
-      html`<lr-dialog label="Delete item?" aria-label="Custom name">body</lr-dialog>`,
+      html`<lr-dialog open label="Delete item?" aria-label="Custom name">body</lr-dialog>`,
     )) as LyraDialog;
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
@@ -27,11 +27,12 @@ describe('aria-label host attribute (ARIA-name forwarding)', () => {
     expect(panel.hasAttribute('aria-labelledby')).to.be.false;
     // The label prop's own sr-only element must not render once aria-label wins.
     expect((el.shadowRoot!.querySelector('[part="label"]')) == null).to.be.true;
+    el.open = false;
   });
 
   it('wins over the heading prop for naming without suppressing its visible header chrome', async () => {
     const el = (await fixture(
-      html`<lr-dialog heading="Title" aria-label="Custom name">body</lr-dialog>`,
+      html`<lr-dialog open heading="Title" aria-label="Custom name">body</lr-dialog>`,
     )) as LyraDialog;
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
@@ -39,22 +40,24 @@ describe('aria-label host attribute (ARIA-name forwarding)', () => {
     expect(panel.getAttribute('aria-label')).to.equal('Custom name');
     expect(panel.hasAttribute('aria-labelledby')).to.be.false;
     expect(el.shadowRoot!.querySelector('[part~="heading"]')?.textContent).to.equal('Title');
+    el.open = false;
   });
 
   it('wins even over a slotted heading', async () => {
     const el = (await fixture(
-      html`<lr-dialog aria-label="Custom name"><h2>Real heading</h2></lr-dialog>`,
+      html`<lr-dialog open aria-label="Custom name"><h2>Real heading</h2></lr-dialog>`,
     )) as LyraDialog;
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
 
     expect(panel.getAttribute('aria-label')).to.equal('Custom name');
     expect(panel.hasAttribute('aria-labelledby')).to.be.false;
+    el.open = false;
   });
 
   it('preserves an explicitly empty host aria-label instead of restoring another name source', async () => {
     const el = (await fixture(
-      html`<lr-dialog label="Visible title" aria-label="">body</lr-dialog>`,
+      html`<lr-dialog open label="Visible title" aria-label="">body</lr-dialog>`,
     )) as LyraDialog;
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
@@ -63,14 +66,16 @@ describe('aria-label host attribute (ARIA-name forwarding)', () => {
     expect(panel.getAttribute('aria-label')).to.equal('');
     expect(panel.hasAttribute('aria-labelledby')).to.equal(false);
     expect(el.shadowRoot!.querySelector('[part~="heading"]')?.textContent).to.equal('Visible title');
+    el.open = false;
   });
 
   it("leaves today's 3-tier precedence untouched when aria-label is left unset (regression)", async () => {
-    const el = (await fixture(html`<lr-dialog label="Delete item?">body</lr-dialog>`)) as LyraDialog;
+    const el = (await fixture(html`<lr-dialog open label="Delete item?">body</lr-dialog>`)) as LyraDialog;
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
     expect(panel.hasAttribute('aria-label')).to.be.false;
     expect(panel.getAttribute('aria-labelledby')).to.exist;
+    el.open = false;
   });
 
   it('is accessible with only a host aria-label attribute set (no label/heading props)', async () => {
@@ -562,12 +567,12 @@ describe('initial focus', () => {
 describe('enter/exit animation', () => {
   it('animates the panel and the backdrop from the motion tokens on open and on close', async () => {
     const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
-    const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
-    const backdrop = el.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement;
 
     const afterShow = oneEvent(el, 'lr-after-show');
     el.show();
     await el.updateComplete;
+    const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
+    const backdrop = el.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement;
     expect(panel.getAnimations().length, 'the panel runs an enter animation').to.be.greaterThan(0);
     expect(backdrop.getAnimations().length, 'the backdrop runs an enter animation').to.be.greaterThan(0);
     await afterShow;
@@ -585,13 +590,13 @@ describe('enter/exit animation', () => {
 
   it('exposes per-surface duration knobs', async () => {
     const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
-    const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
-    const backdrop = el.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement;
 
     el.style.setProperty('--lr-dialog-panel-duration', '400ms');
     el.style.setProperty('--lr-dialog-backdrop-duration', '250ms');
     const shown = el.show();
     await el.updateComplete;
+    const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
+    const backdrop = el.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement;
     expect(animationDuration(panel, 'dialog.show')).to.equal(400);
     expect(animationDuration(backdrop, 'dialog.overlay.show')).to.equal(250);
     await shown;
@@ -617,7 +622,6 @@ describe('enter/exit animation', () => {
 
   it('resolves per-dialog panel/backdrop overrides and keeps the after-event before promise settlement', async () => {
     const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
-    const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
     const releasePanel = setAnimation(el, 'dialog.show', {
       keyframes: [{ opacity: 0.15 }, { opacity: 0.85 }],
       options: { duration: 10_000 },
@@ -631,6 +635,7 @@ describe('enter/exit animation', () => {
     try {
       const shown = el.show().then(() => order.push('show-promise'));
       await el.updateComplete;
+      const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
       const animation = panel.getAnimations().find((candidate) => candidate.id === 'dialog.show');
       expect(animation?.id).to.equal('dialog.show');
       const effect = animation?.effect;

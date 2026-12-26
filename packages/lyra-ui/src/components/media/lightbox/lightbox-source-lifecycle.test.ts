@@ -28,7 +28,7 @@ it('refreshes after disconnect and owner-document adoption while retaining the r
   const source: Source = { revision: 1, images: { count: 1_000_000, read: request => {
     reads++; return delayed ? new Promise(resolve => pending.push({ request, resolve })) : Promise.resolve([record(request.offset, 'Connected')]);
   } } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source} .index=${999_999}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source} .index=${999_999}></lr-lightbox>`);
   await waitUntil(() => pending.length === 1);
   const parent = el.parentNode!;
   const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Image owner"></iframe>`);
@@ -45,7 +45,7 @@ it('refreshes after disconnect and owner-document adoption while retaining the r
     await waitUntil(() => reads === before + 1, 'reconnected source read');
     await ready(el, 'Connected 999999');
     expect(reads).to.equal(before + 1);
-  } finally { parent.append(el); }
+  } finally { el.open = false; parent.append(el); }
 });
 
 it('preserves modal focus, RTL navigation and legacy close behavior across source navigation and unset', async () => {
@@ -55,9 +55,9 @@ it('preserves modal focus, RTL navigation and legacy close behavior across sourc
   const opener = wrapper.querySelector('button')!;
   const indices: number[] = [];
   el.addEventListener('lr-index-change', event => indices.push(event.detail.index));
-  await ready(el, 'Image 0');
   await focusByKeyboard(opener);
   await el.show();
+  await ready(el, 'Image 0');
   const frame = el.shadowRoot!.querySelector('lr-pan-zoom')!;
   const viewport = frame.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
   try {

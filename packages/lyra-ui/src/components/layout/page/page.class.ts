@@ -10,10 +10,12 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
-import { property, query } from 'lit/decorators.js';
+import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { motionScrollBehavior } from '../../../internal/motion.js';
+import { motionScrollBehavior, prefersReducedMotion } from '../../../internal/motion.js';
+import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
@@ -369,6 +371,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   private allocationMetricInlineSize?: number;
   private readonly allocationFrame = new OwnedFrame(this);
   private readonly slotPresence = new SlotPresenceController(this);
+  @state() private navWrapperHidden = true;
+  private navHideToken = 0;
+  private navHideSettle?: { cancel(): void };
   private resizeView?: Window;
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -443,6 +448,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.resizeView?.removeEventListener('resize', this.onWindowResize);
     this.resizeView = undefined;
     this.overlayHandle?.suspend();
+    this.navHideToken++;
+    this.cancelNavHideSettle();
+    this.navWrapperHidden = true;
     cancelDeferredFocusReturn(this);
     this.releaseCustomToggleA11y();
     super.disconnectedCallback();
@@ -455,6 +463,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.navHideToken++;
+    this.cancelNavHideSettle();
+    this.navWrapperHidden = true;
     this.clearStickyOffsets();
     this.hostDescription.adopted();
     // Openers belong to the previous document; returning focus there would reach across documents.
@@ -493,6 +504,23 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       this.modalSurface.hide();
       this.nativeModal.prepare(false);
     }
+    if (this.view === 'mobile' && this.navOpen) {
+      this.navHideToken++;
+      this.cancelNavHideSettle();
+      if (this.navWrapperHidden && this.hasUpdated && !prefersReducedMotion(this)) {
+        const wrapper = this.renderRoot?.querySelector<HTMLElement>('[part~="dialog-wrapper"]');
+        if (wrapper?.hidden) {
+          wrapper.hidden = false;
+          // Flush the parked off-edge drawer transform before `[nav-open]` reflects so the enter slide animates.
+          void this.drawerElement?.offsetWidth;
+        }
+      }
+      this.navWrapperHidden = false;
+    } else if (this.view !== 'mobile' || !this.hasUpdated || changed.has('view')) {
+      this.navHideToken++;
+      this.cancelNavHideSettle();
+      this.navWrapperHidden = true;
+    }
     if (changed.has('fragmentTargetId') && !this.fragmentTargetId) {
       this.fragmentTargetId = this.skipTargetId;
     }
@@ -522,6 +550,33 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       this.syncCustomToggle();
       this.syncOverlay(changed);
     }
+    if (this.view === 'mobile' && !this.navOpen && !this.navWrapperHidden) {
+      if (this.isConnected) void this.settleNavWrapperHidden();
+      else this.navWrapperHidden = true;
+    }
+  }
+
+  private async settleNavWrapperHidden(): Promise<void> {
+    const token = ++this.navHideToken;
+    this.cancelNavHideSettle();
+    await this.updateComplete;
+    if (token !== this.navHideToken || this.view !== 'mobile' || this.navOpen) return;
+    const settle = waitForTransitionSettle(
+      this.drawerElement ?? this.renderRoot.querySelector<HTMLElement>('[part~="dialog-wrapper"]'),
+      this,
+      { reducedMotion: prefersReducedMotion(this) },
+    );
+    this.navHideSettle = settle;
+    await settle.finished;
+    if (this.navHideSettle === settle) this.navHideSettle = undefined;
+    if (token !== this.navHideToken || this.view !== 'mobile' || this.navOpen) return;
+    this.navWrapperHidden = true;
+  }
+
+  private cancelNavHideSettle(): void {
+    const settle = this.navHideSettle;
+    this.navHideSettle = undefined;
+    settle?.cancel();
   }
 
   private observeStickyOffsets(): void {
@@ -1036,7 +1091,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
         <div part="body">
           <div part="menu"><slot name="menu"></slot></div>
-          ${this.nativeModal.render(html`<div part="dialog-wrapper" @click=${this.onBackdropClick}>
+          ${this.nativeModal.render(html`<div part="dialog-wrapper" ?hidden=${live(mobile && !this.navOpen && this.navWrapperHidden)} @click=${this.onBackdropClick}>
             <div
               id=${this.drawerId}
               part="drawer"

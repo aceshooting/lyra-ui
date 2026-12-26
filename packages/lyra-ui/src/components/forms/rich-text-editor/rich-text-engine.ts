@@ -308,8 +308,21 @@ export function createRichTextEngine(
         },
         // A read-only cut only copies: ProseMirror's own handler would delete the selection.
         cut: () => !settings.editable(),
+        dragover: (_view, event) => {
+          const dt = event.dataTransfer;
+          const carriesFiles =
+            (dt?.files?.length ?? 0) > 0 ||
+            Array.from(dt?.types ?? []).includes('Files') ||
+            Array.from(dt?.items ?? []).some((item) => item.kind === 'file');
+          if (!settings.editable() || carriesFiles) {
+            event.preventDefault();
+            if (dt) dt.dropEffect = 'none';
+            return true;
+          }
+          return false;
+        },
         drop: (view, event) => {
-          if (!settings.editable() || (event.dataTransfer?.files.length ?? 0) > 0) {
+          if (!settings.editable() || (event.dataTransfer?.files?.length ?? 0) > 0) {
             event.preventDefault();
             return true;
           }

@@ -14,6 +14,7 @@ import {
   type PropertyValues,
 } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -1279,6 +1280,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       --><div
         id=${this.navId}
         part=${mobile ? 'panel' : 'base'}
+        ?hidden=${live(mobile && !this.open && this.mobileOverlay.panelHidden)}
         aria-label=${
           nativeModalRequested ? nothing : this.navigationName()
         }

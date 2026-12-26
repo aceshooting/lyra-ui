@@ -237,7 +237,7 @@ export function overlayRestoreFocusTarget(
   host: Element,
   fallback: () => HTMLElement | null,
 ): HTMLElement | null | (() => HTMLElement | null) {
-  if (!explicit) return fallback();
+  if (!explicit) return fallback;
   return () => {
     const element = resolveFocusReturnTarget(explicit, host.ownerDocument);
     const target = element && resolveOverlayAccessibleTrigger(element);

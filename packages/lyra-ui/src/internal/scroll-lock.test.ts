@@ -325,3 +325,26 @@ it('locks nothing in a document without a root element', () => {
   const release = lockScroll(document.implementation.createDocument(null, ''));
   expect(() => release()).not.to.throw();
 });
+
+it('preserves single-axis inline overflow-x and overflow-y declarations across lock and unlock', () => {
+  document.body.style.overflowX = 'clip';
+  const releaseBody = lockScroll();
+  expect(document.body.style.overflowX).to.equal('hidden');
+  expect(document.body.style.overflowY).to.equal('hidden');
+  releaseBody();
+  expect(document.body.style.overflowX).to.equal('clip');
+  expect(document.body.style.overflowY).to.equal('');
+
+  document.body.removeAttribute('style');
+  document.documentElement.style.overflowX = 'clip';
+  document.documentElement.style.overflowY = 'auto';
+  const releaseRoot = lockScroll();
+  expect(document.documentElement.style.overflowX).to.equal('hidden');
+  expect(document.documentElement.style.overflowY).to.equal('hidden');
+  releaseRoot();
+  expect(document.documentElement.style.overflowX).to.equal('clip');
+  expect(document.documentElement.style.overflowY).to.equal('auto');
+
+  document.documentElement.style.overflowX = '';
+  document.documentElement.style.overflowY = '';
+});

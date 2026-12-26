@@ -306,5 +306,12 @@ export const styles = css`
       color: CanvasText;
       border: var(--lr-border-width-thin) solid CanvasText;
     }
+    [part~="close-button"]:is(:hover, :active) {
+      forced-color-adjust: none;
+    }
+    [part~="close-button"]:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
 `;

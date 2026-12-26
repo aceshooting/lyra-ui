@@ -44,16 +44,19 @@ async function waitForImage(
   return imageEl!;
 }
 
-it('renders the image frame and exposes a dialog when opened', async () => {
+it('defers the image frame while closed and exposes a dialog when opened', async () => {
   const el = (await fixture(html`<lr-lightbox .images=${[image]}></lr-lightbox>`)) as LyraLightbox;
-  expect(el.shadowRoot!.querySelector('[part~="frame"]') !== null).to.be.true;
-  expect(el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('role')).to.equal(null);
+  expect(el.shadowRoot!.querySelector('[part~="frame"]') === null).to.be.true;
+  expect(el.shadowRoot!.querySelector('[part~="panel"]') === null).to.be.true;
 
   el.open = true;
   await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part~="frame"]') !== null).to.be.true;
   expect(el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('role')).to.equal('dialog');
   expect(el.shadowRoot!.querySelector('[part="caption"]')!.textContent).to.contain('A blue square');
   el.open = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part~="panel"]')!.getAttribute('role')).to.equal(null);
 });
 
 it('uses localized names for blank host labels and honors named overrides on the active dialog', async () => {
@@ -788,6 +791,7 @@ it('forwards collision-resistant frame parts to outer consumers', async () => {
 
 it('seeds a populated actions slot before first render and preserves the projected node', async () => {
   const el = document.createElement('lr-lightbox') as LyraLightbox;
+  el.open = true;
   const action = document.createElement('button');
   action.slot = 'actions';
   action.textContent = 'Download';
@@ -804,6 +808,7 @@ it('seeds a populated actions slot before first render and preserves the project
     await el.updateComplete;
     expect(slot.assignedElements()[0] === action, 'a follow-up render reuses the node').to.be.true;
   } finally {
+    el.open = false;
     el.remove();
   }
 });
@@ -1273,7 +1278,7 @@ it('treats non-finite goTo() indexes as no-ops and emits no terminal index event
 
 it('normalizes fractional goTo() indexes before emitting, storing, and rendering their destination', async () => {
   const images = [image, { ...image, caption: 'Second' }, { ...image, caption: 'Third' }];
-  const el = (await fixture(html`<lr-lightbox .images=${images}></lr-lightbox>`)) as LyraLightbox;
+  const el = (await fixture(html`<lr-lightbox open .images=${images}></lr-lightbox>`)) as LyraLightbox;
 
   let changes = 0;
   el.addEventListener('lr-index-change', () => changes++);

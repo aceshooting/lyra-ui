@@ -37,7 +37,7 @@ customElements.define('tool-select-dialog-test-shadow-input', ToolSelectDialogTe
 describe('search filtering', () => {
   it('filters case-insensitively against name and description', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const input = el.shadowRoot!.querySelector('[part="search-input"]') as HTMLInputElement;
 
@@ -84,7 +84,7 @@ describe('search filtering', () => {
 
   it('hides a category entirely once it has zero matching tools, rather than an empty heading', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const input = el.shadowRoot!.querySelector('[part="search-input"]') as HTMLInputElement;
 
@@ -98,7 +98,7 @@ describe('search filtering', () => {
 
   it('shows an empty-state message with the query when nothing matches', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const input = el.shadowRoot!.querySelector('[part="search-input"]') as HTMLInputElement;
 
@@ -112,7 +112,7 @@ describe('search filtering', () => {
 
   it('shows a generic empty message (not a query-specific one) when no tools were supplied at all', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${[]}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${[]}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     expect(el.shadowRoot!.querySelector('[part="empty"]')!.textContent!.trim()).to.equal('No tools available.');
   });
@@ -120,6 +120,7 @@ describe('search filtering', () => {
   it('localizes the no-tools-available message via .strings', async () => {
     const el = (await fixture(
       html`<lr-tool-select-dialog
+        open
         .tools=${[]}
         .strings=${{ toolSelectNoneAvailable: 'Aucun outil disponible.' }}
       ></lr-tool-select-dialog>`,
@@ -129,7 +130,7 @@ describe('search filtering', () => {
 
   it('honors a custom filter override in place of the default name/description match', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     el.filter = (tool) => tool.id === 'send_email';
     const input = el.shadowRoot!.querySelector('[part="search-input"]') as HTMLInputElement;
@@ -170,7 +171,7 @@ describe('search filtering', () => {
 describe('selection', () => {
   it('emits lr-change with the tool added to selected when its checkbox is checked', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const listener = oneEvent(el, 'lr-change');
     clickCheckbox(checkboxFor(el, 'run_python'));
@@ -184,6 +185,7 @@ describe('selection', () => {
   it('emits lr-change with the tool removed from selected when its checkbox is unchecked', async () => {
     const el = (await fixture(
       html`<lr-tool-select-dialog
+        open
         .tools=${TOOLS}
         .selectedToolIds=${['web_search', 'run_python']}
       ></lr-tool-select-dialog>`,
@@ -198,7 +200,7 @@ describe('selection', () => {
 
   it('proposes a checkbox change before committing and never flips its checkbox when lr-change-request is canceled', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const checkbox = checkboxFor(el, 'web_search');
     let proposal: ToolSelectionChangeDetail | undefined;
@@ -228,7 +230,7 @@ describe('selection', () => {
 
   it('emits one host lr-change for one bubbling tool-checkbox lr-change', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${[]}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${[]}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     let count = 0;
     el.addEventListener('lr-change', () => count++);
@@ -241,7 +243,7 @@ describe('selection', () => {
 
   it('contains the tool checkbox native and prefixed input/change events at the dialog boundary', async () => {
     const el = await fixture<LyraToolSelectDialog>(html`
-      <lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>
+      <lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>
     `);
     const leaked = { input: 0, change: 0, lrInput: 0 };
     let aggregateChanges = 0;
@@ -259,7 +261,7 @@ describe('selection', () => {
 
   it('ignores clicks on a data-disabled tool row', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${[]}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${[]}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     let fired = false;
     el.addEventListener('lr-change', () => (fired = true));
@@ -274,7 +276,7 @@ describe('selection', () => {
 describe('useDefaults', () => {
   it('defaults to false and leaves rows enabled', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     expect(el.useDefaults).to.be.false;
     expect(checkboxFor(el, 'web_search').disabled).to.be.false;
@@ -283,7 +285,7 @@ describe('useDefaults', () => {
 
   it('disables every non-individually-disabled row and shows a hint while true', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     expect(checkboxFor(el, 'web_search').disabled).to.be.true;
     expect(checkboxFor(el, 'web_search').checked).to.be.true;
@@ -292,7 +294,7 @@ describe('useDefaults', () => {
 
   it('flips useDefaults false and emits lr-change when the switch is turned off', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as HTMLElement;
     const base = toggle.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
@@ -310,7 +312,7 @@ describe('useDefaults', () => {
 
   it('proposes a defaults change before committing and never flips its switch when lr-change-request is canceled', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as LyraSwitch;
     const base = toggle.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
@@ -343,7 +345,7 @@ describe('useDefaults', () => {
 
   it('emits one host lr-change for one bubbling defaults-toggle lr-change', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as HTMLElement;
     const base = toggle.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
@@ -358,7 +360,7 @@ describe('useDefaults', () => {
 
   it('contains the defaults switch native and prefixed input/change events at the dialog boundary', async () => {
     const el = await fixture<LyraToolSelectDialog>(html`
-      <lr-tool-select-dialog use-defaults .tools=${TOOLS}></lr-tool-select-dialog>
+      <lr-tool-select-dialog open use-defaults .tools=${TOOLS}></lr-tool-select-dialog>
     `);
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as LyraSwitch;
     const leaked = { input: 0, change: 0, lrInput: 0 };
@@ -622,7 +624,7 @@ describe('scroll lock', () => {
 
 describe('footer slot', () => {
   it('hides the footer wrapper when nothing is slotted into it, shows it once slotted', async () => {
-    const el = (await fixture(html`<lr-tool-select-dialog></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
+    const el = (await fixture(html`<lr-tool-select-dialog open></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
     const footer = el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement;
     expect(footer.hasAttribute('hidden')).to.be.true;
 
@@ -636,7 +638,7 @@ describe('footer slot', () => {
 
   it('renders the footer wrapper visible on first paint when footer content is present before upgrade', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog><button slot="footer">Done</button></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open><button slot="footer">Done</button></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const footer = el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement;
     expect(footer.hasAttribute('hidden')).to.be.false;
@@ -698,7 +700,7 @@ function recordCheckedWrites(control: LyraCheckbox | LyraSwitch): {
 describe('vetoed toggles never flip the composed control', () => {
   it('leaves a tool checkbox untouched when the host cancels the proposed lr-change-request', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const checkbox = checkboxFor(el, 'web_search');
     const spy = recordCheckedWrites(checkbox);
@@ -722,7 +724,7 @@ describe('vetoed toggles never flip the composed control', () => {
 
   it('leaves the defaults switch untouched when the host cancels the proposed lr-change-request', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS} .selectedToolIds=${['web_search']}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as LyraSwitch;
     const spy = recordCheckedWrites(toggle);
@@ -746,7 +748,7 @@ describe('vetoed toggles never flip the composed control', () => {
 
   it('contains the composed controls own change requests at the dialog boundary', async () => {
     const el = (await fixture(
-      html`<lr-tool-select-dialog use-defaults .tools=${TOOLS}></lr-tool-select-dialog>`,
+      html`<lr-tool-select-dialog open use-defaults .tools=${TOOLS}></lr-tool-select-dialog>`,
     )) as LyraToolSelectDialog;
     const toggle = el.shadowRoot!.querySelector('[part="defaults-toggle"]') as LyraSwitch;
     const requests: unknown[] = [];

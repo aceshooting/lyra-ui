@@ -8,7 +8,10 @@ import {
   cancelDeferredFocusReturn,
   closedOverlayTargetsFor,
   recordClosedOverlayTargets,
+  recordOpenerSurroundings,
+  registerOverlayOpenerHooks,
   scheduleDeferredFocusReturn,
+  targetNearRemoved,
   type DeferredFocusReturnPass,
 } from './deferred-focus-return.js';
 import {
@@ -507,9 +510,23 @@ function resolveStackBase(host: HTMLElement, doc: Document): number {
     const target = host.isConnected ? host : doc.documentElement;
     if (!target) return STACK_BASE;
     const raw = view.getComputedStyle(target).getPropertyValue(STACK_BASE_PROPERTY).trim();
-    if (!raw) return STACK_BASE;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? Math.trunc(parsed) : STACK_BASE;
+    if (raw) {
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? Math.trunc(parsed) : STACK_BASE;
+    }
+    // Respect an enclosing non-managed overlay's inherited stack index when no explicit base is set.
+    const parent = host.isConnected ? flattenedParentElement(host) : null;
+    if (parent) {
+      const inherited = parent.ownerDocument.defaultView
+        ?.getComputedStyle(parent)
+        .getPropertyValue(STACK_PROPERTY)
+        .trim();
+      if (inherited) {
+        const parsed = Number(inherited);
+        if (Number.isFinite(parsed)) return Math.max(STACK_BASE, Math.trunc(parsed));
+      }
+    }
+    return STACK_BASE;
   } catch {
     return STACK_BASE;
   }
@@ -669,33 +686,115 @@ function rebaseReturnTargets(entry: OverlayEntry): void {
   }
 }
 
+function appendClosedOwnerTargets(
+  owners: readonly OverlayEntry[],
+  results: HTMLElement[],
+  seenElements: Set<HTMLElement>,
+  seenEntries: Set<OverlayEntry>,
+): void {
+  for (const owner of owners) {
+    if (owner.active || seenEntries.has(owner)) continue;
+    seenEntries.add(owner);
+    const target = resolveRestoreFocusTarget(owner);
+    if (!target || seenElements.has(target)) continue;
+    seenElements.add(target);
+    results.push(target);
+    appendClosedAncestorsOf(target, owner.options.host, results, seenElements, seenEntries);
+  }
+}
+
+function appendClosedAncestorsOf(
+  element: Element,
+  excludeHost: HTMLElement | null,
+  results: HTMLElement[],
+  seenElements: Set<HTMLElement>,
+  seenEntries: Set<OverlayEntry>,
+): void {
+  for (let node = flattenedParentElement(element); node; node = flattenedParentElement(node)) {
+    if (node === excludeHost) continue;
+    const owner = hostEntries.get(node);
+    if (!owner || owner.active || seenEntries.has(owner)) continue;
+    const panel = owner.options.panel();
+    if (panel && composedContains(panel, element)) {
+      appendClosedOwnerTargets([owner], results, seenElements, seenEntries);
+    }
+  }
+}
+
+function resolveDynamicClosedOverlayTargets(opener: HTMLElement): readonly HTMLElement[] {
+  const results: HTMLElement[] = [];
+  const seenElements = new Set<HTMLElement>([opener]);
+  const seenEntries = new Set<OverlayEntry>();
+  appendClosedAncestorsOf(opener, null, results, seenElements, seenEntries);
+  return results;
+}
+
 /** Remembers the overlays whose popup holds `opener`, so a row whose menu has closed (or that was
  *  removed since) can hand the focus return to that menu's trigger. An overlay that is still open
  *  is skipped at close time: focus then stays in it. */
 function recordOpenerOwners(opener: HTMLElement | null, host: HTMLElement): void {
   if (!opener) return;
+  recordOpenerSurroundings(opener);
   const owners: OverlayEntry[] = [];
   for (let node = flattenedParentElement(opener); node; node = flattenedParentElement(node)) {
     const owner = node === host ? undefined : hostEntries.get(node);
     const panel = owner?.options.panel();
     if (owner && panel && composedContains(panel, opener)) owners.push(owner);
   }
-  recordClosedOverlayTargets(opener, owners.length === 0 ? undefined : () =>
-    owners.flatMap((owner) => (owner.active ? [] : resolveRestoreFocusTarget(owner) ?? [])));
+  recordClosedOverlayTargets(opener, owners.length === 0 ? undefined : () => {
+    const results: HTMLElement[] = [];
+    const seenElements = new Set<HTMLElement>([opener]);
+    const seenEntries = new Set<OverlayEntry>();
+    appendClosedOwnerTargets(owners, results, seenElements, seenEntries);
+    return results;
+  });
 }
 
-function restoreEntryFocus(entry: OverlayEntry): void {
+registerOverlayOpenerHooks({
+  recordOwners: recordOpenerOwners,
+  resolveDynamicOwners: resolveDynamicClosedOverlayTargets,
+});
+
+type FocusReturnOutcome = 'preserved' | 'moved' | 'fallback' | 'none';
+
+function restoreEntryFocus(entry: OverlayEntry): FocusReturnOutcome {
   const doc = entry.state.document;
   const active = deepActiveElement(doc);
-  const target = resolveRestoreFocusTarget(entry);
-  if (deepActiveElement(doc) !== active || tryFocus(target)) return;
-  // Focus the consumer already moved to an unrelated control is not pulled to a closed popup's trigger.
-  if (!active || active === doc.body || active === doc.documentElement || composedContains(entry.options.host, active)) {
-    const fallbacks = closedOverlayTargetsFor(target);
-    if (deepActiveElement(doc) !== active || fallbacks.some(tryFocus)) return;
-  }
+  const panel = entry.options.panel();
+  const insideClosing =
+    active !== null &&
+    (composedContains(entry.options.host, active) ||
+      (panel !== null && entryContainsFocus(entry, panel, active)));
+  const lost =
+    !active ||
+    active === doc.body ||
+    active === doc.documentElement ||
+    !active.isConnected ||
+    !isComposedFocusAvailable(active);
   const next = entry.state.stack[entry.state.stack.length - 1];
-  if (next) focusEntry(next, false);
+  if (!lost && !insideClosing) {
+    // Focus already sits on a connected, focusable control outside the closing overlay (an
+    // outside click or a synchronous close-listener focus move). Never yank it back; only a
+    // surviving focus-trapping overlay beneath reclaims focus that lies outside its trap.
+    if (next?.options.trapFocus) focusEntry(next, true);
+    return 'preserved';
+  }
+  const target = resolveRestoreFocusTarget(entry);
+  if (deepActiveElement(doc) !== active) return 'preserved';
+  if (tryFocus(target)) return 'moved';
+  const fallbacks = closedOverlayTargetsFor(target);
+  if (deepActiveElement(doc) !== active) return 'preserved';
+  if (fallbacks.some(tryFocus)) return 'fallback';
+  if (target && !target.isConnected) {
+    const scope = next?.options.modal ? next.options.panel() : null;
+    const neighbor = targetNearRemoved(target, entry.options.host, scope);
+    if (tryFocus(neighbor)) return 'fallback';
+  }
+  if (next) {
+    focusEntry(next, false);
+    return 'fallback';
+  }
+  return 'none';
 }
 
 function deactivateEntry(
@@ -706,10 +805,16 @@ function deactivateEntry(
   if (!entry.active) return undefined;
   const host = entry.options.host;
   cancelDeferredFocusReturn(host);
-  const release = deactivateActiveEntry(entry, restoreFocus, deferResourceRelease);
-  if (restoreFocus) {
+  const { release, outcome } = deactivateActiveEntry(entry, restoreFocus, deferResourceRelease);
+  if (restoreFocus && outcome !== 'preserved') {
     const pass = entry.options.deferredReturn?.();
-    if (pass) scheduleDeferredFocusReturn({ ...pass, host: host as DeferredHost });
+    if (pass) {
+      scheduleDeferredFocusReturn({
+        ...pass,
+        host: host as DeferredHost,
+        landedIsFallback: pass.landedIsFallback ?? (outcome === 'moved' || outcome === 'fallback'),
+      });
+    }
   }
   return release;
 }
@@ -718,7 +823,7 @@ function deactivateActiveEntry(
   entry: OverlayEntry,
   restoreFocus: boolean,
   deferResourceRelease: boolean,
-): (() => void) | undefined {
+): { readonly release: (() => void) | undefined; readonly outcome: FocusReturnOutcome } {
   // Read before any cleanup: unregistering can run consumer hooks and DOM writes that move focus.
   const heldFocus = panelHoldsFocus(entry);
   rebaseReturnTargets(entry);
@@ -729,17 +834,17 @@ function deactivateActiveEntry(
   entry.manuallySuspended = false;
   entry.suspendGeneration++;
   entry.options.onDeactivate?.();
-  if (!wasTopmost) return deferredResourceRelease;
+  if (!wasTopmost) return { release: deferredResourceRelease, outcome: 'none' };
   if (restoreFocus) {
-    restoreEntryFocus(entry);
-    return deferredResourceRelease;
+    const outcome = restoreEntryFocus(entry);
+    return { release: deferredResourceRelease, outcome };
   }
   // Hand focus to the surviving top overlay only when the closing one held it. An overlay that closes
   // while focus sits elsewhere (a hover-closed tooltip or panel, with focus in an unrelated field) must
   // leave that focus alone rather than pull it into an unrelated overlay beneath. A focus-trapping
   // overlay beneath still reclaims focus, since keeping focus inside it is its contract.
   const next = entry.state.stack[entry.state.stack.length - 1];
-  if (!next) return deferredResourceRelease;
+  if (!next) return { release: deferredResourceRelease, outcome: 'none' };
   if (heldFocus) {
     focusEntry(next);
   } else if (next.options.trapFocus) {
@@ -760,7 +865,7 @@ function deactivateActiveEntry(
       else setTimeout(reclaim, 0);
     }
   }
-  return deferredResourceRelease;
+  return { release: deferredResourceRelease, outcome: 'none' };
 }
 
 function panelHoldsFocus(entry: OverlayEntry): boolean {
@@ -819,7 +924,11 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       return false;
     },
     updateRestoreFocusTo: (target) => {
-      if (entry.active) entry.restoreFocusTo = target;
+      if (!entry.active) return;
+      entry.restoreFocusTo = target;
+      if (typeof target !== 'function') {
+        recordOpenerOwners(validRestoreFocusElement(target, entry.state.document), entry.options.host);
+      }
     },
     deactivate: (deactivateOptions = {}) =>
       deactivateEntry(

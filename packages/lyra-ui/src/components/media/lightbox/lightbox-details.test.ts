@@ -76,7 +76,7 @@ it('hides the details during source loading and rejects stale source completions
   const current: LyraLightboxSource = { revision: 2, images: { count: 2, itemAt: offset =>
     ({ key: String(offset), order: offset, value: { ...image, caption: 'Lake' } }),
   } };
-  const el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${old}>
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox open .imageSource=${old}>
     <div slot="details">Lake information</div>
   </lr-lightbox>`);
   await waitUntil(() => finishOld !== undefined);
@@ -88,6 +88,8 @@ it('hides the details during source loading and rejects stale source completions
   await el.updateComplete;
   expect(part(el, 'caption').textContent).to.equal('Lake');
   expect(el.index).to.equal(1);
+  el.open = false;
+  await el.updateComplete;
 });
 
 it('keeps details and the stage overlay beside the active image, video and custom slide', async () => {

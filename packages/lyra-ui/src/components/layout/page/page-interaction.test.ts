@@ -240,10 +240,14 @@ describe('lr-page drawer ownership and resilience', () => {
 
   it('normalizes removed or unsupported placement and view values and coerces navOpen', async () => {
     const page = await mobilePage(html`<lr-page style="inline-size:320px"><button slot="navigation">Inside</button></lr-page>`);
+    const wrapper = part(page, 'dialog-wrapper');
     const drawer = part(page, 'drawer');
     page.removeAttribute('navigation-placement');
     await page.updateComplete;
     expect(page.navigationPlacement).to.equal('start');
+    expect(wrapper.hidden).to.equal(true);
+    expect(getComputedStyle(wrapper).display).to.equal('none');
+    wrapper.hidden = false;
     await waitUntil(() => {
       const rect = drawer.getBoundingClientRect();
       return rect.width > 0 && rect.right <= 1;
@@ -254,7 +258,9 @@ describe('lr-page drawer ownership and resilience', () => {
     page.setAttribute('navigation-placement', 'sideways');
     await page.updateComplete;
     expect(page.navigationPlacement).to.equal('start');
+    wrapper.hidden = false;
     await waitUntil(() => drawer.getBoundingClientRect().right <= 1, 'an unsupported placement does not use the start edge');
+    wrapper.hidden = true;
     (page as unknown as { navigationPlacement: string }).navigationPlacement = 'diagonal';
     await page.updateComplete;
     expect([page.navigationPlacement, page.getAttribute('navigation-placement')]).to.deep.equal(['start', 'start']);

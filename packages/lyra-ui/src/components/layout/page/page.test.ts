@@ -1657,13 +1657,18 @@ it('slides a closed start or end drawer off its own logical edge, mirrored under
   `)) as LyraPage;
   access(page).applyMeasuredInlineSize(320);
   await page.updateComplete;
+  const wrapper = byPart(page, 'dialog-wrapper');
   const drawer = byPart(page, 'drawer');
+  expect(wrapper.hidden).to.equal(true);
+  expect(getComputedStyle(wrapper).display).to.equal('none');
   const offEdge = async (edge: 'left' | 'right', label: string): Promise<void> => {
     await page.updateComplete;
+    wrapper.hidden = false;
     await waitUntil(() => {
       const rect = drawer.getBoundingClientRect();
       return rect.width > 0 && (edge === 'left' ? rect.right <= 1 : rect.left >= window.innerWidth - 1);
     }, `${label}: the closed drawer is not parked beyond the ${edge} edge`);
+    wrapper.hidden = true;
   };
   await offEdge('left', 'ltr start');
   page.navigationPlacement = 'end';

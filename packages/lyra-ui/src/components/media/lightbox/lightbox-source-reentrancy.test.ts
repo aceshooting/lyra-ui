@@ -32,7 +32,7 @@ for (const redirect of ['navigate', 'index', 'same-index', 'source'] as const) {
       }
       return record(index);
     } } };
-    el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+    el = await fixture<LyraLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
     await ready(el, 0);
     const changes: number[] = [];
     el.addEventListener('lr-index-change', event => changes.push(event.detail.index));
@@ -46,7 +46,7 @@ for (const redirect of ['navigate', 'index', 'same-index', 'source'] as const) {
 
 for (const metadata of ['revision', 'images', 'count'] as const) {
   it(`preserves a nonzero requested index when the source ${metadata} getter replaces the binding`, async () => {
-    const el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${indexed()} .index=${500_000}></lr-lightbox>`);
+    const el = await fixture<LyraLightbox>(html`<lr-lightbox open .imageSource=${indexed()} .index=${500_000}></lr-lightbox>`);
     await ready(el, 500_000);
     const changes: number[] = [];
     el.addEventListener('lr-index-change', event => changes.push(event.detail.index));
@@ -74,7 +74,7 @@ it('preserves the newest direct index when an aborted range replaces the source 
     }, { once: true });
     return new Promise(resolve => { resolveOld = resolve; });
   } } };
-  el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${source} .index=${500_000}></lr-lightbox>`);
+  el = await fixture<LyraLightbox>(html`<lr-lightbox open .imageSource=${source} .index=${500_000}></lr-lightbox>`);
   await ready(el, 500_000);
   el.goTo(500_001);
   await waitUntil(() => resolveOld !== undefined);
@@ -89,7 +89,7 @@ it('preserves the newest direct index when an aborted range replaces the source 
 });
 
 it('still clamps an authoritative smaller source and emits its accepted shrink index', async () => {
-  const el = await fixture<LyraLightbox>(html`<lr-lightbox .imageSource=${indexed()} .index=${999_999}></lr-lightbox>`);
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox open .imageSource=${indexed()} .index=${999_999}></lr-lightbox>`);
   await ready(el, 999_999);
   const changes: number[] = [];
   el.addEventListener('lr-index-change', event => changes.push(event.detail.index));

@@ -141,11 +141,20 @@ it('formats visible and announced category counts with the effective locale', as
   expect(heading.querySelector('.sr-only')!.textContent).to.include(formatted);
 });
 
-it('renders closed by default, with no role/aria-modal on the panel', async () => {
-  const el = (await fixture(html`<lr-tool-select-dialog></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
-  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
+it('renders closed by default, deferring panel mount until first open and dropping role/aria-modal on close', async () => {
+  const el = (await fixture(html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`)) as LyraToolSelectDialog;
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
+  expect(el.shadowRoot!.querySelector('[part="panel"]') === null).to.be.true;
+  expect(el.shadowRoot!.querySelector('lr-switch') === null).to.be.true;
+  expect(el.shadowRoot!.querySelector('lr-checkbox') === null).to.be.true;
+
+  el.open = true;
+  await el.updateComplete;
+  el.open = false;
+  await el.updateComplete;
+
+  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(panel.hasAttribute('role')).to.be.false;
   expect(panel.hasAttribute('aria-modal')).to.be.false;
 });
@@ -153,6 +162,7 @@ it('renders closed by default, with no role/aria-modal on the panel', async () =
 it('forwards native editing properties to the search input', async () => {
   const el = (await fixture(
     html`<lr-tool-select-dialog
+      open
       autocomplete="off"
       .spellcheck=${false}
       autocapitalize="none"
@@ -171,7 +181,7 @@ it('forwards native editing properties to the search input', async () => {
 });
 
 it('reads autocorrect as a boolean and keeps unset apart from on', async () => {
-  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog></lr-tool-select-dialog>`);
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open></lr-tool-select-dialog>`);
   const native = async (): Promise<string | null> => {
     await el.updateComplete;
     return el.shadowRoot!.querySelector('[part="search-input"]')!.getAttribute('autocorrect');
@@ -190,7 +200,7 @@ it('reads autocorrect as a boolean and keeps unset apart from on', async () => {
 });
 
 it('keeps the deprecated autoCorrect string in step with autocorrect and warns once', async () => {
-  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog autocorrect="off"></lr-tool-select-dialog>`);
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open autocorrect="off"></lr-tool-select-dialog>`);
   const search = el.shadowRoot!.querySelector('[part="search-input"]')!;
   const warnings = await captureDeprecationWarnings(
     [{ tag: 'lr-tool-select-dialog', kind: 'property', name: 'autoCorrect' }],
@@ -241,7 +251,7 @@ it('parses a literal spellcheck="false" HTML attribute as false, not the presenc
   // Lit's default `type: Boolean` converter is presence-based, so without a dedicated converter
   // any non-empty attribute string (including the literal "false") would coerce to `true`.
   const el = (await fixture(
-    html`<lr-tool-select-dialog spellcheck="false"></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open spellcheck="false"></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   expect(el.spellcheck).to.be.false;
   const search = el.shadowRoot!.querySelector('[part="search-input"]') as HTMLInputElement;
@@ -324,7 +334,7 @@ it('uses a direct accessibleLabel to name the dialog panel without reflecting a 
 
 it('renders the default label and a live "N of M tools enabled" subtitle', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS} .selectedToolIds=${['web_search', 'run_python']}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS} .selectedToolIds=${['web_search', 'run_python']}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent).to.equal('Select tools');
   expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.textContent).to.equal('2 of 5 tools enabled');
@@ -333,6 +343,7 @@ it('renders the default label and a live "N of M tools enabled" subtitle', async
 it('treats supplied heading and search labels literally, including former English defaults and empty strings', async () => {
   const el = (await fixture(html`
     <lr-tool-select-dialog
+      open
       label="Select tools"
       search-placeholder="Search tools…"
       .strings=${{
@@ -428,14 +439,14 @@ it('renders icon hints as decorative literal text while keeping the tool keyboar
 
 it('hides the subtitle entirely when no tools are supplied', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${[]}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${[]}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   expect(el.shadowRoot!.querySelector('[part="subtitle"]')!.hasAttribute('hidden')).to.be.true;
 });
 
 it('groups tools by category in first-seen order, with an uncategorized "Other" bucket last', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   const headings = [...el.shadowRoot!.querySelectorAll('[part="category-heading"]')].map(categoryHeadingName);
   expect(headings).to.deep.equal(['Research', 'Code execution', 'Other']);
@@ -444,6 +455,7 @@ it('groups tools by category in first-seen order, with an uncategorized "Other" 
 it('keeps a caller category literally named "Other" separate from the uncategorized bucket', async () => {
   const el = (await fixture(html`
     <lr-tool-select-dialog
+      open
       .strings=${{ otherCategory: 'Uncategorized' }}
       .tools=${[
         { id: 'explicit-other', name: 'Explicit other', category: 'Other' },
@@ -463,7 +475,7 @@ it('keeps a caller category literally named "Other" separate from the uncategori
 
 it('shows the tool count next to each category heading', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   const count = el.shadowRoot!.querySelector('[part="category-heading"] [part="category-count"]');
   expect(count!.textContent).to.equal('2');
@@ -471,7 +483,7 @@ it('shows the tool count next to each category heading', async () => {
 
 it('hides the visual category count from assistive tech and pairs it with a full-sentence sr-only announcement', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   const heading = [...el.shadowRoot!.querySelectorAll('[part="category-heading"]')].find((h) =>
     categoryHeadingName(h) === 'Research',
@@ -484,6 +496,7 @@ it('hides the visual category count from assistive tech and pairs it with a full
 it('uses the singular "tool" in the sr-only announcement for a single-tool category', async () => {
   const el = (await fixture(
     html`<lr-tool-select-dialog
+      open
       .tools=${[{ id: 'solo', name: 'Solo tool', category: 'Solo' }]}
     ></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
@@ -562,7 +575,7 @@ it('contains unbroken public label, category, and tool content inside a 320px di
 
 it('shows a disabled row with its disabledReason as supporting text, and a disabled checkbox', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   const checkbox = checkboxFor(el, 'run_shell');
   expect(checkbox.disabled).to.be.true;
@@ -573,7 +586,7 @@ it('shows a disabled row with its disabledReason as supporting text, and a disab
 
 it('does not render a disabled-reason paragraph for an enabled row', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>`,
+    html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`,
   )) as LyraToolSelectDialog;
   const row = checkboxFor(el, 'web_search').closest('[part="tool-row"]') as HTMLElement;
   expect((row.querySelector('[part="tool-disabled-reason"]')) == null).to.be.true;
@@ -581,7 +594,7 @@ it('does not render a disabled-reason paragraph for an enabled row', async () =>
 
 it('keeps the tool name as the checkbox name and bridges description/reason as supporting text', async () => {
   const el = (await fixture(
-    html`<lr-tool-select-dialog .tools=${[{
+    html`<lr-tool-select-dialog open .tools=${[{
       id: 'run_shell',
       name: 'Run shell command',
       description: 'Execute a shell command.',
@@ -638,6 +651,7 @@ it('is accessible while open with grouped, disabled, and use-defaults-locked too
 it("renders the search-input's placeholder with the live quiet color at full opacity", async () => {
   const el = (await fixture(html`
     <lr-tool-select-dialog
+      open
       style="--lr-color-text-quiet: rgb(1, 2, 3)"
       .tools=${TOOLS}
     ></lr-tool-select-dialog>
@@ -1139,7 +1153,7 @@ it('lets search reach a matching tool beyond the initial projection without moun
 
 it('orders the tool selection request before a noncancelable accepted notification', async () => {
   const el = await fixture<LyraToolSelectDialog>(html`
-    <lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>
+    <lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>
   `);
   const seen: string[] = [];
   el.addEventListener('lr-change-request', (event) => {
@@ -1163,7 +1177,7 @@ it('orders the tool selection request before a noncancelable accepted notificati
 
 it('preserves host tool state written during a request and refuses recursive toggles', async () => {
   const el = await fixture<LyraToolSelectDialog>(html`
-    <lr-tool-select-dialog .tools=${TOOLS}></lr-tool-select-dialog>
+    <lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>
   `);
   let requests = 0;
   let changes = 0;

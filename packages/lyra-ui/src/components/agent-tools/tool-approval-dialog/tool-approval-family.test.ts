@@ -78,8 +78,8 @@ describe('tool approval interactions', () => {
 
   for (const [name, template, selector] of [
     ['queue', html`<lr-approval-queue heading-level="5"></lr-approval-queue>`, '[part="heading"]'],
-    ['approval dialog', html`<lr-tool-approval-dialog heading-level="5"></lr-tool-approval-dialog>`, '[part="header"] > :first-child'],
-    ['catalog', html`<lr-tool-select-dialog heading-level="5" .tools=${[{id: 'a', name: 'A'}]}></lr-tool-select-dialog>`, '[part="title"]'],
+    ['approval dialog', html`<lr-tool-approval-dialog open heading-level="5"></lr-tool-approval-dialog>`, '[part="header"] > :first-child'],
+    ['catalog', html`<lr-tool-select-dialog open heading-level="5" .tools=${[{id: 'a', name: 'A'}]}></lr-tool-select-dialog>`, '[part="title"]'],
   ] as const) {
     it(`supports changing and suppressing the ${name} heading level`, async () => {
       const host = await fixture<HTMLElement & {updateComplete: Promise<unknown>}>(template);
@@ -223,7 +223,7 @@ it('opens a single review for repeated timeline activation and skips it when dis
 it('omits empty headings while retaining an accessible approval dialog name', async () => {
   const wrapper = await fixture<HTMLElement>(html`<div>
     <lr-approval-queue label=""></lr-approval-queue>
-    <lr-tool-select-dialog label=""></lr-tool-select-dialog>
+    <lr-tool-select-dialog open label=""></lr-tool-select-dialog>
     <lr-tool-approval-dialog open tool-name="Lookup" .strings=${{toolApprovalHeading: '  '}}></lr-tool-approval-dialog>
   </div>`);
   for (const panel of wrapper.children) {

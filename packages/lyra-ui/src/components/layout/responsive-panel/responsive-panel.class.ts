@@ -20,9 +20,18 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import {
   activateOverlay,
+  composedContains,
   deepActiveElement,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import {
+  cancelDeferredFocusReturn,
+  captureFocusReturnOpener,
+  closedOverlayTargetsFor,
+  scheduleDeferredFocusReturn,
+  targetNearRemoved,
+} from '../../../internal/deferred-focus-return.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
@@ -380,13 +389,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // re-capture whatever currently has focus (e.g. something inside the
     // panel) instead of the original external trigger.
     if (changed.has('open') && this.open) {
-      const active = deepActiveElement(this.ownerDocument);
-      this.lastTrigger =
-        active && typeof (active as HTMLElement).focus === 'function'
-          ? (active as HTMLElement)
-          : undefined;
+      cancelDeferredFocusReturn(this);
+      this.lastTrigger = captureFocusReturnOpener(this) ?? undefined;
     }
 
+    const wasOverlayChrome = this.overlayChromeActive;
     const overlayOpen = this.resolvedMode === 'overlay' && this.open;
     if (overlayOpen !== this.overlayChromeActive) {
       this.overlayChromeActive = overlayOpen;
@@ -404,7 +411,25 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
         this.deactivateOverlayChrome(restoreFocus);
       }
     }
-    if (changed.has('open') && !this.open) this.lastTrigger = undefined;
+    if (changed.has('open') && !this.open) {
+      const opener = this.lastTrigger;
+      this.lastTrigger = undefined;
+      if (!wasOverlayChrome && opener) {
+        const active = deepActiveElement(this.ownerDocument);
+        if (active && composedContains(this, active)) {
+          if (!focusFirstAvailable([opener, ...closedOverlayTargetsFor(opener)])) {
+            if (!opener.isConnected) focusFirstAvailable(targetNearRemoved(opener, this));
+          }
+          if (this.isConnected) {
+            scheduleDeferredFocusReturn({
+              host: this,
+              candidates: () => [opener],
+              isCurrent: () => !this.open,
+            });
+          }
+        }
+      }
+    }
   }
 
   // Runs after render (not willUpdate) so [part="panel"] has already landed
@@ -478,6 +503,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    cancelDeferredFocusReturn(this);
     this.hostDescription?.adopted();
     this.allocation.refresh();
     this.resetOwnerRealmWork();

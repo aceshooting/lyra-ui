@@ -2,6 +2,7 @@ import { declaredDefaultConverter, blankNumberConverter } from '../../../interna
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type {
@@ -264,6 +265,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
    *  finished playing (`settlePopupHidden()`), preserving the existing fade in the meantime. */
   @state() private popupHidden = true;
   private popupHideToken = 0;
+  private inUpdated = false;
   /** The exit-transition wait `settlePopupHidden()` started, released when superseded. */
   private hideSettle?: { cancel(): void };
   private placingAnchorIdentity?: object;
@@ -277,7 +279,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     // Reparenting the same active instance does not schedule a Lit update, but it changes both
     // same-root id resolution and Floating UI's containing-block/scroll-ancestor subscriptions.
     if (this.hasUpdated && this.active) {
-      this.popupHidden = false;
+      this.popupHidden = !this.resolveAnchorSource();
       this.reposition();
     }
   }
@@ -312,7 +314,19 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     // always lands before the actual measurement -- see anchored-overlay-runtime.ts.
     if (changed.has('active') && this.active) {
       this.cancelHideSettle();
-      this.popupHidden = false;
+      this.popupHidden = !this.resolveAnchorSource();
+    } else if (
+      this.active &&
+      (changed.has('anchor') || changed.has('for') || changed.has('virtualAnchor'))
+    ) {
+      if (this.resolveAnchorSource()) {
+        this.cancelHideSettle();
+        this.popupHidden = false;
+      } else {
+        this.popupHideToken++;
+        this.cancelHideSettle();
+        this.popupHidden = true;
+      }
     }
     // A new anchor is likewise knowable before render: `position()`/`reposition()` runs from
     // `updated()` and clears this the moment it sees the anchor differs from the one it last placed
@@ -331,9 +345,28 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // This popup's own paint-gating states never move it.
-    if (!changed.size || [...changed.keys()].some((key) => key !== 'anchorPositioned' && key !== 'popupHidden'))
-      this.reposition();
+    if (!changed.size || [...changed.keys()].some((key) => key !== 'anchorPositioned' && key !== 'popupHidden')) {
+      this.inUpdated = true;
+      try {
+        this.reposition();
+      } finally {
+        this.inUpdated = false;
+      }
+    }
     if (changed.has('active') && !this.active && !this.popupHidden) void this.settlePopupHidden();
+  }
+
+  private setPopupHiddenState(hidden: boolean): void {
+    if (this.popupHidden === hidden) return;
+    if (this.popup) this.popup.hidden = hidden;
+    if (!this.inUpdated) {
+      this.popupHidden = hidden;
+      return;
+    }
+    const token = ++this.popupHideToken;
+    queueMicrotask(() => {
+      if (token === this.popupHideToken && this.isConnected) this.popupHidden = hidden;
+    });
   }
 
   /** Removes the popup from layout only once its CSS opacity/visibility exit transition has
@@ -376,7 +409,15 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     if (!this.isConnected || !this.active || !this.popup || !anchor) {
       this.positionedAnchorIdentity = undefined;
       this.setPositioned(false);
+      if (this.active && !anchor && !this.popupHidden) {
+        this.cancelHideSettle();
+        this.setPopupHiddenState(true);
+      }
       return;
+    }
+    if (this.popupHidden) {
+      this.cancelHideSettle();
+      this.setPopupHiddenState(false);
     }
     if (anchor.identity !== previousIdentity) {
       // MutationObserver callbacks run before the next paint. Hide the old origin/target
@@ -509,7 +550,14 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
       if (target) return { target, identity: target };
     }
     const slot = this.anchorSlotWrapper?.querySelector('slot');
-    const target = (slot as HTMLSlotElement | null)?.assignedElements({ flatten: true })[0] ?? null;
+    const lightAnchor = Array.from(this.children).find((el) => el.getAttribute('slot') === 'anchor') ?? null;
+    const resolvedLightAnchor =
+      lightAnchor && lightAnchor.localName === 'slot'
+        ? (lightAnchor as HTMLSlotElement).assignedElements({ flatten: true })[0] ?? null
+        : lightAnchor;
+    const target =
+      (slot as HTMLSlotElement | null)?.assignedElements({ flatten: true })[0] ??
+      resolvedLightAnchor;
     return target?.isConnected ? { target, identity: target } : null;
   }
 
@@ -571,7 +619,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     // own flow under an inherited `pre` or `pre-wrap`.
     return html`${this.hoverBridge ? html`<span part="hover-bridge" ?data-active=${paints}></span>` : nothing}<span
         part="anchor"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></span
-      ><div part="popup ${side}" ?hidden=${this.popupHidden} ?data-active=${paints} ?data-awaits-position=${awaitsPosition}
+      ><div part="popup ${side}" ?hidden=${this.popupHidden} ?inert=${live(this.popupHidden || !paints)} ?data-active=${paints} ?data-awaits-position=${awaitsPosition}
         ><slot></slot>${this.arrow ? html`<span part="arrow arrow-${side}"></span>` : nothing}</div>`;
   }
 }

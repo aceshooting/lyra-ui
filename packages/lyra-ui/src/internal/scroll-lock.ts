@@ -5,7 +5,8 @@ import {
 
 interface ScrollLockState {
   count: number;
-  overflow: InlineStylePropertyLease;
+  overflowX: InlineStylePropertyLease;
+  overflowY: InlineStylePropertyLease;
   padding?: InlineStylePropertyLease;
 }
 
@@ -71,7 +72,10 @@ export function acquireScrollLock(doc: Document, knownScrollbarWidth?: number): 
     const currentPadding = compensates ? parseFloat(computed?.paddingInlineEnd ?? '') || 0 : 0;
     // Compensation writes to the root anyway, so the lock joins it there.
     const locked = compensates ? root : viewportOverflowElement(doc, root, computed);
-    const overflow = leaseInlineStyleProperty(locked, 'overflow', 'hidden');
+    // Lease the two longhands separately: leasing the `overflow` shorthand snapshots '' when only
+    // one axis is set inline, so releasing it would wipe the author's single-axis overflow-x/y.
+    const overflowX = leaseInlineStyleProperty(locked, 'overflow-x', 'hidden');
+    const overflowY = leaseInlineStyleProperty(locked, 'overflow-y', 'hidden');
     let padding: InlineStylePropertyLease | undefined;
     if (compensates) {
       padding = leaseInlineStyleProperty(
@@ -85,7 +89,7 @@ export function acquireScrollLock(doc: Document, knownScrollbarWidth?: number): 
         },
       );
     }
-    state = { count: 0, overflow, padding };
+    state = { count: 0, overflowX, overflowY, padding };
     states.set(doc, state);
   }
   state.count += 1;
@@ -99,6 +103,7 @@ export function acquireScrollLock(doc: Document, knownScrollbarWidth?: number): 
     if (current.count > 0) return;
     states.delete(doc);
     current.padding?.release();
-    current.overflow.release();
+    current.overflowX.release();
+    current.overflowY.release();
   };
 }

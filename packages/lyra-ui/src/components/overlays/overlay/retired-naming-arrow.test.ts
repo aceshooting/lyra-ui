@@ -35,20 +35,25 @@ for (const [name, selector, empty] of [
 ] as const) {
   it(`${name} ignores removed naming aliases while retaining host aria-label`, async () => {
     const el = document.createElement(`lr-${name}`) as LyraElement;
+    if (name === 'dialog' || name === 'drawer') el.setAttribute('open', '');
     el.setAttribute('accessible-label', 'Old attribute');
     await fixture(el);
     await el.updateComplete;
-    const role = el.shadowRoot!.querySelector(selector)!;
-    expect(role.getAttribute('aria-label')).not.to.equal('Old attribute');
-    Reflect.set(el, 'accessibleLabel', 'Property name');
-    await el.updateComplete;
-    expect(role.getAttribute('aria-label')).not.to.equal('Property name');
-    el.setAttribute('aria-label', '');
-    await el.updateComplete;
-    expect(role.getAttribute('aria-label')).to.equal(empty);
-    el.setAttribute('aria-label', 'Host name');
-    await el.updateComplete;
-    expect(role.getAttribute('aria-label')).to.equal('Host name');
+    try {
+      const role = el.shadowRoot!.querySelector(selector)!;
+      expect(role.getAttribute('aria-label')).not.to.equal('Old attribute');
+      Reflect.set(el, 'accessibleLabel', 'Property name');
+      await el.updateComplete;
+      expect(role.getAttribute('aria-label')).not.to.equal('Property name');
+      el.setAttribute('aria-label', '');
+      await el.updateComplete;
+      expect(role.getAttribute('aria-label')).to.equal(empty);
+      el.setAttribute('aria-label', 'Host name');
+      await el.updateComplete;
+      expect(role.getAttribute('aria-label')).to.equal('Host name');
+    } finally {
+      if (name === 'dialog' || name === 'drawer') el.removeAttribute('open');
+    }
   });
 }
 

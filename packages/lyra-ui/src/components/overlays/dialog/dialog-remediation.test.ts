@@ -14,17 +14,21 @@ function panelName(dialog: LyraDialog): string {
 }
 
 it('safely removes the dialog label and restores later text', async () => {
-  const dialog = await fixture<LyraDialog>(html`<lr-dialog label="Original"></lr-dialog>`);
-  dialog.removeAttribute('label');
-  await dialog.updateComplete;
-  expect(dialog.label === null).to.be.true;
-  expect(panelName(dialog)).to.equal('');
-  dialog.label = '';
-  await dialog.updateComplete;
-  expect(panelName(dialog)).to.equal('');
-  dialog.label = 'Restored';
-  await dialog.updateComplete;
-  expect(panelName(dialog)).to.equal('Restored');
+  const dialog = await fixture<LyraDialog>(html`<lr-dialog open label="Original" style=${MOTIONLESS}></lr-dialog>`);
+  try {
+    dialog.removeAttribute('label');
+    await dialog.updateComplete;
+    expect(dialog.label === null).to.be.true;
+    expect(panelName(dialog)).to.equal('');
+    dialog.label = '';
+    await dialog.updateComplete;
+    expect(panelName(dialog)).to.equal('');
+    dialog.label = 'Restored';
+    await dialog.updateComplete;
+    expect(panelName(dialog)).to.equal('Restored');
+  } finally {
+    await dialog.hide();
+  }
 });
 
 for (const tag of ['lr-dialog', 'lr-drawer']) {
@@ -117,14 +121,17 @@ it('keeps the with-label title in a hydrating first render and while its label c
 });
 
 it('ignores a whitespace-only host or heading aria-label when naming the panel', async () => {
-  const host = await fixture<LyraDialog>(html`<lr-dialog label="Visible title" aria-label="   ">Body</lr-dialog>`);
+  const host = await fixture<LyraDialog>(html`<lr-dialog label="Visible title" aria-label="   " style=${MOTIONLESS}>Body</lr-dialog>`);
   const heading = await fixture<LyraDialog>(`<lr-dialog style="${MOTIONLESS}"><h2 aria-label=" ">Heading text</h2>Body</lr-dialog>`);
   try {
     await heading.show();
     await waitUntil(() => panelName(heading) === 'Heading text', 'a blank heading aria-label falls through to its text');
+    await heading.hide();
+    await host.show();
     const panel = host.shadowRoot!.querySelector('[part~="panel"]')!;
     expect([panel.hasAttribute('aria-label'), panelName(host)]).to.deep.equal([false, 'Visible title']);
   } finally {
+    await host.hide();
     await heading.hide();
   }
 });
@@ -187,9 +194,9 @@ it('announces a vetoed drawer removal once and releases its overlay until it rec
 it('gives the body a tab stop only on an axis it can actually scroll', async () => {
   const tall = Array.from({ length: 80 }, (_, index) => `Line ${index + 1}`).join('<br>');
   const el = await fixture<LyraDialog>(`<lr-dialog label="Long" style="${MOTIONLESS}; --lr-dialog-max-height: 200px">${tall}</lr-dialog>`);
-  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
   try {
     await el.show();
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     await waitUntil(() => body.tabIndex === 0, 'an overflowing scrollable body joins the Tab order');
     el.style.setProperty('--lr-dialog-body-overflow', 'hidden');
     // A style change alone resizes nothing; the next slot change re-measures the body.

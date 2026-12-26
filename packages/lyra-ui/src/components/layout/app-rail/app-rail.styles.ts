@@ -291,6 +291,17 @@ export const styles = css`
     }
   }
 
+  /* Settled-closed mobile drawers leave layout entirely so an off-edge panel cannot expand
+     scrollWidth or paint inside transformed/contained ancestors. */
+  :host([mode="mobile"]) [part="panel"][hidden] {
+    display: none !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  :host([mode="mobile"]:not([open])) [part="panel"]:not([data-sliding]) {
+    visibility: hidden;
+    pointer-events: none;
+  }
   [part="panel"] {
     position: fixed;
     /* 0 (the default) reproduces the prior flush-with-the-viewport-top edge; a nonzero override

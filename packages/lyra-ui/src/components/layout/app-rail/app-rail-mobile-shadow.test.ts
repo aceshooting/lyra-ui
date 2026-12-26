@@ -22,25 +22,31 @@ describe('app rail mobile panel paint', () => {
     { direction: 'ltr', width: '280px', theme: 'dark' },
     { direction: 'rtl', width: '280px', theme: 'dark' },
   ];
-  for (const { direction, width, theme } of parkedCases) it(`parks closed ${direction} ${width} ${theme} panels past the edge without shadow`, async () => {
+  for (const { direction, width, theme } of parkedCases) it(`settles closed ${direction} ${width} ${theme} panels out of layout without shadow`, async () => {
     const el = await fixture<LyraAppRail>(html`<lr-app-rail dir=${direction} data-lr-theme=${theme} style=${`--lr-transition-base:0ms;--lr-app-rail-mobile-width:${width}`}><button>One</button></lr-app-rail>`);
     mobile(el); await el.updateComplete; await el.updateComplete;
-    const surface = panel(el); expect(getComputedStyle(surface).boxShadow).to.equal('none');
+    const surface = panel(el);
+    expect(surface.hidden).to.equal(true);
+    expect(getComputedStyle(surface).display).to.equal('none');
+    expect(getComputedStyle(surface).boxShadow).to.equal('none');
     const rect = surface.getBoundingClientRect();
-    if (direction === 'ltr') expect(rect.right).to.be.at.most(-0.5); else expect(rect.left).to.be.at.least(document.documentElement.clientWidth + 0.5);
+    expect(rect.width).to.equal(0);
+    expect(rect.height).to.equal(0);
     expect(surface.getAnimations().length).to.equal(0); expect(surface.hasAttribute('data-sliding')).to.equal(false);
   });
 
   it('snaps elevation while preserving real opening and closing slides', async () => {
     const el = await fixture<LyraAppRail>(html`<lr-app-rail style="--lr-transition-base:300ms linear"><button>One</button></lr-app-rail>`);
     mobile(el); await el.updateComplete; await nextFrame();
-    panel(el).getBoundingClientRect(); el.open = true; await el.updateComplete;
+    el.open = true; await el.updateComplete;
+    expect(panel(el).hidden).to.equal(false);
     expect(getComputedStyle(panel(el)).boxShadow).to.equal(openElevation(el)); expect(openElevation(el)).not.to.equal('none');
     expect(sliding(panel(el))).to.equal(true);
     await waitUntil(() => !panel(el).hasAttribute('data-sliding'));
     el.open = false; await el.updateComplete;
     expect(getComputedStyle(panel(el)).boxShadow).to.equal('none'); expect(sliding(panel(el))).to.equal(true);
-    await waitUntil(() => !panel(el).hasAttribute('data-sliding'));
+    await waitUntil(() => !panel(el).hasAttribute('data-sliding') && panel(el).hidden);
+    expect(getComputedStyle(panel(el)).display).to.equal('none');
     mobile(el, false); await el.updateComplete;
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="base"]')!).boxShadow).to.equal('none');
   });
@@ -64,12 +70,12 @@ describe('app rail mobile panel paint', () => {
     // no real open/close it must land there at once instead of sliding out from on-screen.
     mobile(el); await el.updateComplete; await el.updateComplete;
     expect(panel(el).getAnimations().length).to.equal(0); expect(panel(el).hasAttribute('data-sliding')).to.equal(false);
-    expect(panel(el).getBoundingClientRect().right).to.be.at.most(-0.5);
+    expect(panel(el).hidden).to.equal(true);
     const direction = document.documentElement.dir;
     try {
       document.documentElement.dir = 'rtl'; await nextFrame();
       expect(panel(el).getAnimations().length).to.equal(0); expect(panel(el).hasAttribute('data-sliding')).to.equal(false);
-      expect(panel(el).getBoundingClientRect().left).to.be.at.least(document.documentElement.clientWidth + 0.5);
+      expect(panel(el).hidden).to.equal(true);
     } finally { document.documentElement.dir = direction; }
   });
 

@@ -52,8 +52,8 @@ describe('tool dialog surfaces', () => {
   });
 
   it('uses icon-button chrome on both result actions and the search clear action', async () => {
-    const result = await fixture<HTMLElement>(html`<lr-tool-result-dialog></lr-tool-result-dialog>`);
-    const select = await fixture<HTMLElementTagNameMap['lr-tool-select-dialog']>(html`<lr-tool-select-dialog></lr-tool-select-dialog>`);
+    const result = await fixture<HTMLElement>(html`<lr-tool-result-dialog open></lr-tool-result-dialog>`);
+    const select = await fixture<HTMLElementTagNameMap['lr-tool-select-dialog']>(html`<lr-tool-select-dialog open></lr-tool-select-dialog>`);
     const input = part(select, 'search-input') as HTMLInputElement;
     input.value = 'abc';
     input.dispatchEvent(new Event('input'));
@@ -104,6 +104,7 @@ describe('tool dialog surfaces', () => {
 
   it('searches names and descriptions without accents and retains a custom filter query', async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-tool-select-dialog']>(html`<lr-tool-select-dialog
+      open
       .tools=${[{id: 'a', name: 'Café'}, {id: 'b', name: 'Tool', description: 'Café'}]}></lr-tool-select-dialog>`);
     const input = part(el, 'search-input') as HTMLInputElement;
     input.value = 'CAFE';

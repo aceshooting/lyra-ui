@@ -377,15 +377,12 @@ it('flips the mobile panel\'s offscreen transform under dir="rtl", mirroring the
   const ltrPanel = ltrEl.shadowRoot!.querySelector(
     '[part="panel"]'
   ) as HTMLElement;
+  expect(ltrPanel.hidden).to.equal(true);
+  // Temporarily unhide to read the resolved offscreen matrix used during enter/exit slides.
+  ltrPanel.hidden = false;
   const ltrTransform = getComputedStyle(ltrPanel).transform;
+  ltrPanel.hidden = true;
 
-  // dir="rtl" is set on the fixture markup itself (not mutated after
-  // connection) so the RTL computed style is this element's very first
-  // style resolution. A post-connect direction flip on a closed panel no
-  // longer animates either -- only a real open/close marks the panel
-  // `data-sliding` -- but authoring it up front keeps this comparison about
-  // the RTL rule alone, not about that transition scoping, which
-  // app-rail-mobile-shadow.test.ts covers.
   const rtlEl = (await fixture(
     html`<lr-app-rail dir="rtl" style="--lr-transition-base: 0ms;"><button>a</button></lr-app-rail>`
   )) as LyraAppRail;
@@ -395,7 +392,10 @@ it('flips the mobile panel\'s offscreen transform under dir="rtl", mirroring the
   const rtlPanel = rtlEl.shadowRoot!.querySelector(
     '[part="panel"]'
   ) as HTMLElement;
+  expect(rtlPanel.hidden).to.equal(true);
+  rtlPanel.hidden = false;
   const rtlTransform = getComputedStyle(rtlPanel).transform;
+  rtlPanel.hidden = true;
 
   expect(rtlPanel.matches(":dir(rtl)")).to.be.true;
   expect(rtlTransform).to.not.equal(ltrTransform);

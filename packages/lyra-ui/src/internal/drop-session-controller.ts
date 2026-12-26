@@ -156,6 +156,9 @@ export function isFileLike(value: unknown, realm?: FileRealm): value is File {
   }
 }
 
+/** Drops an enclosing drop target must not process a second time (including disabled suppressions). */
+const claimedDrops = new WeakSet<Event>();
+
 /**
  * Owns one drag-and-drop region's nested-depth tracking, accept/reject preview state, and legacy
  * File System API folder traversal -- extracted from `lr-file-input`'s original implementation so
@@ -214,10 +217,10 @@ export class DropSessionController implements ReactiveController {
     this.callbacks.onStateChange();
   }
 
-  /** Suppresses the browser default; a blocking host also shows that it takes no drop. */
+  /** Suppresses the browser default; a disabled host also shows that it takes no drop. */
   private suppress(e: DragEvent): void {
     e.preventDefault();
-    if (this.options.fileDragsOnly && this.callbacks.isDisabled() && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    if (this.callbacks.isDisabled() && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
   }
 
   onDragEnter = (e: DragEvent): void => {
@@ -263,8 +266,13 @@ export class DropSessionController implements ReactiveController {
    *  `dataTransfer.files` from top-level directory entries needing a follow-up async walk.
    *  Returns `undefined` while disabled -- the caller does nothing further in that case. */
   beginDrop(e: DragEvent): DropSessionBeginResult | undefined {
+    if (claimedDrops.has(e)) {
+      this.reset();
+      return undefined;
+    }
     if (!this.claims(e)) return undefined;
-    e.preventDefault();
+    claimedDrops.add(e);
+    this.suppress(e);
     if (this.callbacks.isDisabled()) return undefined;
     this.reset();
     const token = this.token;

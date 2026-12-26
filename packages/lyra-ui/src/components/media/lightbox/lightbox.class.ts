@@ -635,6 +635,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   }
 
   @state() private liveText = '';
+  @state() private closing = false;
+  private hasOpened = false;
+  private hideSettled?: Promise<void>;
 
   @query(tag('pan-zoom')) private frameEl?: LyraPanZoom;
   private readonly lightboxInternals = attachInternalsSafely(this);
@@ -727,6 +730,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     }
     this.motion.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
+    this.closing = false;
     this.applyOpenState(true);
     const generation = ++this.transitionGeneration;
     await this.updateComplete;
@@ -767,24 +771,39 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     }
     this.openRequest.finish();
     this.motion.cancelTransitionAnimations();
-    if (this.isConnected) this.setAttribute('data-closing', '');
-    this.pauseVideos();
-    this.applyOpenState(false);
-    const generation = ++this.transitionGeneration;
-    this.emit('lr-close', { reason });
-    await this.updateComplete;
-    if (generation !== this.transitionGeneration || this._open) {
-      if (this._open) this.removeAttribute('data-closing');
-      return;
+    let resolveHideSettled!: () => void;
+    this.hideSettled = new Promise<void>((resolve) => {
+      resolveHideSettled = resolve;
+    });
+    try {
+      if (this.isConnected) {
+        this.setAttribute('data-closing', '');
+        this.closing = true;
+      }
+      this.pauseVideos();
+      this.applyOpenState(false);
+      const generation = ++this.transitionGeneration;
+      this.emit('lr-close', { reason });
+      await this.updateComplete;
+      if (generation !== this.transitionGeneration || this._open) {
+        if (this._open) {
+          this.removeAttribute('data-closing');
+          this.closing = false;
+        }
+        return;
+      }
+      if (this.isConnected && !this.nativeModal.requested) {
+        await this.motion.playExit(this.renderedRecord?.element ?? this.currentItem);
+      }
+      if (generation !== this.transitionGeneration || this._open) return;
+      this.finishClosePresentation();
+      this.removeAttribute('data-closing');
+      this.closing = false;
+      this.syncCustomSlide();
+      this.emit('lr-after-hide', null);
+    } finally {
+      resolveHideSettled();
     }
-    if (this.isConnected && !this.nativeModal.requested) {
-      await this.motion.playExit(this.renderedRecord?.element ?? this.currentItem);
-    }
-    if (generation !== this.transitionGeneration || this._open) return;
-    this.finishClosePresentation();
-    this.removeAttribute('data-closing');
-    this.syncCustomSlide();
-    this.emit('lr-after-hide', null);
   }
 
   private customSlide?: CustomSlideHandle;
@@ -848,6 +867,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.open) this.hasOpened = true;
     this.sourceBindingCurrent = this.sourceController.update(this.imageSource, this.effectiveLocale);
     this.toggleAttribute('data-items', this.itemMode);
     if (changed.has('index') || changed.has('open')) this.pauseVideos();
@@ -896,6 +916,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
         // A connected close keeps its top-layer presentation and scroll lock until the exit
         // animation settles. The native carrier plays no exit animation and closes at once.
         const animates = this.isConnected && this.hasAttribute('data-closing') && !this.nativeModal.requested;
+        const settled = this.hideSettled;
+        this.hideSettled = undefined;
         this.flushPendingScrollLockRelease();
         this.modalSurface.close(
           hadOverlay,
@@ -904,7 +926,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
             this.overlay = undefined;
           },
           () => !this.open,
-          { keepPresentation: animates },
+          { keepPresentation: animates, settled },
         );
       }
     }
@@ -1084,6 +1106,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (!this.open) this.transitionGeneration++;
     this.motion.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
+    this.closing = false;
+    this.hideSettled = undefined;
     super.disconnectedCallback();
     this.modalSurface.disconnect();
     this.flushPendingScrollLockRelease();
@@ -1228,6 +1252,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   }
 
   override render(): TemplateResult {
+    // Keep slotted gallery items rendered while deferring the modal chrome and heavy pan-zoom
+    // subtree until the viewer first opens; once opened, retain the mounted carrier and frame
+    // across toggles so reopen and close-time zoom reset stay seamless.
+    if (!this.open && !this.hasOpened && !this.closing) {
+      return html`<slot></slot>`;
+    }
     const count = this.imageCount();
     const current = this.currentIndex();
     const image = this.imageSource === undefined

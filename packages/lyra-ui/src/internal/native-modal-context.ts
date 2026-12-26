@@ -22,6 +22,10 @@ interface NativeModalContext {
 }
 
 const contexts = new WeakMap<HTMLDialogElement, NativeModalContext>();
+/** Active library modal carriers per document, checked in O(1) without walking shadow trees. */
+const registeredCarriers = new WeakMap<Document, Set<HTMLDialogElement>>();
+/** Live `dialog` collections cached per document so the zero-dialog check stays O(1). */
+const lightDialogs = new WeakMap<Document, HTMLCollectionOf<HTMLDialogElement>>();
 
 /** Associate a shadow-root modal carrier with the light-DOM host whose slots it renders. */
 export function registerNativeModalContext(
@@ -29,14 +33,26 @@ export function registerNativeModalContext(
   contentHost: HTMLElement,
   mountTarget: HTMLElement = contentHost,
 ): () => void {
-  claimDocumentRuntime(modal.ownerDocument);
+  const doc = modal.ownerDocument;
+  claimDocumentRuntime(doc);
   const context = { contentHost, mountTarget };
   contexts.set(modal, context);
+  let carriers = registeredCarriers.get(doc);
+  if (!carriers) {
+    carriers = new Set();
+    registeredCarriers.set(doc, carriers);
+  }
+  carriers.add(modal);
   // A carrier registers right before `showModal()` and releases right before `close()`.
-  forgetNativeModalProbe(modal.ownerDocument);
+  forgetNativeModalProbe(doc);
   return () => {
     if (contexts.get(modal) === context) contexts.delete(modal);
-    forgetNativeModalProbe(modal.ownerDocument);
+    const current = registeredCarriers.get(doc);
+    if (current) {
+      current.delete(modal);
+      if (current.size === 0) registeredCarriers.delete(doc);
+    }
+    forgetNativeModalProbe(doc);
   };
 }
 
@@ -86,24 +102,23 @@ export function modalAncestor(element: Element | null): HTMLDialogElement | null
   return null;
 }
 
-/** Avoid geometry reads (and forced layout) when no reachable root contains a native modal. */
-function mayHaveNativeModal(doc: Document, documentElement: Element): boolean {
-  // Walk from the document element rather than the document: every dialog lives under it, and a
-  // wrapped owner document (an embedding shell's proxy) is not itself a native `Node` root.
-  const roots: Array<Element | ShadowRoot> = [documentElement];
-  let budget = 4_096;
-  while (roots.length > 0) {
-    const root = roots.pop()!;
-    // Walk lazily: a NodeList would allocate every descendant before the budget could stop it.
-    const walker = doc.createTreeWalker(root, 1 /* SHOW_ELEMENT */);
-    let node: Node | null;
-    while ((node = walker.nextNode())) {
-      if (--budget < 0) return true;
-      const element = node as Element;
-      if (element.localName === 'dialog') {
-        try { if (element.matches(':modal')) return true; } catch { return false; }
-      }
-      if (element.shadowRoot) roots.push(element.shadowRoot);
+/** O(1) check when no light-DOM `<dialog>` or registered modal carrier is currently `:modal`. */
+function hasCandidateNativeModal(doc: Document): boolean {
+  const carriers = registeredCarriers.get(doc);
+  if (carriers) {
+    for (const carrier of carriers) {
+      if (isNativeModal(carrier)) return true;
+    }
+  }
+  let dialogs = lightDialogs.get(doc);
+  if (!dialogs && typeof doc.getElementsByTagName === 'function') {
+    dialogs = doc.getElementsByTagName('dialog');
+    lightDialogs.set(doc, dialogs);
+  }
+  if (dialogs) {
+    for (let index = 0; index < dialogs.length; index += 1) {
+      const dialog = dialogs[index];
+      if (dialog && dialog.open && isNativeModal(dialog)) return true;
     }
   }
   return false;
@@ -115,9 +130,10 @@ function mayHaveNativeModal(doc: Document, documentElement: Element): boolean {
  * native autofocus can leave focus in an older modal. Native modal backdrops participate in
  * hit testing even outside their dialog's content rectangle.
  *
- * The answer is reused until the current task's microtasks run, or until focus moves, an `open`
- * attribute mutates, or a library carrier opens or closes in the meantime; a remembered modal is
- * rechecked on every read.
+ * When no native modal is open (no focused modal ancestor, no open light-DOM `<dialog>`, and no
+ * registered modal carrier), returns `null` immediately without walking the DOM or attaching
+ * temporary observers. Otherwise caches the probe until the current task's microtasks run, or
+ * until focus moves, an `open` attribute mutates, or a library carrier opens or closes.
  */
 export function getActiveNativeModal(doc: Document | null | undefined): HTMLDialogElement | null {
   if (!doc) return null;
@@ -135,7 +151,9 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
     }
     forgetNativeModalProbe(doc);
   }
-  const modal = probeActiveNativeModal(doc);
+  const focused = modalAncestor(deepActiveElementIn(doc));
+  if (!focused && !hasCandidateNativeModal(doc)) return null;
+  const modal = probeActiveNativeModal(doc, focused);
   // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
   // focus listeners plus a short-lived `open`-attribute observer invalidate the cache within the
   // same task and detach immediately once the cache clears at the microtask checkpoint.
@@ -175,11 +193,10 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   return probe.modal;
 }
 
-function probeActiveNativeModal(doc: Document): HTMLDialogElement | null {
-  const focused = modalAncestor(deepActiveElementIn(doc));
+function probeActiveNativeModal(doc: Document, focused: HTMLDialogElement | null): HTMLDialogElement | null {
   if (typeof doc.elementFromPoint !== 'function') return focused;
   const root = doc.documentElement;
-  if (!root || (!focused && !mayHaveNativeModal(doc, root))) return focused;
+  if (!root) return focused;
   const width = root.clientWidth;
   const height = root.clientHeight;
   const points: Array<[number, number]> = [

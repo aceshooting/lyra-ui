@@ -525,7 +525,12 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
                   this.closePresentation({
                     focusTrigger: composedContains(this, safeDeepActiveElement(this.ownerDocument)),
                   }),
-                restoreFocusTo: null,
+                restoreFocusTo: () => {
+                  const anchor = this.submenuAnchor;
+                  return anchor?.isConnected && anchor.ownerDocument === this.ownerDocument
+                    ? resolveAccessibleTrigger(anchor)
+                    : null;
+                },
               });
             }
           }
@@ -674,7 +679,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private deactivateSubmenuOverlay(): void {
     const handle = this.submenuOverlay;
     this.submenuOverlay = undefined;
-    handle?.deactivate();
+    handle?.deactivate({ restoreFocus: false });
   }
 
   private async focusAfterPlacement(focus: MenuFocusTarget, retainsFocus: () => boolean): Promise<void> {
@@ -748,12 +753,19 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     if (!this.presentationOpen) return;
+    if (options?.focusTrigger && this.submenuAnchor) {
+      const active = safeDeepActiveElement(this.ownerDocument);
+      const lost =
+        !active ||
+        active === this.ownerDocument.body ||
+        active === this.ownerDocument.documentElement;
+      if (lost || composedContains(this, active)) {
+        resolveAccessibleTrigger(this.submenuAnchor).focus();
+      }
+    }
     this.deactivateSubmenuOverlay();
     this.presentationOpen = false;
     this.submenuStateChange?.(false);
-    if (options?.focusTrigger && this.submenuAnchor) {
-      resolveAccessibleTrigger(this.submenuAnchor).focus();
-    }
   }
 
   private onDocPointer = (e: PointerEvent): void => {

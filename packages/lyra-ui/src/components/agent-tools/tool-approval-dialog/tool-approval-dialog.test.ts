@@ -7,13 +7,22 @@ import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { ARGS, denyButton, editButton, approveButton, textarea, setTextareaValue } from '../../../../test/tool-approval-dialog-fixtures.js';
 
-it('renders closed by default, with no role/aria-modal on the panel', async () => {
+it('renders closed by default, deferring panel mount until first open and dropping role/aria-modal on close', async () => {
   const el = (await fixture(
-    html`<lr-tool-approval-dialog tool-name="web_search"></lr-tool-approval-dialog>`,
+    html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
   )) as LyraToolApprovalDialog;
-  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
+  expect(el.shadowRoot!.querySelector('[part="panel"]') === null).to.be.true;
+  expect(el.shadowRoot!.querySelector('lr-json-viewer') === null).to.be.true;
+  expect(el.shadowRoot!.querySelector('lr-button') === null).to.be.true;
+
+  el.open = true;
+  await el.updateComplete;
+  el.open = false;
+  await el.updateComplete;
+
+  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(panel.hasAttribute('role')).to.be.false;
   expect(panel.hasAttribute('aria-modal')).to.be.false;
 });
@@ -107,7 +116,7 @@ it('uses a direct accessibleLabel to name the dialog panel without reflecting a 
 
 it('renders the tool name in the heading, defaulting to a generic "tool" when unset', async () => {
   const withName = (await fixture(
-    html`<lr-tool-approval-dialog tool-name="web_search"></lr-tool-approval-dialog>`,
+    html`<lr-tool-approval-dialog open tool-name="web_search"></lr-tool-approval-dialog>`,
   )) as LyraToolApprovalDialog;
   expect(withName.shadowRoot!.querySelector('[part="tool-name"]')!.textContent).to.equal('web_search');
   expect(withName.shadowRoot!.querySelector('h2')!.textContent).to.equal('Approve web_search call?');
@@ -118,9 +127,11 @@ it('renders the tool name in the heading, defaulting to a generic "tool" when un
   // override the ambient RTL/LTR direction it should inherit; see the RTL test below.
   expect(withName.shadowRoot!.querySelector('h2')!.hasAttribute('dir')).to.be.false;
   expect(withName.shadowRoot!.querySelector('[part="tool-name"]')!.getAttribute('dir')).to.equal('auto');
+  withName.open = false;
+  await withName.updateComplete;
 
   const withoutName = (await fixture(
-    html`<lr-tool-approval-dialog></lr-tool-approval-dialog>`,
+    html`<lr-tool-approval-dialog open></lr-tool-approval-dialog>`,
   )) as LyraToolApprovalDialog;
   expect(withoutName.shadowRoot!.querySelector('[part="tool-name"]')!.textContent).to.equal('tool');
 });
@@ -138,7 +149,7 @@ it('mirrors the heading direction under RTL instead of freezing it to the auto-d
 
 it('renders args read-only via lr-json-viewer by default', async () => {
   const el = (await fixture(
-    html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+    html`<lr-tool-approval-dialog open tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
   )) as LyraToolApprovalDialog;
   const viewer = el.shadowRoot!.querySelector('[part="args-view"]') as LyraJsonViewer;
   expect(viewer).to.exist;
@@ -148,7 +159,7 @@ it('renders args read-only via lr-json-viewer by default', async () => {
 
 it('renders slotted footer content alongside the built-in action buttons', async () => {
   const el = (await fixture(
-    html`<lr-tool-approval-dialog><button slot="footer">Remember</button></lr-tool-approval-dialog>`,
+    html`<lr-tool-approval-dialog open><button slot="footer">Remember</button></lr-tool-approval-dialog>`,
   )) as LyraToolApprovalDialog;
   const slot = el.shadowRoot!.querySelector('slot[name="footer"]') as HTMLSlotElement;
   expect(slot.assignedElements().map((n) => n.textContent)).to.deep.equal(['Remember']);

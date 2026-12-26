@@ -33,6 +33,8 @@ import { composedAccessibilityText, isAccessibilityVisible } from '../../../inte
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import {
@@ -400,9 +402,12 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   wrap: MessageFeedbackWrap = 'soft';
 
   @state() private panelOpen = false;
+  @state() private panelHidden = true;
   @state() private selectedReasonIds: string[] = [];
   @state() private commentDraft = '';
   @state() private commentLengthError = false;
+  private panelHideToken = 0;
+  private panelHideSettle?: { cancel(): void };
   private reasonDraftDirty = false;
   private readonly detailProjections = new WeakMap<object, FeedbackDetailProjection>();
   private pendingInternalRating: { rating: MessageFeedbackValue } | undefined;
@@ -562,6 +567,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.countAnnounceTimer.cancel();
     this.invalidatePendingSubmission();
     this.panelOpen = false;
+    this.panelHideToken++;
+    this.cancelPanelHideSettle();
+    this.panelHidden = true;
     this.commentLengthError = false;
     this.upToolbarAction.releaseTabIndex?.();
     this.downToolbarAction.releaseTabIndex?.();
@@ -640,6 +648,11 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         this.commentDraft = '';
       }
     }
+    if (this.panelOpen) {
+      this.panelHideToken++;
+      this.cancelPanelHideSettle();
+      this.panelHidden = false;
+    }
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -651,10 +664,37 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (this.detailReasons.length > 0) {
       ensureLazyChildren(this, MESSAGE_FEEDBACK_CHILDREN);
     }
+    if (!this.panelOpen && !this.panelHidden) {
+      if (this.isConnected) void this.settlePanelHidden();
+      else this.panelHidden = true;
+    }
     this.announceError();
     if (changed.has('disabled') || changed.has('pending')) {
       this.emit('lr-toolbar-actions-change');
     }
+  }
+
+  private async settlePanelHidden(): Promise<void> {
+    const token = ++this.panelHideToken;
+    this.cancelPanelHideSettle();
+    await this.updateComplete;
+    if (token !== this.panelHideToken || this.panelOpen) return;
+    const settle = waitForTransitionSettle(
+      this.renderRoot.querySelector<HTMLElement>('[part="panel"]'),
+      this,
+      { reducedMotion: prefersReducedMotion(this) },
+    );
+    this.panelHideSettle = settle;
+    await settle.finished;
+    if (this.panelHideSettle === settle) this.panelHideSettle = undefined;
+    if (token !== this.panelHideToken || this.panelOpen) return;
+    this.panelHidden = true;
+  }
+
+  private cancelPanelHideSettle(): void {
+    const settle = this.panelHideSettle;
+    this.panelHideSettle = undefined;
+    settle?.cancel();
   }
 
   /** Announces an error that appears or changes after mount; the thumbs, the comment and the submit
@@ -1179,6 +1219,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
               <div
                 part="panel"
                 id=${this.panelId}
+                ?hidden=${this.panelHidden}
                 ?data-open=${this.panelOpen}
                 ?inert=${!this.panelOpen}
                 aria-hidden=${this.panelOpen ? 'false' : 'true'}

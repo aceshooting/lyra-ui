@@ -1,5 +1,10 @@
 import { expect } from '@open-wc/testing';
-import { OverlayTransitionGate, isHovered, resolveOverlayTriggerById } from './overlay-shared.js';
+import {
+  OverlayTransitionGate,
+  isHovered,
+  overlayRestoreFocusTarget,
+  resolveOverlayTriggerById,
+} from './overlay-shared.js';
 
 describe('OverlayTransitionGate', () => {
   it('keeps an outer direction coalesced after an inner opposite-direction call completes', async () => {
@@ -91,4 +96,37 @@ describe('resolveOverlayTriggerById', () => {
 it('reports no hover for a missing element or one the engine cannot match', () => {
   expect(isHovered(null)).to.equal(false);
   expect(isHovered({ matches() { throw new DOMException('no layout'); } } as unknown as Element)).to.equal(false);
+});
+
+describe('overlayRestoreFocusTarget', () => {
+  it('defers evaluating the fallback resolver until focus restoration actually runs', () => {
+    const primary = document.createElement('button');
+    const secondary = document.createElement('button');
+    document.body.append(primary, secondary);
+    let fallbackCalls = 0;
+    const fallback = (): HTMLElement => {
+      fallbackCalls += 1;
+      return secondary;
+    };
+    try {
+      const noExplicit = overlayRestoreFocusTarget(undefined, document.body, fallback);
+      expect(fallbackCalls, 'fallback is not invoked at open time').to.equal(0);
+      expect(typeof noExplicit).to.equal('function');
+      expect((noExplicit as () => HTMLElement | null)() === secondary).to.equal(true);
+      expect(fallbackCalls).to.equal(1);
+
+      fallbackCalls = 0;
+      const withExplicit = overlayRestoreFocusTarget(primary, document.body, fallback);
+      expect(fallbackCalls, 'fallback is not invoked when explicit target is configured').to.equal(0);
+      expect((withExplicit as () => HTMLElement | null)() === primary).to.equal(true);
+      expect(fallbackCalls, 'available explicit target avoids evaluating fallback').to.equal(0);
+
+      primary.remove();
+      expect((withExplicit as () => HTMLElement | null)() === secondary).to.equal(true);
+      expect(fallbackCalls, 'fallback runs at close when explicit target is unavailable').to.equal(1);
+    } finally {
+      primary.remove();
+      secondary.remove();
+    }
+  });
 });

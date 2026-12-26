@@ -860,3 +860,67 @@ it('orders stacked bases, tolerates a malformed one and refuses autofocus withou
     low.host.remove();
   }
 });
+
+it('reuses its document-wide modal MutationObservers and ResizeObserver across rapid open/close toggles and releases them when idle', async () => {
+  const overlay = createOverlay(document, 'churn-reuse');
+  const NativeMutationObserver = window.MutationObserver;
+  const NativeResizeObserver = window.ResizeObserver;
+  let subtreeObserves = 0;
+  let subtreeDisconnected = 0;
+  let resizeConstructed = 0;
+  class CountingMutationObserver extends NativeMutationObserver {
+    private watchedSubtree = false;
+    override observe(target: Node, options?: MutationObserverInit): void {
+      if (options?.subtree) {
+        this.watchedSubtree = true;
+        subtreeObserves += 1;
+      }
+      super.observe(target, options);
+    }
+    override disconnect(): void {
+      if (this.watchedSubtree) {
+        this.watchedSubtree = false;
+        subtreeDisconnected += 1;
+      }
+      super.disconnect();
+    }
+  }
+  class CountingResizeObserver extends NativeResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      resizeConstructed += 1;
+    }
+  }
+  window.MutationObserver = CountingMutationObserver;
+  window.ResizeObserver = CountingResizeObserver;
+  try {
+    let handle = activateOverlay({
+      host: overlay.host,
+      panel: () => overlay.panel,
+      onEscape: () => undefined,
+      suspendWhenUnrendered: true,
+    });
+    const initialSubtreeObserves = subtreeObserves;
+    const initialResizes = resizeConstructed;
+    for (let cycle = 0; cycle < 6; cycle += 1) {
+      handle.deactivate({ restoreFocus: false });
+      handle = activateOverlay({
+        host: overlay.host,
+        panel: () => overlay.panel,
+        onEscape: () => undefined,
+        suspendWhenUnrendered: true,
+      });
+    }
+    expect(subtreeObserves, 'rapid modal churn attaches zero extra subtree MutationObservers').to.equal(initialSubtreeObserves);
+    expect(resizeConstructed, 'rapid modal churn allocates zero extra ResizeObservers').to.equal(initialResizes);
+
+    handle.deactivate({ restoreFocus: false });
+    // wait-reason: wait for the idle macrotask timer to release the retained document observers
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    expect(subtreeDisconnected).to.be.greaterThan(0);
+  } finally {
+    window.MutationObserver = NativeMutationObserver;
+    window.ResizeObserver = NativeResizeObserver;
+    overlay.host.remove();
+  }
+});

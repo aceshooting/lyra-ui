@@ -38,6 +38,10 @@ class RenderedStateMutationHub {
   /** How many subscriptions observe each root; a root is observed while its count is positive. */
   private readonly rootCounts = new Map<ShadowRoot, number>();
   private readonly observer: MutationObserver;
+  readonly observerCtor: typeof MutationObserver;
+  private documentObserved = false;
+  private observedShadowRoots = new Set<ShadowRoot>();
+  private idleCancel?: () => void;
   /** Records taken early by {@link answer}, waiting for one shared delivery. */
   private deferred: MutationBatch[] = [];
 
@@ -45,9 +49,34 @@ class RenderedStateMutationHub {
     private readonly document: Document,
     MutationObserverConstructor: typeof MutationObserver,
   ) {
+    this.observerCtor = MutationObserverConstructor;
     this.observer = new MutationObserverConstructor((records) => {
+      if (this.subscriptions.size === 0) return;
       this.deliver([...this.takeDeferred(), { records, answered: new Set() }]);
     });
+  }
+
+  get isIdle(): boolean {
+    return this.subscriptions.size === 0;
+  }
+
+  get ownerDoc(): Document {
+    return this.document;
+  }
+
+  private clearIdleTimer(): void {
+    const cancel = this.idleCancel;
+    this.idleCancel = undefined;
+    cancel?.();
+  }
+
+  dispose(): void {
+    this.clearIdleTimer();
+    this.deferred = [];
+    this.documentObserved = false;
+    this.observedShadowRoots.clear();
+    this.observer.disconnect();
+    if (mutationHubs.get(this.document) === this) mutationHubs.delete(this.document);
   }
 
   private deliver(batches: readonly MutationBatch[]): void {
@@ -88,6 +117,7 @@ class RenderedStateMutationHub {
   }
 
   set(subscription: RenderedStateMutationSubscription, roots: Set<ShadowRoot>): void {
+    this.clearIdleTimer();
     const previous = this.subscriptions.get(subscription);
     if (
       previous &&
@@ -101,10 +131,24 @@ class RenderedStateMutationHub {
     // Adding observation targets keeps the others; only a root nobody observes any more needs the
     // observer rebuilt, since a MutationObserver cannot stop watching a single target.
     const added = this.count(roots, 1);
-    const dropped = previous ? this.count(previous, -1) : [];
-    // The first subscription also starts the document observation.
-    if (dropped.length > 0 || this.subscriptions.size === 1) this.rebuild();
-    else for (const root of added) this.observer.observe(root, OBSERVE_OPTIONS);
+    if (previous) this.count(previous, -1);
+    let hasStaleShadowRoot = false;
+    for (const root of this.observedShadowRoots) {
+      if (!this.rootCounts.has(root)) {
+        hasStaleShadowRoot = true;
+        break;
+      }
+    }
+    if (!this.documentObserved || hasStaleShadowRoot) {
+      this.rebuild();
+    } else {
+      for (const root of added) {
+        if (!this.observedShadowRoots.has(root)) {
+          this.observer.observe(root, OBSERVE_OPTIONS);
+          this.observedShadowRoots.add(root);
+        }
+      }
+    }
   }
 
   /** Adjusts the observer counts of `roots`; returns the roots that started (+1) or stopped (-1). */
@@ -126,8 +170,15 @@ class RenderedStateMutationHub {
     this.subscriptions.delete(subscription);
     const dropped = this.count(roots, -1);
     if (this.subscriptions.size === 0) {
-      this.observer.disconnect();
-      mutationHubs.delete(this.document);
+      // Retain the observer across one macrotask turn so rapid overlay open/close churn reuses it
+      // without disconnecting and reconstructing a document-wide MutationObserver per toggle.
+      this.clearIdleTimer();
+      const timerHost = this.document.defaultView ?? globalThis;
+      const id = timerHost.setTimeout(() => {
+        this.idleCancel = undefined;
+        if (this.subscriptions.size === 0) this.dispose();
+      }, 0);
+      this.idleCancel = () => timerHost.clearTimeout(id);
       return;
     }
     if (dropped.length > 0) this.rebuild();
@@ -136,17 +187,33 @@ class RenderedStateMutationHub {
   private rebuild(): void {
     // Re-observing discards queued records; the caller took them for the other subscribers.
     this.observer.disconnect();
-    if (this.document.documentElement) this.observer.observe(this.document.documentElement, OBSERVE_OPTIONS);
-    for (const root of this.rootCounts.keys()) this.observer.observe(root, OBSERVE_OPTIONS);
+    this.observedShadowRoots.clear();
+    if (this.document.documentElement) {
+      this.observer.observe(this.document.documentElement, OBSERVE_OPTIONS);
+      this.documentObserved = true;
+    } else {
+      this.documentObserved = false;
+    }
+    for (const root of this.rootCounts.keys()) {
+      this.observer.observe(root, OBSERVE_OPTIONS);
+      this.observedShadowRoots.add(root);
+    }
   }
 }
 
 function mutationHubFor(document: Document): RenderedStateMutationHub | undefined {
-  const existing = mutationHubs.get(document);
-  if (existing) return existing;
   const MutationObserverConstructor =
     document.defaultView?.MutationObserver ??
     (typeof globalThis.MutationObserver === 'function' ? globalThis.MutationObserver : undefined);
+  const existing = mutationHubs.get(document);
+  if (existing) {
+    if (!MutationObserverConstructor || existing.observerCtor !== MutationObserverConstructor) {
+      if (existing.isIdle) existing.dispose();
+      else return existing;
+    } else {
+      return existing;
+    }
+  }
   if (!MutationObserverConstructor || !document.documentElement) return undefined;
   const hub = new RenderedStateMutationHub(document, MutationObserverConstructor);
   mutationHubs.set(document, hub);
@@ -198,7 +265,10 @@ export class RenderedStateController {
   private observedDocument?: Document;
   private observedTarget?: HTMLElement;
   private resizeObserver?: ResizeObserver;
+  private resizeObserverDocument?: Document;
+  private resizeObserverCtor?: typeof ResizeObserver;
   private mutationHub?: RenderedStateMutationHub;
+  private lastMutationHub?: RenderedStateMutationHub;
   private observedVisibilityElements = new Set<Element>();
   private observedHostParent: Node | null = null;
   private observedHostSlot: HTMLSlotElement | null = null;
@@ -255,10 +325,20 @@ export class RenderedStateController {
     if (!this.started) return;
     this.started = false;
     this.evaluation += 1;
+    // Disconnect without discarding the ResizeObserver so repeated start/stop cycles in the same
+    // document reuse it while leaving zero observed targets when stopped.
     this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.mutationHub?.delete(this.mutationSubscription);
+    const hub = this.mutationHub;
     this.mutationHub = undefined;
+    if (hub) {
+      hub.delete(this.mutationSubscription);
+      if (hub.isIdle && (!this.host.isConnected || this.host.ownerDocument !== hub.ownerDoc)) {
+        hub.dispose();
+        this.lastMutationHub = undefined;
+      } else {
+        this.lastMutationHub = hub;
+      }
+    }
     this.observedDocument = undefined;
     this.observedTarget = undefined;
     this.observedHostParent = null;
@@ -326,9 +406,16 @@ export class RenderedStateController {
     if (doc !== this.observedDocument) {
       this.cancelFrame();
       this.resizeObserver?.disconnect();
-      this.mutationHub?.delete(this.mutationSubscription);
-      this.resizeObserver = undefined;
+      if (this.lastMutationHub && this.lastMutationHub.ownerDoc !== doc && this.lastMutationHub.isIdle) {
+        this.lastMutationHub.dispose();
+        this.lastMutationHub = undefined;
+      }
+      const prevHub = this.mutationHub;
       this.mutationHub = undefined;
+      if (prevHub) {
+        prevHub.delete(this.mutationSubscription);
+        if (prevHub.isIdle && prevHub.ownerDoc !== doc) prevHub.dispose();
+      }
       this.observedTarget = undefined;
       this.observedDocument = doc;
       needsAncestors = true;
@@ -337,7 +424,15 @@ export class RenderedStateController {
         doc.defaultView?.ResizeObserver ??
         (typeof globalThis.ResizeObserver === 'function' ? globalThis.ResizeObserver : undefined);
       if (ResizeObserverConstructor) {
-        this.resizeObserver = new ResizeObserverConstructor(() => this.evaluate(false));
+        if (!this.resizeObserver || this.resizeObserverDocument !== doc || this.resizeObserverCtor !== ResizeObserverConstructor) {
+          this.resizeObserver = new ResizeObserverConstructor(() => this.evaluate(false));
+          this.resizeObserverDocument = doc;
+          this.resizeObserverCtor = ResizeObserverConstructor;
+        }
+      } else {
+        this.resizeObserver = undefined;
+        this.resizeObserverDocument = undefined;
+        this.resizeObserverCtor = undefined;
       }
       this.mutationHub = mutationHubFor(doc);
     }

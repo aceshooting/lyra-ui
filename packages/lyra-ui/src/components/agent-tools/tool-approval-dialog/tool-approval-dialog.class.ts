@@ -371,6 +371,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal);
   private overlay?: OverlayHandle;
+  private hasOpened = false;
   private readonly errorAnnouncements = new AnnouncementSinkController(this, {eager: ['assertive']});
   private suppressNextErrorAnnouncement = true;
   private readonly titleId = nextId('tool-approval-dialog-title');
@@ -401,6 +402,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.open) this.hasOpened = true;
     if (
       this.hasUpdated &&
       !this.suppressNextErrorAnnouncement &&
@@ -446,8 +448,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'tool-approval-dialog');
-    if (this.open) this.modalSurface.show();
+    if (this.open) {
+      ensureLazyChildren(this, 'tool-approval-dialog');
+      this.modalSurface.show();
+    }
     this.suppressNextErrorAnnouncement = false;
     if (changed.has('open') && this.open) {
       this.overlay?.focusInitial();
@@ -632,6 +636,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   };
 
   override render(): TemplateResult {
+    if (!this.open && !this.hasOpened) return html``;
     const hasError = this.editing && this.draftInvalid;
     const toolName = normalizeLabel(this.toolName) ?? this.localize('toolApprovalGenericTool');
     const headingTemplate = this.localize('toolApprovalHeading');

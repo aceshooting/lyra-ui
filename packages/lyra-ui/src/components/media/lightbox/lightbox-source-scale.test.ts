@@ -26,7 +26,7 @@ const ready = async (el: LyraLightbox, text: string): Promise<void> => {
 it('reads only first, middle and final descriptors from a million indexed images', async () => {
   let reads = 0;
   const source: Source = { revision: 1, images: { count: 1_000_000, itemAt: index => { reads++; return record(index); } } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await ready(el, 'Image 0');
   el.goTo(500_000); await ready(el, 'Image 500000');
   el.goTo(999_999); await ready(el, 'Image 999999');
@@ -43,7 +43,7 @@ it('reads only first, middle and final descriptors from a million indexed images
 it('retains a pending logical index and ignores a replaced ranged source', async () => {
   const pending: { request: LyraSourceRangeRequest; resolve: (records: readonly LyraSourceRecord<LyraLightboxImage>[]) => void }[] = [];
   const source: Source = { revision: 1, images: { count: 1_000_000, read: request => new Promise(resolve => pending.push({ request, resolve })) } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source} .index=${500_000}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source} .index=${500_000}></lr-lightbox>`);
   await waitUntil(() => pending.length === 1, 'source read', { timeout: 1500 });
   expect(el.index).to.equal(500_000);
   expect(pending[0]!.request.offset).to.equal(500_000);
@@ -59,7 +59,7 @@ it('retains a pending logical index and ignores a replaced ranged source', async
 it('refreshes an indexed callback on a keyless update coalesced with named writes and restores legacy images on unset', async () => {
   let prefix = 'Before'; let reads = 0;
   const source: Source = { revision: 1, images: { count: 1_000_000, itemAt: index => { reads++; return record(index, prefix); } } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source} .images=${[record(0, 'Legacy').value]}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source} .images=${[record(0, 'Legacy').value]}></lr-lightbox>`);
   await ready(el, 'Before 0');
   prefix = 'After'; el.requestUpdate(); el.withoutCounter = true;
   await ready(el, 'After 0'); expect(reads).to.equal(2);
@@ -68,7 +68,7 @@ it('refreshes an indexed callback on a keyless update coalesced with named write
 });
 
 it('fails closed for a defined invalid source instead of displaying legacy input', async () => {
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${{ revision: 1, images: { count: -1 } }} .images=${[record(0, 'Legacy').value]}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${{ revision: 1, images: { count: -1 } }} .images=${[record(0, 'Legacy').value]}></lr-lightbox>`);
   expect(caption(el)).to.equal('');
   expect(el.shadowRoot!.querySelector('[part="source-error"]') !== null).to.equal(true);
 });
@@ -78,7 +78,7 @@ it('reads single-image ranges at first middle and final positions without prefet
   const source: Source = { revision: 1, images: { count: 1_000_000, read: async request => {
     expect(request.limit).to.equal(1); offsets.push(request.offset); return [record(request.offset)];
   } } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   for (const index of [0, 500_000, 999_999]) { el.goTo(index); await ready(el, `Image ${index}`); }
   expect(offsets).to.deep.equal([0, 500_000, 999_999]);
   const window = (el as unknown as { sourceController: { window: { pages: Map<number, unknown> } } }).sourceController.window;
@@ -89,7 +89,7 @@ it('reads single-image ranges at first middle and final positions without prefet
 it('revokes the old range immediately and queues only the latest requested index', async () => {
   const pending: { request: LyraSourceRangeRequest; resolve: (records: readonly LyraSourceRecord<LyraLightboxImage>[]) => void }[] = [];
   const source: Source = { revision: 1, images: { count: 1_000_000, read: request => new Promise(resolve => pending.push({ request, resolve })) } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await waitUntil(() => pending.length === 1);
   el.goTo(500_000); el.goTo(999_999);
   expect(pending[0]!.request.signal.aborted).to.equal(true);
@@ -107,7 +107,7 @@ it('bounds descriptor fields, never invokes data getters and retries a failed cu
   let getterCalls = 0; let fail = true;
   const value = { ...record(0).value, get caption() { getterCalls++; return 'getter'; } };
   const source: Source = { revision: 1, images: { count: 1_000_000, read: async () => fail ? [{ ...record(0), value }] : [record(0, 'Retry')] } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await waitUntil(() => el.shadowRoot!.querySelector('[part="source-error"]') !== null);
   expect(getterCalls).to.equal(0);
   fail = false;
@@ -124,7 +124,7 @@ it('bounds descriptor fields, never invokes data getters and retries a failed cu
 
 it('ignores obsolete image load callbacks and resets the stable frame on source replacement', async () => {
   const source: Source = { revision: 1, images: { count: 1_000_000, itemAt: index => record(index) } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await ready(el, 'Image 0');
   const frame = el.shadowRoot!.querySelector('lr-pan-zoom')!;
   await el.show();
@@ -158,8 +158,8 @@ it('ignores obsolete image load callbacks and resets the stable frame on source 
 
 it('announces a current source error separately from its visible localized retry state', async () => {
   const source: Source = { revision: 1, images: { count: 1, itemAt: index => record(index) } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source} .strings=${{ imageViewerFailedToLoad: 'Source unavailable', retry: 'Try again' }}></lr-lightbox>`);
-  await ready(el, 'Image 0'); await el.show();
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source} .strings=${{ imageViewerFailedToLoad: 'Source unavailable', retry: 'Try again' }}></lr-lightbox>`);
+  await ready(el, 'Image 0');
   try {
     el.imageSource = { revision: 2, images: { count: 1, itemAt: () => ({ ...record(0), value: { src: 'javascript:bad' } }) } };
     await waitUntil(() => el.shadowRoot!.querySelector('[part="source-error"]') !== null);
@@ -171,7 +171,7 @@ it('announces a current source error separately from its visible localized retry
 
 it('keeps the current frame source when an index write clamps to the same logical image', async () => {
   const source: Source = { revision: 1, images: { count: 1_000_000, itemAt: index => record(index) } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await ready(el, 'Image 0');
   const frame = el.shadowRoot!.querySelector('lr-pan-zoom')!;
   el.index = 0.5; await el.updateComplete; await frame.updateComplete;
@@ -188,7 +188,7 @@ it('rebinds same-source revisions and locale context without unbounded reads', a
   const source = { revision: 1, images: { count: 1_000_000, read: async (request: LyraSourceRangeRequest) => {
     locales.push(request.locale); return [record(request.offset, `Version ${version}`)];
   } } };
-  const el = await fixture<SourceLightbox>(html`<lr-lightbox .imageSource=${source}></lr-lightbox>`);
+  const el = await fixture<SourceLightbox>(html`<lr-lightbox open .imageSource=${source}></lr-lightbox>`);
   await ready(el, 'Version 1 0');
   version = 2; source.revision = 2; el.imageSource = source;
   await ready(el, 'Version 2 0');

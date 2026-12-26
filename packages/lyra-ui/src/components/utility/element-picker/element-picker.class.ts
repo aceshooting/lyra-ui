@@ -236,10 +236,12 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (!this.overlay?.isTopmost()) return;
     this.setHighlight(this.hitAt(event.clientX, event.clientY), 'pointer');
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (!this.overlay?.isTopmost()) return;
     if (!event.isPrimary || event.button !== 0) return;
     // The press belongs to the picker: no focus move, text selection, or page press handler.
     event.preventDefault();
@@ -249,11 +251,19 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onPointerCancel = (): void => {
+    if (!this.overlay?.isTopmost()) {
+      this.pressed = false;
+      return;
+    }
     this.pressed = false;
     this.setHighlight(null, 'pointer');
   };
 
   private readonly onClick = (event: MouseEvent): void => {
+    if (!this.overlay?.isTopmost()) {
+      this.pressed = false;
+      return;
+    }
     if (!this.pressed) return;
     event.preventDefault();
     event.stopPropagation();
@@ -277,6 +287,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.overlay?.isTopmost()) return;
     if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     const key = event.key;
     // A keyboard activation is not the release of an earlier pointer press: its click is the page's.

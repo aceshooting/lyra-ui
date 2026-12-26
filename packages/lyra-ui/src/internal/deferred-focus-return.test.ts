@@ -3,7 +3,9 @@ import { focusByKeyboard } from '../../test/wtr-focus.js';
 import {
   cancelDeferredFocusReturn,
   captureFocusReturnOpener,
+  recordOpenerSurroundings,
   scheduleDeferredFocusReturn,
+  targetNearRemoved,
 } from './deferred-focus-return.js';
 
 describe('captureFocusReturnOpener', () => {
@@ -179,5 +181,107 @@ describe('DeferredFocusReturn frame cancellation', () => {
       if (hiddenDescriptor) Object.defineProperty(frameDoc, 'hidden', hiddenDescriptor);
       else Reflect.deleteProperty(frameDoc, 'hidden');
     }
+  });
+
+  it('recovers focus to a sibling when a direct body child opener is removed, and respects an explicit scope', async () => {
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    const removed = document.createElement('button');
+    removed.textContent = 'Removed';
+    const after = document.createElement('button');
+    after.textContent = 'After';
+    const host = document.createElement('section');
+    document.body.append(before, removed, after, host);
+    try {
+      recordOpenerSurroundings(removed);
+      removed.remove();
+      expect(targetNearRemoved(removed, host) === after).to.equal(true);
+    } finally {
+      before.remove();
+      removed.remove();
+      after.remove();
+      host.remove();
+    }
+
+    const outer = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="background">Background</button>
+        <section id="modal">
+          <button id="first">First</button>
+          <button id="opener">Opener</button>
+        </section>
+        <section id="closing"></section>
+      </div>
+    `);
+    const modal = outer.querySelector<HTMLElement>('#modal')!;
+    const first = outer.querySelector<HTMLButtonElement>('#first')!;
+    const opener = outer.querySelector<HTMLButtonElement>('#opener')!;
+    const closing = outer.querySelector<HTMLElement>('#closing')!;
+    recordOpenerSurroundings(opener);
+    opener.remove();
+    expect(targetNearRemoved(opener, closing, modal) === first).to.equal(true);
+
+    // When every focusable sibling inside the modal is removed, fallback stays inside the modal scope.
+    const loneWrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="outside">Outside</button>
+        <section id="scoped-modal" tabindex="-1"><button id="only">Only</button></section>
+        <section id="unfocusable-modal"><button id="only-unfocusable">Only</button></section>
+        <section id="scoped-closing"></section>
+      </div>
+    `);
+    const scopedModal = loneWrapper.querySelector<HTMLElement>('#scoped-modal')!;
+    const only = loneWrapper.querySelector<HTMLButtonElement>('#only')!;
+    const unfocusableModal = loneWrapper.querySelector<HTMLElement>('#unfocusable-modal')!;
+    const onlyUnfocusable = loneWrapper.querySelector<HTMLButtonElement>('#only-unfocusable')!;
+    const scopedClosing = loneWrapper.querySelector<HTMLElement>('#scoped-closing')!;
+    recordOpenerSurroundings(only);
+    only.remove();
+    expect(targetNearRemoved(only, scopedClosing, scopedModal) === scopedModal).to.equal(true);
+    recordOpenerSurroundings(onlyUnfocusable);
+    onlyUnfocusable.remove();
+    expect(targetNearRemoved(onlyUnfocusable, scopedClosing, unfocusableModal) === null).to.equal(true);
+  });
+
+  it('preserves a surviving deferred return across disconnect when requested and honors synchronous focus moves', async () => {
+    const container = await fixture<HTMLDivElement>(html`
+      <div>
+        <button id="opener">Opener</button>
+        <button id="sibling">Sibling</button>
+        <button id="moved">Moved</button>
+        <section id="host"></section>
+      </div>
+    `);
+    const opener = container.querySelector<HTMLButtonElement>('#opener')!;
+    const sibling = container.querySelector<HTMLButtonElement>('#sibling')!;
+    const moved = container.querySelector<HTMLButtonElement>('#moved')!;
+    const host = Object.assign(container.querySelector<HTMLElement>('#host')!, {
+      updateComplete: Promise.resolve(true),
+    });
+
+    // 1. Synchronous focus move (landedIsFallback: false) is never overwritten on the deferred frame.
+    opener.focus();
+    moved.focus();
+    scheduleDeferredFocusReturn({
+      host,
+      candidates: () => [opener],
+      landedIsFallback: false,
+    });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(document.activeElement === moved).to.equal(true);
+
+    // 2. surviveDisconnect keeps rescue alive when the dialog host removes itself on after-hide.
+    opener.focus();
+    recordOpenerSurroundings(opener);
+    scheduleDeferredFocusReturn({
+      host,
+      candidates: () => [opener],
+      surviveDisconnect: true,
+    });
+    host.remove();
+    cancelDeferredFocusReturn(host, { preserveSurviving: true });
+    opener.remove();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(document.activeElement === sibling).to.equal(true);
   });
 });

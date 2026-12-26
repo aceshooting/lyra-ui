@@ -40,13 +40,20 @@ it('formats fractional duration numbers with the effective locale', async () => 
   expect(el.shadowRoot!.querySelector('[part="duration"]')!.textContent!.trim()).to.equal('1,5s');
 });
 
-it('renders closed by default, with no role/aria-modal on the panel', async () => {
+it('renders closed by default, deferring panel mount until first open and dropping role/aria-modal on close', async () => {
   const el = (await fixture(
     html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
-  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
+  expect(el.shadowRoot!.querySelector('[part="panel"]') === null).to.be.true;
+
+  el.open = true;
+  await el.updateComplete;
+  el.open = false;
+  await el.updateComplete;
+
+  const panel = el.shadowRoot!.querySelector('[part="panel"]') as HTMLElement;
   expect(panel.hasAttribute('role')).to.be.false;
   expect(panel.hasAttribute('aria-modal')).to.be.false;
 });
@@ -99,24 +106,26 @@ it('defaults to pending status and reflects status changes onto the host attribu
 
 it('renders the tool name, falling back to "Tool call" when unset', async () => {
   const withName = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect(withName.shadowRoot!.querySelector('[part="tool-name"]')!.textContent).to.equal('run_python');
+  withName.open = false;
+  await withName.updateComplete;
 
-  const withoutName = (await fixture(html`<lr-tool-result-dialog></lr-tool-result-dialog>`)) as LyraToolResultDialog;
+  const withoutName = (await fixture(html`<lr-tool-result-dialog open></lr-tool-result-dialog>`)) as LyraToolResultDialog;
   expect(withoutName.shadowRoot!.querySelector('[part="tool-name"]')!.textContent).to.equal('Tool call');
 });
 
 it('shows a visible status label for every status value, not just a color', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python" status="denied"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python" status="denied"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect(el.shadowRoot!.querySelector('[part="status"]')!.textContent).to.include('Denied');
 });
 
 it('keeps an incomplete status with its localized badge text and its own themeable colours', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="read_file" status="incomplete"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="read_file" status="incomplete"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   const badge = el.shadowRoot!.querySelector('[part="status"]') as HTMLElement;
   expect(el.status).to.equal('incomplete');
@@ -137,7 +146,7 @@ it('keeps an incomplete status with its localized badge text and its own themeab
 
 it('falls back to a pending badge instead of throwing for an out-of-union status attribute', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python" status="bogus"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python" status="bogus"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect(el.status).to.equal('pending');
   expect(el.shadowRoot!.querySelector('[part="status"]')!.textContent).to.include('Pending');
@@ -145,7 +154,7 @@ it('falls back to a pending badge instead of throwing for an out-of-union status
 
 it('falls back to a pending badge instead of throwing when status is assigned an out-of-union value directly', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   el.status = 'bogus' as LyraToolResultDialog['status'];
   await el.updateComplete;
@@ -156,14 +165,14 @@ it('falls back to a pending badge instead of throwing when status is assigned an
 
 it('omits the duration part entirely when duration-ms is unset', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect((el.shadowRoot!.querySelector('[part="duration"]')) == null).to.be.true;
 });
 
 it('formats sub-second durations in milliseconds and second-plus durations in seconds', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python" duration-ms="820"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python" duration-ms="820"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect(el.shadowRoot!.querySelector('[part="duration"]')!.textContent).to.equal('820ms');
 
@@ -179,6 +188,7 @@ it('formats sub-second durations in milliseconds and second-plus durations in se
 it('interpolates duration values through localized message templates', async () => {
   const el = (await fixture(html`
     <lr-tool-result-dialog
+      open
       duration-ms="1500"
       .strings=${{
         durationMilliseconds: '{value} millisecondes',
@@ -192,7 +202,7 @@ it('interpolates duration values through localized message templates', async () 
 
 it('omits non-finite durations', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   el.durationMs = Number.NaN;
   await el.updateComplete;
@@ -202,7 +212,7 @@ it('omits non-finite durations', async () => {
 
 it('clamps a negative duration to 0 instead of rendering a nonsensical negative duration', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   el.durationMs = -20;
   await el.updateComplete;
@@ -213,6 +223,7 @@ it('clamps a negative duration to 0 instead of rendering a nonsensical negative 
 it('uses themeable running motion and lets footer actions wrap', async () => {
   const el = (await fixture(html`
     <lr-tool-result-dialog
+      open
       status="running"
       style="--lr-tool-result-dialog-spin: 2.5s linear"
     >
@@ -616,7 +627,7 @@ it('traps Tab/Shift+Tab at a slotted element whose focusable target lives in its
 
 it('hides the footer wrapper when nothing is slotted into it, shows it once slotted', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open tool-name="run_python"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   const footer = el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement;
   expect(footer.hasAttribute('hidden')).to.be.true;
@@ -632,7 +643,7 @@ it('hides the footer wrapper when nothing is slotted into it, shows it once slot
 
 it('renders the footer wrapper visible on first paint when footer content is present before upgrade', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog tool-name="run_python"
+    html`<lr-tool-result-dialog open tool-name="run_python"
       ><button slot="footer">OK</button></lr-tool-result-dialog
     >`,
   )) as LyraToolResultDialog;
@@ -695,6 +706,7 @@ it('inherits the host font size into both header icon controls and their 1em gly
 it('localizes the tool-name fallback, status label, and maximize/restore button via this.localize()', async () => {
   const el = (await fixture(
     html`<lr-tool-result-dialog
+      open
       status="running"
       .strings=${{
         toolCall: "Appel d'outil",
@@ -754,7 +766,7 @@ it('contains a long localized status and keeps both header actions reachable at 
 
 it('defaults to English "Tool call"/"Running"/"Maximize" when no strings override is set', async () => {
   const el = (await fixture(
-    html`<lr-tool-result-dialog status="running"></lr-tool-result-dialog>`,
+    html`<lr-tool-result-dialog open status="running"></lr-tool-result-dialog>`,
   )) as LyraToolResultDialog;
   expect(el.shadowRoot!.querySelector('[part="tool-name"]')!.textContent).to.equal('Tool call');
   expect(el.shadowRoot!.querySelector('[part="status"] span')!.textContent).to.equal('Running');
@@ -766,6 +778,7 @@ it('defaults to English "Tool call"/"Running"/"Maximize" when no strings overrid
 it('retints status chrome through component-scoped state hooks', async () => {
   const el = (await fixture(html`
     <lr-tool-result-dialog
+      open
       status="error"
       style="
         --lr-tool-result-dialog-error-color: rgb(1, 2, 3);
@@ -781,6 +794,7 @@ it('retints status chrome through component-scoped state hooks', async () => {
 it('retints pending status chrome through dedicated component-scoped state hooks', async () => {
   const el = (await fixture(html`
     <lr-tool-result-dialog
+      open
       status="pending"
       style="
         --lr-tool-result-dialog-pending-color: rgb(1, 2, 3);
@@ -794,7 +808,7 @@ it('retints pending status chrome through dedicated component-scoped state hooks
 });
 
 it('uses the quiet foreground and transparent background defaults for pending status chrome', async () => {
-  const el = (await fixture(html`<lr-tool-result-dialog status="pending"></lr-tool-result-dialog>`)) as LyraToolResultDialog;
+  const el = (await fixture(html`<lr-tool-result-dialog open status="pending"></lr-tool-result-dialog>`)) as LyraToolResultDialog;
   const status = el.shadowRoot!.querySelector('[part="status"]') as HTMLElement;
   const quietProbe = document.createElement('span');
   quietProbe.style.color = 'var(--lr-color-text-quiet)';

@@ -118,6 +118,8 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   private items: LyraMenubarItem[] = [];
   private activeIndex = -1;
   private expandedItem: LyraMenubarItem | null = null;
+  private lastExpandedItem: LyraMenubarItem | null = null;
+  private collapsing = false;
   private overlayHandle?: OverlayHandle;
   private readonly itemObserver = new OwnedMutationObserver(this, () => this.syncItemState());
   // Accent-insensitive, matching the menus the titles open.
@@ -176,6 +178,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.itemObserver.clear();
     for (const item of this.items) item[menubarItemOwner](null, this.owner);
     this.focusedItem = null;
+    this.lastExpandedItem = null;
     super.disconnectedCallback();
   }
 
@@ -221,6 +224,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.observeItems();
     if (previous && assignedItems.has(previous) && this.canHoldStop(previous)) this.setActive(previous);
     else this.rehome(oldIndex, heldFocus);
+    if (this.lastExpandedItem && !assignedItems.has(this.lastExpandedItem)) this.lastExpandedItem = null;
     if (this.expandedItem && !assignedItems.has(this.expandedItem)) this.collapse();
   };
 
@@ -280,8 +284,18 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
         this.collapse();
       },
       restoreFocusTo: () => {
-        const active = deepActiveElement(this.ownerDocument);
-        return isHtmlElement(active) && active !== this.ownerDocument.body && active !== this.ownerDocument.documentElement ? active : null;
+        if (this.collapsing) {
+          const active = deepActiveElement(this.ownerDocument);
+          if (
+            isHtmlElement(active) &&
+            active !== this.ownerDocument.body &&
+            active !== this.ownerDocument.documentElement
+          ) {
+            return active;
+          }
+        }
+        const item = this.expandedItem ?? this.lastExpandedItem;
+        return item?.isConnected && item.ownerDocument === this.ownerDocument ? item : null;
       },
     });
     this.focusDocument = this.ownerDocument;
@@ -292,6 +306,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     const previous = this.expandedItem;
     // Publish the successor before closing the previous menu so its callback cannot collapse it.
     this.expandedItem = item;
+    this.lastExpandedItem = item;
     if (previous && previous !== item) void previous.closeMenu();
     this.registerOverlay();
     void item.openMenu(focus);
@@ -302,6 +317,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.setActive(item, true);
     if (item.hasMenu && this.isNavigable(item)) {
       this.expandedItem = item;
+      this.lastExpandedItem = item;
       if (previous && previous !== item) void previous.closeMenu();
       void item.openMenu('none');
     } else this.collapse();
@@ -313,7 +329,12 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.focusDocument?.removeEventListener('focusin', this.onDocumentFocus, true);
     this.focusDocument = undefined;
     const handle = this.overlayHandle; this.overlayHandle = undefined;
-    handle?.deactivate();
+    this.collapsing = true;
+    try {
+      handle?.deactivate();
+    } finally {
+      this.collapsing = false;
+    }
     if (item) void item.closeMenu();
   }
 
@@ -321,6 +342,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (!this.items.includes(item)) return;
     if (open && item !== this.expandedItem) {
       const previous = this.expandedItem; this.expandedItem = item;
+      this.lastExpandedItem = item;
       if (previous) void previous.closeMenu();
       this.registerOverlay();
     } else if (!open && item === this.expandedItem) this.collapse();
@@ -408,6 +430,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.lastExpandedItem = null;
     this.hostDescription.adopted();
   }
 

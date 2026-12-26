@@ -558,3 +558,39 @@ it('delivers records taken by several checks to another subscriber once', async 
     second.controller.stop();
   }
 });
+
+it('reuses its document mutation hub across same-turn stop/start churn and disposes once idle', async () => {
+  const { host } = createRenderedHost();
+  const NativeMutationObserver = window.MutationObserver;
+  let constructed = 0;
+  let disconnected = 0;
+  class CountingMutationObserver extends NativeMutationObserver {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      constructed += 1;
+    }
+    override disconnect(): void {
+      disconnected += 1;
+      super.disconnect();
+    }
+  }
+  window.MutationObserver = CountingMutationObserver;
+  const controller = new RenderedStateController(host, () => undefined);
+  try {
+    controller.start();
+    const afterFirst = constructed;
+    for (let cycle = 0; cycle < 5; cycle += 1) {
+      controller.stop();
+      controller.start();
+    }
+    expect(constructed, 'same-turn restart reuses the document hub').to.equal(afterFirst);
+
+    controller.stop();
+    // wait-reason: wait for the hub idle macrotask timer to release its MutationObserver
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    expect(disconnected).to.be.greaterThan(0);
+  } finally {
+    controller.stop();
+    window.MutationObserver = NativeMutationObserver;
+  }
+});

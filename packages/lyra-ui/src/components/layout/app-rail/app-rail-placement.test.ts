@@ -34,7 +34,13 @@ describe('app rail placement', () => {
     it(`parks and opens the end-placed mobile panel at the inline-end edge in ${dir}`, async () => {
       const el = await mountMobile(html`<lr-app-rail dir=${dir} placement="end" style="--lr-transition-base: 0ms"
         ><button>One</button></lr-app-rail>`);
-      const closed = part(el, 'panel').getBoundingClientRect();
+      const surface = part(el, 'panel');
+      expect(surface.hidden).to.equal(true);
+      expect(getComputedStyle(surface).display).to.equal('none');
+      // Temporarily unhide to verify the parked off-edge coordinate used during enter/exit slides.
+      surface.hidden = false;
+      const closed = surface.getBoundingClientRect();
+      surface.hidden = true;
       if (dir === 'ltr') expect(closed.left).to.be.at.least(viewport() + 0.5);
       else expect(closed.right).to.be.at.most(-0.5);
       el.open = true;

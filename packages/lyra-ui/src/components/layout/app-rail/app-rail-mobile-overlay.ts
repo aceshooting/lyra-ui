@@ -21,6 +21,7 @@ import {
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
+import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import type { LyraAppRailMode } from './app-rail-mode.js';
 
 export interface AppRailMobileOverlayHost extends HTMLElement, ReactiveControllerHost {
@@ -48,6 +49,9 @@ export class AppRailMobileOverlayController {
   private readonly host: AppRailMobileOverlayHost;
   private readonly deps: AppRailMobileOverlayDeps;
   private _overlayActive = false;
+  private _panelHidden = true;
+  private panelHideToken = 0;
+  private panelHideSettle?: { cancel(): void };
   private justOpened = false;
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal: NativeModalCarrier;
@@ -79,6 +83,10 @@ export class AppRailMobileOverlayController {
     return this._overlayActive;
   }
 
+  get panelHidden(): boolean {
+    return this._panelHidden;
+  }
+
   get nativeModalRequested(): boolean {
     return this.nativeModal.requested;
   }
@@ -87,11 +95,77 @@ export class AppRailMobileOverlayController {
     this.explicitTrigger = trigger;
   }
 
+  private cancelPanelHideSettle(): void {
+    const settle = this.panelHideSettle;
+    this.panelHideSettle = undefined;
+    settle?.cancel();
+  }
+
+  private hideClosedPanel(): void {
+    this.panelHideToken++;
+    this.cancelPanelHideSettle();
+    const baseEl = this.deps.baseEl();
+    baseEl?.removeAttribute('data-sliding');
+    if (this.host.mode === 'mobile' && !this.host.open) {
+      this._panelHidden = true;
+      if (baseEl) baseEl.hidden = true;
+    }
+  }
+
+  private async settlePanelHidden(): Promise<void> {
+    const token = ++this.panelHideToken;
+    this.cancelPanelHideSettle();
+    await this.host.updateComplete;
+    if (token !== this.panelHideToken || this._overlayActive || this.host.mode !== 'mobile') return;
+    const baseEl = this.deps.baseEl();
+    if (!baseEl || !baseEl.hasAttribute('data-sliding')) {
+      this.hideClosedPanel();
+      return;
+    }
+    const settle = waitForTransitionSettle(baseEl, this.host, {
+      reducedMotion: prefersReducedMotion(this.host),
+    });
+    this.panelHideSettle = settle;
+    await settle.finished;
+    if (this.panelHideSettle === settle) this.panelHideSettle = undefined;
+    if (token !== this.panelHideToken || this._overlayActive || this.host.mode !== 'mobile') return;
+    this.hideClosedPanel();
+  }
+
   syncTransition(): void {
     const next = this.host.mode === 'mobile' && this.host.open;
-    if (next === this._overlayActive) return;
-    if (this.host.hasUpdated && this.host.mode === 'mobile' && !prefersReducedMotion(this.host)) {
-      this.deps.baseEl()?.toggleAttribute('data-sliding', true);
+    if (next === this._overlayActive) {
+      if (this.host.mode !== 'mobile') {
+        this.panelHideToken++;
+        this.cancelPanelHideSettle();
+        this._panelHidden = false;
+      } else if (!this.host.open && !this.deps.baseEl()?.hasAttribute('data-sliding')) {
+        this._panelHidden = true;
+      }
+      return;
+    }
+    const baseEl = this.deps.baseEl();
+    const animate = this.host.hasUpdated && this.host.mode === 'mobile' && !prefersReducedMotion(this.host);
+    if (next) {
+      this.panelHideToken++;
+      this.cancelPanelHideSettle();
+      if (animate && baseEl) {
+        if (baseEl.hidden) {
+          baseEl.hidden = false;
+          // Flush the parked off-edge transform before `:host([open])` reflects so the slide-in animates.
+          void baseEl.offsetWidth;
+        }
+        baseEl.toggleAttribute('data-sliding', true);
+      }
+      this._panelHidden = false;
+    } else if (animate && baseEl) {
+      baseEl.toggleAttribute('data-sliding', true);
+      this._panelHidden = false;
+    } else {
+      this.panelHideToken++;
+      this.cancelPanelHideSettle();
+      this._panelHidden = this.host.mode === 'mobile';
+      if (baseEl) baseEl.hidden = this._panelHidden;
     }
     this._overlayActive = next;
     this.placeToggle(next);
@@ -123,6 +197,13 @@ export class AppRailMobileOverlayController {
     ) {
       baseEl.removeAttribute('data-sliding');
     }
+    if (!this._overlayActive && this.host.mode === 'mobile' && !this._panelHidden) {
+      if (baseEl?.hasAttribute('data-sliding') && this.host.isConnected) {
+        void this.settlePanelHidden();
+      } else {
+        this.hideClosedPanel();
+      }
+    }
     if (this.justOpened) {
       this.justOpened = false;
       this.overlayHandle?.focusInitial();
@@ -143,6 +224,9 @@ export class AppRailMobileOverlayController {
     this.explicitTrigger = undefined;
     this.overlayReturnTarget = null;
     this.overlayOpener = null;
+    this.panelHideToken++;
+    this.cancelPanelHideSettle();
+    this._panelHidden = true;
     this.deps.baseEl()?.removeAttribute('data-sliding');
     cancelDeferredFocusReturn(this.host);
     // Suspend before modalSurface.disconnect() so a synchronous reconnect flushed during hide()
@@ -162,6 +246,9 @@ export class AppRailMobileOverlayController {
     this.explicitTrigger = undefined;
     this.overlayReturnTarget = null;
     this.overlayOpener = null;
+    this.panelHideToken++;
+    this.cancelPanelHideSettle();
+    this._panelHidden = true;
     this.deps.baseEl()?.removeAttribute('data-sliding');
     cancelDeferredFocusReturn(this.host);
     this.overlayHandle?.deactivate({ restoreFocus: false });
@@ -178,6 +265,9 @@ export class AppRailMobileOverlayController {
   readonly onPanelTransition = (event: TransitionEvent): void => {
     if (event.target === event.currentTarget && event.propertyName === 'transform') {
       this.deps.baseEl()?.removeAttribute('data-sliding');
+      if (!this._overlayActive && this.host.mode === 'mobile') {
+        this.hideClosedPanel();
+      }
     }
   };
 

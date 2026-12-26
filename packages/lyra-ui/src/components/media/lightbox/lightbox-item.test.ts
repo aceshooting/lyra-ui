@@ -40,7 +40,7 @@ describe('lr-lightbox slotted items', () => {
     expect(el.items).to.have.length(3);
     expect(el.hasAttribute('data-items')).to.equal(true);
     expect(getComputedStyle(el).display).to.equal('contents');
-    expect(el.shadowRoot!.querySelector('[part="counter"]')?.textContent ?? '').to.contain('1');
+    expect(el.shadowRoot!.querySelector('[part="counter"]') === null).to.equal(true);
 
     const second = el.items[1]!;
     await (second as LyraLightboxItem).updateComplete;

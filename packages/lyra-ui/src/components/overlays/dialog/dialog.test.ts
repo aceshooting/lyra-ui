@@ -139,11 +139,18 @@ it('never schedules a post-update reschedule when a dialog autofocuses a control
 
 customElements.define('dialog-test-shadow-input', DialogTestShadowInput);
 
-it('renders closed by default, with no role/aria-modal on the panel', async () => {
+it('renders closed by default, deferring panel mount until first open and dropping role/aria-modal on close', async () => {
   const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
-  const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
   expect(el.open).to.be.false;
   expect(el.hasAttribute('open')).to.be.false;
+  expect(el.shadowRoot!.querySelector('[part~="panel"]') === null).to.be.true;
+
+  el.open = true;
+  await el.updateComplete;
+  el.open = false;
+  await el.updateComplete;
+
+  const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
   expect(panel.hasAttribute('role')).to.be.false;
   expect(panel.hasAttribute('aria-modal')).to.be.false;
 });
@@ -422,7 +429,7 @@ it('makes an overflowing body a keyboard stop when it holds no interactive conte
   expect(body.scrollHeight, 'fixture must actually overflow its body').to.be.greaterThan(body.clientHeight);
 
   // Reaching the scroller is what makes the prose readable and scrollable without a mouse.
-  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('body');
+  await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'body');
 
   const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
   document.dispatchEvent(tab);
@@ -557,7 +564,7 @@ it('traps Tab/Shift+Tab at a slotted element whose focusable target lives in its
 });
 
 it('renders the mapped label prop visibly and uses it for aria-labelledby', async () => {
-  const el = (await fixture(html`<lr-dialog label="Delete item?">body</lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open label="Delete item?">body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
   const labelledby = panel.getAttribute('aria-labelledby');
@@ -570,11 +577,13 @@ it('renders the mapped label prop visibly and uses it for aria-labelledby', asyn
 
 it('gives mapped property and rich-slot titles the configured heading level with a none opt-out', async () => {
   const propertyTitle = (await fixture(
-    html`<lr-dialog label="Delete item?">body</lr-dialog>`,
+    html`<lr-dialog open label="Delete item?">body</lr-dialog>`,
   )) as LyraDialog;
   const propertyHeading = propertyTitle.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
   expect(propertyHeading.getAttribute('role')).to.equal('heading');
   expect(propertyHeading.getAttribute('aria-level')).to.equal('3');
+  propertyTitle.open = false;
+  await propertyTitle.updateComplete;
 
   const richTitle = (await fixture(html`
     <lr-dialog heading-level="2" open>
@@ -586,9 +595,11 @@ it('gives mapped property and rich-slot titles the configured heading level with
   expect(richHeading.getAttribute('role')).to.equal('heading');
   expect(richHeading.getAttribute('aria-level')).to.equal('2');
   await expect(richTitle).to.be.accessible();
+  richTitle.open = false;
+  await richTitle.updateComplete;
 
   const unheaded = (await fixture(
-    html`<lr-dialog label="Visual title" heading-level="none">body</lr-dialog>`,
+    html`<lr-dialog open label="Visual title" heading-level="none">body</lr-dialog>`,
   )) as LyraDialog;
   const unheadedWrapper = unheaded.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
   expect(unheadedWrapper.hasAttribute('role')).to.equal(false);
@@ -597,7 +608,7 @@ it('gives mapped property and rich-slot titles the configured heading level with
 
 it('prefers a slotted heading over the label prop, using aria-label (not aria-labelledby) for it', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="ignored" heading-level="5"><h2>Real heading</h2></lr-dialog>`,
+    html`<lr-dialog open label="ignored" heading-level="5"><h2>Real heading</h2></lr-dialog>`,
   )) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
@@ -614,7 +625,7 @@ it('prefers a slotted heading over the label prop, using aria-label (not aria-la
 });
 
 it('re-detects a heading added after the initial render via slotchange', async () => {
-  const el = (await fixture(html`<lr-dialog label="fallback">body</lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open label="fallback">body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   let panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
   expect(panel.getAttribute('aria-labelledby')).to.equal(el.shadowRoot!.querySelector('[part~="title"]')!.id);
@@ -648,7 +659,7 @@ it('keeps the dialog name synchronized when an already-slotted heading text node
 
 for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
   it(`${adoptionPath}: recreates its heading observer in the adopted owner realm`, async () => {
-    const el = (await fixture(html`<lr-dialog><h2>Owner heading</h2></lr-dialog>`)) as LyraDialog;
+    const el = (await fixture(html`<lr-dialog open><h2>Owner heading</h2></lr-dialog>`)) as LyraDialog;
     await el.updateComplete;
     if (adoptionPath === 'explicit-adopt') el.remove();
     const iframe = document.createElement('iframe');
@@ -693,6 +704,7 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
       expect(() => ownerCallback?.([], ownerObserver!)).to.not.throw();
     } finally {
       frameWindow.MutationObserver = originalMutationObserver;
+      el.open = false;
       if (el.ownerDocument !== document) document.adoptNode(el);
       el.remove();
       iframe.remove();
@@ -701,7 +713,7 @@ for (const adoptionPath of ['explicit-adopt', 'direct-append'] as const) {
 }
 
 it('renders a visible header with the heading text and uses it for aria-labelledby when no heading is slotted', async () => {
-  const el = (await fixture(html`<lr-dialog heading="Title">body</lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open heading="Title">body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
   const headingEl = el.shadowRoot!.querySelector('[part~="heading"]') as HTMLElement;
@@ -719,7 +731,7 @@ it('renders a visible header with the heading text and uses it for aria-labelled
 
 it('a slotted heading still wins over `heading` when both are present', async () => {
   const el = (await fixture(
-    html`<lr-dialog heading="ignored"><h2>Real heading</h2></lr-dialog>`,
+    html`<lr-dialog open heading="ignored"><h2>Real heading</h2></lr-dialog>`,
   )) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
@@ -730,7 +742,7 @@ it('a slotted heading still wins over `heading` when both are present', async ()
 });
 
 it('a consumer-slotted heading keeps working completely unchanged when `heading` is left unset', async () => {
-  const el = (await fixture(html`<lr-dialog without-close-button><h2>Real heading</h2></lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open without-close-button><h2>Real heading</h2></lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   const panel = el.shadowRoot!.querySelector('[part~="panel"]') as HTMLElement;
 
@@ -740,7 +752,7 @@ it('a consumer-slotted heading keeps working completely unchanged when `heading`
 });
 
 it('renders the mapped visible label and close affordance by default', async () => {
-  const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open label="Untitled">body</lr-dialog>`)) as LyraDialog;
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="header"]')).to.exist;
   expect(el.shadowRoot!.querySelector('[part~="heading"]')?.textContent).to.equal('Untitled');
@@ -766,7 +778,7 @@ it('inherits a 20px host font at the close control and its 1em glyph', async () 
 
 it('renders a per-instance .strings override in the close button accessible name', async () => {
   const el = (await fixture(html`
-    <lr-dialog .strings=${{ close: 'Fermer' }}>Body</lr-dialog>
+    <lr-dialog open .strings=${{ close: 'Fermer' }}>Body</lr-dialog>
   `)) as LyraDialog;
   const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>(
     '[part~="close-button"]',
@@ -793,7 +805,7 @@ it('renders a close button by default, which closes the dialog via the same clos
 
 it('renders a header row containing just the close button when no visible title is set', async () => {
   const el = (await fixture(
-    html`<lr-dialog aria-label="Untitled">body</lr-dialog>`,
+    html`<lr-dialog open aria-label="Untitled">body</lr-dialog>`,
   )) as LyraDialog;
   await el.updateComplete;
   const header = el.shadowRoot!.querySelector('[part="header"]');
@@ -829,7 +841,7 @@ it('renders the panel max-inline-size byte-identically to before the size proper
 });
 
 it('hides the footer wrapper when nothing is slotted into it, shows it once slotted', async () => {
-  const el = (await fixture(html`<lr-dialog label="Untitled">body</lr-dialog>`)) as LyraDialog;
+  const el = (await fixture(html`<lr-dialog open label="Untitled">body</lr-dialog>`)) as LyraDialog;
   const footer = el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement;
   expect(footer.hasAttribute('hidden')).to.be.true;
 
@@ -844,7 +856,7 @@ it('hides the footer wrapper when nothing is slotted into it, shows it once slot
 
 it('renders the footer wrapper visible on first paint when footer content is present before upgrade', async () => {
   const el = (await fixture(
-    html`<lr-dialog label="Untitled"><button slot="footer">OK</button>body</lr-dialog>`,
+    html`<lr-dialog open label="Untitled"><button slot="footer">OK</button>body</lr-dialog>`,
   )) as LyraDialog;
   const footer = el.shadowRoot!.querySelector('[part="footer"]') as HTMLElement;
   expect(footer.hasAttribute('hidden')).to.be.false;

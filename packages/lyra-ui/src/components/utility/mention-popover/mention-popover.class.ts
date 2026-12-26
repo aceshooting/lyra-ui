@@ -27,6 +27,10 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
+import {
+  activateNonmodalOverlay,
+  type OverlayHandle,
+} from '../../../internal/nonmodal-overlay-manager.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { styles } from './mention-popover.styles.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
@@ -471,13 +475,36 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private _focusOwnerPredicate?: () => boolean;
   private _focusTransferGeneration = 0;
   private anchorRelationship?: AnchorRelationship;
+  private overlayHandle?: OverlayHandle;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcedResultCount?: string;
   private announcedResultPosition?: string;
   private announcedInputLimit?: string;
 
+  private activateOverlay(): void {
+    if (this.overlayHandle?.isActive() || !this.isConnected) return;
+    this.overlayHandle = activateNonmodalOverlay({
+      host: this,
+      panel: () => this.renderRoot.querySelector<HTMLElement>('[part="listbox"]'),
+      onEscape: () => {
+        if (this.open) this.open = false;
+      },
+      restoreFocusTo: () =>
+        this.anchor?.isConnected && this.anchor.ownerDocument === this.ownerDocument
+          ? this.anchor
+          : null,
+    });
+  }
+
+  private deactivateOverlay(): void {
+    const handle = this.overlayHandle;
+    this.overlayHandle = undefined;
+    handle?.deactivate({ restoreFocus: false });
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.open) this.activateOverlay();
     this.announceResultState();
   }
 
@@ -538,8 +565,10 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       if (this.open) {
         this._silentClose = false;
         this.closeGeneration += 1;
+        this.activateOverlay();
         this.reposition();
       } else {
+        this.deactivateOverlay();
         this.cleanup?.();
         this.cleanup = undefined;
         if (this.isConnected) void this.settleListboxHidden();
@@ -594,6 +623,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   override disconnectedCallback(): void {
     this._focusTransferGeneration += 1;
+    this.deactivateOverlay();
     this.resetResultAnnouncements();
     if (this._ownsFocus && this.callFocusOwner(this._focusOwnerPredicate)) this.restoreAnchorFocus();
     this._ownsFocus = false;
@@ -626,6 +656,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this._focusTransferGeneration += 1;
+    this.deactivateOverlay();
     this.resetResultAnnouncements();
     this.announcements.adopted();
     if (this._ownsFocus && this.callFocusOwner(this._focusOwnerPredicate)) this.restoreAnchorFocus();
@@ -1141,6 +1172,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         return true;
       }
       case 'Escape':
+        if (this.overlayHandle && !this.overlayHandle.isTopmost()) return false;
         e.preventDefault();
         this.open = false;
         return true;

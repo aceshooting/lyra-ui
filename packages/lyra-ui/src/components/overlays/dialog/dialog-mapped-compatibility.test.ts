@@ -89,7 +89,7 @@ describe('mapped dialog compatibility', () => {
     // inherited custom property is removed at runtime. Verify the shared fallback on a fresh
     // instance so this remains a rendered-style assertion in every supported engine.
     const fallbackEl = (await fixture(html`
-      <lr-dialog label="Fallback spacing" style="--spacing: 17px">
+      <lr-dialog open label="Fallback spacing" style="--spacing: 17px">
         Body
         <button slot="footer">Done</button>
       </lr-dialog>
@@ -100,6 +100,7 @@ describe('mapped dialog compatibility', () => {
     expect(getComputedStyle(fallbackHeader).paddingTop).to.equal('17px');
     expect(getComputedStyle(fallbackBody).paddingTop).to.equal('17px');
     expect(getComputedStyle(fallbackFooter).paddingTop).to.equal('17px');
+    await fallbackEl.hide();
 
     const afterShow = oneEvent(el, 'lr-after-show');
     void el.show();

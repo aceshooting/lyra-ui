@@ -584,3 +584,27 @@ for (const boundary of ['root enumeration', 'file classification', 'directory ba
     expect(controller.isCurrent(next.token)).to.equal(true);
   });
 }
+
+it('suppresses disabled dragover with dropEffect none and claims drops so enclosing zones ignore them', () => {
+  const inner = new DropSessionController(controllerHost(), {
+    isDisabled: () => true,
+    previewRejects: () => false,
+    onStateChange: () => {},
+  });
+  const outer = new DropSessionController(controllerHost(), {
+    isDisabled: () => false,
+    previewRejects: () => false,
+    onStateChange: () => {},
+  });
+
+  const dragOverTransfer = { dropEffect: 'copy', items: [fileItem()] } as unknown as DataTransfer;
+  const dragOver = fakeDragEvent(dragOverTransfer);
+  inner.onDragOver(dragOver.event);
+  expect(dragOverTransfer.dropEffect).to.equal('none');
+
+  const dropTransfer = { dropEffect: 'copy', items: [fileItem()] } as unknown as DataTransfer;
+  const drop = fakeDragEvent(dropTransfer);
+  expect(inner.beginDrop(drop.event)).to.equal(undefined);
+  expect(dropTransfer.dropEffect).to.equal('none');
+  expect(outer.beginDrop(drop.event), 'claimed disabled drop does not fall through to enclosing zone').to.equal(undefined);
+});
