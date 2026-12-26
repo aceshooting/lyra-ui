@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { walk } from './lib/fs-walk.mjs';
 import { cli as analyzeManifest } from '@custom-elements-manifest/analyzer/cli.js';
 import { compactManifest } from './manifest-compact.mjs';
-import { literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from './manifest-render-reachability.mjs';
+import { callArgumentSlices, literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from './manifest-render-reachability.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.join(packageDir, 'src', 'components');
@@ -356,11 +356,15 @@ function namesFromTemplates(surface) {
   // there is therefore rendered markup, not a bare string, so read it the same way a literal
   // `part="..."` attribute is read. Only the third argument counts: the second (config) carries a
   // `slotNames` map whose values are slot names, not parts, and the fourth is an event name.
-  for (const match of source.matchAll(/\brenderDataState\s*\(/g)) {
-    const argumentList = balancedArguments(source, match.index + match[0].length - 1);
-    if (argumentList.length < 3) continue;
+  const dataStateCalls = callArgumentSlices(surface, 'renderDataState') ??
+    [...source.matchAll(/\brenderDataState\s*\(/g)].map((match) => ({
+      start: match.index,
+      args: balancedArguments(source, match.index + match[0].length - 1),
+    }));
+  for (const call of dataStateCalls) {
+    if (call.args.length < 3) continue;
     const prefixNames = new Set();
-    addLiteralPartNames(argumentList[2], prefixNames);
+    addLiteralPartNames(renderedSource(call.args[2]), prefixNames);
     for (const prefix of prefixNames) {
       names.add(prefix);
       // The renderer also forwards the composed `<lr-empty>`'s own parts under `<prefix>-<slot>`
@@ -382,13 +386,20 @@ function namesFromTemplates(surface) {
   // delete the `@csspart` entries -- trading real public API documentation for a green check.
   // Resolve the base through one level of wrapper: a literal base is read directly, and an
   // identifier base is resolved to the literal first arguments its enclosing method is called with.
-  for (const match of source.matchAll(/\bstatePart\s*\(/g)) {
-    const argumentList = balancedArguments(source, match.index + match[0].length - 1);
-    if (argumentList.length < 2) continue;
-    const [baseArgument, statesArgument, optionsArgument] = argumentList;
+  const parsedStatePartCalls = callArgumentSlices(surface, 'statePart');
+  const statePartCalls = parsedStatePartCalls ??
+    [...source.matchAll(/\bstatePart\s*\(/g)].map((match) => ({
+      start: match.index,
+      args: balancedArguments(source, match.index + match[0].length - 1),
+    }));
+  for (const call of statePartCalls) {
+    if (call.args.length < 2) continue;
+    const baseArgument = renderedSource(call.args[0]);
+    const statesArgument = renderedSource(call.args[1]);
+    const optionsArgument = call.args[2] ? renderedSource(call.args[2]) : '';
 
     const separators = [];
-    for (const separator of (optionsArgument ?? '').matchAll(/(['"])(-{1,2})\1/g)) separators.push(separator[2]);
+    for (const separator of optionsArgument.matchAll(/(['"])(-{1,2})\1/g)) separators.push(separator[2]);
     if (separators.length === 0) separators.push('-');
 
     // Keys of the states object literal; a parameterized state also publishes `<key>-<value>` for
@@ -406,11 +417,11 @@ function namesFromTemplates(surface) {
       const identifier = baseArgument.trim();
       if (!/^[A-Za-z_$][\w$]*$/.test(identifier)) continue;
       // Nearest method declaration above this call that takes `identifier` as a parameter.
-      const before = source.slice(0, match.index);
+      const before = parsedStatePartCalls ? renderedSource(surface.slice(0, call.start)) : source.slice(0, call.start);
       const owner = [...before.matchAll(/(?:private|protected|public)?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?::[^{]+)?\{/g)].pop();
       if (!owner || !new RegExp(`\\b${identifier}\\b`).test(owner[2])) continue;
       const callSite = new RegExp(`\\b${owner[1]}\\s*\\(\\s*(['"])([\\w-]+)\\1`, 'g');
-      for (const call of source.matchAll(callSite)) bases.add(call[2]);
+      for (const site of source.matchAll(callSite)) bases.add(site[2]);
     }
 
     for (const base of bases) {

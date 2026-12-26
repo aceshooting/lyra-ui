@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-import { literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from "./manifest-render-reachability.mjs";
+import { callArgumentSlices, literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from "./manifest-render-reachability.mjs";
 
 test("render reachability excludes stylesheets and unrelated sibling classes", () => {
   const sources = new Map([
@@ -423,3 +423,199 @@ for (const [name, controller, expected] of [
     assert.equal(/overlay-owned/.test(renderSurfaceFor("src/example.ts", sources)), expected);
   });
 }
+
+test("render reachability follows an exported helper that delegates to a same-module template function", () => {
+  const sources = new Map([
+    ["src/example.ts", `import { buildAndRenderView } from './view.js';
+      export class Example { render() { return buildAndRenderView(); } }`],
+    ["src/view.ts", `function renderTemplate() { return html\`<div part="delegated-owned"></div>\`; }
+      export function buildAndRenderView() { return renderTemplate(); }`],
+  ]);
+  assert.match(renderSurfaceFor("src/example.ts", sources), /delegated-owned/);
+});
+
+test("render reachability rejects a delegated helper whose template sibling is uncalled or shadowed", () => {
+  const uncalled = new Map([
+    ["src/example.ts", `import { buildData } from './view.js'; buildData();`],
+    ["src/view.ts", `function renderUnused() { return html\`<div part="phantom-delegated"></div>\`; }
+      export function buildData() { return []; }`],
+  ]);
+  assert.doesNotMatch(renderSurfaceFor("src/example.ts", uncalled), /phantom-delegated/);
+
+  const shadowed = new Map([
+    ["src/example.ts", `import { buildData } from './view.js'; buildData();`],
+    ["src/view.ts", `function renderUnused() { return html\`<div part="phantom-delegated"></div>\`; }
+      export function buildData(renderUnused: () => unknown) { return renderUnused(); }`],
+  ]);
+  assert.doesNotMatch(renderSurfaceFor("src/example.ts", shadowed), /phantom-delegated/);
+});
+
+const moduleLazyControllerComponent = `
+  import type { HeaderController } from './header.js';
+  type HeaderModule = typeof import('./header.js');
+  let cached: HeaderModule | undefined;
+  function loadHeader() { return import('./header.js').then((mod) => (cached = mod)); }
+  export class Example {
+    // @renderController HeaderController
+    private createHeader(mod: HeaderModule) { return new mod.HeaderController(this); }
+    ensure() { return cached ? this.createHeader(cached) : loadHeader().then((mod) => this.createHeader(mod)); }
+  }
+`;
+const moduleLazySources = (component) => new Map([
+  ["src/example.ts", component],
+  ["src/header.ts", `export class HeaderController { paint() { el.setAttribute('part', 'module-lazy-owned'); } }`],
+  ["src/other.ts", `export class HeaderController { paint() { el.setAttribute('part', 'unrelated-module-lazy'); } }`],
+]);
+
+test("render reachability follows an annotated module-cached lazy host controller", () => {
+  const surface = renderSurfaceFor("src/example.ts", moduleLazySources(moduleLazyControllerComponent));
+  assert.match(surface, /module-lazy-owned/);
+  assert.doesNotMatch(surface, /unrelated-module-lazy/);
+});
+
+for (const [name, component] of [
+  ["missing annotation", moduleLazyControllerComponent.replace("// @renderController HeaderController", "")],
+  ["wrong dynamic import", moduleLazyControllerComponent.replace("import('./header.js')", "import('./other.js')")],
+  ["wrong module type", moduleLazyControllerComponent.replace("typeof import('./header.js')", "typeof import('./other.js')")],
+  ["wrong host", moduleLazyControllerComponent.replace("new mod.HeaderController(this)", "new mod.HeaderController(otherHost)")],
+  ["uncalled factory", moduleLazyControllerComponent.replaceAll("this.createHeader(", "noop(")],
+  ["shadowed module parameter", moduleLazyControllerComponent.replace("return new mod.HeaderController(this);", "{ const mod = other; return new mod.HeaderController(this); }")],
+]) {
+  test(`render reachability rejects module-cached lazy controller with ${name}`, () => {
+    assert.doesNotMatch(
+      renderSurfaceFor("src/example.ts", moduleLazySources(component)),
+      /module-lazy-owned/,
+    );
+  });
+}
+
+test("render reachability follows a verified mapFeatureLoader template helper and rejects uncalled or non-render ones", () => {
+  const baseSources = (callerBody) => new Map([
+    ["src/example.ts", `import { loadAnchorRuntime } from './loaders.js';
+      export class Example { run() { ${callerBody} } }`],
+    ["src/loaders.ts", `import { mapFeatureLoader } from './map-feature-loader-core.js';
+      export const loadAnchorRuntime = mapFeatureLoader(() => import('./anchor.js'));`],
+    ["src/anchor.ts", `export function renderAnchorClose() { return html\`<button part="anchor-close"></button>\`; }
+      export function syncAnchor() { return html\`<div part="non-render-name"></div>\`; }
+      export function renderDataOnly() { return 42; }`],
+  ]);
+
+  assert.match(
+    renderSurfaceFor("src/example.ts", baseSources("const mod = loadAnchorRuntime.loaded; return mod?.renderAnchorClose();")),
+    /part="anchor-close"/,
+  );
+  assert.doesNotMatch(
+    renderSurfaceFor("src/example.ts", baseSources("const mod = loadAnchorRuntime.loaded; return mod?.syncAnchor();")),
+    /anchor-close/,
+  );
+  assert.doesNotMatch(
+    renderSurfaceFor("src/example.ts", baseSources("const mod = loadAnchorRuntime.loaded; return mod?.renderDataOnly();")),
+    /anchor-close/,
+  );
+  assert.doesNotMatch(
+    renderSurfaceFor("src/example.ts", baseSources("return loadAnchorRuntime();")),
+    /anchor-close/,
+  );
+});
+
+test("render reachability follows a mapFeatureLoader runtime factory and collaborator render* delegation", () => {
+  const makeSources = (caller, rendererBase = "") => new Map([
+    ["src/example.ts", caller],
+    ["src/model.ts", `import { mapFeatureLoader } from './map-feature-loader-core.js';
+      export const loadRuntime = mapFeatureLoader(() => import('./runtime.js'));`],
+    ["src/runtime.ts", `import { Surface } from './surface.js';
+      import { CanvasRenderer } from './renderer.js';
+      export class Runtime {
+        readonly surface: Surface;
+        readonly renderer: CanvasRenderer;
+        constructor() {
+          this.surface = new Surface();
+          this.renderer = new CanvasRenderer(this.surface);
+        }
+        renderCanvas() { return this.renderer.renderCanvas(); }
+      }
+      export function createRuntime() { return new Runtime(); }`],
+    ["src/renderer.ts", `import type { Surface } from './surface.js';
+      export class CanvasRenderer ${rendererBase} {
+        constructor(private readonly surface: Surface) {}
+        renderCanvas() {
+          const { surface } = this;
+          return html\`<div part="plot">\${surface.renderLegend()}</div>\`;
+        }
+      }`],
+    ["src/surface.ts", `export class Surface {
+      renderLegend() { return html\`<div part="legend"></div>\`; }
+    }`],
+  ]);
+
+  const activeCaller = `import { loadRuntime } from './model.js';
+    export class Example {
+      #rt;
+      getRuntime() { const mod = loadRuntime.loaded; return this.#rt = mod?.createRuntime(); }
+      render() { return this.getRuntime()?.renderCanvas(); }
+    }`;
+  const surface = renderSurfaceFor("src/example.ts", makeSources(activeCaller));
+  assert.match(surface, /part="plot"/);
+  assert.match(surface, /part="legend"/);
+
+  const neverRendered = activeCaller.replace("renderCanvas()", "update()");
+  assert.doesNotMatch(renderSurfaceFor("src/example.ts", makeSources(neverRendered)), /part="plot"/);
+
+  const customElementCollaborator = makeSources(activeCaller, "extends LyraElement");
+  assert.doesNotMatch(renderSurfaceFor("src/example.ts", customElementCollaborator), /part="plot"/);
+});
+
+test("render reachability follows a lifecycle collaborator accessor returning a lazy render runtime", () => {
+  const makeSources = (caller) => new Map([
+    ["src/example.ts", caller],
+    ["src/lifecycle.ts", `import { loadRuntime } from './model.js';
+      export class LifecycleController {
+        getRuntime() {
+          const mod = loadRuntime.loaded;
+          return mod ? mod.createRuntime() : undefined;
+        }
+      }`],
+    ["src/model.ts", `import { mapFeatureLoader } from './map-feature-loader-core.js';
+      export const loadRuntime = mapFeatureLoader(() => import('./runtime.js'));`],
+    ["src/runtime.ts", `import { CanvasRenderer } from './renderer.js';
+      export class Runtime {
+        readonly renderer = new CanvasRenderer();
+        renderCanvas() { return this.renderer.renderCanvas(); }
+      }
+      export function createRuntime() { return new Runtime(); }`],
+    ["src/renderer.ts", `export class CanvasRenderer {
+      renderCanvas() { return html\`<div part="lifecycle-plot"></div>\`; }
+    }`],
+  ]);
+
+  const activeCaller = `import { LifecycleController } from './lifecycle.js';
+    export class Example {
+      private readonly lifecycle = this.#createLifecycle();
+      #createLifecycle(): LifecycleController { return new LifecycleController(); }
+      render() {
+        const runtime = this.lifecycle.getRuntime();
+        return runtime ? runtime.renderCanvas() : nothing;
+      }
+    }`;
+  assert.match(renderSurfaceFor("src/example.ts", makeSources(activeCaller)), /part="lifecycle-plot"/);
+
+  const neverRendered = activeCaller.replace("runtime.renderCanvas()", "runtime.update()");
+  assert.doesNotMatch(renderSurfaceFor("src/example.ts", makeSources(neverRendered)), /part="lifecycle-plot"/);
+});
+
+test("callArgumentSlices preserves TypeScript generic type arguments containing commas", () => {
+  const source = `
+    export function renderError<T, K>(host: unknown) {
+      return renderDataState(
+        host as unknown as LyraElement<LyraTableEventMap<T, K>>,
+        { loading: false, error: true },
+        'error',
+        'lr-retry-request',
+      );
+    }
+  `;
+  const calls = callArgumentSlices(source, "renderDataState");
+  assert.equal(calls?.length, 1);
+  assert.equal(calls[0].args.length, 4);
+  assert.equal(calls[0].args[2], "'error'");
+});

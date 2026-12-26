@@ -768,3 +768,75 @@ test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute
   assert.equal(plainDefault.reflects, true, 'plain FormAssociated subclasses keep reflected value default');
   assert.equal(plain.attributes.find((a) => a.name === 'value')?.fieldName, 'defaultValue');
 });
+
+test('formAssociatedMixinMembersPlugin unwraps cast const FormAssociated bases so superclass members such as LyraElement.strings are inherited', () => {
+  const manifest = create({
+    modules: [
+      ts.createSourceFile(
+        'src/internal/lyra-element.ts',
+        `
+        import { LitElement } from 'lit';
+        export class LyraElement extends LitElement {
+          strings?: Record<string, string>;
+          locale = '';
+        }
+        `,
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+      ts.createSourceFile(
+        'src/components/forms/select/synthetic-select.ts',
+        `
+        import { LyraElement } from '../../../internal/lyra-element.js';
+        import { FormAssociated, type FormAssociatedElementBase } from '../../../internal/form-associated.js';
+        const SyntheticSelectBase = FormAssociated(
+          LyraElement,
+        ) as unknown as typeof FormAssociatedElementBase;
+        export class SyntheticSelect extends SyntheticSelectBase {}
+        `,
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+      ts.createSourceFile(
+        'src/components/forms/combobox/synthetic-combobox.ts',
+        `
+        import { LyraElement } from '../../../internal/lyra-element.js';
+        import { FormAssociated, type FormAssociatedElementBase } from '../../../internal/form-associated.js';
+        const adapter = { empty: '', toFormValue: () => null };
+        const SyntheticComboboxBase = FormAssociated(
+          LyraElement,
+          adapter,
+        ) as unknown as typeof FormAssociatedElementBase;
+        export class SyntheticCombobox extends SyntheticComboboxBase {}
+        `,
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+    ],
+    plugins: [...litPlugin(), formAssociatedMixinMembersPlugin()],
+  });
+
+  for (const [modulePath, className] of [
+    ['src/components/forms/select/synthetic-select.ts', 'SyntheticSelect'],
+    ['src/components/forms/combobox/synthetic-combobox.ts', 'SyntheticCombobox'],
+  ]) {
+    const mod = manifest.modules.find((entry) => entry.path === modulePath);
+    const decl = mod?.declarations?.find((entry) => entry.name === className);
+    assert.ok(decl, `${className} declaration exists`);
+    assert.deepEqual(decl.superclass, {
+      name: 'LyraElement',
+      module: '/src/internal/lyra-element.js',
+    });
+    assert.deepEqual(decl.mixins, [
+      { name: 'FormAssociated', module: '/src/internal/form-associated.js' },
+    ]);
+    assert.ok(
+      decl.members.some((m) => m.kind === 'field' && m.name === 'strings'),
+      `${className} inherits LyraElement.strings`,
+    );
+    assert.ok(
+      decl.members.some((m) => m.kind === 'field' && m.name === 'disabled'),
+      `${className} projects FormAssociated.disabled`,
+    );
+  }
+});

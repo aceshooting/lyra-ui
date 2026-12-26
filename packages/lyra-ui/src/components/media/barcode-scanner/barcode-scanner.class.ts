@@ -1,5 +1,6 @@
 import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -1173,7 +1174,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         ? html`<select
             part="camera-select"
             aria-label=${this.localize('barcodeScannerCameraSelect')}
-            .value=${this.currentDeviceId}
+            .value=${live(this.currentDeviceId)}
             @change=${this.handleCameraSelectChange}
           >${this.availableDevices.map(
             (device, index) => html`<option

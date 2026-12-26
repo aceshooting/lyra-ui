@@ -363,6 +363,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   });
 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+  // @renderController TableLifecycle
   readonly #lifecycle = new TableLifecycle<T, K>(
     this, this.announcements, this.view, this.#navigation, this.#geometry, this.#editing, this.resize,
     {

@@ -223,6 +223,21 @@ export function formAssociatedMixinMembersPlugin() {
       );
     }
   };
+  const resolveReference = (moduleDoc, context, name) => {
+    const foundImport = context?.imports?.find((entry) => entry.name === name);
+    if (foundImport) {
+      if (foundImport.isBareModuleSpecifier) {
+        return { name, package: foundImport.importPath };
+      }
+      return {
+        name,
+        module: new URL(foundImport.importPath, `file:///${moduleDoc.path}`).pathname,
+      };
+    }
+    return name === 'HTMLElement'
+      ? { name }
+      : { name, module: moduleDoc.path };
+  };
   return {
     name: 'lr-form-associated-mixin-members',
     // `FormAssociated<T>` (`src/internal/form-associated.ts`) is a mixin *function* whose
@@ -231,22 +246,68 @@ export function formAssociatedMixinMembersPlugin() {
     // `class X extends FormAssociated(Base)` otherwise loses that inherited public contract.
     // The built-in mixin detector still records `{ name: 'FormAssociated' }` on
     // `declaration.mixins`, so project the mixin interface into the manifest here. Classes that
-    // bind `const XBase = FormAssociated(...)` before `class X extends XBase` are also detected in
-    // `analyzePhase` so CEM metadata matches the runtime inheritance chain. This is CEM metadata
-    // only: subclasses do not need fake fields that would shadow the real accessors.
-    analyzePhase({ ts, node, moduleDoc }) {
+    // bind `const XBase = FormAssociated(Base, ...) as ...` before `class X extends XBase` are
+    // unwrapped in `analyzePhase` and linked in `moduleLinkPhase` (before CEM's built-in
+    // inheritance pass) so `declaration.superclass` and `declaration.mixins` match direct
+    // `extends FormAssociated(Base)` syntax and inherit base class members such as `LyraElement.strings`.
+    // This is CEM metadata only: subclasses do not need fake fields that would shadow the real accessors.
+    analyzePhase({ ts, node, moduleDoc, context }) {
       if (ts.isClassDeclaration(node)) {
         if (moduleDoc?.path) recordDeclaredOptions(ts, node, moduleDoc.path);
         return;
       }
-      if (!ts.isVariableStatement(node)) return;
+      if (!ts.isVariableStatement(node) || !moduleDoc?.path) return;
       for (const declaration of node.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
-        const init = unwrap(ts, declaration.initializer);
-        if (!init || !ts.isCallExpression(init) || !ts.isIdentifier(init.expression)) continue;
-        const callee = init.expression.text;
-        if (callee === 'FormAssociated' || callee === 'CheckedFormAssociated') {
-          composedFormAssociatedBases.set(declaration.name.text, callee);
+        let current = unwrap(ts, declaration.initializer);
+        if (!current || !ts.isCallExpression(current)) continue;
+        const mixins = [];
+        let lastCall = null;
+        while (current && ts.isCallExpression(current)) {
+          if (!ts.isIdentifier(current.expression)) {
+            mixins.length = 0;
+            break;
+          }
+          mixins.push(resolveReference(moduleDoc, context, current.expression.text));
+          lastCall = current;
+          current = unwrap(ts, current.arguments?.[0]);
+        }
+        if (
+          !lastCall ||
+          !mixins.some(
+            (mixin) =>
+              mixin.name === 'FormAssociated' ||
+              mixin.name === 'CheckedFormAssociated'
+          )
+        ) {
+          continue;
+        }
+        const superclass =
+          current && ts.isIdentifier(current)
+            ? resolveReference(moduleDoc, context, current.text)
+            : undefined;
+        composedFormAssociatedBases.set(
+          classKey(moduleDoc.path, declaration.name.text),
+          { mixins, superclass }
+        );
+      }
+    },
+    moduleLinkPhase({ moduleDoc }) {
+      if (!moduleDoc?.path) return;
+      for (const declaration of moduleDoc.declarations ?? []) {
+        if (declaration.kind !== 'class' || !declaration.superclass?.name) continue;
+        const composedBase = composedFormAssociatedBases.get(
+          classKey(moduleDoc.path, declaration.superclass.name)
+        );
+        if (!composedBase) continue;
+        declaration.mixins ??= [];
+        for (const mixin of composedBase.mixins) {
+          if (!declaration.mixins.some((existing) => existing.name === mixin.name)) {
+            declaration.mixins.push({ ...mixin });
+          }
+        }
+        if (composedBase.superclass) {
+          declaration.superclass = { ...composedBase.superclass };
         }
       }
     },
@@ -408,24 +469,26 @@ export function formAssociatedMixinMembersPlugin() {
       // `CheckedFormAssociated` wraps `FormAssociated` and adds the checked state, the
       // attribute-backed `value` (default `'on'`) and `effectiveDisabled`.
       const checkedFamily = new Set();
-      for (const { declaration } of declarationEntries) {
-        const mixins = declaration.mixins ?? [];
-        const composedBase = composedFormAssociatedBases.get(declaration.superclass?.name);
+      for (const { declaration, module } of declarationEntries) {
+        const composedBase = composedFormAssociatedBases.get(
+          classKey(module.path, declaration.superclass?.name)
+        );
         if (composedBase) {
           declaration.mixins ??= [];
-          if (!declaration.mixins.some((mixin) => mixin.name === composedBase)) {
-            declaration.mixins.push({ name: composedBase });
+          for (const mixin of composedBase.mixins) {
+            if (!declaration.mixins.some((existing) => existing.name === mixin.name)) {
+              declaration.mixins.push({ ...mixin });
+            }
+          }
+          if (composedBase.superclass) {
+            declaration.superclass = { ...composedBase.superclass };
           }
         }
-        if (
-          composedBase === 'CheckedFormAssociated' ||
-          mixins.some((mixin) => mixin.name === 'CheckedFormAssociated')
-        ) {
+        const mixins = declaration.mixins ?? [];
+        if (mixins.some((mixin) => mixin.name === 'CheckedFormAssociated')) {
           checkedFamily.add(declaration);
         }
         if (
-          composedBase === 'FormAssociated' ||
-          composedBase === 'CheckedFormAssociated' ||
           mixins.some(
             (mixin) =>
               mixin.name === 'FormAssociated' ||

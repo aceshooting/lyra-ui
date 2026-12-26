@@ -32,10 +32,13 @@ test('passes when native bindings use live(), are hidden/submit inputs, or are s
   const source = `
     import { html } from 'lit';
     import { live } from 'lit/directives/live.js';
-    export function renderSafe(val: string, checked: boolean) {
+    import { liveBooleanProperty } from '../internal/native-boolean-property.js';
+    export function renderSafe(val: string, checked: boolean, helpers: { liveBooleanProperty: typeof liveBooleanProperty }) {
       return html\`
         <input type="text" .value=\${live(val)}>
         <input type="radio" .value=\${'option-a'} .checked=\${live(checked)}>
+        <input type="checkbox" .checked=\${liveBooleanProperty(checked)}>
+        <input type="checkbox" .checked=\${helpers.liveBooleanProperty(checked)}>
         <input type="hidden" .value=\${val}>
         <textarea .value=\${live(val)}></textarea>
         <select .value=\${live(val)}></select>
@@ -44,8 +47,26 @@ test('passes when native bindings use live(), are hidden/submit inputs, or are s
   `;
   const { findings, stats } = analyzeLiveAndStringsSource(source, 'safe.class.ts');
   assert.deepEqual(findings, []);
-  assert.equal(stats.nativeControlledBindings, 4);
-  assert.equal(stats.liveCoveredBindings, 4);
+  assert.equal(stats.nativeControlledBindings, 6);
+  assert.equal(stats.liveCoveredBindings, 6);
+});
+
+test('flags non-live booleanProperty() on .checked and liveBooleanProperty() misused on .value', () => {
+  const source = `
+    import { html } from 'lit';
+    import { booleanProperty, liveBooleanProperty } from '../internal/native-boolean-property.js';
+    export function renderUnsafe(val: string, checked: boolean) {
+      return html\`
+        <input type="checkbox" .checked=\${booleanProperty(checked)}>
+        <input type="text" .value=\${liveBooleanProperty(val)}>
+      \`;
+    }
+  `;
+  const { findings } = analyzeLiveAndStringsSource(source, 'unsafe.class.ts');
+  assert.deepEqual(
+    findings.map((item) => `${item.tag}${item.binding}`),
+    ['input.checked', 'input.value'],
+  );
 });
 
 test('flags composed localizing lr-* children missing .strings while skipping decorative and forwarded ones', () => {

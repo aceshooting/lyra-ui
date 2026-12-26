@@ -17,8 +17,10 @@ import { extractLitTemplateTags } from './lib/lit-template-tags.mjs';
 //
 // 1. `live-binding`: controlled native `<input>`, `<textarea>`, and `<select>` bindings to
 //    `.value=${...}` (and `<input .checked=${...}>`) must wrap the expression in Lit's `live()`
-//    directive so user edits or browser resets cannot leave the DOM out of sync with the cached
-//    Lit part value. Exempt with `// live-binding-exempt: <reason>`.
+//    directive (or `liveBooleanProperty()` for boolean `.checked` bindings, which preserves `live()`
+//    semantics while keeping SSR bare-attribute serialization safe) so user edits or browser resets
+//    cannot leave the DOM out of sync with the cached Lit part value. Exempt with
+//    `// live-binding-exempt: <reason>`.
 //
 // 2. `strings-forwarding`: composed `<lr-*>` children whose implementation calls `.localize(...)`
 //    should receive `.strings=${...}` from the parent template (unless decorative via
@@ -30,19 +32,20 @@ const NON_EDITABLE_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'reset',
 const LIVE_EXEMPT_RE = /\/\/\s*live-binding-exempt:\s*(.+?)\s*$/;
 const STRINGS_EXEMPT_RE = /\/\/\s*strings-forwarding-exempt:\s*(.+?)\s*$/;
 
-function isLiveCallExpression(expr) {
+function isLiveCallExpression(expr, bindingName = '') {
   if (!expr) return false;
-  if (expr.type === 'ParenthesizedExpression') return isLiveCallExpression(expr.expression);
+  if (expr.type === 'ParenthesizedExpression') return isLiveCallExpression(expr.expression, bindingName);
   if (expr.type !== 'CallExpression') return false;
-  if (expr.callee?.type === 'Identifier' && expr.callee.name === 'live') return true;
-  if (
-    expr.callee?.type === 'MemberExpression' &&
-    !expr.callee.computed &&
-    expr.callee.property?.type === 'Identifier' &&
-    expr.callee.property.name === 'live'
-  ) {
-    return true;
-  }
+  const calleeName =
+    expr.callee?.type === 'Identifier'
+      ? expr.callee.name
+      : expr.callee?.type === 'MemberExpression' &&
+          !expr.callee.computed &&
+          expr.callee.property?.type === 'Identifier'
+        ? expr.callee.property.name
+        : null;
+  if (calleeName === 'live') return true;
+  if (bindingName === 'checked' && calleeName === 'liveBooleanProperty') return true;
   return false;
 }
 
@@ -172,7 +175,7 @@ export function analyzeLiveAndStringsSource(
         stats.nativeControlledBindings += 1;
 
         const expr = binding.exprIndex >= 0 ? entry.expressions[binding.exprIndex] : null;
-        if (isLiveCallExpression(expr)) {
+        if (isLiveCallExpression(expr, binding.name)) {
           stats.liveCoveredBindings += 1;
           continue;
         }

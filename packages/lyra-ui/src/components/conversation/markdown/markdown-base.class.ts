@@ -529,6 +529,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     return this.instanceNonce;
   }
 
+  // @renderController MarkdownCodeHeaderController
   private createCodeHeaderController(mod: MarkdownCodeHeaderModule): MarkdownCodeHeaderController {
     const controller = new mod.MarkdownCodeHeaderController(this, {
       nonce: () => this.ensureInstanceNonce(),

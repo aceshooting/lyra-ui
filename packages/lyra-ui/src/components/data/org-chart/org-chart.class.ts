@@ -1,5 +1,6 @@
 import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -1173,7 +1174,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
                 <input
                   part="search-input"
                   type="search"
-                  .value=${this.query}
+                  .value=${live(this.query)}
                   aria-label=${this.localize('orgChartSearchLabel')}
                   placeholder=${this.localize('orgChartSearchPlaceholder')}
                   @input=${this.onSearchInput}
