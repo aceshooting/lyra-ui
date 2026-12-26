@@ -20,32 +20,27 @@ const suggestionChips = (): Promise<unknown> => import('@aceshooting/lyra-ui/com
 const details = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-details.js');
 const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
 
-/** Build the lazily defined tag-to-loader map using `resolveTag` (defaults to `@aceshooting/lyra-ui`'s `tag`). */
-export function partsFor(resolveTag: (name: string) => string = tag): Readonly<Record<string, () => Promise<unknown>>> {
-  return {
-    [resolveTag('button')]: button,
-    [resolveTag('chat-message')]: chatMessage,
-    [resolveTag('typing-indicator')]: typingIndicator,
-    [resolveTag('suggestion-chips')]: suggestionChips,
-    [resolveTag('select')]: () => import('@aceshooting/lyra-ui/components/lr-select.js'),
-    [resolveTag('option')]: () => import('@aceshooting/lyra-ui/components/lr-option.js'),
-    [resolveTag('input')]: () => import('@aceshooting/lyra-ui/components/lr-input.js'),
-    [resolveTag('checkbox')]: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
-    [resolveTag('split-panel')]: () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
-    [resolveTag('details')]: details,
-    [resolveTag('export-button')]: () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
-    [resolveTag('dialog')]: () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
-    [resolveTag('segmented')]: () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
-    [resolveTag('icon-button')]: actions,
-    [resolveTag('tooltip')]: () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
-    [resolveTag('copy-button')]: () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
-    [resolveTag('dropdown')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
-    [resolveTag('dropdown-item')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
-  };
-}
-
 /** The registration of each lazily defined tag. */
-const PARTS: Readonly<Record<string, () => Promise<unknown>>> = partsFor();
+const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
+  [tag('button')]: button,
+  [tag('chat-message')]: chatMessage,
+  [tag('typing-indicator')]: typingIndicator,
+  [tag('suggestion-chips')]: suggestionChips,
+  [tag('select')]: () => import('@aceshooting/lyra-ui/components/lr-select.js'),
+  [tag('option')]: () => import('@aceshooting/lyra-ui/components/lr-option.js'),
+  [tag('input')]: () => import('@aceshooting/lyra-ui/components/lr-input.js'),
+  [tag('checkbox')]: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
+  [tag('split-panel')]: () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
+  [tag('details')]: details,
+  [tag('export-button')]: () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
+  [tag('dialog')]: () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
+  [tag('segmented')]: () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
+  [tag('icon-button')]: actions,
+  [tag('tooltip')]: () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
+  [tag('copy-button')]: () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
+  [tag('dropdown')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
+  [tag('dropdown-item')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
+};
 
 const started = new Map<() => Promise<unknown>, Promise<unknown>>();
 

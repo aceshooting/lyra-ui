@@ -72,7 +72,7 @@ export const styles = css`
     border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
   [part='error'] { color: var(--lr-color-danger); }
-  [part='limit'] { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-small); }
+  [part='limit'] { color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
   article { padding-inline-start: var(--lr-space-m); min-inline-size: 0; }
   h2, h3, h4, p { margin-block: var(--lr-space-xs); }
   code { direction: ltr; unicode-bidi: isolate; }

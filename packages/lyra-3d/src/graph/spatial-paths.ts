@@ -38,21 +38,9 @@ export function spatialCurvePoint(a: Lyra3dWorldPoint, b: Lyra3dWorldPoint, curv
   const c = spatialCurveControl(a, b, curvature), u = 1 - t;
   return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y, z: u * u * a.z + 2 * u * t * c.z + t * t * b.z };
 }
-/** Endpoints and analytic interior axis extrema for bounds of the continuous curve. */
-export function spatialCurveExtrema(a: Lyra3dWorldPoint, b: Lyra3dWorldPoint, curvature: number): Lyra3dWorldPoint[] {
-  const points = [{ ...a }, { ...b }];
-  if (!curvature) return points;
-  const c = spatialCurveControl(a, b, curvature);
-  for (const axis of ['x', 'y', 'z'] as const) {
-    const denominator = a[axis] - 2 * c[axis] + b[axis];
-    const t = denominator === 0 ? 0 : (a[axis] - c[axis]) / denominator;
-    if (t > 0 && t < 1) points.push(spatialCurvePoint(a, b, curvature, t));
-  }
-  return points;
-}
 /**
  * Expands `extent` (min x/y/z then max x/y/z) by the interior axis extrema of one curved edge
- * without allocating. Matches `spatialCurveExtrema()` minus its endpoints, which callers bound.
+ * without allocating; callers bound the endpoints separately.
  */
 export function accumulateSpatialCurveExtrema(ax: number, ay: number, az: number, bx: number, by: number, bz: number, curvature: number, extent: Float64Array): void {
   if (!curvature || (ax === bx && ay === by && az === bz)) return;
@@ -83,7 +71,7 @@ export function spatialEdgePoint(data: GraphSpatialData, edge: number, t: number
 }
 
 /** Bound expanded GPU attributes independently of the logical edge ceiling. */
-export const GRAPH_MAX_SPATIAL_PRIMITIVES = 2_000_000;
+const GRAPH_MAX_SPATIAL_PRIMITIVES = 2_000_000;
 export function spatialPrimitiveCount(data: GraphSpatialData): number {
   let count = 0;
   for (let edge = 0; edge < data.source.length; edge++) {

@@ -429,7 +429,7 @@ export function announceLiveNodes(
   for (const [id, text] of seen) previousTexts.set(id, text);
 }
 
-export async function settleChild(element: HTMLElement, signal: AbortSignal): Promise<void> {
+async function settleChild(element: HTMLElement, signal: AbortSignal): Promise<void> {
   const child = element as HTMLElement & { readonly updateComplete?: Promise<unknown>; readonly isUpdatePending?: boolean };
   for (let cycle = 0; cycle < 32 && !signal.aborted; cycle++) {
     const pending = child.updateComplete;
@@ -488,7 +488,7 @@ export function computeSourceChanges(
   };
 }
 
-export interface ReadinessReadyDetail {
+interface ReadinessReadyDetail {
   readonly surfaceId: string;
   readonly revision: number;
   readonly changes?: LyraGenViewChanges;

@@ -15,7 +15,7 @@ import { AnnouncementSinkController, Announcer } from '../../../internal/announc
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { FlowAuthoredCards } from './flow-authored-cards.js';
 import type { FlowPoint, ResolvedFlowNode } from './flow-geometry.js';
-import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import {
   horizontalOrientationConverter,
   type LyraOrientation,
@@ -390,7 +390,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   get sourcePage(): number { return this._sourcePage; }
   set sourcePage(value: number) {
     const old = this._sourcePage;
-    this._sourcePage = value;
+    this._sourcePage = finiteInteger(value, 0, 0, Math.floor(Number.MAX_SAFE_INTEGER / this._sourcePageSize));
     this.source.pageChanged();
     this.requestUpdate('sourcePage', old);
   }
@@ -400,7 +400,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   get sourcePageSize(): number { return this._sourcePageSize; }
   set sourcePageSize(value: number) {
     const old = this._sourcePageSize;
-    this._sourcePageSize = value;
+    this._sourcePageSize = finiteInteger(value, 100, 1, 500);
     this._sourcePage = 0;
     this.source.pageChanged(true);
     this.requestUpdate('sourcePageSize', old);

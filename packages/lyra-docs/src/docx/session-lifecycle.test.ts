@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { internalDocxCharts, internalDocxSelectedImageElement, setInternalDocxZoom } from './session.js';
+import { internalDocxCharts, internalDocxSelectedImageElement, setInternalDocxZoom } from './session-bridge.js';
 import { deferred, fixture, formatting, opened, refusal, value } from '../../test/session-fixture.js';
 import type { DocxEnginePort } from './engine-port.js';
 import type { DocxSession } from './types.js';

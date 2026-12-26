@@ -26,7 +26,7 @@ import type {
 } from './types.js';
 
 /** Composed internal events from generated controls and inline edit inputs contained at `[part="surface"]`. */
-export const CONTAINED_SURFACE_EVENTS: readonly string[] = Object.freeze([
+const CONTAINED_SURFACE_EVENTS: readonly string[] = Object.freeze([
   'input', 'change', 'invalid', 'reset', 'submit',
   'lr-input', 'lr-change', 'lr-selection-change', 'lr-datum-activate', 'lr-row-activate',
   'lr-citation-activate', 'lr-focus', 'lr-blur', 'lr-clear', 'lr-close',
@@ -222,13 +222,12 @@ export function installNodeEvents(host: GenViewInteractionHost, record: Rendered
 }
 
 /** Validate, optionally confirm, and emit a host action request for a rendered node. */
-export async function executeNodeAction(
+async function executeNodeAction(
   host: GenViewInteractionHost,
   record: RenderedNode,
   submit: boolean,
   event?: Event,
 ): Promise<void> {
-  if (!host.isConnected || host.invalid) return;
   const view = host.accepted;
   const sourceDocument = host.document;
   const sourceCatalog = host.catalog;

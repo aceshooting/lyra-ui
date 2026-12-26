@@ -1,5 +1,6 @@
 /** The parts of `<lr-live-chat>` that decide without a page: selection, ask actions, turn reading and stored conversations. */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { ReactiveControllerHost } from 'lit';
@@ -12,11 +13,10 @@ import { ownString, pickSelection, renderComposer, renderSettings, valueOf } fro
 import { LiveFocusKeeper } from './live-chat-focus.js';
 import { HeaderSize } from './live-chat-header.js';
 import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
-import { buildTransport, createKeys, lazyHttpStore, partsFor } from './live-chat-lazy.js';
+import { buildTransport, createKeys, lazyHttpStore } from './live-chat-lazy.js';
 import { choiceTarget, scriptedMessages, ScriptedFocusLink } from './live-chat-scripted.js';
 import { LiveSettingsController } from './live-chat-settings.js';
 import { readTurn } from './live-chat-stream.js';
-import { liveChatTags } from './live-chat-tags.js';
 import { safeJsonFetch } from './open-data-fetch.js';
 import { normalizeBaseUrl } from './provider-http.js';
 import type { LiveTransportConfig } from './transports.js';
@@ -112,18 +112,48 @@ test('the server history store uses the page fetch and loads with its first call
 });
 
 test('live-chat templates, styles, and lazy loader derive child tags through tag() with no hardcoded lr- element names', () => {
-  const custom = liveChatTags(name => `acme-${name}`);
-  const customValues = Object.values(custom).map(entry => entry._$litStatic$);
-  assert.ok(customValues.length >= 21);
-  assert.ok(customValues.every(name => name.startsWith('acme-') && !name.startsWith('lr-')));
-
-  const customParts = partsFor(name => `acme-${name}`);
-  const partKeys = Object.keys(customParts);
-  assert.ok(partKeys.includes('acme-button'));
-  assert.ok(partKeys.includes('acme-chat-message'));
-  assert.ok(partKeys.includes('acme-typing-indicator'));
-  assert.ok(partKeys.includes('acme-suggestion-chips'));
-  assert.ok(partKeys.every(key => key.startsWith('acme-')));
+  const tagsUrl = new URL('./live-chat-tags.js', import.meta.url).href;
+  const lazyUrl = new URL('./live-chat-lazy.js', import.meta.url).href;
+  const probe = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+        import { registerHooks } from 'node:module';
+        registerHooks({
+          resolve(specifier, context, nextResolve) {
+            if (specifier === '@aceshooting/lyra-ui/utilities/prefix.js') {
+              return { shortCircuit: true, url: 'data:text/javascript,export const tag = (n) => "acme-" + n;' };
+            }
+            return nextResolve(specifier, context);
+          },
+        });
+        const tags = await import(${JSON.stringify(tagsUrl)});
+        const { defineRendered } = await import(${JSON.stringify(lazyUrl)});
+        const tagValues = Object.values(tags).map(entry => entry._$litStatic$);
+        const lookedUp = [];
+        const queried = [];
+        globalThis.customElements = { get(name) { lookedUp.push(name); return undefined; } };
+        defineRendered({
+          querySelectorAll() { return []; },
+          querySelector(selector) { queried.push(selector); return null; },
+        });
+        process.stdout.write(JSON.stringify({ tagValues, lookedUp, queried }));
+      `,
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(probe.status, 0, probe.stderr || probe.stdout);
+  const { tagValues, lookedUp, queried } = JSON.parse(probe.stdout) as {
+    tagValues: string[];
+    lookedUp: string[];
+    queried: string[];
+  };
+  assert.ok(tagValues.length >= 21);
+  assert.ok(tagValues.every(name => name.startsWith('acme-') && !name.startsWith('lr-')));
+  assert.deepEqual(lookedUp, ['acme-icon']);
+  assert.deepEqual(queried, ['acme-icon-button']);
 
   const srcDir = new URL('../../src/', import.meta.url);
   for (const file of readdirSync(srcDir)) {

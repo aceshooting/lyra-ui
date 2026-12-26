@@ -15,6 +15,7 @@ import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -53,6 +54,7 @@ import {
   selectableConverter,
   boundedEntries,
   snapshotColumns,
+  DATA_GRID_TREE_NODE_LIMIT,
   REBIND_NO_SNAPSHOT,
   freezeSnapshot,
   sameFilterState,
@@ -950,8 +952,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   // Named Lit updates keep focus and layout changes out of the data refresh path.
   readonly #services = createGridServices<Row>({
     rawData: () => this.#data,
-    maxRows: () => this.maxRows,
-    maxMultiSort: () => this.maxMultiSort,
+    maxRows: () => Math.max(1, finiteCount(this.maxRows, DATA_GRID_TREE_NODE_LIMIT, 100_000)),
+    maxMultiSort: () => finiteCount(this.maxMultiSort),
     effectiveDirection: () => this.effectiveDirection,
     effectiveLocale: () => this.effectiveLocale,
     requestRender: () => super.requestUpdate(),

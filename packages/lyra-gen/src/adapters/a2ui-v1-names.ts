@@ -5,7 +5,7 @@ import type { LyraGenCatalog, LyraGenComponent, LyraGenSchema } from '../types.j
 export const A2UI_CANDIDATE_IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 
 /** Properties the host owns or drives at runtime; models never author them on the wire. */
-export function a2uiExcludedProperties(component: LyraGenComponent): ReadonlySet<string> {
+function a2uiExcludedProperties(component: LyraGenComponent): ReadonlySet<string> {
   return new Set([...(component.hostOwned ?? []), ...(component.hostState ?? [])]);
 }
 

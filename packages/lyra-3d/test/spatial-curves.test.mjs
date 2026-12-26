@@ -38,18 +38,28 @@ test('loop and dangling samples ignore curvature', () => {
 });
 
 test('analytic curve extrema include unsampled interior roots and preserve derived world extent', () => {
-  assert.equal(typeof paths.spatialCurveExtrema, 'function');
+  assert.equal(typeof paths.accumulateSpatialCurveExtrema, 'function');
+  const extentOf = (a, b, curvature) => {
+    const extent = new Float64Array([
+      Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z),
+      Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z),
+    ]);
+    paths.accumulateSpatialCurveExtrema(a.x, a.y, a.z, b.x, b.y, b.z, curvature, extent);
+    return extent;
+  };
   const a = { x: 0, y: 0, z: 1e7 }, b = { x: 100, y: 0, z: 1e7 };
-  const extrema = paths.spatialCurveExtrema(a, b, 1);
-  assert.ok(extrema.some((point) => point.x === 50 && point.z === 1e7 + 100));
-  assert.ok(extrema.every((point) => Object.values(point).every(Number.isFinite)));
-  const diagonal = paths.spatialCurveExtrema({ x: 0, y: 0, z: 0 }, { x: 100, y: 100, z: 100 }, 0.5);
+  const flat = extentOf(a, b, 1);
+  assert.equal(flat[5], 1e7 + 100);
+  assert.ok([...flat].every(Number.isFinite));
+  const diagonal = extentOf({ x: 0, y: 0, z: 0 }, { x: 100, y: 100, z: 100 }, 0.5);
   // Equal direction components choose X; cross(D,X) bows toward positive Y, negative Z.
-  assert.ok(diagonal.some((point) => point.y > 100));
-  assert.ok(diagonal.some((point) => point.z < 0));
-  const peakY = diagonal.find((point) => point.y > 100);
-  const root = peakY.x / 100;
-  assert.ok(Math.abs(root * 16 - Math.round(root * 16)) > 0.001, 'the analytic extremum is between reserved stroke vertices');
+  assert.ok(diagonal[4] > 100);
+  assert.ok(diagonal[2] < 0);
+  let sampledMaxY = 0;
+  for (let i = 0; i <= 16; i++) {
+    sampledMaxY = Math.max(sampledMaxY, paths.spatialCurvePoint({ x: 0, y: 0, z: 0 }, { x: 100, y: 100, z: 100 }, 0.5, i / 16).y);
+  }
+  assert.ok(diagonal[4] > sampledMaxY, 'the analytic extremum is between reserved stroke vertices');
   const huge = sample(fixture(1), 0.5, [{ x: -1e7, y: 0, z: 1e7 }, { x: 1e7, y: 0, z: 1e7 }]);
   assert.ok(Object.values(huge).every(Number.isFinite));
   assert.ok(huge.z > 1e7, 'derived curves are not clamped to node-coordinate limits');

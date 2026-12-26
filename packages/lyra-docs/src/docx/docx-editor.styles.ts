@@ -122,7 +122,6 @@ export const styles = css`
 
   .toolbar-row, [part='editing-tools'] {
     /* Fit the two groups at their natural widths. Each can still use a full line on its own. */
-    box-sizing: border-box;
     display: flex;
     flex: none;
     align-items: center;
@@ -263,7 +262,6 @@ export const styles = css`
 
   [part='link-fields'], [part='table-fields'], [part='image-insert-fields'], [part='image-resize-fields'], [part='image-description-fields'] {
     display: grid;
-    box-sizing: border-box;
     gap: var(--lr-space-s);
     min-inline-size: 0;
     inline-size: min(var(--lr-size-20rem), 100%);
@@ -452,7 +450,6 @@ export const styles = css`
   /* Charts sit on white paper in every theme, so their chrome uses paper-legible colors. */
   [part='chart'] {
     position: absolute;
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -482,7 +479,6 @@ export const styles = css`
 
   [part='image-frame'] {
     position: absolute;
-    box-sizing: border-box;
     border: var(--lr-border-width-thin) solid var(--lr-color-brand);
   }
   [part='image-frame'][data-dragging='true'] { border-style: dashed; }
@@ -490,7 +486,6 @@ export const styles = css`
   [part='image-handle'] {
     --_handle-size: var(--lr-space-s);
     position: absolute;
-    box-sizing: border-box;
     inline-size: var(--_handle-size);
     block-size: var(--_handle-size);
     margin: calc(var(--_handle-size) / -2);

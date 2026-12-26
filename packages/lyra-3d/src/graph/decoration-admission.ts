@@ -16,7 +16,7 @@ export interface GraphDecorationData {
 
 const MAX_LABEL_LENGTH = 256;
 const MAX_LABEL_TEXT = 4 * 1024 * 1024;
-export type GraphDecorationScalarName = 'edgeLabelMinZoom' | 'particlesPerEdge' | 'particleSpeed';
+type GraphDecorationScalarName = 'edgeLabelMinZoom' | 'particlesPerEdge' | 'particleSpeed';
 const scalarOptions: Readonly<Record<GraphDecorationScalarName, readonly [number, number, number, boolean]>> = {
   edgeLabelMinZoom: [0.6, 0.001, 1000, false],
   particlesPerEdge: [0, 0, 8, true],
@@ -24,7 +24,7 @@ const scalarOptions: Readonly<Record<GraphDecorationScalarName, readonly [number
 };
 
 /** One combined raw UTF-16 text budget for node and edge labels. */
-export function createGraphLabelAdmission(): (value: unknown) => string {
+function createGraphLabelAdmission(): (value: unknown) => string {
   let total = 0;
   return (value) => {
     if (typeof value !== 'string') throw new TypeError('Graph labels must be plain strings');
@@ -55,12 +55,12 @@ export function graphDecorationMode(value: unknown): GraphNodeLabelsMode {
 }
 
 /** Undefined defaults at the caller boundary; a supplied value must be boolean. */
-export function graphEdgeLabelsVisible(value: unknown): boolean {
+function graphEdgeLabelsVisible(value: unknown): boolean {
   if (typeof value !== 'boolean') throw new TypeError('Invalid graph edge label visibility');
   return value;
 }
 
-export function graphDecorationScalar(name: GraphDecorationScalarName, value: unknown): number {
+function graphDecorationScalar(name: GraphDecorationScalarName, value: unknown): number {
   const [fallback, min, max, integer] = scalarOptions[name];
   const result = value ?? fallback;
   if (typeof result !== 'number' || !Number.isFinite(result) || result < min || result > max || (integer && !Number.isInteger(result))) {

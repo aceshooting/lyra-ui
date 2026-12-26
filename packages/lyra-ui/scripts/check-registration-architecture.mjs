@@ -902,9 +902,9 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/conversation/thread-list/thread-list.class.ts -> src/components/lr-empty.ts',
   'src/components/conversation/thread-list/thread-list.class.ts -> src/components/lr-pagination.ts',
   // Only grids opting into the columns menu load the dropdown, its items, and its trigger button.
-  'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-button.ts',
-  'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-dropdown-item.ts',
-  'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-dropdown.ts',
+  'src/components/data/data-grid/data-grid.class.ts -> src/components/data/data-grid/data-grid-shell.ts -> src/components/lr-button.ts',
+  'src/components/data/data-grid/data-grid.class.ts -> src/components/data/data-grid/data-grid-shell.ts -> src/components/lr-dropdown-item.ts',
+  'src/components/data/data-grid/data-grid.class.ts -> src/components/data/data-grid/data-grid-shell.ts -> src/components/lr-dropdown.ts',
   // Source-backed file trees and trees load the virtual list with the hierarchy source runtime.
   'src/components/data/file-tree/file-tree.class.ts -> src/components/lr-virtual-list.ts',
   'src/components/data/tree/tree.class.ts -> src/components/lr-virtual-list.ts',
@@ -926,7 +926,7 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   // `toast()` loads the toast stack on its first call.
   'src/components/overlays/alert/alert.class.ts -> src/components/lr-toast.ts',
   // Only source-backed graphs need a pager.
-  'src/components/retrieval/graph/graph.class.ts -> src/components/lr-pagination.ts',
+  'src/components/retrieval/graph/graph.class.ts -> src/components/retrieval/graph/graph-lifecycle-controller.ts -> src/components/lr-pagination.ts',
   // A supplied path enables the explorer's optional path strip; empty paths need no registration.
   'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-path-strip.ts',
   // Explorer details load on selection.
@@ -942,8 +942,8 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   // A source-backed JSON viewer loads its virtual list with the hierarchy source runtime.
   'src/components/utility/json-viewer/json-viewer.class.ts -> src/components/lr-virtual-list.ts',
   // The custom-accent axis loads its picker on demand. Only the launcher needs the other controls.
+  'src/components/utility/style-panel/style-panel.class.ts -> src/components/forms/icon-button/icon-button-register.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-color-picker.ts',
-  'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-icon-button.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-locale-picker.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-popover.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-tooltip.ts',
@@ -951,11 +951,15 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
   // The actual map element is only needed after MapLibre is admitted.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-map.ts',
-  // OpenAPI viewer loads sanitized Markdown rendering on demand when `info.description` is present.
+  // OpenAPI viewer loads code samples, JSON schema views, and sanitized Markdown on demand.
+  'src/components/viewers/openapi-viewer/openapi-viewer.class.ts -> src/components/lr-code-block-core.ts',
+  'src/components/viewers/openapi-viewer/openapi-viewer.class.ts -> src/components/lr-json-schema-viewer.ts',
   'src/components/viewers/openapi-viewer/openapi-viewer.class.ts -> src/components/lr-markdown-core.ts',
-  // A PDF viewer registers its signature dialog and pad only when a signature is being placed.
-  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-dialog.ts',
-  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-signature-pad.ts',
+  // A PDF viewer loads virtual scrolling for large documents and registers its signature dialog
+  // and pad only when a signature is being placed.
+  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/lr-virtual-list.ts',
+  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-lazy-bridges.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-dialog.ts',
+  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/viewers/pdf-viewer/pdf-lazy-bridges.ts -> src/components/viewers/pdf-viewer/pdf-annotations-controller.ts -> src/components/lr-signature-pad.ts',
   // A source-backed XML viewer loads its virtual list with the hierarchy source runtime.
   'src/components/viewers/xml-viewer/xml-viewer.class.ts -> src/components/lr-virtual-list.ts',
 ];

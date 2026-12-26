@@ -1051,6 +1051,33 @@ export class Fixture extends ${base}<Events> { static immutableEventDetails = [$
       assert.equal(run(base, "'lr-change'").status, 0, base);
     }
     assert.equal(run('Unrelated').status, 0);
+
+    // Imported frozen event arrays and DocumentAnchorTargetBase enrollment are also recognized.
+    write('src/components/forms/fixture/fixture-events.ts', "export const FIXTURE_EVENTS = Object.freeze(['lr-change']);\n");
+    write('src/components/forms/fixture/fixture.class.ts', `import { LyraElement } from '../../../internal/base.js';
+import { FIXTURE_EVENTS } from './fixture-events.js';
+export interface Events { 'lr-change': CustomEvent<{ items: string[] }>; }
+export class Fixture extends LyraElement<Events> { static immutableEventDetails = FIXTURE_EVENTS; static collectionSupport = {}; }
+`);
+    assert.equal(
+      spawnSync(process.execPath, [fileURLToPath(new URL('./check-collection-event-ownership.mjs', import.meta.url)), fixture], { encoding: 'utf8' }).status,
+      0,
+      'imported frozen immutableEventDetails array enrolls its declared events',
+    );
+    write('src/internal/anchor-target-base.ts', `export function DocumentAnchorTargetBase<T extends new (...args: any[]) => object>(Base: T) {
+  return class extends Base { protected static readonly immutableEventDetails = Object.freeze(['lr-text-select']); };
+}\n`);
+    write('src/components/forms/fixture/fixture.class.ts', `import { LyraElement } from '../../../internal/base.js';
+import { DocumentAnchorTargetBase } from '../../../internal/anchor-target-base.js';
+export interface Events { 'lr-text-select': CustomEvent<{ rects: string[] }>; }
+class FixtureBase extends LyraElement<Events> {}
+export class Fixture extends DocumentAnchorTargetBase(FixtureBase) {}
+`);
+    assert.equal(
+      spawnSync(process.execPath, [fileURLToPath(new URL('./check-collection-event-ownership.mjs', import.meta.url)), fixture], { encoding: 'utf8' }).status,
+      0,
+      'DocumentAnchorTargetBase enrolls lr-text-select for its wrapped base class',
+    );
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

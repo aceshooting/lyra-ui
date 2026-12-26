@@ -162,7 +162,7 @@ export function parseResetPointers(pointers: unknown): ReadonlySet<string> | und
 }
 
 /** Validate admitted surface state values against their owning component property schemas. */
-export function validateSurfaceState(
+function validateSurfaceState(
   state: LyraGenSurfaceState,
   catalog: LyraGenCatalog,
   limits: Readonly<Required<LyraGenLimits>>,

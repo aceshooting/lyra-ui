@@ -10,7 +10,7 @@ cleanup_logs() {
   local exit_status=$?
   trap - EXIT
   if [[ "$exit_status" != '0' ]]; then
-    echo "lane logs preserved for inspection: $LOG_DIR" >&2
+    echo "lane logs kept for inspection: $LOG_DIR" >&2
     exit "$exit_status"
   fi
   if ! rm -rf -- "$LOG_DIR"; then

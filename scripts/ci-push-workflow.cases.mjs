@@ -310,8 +310,11 @@ test('the browser sweeps reuse one build instead of rebuilding per lane', () => 
 
 test('a failing browser sweep keeps its lane logs and prints their path', () => {
   const script = read('scripts/test_all_browsers.sh');
-  assert.match(script, /lane logs kept for inspection: \$LOG_DIR/u);
-  assert.match(script, /trap cleanup_logs EXIT/u);
+  assert.match(script, /^source scripts\/lib\/lane-runner\.sh$/mu);
+  assert.match(script, /^init_lane_runner$/mu);
+  const helper = read('scripts/lib/lane-runner.sh');
+  assert.match(helper, /lane logs kept for inspection: \$LOG_DIR/u);
+  assert.match(helper, /trap cleanup_logs EXIT/u);
 });
 
 // A stalled hosted job holds one of the account's 20 concurrent runners, which the qualification

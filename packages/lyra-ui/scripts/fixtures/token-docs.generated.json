@@ -2647,7 +2647,6 @@
         "status": "retained"
       },
       "evidence": [
-        "src/components/charts/chart/chart.styles.ts",
         "src/components/forms/button/button.styles.ts",
         "src/components/forms/combobox/combobox.styles.ts"
       ]
@@ -2911,7 +2910,6 @@
       "evidence": [
         "src/components/agent-tools/activity-feed/activity-feed.styles.ts",
         "src/components/agent-tools/trace-tree/trace-tree.styles.ts",
-        "src/components/charts/chart/chart.styles.ts",
         "src/components/conversation/chat-message/chat-message.styles.ts",
         "src/components/conversation/stream-status/stream-status.styles.ts",
         "src/components/data/context-meter/context-meter.styles.ts",
@@ -2973,9 +2971,7 @@
         "src/components/agent-tools/tool-call-chip/tool-call-chip.styles.ts",
         "src/components/conversation/code-block/code-block.styles.ts",
         "src/components/conversation/model-settings-panel/model-settings-panel.styles.ts",
-        "src/components/conversation/voice-picker/voice-picker.styles.ts",
-        "src/components/forms/combobox/combobox.styles.ts",
-        "src/components/forms/select/select.styles.ts"
+        "src/components/conversation/voice-picker/voice-picker.styles.ts"
       ]
     },
     {

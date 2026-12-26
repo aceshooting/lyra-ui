@@ -55,7 +55,7 @@ export interface CellsHost {
 }
 
 const announceDelay = 250;
-export const isComposing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
+const isComposing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
 /** The active sheet: its cells, formula bar, tabs, selection and edits. */
 export class EditorCells {

@@ -3,7 +3,6 @@ import { findCell, firstFrom, formulaText, isSharedSource, type StoredValue } fr
 import type { CellRecord, RowRecord, SharedFormula, SheetScan } from './sheet-scanner.js';
 import { encodeCellText, refuse } from './xml-scan.js';
 
-export { findCell, firstFrom, formulaText, isSeparable, isSharedSource, type StoredValue } from './sheet-cells.js';
 /** One changed cell. `style` is the style it gets, which differs from the original only when a date needed a format. */
 export interface CellWrite { readonly row: number; readonly column: number; readonly value: StoredValue; readonly style: number }
 /** The changes to one worksheet part. */

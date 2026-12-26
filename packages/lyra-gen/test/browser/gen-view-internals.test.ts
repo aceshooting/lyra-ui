@@ -25,7 +25,6 @@ import {
 import {
   SurfaceEventContainment,
   captureSurfaceFocus,
-  executeNodeAction,
   installNodeEvents,
   restoreOrRescueFocus,
   type GenViewInteractionHost,
@@ -283,7 +282,7 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
     expect(limitReported).to.deep.equal(['state.limit']);
   });
 
-  it('executeNodeAction guards disconnected hosts, submit payload failures, and disconnects inside eventPayload', async () => {
+  it('installNodeEvents guards disconnected hosts, submit payload failures, and disconnects inside eventPayload', async () => {
     let disconnectDuringPayload: (() => void) | undefined;
     const payloadCatalog = createCatalog({
       id: 'action-edges',
@@ -311,39 +310,45 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
       catalog: { id: payloadCatalog.id, version: payloadCatalog.version },
       root: { id: 'b', type: 'trigger', action: { name: 'save' } },
     };
-    const formRecord: RenderedNode = { node: formView.root, definition: payloadCatalog.components['form']!, element: document.createElement('form'), ready: true, defaults: new Map(), assigned: new Set() };
-    const triggerRecord: RenderedNode = { node: triggerView.root, definition: payloadCatalog.components['trigger']!, element: document.createElement('button'), ready: true, defaults: new Map(), assigned: new Set() };
     const reported: string[] = [];
     let emitted = 0;
 
-    // 1) Disconnected host returns early before reporting.
+    // 1) Disconnected host ignores action events before reporting.
+    const disconnectedRecord: RenderedNode = { node: formView.root, definition: payloadCatalog.components['form']!, element: document.createElement('form'), ready: true, defaults: new Map(), assigned: new Set() };
     const disconnectedHost: GenViewInteractionHost = {
       isConnected: false, invalid: false, generation: 1, showsAccepted: true, acceptedPreview: false,
       accepted: formView, acceptedSource: formView, acceptedCatalog: payloadCatalog, committedSource: formView,
       viewSource: formView, document: formView, catalog: payloadCatalog,
       bindingState: {}, processedBindingState: {}, limits: undefined, processedLimits: undefined,
       resolvedLimits: limits, controlled: false, enabledActions: ['save'], confirmAction: undefined,
-      localState: createSurfaceState(formView), nodes: new Map([['f', formRecord]]), confirmations: new Map(), formResets: undefined,
+      localState: createSurfaceState(formView), nodes: new Map([['f', disconnectedRecord]]), confirmations: new Map(), formResets: undefined,
       containEvent: () => {}, setLocalState: () => {}, clearFailedNodes: () => {}, cancelConfirmations: () => {},
       emitState: () => {}, emitAction: () => { emitted++; }, emitError: () => {},
       report: (_key, code) => { reported.push(code); }, resetForm: () => {}, requestUpdate: () => {},
     };
-    await executeNodeAction(disconnectedHost, formRecord, true);
+    installNodeEvents(disconnectedHost, disconnectedRecord);
+    disconnectedRecord.element.dispatchEvent(new Event('submit', { cancelable: true }));
+    await Promise.resolve();
     expect(reported).to.deep.equal([]);
     expect(emitted).to.equal(0);
 
     // 2) Submit where createSurfaceState throws (host localState values exceed tight maxBytes) reports action.payload.
+    const formRecord: RenderedNode = { node: formView.root, definition: payloadCatalog.components['form']!, element: document.createElement('form'), ready: true, defaults: new Map(), assigned: new Set() };
     const oversizedState = { ...createSurfaceState(formView), values: { big: 'x'.repeat(200) } };
     const submitHost: GenViewInteractionHost = {
       ...disconnectedHost,
       isConnected: true,
       resolvedLimits: Object.freeze({ ...limits, maxBytes: 10 }),
       localState: oversizedState,
+      nodes: new Map([['f', formRecord]]),
     };
-    await executeNodeAction(submitHost, formRecord, true);
+    installNodeEvents(submitHost, formRecord);
+    formRecord.element.dispatchEvent(new Event('submit', { cancelable: true }));
+    await Promise.resolve();
     expect(reported).to.deep.equal(['action.payload']);
 
     // 3) eventPayload disconnects host before emitAction -> action is suppressed.
+    const triggerRecord: RenderedNode = { node: triggerView.root, definition: payloadCatalog.components['trigger']!, element: document.createElement('button'), ready: true, defaults: new Map(), assigned: new Set() };
     let liveConnected = true;
     disconnectDuringPayload = () => { liveConnected = false; };
     const payloadHost: GenViewInteractionHost = {
@@ -353,7 +358,9 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
       localState: createSurfaceState(triggerView),
       nodes: new Map([['b', triggerRecord]]),
     };
-    await executeNodeAction(payloadHost, triggerRecord, false, new Event('click'));
+    installNodeEvents(payloadHost, triggerRecord);
+    triggerRecord.element.dispatchEvent(new Event('click'));
+    await Promise.resolve();
     expect(emitted).to.equal(0);
   });
 

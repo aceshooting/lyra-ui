@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { API, SignatureKind } from 'typescript/sync';
 import * as ts from 'typescript/ast';
@@ -37,7 +37,7 @@ function hasStatic(modifiers) {
   );
 }
 
-function unwrapInitializer(initializer) {
+function unwrapInitializer(initializer, source) {
   let node = initializer;
   while (
     node &&
@@ -51,11 +51,49 @@ function unwrapInitializer(initializer) {
     node &&
     ts.isCallExpression(node) &&
     node.arguments.length > 0 &&
-    node.expression.getText().endsWith('Object.freeze')
+    node.expression.getText(source).endsWith('Object.freeze')
   ) {
-    return unwrapInitializer(node.arguments[0]);
+    return unwrapInitializer(node.arguments[0], source);
   }
   return node;
+}
+
+function resolveConstInitializer(initializer, source, seen = new Set()) {
+  const unwrapped = unwrapInitializer(initializer, source);
+  if (!unwrapped || !ts.isIdentifier(unwrapped)) return unwrapped;
+  const name = unwrapped.text;
+  const key = `${source.fileName}#${name}`;
+  if (seen.has(key)) return undefined;
+  seen.add(key);
+  for (const statement of source.statements) {
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.name.text === name && declaration.initializer) {
+          return resolveConstInitializer(declaration.initializer, source, seen);
+        }
+      }
+    } else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+      const bindings = statement.importClause?.namedBindings;
+      if (!bindings || !ts.isNamedImports(bindings)) continue;
+      const specifier = bindings.elements.find((element) => element.name.text === name);
+      if (!specifier) continue;
+      const importedName = (specifier.propertyName ?? specifier.name).text;
+      const modulePath = statement.moduleSpecifier.text;
+      if (!modulePath.startsWith('.')) return undefined;
+      const resolved = path.resolve(path.dirname(source.fileName), modulePath.replace(/\.js$/, '.ts'));
+      const target = program.getSourceFile(toPosix(resolved));
+      if (!target) return undefined;
+      for (const targetStatement of target.statements) {
+        if (!ts.isVariableStatement(targetStatement)) continue;
+        for (const declaration of targetStatement.declarationList.declarations) {
+          if (ts.isIdentifier(declaration.name) && declaration.name.text === importedName && declaration.initializer) {
+            return resolveConstInitializer(declaration.initializer, target, seen);
+          }
+        }
+      }
+    }
+  }
+  return undefined;
 }
 
 function staticArrayStrings(classNode, source, memberName) {
@@ -67,7 +105,7 @@ function staticArrayStrings(classNode, source, memberName) {
     ) {
       continue;
     }
-    const initializer = unwrapInitializer(member.initializer);
+    const initializer = resolveConstInitializer(member.initializer, source);
     if (!initializer || !ts.isArrayLiteralExpression(initializer)) return [];
     return initializer.elements
       .filter(
@@ -217,9 +255,18 @@ const anchorTargetOwnsTextSelect =
   /immutableEventDetails[\s\S]{0,160}['"]lr-text-select['"]/.test(
     anchorTargetText,
   );
+const anchorTargetBasePath = path.join(
+  packageRoot,
+  'src/internal/anchor-target-base.ts',
+);
+const anchorTargetBaseOwnsTextSelect =
+  existsSync(anchorTargetBasePath) &&
+  /immutableEventDetails[\s\S]{0,160}['"]lr-text-select['"]/.test(
+    readFileSync(anchorTargetBasePath, 'utf8'),
+  );
 
 function sharedAnchorTargetEnrolls(source, classNode, eventName) {
-  if (eventName !== 'lr-text-select' || !anchorTargetOwnsTextSelect) return false;
+  if (eventName !== 'lr-text-select') return false;
   const sourceText = source.getFullText();
   const className = classNode.name?.text ?? '';
   const ownHeritage =
@@ -227,16 +274,23 @@ function sharedAnchorTargetEnrolls(source, classNode, eventName) {
       ?.flatMap((clause) => clause.types)
       .map((entry) => entry.getText(source))
       .join(' ') ?? '';
-  return (
-    ownHeritage.includes('DocumentAnchorTarget(') ||
-    ownHeritage.includes('TextViewerTarget(') ||
-    // The mixins take optional trailing configuration (for example a highlight mode), so the
-    // wrapped class is matched as the first argument whether or not more arguments follow.
-    new RegExp(`DocumentAnchorTarget\\(\\s*${className}\\s*[,)]`).test(
-      sourceText,
-    ) ||
-    new RegExp(`TextViewerTarget\\(\\s*${className}\\s*[,)]`).test(sourceText)
-  );
+  const usesAnchorTarget =
+    anchorTargetOwnsTextSelect &&
+    (ownHeritage.includes('DocumentAnchorTarget(') ||
+      ownHeritage.includes('TextViewerTarget(') ||
+      // The mixins take optional trailing configuration (for example a highlight mode), so the
+      // wrapped class is matched as the first argument whether or not more arguments follow.
+      new RegExp(`DocumentAnchorTarget\\(\\s*${className}\\s*[,)]`).test(
+        sourceText,
+      ) ||
+      new RegExp(`TextViewerTarget\\(\\s*${className}\\s*[,)]`).test(sourceText));
+  const usesAnchorTargetBase =
+    anchorTargetBaseOwnsTextSelect &&
+    (ownHeritage.includes('DocumentAnchorTargetBase(') ||
+      new RegExp(`DocumentAnchorTargetBase\\(\\s*${className}\\s*[,)]`).test(
+        sourceText,
+      ));
+  return usesAnchorTarget || usesAnchorTargetBase;
 }
 
 const failures = [];

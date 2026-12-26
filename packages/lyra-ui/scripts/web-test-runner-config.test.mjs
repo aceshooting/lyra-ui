@@ -730,12 +730,17 @@ test('sizes engine and coverage shards from the host page budget', () => {
   }
 });
 
-/** test.sh sizes its shards with the package's host-parallelism helper. */
+/** test.sh sizes its shards with the package's host-parallelism helper and sources scripts/lib/lane-runner.sh. */
 function copyAggregateHelpers(directory) {
   mkdirSync(join(directory, 'packages/lyra-ui/scripts'), { recursive: true });
   for (const helper of ['local-parallelism.mjs', 'is-main-module.mjs']) {
     copyFileSync(resolve(packageDirectory, 'scripts', helper), join(directory, 'packages/lyra-ui/scripts', helper));
   }
+  mkdirSync(join(directory, 'scripts/lib'), { recursive: true });
+  copyFileSync(
+    resolve(packageDirectory, '../../scripts/lib/lane-runner.sh'),
+    join(directory, 'scripts/lib/lane-runner.sh'),
+  );
 }
 
 function runAggregateFixture(script, serial, failure = '', pageBudget) {
@@ -764,6 +769,10 @@ printf '%s|%s|%s|%s|%s\\n' "$*" "\${WTR_BROWSER:-none}" "\${WTR_CONCURRENCY:-0}"
 if [[ -n "$AGGREGATE_FAILURE" && "$*" == *"$AGGREGATE_FAILURE"* && "\${WTR_SHARD_INDEX:-1}" == 1 ]]; then
   exit 23
 fi
+`, { mode: 0o755 });
+    // Keep the visual-lane font preflight independent of host font packages.
+    writeFileSync(join(directory, 'bin/fc-match'), `#!/usr/bin/env bash
+echo 'DejaVuSans.ttf: "DejaVu Sans" "Book"'
 `, { mode: 0o755 });
     const result = spawnSync('bash', [join(directory, 'scripts', script), ...(serial ? ['--serial'] : [])], {
       cwd: directory,

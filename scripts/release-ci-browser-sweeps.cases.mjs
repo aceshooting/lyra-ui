@@ -62,28 +62,27 @@ test('keeps workflow-dispatch browser input out of shell source after allowlist 
 test('full browser sweep scripts remove their temporary lane logs on every exit', () => {
   for (const relativePath of ['scripts/test.sh', 'scripts/test_all_browsers.sh']) {
     const source = readFileSync(path.join(repoRoot, relativePath), 'utf8');
-    const tempDirectoryIndex = source.indexOf('LOG_DIR="$(mktemp -d)"');
-    const cleanupIndex = source.indexOf('cleanup_logs()');
-    const trapIndex = source.indexOf('trap cleanup_logs EXIT');
-    const cleanup = source.slice(cleanupIndex, trapIndex);
-
-    assert.ok(
-      tempDirectoryIndex >= 0,
-      `${relativePath} must create isolated lane logs`
-    );
-    assert.ok(
-      cleanupIndex > tempDirectoryIndex,
-      `${relativePath} must define cleanup after mktemp`
-    );
-    assert.ok(
-      trapIndex > cleanupIndex,
-      `${relativePath} must install its cleanup trap`
-    );
-    assert.match(cleanup, /local exit_status=\$\?/u);
-    assert.match(cleanup, /trap - EXIT/u);
-    assert.match(cleanup, /rm -rf -- "\$LOG_DIR"/u);
-    assert.match(cleanup, /exit "\$exit_status"/u);
+    const sourceIndex = source.indexOf('source scripts/lib/lane-runner.sh');
+    const initIndex = source.indexOf('init_lane_runner');
+    assert.ok(sourceIndex >= 0, `${relativePath} must source scripts/lib/lane-runner.sh`);
+    assert.ok(initIndex > sourceIndex, `${relativePath} must initialize lane logging after sourcing the helper`);
   }
+
+  const helper = readFileSync(path.join(repoRoot, 'scripts/lib/lane-runner.sh'), 'utf8');
+  const cleanupIndex = helper.indexOf('cleanup_logs()');
+  const initIndex = helper.indexOf('init_lane_runner()');
+  const tempDirectoryIndex = helper.indexOf('LOG_DIR="$(mktemp -d)"', initIndex);
+  const trapIndex = helper.indexOf('trap cleanup_logs EXIT', initIndex);
+  const cleanup = helper.slice(cleanupIndex, initIndex);
+
+  assert.ok(cleanupIndex >= 0, 'scripts/lib/lane-runner.sh must define cleanup_logs');
+  assert.ok(initIndex > cleanupIndex, 'scripts/lib/lane-runner.sh must define init_lane_runner after cleanup_logs');
+  assert.ok(tempDirectoryIndex > initIndex, 'scripts/lib/lane-runner.sh must create isolated lane logs');
+  assert.ok(trapIndex > tempDirectoryIndex, 'scripts/lib/lane-runner.sh must install its cleanup trap after mktemp');
+  assert.match(cleanup, /local exit_status=\$\?/u);
+  assert.match(cleanup, /trap - EXIT/u);
+  assert.match(cleanup, /rm -rf -- "\$LOG_DIR"/u);
+  assert.match(cleanup, /exit "\$exit_status"/u);
 });
 
 test('every Playwright container image tracks the pinned playwright dependency', () => {

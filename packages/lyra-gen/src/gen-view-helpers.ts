@@ -132,7 +132,7 @@ export class RevisionSettlement {
 }
 
 /** Whether `element` or any composed-tree ancestor (crossing enclosing shadow roots) matches `selector`. */
-export function matchesComposedAncestor(element: Element | null, selector: string): boolean {
+function matchesComposedAncestor(element: Element | null, selector: string): boolean {
   let current: Element | null = element;
   while (current) {
     if (current.closest(selector)) return true;

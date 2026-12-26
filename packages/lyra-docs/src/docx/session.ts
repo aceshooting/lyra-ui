@@ -10,10 +10,6 @@ import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction,
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
 import { registerInternalDocxSession } from './session-bridge.js';
-export {
-  internalDocxCharts, internalDocxLeaseActive, internalDocxParagraphIndexes,
-  internalDocxSelectedImageElement, refreshInternalDocxTableLabels, setInternalDocxZoom,
-} from './session-bridge.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
   DocxSaveReceipt, DocxSerializationOptions, DocxSelection, DocxSelectionLease, DocxSession,

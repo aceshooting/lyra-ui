@@ -537,10 +537,15 @@ test('fresh no-write CEM retains reviewed runtime and public-document subclass c
   assert.equal(member('lr-number-input', 'inputMode')?.default, "'numeric'");
   assert.equal(member('lr-number-input', 'step')?.default, '1');
 
+  const drawerCloseRequest = declaration('lr-drawer')?.events?.find(({ name }) => name === 'lr-close-request');
+  assert.equal(drawerCloseRequest?.type?.text, 'CustomEvent<LyraDialogCloseDetail>');
+  assert.match(drawerCloseRequest?.description ?? '', /\bcancelable\b/i);
+  assert.doesNotMatch(drawerCloseRequest?.description ?? '', /non[- ]?cancelable/i);
+
   const drawerHide = declaration('lr-drawer')?.events?.find(({ name }) => name === 'lr-hide');
   assert.equal(drawerHide?.type?.text, 'CustomEvent<LyraDialogHideDetail>');
-  assert.match(drawerHide?.description ?? '', /\bCancelable\b/);
-  assert.doesNotMatch(drawerHide?.description ?? '', /non[- ]?cancelable/i);
+  assert.match(drawerHide?.description ?? '', /non[- ]?cancelable/i);
+  assert.doesNotMatch(drawerHide?.description ?? '', /\bCancelable\b/);
 
   for (const tagName of ['lr-combobox', 'lr-file-input']) {
     const restore = member(tagName, 'formStateRestoreCallback', 'method');

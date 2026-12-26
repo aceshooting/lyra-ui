@@ -27,7 +27,7 @@ const BASE64_LOOKUP = (() => {
 })();
 
 /** Decode strict RFC 4648 base64 into a bounded `Uint8Array` without over-allocating. */
-export function decodeBoundedBase64(encoded: string, maxBytes: number): Uint8Array | null {
+function decodeBoundedBase64(encoded: string, maxBytes: number): Uint8Array | null {
   if (!encoded || encoded.length % 4 !== 0) return null;
   let padding = 0;
   if (encoded.endsWith('==')) padding = 2;

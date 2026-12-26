@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createInternalDocxSession } from './session.js';
 import {
-  createInternalDocxSession, internalDocxCharts, internalDocxSelectedImageElement,
+  internalDocxCharts, internalDocxSelectedImageElement,
   refreshInternalDocxTableLabels, setInternalDocxZoom
-} from './session.js';
+} from './session-bridge.js';
 import { deferred, fixture, formatting, insertionFixture, opened, refusal, value } from '../../test/session-fixture.js';
 import type { DocxResult, DocxSource } from './types.js';
 

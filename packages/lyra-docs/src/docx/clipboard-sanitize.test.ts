@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  decodeBoundedBase64,
   hasDocxFragmentAttribute,
   sanitizeClipboardHtml,
   sanitizeClipboardHtmlSync,
   type ClipboardHtmlParser,
 } from './clipboard-sanitize.js';
-import { pngFile } from '../../test/png-fixtures.js';
+import { pngChunk, pngCompressed, pngEnd, pngFile, pngHeader } from '../../test/png-fixtures.js';
 import { docxFixture } from '../../test/admission-fixtures.js';
 
 interface FakeElement {
@@ -109,13 +108,26 @@ function hostileSvgDocx(): Uint8Array {
   });
 }
 
-test('decodeBoundedBase64 validates padding, alphabet and byte ceiling before allocating', () => {
-  const sample = new Uint8Array([0, 1, 2, 254, 255]);
-  assert.deepEqual(decodeBoundedBase64(toBase64(sample), 16), sample);
-  assert.equal(decodeBoundedBase64(toBase64(sample), 4), null, 'exceeds maxBytes');
-  assert.equal(decodeBoundedBase64('not!base64==', 64), null, 'invalid characters');
-  assert.equal(decodeBoundedBase64('abc', 64), null, 'non-multiple-of-4 length');
-  assert.equal(decodeBoundedBase64('', 64), null, 'empty input');
+test('clipboard base64 decoding validates padding, alphabet, and byte ceilings before allocating', async () => {
+  // Valid PNGs with 0, 1, and 2 base64 padding characters survive image admission.
+  const paddings = new Set<string>();
+  for (let extra = 0; extra < 3; extra++) {
+    const bytes = pngFile([pngHeader(), pngChunk('IDAT', pngCompressed), pngChunk('tEXt', new Uint8Array(extra)), pngEnd()]);
+    const b64 = toBase64(bytes);
+    paddings.add(b64.endsWith('==') ? '==' : b64.endsWith('=') ? '=' : '');
+    const html = `<img src="data:image/png;base64,${b64}">`;
+    assert.equal(sanitizeClipboardHtmlSync(html, false, parser), html);
+  }
+  assert.deepEqual([...paddings].sort(), ['', '=', '==']);
+  // Over-limit base64 payload (> 2 MiB decoded, within 4 MiB string gate) is rejected before decoding.
+  const oversized = 'A'.repeat(2_800_000);
+  assert.equal(sanitizeClipboardHtmlSync(`<img src="data:image/png;base64,${oversized}">`, false, parser), null);
+  // Non-multiple-of-4 length, invalid characters, and empty data-URL payload are rejected.
+  assert.equal(sanitizeClipboardHtmlSync('<img src="data:image/png;base64,abc">', false, parser), null);
+  assert.equal(sanitizeClipboardHtmlSync('<img src="data:image/png;base64,">', false, parser), null);
+  const badChars = await sanitizeClipboardHtml('<div data-docx-fragment="not!base64==">Fallback</div>', undefined, parser);
+  assert.ok(badChars !== null);
+  assert.equal(hasDocxFragmentAttribute(badChars), false);
 });
 
 test('sanitizeClipboardHtmlSync strips SVG, WebP, BMP, TIFF, malformed rasters and unsafe links while preserving valid PNG and safe links', () => {
