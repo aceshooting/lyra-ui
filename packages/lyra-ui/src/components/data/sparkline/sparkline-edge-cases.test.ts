@@ -233,3 +233,30 @@ it('handles cross-realm typed arrays and rejects cross-realm DataView and BigInt
     iframe.remove();
   }
 });
+
+it('rejects typed arrays with throwing Symbol.toStringTag, arrays with throwing length descriptors, and no-op appearance writes', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+
+  const hostileTyped = new Float64Array([1, 2, 3]);
+  Object.defineProperty(hostileTyped, Symbol.toStringTag, {
+    get() {
+      throw new Error('blocked tag');
+    },
+  });
+  el.values = hostileTyped as unknown as readonly number[];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="line"]') === null).to.equal(true);
+
+  const hostileLength = new Proxy([1, 2, 3], {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'length') throw new Error('blocked length');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  el.values = hostileLength;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="line"]') === null).to.equal(true);
+
+  el.appearance = 'solid';
+  expect(el.appearance).to.equal('solid');
+});

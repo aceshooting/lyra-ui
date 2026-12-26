@@ -256,7 +256,7 @@ function decompressSnappy(input: Uint8Array, expectedSize: number): Uint8Array {
     }
   }
   if (outPos !== expectedSize) throw malformed('Truncated Snappy stream.');
-  return output.length === outPos ? output : output.subarray(0, outPos);
+  return output;
 }
 
 async function decompressGzip(input: Uint8Array, expectedSize: number): Promise<Uint8Array> {
@@ -708,7 +708,6 @@ export async function parseParquetBuffer(
   }
   const columns = extractLeafColumns(schemaElements, limits.maxColumns);
   const maxCells = limits.maxCells ?? MAX_CELLS_DEFAULT;
-  if (columns.length > limits.maxColumns) throw new LyraResourceLimitError('The table contains too many columns.');
   if (declaredRows > limits.maxRows) throw new LyraResourceLimitError('The table contains too many rows.');
   if ((declaredRows + 1) * columns.length > maxCells) {
     throw new LyraResourceLimitError('The table contains too many cells.');

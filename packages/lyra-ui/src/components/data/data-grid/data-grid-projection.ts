@@ -62,7 +62,6 @@ class OccurrenceDisplayRow<Row> implements DataDisplayRow<Row> {
 
 /** Compact O(1) lookup surface shared by `Map` and integer-backed occurrence maps. */
 interface KeyLookupMap<V> {
-  readonly size: number;
   get(key: DataGridKey): V | undefined;
   has(key: DataGridKey): boolean;
 }
@@ -91,10 +90,6 @@ class OccurrenceKeyMap<V> implements KeyLookupMap<V> {
   replace(key: DataGridKey, value: V): void {
     const id = parseOccurrenceKey(key);
     if (id !== undefined && this.byId.has(id)) this.byId.set(id, value);
-  }
-
-  get size(): number {
-    return this.byId.size;
   }
 
   get(key: DataGridKey): V | undefined {
@@ -1062,7 +1057,7 @@ export class DataGridProjection<Row> {
         this.epoch,
         this.processedRows,
         this.allSourceRows,
-        this.host.childRows || this.host.groupBy ? this.host.expandedKeys : null,
+        this.host.expandedKeys,
         this.host.groupBy,
         this.orderedColumns,
         this.usesServerData,

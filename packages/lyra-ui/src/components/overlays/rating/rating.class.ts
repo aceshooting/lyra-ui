@@ -134,10 +134,6 @@ class LyraRatingBase extends LyraFormControlElement<LyraRatingEventMap> {}
 const ratingFormValueAdapter: FormValueAdapter<number> = {
   empty: 0,
   toFormValue: (value) => String(value),
-  isEmpty: (value) => value <= 0,
-  fromAttribute: (attribute) => finiteNumber(Number(attribute), 0),
-  toAttribute: () => null,
-  fromFormState: (state) => (typeof state === 'string' ? finiteNumber(Number(state), 0) : 0),
 };
 
 /**
@@ -611,7 +607,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
 
   protected override commitFormValue(_value: number): void {
     const safe = this._max !== undefined ? this.safeValue : 0;
-    this.internals.setFormValue(String(safe));
+    super.commitFormValue(safe);
   }
 
   private syncFormValue(): void {

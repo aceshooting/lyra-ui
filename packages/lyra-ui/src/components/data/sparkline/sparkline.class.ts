@@ -635,30 +635,35 @@ export class LyraSparkline extends LyraElement {
     super.requestUpdate(name, oldValue, options);
   }
 
-  private plotValues(): readonly number[] {
-    if (this.preparedActive) return this.preparedValues;
+  private plotSample(): SparklineSample {
     const data = typeof this.data === 'string' ? this.data : '';
-    if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) return this.valuesMemo.result;
+    if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) {
+      return {
+        values: this.valuesMemo.result,
+        positions: this.valuesMemo.positions,
+        count: this.valuesMemo.count,
+        min: this.valuesMemo.min,
+        max: this.valuesMemo.max,
+      };
+    }
     const sample = sampleValues(data, this.values);
     this.valuesMemo = { data, values: this.values, result: sample.values, positions: sample.positions, count: sample.count, min: sample.min, max: sample.max };
-    return sample.values;
+    return sample;
+  }
+
+  private plotValues(): readonly number[] {
+    return this.preparedActive ? this.preparedValues : this.plotSample().values;
   }
 
   private points(
-    values: readonly number[] = this.plotValues()
+    values: readonly number[] = this.plotValues(),
   ): ReadonlyArray<readonly [number, number]> {
     const direction = this.resolvedDirection();
     const memo = this.pointsMemo;
     if (memo && memo.values === values && Object.is(memo.min, this.min) && Object.is(memo.max, this.max) && memo.direction === direction) return memo.result;
-    const sample = this.valuesMemo?.result === values ? this.valuesMemo : undefined;
-    let autoLo = this.preparedSeries?.yDomain?.min ?? sample?.min ?? values[0] ?? 0;
-    let autoHi = this.preparedSeries?.yDomain?.max ?? sample?.max ?? values[0] ?? 0;
-    if (!this.preparedActive && !sample && (!Number.isFinite(this.min) || !Number.isFinite(this.max))) {
-      for (const value of values) {
-        if (value < autoLo) autoLo = value;
-        if (value > autoHi) autoHi = value;
-      }
-    }
+    const sample = this.preparedActive ? undefined : this.valuesMemo;
+    const autoLo = this.preparedSeries?.yDomain?.min ?? sample?.min ?? 0;
+    const autoHi = this.preparedSeries?.yDomain?.max ?? sample?.max ?? 0;
     let lo = finiteNumber(this.min ?? autoLo, autoLo);
     let hi = finiteNumber(this.max ?? autoHi, autoHi);
     if (lo > hi) [lo, hi] = [hi, lo];
@@ -682,8 +687,7 @@ export class LyraSparkline extends LyraElement {
   }
 
   private linePath(points: ReadonlyArray<readonly [number, number]>): string {
-    const first = points[0];
-    if (!first) return '';
+    const first = points[0]!;
     if (points.length === 1)
       return `M${first[0]},${first[1]} L${first[0]},${first[1]}`;
 
@@ -741,7 +745,7 @@ export class LyraSparkline extends LyraElement {
     return this.pathMemo = { points, curve, showFill, path: paths.join(' '), fillPath };
   }
 
-  private accessibleName(values: readonly number[]): string {
+  private accessibleName(values: readonly number[], sampleCount: number): string {
     // An authored host attribute (including an intentional empty value, but not a blank one) wins.
     // The visible-series label then outranks the property-only compatibility alias, followed by the
     // generated summary.
@@ -758,7 +762,7 @@ export class LyraSparkline extends LyraElement {
         validCount: number.format(series.counts.validCount), invalidCount: number.format(series.counts.invalidCount), displayedCount: number.format(series.samples.length),
       });
       if (!series.yDomain) return summary;
-      const first = values[0] ?? 0, last = values.at(-1) ?? 0;
+      const first = values[0]!, last = values[values.length - 1]!;
       const domain = this.localize('chartSummary', undefined, { label: series.label,
         count: number.format(series.counts.validCount), min: formatChartValue(series.yDomain.min, locale, number), max: formatChartValue(series.yDomain.max, locale, number),
         trend: this.localize(last > first ? 'chartTrendIncreasing' : last < first ? 'chartTrendDecreasing' : 'chartTrendFlat'),
@@ -770,10 +774,9 @@ export class LyraSparkline extends LyraElement {
     // Negative zero reads as zero, never "-0".
     const last = sample === 0 ? 0 : sample;
     const magnitude = Math.abs(last);
-    const count = this.valuesMemo?.result === values ? this.valuesMemo.count : values.length;
     return this.localize('trendOf', undefined, {
-      count: getNumberFormat(locale).format(count),
-      pluralCount: count,
+      count: getNumberFormat(locale).format(sampleCount),
+      pluralCount: sampleCount,
       // Two fraction digits, widened below one so a small value keeps two significant digits
       // instead of reading "0"; beyond the 20-digit cap the shared chart format switches to
       // scientific notation.
@@ -800,7 +803,8 @@ export class LyraSparkline extends LyraElement {
     return d;
   }
 
-  private directPaths(values: readonly number[], showFill: boolean): { path: string; fillPath: string } {
+  private directPaths(sample: SparklineSample, showFill: boolean): { path: string; fillPath: string } {
+    const { values } = sample;
     const direction = this.resolvedDirection();
     const curve = normalizeCurve(this.curve);
     const memo = this.directPathMemo;
@@ -815,16 +819,13 @@ export class LyraSparkline extends LyraElement {
     ) {
       return memo;
     }
-    const sample = this.valuesMemo?.result === values ? this.valuesMemo : undefined;
-    const autoLo = sample?.min ?? values[0] ?? 0;
-    const autoHi = sample?.max ?? values[0] ?? 0;
-    let lo = finiteNumber(this.min ?? autoLo, autoLo);
-    let hi = finiteNumber(this.max ?? autoHi, autoHi);
+    let lo = finiteNumber(this.min ?? sample.min, sample.min);
+    let hi = finiteNumber(this.max ?? sample.max, sample.max);
     if (lo > hi) [lo, hi] = [hi, lo];
     const built = buildSampledLinePaths(
       values,
-      sample?.positions,
-      sample?.count ?? values.length,
+      sample.positions,
+      sample.count,
       lo,
       hi,
       direction === 'rtl',
@@ -863,16 +864,17 @@ export class LyraSparkline extends LyraElement {
     this.refreshPrepared();
     if (this.preparedInvalid) return html`<span part="status">${this.localize('chartPreparedUnavailable')}</span>`;
     const values = this.plotValues();
-    const name = this.accessibleName(values);
+    const sample = this.preparedActive ? undefined : this.plotSample();
+    const name = this.accessibleName(values, sample ? sample.count : values.length);
     if (this.mark === 'bar') {
       const points = this.points(values);
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}>${this.renderBars(points)}</svg>`;
     }
     const fillStyle = normalizeFillStyle(this.fillStyle);
     const showFill = fillStyle !== 'line' && values.length > 0;
-    const paths = this.preparedActive
-      ? this.paths(this.points(values), showFill)
-      : this.directPaths(values, showFill);
+    const paths = sample
+      ? this.directPaths(sample, showFill)
+      : this.paths(this.points(values), showFill);
     if (!paths.path) {
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}></svg>`;
     }

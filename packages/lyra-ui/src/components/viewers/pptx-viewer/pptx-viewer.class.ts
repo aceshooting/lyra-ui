@@ -260,10 +260,13 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     return { documentLinks: this.documentLinks, disableThumbnailLinks: this.disableThumbnailLinksFn };
   }
 
+  /** @internal Test seam for replacing the text runtime module loader. */
+  loadTextRuntime: () => Promise<typeof import('./pptx-text-runtime.js')> = () => import('./pptx-text-runtime.js');
+
   private ensureTextRuntime(): Promise<PptxTextRuntime | undefined> {
     if (this.textRuntime) return Promise.resolve(this.textRuntime);
     if (this.textRuntimePromise) return this.textRuntimePromise;
-    const work = import('./pptx-text-runtime.js').then(
+    const work = this.loadTextRuntime().then(
       ({ PptxTextRuntime }) => {
         if (this.textRuntimePromise === work) this.textRuntimePromise = undefined;
         this.textRuntime ??= new PptxTextRuntime(this, () => this.effectiveLocale);
@@ -772,8 +775,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   }
 
   private async applyViewOnce(viewer: PptxViewerAdapter): Promise<void> {
-    const applied = this.appliedView;
-    if (!applied) return;
+    const applied = this.appliedView!;
     const { fit, zoomPercent } = this.resolvedView();
     try {
       if (fit !== applied.fit) {
@@ -967,10 +969,10 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
    *  deck replaced by a one-slide deck, or a pager removed by a load). The region stays a
    *  programmatic stop only while it holds that focus. */
   private keepSlidePagerFocus(focusedPart: string | null): void {
-    const base = focusedPart === null ? null : this.baseEl ?? null;
-    const prepared = base !== null && !base.hasAttribute('tabindex');
+    const base = focusedPart === null ? undefined : this.baseEl;
+    const prepared = base !== undefined && !base.hasAttribute('tabindex');
     if (prepared) base.tabIndex = -1;
-    keepPagerFocus(this, focusedPart, undefined, base);
+    keepPagerFocus(this, focusedPart, undefined, base ?? null);
     if (!prepared) return;
     if (shadowFocusTarget(this) !== base) {
       base.removeAttribute('tabindex');
@@ -1071,7 +1073,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         return false;
       };
       try {
-        const disableThumb = this.disableThumbnailLinksFn ?? (await this.ensureViewerLinks()).disableThumbnailLinks;
+        const disableThumb = this.disableThumbnailLinksFn!;
         const disableLinks = (): void => {
           for (const child of container.children) {
             if (!previousChildSet?.has(child) && child.matches('[data-pptx-thumbnail]')) disableThumb(child as HTMLElement);
@@ -1233,8 +1235,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     viewer: PptxViewerAdapter,
   ): Promise<void> {
     if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
-    const match = this.pptxSearchMatches[index];
-    if (!match) return;
+    const match = this.pptxSearchMatches[index]!;
     this.disposeSearchHighlight();
     try {
       viewer.clearSearchHighlights();
@@ -1467,7 +1468,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         })}</span>
         ${renderViewerPagerButton('next', this.localize('pptxViewerNextSlide'), this.currentSlideIndex >= this.slideCount - 1, () => void this.goToSlide(this.currentSlideIndex + 1))}
       </div>
-      <div part="container" ${this.documentLinks?.surface('slides', this.localize('pptxViewerShapeLink')) ?? nothing}></div>
+      <div part="container" ${this.documentLinks!.surface('slides', this.localize('pptxViewerShapeLink'))}></div>
       ${this.renderNotes()}
     `;
   }

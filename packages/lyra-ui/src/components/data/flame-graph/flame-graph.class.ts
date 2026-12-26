@@ -348,11 +348,6 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       this.zoomViewMemo = undefined;
       this.summaryRowsMemo = undefined;
       this.activeIndex = null;
-      if (this.hoverIndex !== null) {
-        this.hoverIndex = null;
-        this.lastPointerCoords = undefined;
-        this.pendingHoverLeave = true;
-      }
       return;
     }
 
@@ -576,7 +571,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   private effectiveRowPitch(tree: FlameTree, canvasHeight: number): number {
     const rowCount = tree.maxDepth + 1;
-    const height = this.lastStats?.cssHeight || canvasHeight || rowCount * FLAME_ROW_PITCH;
+    const height = this.lastStats?.cssHeight || canvasHeight;
     return Math.max(FLAME_ROW_PITCH, height / rowCount);
   }
 

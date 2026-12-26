@@ -197,9 +197,9 @@ export interface MapAnchorHost extends MapAnchorMapHost {
   /** Whether the request owner has an uncommitted update. */
   pending(): boolean;
   /** Withdraws the request when `close()` accepts it. */
-  retire(): void;
+  retire?(): void;
   requestClose?(detail: LyraMapAnchorCloseDetail): boolean;
-  emitClose(detail: LyraMapAnchorCloseDetail): void;
+  emitClose?(detail: LyraMapAnchorCloseDetail): void;
   /** Handles Escape instead of `close('escape')`. */
   escape?(): void;
   /** Focus-repair target after the return target. */
@@ -412,10 +412,10 @@ export class MapAnchorController {
     finally { this.#requestingClose = false; }
     if (requestEpoch !== this.#epoch || map !== host.map() || coordinates !== host.request() || !this.#isOpen()) return false;
     this.#closingState = true;
-    try { host.retire(); } finally { this.#closingState = false; }
+    try { host.retire?.(); } finally { this.#closingState = false; }
     this.hide(false, true);
     const epoch = this.#epoch;
-    host.emitClose(detail);
+    host.emitClose?.(detail);
     if (repair && epoch === this.#epoch && host.request() === null) applyComposedFocusRepair(repair);
     return true;
   }
@@ -1027,8 +1027,6 @@ export class MapAnchorChildren {
       closable: () => anchor.closable,
       arrowPadding: () => anchor.arrowPadding ?? 8,
       pending: () => anchor.isUpdatePending,
-      retire: () => undefined,
-      emitClose: () => undefined,
       escape: () => { anchor[MAP_ANCHOR_SEAM]('escape'); },
       fallback: () => host.canvas(),
       lost: () => entry.focused,
