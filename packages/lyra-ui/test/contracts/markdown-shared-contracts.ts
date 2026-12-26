@@ -180,9 +180,9 @@ export function describeMarkdownRuntimeContracts(tag: MarkdownTag): void {
     it('adds an align attribute to an aligned table header cell, and omits <tbody> for a header-only table', async () => {
       const el = await mountMarkdown(tag, { attrs: { content: '| a | b |\n| :--- | ---: |\n' } });
       await waitUntil(() => el.shadowRoot!.querySelector('[part="table"]') !== null);
-      const ths = el.shadowRoot!.querySelectorAll('[part="table"] th');
-      expect(ths[0]!.getAttribute('align')).to.equal('left');
-      expect(ths[1]!.getAttribute('align')).to.equal('right');
+      const headerCells = el.shadowRoot!.querySelectorAll('[part="table"] th');
+      expect(headerCells[0]!.getAttribute('align')).to.equal('left');
+      expect(headerCells[1]!.getAttribute('align')).to.equal('right');
       expect(el.shadowRoot!.querySelector('[part="table"] tbody') === null).to.be.true;
     });
 
