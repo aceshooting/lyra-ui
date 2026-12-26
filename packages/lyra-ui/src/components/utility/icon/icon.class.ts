@@ -30,12 +30,10 @@ let cloneSafeSvgFn: CloneSafeSvgFn | undefined;
 let cloneSafeSvgPromise: Promise<CloneSafeSvgFn> | undefined;
 
 function loadIconRemoteRuntime(): Promise<IconRemoteRuntimeModule> {
-  if (remoteRuntimeModule) return Promise.resolve(remoteRuntimeModule);
   return (remoteRuntimePromise ??= import('./icon-remote-runtime.js').then((mod) => (remoteRuntimeModule = mod)));
 }
 
 function loadCloneSafeSvg(): Promise<CloneSafeSvgFn> {
-  if (cloneSafeSvgFn) return Promise.resolve(cloneSafeSvgFn);
   return (cloneSafeSvgPromise ??= import('../../../internal/safe-svg.js').then((mod) => (cloneSafeSvgFn = mod.cloneSafeSvg)));
 }
 
@@ -260,6 +258,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
   private customSyncGeneration = 0;
   private pendingCustomSync?: Promise<void>;
   private pendingRemoteRuntime?: Promise<void>;
+  /** @internal */
+  protected remoteRuntimeLoader?: () => Promise<IconRemoteRuntimeModule>;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -306,7 +306,6 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
         const remote = this.pendingRemoteRuntime;
         if (custom) await custom;
         if (remote) await remote;
-        if (this.pendingCustomSync === custom && this.pendingRemoteRuntime === remote) break;
       }
       return result;
     })();
@@ -332,8 +331,9 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     ) {
       this.generation++;
       this.releaseResourceLease();
-      if (!remoteRuntimeModule && this.hasResolvedSource()) {
-        const loading = loadIconRemoteRuntime().then(
+      const loader = this.remoteRuntimeLoader;
+      if ((loader || !remoteRuntimeModule) && this.hasResolvedSource()) {
+        const loading = (loader ? loader() : loadIconRemoteRuntime()).then(
           () => { if (this.pendingRemoteRuntime === loading) this.pendingRemoteRuntime = undefined; },
           () => { if (this.pendingRemoteRuntime === loading) this.pendingRemoteRuntime = undefined; },
         );
@@ -488,9 +488,10 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     }
 
     this.fetchState = { kind: 'loading' };
+    const loader = this.remoteRuntimeLoader;
     let runtime: IconRemoteRuntimeModule;
     try {
-      runtime = remoteRuntimeModule ?? await loadIconRemoteRuntime();
+      runtime = loader ? await loader() : (remoteRuntimeModule ?? await loadIconRemoteRuntime());
     } catch (error) {
       if (!this.isConnected || generation !== this.generation) return;
       this.fetchState = { kind: 'error', reason: 'load' };

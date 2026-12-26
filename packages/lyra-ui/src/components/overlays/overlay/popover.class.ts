@@ -1042,14 +1042,13 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
                 return false;
               }
             }
-            this.startPositioning(generation, anchor, popup, arrowElement, bridgeElement);
-            return this.cleanup?.ready ?? false;
+            return this.startPositioning(generation, anchor, popup, arrowElement, bridgeElement);
           })(),
         },
       );
       return;
     }
-    this.startPositioning(generation, anchor, popup, arrowElement, bridgeElement);
+    void this.startPositioning(generation, anchor, popup, arrowElement, bridgeElement);
   }
 
   private invalidatePositioning(): void {
@@ -1064,7 +1063,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     popup: HTMLElement,
     arrowElement: HTMLElement | null,
     bridgeElement: HTMLElement | null,
-  ): void {
+  ): Promise<boolean> {
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
     const direction = this.effectiveDirection;
     const operation = deferredPlaceReady(anchor, popup, {
@@ -1079,7 +1078,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       arrowPadding: Math.max(0, finiteNumber(this.arrowPadding, 0)),
       hoverBridge: this.rendersHoverBridge && bridgeElement ? bridgeElement : undefined,
       onPlaced: ({ placement, arrow }) => {
-        if (generation !== this.positioningGeneration) return;
         const becamePositioned = !this.anchorPositioned || this.positionedAnchor !== anchor;
         this.positionedAnchor = anchor;
         this._resolvedPlacement = placement;
@@ -1115,6 +1113,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         void this.forceClose({ focusTrigger: false });
       }
     });
+    return operation.ready;
   }
 
   private syncTriggerA11y(): void {
@@ -1203,7 +1202,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
 
   private closeForInitialPeerReconciliation(): void {
-    if (!this._open) return;
     this.disclosure.reset();
     this.invalidatePositioning();
     this.interactions.stopLightDismiss();

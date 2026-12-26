@@ -168,7 +168,6 @@ class MappedWidget extends AsyncDirective {
 
   private syncStrings(target: Record<string, unknown>): void {
     if (!isLyraMappedElement(this.element)) return;
-    if (this.strings === undefined && !this.stringsSyncedOnce) return;
     if (this.stringsSyncedOnce && this.strings === this.syncedStrings) return;
     this.stringsSyncedOnce = true;
     this.syncedStrings = this.strings;
@@ -393,7 +392,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
 
   @state() private resolved: ResolvedNode | null = null;
 
-  private ownsInteractions = () => false;
+  private ownsInteractions!: () => boolean;
   private readonly warned = new Set<string>();
   private warningScope?: {
     root: LyraWidgetNode | null;

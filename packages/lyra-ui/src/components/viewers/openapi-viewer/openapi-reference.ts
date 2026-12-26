@@ -154,10 +154,6 @@ export function resolveNestedSchema(
       }
     }
 
-    if (budget.remaining <= 0) {
-      onTruncate?.(maxNodes);
-      return resolvedRef ? Object.freeze(base) : raw;
-    }
     let changed = resolvedRef;
     const out: Record<string, unknown> = {};
     for (const key in base) {

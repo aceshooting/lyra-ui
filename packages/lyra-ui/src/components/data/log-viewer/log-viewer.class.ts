@@ -839,9 +839,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     }
     this.focusedIndex = clamp(this.focusedIndex, 0, count - 1);
     if (this.selectedIndex >= count) this.selectedIndex = count - 1;
-    if (this.matcher.active && this.activeMatchIndex >= count) {
-      this.activeMatchIndex = count - 1;
-    }
   }
 
   private readonly onJumpToLatestClick = (): void => {

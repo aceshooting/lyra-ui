@@ -1,7 +1,14 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraOpenapiViewer, OpenapiOperationRequest } from '../../lr-openapi-viewer.js';
 import '../../lr-openapi-viewer.js';
-import { exampleCode, readReference, resolveNestedSchema, resolveReference, schemaNames } from './openapi-reference.js';
+import {
+  exampleCode,
+  firstEntriesBounded,
+  readReference,
+  resolveNestedSchema,
+  resolveReference,
+  schemaNames,
+} from './openapi-reference.js';
 
 const books = { openapi: '3.1.0', paths: { '/books': { get: { summary: 'Books' } } } };
 const rootOf = (viewer: LyraOpenapiViewer) => viewer.shadowRoot!;
@@ -249,5 +256,33 @@ describe('OpenAPI reference browsing', () => {
     const many = resolveNestedSchema(doc, { allOf: Array.from({ length: 600 }, () => ({ $ref: '#/A' })) }) as { allOf: object[] };
     expect(many.allOf[0]).to.deep.equal({ type: 'string' });
     expect(many.allOf[599]).to.deep.equal({ $ref: '#/A' });
+  });
+
+  it('bounds inherited keys, nested schema depth, tag counts, and oversized tag strings', () => {
+    const withInherited = Object.assign(
+      Object.create({ inheritedKey: 'skip' }) as Record<string, unknown>,
+      { ownKey: 'keep' },
+    );
+    expect(firstEntriesBounded(withInherited, 5)).to.deep.equal({
+      entries: [['ownKey', 'keep']],
+      truncated: false,
+    });
+
+    let deep: Record<string, unknown> = { type: 'string' };
+    for (let depth = 0; depth < 26; depth += 1) deep = { items: deep };
+    const depthLimits: number[] = [];
+    const resolvedDeep = resolveNestedSchema({}, deep, 512, (limit) => depthLimits.push(limit));
+    expect(depthLimits).to.deep.equal([24]);
+    expect(resolvedDeep === deep).to.equal(true);
+
+    const manyTags = [
+      { name: 'oversized', description: 'd'.repeat(8_200) },
+      ...Array.from({ length: 1_000 }, (_, index) => ({ name: `tag-${index}`, description: `Desc ${index}` })),
+    ];
+    const reference = readReference({ openapi: '3.1.0', paths: {}, tags: manyTags });
+    expect(reference.tags.size).to.equal(1_000);
+    expect(reference.tags.get('oversized')?.length).to.equal(8_192);
+    expect(reference.truncations).to.deep.include({ kind: 'tags', limit: 1_000 });
+    expect(reference.truncations).to.deep.include({ kind: 'strings', limit: 8_192 });
   });
 });

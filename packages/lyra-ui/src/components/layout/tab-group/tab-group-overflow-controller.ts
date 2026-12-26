@@ -329,7 +329,6 @@ export class TabGroupOverflowController {
       if (this._scrollStartAvailable || this._scrollEndAvailable) {
         this.setTabScrollEdges(false, false, this.host.renderRoot.querySelector<HTMLElement>('[part~="tablist"]'));
       }
-      if (this._menuOpen) this.closeOverflow(false);
       return;
     }
     const geometryRelevant =
@@ -465,8 +464,8 @@ export class TabGroupOverflowController {
     if (this._pendingMenu !== pending) return;
     pending.unbind();
     this._pendingMenu = undefined;
-    if (!this._menuOpen || !this.host.isConnected || !panel || !trigger) {
-      if (this._menuOpen) this.closeOverflow(false);
+    if (!this.host.isConnected || !panel || !trigger) {
+      this.closeOverflow(false);
       return;
     }
     const session = (this.menuSession = mountMenu(

@@ -245,40 +245,6 @@ export class LyraAccordionItem extends LyraElement {
     this.hostDescription ??= new HostDescriptionController(this, () => this.button);
   }
 
-  private normalizingAppearance = false;
-
-  override attributeChangedCallback(
-    name: string,
-    old: string | null,
-    value: string | null,
-  ): void {
-    super.attributeChangedCallback(name, old, value);
-    if (name === 'appearance' && value !== null && !this.normalizingAppearance) {
-      this.normalizingAppearance = true;
-      try {
-        ACCORDION_APPEARANCE.normalizeReflected(this, 'appearance', value);
-      } finally {
-        this.normalizingAppearance = false;
-      }
-    }
-  }
-
-  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (this.normalizingAppearance) return;
-    if (args[0] === 'appearance') {
-      this.normalizingAppearance = true;
-      let normalized: LyraAccordionAppearance;
-      try {
-        normalized = ACCORDION_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
-        if (normalized !== this.appearance) this.appearance = normalized;
-      } finally {
-        this.normalizingAppearance = false;
-      }
-      if (args[1] === normalized) return;
-    }
-    super.requestUpdate(...args);
-  }
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (typeof Node === 'undefined') {
@@ -450,7 +416,7 @@ export class LyraAccordionItem extends LyraElement {
     const hostLabel = hostAriaLabel(this);
     const hasResolvedLabel = this.slots.hasResolved('label');
     const showLabelSlot = this.slots.has('label');
-    const showFallbackLabel = !hasResolvedLabel && (authoredLabel !== null || !showLabelSlot);
+    const showFallbackLabel = !hasResolvedLabel && (authoredLabel !== undefined || !showLabelSlot);
     const liveLevel = resolveHeadingLevel(this.effectiveHeadingLevel);
     const renderedLevel = servedRoot ? servedHeadingLevel(servedRoot.querySelector('[part="heading"]')) : liveLevel;
     const liveAppearance = this.effectiveAppearance;

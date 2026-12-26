@@ -1,6 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import type { LyraTabGroup } from './tab-group.class.js';
+import {
+  TabGroupOverflowController,
+  type TabGroupOverflowDeps,
+  type TabGroupOverflowHost,
+} from './tab-group-overflow-controller.js';
+import type { TabDef } from './tab-group-projection.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 import '../../lr-tab-panel.js';
@@ -266,5 +272,205 @@ describe('lr-tab-group overflow controller edge cases', () => {
     el.overflow = 'menu';
     await waitUntil(() => more()?.hidden === false, 'overflow trigger again');
     expect(more().getAttribute('aria-expanded')).to.equal('false');
+  });
+
+  it('handles zero column gap in menu measurement and missing scrollBy on scrollTabs', async () => {
+    const menuGroup = await createGroup({ overflow: 'menu', width: '220px', gap: '0px' });
+    const more = menuGroup.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]')!;
+    await waitUntil(() => !more.hidden, 'zero-gap overflow menu trigger appeared');
+    expect(more.hidden).to.equal(false);
+
+    const scrollGroup = await createGroup({ overflow: 'scroll', width: '200px' });
+    const list = scrollGroup.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+    const endButton = scrollGroup.shadowRoot!.querySelector<HTMLButtonElement>('[part~="scroll-button-end"]')!;
+    await waitUntil(() => !endButton.hidden, 'scroll end control visible');
+    const originalScrollBy = list.scrollBy;
+    Object.defineProperty(list, 'scrollBy', { configurable: true, writable: true, value: undefined });
+    try {
+      endButton.click();
+      expect(list.scrollLeft).to.equal(0);
+    } finally {
+      Object.defineProperty(list, 'scrollBy', { configurable: true, writable: true, value: originalScrollBy });
+    }
+  });
+
+  it('guards controller invariants for stale frames, dropped menu mode, stale reveals, missing elements, and aborted drawer opens', async () => {
+    const createMockHost = (initialOverflow = 'menu') => {
+      const hostEl = document.createElement('div');
+      const root = hostEl.attachShadow({ mode: 'open' });
+      const list = document.createElement('div');
+      list.setAttribute('part', 'tablist');
+      list.style.display = 'flex';
+      list.style.inlineSize = '120px';
+      list.style.overflow = 'auto';
+      const tabA = document.createElement('button');
+      tabA.setAttribute('part', 'tab');
+      tabA.dataset['slot'] = 'a';
+      tabA.style.flex = '0 0 100px';
+      tabA.textContent = 'Long Tab Alpha';
+      const tabB = document.createElement('button');
+      tabB.setAttribute('part', 'tab');
+      tabB.dataset['slot'] = 'b';
+      tabB.style.flex = '0 0 100px';
+      tabB.textContent = 'Long Tab Beta';
+      const more = document.createElement('button');
+      more.setAttribute('part', 'overflow-trigger');
+      more.style.flex = '0 0 60px';
+      more.textContent = 'More';
+      const menu = document.createElement('div');
+      menu.setAttribute('part', 'overflow-menu');
+      list.append(tabA, tabB, more);
+      root.append(list, menu);
+      document.body.append(hostEl);
+
+      let resolveUpdate: ((v: boolean) => void) | undefined;
+      const state = {
+        active: 'a',
+        overflow: initialOverflow,
+        placement: 'top',
+        mobileBreakpoint: '400px',
+        withoutPanels: false,
+        withoutScrollControls: false,
+        noScrollControls: false,
+        fixedScrollControls: false,
+        tabs: [
+          { slotName: 'a', label: 'Alpha', hidden: false, disabled: false, closable: false, href: '', element: {} as TabDef['element'] },
+          { slotName: 'b', label: 'Beta', hidden: false, disabled: false, closable: false, href: '', element: {} as TabDef['element'] },
+        ] as TabDef[],
+        updateComplete: Promise.resolve(true),
+      };
+
+      const host = Object.defineProperties(hostEl, Object.getOwnPropertyDescriptors({
+        get renderRoot() { return root; },
+        get active() { return state.active; },
+        set active(v: string) { state.active = v; },
+        get overflow() { return state.overflow; },
+        set overflow(v: string) { state.overflow = v; },
+        get placement() { return state.placement; },
+        get mobileBreakpoint() { return state.mobileBreakpoint; },
+        get withoutPanels() { return state.withoutPanels; },
+        get withoutScrollControls() { return state.withoutScrollControls; },
+        get noScrollControls() { return state.noScrollControls; },
+        get fixedScrollControls() { return state.fixedScrollControls; },
+        addController() {},
+        removeController() {},
+        requestUpdate() {},
+        get updateComplete() { return state.updateComplete; },
+      })) as unknown as TabGroupOverflowHost;
+
+      const deps: TabGroupOverflowDeps = {
+        baseId: 'mock-tg',
+        tabs: () => state.tabs,
+        isVertical: () => false,
+        effectiveDirection: () => 'ltr',
+        projectionPending: () => false,
+        rovingTab: () => state.active,
+        isNavigable: () => true,
+        tabButton: (slotName) => (slotName === 'a' ? tabA : slotName === 'b' ? tabB : undefined),
+        panelId: (slotName) => `panel-${slotName}`,
+        focusTabButton: () => true,
+        onControlClick: () => {},
+        scheduleAfterUpdate: (fn) => fn(),
+        localize: (key) => String(key),
+      };
+
+      const holdUpdateComplete = (): void => {
+        state.updateComplete = new Promise<boolean>((resolve) => { resolveUpdate = resolve; });
+      };
+      const releaseUpdateComplete = (): void => {
+        resolveUpdate?.(true);
+        resolveUpdate = undefined;
+        state.updateComplete = Promise.resolve(true);
+      };
+
+      return { hostEl, root, list, menu, more, state, host, deps, holdUpdateComplete, releaseUpdateComplete };
+    };
+
+    const first = createMockHost('menu');
+    const second = createMockHost('scroll');
+    try {
+      const firstCtrl = new TabGroupOverflowController(first.host, first.deps);
+      const secondCtrl = new TabGroupOverflowController(second.host, second.deps);
+
+      // Two controllers share one animation frame; disconnecting second during first's sync hits flushScheduledSync guard.
+      const originalQuery = first.root.querySelector.bind(first.root);
+      let disconnectTriggered = false;
+      first.root.querySelector = ((selector: string) => {
+        if (!disconnectTriggered && selector === '[part~="tablist"]') {
+          disconnectTriggered = true;
+          second.hostEl.remove();
+        }
+        return originalQuery(selector);
+      }) as typeof first.root.querySelector;
+      firstCtrl.onConnected();
+      secondCtrl.onConnected();
+      await twoFrames();
+      first.root.querySelector = originalQuery;
+
+      // Flush stale pending reveal when active has already changed away.
+      firstCtrl.requestReveal('b');
+      first.state.active = 'a';
+      firstCtrl.flushPendingReveal([false, false]);
+
+      // revealTab exits cleanly when button or tablist is absent.
+      firstCtrl.revealTab('missing');
+      first.list.remove();
+      firstCtrl.revealTab('a');
+      first.root.prepend(first.list);
+
+      // Measure menu tabs so 'b' collapses, clear pending remeasure via onUpdated, open menu,
+      // then drop menuMode in onUpdated without prior close (exercising line 356-358).
+      firstCtrl.measureTabScrollEdges();
+      firstCtrl.onUpdated(new Map());
+      expect(firstCtrl.collapsedTabs.size).to.be.greaterThan(0);
+      await firstCtrl.openOverflow();
+      expect(firstCtrl.menuOpen).to.equal(true);
+      first.state.overflow = 'scroll';
+      firstCtrl.onUpdated(new Map([['overflow', 'menu']]));
+      expect(firstCtrl.menuOpen).to.equal(false);
+
+      // Re-enter menu mode, cancel openOverflow while awaiting host.updateComplete.
+      first.state.overflow = 'menu';
+      firstCtrl.measureTabScrollEdges();
+      firstCtrl.onUpdated(new Map());
+      first.holdUpdateComplete();
+      const canceledOpen = firstCtrl.openOverflow();
+      await waitUntil(() => firstCtrl.menuOpen, 'openOverflow reached await updateComplete');
+      firstCtrl.closeOverflow(false);
+      first.releaseUpdateComplete();
+      await canceledOpen;
+      expect(firstCtrl.menuOpen).to.equal(false);
+
+      // Remove overflow-menu panel before updateComplete resolves so openOverflow closes cleanly.
+      first.menu.remove();
+      await firstCtrl.openOverflow();
+      expect(firstCtrl.menuOpen).to.equal(false);
+      first.root.append(first.menu);
+
+      // Drawer trigger when overflow-drawer is missing, and when host disconnects while drawer lazy-loads.
+      const drawerGroup = await createGroup({ overflow: 'drawer', mobileBreakpoint: '400px', width: '240px' });
+      const drawerTrigger = () => drawerGroup.shadowRoot!.querySelector<HTMLButtonElement>('[data-drawer-trigger]')!;
+      await waitUntil(() => drawerTrigger() !== null, 'drawer trigger rendered');
+      const drawerEl = drawerGroup.shadowRoot!.querySelector<HTMLElement>('[part="overflow-drawer"]')!;
+      drawerEl.remove();
+      drawerTrigger().click();
+      await Promise.resolve();
+      expect(drawerTrigger().getAttribute('aria-expanded')).to.equal('false');
+
+      // Re-attach the upgraded drawer, disconnect the host, and click the trigger so openDrawer exits at line 856.
+      const triggerBtn = drawerTrigger();
+      drawerGroup.shadowRoot!.append(drawerEl);
+      drawerGroup.remove();
+      triggerBtn.click();
+      await twoFrames();
+      expect(drawerGroup.isConnected).to.equal(false);
+      expect(triggerBtn.getAttribute('aria-expanded')).to.equal('false');
+
+      firstCtrl.onDisconnected();
+      secondCtrl.onDisconnected();
+    } finally {
+      first.hostEl.remove();
+      second.hostEl.remove();
+    }
   });
 });
