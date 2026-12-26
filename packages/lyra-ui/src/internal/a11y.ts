@@ -1,12 +1,5 @@
 import { tag } from './prefix.js';
 
-export { composedParentElement } from './active-element.js';
-export {
-  isAccessibilitySubtreeExcluded,
-  isAccessibilityVisible,
-  isAccessibilityVisibilityHidden,
-} from './accessibility-exposure.js';
-
 const NEXT_ID_STATE = Symbol.for('@aceshooting/lyra-ui.next-id-state.v1');
 
 interface NextIdState {
@@ -124,6 +117,4 @@ export function hasRealContent(nodes: Iterable<Node>): boolean {
   }
   return false;
 }
-
-export { srOnly, visuallyHidden } from './a11y.styles.js';
 

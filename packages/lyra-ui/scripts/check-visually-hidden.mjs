@@ -3,8 +3,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { maskTemplateHtmlComments } from './html-comments.mjs';
 import { stripJsComments } from './lib/source-text.mjs';
 
-// `src/internal/a11y.styles.ts` (also re-exported by `src/internal/a11y.ts`) exports a shared
-// `srOnly` css block that defines the `.sr-only`
+// `src/internal/a11y.styles.ts` exports a shared `srOnly` css block that defines the `.sr-only`
 // visually-hidden class (position: absolute, clip-path: inset(50%), a hairline box). A component
 // only gets that rule if it composes `srOnly` into its own `static override styles` -- the class
 // name alone renders as ordinary visible content otherwise, since Lit's shadow-scoped stylesheets
@@ -14,8 +13,8 @@ import { stripJsComments } from './lib/source-text.mjs';
 // template ever applies the `sr-only` class (a static `class="...sr-only..."` attribute, or a
 // `class=${...}` binding whose expression contains a quoted string with an `sr-only` token), and
 // -- only for files that do -- requires ONE of two remediations:
-//   1. The file imports `srOnly` from `internal/a11y.styles.js` (or `internal/a11y.js`) and
-//      composes it into `static override styles` (`time-input.class.ts` is the reference shape), or
+//   1. The file imports `srOnly` from `internal/a11y.styles.js` and composes it into
+//      `static override styles` (`time-input.class.ts` is the reference shape), or
 //   2. The sibling `*.styles.ts` file declares its own matching `.sr-only { ... }` rule
 //      (`pagination.class.ts`/`pagination.styles.ts` is the reference shape -- a component that
 //      only ever applies the class to one specific `[part]` may prefer a scoped selector over the
@@ -95,22 +94,22 @@ export function rendersSrOnlyClass(source) {
   return dynamicAttributeExpressions(text, 'class').some((expr) => QUOTED_SR_ONLY_TOKEN_RE.test(expr));
 }
 
-/** The local name `source` gives the named export of a `.../internal/a11y.styles.js` or
- *  `.../internal/a11y.js` specifier (undefined when it does not import it), tolerating an `as`
- *  alias and a multi-line named-import list (`menu-item.class.ts`'s own a11y.js import is one).
+/** The local name `source` gives the named export of a `.../internal/a11y.styles.js` specifier
+ *  (undefined when it does not import it), tolerating an `as` alias and a multi-line named-import
+ *  list.
  *
  *  Matches each `import { ... } from '...'` statement one at a time (the closing brace ends the
  *  match before the following `from` clause is even inspected), then filters to the specifier --
- *  rather than folding "ends with internal/a11y.js" into one non-greedy regex, which would let the
- *  lazy `{...}` span jump clean over an EARLIER, unrelated import statement (its own `}  from
- *  '...'` doesn't satisfy the a11y.js suffix, so a single combined pattern keeps expanding right
- *  through the next statement's opening `import {` looking for one that does) and silently fold two
- *  or more real import statements into one bogus captured name list. */
+ *  rather than folding "ends with internal/a11y.styles.js" into one non-greedy regex, which would
+ *  let the lazy `{...}` span jump clean over an EARLIER, unrelated import statement (its own `}
+ *  from '...'` doesn't satisfy the a11y.styles.js suffix, so a single combined pattern keeps
+ *  expanding right through the next statement's opening `import {` looking for one that does) and
+ *  silently fold two or more real import statements into one bogus captured name list. */
 function localNameFromA11y(source, exportName) {
   const importRe = /import\s*\{([\s\S]*?)\}\s*from\s*['"]([^'"]*)['"]/g;
   let match;
   while ((match = importRe.exec(source))) {
-    if (!match[2].endsWith('internal/a11y.styles.js') && !match[2].endsWith('internal/a11y.js')) continue;
+    if (!match[2].endsWith('internal/a11y.styles.js')) continue;
     const names = match[1]
       .split(',')
       .map((name) => name.trim().replace(/^type\s+/, ''))
@@ -123,7 +122,7 @@ function localNameFromA11y(source, exportName) {
   return undefined;
 }
 
-/** Whether `source` imports the named export from `internal/a11y.styles.js` or `internal/a11y.js`. */
+/** Whether `source` imports the named export from `internal/a11y.styles.js`. */
 export function importsFromA11y(source, exportName) {
   return localNameFromA11y(source, exportName) !== undefined;
 }
@@ -181,13 +180,13 @@ if (isMainModule(import.meta.url)) {
     );
     for (const finding of findings) console.error(`- ${finding}`);
     console.error(
-      '\nEither compose the shared `srOnly` export from `internal/a11y.styles.js` (or `internal/a11y.js`) into `static override ' +
+      '\nEither compose the shared `srOnly` export from `internal/a11y.styles.js` into `static override ' +
         "styles` (import it alongside the component's own styles, add it to the array -- " +
         '`time-input.class.ts` is the reference shape), or declare a matching `.sr-only { ... }` rule ' +
         "in the component's own sibling `*.styles.ts` file if it needs a selector scoped to one " +
         "specific part (`pagination.class.ts`/`pagination.styles.ts` is the reference shape). A class " +
         'name alone renders as ordinary visible content -- Lit shadow-scoped stylesheets never leak in ' +
-        'from a sibling component or from `internal/a11y.ts`\'s own never-adopted `css` template.',
+        'from a sibling component or from `internal/a11y.styles.ts`\'s own never-adopted `css` template.',
     );
     process.exitCode = 1;
   } else {

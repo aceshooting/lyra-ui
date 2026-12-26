@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 it('reads focus safely in a realm without a global document', async () => {
-  const moduleUrl = new URL('./overlay-manager.ts', import.meta.url).href;
+  const moduleUrl = new URL('./overlay-stack.ts', import.meta.url).href;
   const source = `
     const hasDocument = typeof document !== 'undefined';
     import(${JSON.stringify(moduleUrl)}).then(({ deepActiveElement }) => {

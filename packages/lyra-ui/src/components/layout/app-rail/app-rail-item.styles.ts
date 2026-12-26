@@ -3,7 +3,7 @@ import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { forcedColorsInsetFocus, forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, disclosureChevron, focusRing, focusRingInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 

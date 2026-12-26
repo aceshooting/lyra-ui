@@ -37,8 +37,3 @@ export function activateNonmodalOverlay(options: NonmodalOverlayActivationOption
     },
   });
 }
-
-export {
-  composedContains,
-  deepActiveElement,
-} from './overlay-stack.js';

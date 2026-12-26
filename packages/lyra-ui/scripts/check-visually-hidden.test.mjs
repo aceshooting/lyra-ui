@@ -144,7 +144,7 @@ test('a line comment is not markup, while a URL in a template hides nothing', ()
 
 test('composition accepts an aliased import and a styles field without override', () => {
   const source = (imported, field, entry) =>
-    `import { ${imported} } from '../../../internal/a11y.js';\nclass X { static ${field} = [base, ${entry}]; }`;
+    `import { ${imported} } from '../../../internal/a11y.styles.js';\nclass X { static ${field} = [base, ${entry}]; }`;
   assert.equal(composesSharedSrOnly(source('srOnly', 'styles', 'srOnly')), true);
   assert.equal(composesSharedSrOnly(source('srOnly as hidden', 'override styles: CSSResultGroup', 'hidden')), true);
   assert.equal(composesSharedSrOnly(source('srOnly as hidden', 'styles', 'srOnly')), false);
@@ -153,9 +153,13 @@ test('composition accepts an aliased import and a styles field without override'
 
 // -- importsFromA11y -------------------------------------------------------------------------
 
-test('finds srOnly imported alone from a11y.js', () => {
+test('rejects srOnly imported from internal/a11y.js now that a11y.styles.js is canonical', () => {
   const source = "import { srOnly } from '../../../internal/a11y.js';";
-  assert.equal(importsFromA11y(source, 'srOnly'), true);
+  assert.equal(importsFromA11y(source, 'srOnly'), false);
+  assert.equal(
+    composesSharedSrOnly(`${source}\nclass X { static override styles = [base, srOnly]; }`),
+    false,
+  );
 });
 
 test('finds srOnly imported directly from a11y.styles.js', () => {
@@ -167,23 +171,23 @@ test('finds srOnly imported directly from a11y.styles.js', () => {
   );
 });
 
-test('finds srOnly imported alongside other named exports from a11y.js', () => {
-  const source = "import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';";
+test('finds srOnly imported alongside other named exports from a11y.styles.js', () => {
+  const source = "import { srOnly, visuallyHidden } from '../../../internal/a11y.styles.js';";
   assert.equal(importsFromA11y(source, 'srOnly'), true);
 });
 
-test('finds srOnly across a multi-line named-import list (menu-item.class.ts\'s own a11y.js import shape)', () => {
+test('finds srOnly across a multi-line named-import list from a11y.styles.js', () => {
   const source = [
     'import {',
-    '  composedParentElement,',
+    '  visuallyHidden,',
     '  srOnly,',
-    "} from '../../../internal/a11y.js';",
+    "} from '../../../internal/a11y.styles.js';",
   ].join('\n');
   assert.equal(importsFromA11y(source, 'srOnly'), true);
 });
 
-test('returns false when a11y.js is imported but srOnly is not among the names', () => {
-  const source = "import { hasRealContent } from '../../../internal/a11y.js';";
+test('returns false when a11y.styles.js is imported but srOnly is not among the names', () => {
+  const source = "import { visuallyHidden } from '../../../internal/a11y.styles.js';";
   assert.equal(importsFromA11y(source, 'srOnly'), false);
 });
 
@@ -195,17 +199,18 @@ test('returns false when srOnly only ever comes from an unrelated module', () =>
 test('is not fooled by an EARLIER, unrelated import statement into folding two statements into one', () => {
   // Regression test for the real defect this checker's first draft had: agent-run.class.ts's own
   // real source imports `lit` (with a `{ ... }` named-import list) several lines before its
-  // separate, single-name `import { srOnly } from '.../a11y.js';` statement. A single non-greedy
-  // regex requiring "ends with internal/a11y.js" inside the SAME match let the lazy `{...}` span
-  // jump clean over the `lit` import's own unrelated `} from 'lit'` (which doesn't satisfy the
-  // suffix) and keep expanding into the next statement, splicing "import { srOnly" together as one
-  // bogus, un-matchable token instead of the real standalone name "srOnly". Reverting the fix (by
-  // combining both conditions into one non-greedy `import\s*\{([\s\S]*?)\}\s*from\s*['"][^'"]*
-  // internal\/a11y\.js['"]` pattern) reproduces a false negative here.
+  // separate, single-name `import { srOnly } from '.../a11y.styles.js';` statement. A single
+  // non-greedy regex requiring "ends with internal/a11y.styles.js" inside the SAME match let the
+  // lazy `{...}` span jump clean over the `lit` import's own unrelated `} from 'lit'` (which
+  // doesn't satisfy the suffix) and keep expanding into the next statement, splicing
+  // "import { srOnly" together as one bogus, un-matchable token instead of the real standalone
+  // name "srOnly". Reverting the fix (by combining both conditions into one non-greedy
+  // `import\s*\{([\s\S]*?)\}\s*from\s*['"][^'"]*internal\/a11y\.styles\.js['"]` pattern)
+  // reproduces a false negative here.
   const source = [
     "import { html, nothing, type TemplateResult } from 'lit';",
     "import { property, state } from 'lit/decorators.js';",
-    "import { srOnly } from '../../../internal/a11y.js';",
+    "import { srOnly } from '../../../internal/a11y.styles.js';",
   ].join('\n');
   assert.equal(importsFromA11y(source, 'srOnly'), true);
 });
@@ -283,7 +288,7 @@ export class LyraInput extends LyraElement {
 const AFTER_FIX_SHARED_SR_ONLY_SHAPE = `
 import { html, nothing } from 'lit';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './input.styles.js';
 
 export class LyraInput extends LyraElement {

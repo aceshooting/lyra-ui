@@ -19,9 +19,9 @@ import { renderInertPresentation } from '../../../internal/inert-presentation.js
 import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import {
   activateOverlay,
-  collectFocusableElements,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import {
   readPersistedState,
   writePersistedState,

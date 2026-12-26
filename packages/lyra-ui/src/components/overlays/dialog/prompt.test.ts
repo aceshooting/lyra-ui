@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { prompt } from './prompt.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { setLyraLocale } from '../../../internal/localization-runtime.js';
-import { deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import type { LyraButton } from '../../lr-button.js';
@@ -46,7 +46,7 @@ async function ready(dialog: LyraDialog): Promise<LyraInput> {
   await dialog.updateComplete;
   const field = fieldOf(dialog);
   await field.updateComplete;
-  await waitUntil(() => deepActiveElement() === nativeOf(field), 'focus moves to the text field');
+  await waitUntil(() => deepActiveElementIn(document) === nativeOf(field), 'focus moves to the text field');
   return field;
 }
 
@@ -130,12 +130,12 @@ it('keeps focus and completion with the nested dialog until control returns to t
   void result.then(() => { settled = true; });
   try {
     await child.show();
-    expect(deepActiveElement() === action).to.equal(true);
+    expect(deepActiveElementIn(document) === action).to.equal(true);
     await child.close('confirm');
     expect(dialog.open).to.equal(true);
     expect(dialog.isConnected).to.equal(true);
     expect(settled).to.equal(false);
-    await waitUntil(() => deepActiveElement() === nativeOf(field), 'focus returns to the prompt field');
+    await waitUntil(() => deepActiveElementIn(document) === nativeOf(field), 'focus returns to the prompt field');
 
     await sendKeys({ press: 'Enter' });
     expect(await result).to.equal('Draft');
@@ -184,7 +184,7 @@ it('keeps the dialog open with the validate() message until the value passes', a
     open: dialog.open,
     errorText: field.errorText,
     invalid: nativeOf(field).getAttribute('aria-invalid'),
-    focused: deepActiveElement() === nativeOf(field),
+    focused: deepActiveElementIn(document) === nativeOf(field),
   };
   await sendKeys({ type: 'A' });
   await field.updateComplete;

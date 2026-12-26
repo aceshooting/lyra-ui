@@ -13,9 +13,9 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import {
   activateOverlay,
-  collectFocusableElements,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { nextId } from '../../../internal/a11y.js';

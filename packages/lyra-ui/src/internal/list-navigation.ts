@@ -5,11 +5,6 @@ import { isModifiedOrComposingKey } from './key-guards.js';
 import { finiteCount } from './numbers.js';
 import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
 
-export {
-  isHandledOrComposingKey, isModifiedLinkClick, isModifiedOrComposingKey, isPopupOpenShortcut, isRepeatedActivationKey,
-  shouldIgnoreActivationKey, shouldIgnoreNavigationKey,
-} from './key-guards.js';
-
 export interface ListMoveOptions {
   count: number;
   current: number;

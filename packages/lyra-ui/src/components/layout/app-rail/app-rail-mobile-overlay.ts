@@ -4,7 +4,6 @@ import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import {
   activateOverlay,
-  collectFocusableElements,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
@@ -13,7 +12,7 @@ import {
   cancelDeferredFocusReturn,
   type DeferredFocusReturnPass,
 } from '../../../internal/deferred-focus-return.js';
-import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements, focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
 import {

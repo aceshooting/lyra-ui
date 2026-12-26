@@ -710,10 +710,3 @@ export function suspendLyraModalsFor(externalModal: HTMLElement): () => void {
     stopModalStateIfIdle(entry.state);
   };
 }
-
-export {
-  collectAutofocusElements,
-  collectFocusableElements,
-  composedContains,
-  deepActiveElement,
-} from './overlay-stack.js';
