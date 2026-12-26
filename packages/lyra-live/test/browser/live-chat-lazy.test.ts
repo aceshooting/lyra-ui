@@ -169,4 +169,36 @@ describe('lr-live-chat lazy parts', () => {
     expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === liveDashboardCatalog).to.equal(true);
     expect(element.shadowRoot?.querySelector('[data-view-pending]') === null).to.equal(true);
   });
+
+  it('registers mode switch, compact overflow menu, and browser-mode key controls on first render', async function () {
+    this.timeout(30_000);
+    for (const tag of ['lr-segmented', 'lr-dropdown', 'lr-dropdown-item', 'lr-input', 'lr-checkbox']) {
+      expect(defined(tag), tag).to.equal(false);
+    }
+    const summary = {
+      conversationId: 'conv-00000002',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      mode: 'hosted' as const,
+      provider: 'fake',
+      model: 'model-a',
+      firstPrompt: 'Compact',
+      turns: 1,
+    };
+    const element = await fixture<LyraLiveChatElement>(html`
+      <lr-live-chat
+        style="display: block; width: 320px;"
+        mode="browser"
+        storage-namespace="lyra-live-lazy-test"
+        remember-key
+        .modes=${['server', 'browser']}
+        .history=${memoryStore([summary])}
+      ></lr-live-chat>
+    `);
+    await elementUpdated(element);
+    await registered('lr-segmented', 'lr-dropdown', 'lr-dropdown-item', 'lr-input', 'lr-checkbox');
+    for (const tag of ['lr-segmented', 'lr-dropdown', 'lr-dropdown-item', 'lr-input', 'lr-checkbox']) {
+      expect(defined(tag), tag).to.equal(true);
+    }
+  });
 });

@@ -321,6 +321,13 @@ describe('lr-barcode-scanner', () => {
       );
       const initialPoliteCount = announcements('polite').length;
       const receivedFormats: Array<readonly string[] | undefined> = [];
+      class CustomDecoderPayload {
+        constructor(readonly tag: string) {}
+      }
+      const rawPayload = new CustomDecoderPayload('decoder-raw-1');
+      const rect = typeof DOMRectReadOnly === 'function'
+        ? new DOMRectReadOnly(1, 2, 30, 40)
+        : ({ x: 1, y: 2, width: 30, height: 40 } as DOMRectReadOnly);
       let callCount = 0;
 
       el.decoder = async (_source, { formats }) => {
@@ -328,7 +335,13 @@ describe('lr-barcode-scanner', () => {
         receivedFormats.push(formats);
         if (callCount <= 2) {
           return [
-            { value: 'SAME-QR-001', format: 'qr_code', cornerPoints: [{ x: 2, y: 4 }] },
+            {
+              value: 'SAME-QR-001',
+              format: 'qr_code',
+              raw: rawPayload,
+              boundingBox: rect,
+              cornerPoints: [{ x: 2, y: 4 }],
+            },
             { value: 'IGNORED-CODE39', format: 'code_39' },
           ];
         }
@@ -357,7 +370,13 @@ describe('lr-barcode-scanner', () => {
         'qr_code:SAME-QR-001',
         'ean_13:DIFF-EAN-999',
       ]);
+      expect(Object.isFrozen(detections[0]!)).to.equal(true);
+      expect(Object.isFrozen(detections[0]!.cornerPoints!)).to.equal(true);
+      expect(Object.isFrozen(detections[0]!.cornerPoints![0]!)).to.equal(true);
       expect(detections[0]!.cornerPoints).to.deep.equal([{ x: 2, y: 4 }]);
+      expect(detections[0]!.raw).to.equal(rawPayload);
+      expect(detections[0]!.boundingBox?.width).to.equal(30);
+      expect(detections[0]!.boundingBox?.height).to.equal(40);
       const politeMessages = announcements('polite').slice(initialPoliteCount);
       expect(politeMessages.some((m) => m.includes('SAME-QR-001'))).to.equal(true);
       expect(politeMessages.some((m) => m.includes('DIFF-EAN-999'))).to.equal(true);

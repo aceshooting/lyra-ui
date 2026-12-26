@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -202,6 +203,17 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     barcodeScannerUploadImage: LYRA_DEFAULT_barcodeScannerUploadImage,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  protected static override collectionSupport = eventCollectionSupport;
+
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-detect',
+  ]);
+
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    // `raw` preserves the opaque native `DetectedBarcode` or custom decoder payload by identity.
+    'lr-detect': Object.freeze(['raw']),
+  });
 
   static override styles = [LyraElement.styles, sizes, styles];
 
