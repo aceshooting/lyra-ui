@@ -18,6 +18,7 @@ import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -752,8 +753,29 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   // Source status only ever speaks politely (loading); a failed page is announced by the nested table.
   private readonly statusAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'knowledge-base');
+    const sources = this.sourceMode ? this.sourceRows : this.normalizedSources;
+    if (
+      sources.length > 0 &&
+      (!customElements.get(tag('badge')) || !customElements.get(tag('dropdown')))
+    ) {
+      const table = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(tag('table'));
+      if (table) {
+        trackLazyChildLoad(
+          this,
+          Promise.resolve(table.updateComplete).then(() => {
+            const tableRoot = table.shadowRoot;
+            return tableRoot ? loadLazyChildren('knowledge-base', tableRoot) : undefined;
+          }),
+        );
+      }
+    }
     const loading = this.sourceMode && !this.sourceResult && !this.sourcePages.state.error && !this.sourceFailure;
     this.statusAnnouncements.transition('source-status', loading ? 'loading' : 'idle', loading ? this.localize('loading') : '');
     for (const [dropdown, admission] of this.openActionMenus) {

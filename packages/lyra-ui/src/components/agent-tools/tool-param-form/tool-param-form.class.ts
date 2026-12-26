@@ -10,6 +10,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { state } from 'lit/decorators.js';
@@ -764,14 +765,15 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       if (select) {
         if (prop.type === 'array') {
           const next = Array.isArray(effective) ? (effective as string[]) : [];
-          const shown = select.value as unknown as readonly string[];
-          if (shown.length !== next.length || shown.some((entry, index) => entry !== next[index])) select.value = next;
+          const shown = Array.isArray(select.value) ? (select.value as unknown as readonly string[]) : undefined;
+          if (!shown || shown.length !== next.length || shown.some((entry, index) => entry !== next[index])) select.value = next;
         } else {
           const next = prop.type === 'boolean'
             ? effective === true ? 'true' : effective === false ? 'false' : ''
             : typeof effective === 'string' ? effective : null;
           // `value` reads '' both for a selected empty option and for no selection.
-          const shown = (select.value as unknown as string) || (select.selectedOptions.length > 0 ? '' : null);
+          const selectedOptions = select.selectedOptions;
+          const shown = (select.value as unknown as string) || (selectedOptions && selectedOptions.length > 0 ? '' : null);
           if (shown !== next) select.value = next;
         }
       }
@@ -966,8 +968,21 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     }
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const lazyPending = loadLazyChildren('tool-param-form', this.renderRoot);
+    if (lazyPending) {
+      trackLazyChildLoad(
+        this,
+        lazyPending.then(() => {
+          if (this.isConnected) this.validityController.refreshAnchor();
+        }),
+      );
+    }
     if (this.pendingNestedValueSync) {
       this.pendingNestedValueSync = false;
       this.syncNestedControlValues();

@@ -168,7 +168,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) {
       this.forwardGeneration = (this.forwardGeneration ?? 0) + 1;
-      this.activeChild()?.requestUpdate();
+      this.activeChild()?.requestUpdate?.();
     } else if ((args[0] === 'activeTab' && this.activeTab !== args[1]) || (args[0] === 'withoutIngestion' && this.withoutIngestion !== args[1])) {
       this.forwardGeneration = (this.forwardGeneration ?? 0) + 1;
     }

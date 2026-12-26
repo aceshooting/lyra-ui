@@ -130,6 +130,7 @@ describe('lr-tool-param-form prototype safety, enum selection, reset, limits, an
     `);
     const form = wrapper.querySelector('form')!;
     const el = form.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+    await el.updateComplete;
     const outside = wrapper.querySelector<HTMLButtonElement>('.outside')!;
     const modeSelect = field(el, 'mode').querySelector<LyraSelect>('lr-select')!;
     const unitsSelect = field(el, 'units').querySelector<LyraSelect>('lr-select')!;

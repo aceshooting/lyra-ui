@@ -5,6 +5,7 @@ import { html, noChange, nothing, type TemplateResult, type PropertyValues } fro
 import { property, state } from 'lit/decorators.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { Announcer } from '../../../internal/announcer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import type { ShikiLanguageInput, ShikiLanguageLoader, ShikiLanguageSource } from '../../lr-code-block.js';
@@ -62,6 +63,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   // Declared by each concrete tag, as the Markdown elements do, so each tag's own manifest entry
   // carries the header option.
   abstract codeBlockHeader: boolean;
+  protected abstract readonly lazyChildrenOwner: string;
 
   /** Trailing-edge coalesce window, in ms, for `content` updates -- see the
    *  class doc. */
@@ -261,8 +263,13 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     }
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.effectiveMarkdown) ensureLazyChildren(this, this.lazyChildrenOwner);
     // Markdown announces its own settled content.
     if (changed.has('displayedContent') && !this.effectiveMarkdown && this.isConnected) {
       this.emit('lr-content-settled', null);
@@ -318,7 +325,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
       .linkSchemes=${this.linkSchemes}
       .fenceRenderers=${this.fenceRenderers}
       .internalLinkPrefix=${this.internalLinkPrefix}
-      .headingOffset=${this.headingOffset}
+      heading-offset=${this.headingOffset}
       .withoutSyntaxHighlighting=${this.withoutSyntaxHighlighting}
       .headingAnchors=${this.headingAnchors}
       .math=${this.math}

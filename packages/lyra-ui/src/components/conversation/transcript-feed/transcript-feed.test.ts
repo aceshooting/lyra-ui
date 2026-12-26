@@ -314,10 +314,18 @@ it('normalizes a NaN max-rendered-entries to the bounded default', async () => {
 });
 
 it('retains zero as an explicit full-history rendering opt-in', async () => {
-  const el = (await fixture(html`<lr-transcript-feed max-rendered-entries="0"></lr-transcript-feed>`)) as LyraTranscriptFeed;
-  el.entries = Array.from({ length: 501 }, (_, index) => ({ id: String(index), text: String(index) }));
+  const el = (await fixture(html`<lr-transcript-feed max-rendered-entries="0" style="height: 240px;"></lr-transcript-feed>`)) as LyraTranscriptFeed;
+  el.entries = Array.from({ length: 501 }, (_, index) => ({ id: String(index), text: `turn-${index}` }));
   await el.updateComplete;
-  expect(entryEls(el)).to.have.lengthOf(501);
+  expect(el.maxRenderedEntries).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[part="window-notice"]') === null).to.be.true;
+  expect(entryEls(el).length).to.be.lessThan(501);
+  expect(el.shadowRoot!.querySelector('[part="log"]')!.textContent).to.contain('turn-500');
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  base.scrollTop = 0;
+  base.dispatchEvent(new Event('scroll'));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="log"]')!.textContent).to.contain('turn-0');
 });
 
 it('uses first-wins identity and rejects malformed transcript ids or text from rendering and announcements', async () => {

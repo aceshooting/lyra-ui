@@ -724,6 +724,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'drilldown-panel');
     ensureLazyChildren(this, DRILLDOWN_CHILDREN);
     const nextLimits = new Map(this.currentLimitAnnouncements());
     if (this.announcementsArmed) {
@@ -745,8 +746,12 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
    *  focused control survives, or once focus has moved outside the panel on purpose. */
   private async repairFocus(repair: DrilldownFocusRepair): Promise<void> {
     const generation = ++this.focusGeneration;
+    if (this.renderRoot.querySelector(':not(:defined)')) {
+      await this.updateComplete;
+      if (!this.isConnected || generation !== this.focusGeneration) return;
+    }
     const children = this.renderRoot.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
-      '[part="breadcrumb-item"], [part="tabs"], [part="previous-button"], [part="next-button"]'
+      '[part="breadcrumb-item"], [part="tabs"], [part="previous-button"], [part="next-button"], [part="entity-item"], [part="evidence-item"], [part="document-item"]'
     );
     await Promise.all(Array.from(children, (child) => child.updateComplete ?? Promise.resolve()));
     if (!this.isConnected || generation !== this.focusGeneration) return;

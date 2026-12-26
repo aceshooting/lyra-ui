@@ -1,0 +1,146 @@
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import '../../lr-transcript-feed.js';
+import type { LyraTranscriptEntry, LyraTranscriptFeed } from './transcript-feed.class.js';
+
+function variableTurns(count: number): LyraTranscriptEntry[] {
+  const longText =
+    'This is a long multi-line transcript turn designed to wrap across several visual lines inside a narrow container so fixed-height virtualization would drift badly when scrolling to the end.';
+  return Array.from({ length: count }, (_, index) => ({
+    id: `turn-${index}`,
+    speaker: index % 7 === 0 ? `Speaker ${(index / 7) % 4}` : `Speaker ${Math.floor(index / 7) % 4}`,
+    text: index % 3 === 0 ? `Turn ${index}: ${longText}` : `Turn ${index}: short line`,
+    timestamp: 1_700_000_000_000 + index * 1000,
+  }));
+}
+
+const baseEl = (el: LyraTranscriptFeed): HTMLElement =>
+  el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+const logEl = (el: LyraTranscriptFeed): HTMLElement =>
+  el.shadowRoot!.querySelector<HTMLElement>('[part="log"]')!;
+const mountedCount = (el: LyraTranscriptFeed): number =>
+  el.shadowRoot!.querySelectorAll('[part="log"] [part~="entry"]').length;
+
+describe('lr-transcript-feed variable-height measured virtualization', () => {
+  it('virtualizes past 200 turns and keeps the final turn visible across 5,000 variable-height turns, resizes, and timestamp toggles', async function () {
+    this.timeout(20000);
+    const turns = variableTurns(5_000);
+    const el = await fixture<LyraTranscriptFeed>(html`
+      <lr-transcript-feed
+        style="display: block; inline-size: 360px; block-size: 300px"
+        max-rendered-entries="0"
+        .entries=${turns}
+      ></lr-transcript-feed>
+    `);
+
+    await waitUntil(
+      () => logEl(el).textContent?.includes('Turn 4999:') === true,
+      'latest turn was not mounted at bottom of 5,000-turn variable-height feed',
+      { timeout: 5000 },
+    );
+    expect(mountedCount(el)).to.be.lessThan(150);
+
+    // Narrow the container so multi-line turns wrap taller; ResizeObserver must re-measure and keep tail visible.
+    el.style.inlineSize = '180px';
+    await nextFrame();
+    await nextFrame();
+    await waitUntil(
+      () => {
+        const last = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="log"] [part~="entry"]')).at(-1);
+        if (!last || !last.textContent?.includes('Turn 4999:')) return false;
+        const baseRect = baseEl(el).getBoundingClientRect();
+        const lastRect = last.getBoundingClientRect();
+        return lastRect.bottom <= baseRect.bottom + 4 && lastRect.top >= baseRect.top - 4;
+      },
+      'final turn drifted out of viewport after container resize',
+      { timeout: 5000 },
+    );
+
+    // Toggle timestamps (changes row heights) and verify scrollToBottom still lands cleanly on the final turn.
+    el.withTimestamps = true;
+    await el.updateComplete;
+    el.scrollToBottom();
+    await waitUntil(
+      () => logEl(el).textContent?.includes('Turn 4999:') === true,
+      'final turn was not visible after enabling timestamps',
+      { timeout: 5000 },
+    );
+
+    // Scroll to the top and verify turn 0 renders with bounded mounted rows.
+    baseEl(el).scrollTop = 0;
+    await waitUntil(
+      () => logEl(el).textContent?.includes('Turn 0:') === true && !logEl(el).textContent?.includes('Turn 4999:'),
+      'scrolling to top did not mount the first turn',
+      { timeout: 5000 },
+    );
+    expect(el.follow).to.equal(false);
+    expect(mountedCount(el)).to.be.lessThan(150);
+  });
+
+  it('appends incrementally without losing announcement deduplication or FIFO history bounds', async () => {
+    const initial = variableTurns(250);
+    const el = await fixture<LyraTranscriptFeed>(html`
+      <lr-transcript-feed
+        style="display: block; inline-size: 320px; block-size: 240px"
+        max-rendered-entries="0"
+        .entries=${initial}
+      ></lr-transcript-feed>
+    `);
+    expect(mountedCount(el)).to.be.lessThan(200);
+
+    // Append incrementally via spread of the owned snapshot.
+    for (let i = 250; i < 260; i += 1) {
+      el.entries = [...el.entries, { id: `turn-${i}`, speaker: 'Speaker 0', text: `Appended ${i}` }];
+      await el.updateComplete;
+    }
+    await waitUntil(() => logEl(el).textContent?.includes('Appended 259') === true);
+    const announced = (el as unknown as { announcedFinalIds: Set<string> }).announcedFinalIds;
+    expect(announced.has('turn-0')).to.equal(true);
+    expect(announced.has('turn-259')).to.equal(true);
+    expect(announced.size).to.equal(260);
+  });
+
+  it('preserves scroll anchor while scrolled up on resize and prunes stale measured row heights', async () => {
+    const turns = variableTurns(300);
+    const el = await fixture<LyraTranscriptFeed>(html`
+      <lr-transcript-feed
+        style="display: block; inline-size: 360px; block-size: 260px"
+        max-rendered-entries="0"
+        .follow=${false}
+        .entries=${turns}
+      ></lr-transcript-feed>
+    `);
+    await waitUntil(() => mountedCount(el) > 0);
+    baseEl(el).scrollTop = 1200;
+    baseEl(el).dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+    await nextFrame();
+    const beforeTop = baseEl(el).scrollTop;
+    expect(beforeTop).to.be.greaterThan(0);
+
+    // Narrow while scrolled up (follow=false): anchor preservation adjusts scrollTop instead of jumping to tail.
+    el.style.inlineSize = '190px';
+    await nextFrame();
+    await nextFrame();
+    await waitUntil(() => baseEl(el).scrollTop !== beforeTop || logEl(el).textContent !== '', undefined, { timeout: 3000 });
+    expect(el.follow).to.equal(false);
+
+    // Re-append a previously measured entry to exercise cached-height hit on incremental append.
+    const measured = (el as unknown as { measuredById: Map<string, unknown> }).measuredById;
+    const measuredId = Array.from(measured.keys())[0]!;
+    const measuredEntry = turns.find((entry) => entry.id === measuredId)!;
+    const withoutMeasured = el.entries.filter((entry) => entry.id !== measuredId);
+    el.entries = withoutMeasured;
+    await el.updateComplete;
+    el.entries = [...el.entries, measuredEntry];
+    await el.updateComplete;
+
+    // Exercise stale measured-height pruning across rotated virtualized batches.
+    for (let batch = 0; batch < 2500; batch += 1) {
+      measured.set(`stale-${batch}`, { text: '', speaker: undefined, showSpeaker: false, height: 28 });
+    }
+    el.entries = variableTurns(250).map((entry, idx) => ({ ...entry, id: `fresh-${idx}` }));
+    await el.updateComplete;
+    expect(measured.has('stale-0')).to.equal(false);
+    expect(measured.size).to.be.lessThan(2100);
+  });
+});

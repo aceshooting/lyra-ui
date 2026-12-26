@@ -137,8 +137,11 @@ interface NodeLookup {
   byKey?: Map<string, MutableNode>;
   byString?: Map<string, MutableNode>;
   byNumber?: Map<number, MutableNode>;
+  byDateDay?: Map<number, MutableNode>;
   blankChild?: MutableNode;
 }
+
+const MAX_DATE_RAW_CACHE = 4_096;
 
 interface Member {
   readonly key: string;
@@ -201,6 +204,9 @@ interface ModelInternals extends PivotModel {
   readonly colNodes: readonly PivotNode[];
   readonly rowPaths: Int32Array;
   readonly colPaths: Int32Array;
+  readonly rowRecStart: Int32Array | undefined;
+  readonly rowRecEnd: Int32Array | undefined;
+  readonly rowRecordOrder: Uint32Array | undefined;
   readonly measureColumns: readonly MeasureColumn[];
   readonly rowMarginValues: readonly (number | null)[];
   readonly colMarginValues: readonly (number | null)[];
@@ -508,11 +514,18 @@ class MeasureAccumulatorBank {
     colPaths: Int32Array,
     R: number,
     C: number,
+    rMin: number,
+    rMax: number,
+    cMin: number,
+    cMax: number,
     rowSlot: Int32Array,
     colSlot: Int32Array,
     nCols: number,
     recordCount: number,
     cellSkip: Uint8Array | undefined,
+    recordOrder?: Uint32Array,
+    sliceStarts?: readonly number[],
+    sliceEnds?: readonly number[],
   ): void {
     const agg = this.aggregation;
     const isSumAvg = col.kind === 'numeric' && (agg === 'sum' || agg === 'avg');
@@ -526,13 +539,13 @@ class MeasureAccumulatorBank {
     const flags = col.kind === 'present' ? col.flags : undefined;
     const distinctVals = col.kind === 'distinct' ? col.values : undefined;
     const isMin = agg === 'min';
-    for (let i = 0; i < recordCount; i += 1) {
+    const accumulateRecord = (i: number): void => {
       let v = 0;
       let isLarge = false;
       let absV = 0;
       if (numVals) {
         v = numVals[i]!;
-        if (v !== v) continue;
+        if (v !== v) return;
         if (isSumAvg) {
           isLarge = v > LARGE || v < -LARGE;
           absV = v < 0 ? -v : v;
@@ -541,11 +554,11 @@ class MeasureAccumulatorBank {
       const flag = flags ? flags[i]! : 1;
       const rBase = i * R;
       const cBase = i * C;
-      for (let k = 0; k < R; k += 1) {
+      for (let k = rMin; k <= rMax; k += 1) {
         const rs = rowSlot[rowPaths[rBase + k]!]!;
         if (rs < 0) continue;
         const rowOff = rs * nCols;
-        for (let j = 0; j < C; j += 1) {
+        for (let j = cMin; j <= cMax; j += 1) {
           const cs = colSlot[colPaths[cBase + j]!]!;
           if (cs < 0) continue;
           const cell = rowOff + cs;
@@ -573,7 +586,17 @@ class MeasureAccumulatorBank {
           }
         }
       }
+    };
+    if (recordOrder && sliceStarts && sliceEnds) {
+      for (let s = 0; s < sliceStarts.length; s += 1) {
+        const end = sliceEnds[s]!;
+        for (let pos = sliceStarts[s]!; pos < end; pos += 1) {
+          accumulateRecord(recordOrder[pos]!);
+        }
+      }
+      return;
     }
+    for (let i = 0; i < recordCount; i += 1) accumulateRecord(i);
   }
 
   /** Folds child slot `from` into parent slot `into` in bottom-up margin rollups so the 50k scan
@@ -998,10 +1021,59 @@ export function buildPivotModel(input: PivotInput): PivotModel {
         (parentLookup.byString ??= new Map()).set(member.value, child);
       } else if (member.rank === 0 && typeof member.value === 'number') {
         (parentLookup.byNumber ??= new Map()).set(member.value, child);
+      } else if (member.rank === 1 && typeof member.sortValue === 'number') {
+        (parentLookup.byDateDay ??= new Map()).set(member.sortValue, child);
       }
     }
     child.records += 1;
     return child;
+  };
+
+  /** Field-level raw date-string -> calendar-day cache shared across parent groups. */
+  const dateStringCaches = new Map<PivotFieldInfo, Map<string, number | null>>();
+  const dateDayForString = (raw: string, field: PivotFieldInfo): number | null => {
+    let cache = dateStringCaches.get(field);
+    if (!cache) {
+      cache = new Map();
+      dateStringCaches.set(field, cache);
+    }
+    const cached = cache.get(raw);
+    if (cached !== undefined) return cached;
+    const parsed = calendarDay(raw, field.zoneOffset);
+    const day = parsed === undefined ? null : parsed;
+    if (cache.size < MAX_DATE_RAW_CACHE) cache.set(raw, day);
+    return day;
+  };
+
+  const descendDateDay = (
+    parent: MutableNode,
+    parentLookup: NodeLookup,
+    day: number | null,
+    nodes: MutableNode[],
+    lookups: NodeLookup[],
+    banks: readonly MeasureAccumulatorBank[],
+    axisDepth: number,
+  ): MutableNode => {
+    if (day === null) {
+      if (parentLookup.blankChild) {
+        parentLookup.blankChild.records += 1;
+        return parentLookup.blankChild;
+      }
+      return descendMember(parent, BLANK, nodes, lookups, banks, axisDepth);
+    }
+    const existing = parentLookup.byDateDay?.get(day);
+    if (existing) {
+      existing.records += 1;
+      return existing;
+    }
+    return descendMember(
+      parent,
+      { key: `d:${day}`, value: new Date(day), blank: false, rank: 1, sortValue: day },
+      nodes,
+      lookups,
+      banks,
+      axisDepth,
+    );
   };
 
   const descendValue = (
@@ -1014,13 +1086,51 @@ export function buildPivotModel(input: PivotInput): PivotModel {
     axisDepth: number,
   ): MutableNode => {
     const parentLookup = lookups[parent.index]!;
-    let hit: MutableNode | undefined;
     if (raw === null || raw === undefined || raw === '' || (typeof raw === 'number' && Number.isNaN(raw))) {
-      hit = parentLookup.blankChild;
-    } else if (field.type !== 'date') {
-      if (typeof raw === 'string' && field.type === 'string') hit = parentLookup.byString?.get(raw);
-      else if (typeof raw === 'number') hit = parentLookup.byNumber?.get(raw === 0 ? 0 : raw);
+      const blank = parentLookup.blankChild;
+      if (blank) {
+        blank.records += 1;
+        return blank;
+      }
+      return descendMember(parent, BLANK, nodes, lookups, banks, axisDepth);
     }
+    if (field.type === 'date') {
+      if (typeof raw === 'string') {
+        const hit = parentLookup.byString?.get(raw);
+        if (hit) {
+          hit.records += 1;
+          return hit;
+        }
+        const child = descendDateDay(parent, parentLookup, dateDayForString(raw, field), nodes, lookups, banks, axisDepth);
+        const byString = (parentLookup.byString ??= new Map());
+        if (byString.size < MAX_DATE_RAW_CACHE) byString.set(raw, child);
+        return child;
+      }
+      const epoch = typeof raw === 'number' ? raw : typeof raw === 'object' ? readDateEpochMs(raw) : undefined;
+      if (epoch !== undefined) {
+        const normEpoch = epoch === 0 ? 0 : epoch;
+        const validEpoch = Number.isFinite(normEpoch) && Math.abs(normEpoch) <= 8.64e15;
+        if (validEpoch) {
+          const hit = parentLookup.byNumber?.get(normEpoch);
+          if (hit) {
+            hit.records += 1;
+            return hit;
+          }
+        }
+        const rawDay = validEpoch ? Math.floor((normEpoch + field.zoneOffset(normEpoch)) / DAY) * DAY : undefined;
+        const day = rawDay !== undefined && Math.abs(rawDay) <= 8.64e15 ? rawDay : null;
+        const child = descendDateDay(parent, parentLookup, day, nodes, lookups, banks, axisDepth);
+        if (validEpoch) {
+          const byNumber = (parentLookup.byNumber ??= new Map());
+          if (byNumber.size < MAX_DATE_RAW_CACHE) byNumber.set(normEpoch, child);
+        }
+        return child;
+      }
+      return descendDateDay(parent, parentLookup, null, nodes, lookups, banks, axisDepth);
+    }
+    let hit: MutableNode | undefined;
+    if (typeof raw === 'string' && field.type === 'string') hit = parentLookup.byString?.get(raw);
+    else if (typeof raw === 'number') hit = parentLookup.byNumber?.get(raw === 0 ? 0 : raw);
     if (hit) {
       hit.records += 1;
       return hit;
@@ -1147,12 +1257,47 @@ export function buildPivotModel(input: PivotInput): PivotModel {
         return col;
       });
 
+  const finalRowPaths = recordCount === scanLimit ? rowPaths : rowPaths.subarray(0, recordCount * R);
+  const finalColPaths = recordCount === scanLimit ? colPaths : colPaths.subarray(0, recordCount * C);
+
+  // Build a compact CSR index mapping every row-tree node (at any depth) to its contiguous slice
+  // of fact record indices, so expanding a collapsed group scans only that group's records.
+  let rowRecStart: Int32Array | undefined;
+  let rowRecEnd: Int32Array | undefined;
+  let rowRecordOrder: Uint32Array | undefined;
+  if (R > 0 && C > 0 && recordCount > 0) {
+    const nodeCount = rowNodes.length;
+    rowRecStart = new Int32Array(nodeCount);
+    rowRecEnd = new Int32Array(nodeCount);
+    let cursor = 0;
+    const assignRanges = (node: MutableNode): void => {
+      rowRecStart![node.index] = cursor;
+      if (node.children.length === 0) {
+        cursor += node.records;
+      } else {
+        for (let i = 0; i < node.children.length; i += 1) assignRanges(node.children[i]!);
+      }
+      rowRecEnd![node.index] = cursor;
+    };
+    assignRanges(rowRoot);
+    const writePos = new Int32Array(rowRecStart);
+    rowRecordOrder = new Uint32Array(recordCount);
+    const leafOffset = R - 1;
+    for (let i = 0; i < recordCount; i += 1) {
+      const leaf = finalRowPaths[i * R + leafOffset]!;
+      const pos = writePos[leaf]!;
+      rowRecordOrder[pos] = i;
+      writePos[leaf] = pos + 1;
+    }
+  }
+
   const baseModel: ModelInternals = {
     fields, rowFields, columnFields, measures, implicitCount, sort: null, rowRoot, colRoot,
     recordCount, sourceCount, recordLimited: sourceCount > limit, memberPath,
     rowNodes, colNodes,
-    rowPaths: recordCount === scanLimit ? rowPaths : rowPaths.subarray(0, recordCount * R),
-    colPaths: recordCount === scanLimit ? colPaths : colPaths.subarray(0, recordCount * C),
+    rowPaths: finalRowPaths,
+    colPaths: finalColPaths,
+    rowRecStart, rowRecEnd, rowRecordOrder,
     measureColumns: trimmedColumns,
     rowMarginValues, colMarginValues, interiorCache,
   };
@@ -1272,7 +1417,7 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
       const nCols = neededCols.length;
       const neededCells = nRows * nCols;
       const banks = model.measures.map((measure) => new MeasureAccumulatorBank(measure.aggregation, neededCells));
-      const { rowPaths, colPaths, measureColumns, recordCount } = model;
+      const { rowPaths, colPaths, measureColumns, recordCount, rowRecStart, rowRecEnd, rowRecordOrder } = model;
       // Only skip already-cached interior cells if this batch mixes cached and uncached pairs.
       const partiallyCached = missingCount < neededCells;
       const cellSkip = partiallyCached ? new Uint8Array(neededCells) : undefined;
@@ -1288,19 +1433,179 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
           }
         }
       }
-      for (let m = 0; m < M; m += 1) {
-        banks[m]!.accumulateGrid(
-          measureColumns[m]!,
-          rowPaths,
-          colPaths,
-          R,
-          C,
-          rowSlot,
-          colSlot,
-          nCols,
-          recordCount,
-          cellSkip,
-        );
+
+      // Compute pairwise-disjoint CSR slices for maximal needed row subtrees so expanding a subset
+      // of collapsed groups scans only those groups' records instead of all `recordCount` facts.
+      let sliceStarts: number[] | undefined;
+      let sliceEnds: number[] | undefined;
+      if (rowRecStart && rowRecEnd && rowRecordOrder) {
+        const ranges: Array<{ start: number; end: number }> = [];
+        for (let r = 0; r < nRows; r += 1) {
+          const nodeIdx = neededRows[r]!;
+          let coveredByAncestor = false;
+          let parent = model.rowNodes[nodeIdx]!.parent;
+          while (parent && parent.depth > 0) {
+            if (rowSlot[parent.index]! >= 0) {
+              coveredByAncestor = true;
+              break;
+            }
+            parent = parent.parent;
+          }
+          if (coveredByAncestor) continue;
+          const start = rowRecStart[nodeIdx]!;
+          const end = rowRecEnd[nodeIdx]!;
+          if (end > start) ranges.push({ start, end });
+        }
+        ranges.sort((a, b) => a.start - b.start);
+        const mergedStarts: number[] = [];
+        const mergedEnds: number[] = [];
+        let totalSliceRecords = 0;
+        for (let i = 0; i < ranges.length; i += 1) {
+          const range = ranges[i]!;
+          totalSliceRecords += range.end - range.start;
+          const last = mergedEnds.length - 1;
+          if (last >= 0 && mergedEnds[last] === range.start) {
+            mergedEnds[last] = range.end;
+          } else {
+            mergedStarts.push(range.start);
+            mergedEnds.push(range.end);
+          }
+        }
+        if (totalSliceRecords < recordCount) {
+          sliceStarts = mergedStarts;
+          sliceEnds = mergedEnds;
+        }
+      }
+
+      // When no interior cell in this batch is partially cached, any ancestor row or column node
+      // whose children are ALL in the current batch can be rolled up bottom-up after scanning only
+      // the non-rolled-up nodes, eliminating redundant per-record writes across ancestor depths.
+      let scanRowSlot = rowSlot;
+      let scanColSlot = colSlot;
+      let rowRollupNodes: PivotNode[] | undefined;
+      let colRollupNodes: PivotNode[] | undefined;
+      let rowWillRollup: Uint8Array | undefined;
+      if (!cellSkip) {
+        for (let r = 0; r < nRows; r += 1) {
+          const node = model.rowNodes[neededRows[r]!]!;
+          if (node.children.length === 0) continue;
+          let allKids = true;
+          for (let k = 0; k < node.children.length; k += 1) {
+            if (rowSlot[node.children[k]!.index]! < 0) {
+              allKids = false;
+              break;
+            }
+          }
+          if (allKids) {
+            if (!rowRollupNodes) {
+              rowRollupNodes = [];
+              rowWillRollup = new Uint8Array(nRows);
+              scanRowSlot = new Int32Array(rowSlot);
+            }
+            rowRollupNodes.push(node);
+            rowWillRollup![r] = 1;
+            scanRowSlot[node.index] = -1;
+          }
+        }
+        for (let c = 0; c < nCols; c += 1) {
+          const node = model.colNodes[neededCols[c]!]!;
+          if (node.children.length === 0) continue;
+          let allKids = true;
+          for (let k = 0; k < node.children.length; k += 1) {
+            if (colSlot[node.children[k]!.index]! < 0) {
+              allKids = false;
+              break;
+            }
+          }
+          if (allKids) {
+            if (!colRollupNodes) {
+              colRollupNodes = [];
+              scanColSlot = new Int32Array(colSlot);
+            }
+            colRollupNodes.push(node);
+            scanColSlot[node.index] = -1;
+          }
+        }
+      }
+
+      let rMin = R;
+      let rMax = -1;
+      for (let r = 0; r < nRows; r += 1) {
+        const node = model.rowNodes[neededRows[r]!]!;
+        if (scanRowSlot[node.index]! < 0) continue;
+        const depthIdx = node.depth - 1;
+        if (depthIdx < rMin) rMin = depthIdx;
+        if (depthIdx > rMax) rMax = depthIdx;
+      }
+      let cMin = C;
+      let cMax = -1;
+      for (let c = 0; c < nCols; c += 1) {
+        const node = model.colNodes[neededCols[c]!]!;
+        if (scanColSlot[node.index]! < 0) continue;
+        const depthIdx = node.depth - 1;
+        if (depthIdx < cMin) cMin = depthIdx;
+        if (depthIdx > cMax) cMax = depthIdx;
+      }
+
+      if (rMin <= rMax && cMin <= cMax) {
+        for (let m = 0; m < M; m += 1) {
+          banks[m]!.accumulateGrid(
+            measureColumns[m]!,
+            rowPaths,
+            colPaths,
+            R,
+            C,
+            rMin,
+            rMax,
+            cMin,
+            cMax,
+            scanRowSlot,
+            scanColSlot,
+            nCols,
+            recordCount,
+            cellSkip,
+            sliceStarts ? rowRecordOrder : undefined,
+            sliceStarts,
+            sliceEnds,
+          );
+        }
+      }
+
+      if (colRollupNodes) {
+        colRollupNodes.sort((a, b) => b.depth - a.depth);
+        for (let m = 0; m < M; m += 1) {
+          const bank = banks[m]!;
+          for (let r = 0; r < nRows; r += 1) {
+            if (rowWillRollup && rowWillRollup[r]) continue;
+            const rowOff = r * nCols;
+            for (let i = 0; i < colRollupNodes.length; i += 1) {
+              const colNode = colRollupNodes[i]!;
+              const into = rowOff + colSlot[colNode.index]!;
+              const kids = colNode.children;
+              for (let k = 0; k < kids.length; k += 1) {
+                bank.mergeInto(into, rowOff + colSlot[kids[k]!.index]!);
+              }
+            }
+          }
+        }
+      }
+
+      if (rowRollupNodes) {
+        rowRollupNodes.sort((a, b) => b.depth - a.depth);
+        for (let m = 0; m < M; m += 1) {
+          const bank = banks[m]!;
+          for (let i = 0; i < rowRollupNodes.length; i += 1) {
+            const rowNode = rowRollupNodes[i]!;
+            const intoBase = rowSlot[rowNode.index]! * nCols;
+            const kids = rowNode.children;
+            for (let k = 0; k < kids.length; k += 1) {
+              const fromBase = rowSlot[kids[k]!.index]! * nCols;
+              for (let c = 0; c < nCols; c += 1) {
+                bank.mergeInto(intoBase + c, fromBase + c);
+              }
+            }
+          }
+        }
       }
       for (let r = 0; r < nRows; r += 1) {
         const rowBase = neededRows[r]! * colCount;

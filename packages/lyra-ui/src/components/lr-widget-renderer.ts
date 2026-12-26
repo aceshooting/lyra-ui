@@ -19,23 +19,17 @@ export type {
 } from './conversation/widget-renderer/registry.js';
 export { DEFAULT_WIDGET_TYPE_REGISTRY } from './conversation/widget-renderer/default-registry.js';
 import { LyraWidgetRenderer } from './conversation/widget-renderer/widget-renderer.class.js';
-import { LyraResultCard } from './agent-tools/result-card/result-card.class.js';
-import { LyraResultField } from './agent-tools/result-card/result-field.class.js';
-import { LyraStat } from './data/stat/stat.class.js';
-import { LyraButton } from './forms/button/button.class.js';
-import { LyraCard } from './layout/card/card.class.js';
-import { LyraMediaCard } from './media/media-card/media-card.class.js';
-import { LyraBadge } from './overlays/badge/badge.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-defineElement('card', LyraCard);
-defineElement('badge', LyraBadge);
-defineElement('button', LyraButton);
-defineElement('stat', LyraStat);
-defineElement('result-card', LyraResultCard);
-defineElement('result-field', LyraResultField);
-defineElement('media-card', LyraMediaCard);
+// Each built-in mapped widget registers the first time a rendered document uses it.
 defineLazyChildren('widget-renderer', {
+  card: () => import('./lr-card.js'),
+  badge: () => import('./lr-badge.js'),
+  button: () => import('./lr-button.js'),
+  stat: () => import('./lr-stat.js'),
+  'result-card': () => import('./lr-result-card.js'),
+  'result-field': () => import('./lr-result-field.js'),
+  'media-card': () => import('./lr-media-card.js'),
   markdown: () => import('./lr-markdown.js'),
 });
 defineElement('widget-renderer', LyraWidgetRenderer);

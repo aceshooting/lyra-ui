@@ -13,6 +13,7 @@ export const styles = css`
       block-size: 100%;
       overflow-x: hidden;
       overflow-y: auto;
+      overflow-anchor: none;
       display: flex;
       flex-direction: column;
       gap: var(--lr-space-xs);

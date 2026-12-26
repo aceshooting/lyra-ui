@@ -352,8 +352,8 @@ export interface LyraWidgetRendererEventMap {
  * the failure on reconnect only if its current document is still the rejected one.
  * A bound control's requested value is read from the event detail's own field named after the
  * bound prop, then from a `value` detail field, then from the control's own property.
- * The normal `lr-widget-renderer.js` registration entry installs seven of the eight mapped custom
- * elements and loads `lr-markdown` the first time a rendered document contains a `markdown` node.
+ * The normal `lr-widget-renderer.js` registration entry loads each built-in mapped custom
+ * element the first time a rendered document uses it.
  * Every renderer owns an explicit immutable registry value, defaulting to the frozen built-in
  * registry. A lean consumer imports this side-effect-free class module, defines the renderer,
  * imports only its mapped registrations, and assigns a registry made by

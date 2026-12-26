@@ -13,6 +13,7 @@ import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import {
@@ -496,8 +497,18 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (this.fetchState.kind === 'loaded' && this.activeSheetIndex >= this.fetchState.sheets.length) this.activeSheetIndex = 0;
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (
+      this.dataSource !== undefined ||
+      (this.fetchState.kind === 'loaded' && this.fetchState.sheets.length > 1)
+    ) {
+      ensureLazyChildren(this, 'spreadsheet-viewer');
+    }
     this.table.updated(changed, this.fetchState);
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
@@ -637,9 +648,30 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       sheets.push(buildSpreadsheetSheet(name, rows));
     }
     if (!this.transport.isStale(token)) {
+      if (sheets.length > 1) {
+        await this.ensureSheetTabDefinitions();
+        if (this.transport.isStale(token)) return;
+      }
       this.fetchState = { kind: 'loaded', sheets };
       if (this.table.search.query) await this.search(this.table.search.query);
     }
+  }
+
+  /** Ensures deferred sheet-tab definitions are registered before a multi-sheet workbook renders tabs. */
+  private async ensureSheetTabDefinitions(): Promise<void> {
+    if (
+      customElements.get(tag('tab-group')) &&
+      customElements.get(tag('tab')) &&
+      customElements.get(tag('tab-panel'))
+    ) return;
+    const probe = this.ownerDocument.createElement('div');
+    probe.append(
+      this.ownerDocument.createElement(tag('tab-group')),
+      this.ownerDocument.createElement(tag('tab')),
+      this.ownerDocument.createElement(tag('tab-panel')),
+    );
+    const pending = loadLazyChildren('spreadsheet-viewer', probe);
+    if (pending) await pending;
   }
 
   /** Neither SheetJS nor the built-in reader can read this workbook. */
@@ -663,6 +695,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       return !this.transport.isStale(token);
     });
     if (!parsed || this.transport.isStale(token)) return;
+    if (parsed.length > 1) {
+      await this.ensureSheetTabDefinitions();
+      if (this.transport.isStale(token)) return;
+    }
     this.fetchState = {
       kind: 'loaded',
       sheets: parsed.map(({ name, rows }) => buildSpreadsheetSheet(name, rows)),

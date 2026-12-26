@@ -1,34 +1,21 @@
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
-import { renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
-import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
-import { guard } from 'lit/directives/guard.js';
-import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
-import { publicCollectionTruncation, collectionSupport } from '../../../internal/collection-snapshot.js';
+import { publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
-import { emitPopupEvent } from '../../../internal/popup-controller.js';
-import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { chevronIcon } from '../../../internal/icons.js';
 import { styles } from './model-select.styles.js';
-import {
-  CatalogPickerController,
-  type LyraCatalog,
-  type LyraCatalogEntry,
-  type DisplayCatalogEntry,
+import type {
+  LyraCatalog,
+  LyraCatalogEntry,
+  DisplayCatalogEntry,
 } from '../../../internal/catalog-picker.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_model, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_notInCatalog, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-installFormControlLabelSupport();
 
 export type { LyraCatalog, LyraCatalogEntry } from '../../../internal/catalog-picker.js';
 
@@ -237,7 +224,10 @@ export interface LyraModelSelectEventMap {
  * @status stable
  * @since 4.0.0
  */
-export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEventMap> {
+export class LyraModelSelect extends LyraCatalogPickerElement<
+  LyraModelSelectEventMap,
+  LyraModelCatalogEntry
+> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -252,25 +242,9 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
-  protected static override collectionSupport = collectionSupport;
-
-  protected static override readonly ownedCollectionProperties = Object.freeze(['catalog']);
-  protected static readonly ownedCollectionLimits = { catalog: { entries: 1024 } };
-
-  static formAssociated = true;
   // `sizes` before `styles`: the shared sheet declares the --lr-form-control-* knobs per tier, and
   // this component's own :host block points its --lr-model-select-* surface at them.
   static override styles = [LyraElement.styles, sizes, styles];
-
-  static override properties = {
-    value: { attribute: false, noAccessor: true },
-    defaultValue: {
-      attribute: 'value',
-      reflect: true,
-      useDefault: true,
-      noAccessor: true,
-    },
-  };
 
   /** The clone-owned full model list. Omit (or leave empty) to fall back to plain free-text entry.
    *  Catalog ids must be nonempty and unique; malformed rows and later duplicates are omitted,
@@ -281,73 +255,19 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
    * `allowCustom` still opts into unrestricted free-text entry. */
   @property({ type: Boolean, reflect: true }) searchable = false;
 
-  /** Whether the model list is open. Effectively disabled controls reject direct reopen attempts,
-   * including a synchronous fieldset cascade.
-   * @default false
-   */
-  @property({ type: Boolean, reflect: true })
-  get open(): boolean { return this.catalogPicker.open; }
-  set open(next: boolean) {
-    this.catalogPicker.setOpen(next);
-  }
-  private _size: LyraSize = 'm';
-  /** Visual size, on the library-wide six-step ladder (`2xs`–`xl`). `small`/`medium`/`large` are
-   *  accepted spellings of `s`/`m`/`l` and render identically, so markup migrated from Web Awesome
-   *  or Shoelace needs no attribute rewrite. */
-  @property({ reflect: true, converter: requiredSizeConverter })
-  get size(): LyraSize {
-    return this._size;
-  }
-  set size(next: LyraSize) {
-    const normalized = requiredSizeConverter.normalizeReflected(this, 'size', next);
-    const old = this._size;
-    if (old === normalized) return;
-    this._size = normalized;
-    this.requestUpdate('size', old);
-  }
-
   protected readonly idPrefix = 'model-select';
-  private get activeIndex(): number { return this.catalogPicker.activeIndex; }
-  private get query(): string { return this.catalogPicker.query; }
   // Replacing the currently focused trigger/input during a mode switch fires
   // `blur` synchronously while Lit is rendering. That structural blur must not
   // mutate reactive touched/open state from inside the active update cycle.
-  protected get catalogEditing(): CatalogPickerController<LyraModelCatalogEntry> {
-    return this.catalogPicker;
-  }
-  private readonly catalogPicker = new CatalogPickerController<LyraModelCatalogEntry>(this, {
-    catalog: () => this.catalog,
-    allowCustom: () => this.allowCustom,
+  protected readonly catalogPicker = this.createCatalogPicker({
     searchableCatalog: () => this.searchable,
-    isReadonly: () => this.readonly,
-    locale: () => this.effectiveLocale,
     searchableFields: (entry) => [entry.id, entry.label],
-    emitInput: (detail) => {
+    onEmitInput: (detail) => {
       if (detail.query !== undefined) {
         if (this.searchable && !this.allowCustom) this.searchDraftEdited = true;
         this.emit('lr-filter', { query: detail.query });
       }
-      this.emit('lr-input', detail);
     },
-    emitChange: (detail) => this.emit('lr-change', detail),
-    emitChangeRequest: (detail, init: { cancelable: true }) => this.emit('lr-change-request', detail, init),
-    emitPopup: (name, cancelable) => emitPopupEvent(this, name, cancelable),
-    onValueChange: (value, oldValue) => {
-      this.internals.setFormValue(value);
-      this.updateValidity();
-      this.requestUpdate('value', oldValue);
-    },
-    onDefaultValueChange: (_value, oldValue) => this.requestUpdate('defaultValue', oldValue, { reflect: false }),
-    onStateChange: (state, oldValue) => {
-      if (state === 'open') this.requestUpdate('open', oldValue);
-      else this.requestUpdate();
-    },
-    onControlFocus: (event) => this.captureModeFocus(event),
-    onControlBlur: (event) => {
-      if (!isLiveDisabled(this)) this.touched = true;
-      this.retireModeFocusAfterBlur(event);
-    },
-    forwardFreeInputClick: true,
   });
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -364,78 +284,28 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
       // A live catalog refresh changes the suggestions underneath the current draft, not the
       // draft itself. Rebase only for controlled-value changes or a structural mode switch;
       // otherwise a provider polling its model list would erase what the user is typing.
-      const activeValue = typeof this.renderRoot?.querySelector === 'function'
-        ? this.renderRoot.querySelector<HTMLElement>('[part="option"][data-active]')?.dataset['value']
-        : undefined;
       this.catalogPicker.reconcileRows(
-        activeValue,
+        this.activeOptionValue(),
         changed.has('value') || changed.has('allowCustom') || modeChanged,
         false,
       );
     }
   }
 
-  /** The current model id (empty string when nothing is selected). */
-  get value(): string {
-    return this.catalogPicker.value;
-  }
-  set value(next: string) {
-    this.catalogPicker.value = next;
-  }
-  /** Reflected current reset default; changing it never overwrites a dirty live `value`. */
-  get defaultValue(): string { return this.catalogPicker.defaultValue; }
-  set defaultValue(next: string) {
-    this.catalogPicker.defaultValue = next;
-  }
-
   protected requiredMessage(): string {
     return this.localize('modelSelectRequired');
   }
 
-  override formDisabledCallback(disabled: boolean): void {
-    super.formDisabledCallback(disabled);
+  protected fallbackControlLabel(): string {
+    return this.localize('model');
   }
 
-  /** Closed-dropdown-with-listbox mode vs. free-text filterable mode — see class doc. */
-  private get closedMode(): boolean {
-    return this.catalogPicker.closedMode;
+  protected emptyCatalogLabel(): string {
+    return this.localize('modelSelectNoModels');
   }
-
-  /**
-   * `normalizedCatalog` plus, when `value` isn't one of its ids, a synthetic
-   * trailing row for it — cached by the controller until `catalog`/`value`
-   * changes, so it always reflects the current selection.
-   */
-  private get effectiveEntries(): DisplayEntry[] {
-    return this.catalogPicker.effectiveEntries;
-  }
-
-  /** `effectiveEntries` filtered by the typed `query` (free-text mode only; id or label substring, case-insensitive). */
-  private get filteredEntries(): DisplayEntry[] {
-    return this.catalogPicker.filteredEntries;
-  }
-
-  private labelFor(id: string): string {
-    return this.catalogPicker.labelFor(id);
-  }
-
 
   private searchDraftEdited = false;
   private announcedMatches?: { query: string; count: number };
-  private readonly limitAnnouncements = new AnnouncementSinkController(this);
-
-  constructor() {
-    super();
-    this.requestUpdate('size', undefined);
-    new InputLimitAnnouncement(this, {
-      limited: () => this.inputLimited,
-      announce: () => this.limitAnnouncements.announcePolite(this.localize('catalogPickerInputLimit')),
-    });
-  }
-
-  private get inputLimited(): boolean {
-    return publicCollectionTruncation(this, 'catalog') !== undefined;
-  }
 
   /** Whether the assigned `catalog` exceeded the admission budget and omitted trailing entries. */
   get modelsTruncated(): boolean {
@@ -466,13 +336,13 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     if (this.searchDraftEdited) {
       const count = this.catalogPicker.matchCount;
       if (this.announcedMatches?.query !== this.query || this.announcedMatches.count !== count) {
-        this.limitAnnouncements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count }));
+        this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count }));
         this.announcedMatches = { query: this.query, count };
       }
     } else this.announcedMatches = undefined;
   }
 
-  private renderRows(rows: DisplayEntry[]): TemplateResult[] {
+  protected renderOptionRows(rows: DisplayEntry[]): TemplateResult[] {
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;
       const selected = entry.id === this.value;
@@ -493,105 +363,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         ${entry.synthetic ? html`<span part="option-badge">${this.localize('notInCatalog')}</span>` : ''}
       </div>`;
     });
-  }
-
-  private controlName(hasLabel: boolean): string | typeof nothing {
-    return hostAriaLabel(this) ?? (hasLabel ? nothing : this.placeholder || this.localize('model'));
-  }
-
-  private renderListbox(rows: DisplayEntry[], emptyText: () => string): TemplateResult {
-    return html`
-      <div
-        part="listbox"
-        ?hidden=${this.catalogPicker.listboxHidden}
-        id=${this.listId}
-        role="listbox"
-        @mousedown=${this.onListboxMouseDown}
-        @click=${this.onListboxClick}
-      >
-        <span class="glass-scroll-layer" aria-hidden="true"></span>
-        ${this.catalogPicker.listboxHidden ? nothing : rows.length === 0
-          ? html`<div part="empty" role="option" aria-selected="false" aria-disabled="true">${emptyText()}</div>`
-          : guard([rows, this.value, this.effectiveLocale, this.strings, rows.some((entry) => entry.synthetic) ? this.localize('notInCatalog') : ''], () => this.renderRows(rows))}
-      </div>
-    `;
-  }
-
-  private renderClosed(): TemplateResult {
-    const rows = this.effectiveEntries;
-    const activeId = this.activeIndex >= 0 && rows[this.activeIndex] ? `${this.listId}-opt-${this.activeIndex}` : '';
-    const hasValue = this.value.length > 0;
-    const hasLabel = this.hasVisibleLabel;
-    const { hasHint, hasError, describedBy } = this.supportingState;
-    return html`
-      ${renderCatalogLabel(this.controlId, this.label, hasLabel)}
-      <button
-        id=${this.controlId}
-        part="trigger"
-        type="button"
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded=${this.open ? 'true' : 'false'}
-        aria-controls=${this.listId}
-        aria-activedescendant=${activeId}
-        aria-label=${this.controlName(hasLabel)}
-        aria-describedby=${describedBy || nothing}
-        aria-required=${this.required ? 'true' : 'false'}
-        aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-invalid=${hasError || this.showsInvalid ? 'true' : 'false'}
-        ?disabled=${this.effectiveDisabled}
-        @click=${this.onTriggerClick}
-        @keydown=${this.onTriggerKeyDown}
-        @focus=${this.onControlFocus}
-        @blur=${this.onControlBlur}
-      >
-        ${this.provider ? html`<span part="provider-badge">${this.provider}</span>` : ''}
-        <span class="trigger-label" ?data-placeholder=${!hasValue}
-          >${hasValue ? this.labelFor(this.value) : this.placeholder}</span
-        >
-        <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
-      </button>
-      ${this.renderListbox(rows, () => this.localize('modelSelectNoModels'))}
-      ${this.renderHintError(hasError, hasHint)}
-    `;
-  }
-
-  private renderFreeText(): TemplateResult {
-    const rows = this.filteredEntries;
-    const activeId = this.activeIndex >= 0 && rows[this.activeIndex] ? `${this.listId}-opt-${this.activeIndex}` : '';
-    const hasLabel = this.hasVisibleLabel;
-    const { hasHint, hasError, describedBy } = this.supportingState;
-    return html`
-      ${renderCatalogLabel(this.controlId, this.label, hasLabel)}
-      <div part="combobox" @mousedown=${this.onComboMouseDown}>
-        ${this.provider ? html`<span part="provider-badge">${this.provider}</span>` : ''}
-        ${renderCatalogInput({
-          host: this,
-          id: this.controlId,
-          listId: this.listId,
-          activeId,
-          open: this.open,
-          value: this.open ? this.query : this.labelFor(this.value),
-          name: this.controlName(hasLabel),
-          describedBy,
-          invalid: hasError || this.showsInvalid,
-          onInput: this.onInput,
-          onKeyDown: this.onInputKeyDown,
-          onFocus: this.onInputFocus,
-          onBlur: this.onControlBlur,
-        })}
-        <span part="expand-icon" aria-hidden="true" inert>${chevronIcon()}</span>
-      </div>
-      ${this.renderListbox(rows, () => this.localize('noMatches'))}
-      ${this.renderHintError(hasError, hasHint)}
-    `;
-  }
-
-  override render(): TemplateResult {
-    return html`<div part="form-control" tabindex="-1">
-      ${this.inputLimited ? html`<p part="limit" data-form-control-row>${this.localize('catalogPickerInputLimit')}</p>` : nothing}
-      ${this.closedMode ? this.renderClosed() : this.renderFreeText()}
-    </div>`;
   }
 }
 

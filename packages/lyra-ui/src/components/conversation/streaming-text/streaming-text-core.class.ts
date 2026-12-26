@@ -92,6 +92,8 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
  * @since 16.0.0
  */
 export class LyraStreamingTextCore extends StreamingTextRuntimeBase {
+  protected readonly lazyChildrenOwner = 'streaming-text-core';
+
   /** Enables source-copy headers in the composed `<lr-markdown-core>`. */
   @property({ type: Boolean, attribute: 'code-block-header' }) override codeBlockHeader = false;
 

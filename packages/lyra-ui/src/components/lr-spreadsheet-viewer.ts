@@ -4,15 +4,22 @@ export type { LyraAnchorTargetEventMap } from '../internal/anchor-target-base.js
 export type { LyraSearchChangeDetail } from '../internal/text-viewer-target.js';
 export * from './viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
 export * from './viewers/spreadsheet-viewer/spreadsheet-loader.js';
+export type {} from './lr-tab-group.js';
+export type {} from './lr-tab-panel.js';
+export type {} from './lr-tab.js';
 import { html } from 'lit';
 import { defineElement } from '../internal/prefix.js';
-import './lr-tab-group.js';
-import './lr-tab-panel.js';
-import './lr-tab.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 import './lr-virtual-list.js';
 import { registerDocumentRenderer, type LyraDocumentFile, type LyraDocumentRendererDefinition } from './viewers/document-viewer/registry.js';
 import { LyraSpreadsheetViewer } from './viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
 
+// Sheet tabs register only when a multi-sheet workbook renders them.
+defineLazyChildren('spreadsheet-viewer', {
+  'tab-group': () => import('./lr-tab-group.js'),
+  tab: () => import('./lr-tab.js'),
+  'tab-panel': () => import('./lr-tab-panel.js'),
+});
 defineElement('spreadsheet-viewer', LyraSpreadsheetViewer);
 const matches = (file: LyraDocumentFile): boolean => /\.xlsx?$/i.test(file.name);
 const renderer: LyraDocumentRendererDefinition = {

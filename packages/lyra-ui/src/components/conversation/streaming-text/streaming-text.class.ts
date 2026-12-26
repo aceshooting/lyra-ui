@@ -152,6 +152,8 @@ export {
  * @since 4.0.0
  */
 export class LyraStreamingText extends StreamingTextRuntimeBase {
+  protected readonly lazyChildrenOwner = 'streaming-text';
+
   /** Enables source-copy headers in the composed `<lr-markdown>`. */
   @property({ type: Boolean, attribute: 'code-block-header' }) override codeBlockHeader = false;
 

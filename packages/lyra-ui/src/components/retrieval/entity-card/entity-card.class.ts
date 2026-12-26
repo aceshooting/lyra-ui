@@ -4,8 +4,9 @@ export type {} from '../../overlays/chip/chip.class.js';
 export type {} from '../../forms/button/button.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveTitleHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -247,6 +248,15 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
       invalid: this.localize('valueInvalid'),
       truncated: this.localize('valueTruncated'),
     });
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    ensureLazyChildren(this, 'entity-card');
   }
 
   override render(): TemplateResult {

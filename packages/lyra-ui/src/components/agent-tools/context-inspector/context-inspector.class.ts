@@ -1,4 +1,5 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -206,8 +207,13 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
       : '';
   }
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'context-inspector');
     const text = this.limitText();
     this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
   }

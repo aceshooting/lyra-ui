@@ -59,7 +59,8 @@ describe('lr-drilldown-panel focus repair', () => {
     const one: LyraDrilldownNode = { nodeId: 'root', label: 'Root', entities };
     const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${[one]}></lr-drilldown-panel>`);
     await settle(el);
-    const card = el.shadowRoot!.querySelector('lr-entity-card')!;
+    const card = el.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>('lr-entity-card')!;
+    await card.updateComplete;
     await focusByKeyboard(firstFocusableIn(card));
     el.path = [one, { nodeId: 'child', label: 'Child', entities: [{ entityId: 'p2', label: 'Pierre' }] }];
     await settle(el);

@@ -17,6 +17,7 @@ import type { LyraCombobox } from '../../forms/combobox/combobox.class.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraDateInput } from '../../forms/date-picker/date-input.class.js';
 import { styles } from './condition-builder.styles.js';
+import { trashIcon } from '../../../internal/icons.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -139,7 +140,7 @@ export interface LyraConditionBuilderEventMap {
  * `<lr-number-input>`. A unary operator (`isEmpty`/`isNotEmpty`) renders no value control.
  * Every user edit emits one complete-model `lr-input`; the child controls' native value events,
  * prefixed value aliases and listbox lifecycle events stay inside the builder.
- * `<lr-icon-button icon="trash">` removes a row; `<lr-button>` appends one.
+ * `<lr-icon-button>` removes a row; `<lr-button>` appends one.
  *
  * This is a composite query-definition control, not a single submittable form field — it
  * deliberately ships no `label`/`hint`/`errorText` chrome or native form association (the
@@ -961,11 +962,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
         <lr-icon-button
           part="remove-button"
-          icon="trash"
           aria-label=${this.localize('queryBuilderRemoveCondition', undefined, { index: this.formatLocaleNumber(index + 1) })}
           ?disabled=${this.disabled}
           @click=${(event: Event) => this.consumeChildEvent(event, () => this.removeCondition(condition.id))}
-        ></lr-icon-button>
+        >${trashIcon()}</lr-icon-button>
       </div>
     `;
   }
@@ -999,11 +999,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ${!this.fixedCombinator ? this.renderCombinator(group.combinator, group.id) : nothing}
           <lr-icon-button
             part="remove-group-button"
-            icon="trash"
             aria-label=${this.groupMessage('queryBuilderRemoveGroup')}
             ?disabled=${this.disabled}
             @click=${(event: Event) => this.consumeChildEvent(event, () => this.removeGroup(group.id))}
-          ></lr-icon-button>
+          >${trashIcon()}</lr-icon-button>
         </div>
         ${group.conditions.length === 0 && nestedGroups.length === 0
           ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`

@@ -1,6 +1,6 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
-import { stopChildEvent } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -85,6 +85,14 @@ const historyLimit = 100;
 const densityMode = literalSetConverter(['default', 'compact'], 'default');
 const choiceLimit = 32;
 const noPresets: readonly LyraImageEditorPreset[] = Object.freeze([]);
+const IMAGE_EDITOR_CHILD_EVENTS = Object.freeze([
+  ...BUILDER_CHILD_EVENTS,
+  'lr-change-request',
+  'lr-input-settled',
+  'beforeinput',
+  'focus',
+  'blur',
+]);
 
 /** Frozen copies of the first 32 entries that carry a nonempty, not yet used name and an adjustments
  *  object; only own finite numeric adjustments are kept, so accessors and malformed entries are skipped
@@ -203,6 +211,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   });
 
   static override styles = [LyraElement.styles, styles];
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, IMAGE_EDITOR_CHILD_EVENTS);
+    return root;
+  }
 
   /** Image URL. Cross-origin sources must permit anonymous CORS access. */
   @property() src = '';
@@ -820,7 +834,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const slider = html`<input name=${key} type="range" min=${min} max=${max} step=${step}
       .value=${live(String(displayed))} @input=${onInput}>`;
     const numeric = needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)
-      ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} name=${`${key}-number`} aria-label=${label}
+      ? html`<lr-number-input localized without-steppers name=${`${key}-number`} aria-label=${label}
           .strings=${this.strings} min=${min} max=${max} step=${step} .value=${String(displayed)} @change=${onInput}></lr-number-input>`
       : html`<input name=${`${key}-number`} aria-label=${label} type="number" lang=${this.effectiveLocale} min=${min} max=${max} step=${step}
           .value=${live(String(displayed))} @change=${onInput}>`;

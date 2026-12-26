@@ -12,7 +12,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair } from '../../../internal/focus-navigation.js';
-import { rowWindow } from '../../../internal/row-window.js';
+import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './transcript-feed.styles.js';
 import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -34,14 +35,33 @@ export interface LyraTranscriptEntry {
 }
 
 const NEAR_BOTTOM_PX = 48;
-const TRANSCRIPT_VIRTUAL_THRESHOLD = 1_000;
+const TRANSCRIPT_VIRTUAL_THRESHOLD = 200;
 const TRANSCRIPT_DEFAULT_ROW_HEIGHT = 28;
 const TRANSCRIPT_DEFAULT_VIEWPORT = 400;
 const TRANSCRIPT_OVERSCAN = 10;
+const MAX_MEASURE_PASSES = 8;
+const ANNOUNCED_HISTORY_LIMIT = 10_000;
 const TRANSCRIPT_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = Object.freeze({
   hour: 'numeric',
   minute: '2-digit',
 });
+
+function isExactPrefix<T>(prefix: readonly T[], full: readonly T[]): boolean {
+  const len = prefix.length;
+  if (len === 0 || full.length < len) return false;
+  if (full[0] !== prefix[0] || full[len - 1] !== prefix[len - 1]) return false;
+  for (let i = 1; i < len - 1; i += 1) {
+    if (full[i] !== prefix[i]) return false;
+  }
+  return true;
+}
+
+interface MeasuredTranscriptRow {
+  readonly text: string;
+  readonly speaker: string | undefined;
+  readonly showSpeaker: boolean;
+  readonly height: number;
+}
 
 function isNonBlankTranscriptId(value: unknown): value is string {
   if (typeof value !== 'string') return false;
@@ -163,11 +183,25 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
 
   @query('[part="base"]') private baseElement?: HTMLElement | null;
   @state() private virtualScrollTop = 0;
-  private virtualRowHeight = TRANSCRIPT_DEFAULT_ROW_HEIGHT;
-  private virtualRowMeasured = false;
+  private readonly rowOffsets = new MeasuredOffsetIndex(TRANSCRIPT_DEFAULT_ROW_HEIGHT, 0, { minimumHeight: 1 });
+  private rowEstimate = TRANSCRIPT_DEFAULT_ROW_HEIGHT;
+  private rowEstimateCalibrated = false;
+  private measuredRowGap = 0;
+  private readonly measuredById = new Map<string, MeasuredTranscriptRow>();
+  private indexedFinals: readonly LyraTranscriptEntry[] = [];
+  private lastMeasuredWidth = 0;
+  private lastMeasuredHeight = 0;
+  private lastMeasuredTimestamps = false;
   private virtualViewportHeight = TRANSCRIPT_DEFAULT_VIEWPORT;
   private lastWindowStart = 0;
   private lastWindowEnd = 0;
+  private measurePasses = 0;
+  private measureQueued = false;
+  private pendingPinToTail = false;
+  private expectedScrollTop?: number;
+  private resizeObserver?: ResizeObserver;
+  private observedBase: HTMLElement | null = null;
+  private readonly layoutFrame = new OwnedFrame(this);
   private timeFormatLocale?: string;
   private timeFormatter?: Intl.DateTimeFormat;
   private _isFirstUpdate = true;
@@ -183,6 +217,9 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   /** Ids already spoken (or recorded on the first render), so a caption announces exactly once
    *  however many later updates keep re-rendering the same row. */
   private announcedFinalIds = new Set<string>();
+  private currentFinalIds = new Set<string>();
+  private retiredFinalIds = new Set<string>();
+  private lastAnnouncedEntries?: readonly LyraTranscriptEntry[];
   private sessionChanged = false;
   private pendingSessionBaseline = false;
 
@@ -190,15 +227,48 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return finiteCount(this.maxRenderedEntries, 500);
   }
 
-  private normalizedMemo?: { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> };
-  private partitionMemo?: { source: readonly LyraTranscriptEntry[]; finals: LyraTranscriptEntry[]; interims: LyraTranscriptEntry[] };
+  private normalizedMemo?: {
+    source: unknown;
+    rawList: readonly unknown[] | null;
+    entries: LyraTranscriptEntry[];
+    ids: Set<string>;
+    appendStart: number;
+  };
+  private partitionMemo?: {
+    source: readonly LyraTranscriptEntry[];
+    finals: LyraTranscriptEntry[];
+    interims: LyraTranscriptEntry[];
+  };
 
-  private get normalizedState(): { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> } {
+  private get normalizedState(): {
+    source: unknown;
+    entries: LyraTranscriptEntry[];
+    ids: ReadonlySet<string>;
+    appendStart: number;
+  } {
     const source: unknown = this.entries;
     if (this.normalizedMemo && this.normalizedMemo.source === source) return this.normalizedMemo;
+    const prev = this.normalizedMemo;
+    const prevRaw = prev?.rawList;
+    if (Array.isArray(source) && prev && prevRaw && isExactPrefix(prevRaw, source)) {
+      const list = source as readonly LyraTranscriptEntry[];
+      const seen = prev.ids;
+      const entries = prev.entries.slice();
+      const appendStart = entries.length;
+      for (let index = prevRaw.length; index < list.length; index += 1) {
+        const entry = list[index];
+        if (entry === null || typeof entry !== 'object') continue;
+        if (!isNonBlankTranscriptId(entry.id) || typeof entry.text !== 'string' || seen.has(entry.id)) continue;
+        seen.add(entry.id);
+        entries.push(entry);
+      }
+      this.normalizedMemo = { source, rawList: list, entries, ids: seen, appendStart };
+      return this.normalizedMemo;
+    }
     const seen = new Set<string>();
     const entries: LyraTranscriptEntry[] = [];
-    if (Array.isArray(source)) {
+    const isArr = Array.isArray(source);
+    if (isArr) {
       const list = source as readonly LyraTranscriptEntry[];
       for (let index = 0; index < list.length; index += 1) {
         const entry = list[index];
@@ -208,7 +278,13 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
         entries.push(entry);
       }
     }
-    this.normalizedMemo = { source, entries, ids: seen };
+    this.normalizedMemo = {
+      source,
+      rawList: isArr ? (source as readonly unknown[]) : null,
+      entries,
+      ids: seen,
+      appendStart: -1,
+    };
     return this.normalizedMemo;
   }
 
@@ -227,6 +303,18 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     readonly interims: readonly LyraTranscriptEntry[];
   } {
     if (this.partitionMemo && this.partitionMemo.source === entries) return this.partitionMemo;
+    if (this.partitionMemo && isExactPrefix(this.partitionMemo.source, entries)) {
+      const prev = this.partitionMemo;
+      const finals = prev.finals.slice();
+      const interims = prev.interims.slice();
+      for (let index = prev.source.length; index < entries.length; index += 1) {
+        const entry = entries[index]!;
+        if (entry.interim) interims.push(entry);
+        else finals.push(entry);
+      }
+      this.partitionMemo = { source: entries, finals, interims };
+      return this.partitionMemo;
+    }
     const finals: LyraTranscriptEntry[] = [];
     const interims: LyraTranscriptEntry[] = [];
     for (let index = 0; index < entries.length; index += 1) {
@@ -238,15 +326,216 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return this.partitionMemo;
   }
 
+  private syncRowOffsets(finals: readonly LyraTranscriptEntry[]): void {
+    if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      if (this.indexedFinals.length > 0) {
+        this.indexedFinals = [];
+        this.rowOffsets.resize(0);
+      }
+      return;
+    }
+    if (this.withTimestamps !== this.lastMeasuredTimestamps) {
+      this.lastMeasuredTimestamps = this.withTimestamps;
+      this.measuredById.clear();
+      this.rowEstimateCalibrated = false;
+      this.indexedFinals = [];
+    }
+    if (this.indexedFinals === finals) return;
+    if (this.indexedFinals.length > 0 && isExactPrefix(this.indexedFinals, finals)) {
+      const prevLen = this.indexedFinals.length;
+      if (finals.length > prevLen) {
+        this.rowOffsets.resize(finals.length);
+        for (let i = prevLen; i < finals.length; i += 1) {
+          const entry = finals[i]!;
+          const cached = this.measuredById.get(entry.id);
+          if (
+            cached &&
+            cached.text === entry.text &&
+            cached.speaker === entry.speaker &&
+            cached.showSpeaker === this.showSpeakerFor(finals, i)
+          ) {
+            this.rowOffsets.set(i, cached.height);
+          }
+        }
+      }
+      this.indexedFinals = finals;
+      return;
+    }
+    const heights = new Array<number>(finals.length);
+    for (let i = 0; i < finals.length; i += 1) {
+      const entry = finals[i]!;
+      const cached = this.measuredById.get(entry.id);
+      heights[i] =
+        cached &&
+        cached.text === entry.text &&
+        cached.speaker === entry.speaker &&
+        cached.showSpeaker === this.showSpeakerFor(finals, i)
+          ? cached.height
+          : this.rowEstimate;
+    }
+    this.rowOffsets.reset(heights, this.rowEstimate, true);
+    this.indexedFinals = finals;
+    const limit = Math.max(finals.length * 2, 2_000);
+    if (this.measuredById.size > limit) {
+      const activeIds = this.normalizedState.ids;
+      for (const id of this.measuredById.keys()) {
+        if (this.measuredById.size <= limit) break;
+        if (!activeIds.has(id)) this.measuredById.delete(id);
+      }
+    }
+  }
+
+  private computeVirtualWindow(finalsCount: number, scrollTop: number, viewport: number): { start: number; endExclusive: number } {
+    const first = this.rowOffsets.indexAt(scrollTop);
+    const last = this.rowOffsets.indexAt(scrollTop + viewport);
+    const start = first < 0 ? 0 : Math.max(0, first - TRANSCRIPT_OVERSCAN);
+    const endExclusive = last < 0 ? 0 : Math.min(finalsCount, last + 1 + TRANSCRIPT_OVERSCAN);
+    return { start, endExclusive };
+  }
+
+  private observeBase(): void {
+    const base = this.baseElement;
+    const Observer = this.ownerDocument?.defaultView?.ResizeObserver;
+    if (!base || !this.isConnected || typeof Observer !== 'function') return;
+    if (base === this.observedBase) return;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = new Observer(() => this.layoutFrame.schedule(this.onResizeLayout));
+    this.resizeObserver.observe(base);
+    this.observedBase = base;
+  }
+
+  private disconnectResizeObserver(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.observedBase = null;
+    this.layoutFrame.cancel();
+  }
+
+  private readonly onResizeLayout = (): void => {
+    this.measurePasses = 0;
+    this.measureMountedRows();
+  };
+
+  private measureMountedRows(): void {
+    const base = this.baseElement;
+    if (!base || !this.isConnected) return;
+    const finals = this.partitionMemo?.finals;
+    if (!finals || finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      this.measurePasses = 0;
+      return;
+    }
+    const viewportHeight = base.clientHeight;
+    const viewportWidth = base.clientWidth;
+    if (viewportHeight <= 0) return;
+
+    const log = this.renderRoot.querySelector<HTMLElement>('[part="log"]');
+    if (!log) return;
+
+    let changed = false;
+    if (this.lastMeasuredWidth > 0 && Math.abs(viewportWidth - this.lastMeasuredWidth) >= 1) {
+      this.lastMeasuredWidth = viewportWidth;
+      this.measuredById.clear();
+      this.rowEstimateCalibrated = false;
+      this.indexedFinals = [];
+      this.syncRowOffsets(finals);
+      changed = true;
+    } else if (viewportWidth > 0) {
+      this.lastMeasuredWidth = viewportWidth;
+    }
+
+    const rowGap = Number.parseFloat(getComputedStyle(log).rowGap) || 0;
+    if (Math.abs(rowGap - this.measuredRowGap) >= 0.5) {
+      this.measuredRowGap = rowGap;
+      changed = true;
+    }
+
+    const anchorIndex = !this.follow ? this.rowOffsets.indexAt(base.scrollTop) : -1;
+    const anchorSubOffset = anchorIndex >= 0 ? base.scrollTop - this.rowOffsets.offsetOf(anchorIndex) : 0;
+
+    const mountedEls = log.querySelectorAll<HTMLElement>('[part~="entry"]');
+    const expectedCount = this.lastWindowEnd - this.lastWindowStart;
+    if (mountedEls.length === expectedCount && expectedCount > 0) {
+      const baseHeight = base.offsetHeight;
+      const scale = baseHeight > 0 ? (base.getBoundingClientRect().height / baseHeight || 1) : 1;
+      const strides: number[] = [];
+      for (let offset = 0; offset < expectedCount; offset += 1) {
+        const idx = this.lastWindowStart + offset;
+        const entry = finals[idx]!;
+        const rectHeight = mountedEls[offset]!.getBoundingClientRect().height / scale;
+        if (!(rectHeight > 0)) continue;
+        const stride = rectHeight + rowGap;
+        strides.push(stride);
+        this.measuredById.set(entry.id, {
+          text: entry.text,
+          speaker: entry.speaker,
+          showSpeaker: this.showSpeakerFor(finals, idx),
+          height: stride,
+        });
+        if (Math.abs(stride - this.rowOffsets.heightAt(idx)) >= 0.5) {
+          this.rowOffsets.set(idx, stride);
+          changed = true;
+        }
+      }
+      if (!this.rowEstimateCalibrated && strides.length > 0) {
+        let sum = 0;
+        for (let i = 0; i < strides.length; i += 1) sum += strides[i]!;
+        const nextEstimate = Math.max(1, sum / strides.length);
+        this.rowEstimateCalibrated = true;
+        if (Math.abs(nextEstimate - this.rowEstimate) >= 1) {
+          this.rowEstimate = nextEstimate;
+          this.indexedFinals = [];
+          this.syncRowOffsets(finals);
+          changed = true;
+        }
+      }
+    }
+
+    const resized = Math.abs(viewportHeight - this.virtualViewportHeight) >= 1;
+    this.virtualViewportHeight = viewportHeight;
+    this.lastMeasuredHeight = viewportHeight;
+
+    if (!changed && !resized) {
+      this.measurePasses = 0;
+      if (this.follow && base.scrollHeight - base.scrollTop - base.clientHeight > 1) {
+        base.scrollTop = base.scrollHeight;
+        this.expectedScrollTop = base.scrollTop;
+      }
+      return;
+    }
+
+    this.measurePasses += 1;
+    if (this.follow) {
+      const nextScrollTop = Math.max(0, this.rowOffsets.total - this.virtualViewportHeight);
+      this.virtualScrollTop = nextScrollTop;
+      this.pendingPinToTail = true;
+    } else if (anchorIndex >= 0) {
+      const nextTop = Math.max(0, this.rowOffsets.offsetOf(anchorIndex) + anchorSubOffset);
+      if (Math.abs(nextTop - base.scrollTop) >= 1) {
+        base.scrollTop = nextTop;
+        this.expectedScrollTop = base.scrollTop;
+      }
+      this.virtualScrollTop = base.scrollTop;
+    }
+    this.requestUpdate();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.observeBase();
     if (this.hasUpdated) this.syncNoticeTransitions();
   }
 
+  override disconnectedCallback(): void {
+    this.disconnectResizeObserver();
+    super.disconnectedCallback();
+  }
+
   override adoptedCallback(): void {
+    this.disconnectResizeObserver();
     super.adoptedCallback();
     this.hostDescription.adopted();
     this.announcements.adopted();
+    this.observeBase();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -255,14 +544,23 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     this.sessionChanged = changed.has('sessionId') && this.hasUpdated;
     if (this.sessionChanged) {
       this.announcedFinalIds.clear();
+      this.currentFinalIds.clear();
+      this.retiredFinalIds.clear();
+      this.lastAnnouncedEntries = undefined;
       this.pendingSessionBaseline = true;
     }
-    if (changed.has('entries') || changed.has('maxRenderedEntries') || changed.has('follow')) {
+    if (
+      changed.has('entries') ||
+      changed.has('maxRenderedEntries') ||
+      changed.has('follow') ||
+      changed.has('withTimestamps')
+    ) {
       const { finals } = this.partitionWindow(this.renderWindow.items);
+      this.syncRowOffsets(finals);
       if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
         if (this.virtualScrollTop !== 0) this.virtualScrollTop = 0;
       } else if (this.follow) {
-        this.virtualScrollTop = Math.max(0, finals.length * this.virtualRowHeight - this.virtualViewportHeight);
+        this.virtualScrollTop = Math.max(0, this.rowOffsets.total - this.virtualViewportHeight);
       }
     }
   }
@@ -280,23 +578,28 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.observeBase();
     this.syncNoticeTransitions();
-    if (!this.virtualRowMeasured && this.partitionMemo && this.partitionMemo.finals.length > TRANSCRIPT_VIRTUAL_THRESHOLD) {
-      const firstEntry = this.renderRoot.querySelector<HTMLElement>('[part="log"] [part~="entry"]');
-      if (firstEntry && firstEntry.offsetHeight > 0) {
-        this.virtualRowHeight = firstEntry.offsetHeight;
-        this.virtualRowMeasured = true;
-      }
-      if (this.baseElement && this.baseElement.clientHeight > 0) {
-        this.virtualViewportHeight = this.baseElement.clientHeight;
+    const reengaged = changed.has('follow') && this.follow && changed.get('follow') === false;
+    const pinNow = this.pendingPinToTail;
+    this.pendingPinToTail = false;
+    if (changed.has('entries') || reengaged || pinNow) {
+      const base = this.follow ? this.baseElement : null;
+      if (base) {
+        base.scrollTop = base.scrollHeight;
+        this.expectedScrollTop = base.scrollTop;
       }
     }
-    const reengaged = changed.has('follow') && this.follow && changed.get('follow') === false;
-    if (changed.has('entries') || reengaged) {
-      // willUpdate() already moved the row window to the end; the scroll event refines it once the
-      // real row height is measured, without a second update from inside this one.
-      const base = this.follow ? this.baseElement : null;
-      if (base) base.scrollTop = base.scrollHeight;
+    if (this.partitionMemo && this.partitionMemo.finals.length > TRANSCRIPT_VIRTUAL_THRESHOLD) {
+      if (this.measurePasses >= MAX_MEASURE_PASSES) {
+        this.layoutFrame.schedule(this.onResizeLayout);
+      } else if (!this.measureQueued) {
+        this.measureQueued = true;
+        queueMicrotask(() => {
+          this.measureQueued = false;
+          this.measureMountedRows();
+        });
+      }
     }
     if (changed.has('entries')) this.announceFinalizedEntries();
   }
@@ -307,26 +610,55 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
    *  `max-rendered-entries` cap scrolling a row out of the DOM neither suppresses its
    *  announcement nor lets it be announced a second time on the way back in. */
   private announceFinalizedEntries(): void {
-    const { entries, ids: currentIds } = this.normalizedState;
+    const { entries, ids: currentIds, appendStart } = this.normalizedState;
     const alreadyAnnounced = this.announcedFinalIds;
     const establishesBaseline =
       this._isFirstUpdate || this.sessionChanged || this.pendingSessionBaseline;
     this.pendingSessionBaseline = false;
     const fresh: string[] | null = establishesBaseline ? null : [];
-    for (let index = 0; index < entries.length; index += 1) {
-      const entry = entries[index]!;
-      if (entry.interim) continue;
-      if (!alreadyAnnounced.has(entry.id)) {
-        alreadyAnnounced.add(entry.id);
-        if (fresh) fresh.push(entry.text);
+
+    if (
+      !establishesBaseline &&
+      appendStart >= 0 &&
+      this.lastAnnouncedEntries &&
+      appendStart === this.lastAnnouncedEntries.length
+    ) {
+      for (let index = appendStart; index < entries.length; index += 1) {
+        const entry = entries[index]!;
+        if (entry.interim) continue;
+        this.currentFinalIds.add(entry.id);
+        this.retiredFinalIds.delete(entry.id);
+        if (!alreadyAnnounced.has(entry.id)) {
+          alreadyAnnounced.add(entry.id);
+          if (fresh) fresh.push(entry.text);
+        }
       }
+    } else {
+      const nextCurrentFinals = new Set<string>();
+      for (let index = 0; index < entries.length; index += 1) {
+        const entry = entries[index]!;
+        if (entry.interim) continue;
+        nextCurrentFinals.add(entry.id);
+        this.retiredFinalIds.delete(entry.id);
+        if (!alreadyAnnounced.has(entry.id)) {
+          alreadyAnnounced.add(entry.id);
+          if (fresh) fresh.push(entry.text);
+        }
+      }
+      for (const id of this.currentFinalIds) {
+        if (!nextCurrentFinals.has(id)) this.retiredFinalIds.add(id);
+      }
+      this.currentFinalIds = nextCurrentFinals;
     }
-    // Preserve currently retained captions and a bounded recent history for remove/re-add cycles.
-    if (alreadyAnnounced.size > 10000) {
-      for (const id of alreadyAnnounced) {
-        if (alreadyAnnounced.size <= 10000) break;
-        if (!currentIds.has(id)) alreadyAnnounced.delete(id);
-      }
+    this.lastAnnouncedEntries = entries;
+
+    // Preserve currently retained captions and a bounded recent history for remove/re-add cycles
+    // via O(1) FIFO eviction of retired IDs.
+    while (alreadyAnnounced.size > ANNOUNCED_HISTORY_LIMIT && this.retiredFinalIds.size > 0) {
+      const oldest = this.retiredFinalIds.values().next().value;
+      if (oldest === undefined) break;
+      this.retiredFinalIds.delete(oldest);
+      if (!currentIds.has(oldest)) alreadyAnnounced.delete(oldest);
     }
     if (!fresh || fresh.length === 0) return;
     const sink = this.announcements.current('polite');
@@ -348,11 +680,16 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     this.follow = true;
     const finalsCount = this.partitionMemo?.finals.length ?? 0;
     if (finalsCount > TRANSCRIPT_VIRTUAL_THRESHOLD) {
-      this.virtualScrollTop = Math.max(0, finalsCount * this.virtualRowHeight - this.virtualViewportHeight);
+      if (this.baseElement && this.baseElement.clientHeight > 0) {
+        this.virtualViewportHeight = this.baseElement.clientHeight;
+      }
+      this.virtualScrollTop = Math.max(0, this.rowOffsets.total - this.virtualViewportHeight);
+      this.pendingPinToTail = true;
     }
     const base = this.baseElement;
     if (!base) return;
     base.scrollTop = base.scrollHeight;
+    this.expectedScrollTop = base.scrollTop;
   }
 
   /** The sole source of a user-driven `follow` transition from scrolling: this handler runs only
@@ -362,23 +699,25 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
    *  action, and is the only path that emits `lr-follow-change`. */
   private onScroll = (e: Event): void => {
     const base = e.currentTarget as HTMLElement;
-    const atBottom = base.scrollHeight - base.scrollTop - base.clientHeight <= NEAR_BOTTOM_PX;
+    const top = base.scrollTop;
+    const sizeChanged =
+      (this.lastMeasuredWidth > 0 && Math.abs(base.clientWidth - this.lastMeasuredWidth) >= 1) ||
+      (this.lastMeasuredHeight > 0 && Math.abs(base.clientHeight - this.lastMeasuredHeight) >= 1);
+    const ownScroll =
+      (this.expectedScrollTop !== undefined && Math.abs(top - this.expectedScrollTop) < 2) ||
+      (this.follow && sizeChanged);
+    if (!ownScroll) this.expectedScrollTop = undefined;
+    const atBottom = base.scrollHeight - top - base.clientHeight <= NEAR_BOTTOM_PX;
     const finalsCount = this.partitionMemo?.finals.length ?? 0;
     if (finalsCount > TRANSCRIPT_VIRTUAL_THRESHOLD) {
       const viewport = base.clientHeight || this.virtualViewportHeight;
       this.virtualViewportHeight = viewport;
-      const nextWin = rowWindow({
-        scrollTop: base.scrollTop,
-        viewport,
-        rowSize: this.virtualRowHeight,
-        count: finalsCount,
-        overscan: TRANSCRIPT_OVERSCAN,
-      });
+      const nextWin = this.computeVirtualWindow(finalsCount, top, viewport);
       if (nextWin.start !== this.lastWindowStart || nextWin.endExclusive !== this.lastWindowEnd) {
-        this.virtualScrollTop = base.scrollTop;
+        this.virtualScrollTop = top;
       }
     }
-    if (atBottom === this.follow) return;
+    if (ownScroll || atBottom === this.follow) return;
     this.follow = atBottom;
     this.emit('lr-follow-change', { following: atBottom });
   };
@@ -455,17 +794,15 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
         (entry, i) => this.renderEntry(entry, this.showSpeakerFor(finals, i), false, ''),
       )}`;
     }
-    const win = rowWindow({
-      scrollTop: this.virtualScrollTop,
-      viewport: this.virtualViewportHeight,
-      rowSize: this.virtualRowHeight,
-      count: finals.length,
-      overscan: TRANSCRIPT_OVERSCAN,
-    });
+    this.syncRowOffsets(finals);
+    const win = this.computeVirtualWindow(finals.length, this.virtualScrollTop, this.virtualViewportHeight);
     this.lastWindowStart = win.start;
     this.lastWindowEnd = win.endExclusive;
-    const topPx = win.start * this.virtualRowHeight;
-    const bottomPx = (finals.length - win.endExclusive) * this.virtualRowHeight;
+    const gap = this.measuredRowGap;
+    const topPx = win.start > 0 ? Math.max(0, this.rowOffsets.offsetOf(win.start) - gap) : 0;
+    const bottomPx = win.endExclusive < finals.length
+      ? Math.max(0, this.rowOffsets.total - this.rowOffsets.offsetOf(win.endExclusive) - gap)
+      : 0;
     const slice = finals.slice(win.start, win.endExclusive);
     return html`${topPx > 0
       ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topPx}px` })}></div>`

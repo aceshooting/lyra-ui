@@ -5,14 +5,25 @@ import type { LyraStreamingTextCore } from '../../lr-streaming-text-core.js';
 import { fetchedModule } from '../../../../test/resource-entries.js';
 
 describe('lr-streaming-text-core registration', () => {
-  it('registers lr-streaming-text-core and lr-markdown-core, and never fetches the full lr-markdown class module', () => {
+  it('registers lr-streaming-text-core lazily loading lr-markdown-core on first Markdown render, and never fetches the full lr-markdown class module', async () => {
     expect(customElements.get('lr-streaming-text-core')).to.exist;
-    expect(customElements.get('lr-markdown-core')).to.exist;
+    expect(customElements.get('lr-markdown-core') === undefined, 'lr-markdown-core must stay deferred until Markdown renders').to.equal(true);
     expect(
       fetchedModule('/markdown/markdown.class.ts', { control: '/lr-streaming-text-core.ts' }),
       'the core entry must never pull in the full lr-markdown class module',
     ).to.equal(false);
+    expect(fetchedModule('/markdown/markdown-core.class.ts')).to.equal(false);
+
+    const el = (await fixture(
+      html`<lr-streaming-text-core content-mode="markdown" .content=${'**Bold**'}></lr-streaming-text-core>`,
+    )) as LyraStreamingTextCore;
+    expect(customElements.get('lr-markdown-core')).to.exist;
+    expect(el.shadowRoot!.querySelector('lr-markdown-core')?.matches(':defined')).to.equal(true);
     expect(fetchedModule('/markdown/markdown-core.class.ts')).to.equal(true);
+    expect(
+      fetchedModule('/markdown/markdown.class.ts', { control: '/lr-streaming-text-core.ts' }),
+      'the core entry must never pull in the full lr-markdown class module',
+    ).to.equal(false);
   });
 });
 
@@ -479,13 +490,15 @@ describe('stable languages identity', () => {
   });
 });
 
-it('forwards the composed Markdown render failure once with its original detail', async () => {
-  const host = await fixture(html`<lr-streaming-text-core content-mode="markdown" content="# Title"></lr-streaming-text-core>`);
-  const markdown = host.shadowRoot!.querySelector('lr-markdown-core')!;
-  const detail = { error: new Error('Markdown unavailable') };
-  const received: unknown[] = [];
-  host.addEventListener('lr-render-error', event => { received.push((event as CustomEvent).detail); });
-  markdown.dispatchEvent(new CustomEvent('lr-render-error', { bubbles: true, composed: true, detail }));
-  expect(received.length).to.equal(1);
-  expect(received[0] === detail).to.equal(true);
+describe('composed Markdown render errors', () => {
+  it('forwards the composed Markdown render failure once with its original detail', async () => {
+    const host = await fixture(html`<lr-streaming-text-core content-mode="markdown" content="# Title"></lr-streaming-text-core>`);
+    const markdown = host.shadowRoot!.querySelector('lr-markdown-core')!;
+    const detail = { error: new Error('Markdown unavailable') };
+    const received: unknown[] = [];
+    host.addEventListener('lr-render-error', event => { received.push((event as CustomEvent).detail); });
+    markdown.dispatchEvent(new CustomEvent('lr-render-error', { bubbles: true, composed: true, detail }));
+    expect(received.length).to.equal(1);
+    expect(received[0] === detail).to.equal(true);
+  });
 });
