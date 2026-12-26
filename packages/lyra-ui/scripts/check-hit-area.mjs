@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { lineAtOffset } from './lib/ast.mjs';
 
 // Static check for the shared minimum icon-button hit-area convention (see
 // src/internal/tokens.styles.ts's `--lr-icon-button-size`, 2.25rem/36px):
@@ -180,13 +181,7 @@ export function stripComments(source) {
   return out;
 }
 
-export function lineAt(source, index) {
-  let line = 1;
-  for (let i = 0; i < index && i < source.length; i++) {
-    if (source[i] === '\n') line++;
-  }
-  return line;
-}
+export const lineAt = lineAtOffset;
 
 // Scans forward from `startIndex` (the character right after an opening
 // delimiter already consumed by the caller) for the matching `closeChar`,

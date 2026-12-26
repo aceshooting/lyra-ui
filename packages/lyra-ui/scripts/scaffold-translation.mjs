@@ -36,6 +36,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
+import { visitAst } from './lib/ast.mjs';
 import { pinnedPluralCategories, validatePluralCategoryPin } from './cldr-plural-categories.mjs';
 import { readTranslationEnglish } from './check-translations.mjs';
 import { translationFamilyIndex } from './generate-default-string-slices.mjs';
@@ -46,15 +47,7 @@ import {
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const translationsRoot = join(packageRoot, 'src/translations');
 
-function visit(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) for (const child of value) visit(child, visitor);
-    else if (value && typeof value === 'object') visit(value, visitor);
-  }
-}
+const visit = visitAst;
 
 const literal = (node) => {
   if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;

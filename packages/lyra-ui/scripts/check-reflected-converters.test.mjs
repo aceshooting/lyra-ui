@@ -108,3 +108,48 @@ test('resolves imported closed-set type aliases across relative modules and enfo
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('resolves generic class type-parameter constraints and ignores unconstrained or open string type params', () => {
+  const source = `
+    export type BadgeVariant = 'neutral' | 'brand' | 'danger';
+    export class LyraBadge<
+      Events = unknown,
+      Variant extends BadgeVariant | 'text' = BadgeVariant,
+      Label extends string = string,
+    > {
+      @property({ reflect: true }) variant: Variant = 'neutral' as Variant;
+      @property({ reflect: true }) label: Label = '' as Label;
+      @property({ reflect: true, converter: variantConverter }) safeVariant: Variant = 'neutral' as Variant;
+    }
+  `;
+  const { findings, reflectedClosedSetCount, converterCoveredCount } = analyzeReflectedConvertersSource(
+    source,
+    'badge.class.ts',
+  );
+  assert.equal(reflectedClosedSetCount, 2);
+  assert.equal(converterCoveredCount, 1);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].property, 'variant');
+});
+
+test('analyzeReflectedConverters scans companion src/ roots when src/components is absent', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reflected-companion-'));
+  try {
+    const srcDir = path.join(dir, 'src', 'editor');
+    fs.mkdirSync(srcDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(srcDir, 'panel.class.ts'),
+      `
+        export class CompanionPanel {
+          @property({ reflect: true }) mode: 'read' | 'edit' = 'read';
+        }
+      `,
+    );
+    const result = analyzeReflectedConverters({ packageDir: dir });
+    assert.equal(result.stats.files, 1);
+    assert.equal(result.findings.length, 1);
+    assert.equal(result.findings[0].key, 'src/editor/panel.class.ts:CompanionPanel.mode');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -20,7 +20,8 @@ import { isMainModule } from './is-main-module.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
+import { parseProgram } from './lib/ast.mjs';
+import { proseBubbledEventsFromProse } from './event-contract-drift.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { walk } from './lib/fs-walk.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
@@ -97,13 +98,9 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
     const source = readFileSync(file, 'utf8');
     if (!EVENT_MAP_DECLARATION_RE.test(source)) continue;
 
-    const parsed = parseSync(file, source);
-    if (parsed.errors.length > 0) {
-      const details = parsed.errors.map((error) => error.message ?? String(error)).join('\n');
-      throw new SyntaxError(`${path.relative(packageDir, file)} could not be parsed:\n${details}`);
-    }
+    const program = parseProgram(path.relative(packageDir, file), source);
 
-    for (const statement of parsed.program.body) {
+    for (const statement of program.body) {
       if (statement.type !== 'ExportNamedDeclaration') continue;
       const declaration = statement.declaration;
       if (declaration?.type !== 'TSInterfaceDeclaration') continue;
@@ -116,7 +113,20 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
         const key = propertyKey(member.key);
         if (key !== undefined) events.push(key);
       }
-      maps.push({ name, specifier: moduleSpecifier(file), events });
+      const extendsNames = [];
+      for (const heritage of declaration.extends ?? []) {
+        const baseName = propertyKey(heritage.expression);
+        if (!baseName) continue;
+        if (baseName === 'Omit' || baseName === 'Pick') {
+          const arg = heritage.typeArguments?.params?.[0];
+          if (arg?.type === 'TSTypeReference' && arg.typeName?.type === 'Identifier') {
+            extendsNames.push(arg.typeName.name);
+          }
+        } else {
+          extendsNames.push(baseName);
+        }
+      }
+      maps.push({ name, specifier: moduleSpecifier(file), events, ...(extendsNames.length ? { extends: extendsNames } : {}) });
     }
   }
 
@@ -135,24 +145,45 @@ function readManifest() {
   return JSON.parse(readFileSync(manifestFile, 'utf8'));
 }
 
+function proseBubbledEventsInDescription(description, prefix) {
+  return [...proseBubbledEventsFromProse(description, prefix)];
+}
+
 /** Effective tag/event contracts after standard superclass inheritance is expanded. */
-function manifestEventContracts(manifest) {
+function manifestEventContracts(manifest, prefix = 'lr') {
   const expanded = expandManifestInheritance(manifest);
   const tagByClassName = new Map();
+  const classNameByTag = new Map();
   const manifestEvents = new Set();
   const emittersByEvent = new Map();
+  const manifestTags = new Set();
+  const proseBubbledByTag = new Map();
   for (const module of expanded.modules ?? []) {
     for (const declaration of module.declarations ?? []) {
       if (!declaration.customElement || !declaration.tagName) continue;
+      manifestTags.add(declaration.tagName);
       tagByClassName.set(declaration.name, declaration.tagName);
+      classNameByTag.set(declaration.tagName, declaration.name);
+      const ownEvents = new Set();
       for (const event of declaration.events ?? []) {
+        ownEvents.add(event.name);
         manifestEvents.add(event.name);
         if (!emittersByEvent.has(event.name)) emittersByEvent.set(event.name, new Set());
         emittersByEvent.get(event.name).add(declaration.tagName);
       }
+      const proseEvents = proseBubbledEventsInDescription(declaration.description, prefix)
+        .filter((event) => !ownEvents.has(event));
+      if (proseEvents.length > 0) {
+        proseBubbledByTag.set(declaration.tagName, proseEvents);
+      }
     }
   }
-  return { tagByClassName, manifestEvents, emittersByEvent };
+  for (const [tag, events] of proseBubbledByTag) {
+    const filtered = events.filter((event) => !manifestTags.has(event) || manifestEvents.has(event));
+    if (filtered.length > 0) proseBubbledByTag.set(tag, filtered);
+    else proseBubbledByTag.delete(tag);
+  }
+  return { tagByClassName, classNameByTag, manifestEvents, emittersByEvent, proseBubbledByTag };
 }
 
 function aliasTypeName(eventName, prefix) {
@@ -196,9 +227,46 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
   }
   if (!Array.isArray(maps)) throw new TypeError('event type generation requires event maps');
   const eventPrefix = `${prefix}-`;
-  const { tagByClassName, manifestEvents, emittersByEvent } = manifestEventContracts(manifest);
+  const { tagByClassName, classNameByTag, manifestEvents, emittersByEvent, proseBubbledByTag } = manifestEventContracts(manifest, prefix);
 
   const mapByName = new Map(maps.map((map) => [map.name, map]));
+
+  /** Resolve a map's effective events across `extends` links when all bases are known in `maps`. */
+  function effectiveMapEvents(mapName, seen = new Set()) {
+    if (seen.has(mapName)) return { complete: true, events: new Set() };
+    const map = mapByName.get(mapName);
+    if (!map) return { complete: false, events: new Set() };
+    const nextSeen = new Set(seen).add(mapName);
+    const events = new Set(map.events);
+    let complete = true;
+    for (const baseName of map.extends ?? []) {
+      const base = effectiveMapEvents(baseName, nextSeen);
+      if (!base.complete) complete = false;
+      for (const event of base.events) events.add(event);
+    }
+    return { complete, events };
+  }
+
+  // Fail closed on prose-only bubbling claims in manifest descriptions that are backed by neither
+  // manifest `@event` declarations nor the component's own EventMap.
+  const proseOnly = [...proseBubbledByTag.entries()]
+    .map(([tag, events]) => {
+      const className = classNameByTag.get(tag);
+      const ownMapName = className ? `${className}EventMap` : undefined;
+      const ownEvents = ownMapName && mapByName.has(ownMapName)
+        ? effectiveMapEvents(ownMapName).events
+        : new Set();
+      return [tag, events.filter((event) => !ownEvents.has(event))];
+    })
+    .filter(([, events]) => events.length > 0)
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .map(([tag, events]) => `${tag}: ${events.sort(compareCodeUnits).join(', ')}`);
+  if (proseOnly.length > 0) {
+    throw new Error(
+      `custom-elements.json descriptions claim bubbled event(s) without declaring them in events: ` +
+        `${proseOnly.join('; ')}. Add @event tags and EventMap entries before regenerating event types.`,
+    );
+  }
 
   /** event name -> declaring event-map interface names (sorted). */
   const declarers = new Map();
@@ -223,6 +291,28 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
       `custom-elements.json advertises ${untyped.length} event(s) that no Lyra*EventMap declares: ` +
         `${untyped.join(', ')}. Add them to the owning component's event map first ` +
         '(`pnpm run check:event-contracts` explains where).',
+    );
+  }
+
+  // Also fail when a component that owns a dedicated `<ClassName>EventMap` (with a closed `extends`
+  // chain) advertises a prefixed event in CEM that its own map omits, even if another component declares it.
+  const unownedByComponent = [];
+  for (const [event, tags] of emittersByEvent) {
+    if (!event.startsWith(eventPrefix)) continue;
+    for (const tag of [...tags].sort(compareCodeUnits)) {
+      const className = classNameByTag.get(tag);
+      const ownMapName = className ? `${className}EventMap` : undefined;
+      if (!ownMapName || !mapByName.has(ownMapName)) continue;
+      const effective = effectiveMapEvents(ownMapName);
+      if (effective.complete && !effective.events.has(event)) {
+        unownedByComponent.push(`${tag}#${event} (missing from ${ownMapName})`);
+      }
+    }
+  }
+  if (unownedByComponent.length > 0) {
+    throw new Error(
+      `custom-elements.json advertises event(s) missing from their owning component EventMap: ` +
+        `${unownedByComponent.sort(compareCodeUnits).join(', ')}.`,
     );
   }
 

@@ -3,7 +3,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
+import { parseModule, visitAst } from './lib/ast.mjs';
 
 async function declarationFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -28,47 +28,27 @@ function needsSeparator(left, right) {
 }
 
 function assertDeclarationParses(source, filename) {
-  const parsed = parseSync(filename, source, { lang: 'dts', sourceType: 'module' });
-  const fatal = parsed.errors.filter((error) => error.severity !== 'Warning');
-  if (fatal.length > 0) {
-    throw new Error(
-      `${filename}: declaration compaction produced invalid syntax: ` +
-        fatal.map((error) => error.message).join('; '),
-    );
-  }
+  parseModule(filename, source, { lang: 'dts', sourceType: 'module', allowWarnings: true });
 }
 
 /** Remove documentation attached to inaccessible class members from the published copy only. */
 export function stripPrivateMemberJsdoc(source, filename = 'module.d.ts') {
-  const parsed = parseSync(filename, source, { lang: 'dts', sourceType: 'module' });
-  const fatal = parsed.errors.filter((error) => error.severity !== 'Warning');
-  if (fatal.length > 0) {
-    throw new Error(`${filename}: cannot inspect private declaration documentation: ` +
-      fatal.map((error) => error.message).join('; '));
-  }
-
-  const comments = parsed.comments;
+  const { program, comments } = parseModule(filename, source, {
+    lang: 'dts',
+    sourceType: 'module',
+    allowWarnings: true,
+  });
   const removals = [];
-  const seen = new WeakSet();
-  function visit(node) {
-    if (!node || typeof node !== 'object' || seen.has(node)) return;
-    seen.add(node);
-    if (node.type === 'ClassBody') {
-      for (const member of node.body) {
-        if (member.accessibility !== 'private') continue;
-        const preceding = comments.findLast((comment) => comment.end <= member.start);
-        if (preceding?.type !== 'Block' || !source.startsWith('/**', preceding.start)) continue;
-        if (!/^\s*$/u.test(source.slice(preceding.end, member.start))) continue;
-        removals.push({ start: preceding.start, end: preceding.end });
-      }
+  visitAst(program, (node) => {
+    if (node.type !== 'ClassBody') return;
+    for (const member of node.body) {
+      if (member.accessibility !== 'private') continue;
+      const preceding = comments.findLast((comment) => comment.end <= member.start);
+      if (preceding?.type !== 'Block' || !source.startsWith('/**', preceding.start)) continue;
+      if (!/^\s*$/u.test(source.slice(preceding.end, member.start))) continue;
+      removals.push({ start: preceding.start, end: preceding.end });
     }
-    for (const [key, value] of Object.entries(node)) {
-      if (key === 'parent') continue;
-      if (Array.isArray(value)) value.forEach(visit);
-      else if (value && typeof value === 'object') visit(value);
-    }
-  }
-  visit(parsed.program);
+  });
 
   let stripped = source;
   for (const { start, end } of removals.sort((left, right) => right.start - left.start)) {

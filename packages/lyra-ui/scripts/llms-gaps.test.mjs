@@ -12,6 +12,7 @@
 // `click-to-start`/`click-to-stop`. Both cases are reproduced below as regression fixtures.
 
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { generateFrameworkTypes } from './generate-framework-types.mjs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -31,23 +32,6 @@ import {
   sourceContractCensus,
   validateSourceContractBaseline,
 } from './llms-source-contracts.mjs';
-
-// Quiet by default (it runs inside the `pnpm lint` contract-policy chain); `--verbose` prints the
-// per-case lines.
-const verbose = process.argv.includes('--verbose');
-let failures = 0;
-let passes = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passes += 1;
-    if (verbose) console.log(`ok - ${name}`);
-  } catch (err) {
-    failures += 1;
-    console.error(`not ok - ${name}`);
-    console.error(err instanceof Error ? err.stack : err);
-  }
-}
 
 function withSourceContractFixture(files, fn) {
   const fixtureDir = mkdtempSync(path.join(os.tmpdir(), 'lyra-llms-contracts-'));
@@ -1902,10 +1886,3 @@ test('framework map enrollment requires the full live tag set, precise aliases a
     assert.ok(gaps(undefined, scan({ [shared]: missing })).some(({ names }) => names.some((name) => name.includes('framework map'))));
   });
 });
-
-if (failures > 0) {
-  console.error(`${failures} llms-gaps test(s) failed.`);
-  process.exitCode = 1;
-} else {
-  console.log(`llms-gaps self-test passed (${passes} cases).`);
-}

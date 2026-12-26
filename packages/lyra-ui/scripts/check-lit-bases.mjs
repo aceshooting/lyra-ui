@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseSync } from 'oxc-parser';
+import { visitAst } from './lib/ast.mjs';
 import { parseJsonc } from './lib/jsonc.mjs';
 
 const [configPath, ...roots] = process.argv.slice(2);
@@ -37,17 +38,16 @@ const unwrap = (node) => {
   while (current?.expression && current.type !== 'ExpressionStatement') current = current.expression;
   return current;
 };
-function visit(node) {
-  if (!node || typeof node !== 'object') return;
-  if (Array.isArray(node)) { node.forEach(visit); return; }
-  if ((node.type === 'ClassDeclaration' || node.type === 'ClassExpression') && node.id?.name) {
-    record(edges, node.id.name, baseNames(node.superClass));
-  }
-  if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
-    const init = unwrap(node.init);
-    if (init?.type === 'CallExpression') record(aliases, node.id.name, baseNames(init));
-  }
-  for (const k of Object.keys(node)) if (k !== 'parent') visit(node[k]);
+function visit(program) {
+  visitAst(program, (node) => {
+    if ((node.type === 'ClassDeclaration' || node.type === 'ClassExpression') && node.id?.name) {
+      record(edges, node.id.name, baseNames(node.superClass));
+    }
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+      const init = unwrap(node.init);
+      if (init?.type === 'CallExpression') record(aliases, node.id.name, baseNames(init));
+    }
+  });
 }
 
 let files = 0;

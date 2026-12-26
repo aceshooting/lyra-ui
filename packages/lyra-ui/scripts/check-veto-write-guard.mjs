@@ -43,8 +43,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { walk } from './lib/fs-walk.mjs';
-import { statementAlwaysStopsFollowingStatements } from './lib/ast.mjs';
-import { parseSync, visitorKeys } from 'oxc-parser';
+import {
+  childNodes,
+  lineAtOffset,
+  parseModule,
+  statementsUnconditionallyReach,
+} from './lib/ast.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Every component class module lives here; the guard shape is a component concern, and
@@ -58,22 +62,10 @@ const ALLOW_MARKER = 'veto-write-guard-allow:';
  *  the dispatch-guard shape. */
 const HAND_ROLLED_SETTER_THRESHOLD = 2;
 
-function childNodes(node) {
-  return (visitorKeys[node.type] ?? []).flatMap((key) => {
-    const child = node[key];
-    if (Array.isArray(child)) return child.filter(Boolean);
-    return child ? [child] : [];
-  });
-}
-
 function memberName(key) {
   if (key.type === 'Identifier' || key.type === 'PrivateIdentifier') return key.name;
   if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
   return undefined;
-}
-
-function lineAt(source, offset) {
-  return source.slice(0, offset).split(/\r?\n/).length;
 }
 
 /** Does this class, anywhere inside it, construct the shared guard? */
@@ -114,45 +106,8 @@ function isFieldAssignment(node, field) {
   return target.property.type === expectedKey && target.property.name === field.name;
 }
 
-/** A write that every invocation of the setter performs -- never one behind a branch, a loop, a
- *  callback or a nested declaration, which is exactly the reachability rule
- *  check-lifecycle-super.mjs applies to a superclass call. */
-function statementWritesField(statement, field) {
-  const visit = (node) => {
-    if (isFieldAssignment(node, field)) return true;
-    if (node.type === 'BlockStatement') return statementsWriteField(node.body, field);
-    if (node.type === 'TryStatement') {
-      return visit(node.block) || (node.finalizer ? visit(node.finalizer) : false);
-    }
-    if (
-      node.type === 'FunctionDeclaration' ||
-      node.type === 'FunctionExpression' ||
-      node.type === 'ArrowFunctionExpression' ||
-      node.type === 'ClassDeclaration' ||
-      node.type === 'ClassExpression' ||
-      node.type === 'IfStatement' ||
-      node.type === 'DoWhileStatement' ||
-      node.type === 'WhileStatement' ||
-      node.type === 'ForStatement' ||
-      node.type === 'ForInStatement' ||
-      node.type === 'ForOfStatement' ||
-      node.type === 'SwitchStatement' ||
-      node.type === 'ConditionalExpression' ||
-      node.type === 'LogicalExpression'
-    ) {
-      return false;
-    }
-    return childNodes(node).some(visit);
-  };
-  return visit(statement);
-}
-
 function statementsWriteField(statements, field) {
-  for (const statement of statements) {
-    if (statementWritesField(statement, field)) return true;
-    if (statementAlwaysStopsFollowingStatements(statement)) return false;
-  }
-  return false;
+  return statementsUnconditionallyReach(statements, (node) => isFieldAssignment(node, field));
 }
 
 /** Comments separated from `offset` by whitespace alone, nearest last. */
@@ -184,10 +139,10 @@ function allowReason(text) {
 
 /** Comments that begin on one of the lines the field's own declaration spans. */
 function ownLineComments(source, comments, member) {
-  const firstLine = lineAt(source, member.start);
-  const lastLine = lineAt(source, member.end);
+  const firstLine = lineAtOffset(source, member.start);
+  const lastLine = lineAtOffset(source, member.end);
   return comments.filter((comment) => {
-    const line = lineAt(source, comment.start);
+    const line = lineAtOffset(source, comment.start);
     return line >= firstLine && line <= lastLine;
   });
 }
@@ -235,7 +190,7 @@ function classFindings(classNode, source, comments) {
     findings.push({
       kind: allow ? 'empty-allow-reason' : 'hand-rolled',
       field: field.label,
-      line: lineAt(source, member.start),
+      line: lineAtOffset(source, member.start),
       setters: writers,
     });
   }
@@ -244,12 +199,7 @@ function classFindings(classNode, source, comments) {
 
 /** Every hand-rolled dispatch-write guard in one module, in source order. */
 export function findHandRolledVetoGuards(source) {
-  const parsed = parseSync('veto-write-guard-source.ts', source);
-  if (parsed.errors.length > 0) {
-    throw new SyntaxError(
-      `Unable to parse veto-guard source: ${parsed.errors.map(({ message }) => message).join('; ')}`,
-    );
-  }
+  const parsed = parseModule('veto-write-guard-source.ts', source);
   const findings = [];
   const visit = (node) => {
     if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {

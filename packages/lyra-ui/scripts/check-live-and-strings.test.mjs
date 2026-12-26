@@ -97,7 +97,10 @@ test('analyzeLiveAndStrings discovers localizing tags from lr-*.ts registrations
     fs.mkdirSync(childDir, { recursive: true });
     fs.mkdirSync(parentDir, { recursive: true });
 
-    fs.writeFileSync(path.join(compDir, 'lr-child.ts'), "export { LyraChild } from './utility/child/child.class.js';\n");
+    fs.writeFileSync(
+      path.join(compDir, 'lr-child.ts'),
+      "import { defineLazyChildren } from '../internal/lazy-children.js';\nexport { LyraChild } from './utility/child/child.class.js';\n",
+    );
     fs.writeFileSync(
       path.join(childDir, 'child.class.ts'),
       "export class LyraChild { label() { return this.localize('close'); } }\n",
@@ -125,6 +128,31 @@ test('analyzeLiveAndStrings discovers localizing tags from lr-*.ts registrations
     const filtered = analyzeLiveAndStrings({ packageDir: dir, baselinePath });
     assert.equal(filtered.findings.length, 0);
     assert.deepEqual(filtered.staleBaseline, ['strings:stale:lr-old']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('analyzeLiveAndStrings scans companion package src/ roots when src/components is absent', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-strings-companion-'));
+  try {
+    const srcDir = path.join(dir, 'src');
+    fs.mkdirSync(srcDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(srcDir, 'editor.class.ts'),
+      [
+        "import { html } from 'lit';",
+        'export class CompanionEditor {',
+        '  value = "";',
+        '  render() { return html`<input type="text" .value=${this.value}><lr-pagination></lr-pagination>`; }',
+        '}',
+      ].join('\n'),
+    );
+
+    const result = analyzeLiveAndStrings({ packageDir: dir });
+    assert.equal(result.stats.files, 1);
+    assert.ok(result.findings.some((item) => item.rule === 'live-binding' && item.tag === 'input'));
+    assert.ok(result.findings.some((item) => item.rule === 'strings-forwarding' && item.tag === 'lr-pagination'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { isMainModule } from './is-main-module.mjs';
+import { hasFlag, syncGeneratedFile } from './lib/checker-cli.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
 const packageDir = fileURLToPath(new URL('..', import.meta.url));
 const outputPath = 'src/internal/scoped-definitions.generated.ts';
@@ -45,14 +46,14 @@ export function generate({ check = false } = {}) {
   const graph = JSON.parse(readFileSync(path.join(packageDir, 'registrations.json'), 'utf8'));
   const output = generateScopedDefinitions(manifest, graph);
   const target = path.join(packageDir, outputPath);
-  if (check) {
-    let actual;
-    try { actual = readFileSync(target, 'utf8'); } catch { actual = ''; }
-    if (actual !== output) throw new Error(`${outputPath} is stale; run pnpm run scoped-definitions.`);
-  } else writeFileSync(target, output);
+  syncGeneratedFile(target, output, {
+    check,
+    staleMessage: `${outputPath} is stale; run pnpm run scoped-definitions.`,
+    throwOnStale: true,
+  });
   return output;
 }
 if (isMainModule(import.meta.url)) {
-  generate({ check: process.argv.includes('--check') });
+  generate({ check: hasFlag('--check') });
   console.log('Scoped class definitions and dependency closures are current.');
 }

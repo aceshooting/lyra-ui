@@ -337,9 +337,21 @@ export const EXEMPTIONS = Object.freeze({
     'a gate, not a generator: `--stylesheets` checks shipped source stylesheets inside contract-policy, ' +
     'and the argument-free form checks the BUILT shadow sheets inside check:build-artifacts; neither ' +
     'writes a file.',
+  'check-forced-colors-contrast.mjs':
+    'a gate, not a generator: `--package-dir` names the companion package whose stylesheets it ' +
+    'checks; it writes no file.',
+  'check-import-cycles.mjs':
+    'a gate, not a generator: the argument names the companion package whose modules it checks; ' +
+    'it writes no file.',
   'check-interaction-states.mjs':
     'a gate, not a generator: the argument names the companion package whose styles it checks; it ' +
     'writes no file.',
+  'check-live-and-strings.mjs':
+    'a gate, not a generator: `--package-dir` names the companion package whose templates it ' +
+    'checks; it writes no file.',
+  'check-reflected-converters.mjs':
+    'a gate, not a generator: `--package-dir` names the companion package whose properties it ' +
+    'checks; it writes no file.',
   'check-style-policy.mjs':
     'a gate, not a generator: the argument names the companion package whose styles it checks; it ' +
     'writes no file.',

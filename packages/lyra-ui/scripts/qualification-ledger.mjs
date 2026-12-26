@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseSync } from 'oxc-parser';
+import { parseProgram, visitAst } from './lib/ast.mjs';
 
 import {
   QUALIFICATION_DIMENSIONS,
@@ -187,27 +187,10 @@ function sourceDimension({ applicable, signal, kind, limitation }) {
   };
 }
 
-function walkSyntax(node, visit) {
-  if (!node || typeof node !== 'object') return;
-  if (visit(node) === false) return;
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) walkSyntax(child, visit);
-    } else if (value && typeof value === 'object') {
-      walkSyntax(value, visit);
-    }
-  }
-}
+const walkSyntax = visitAst;
 
 function syntax(file) {
-  const parsed = parseSync(file.file, file.source, { lang: 'ts', sourceType: 'module' });
-  if (parsed.errors.length > 0) {
-    throw new SyntaxError(
-      `${file.file}: qualification evidence parser failed: ${parsed.errors[0].message}`,
-    );
-  }
-  return parsed.program;
+  return parseProgram(file.file, file.source, { lang: 'ts', sourceType: 'module' });
 }
 
 function sourceSignal(file, index, packageDir) {

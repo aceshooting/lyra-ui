@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseSync } from 'oxc-parser';
 import { packageDir } from './paths.mjs';
 import { familyFromModule, normalizeManifest } from '../component-inventory.mjs';
 import { htmlCommentEnd } from '../html-comments.mjs';
+import { parseProgram, visitAst } from '../lib/ast.mjs';
 import { runtimeModuleEdges } from '../lib/runtime-module-edges.mjs';
 
 function resolveTypeScriptImport(importer, specifier) {
@@ -20,25 +20,10 @@ function resolveTypeScriptImport(importer, specifier) {
   );
 }
 
-/** Visit every ESTree-compatible node below `node`, including TypeScript-specific nodes. */
-function visitNodes(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) visitNodes(child, visitor);
-    } else if (value && typeof value === 'object') visitNodes(value, visitor);
-  }
-}
+const visitNodes = visitAst;
 
 function parseOptionalPeerProgram(source, file) {
-  const parsed = parseSync(file, source);
-  if (parsed.errors.length > 0) {
-    const detail = parsed.errors.slice(0, 3).map((error) => error.message).join('; ');
-    throw new Error(`${file}: optional-peer parser failed: ${detail}`);
-  }
-  return parsed.program;
+  return parseProgram(file, source);
 }
 
 function runtimeModuleSpecifiersFromProgram(program) {

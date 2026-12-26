@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { test } from 'node:test';
 import {
   analyzeComponentDependencies,
   collectSources,
@@ -21,23 +22,6 @@ import {
   locallyRegisteredTags,
   renderedTags,
 } from './check-component-dependencies.mjs';
-
-// Quiet by default (it runs inside the `pnpm lint` contract-policy chain); `--verbose` prints the
-// per-case lines.
-const verbose = process.argv.includes('--verbose');
-let failures = 0;
-let passes = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passes += 1;
-    if (verbose) console.log(`ok - ${name}`);
-  } catch (err) {
-    failures += 1;
-    console.error(`not ok - ${name}`);
-    console.error(err instanceof Error ? err.stack : err);
-  }
-}
 
 const tagsOf = (source) => [...renderedTags(source)].sort();
 
@@ -527,13 +511,4 @@ test('a defineElement() for a tag outside the inventory is ignored, not reported
   );
   assert.deepEqual(findMissingDependencies(fixture), []);
 });
-
-// ---------------------------------------------------------------------------
-
-if (failures > 0) {
-  console.error(`check-component-dependencies self-test: ${passes} passed, ${failures} failed`);
-  process.exitCode = 1;
-} else {
-  console.log(`check-component-dependencies self-test passed: ${passes} case(s).`);
-}
 

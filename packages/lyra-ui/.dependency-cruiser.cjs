@@ -1,8 +1,8 @@
 // Architecture rules for packages/lyra-ui, checked by `pnpm run check:architecture` (a lint-lane gate).
-// Errors fail the gate; warnings are a worklist and never fail it. The warnings that exist today are
-// frozen in .dependency-cruiser-known-violations.json, so a run reports only NEW ones: when you remove
-// a violation, delete its entry (or regenerate the file with `pnpm run architecture:baseline`); never add
-// one by hand to silence a new import, move the shared code to src/internal instead.
+// Errors fail the gate; grandfathered edges recorded in .dependency-cruiser-known-violations.json
+// are ignored by `--ignore-known` while any brand-new violation fails CI immediately. When you
+// remove a grandfathered edge, delete its entry (or regenerate with `pnpm run architecture:baseline`);
+// never add one by hand to silence a new import -- move the shared code to src/internal instead.
 //
 // dependency-cruiser parses TypeScript through the legacy compiler API, so it runs on its own
 // typescript@6 (pnpm-workspace.yaml `packageExtensions`); the workspace keeps typescript@7.
@@ -52,7 +52,7 @@ module.exports = {
       name: 'internal-not-to-components',
       comment:
         'src/internal is shared infrastructure; it must not depend on a component. The generated lazy loaders are the sanctioned exception.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         path: '^src/internal/',
         pathNot: [NOT_SHIPPED, '^src/internal/(component|locale)-loaders\\.generated\\.ts$'],
@@ -63,7 +63,7 @@ module.exports = {
       name: 'no-cross-component-private-imports',
       comment:
         'A component directory may import another one only through its .class, index or registration module. Shared helpers belong in src/internal.',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^src/components/([^/]+)/([^/]+)/', pathNot: NOT_SHIPPED },
       to: {
         path: '^src/components/[^/]+/[^/]+/',
@@ -77,9 +77,20 @@ module.exports = {
       },
     },
     {
+      name: 'no-cross-family-helper-imports',
+      comment:
+        'A component family must not import a 1-level shared helper belonging to another component family. Move multi-family helpers into src/internal.',
+      severity: 'warn',
+      from: { path: '^src/components/([^/]+)/', pathNot: NOT_SHIPPED },
+      to: {
+        path: '^src/components/[^/]+/[^/]+\\.ts$',
+        pathNot: '^src/components/$1/',
+      },
+    },
+    {
       name: 'no-orphans',
       comment: 'A module nothing imports and no entry point owns is dead code.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         orphan: true,
         pathNot: [

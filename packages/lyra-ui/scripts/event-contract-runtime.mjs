@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { parseSync } from 'oxc-parser';
+import { parseProgram, visitAst } from './lib/ast.mjs';
 import {
   EVENT_NAME_RE,
   RUNTIME_EVENT_MIXINS,
@@ -9,18 +9,7 @@ import {
   unwrapExpression,
 } from './event-contract-graph.mjs';
 
-function walkAst(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) walkAst(child, visitor);
-    } else if (value && typeof value === 'object' && typeof value.type === 'string') {
-      walkAst(value, visitor);
-    }
-  }
-}
+const walkAst = visitAst;
 
 function literalEventNamesFromType(node) {
   if (!node) return [];
@@ -720,12 +709,8 @@ function runtimeEventAnalysisFromNode(node, suppliedBooleanMembers, contextualPa
 
 /** Derives observed cancelability from statically named `this.emit()` calls in TypeScript source. */
 export function runtimeEventCancelabilityFromSource(source, file = 'event-contract-fixture.ts') {
-  const parsed = parseSync(file, source);
-  if (parsed.errors.length > 0) {
-    const details = parsed.errors.map((error) => error.message ?? String(error)).join('\n');
-    throw new SyntaxError(`${file} could not be parsed:\n${details}`);
-  }
-  const analysis = runtimeEventAnalysisFromNode(parsed.program);
+  const program = parseProgram(file, source);
+  const analysis = runtimeEventAnalysisFromNode(program);
   if (analysis.unresolvedNames > 0) {
     throw new Error(
       `${file}: could not statically resolve ${analysis.unresolvedNames} emitted event name${
@@ -880,11 +865,10 @@ function formControlInvalidInitValues(controller) {
 }
 
 export function formControlInvalidInitValuesFromSource(source) {
-  const parsed = parseSync('form-control-controller.ts', source);
-  if (parsed.errors.length > 0) throw new SyntaxError('Controller source could not be parsed.');
+  const program = parseProgram('form-control-controller.ts', source);
   const interfaces = new Map();
   const classes = new Map();
-  for (const statement of parsed.program.body) {
+  for (const statement of program.body) {
     const declaration = unwrapDeclaration(statement);
     if (declaration?.type === 'TSInterfaceDeclaration') interfaces.set(declaration.id.name, declaration);
     if (declaration?.type === 'ClassDeclaration') classes.set(declaration.id.name, declaration);

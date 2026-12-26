@@ -14,14 +14,18 @@ const { packageManager } = JSON.parse(readFileSync(join(repositoryRoot, 'package
 function sweepFixture(t, body, { pages = 31 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'lyra-sweep-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const directory of ['scripts', 'bin', 'logs', 'packages/lyra-ui/scripts']) mkdirSync(join(root, directory), { recursive: true });
-  for (const script of ['test.sh', 'test_all_browsers.sh']) copyFileSync(join(repositoryRoot, 'scripts', script), join(root, 'scripts', script));
+  for (const directory of ['scripts/lib', 'bin', 'logs', 'packages/lyra-ui/scripts']) mkdirSync(join(root, directory), { recursive: true });
+  for (const script of ['test.sh', 'test_all_browsers.sh', 'lib/lane-runner.sh']) copyFileSync(join(repositoryRoot, 'scripts', script), join(root, 'scripts', script));
   writeFileSync(join(root, 'packages/lyra-ui/scripts/local-parallelism.mjs'), `console.log(${pages});\n`);
   writeFileSync(join(root, 'package.json'), JSON.stringify({ packageManager }));
   writeFileSync(join(root, 'bin/pnpm'), `#!/usr/bin/env bash
 if [[ "$*" == --version ]]; then echo '${packageManager.replace(/^pnpm@/u, '')}'; exit; fi
 printf '%s\\n' "$*" >> '${join(root, 'calls')}'
 ${body}
+`, { mode: 0o755 });
+  // Keep the visual-lane font preflight independent of host font packages.
+  writeFileSync(join(root, 'bin/fc-match'), `#!/usr/bin/env bash
+echo 'DejaVuSans.ttf: "DejaVu Sans" "Book"'
 `, { mode: 0o755 });
   // Sizing and skip switches a contributor may have exported must not reshape the fixture's lanes.
   const inherited = Object.fromEntries(Object.entries(process.env)

@@ -4,7 +4,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
-import { parseProgram, visitAst } from './lib/ast.mjs';
+import { lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
+import { parseCheckerCliOptions, resolvePackageSourceRoots } from './lib/checker-cli.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
 // Reflected non-boolean closed-set properties (`@property({ reflect: true })`) should normalize
@@ -13,14 +14,6 @@ import { walk } from './lib/fs-walk.mjs';
 
 const defaultPackageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXEMPT_RE = /^\s*\/\/\s*reflected-converter-exempt:\s*(.+?)\s*$/;
-
-function lineAtOffset(source, offset) {
-  let line = 1;
-  for (let index = 0; index < offset && index < source.length; index += 1) {
-    if (source.charCodeAt(index) === 10) line += 1;
-  }
-  return line;
-}
 
 function readExemption(lines, lineNumber) {
   for (let index = lineNumber - 2; index >= 0 && lineNumber - 2 - index <= 10; index -= 1) {
@@ -48,7 +41,7 @@ function resolveRelativeTsFile(fromFile, specifier) {
   return null;
 }
 
-function createTypeResolver() {
+export function createTypeResolver() {
   const programCache = new Map();
   const aliasCache = new Map();
 
@@ -96,7 +89,7 @@ function createTypeResolver() {
     return info;
   }
 
-  function isClosedStringTypeNode(typeNode, moduleInfo, visiting = new Set()) {
+  function isClosedStringTypeNode(typeNode, moduleInfo, visiting = new Set(), typeParams = new Map()) {
     if (!typeNode) return false;
     switch (typeNode.type) {
       case 'TSLiteralType':
@@ -105,12 +98,12 @@ function createTypeResolver() {
       case 'TSUndefinedKeyword':
         return false;
       case 'TSParenthesizedType':
-        return isClosedStringTypeNode(typeNode.typeAnnotation, moduleInfo, visiting);
+        return isClosedStringTypeNode(typeNode.typeAnnotation, moduleInfo, visiting, typeParams);
       case 'TSUnionType': {
         let sawClosedMember = false;
         for (const member of typeNode.types ?? []) {
           if (member.type === 'TSNullKeyword' || member.type === 'TSUndefinedKeyword') continue;
-          if (!isClosedStringTypeNode(member, moduleInfo, visiting)) return false;
+          if (!isClosedStringTypeNode(member, moduleInfo, visiting, typeParams)) return false;
           sawClosedMember = true;
         }
         return sawClosedMember;
@@ -127,7 +120,19 @@ function createTypeResolver() {
         if (!name) return false;
         if (name === 'Extract' || name === 'Exclude' || name === 'NonNullable') {
           const firstArg = typeNode.typeArguments?.params?.[0] ?? typeNode.typeParameters?.params?.[0];
-          return isClosedStringTypeNode(firstArg, moduleInfo, visiting);
+          return isClosedStringTypeNode(firstArg, moduleInfo, visiting, typeParams);
+        }
+        if (typeParams.has(name)) {
+          const paramKey = `typeParam:${name}`;
+          if (visiting.has(paramKey)) return false;
+          const constraint = typeParams.get(name);
+          if (!constraint) return false;
+          return isClosedStringTypeNode(
+            constraint,
+            moduleInfo,
+            new Set(visiting).add(paramKey),
+            typeParams,
+          );
         }
         return isClosedAliasName(name, moduleInfo, visiting);
       }
@@ -158,6 +163,17 @@ function createTypeResolver() {
   }
 
   return { loadModuleInfo, isClosedStringTypeNode };
+}
+
+function collectClassTypeParams(classNode) {
+  const params = new Map();
+  for (const param of classNode.typeParameters?.params ?? []) {
+    const name = param.name?.type === 'Identifier' ? param.name.name : param.name;
+    if (typeof name !== 'string' || !name) continue;
+    const bound = param.constraint ?? param.default ?? null;
+    if (bound) params.set(name, bound);
+  }
+  return params;
 }
 
 function extractPropertyDecoratorOptions(member) {
@@ -237,6 +253,7 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
   visitAst(program, (node) => {
     if (node.type !== 'ClassDeclaration' && node.type !== 'ClassExpression') return;
     const className = node.id?.name ?? 'AnonymousClass';
+    const classTypeParams = collectClassTypeParams(node);
     const body = node.body?.body ?? [];
 
     const setters = new Set();
@@ -270,7 +287,7 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
         }
       }
 
-      if (!resolver.isClosedStringTypeNode(typeNode, moduleInfo)) continue;
+      if (!resolver.isClosedStringTypeNode(typeNode, moduleInfo, new Set(), classTypeParams)) continue;
       reflectedClosedSetCount += 1;
 
       if (options.has('converter')) {
@@ -311,18 +328,15 @@ export function analyzeReflectedConvertersSource(source, file = 'component.class
   return { findings, exempted, reflectedClosedSetCount, converterCoveredCount };
 }
 
-/** Scan all component and internal TypeScript sources under `packageDir`. */
+/** Scan all runtime TypeScript sources under `packageDir` (`src/{components,internal}` or `src/`). */
 export function analyzeReflectedConverters({
   packageDir = defaultPackageDir,
   baselinePath,
 } = {}) {
   const absolutePackageDir = path.resolve(packageDir);
-  const roots = [
-    path.join(absolutePackageDir, 'src', 'components'),
-    path.join(absolutePackageDir, 'src', 'internal'),
-  ];
+  const roots = resolvePackageSourceRoots(absolutePackageDir);
   const files = roots
-    .flatMap((root) => (fs.existsSync(root) ? walk(root) : []))
+    .flatMap((root) => walk(root))
     .filter((file) => file.endsWith('.ts') && !/\.(?:test|stories|styles|d)\.ts$/.test(file))
     .sort();
 
@@ -380,18 +394,8 @@ export function analyzeReflectedConverters({
   };
 }
 
-function optionValue(name) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
-}
-
 function runCli() {
-  const packageDir = path.resolve(optionValue('--package-dir') ?? defaultPackageDir);
-  const baselinePath = optionValue('--baseline') ? path.resolve(process.cwd(), optionValue('--baseline')) : undefined;
-  const writeBaselinePath = optionValue('--write-baseline')
-    ? path.resolve(process.cwd(), optionValue('--write-baseline'))
-    : undefined;
-  const reportOnly = process.argv.includes('--report');
+  const { packageDir, baselinePath, writeBaselinePath, reportOnly } = parseCheckerCliOptions(defaultPackageDir);
   const { findings, allFindings, staleBaseline, stats } = analyzeReflectedConverters({ packageDir, baselinePath });
 
   if (writeBaselinePath) {

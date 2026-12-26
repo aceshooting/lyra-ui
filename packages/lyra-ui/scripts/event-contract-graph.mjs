@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
+import { parseProgram } from './lib/ast.mjs';
 
 export const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const EVENT_NAME_RE = /^(?:lr-[a-z0-9]+(?:-[a-z0-9]+)*|beforeinput|input|change|focus|blur|ended|error|load|loadedmetadata|pause|play|request|timeupdate|volumechange)$/;
@@ -49,18 +49,14 @@ export function unwrapDeclaration(statement) {
 
 function parseModule(file) {
   const source = readFileSync(file, 'utf8');
-  const parsed = parseSync(file, source);
-  if (parsed.errors.length > 0) {
-    const details = parsed.errors.map((error) => error.message ?? String(error)).join('\n');
-    throw new SyntaxError(`${file} could not be parsed:\n${details}`);
-  }
+  const program = parseProgram(file, source);
 
   const imports = new Map();
   const reexports = new Map();
   const interfaces = new Map();
   const classes = new Map();
   const mixinAliases = new Map();
-  for (const statement of parsed.program.body) {
+  for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
       const target = resolveImportFile(file, statement.source.value);
       if (!target) continue;
@@ -106,7 +102,7 @@ function parseModule(file) {
       }
     }
   }
-  return { file, source, program: parsed.program, imports, reexports, interfaces, classes, mixinAliases };
+  return { file, source, program, imports, reexports, interfaces, classes, mixinAliases };
 }
 
 export function moduleGraph(root = packageDir) {

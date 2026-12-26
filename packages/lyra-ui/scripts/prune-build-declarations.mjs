@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { parseSync } from 'oxc-parser';
+import { parseModule, visitAst } from './lib/ast.mjs';
 
 function declarationFiles(directory) {
   if (!existsSync(directory)) return [];
@@ -23,15 +23,9 @@ function declarationTarget(file, specifier) {
 }
 
 function relativeReferences(file, source) {
-  const parsed = parseSync(file, source, { lang: 'dts', sourceType: 'module' });
-  const fatal = parsed.errors.filter((error) => error.severity !== 'Warning');
-  if (fatal.length) throw new Error(`${file}: cannot inspect declaration references: ` +
-    fatal.map((error) => error.message).join('; '));
+  const { program } = parseModule(file, source, { lang: 'dts', sourceType: 'module', allowWarnings: true });
   const references = [];
-  const seen = new WeakSet();
-  function visit(node) {
-    if (!node || typeof node !== 'object' || seen.has(node)) return;
-    seen.add(node);
+  visitAst(program, (node) => {
     const literal = ['ImportDeclaration', 'ExportAllDeclaration', 'ExportNamedDeclaration'].includes(node.type)
       ? node.source
       : node.type === 'TSImportType' ? node.source
@@ -40,13 +34,7 @@ function relativeReferences(file, source) {
     if (typeof literal?.value === 'string' && literal.value.startsWith('.')) {
       references.push(literal.value);
     }
-    for (const [key, value] of Object.entries(node)) {
-      if (key === 'parent') continue;
-      if (Array.isArray(value)) value.forEach(visit);
-      else if (value && typeof value === 'object') visit(value);
-    }
-  }
-  visit(parsed.program);
+  });
   for (const match of source.matchAll(/\/\/\/\s*<reference\s+path\s*=\s*['"]([^'"]+)['"]/gu)) {
     if (match[1].startsWith('.')) references.push(match[1]);
   }

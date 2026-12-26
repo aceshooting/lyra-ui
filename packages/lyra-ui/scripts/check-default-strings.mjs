@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultStringKeys, literalString, readEnglishDefaults } from './lib/message-catalog.mjs';
 export { defaultStringKeys };
-import { parseProgram, visitAst } from './lib/ast.mjs';
+import { lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
 
 // Measured, not aspirational (see docs/agents/ci-and-gates.md on budgets that are red on day one):
 // the number of `localize()` call sites whose key this script cannot resolve to a set today. It is
@@ -201,13 +201,7 @@ export function resolveKeys(node, constants) {
   }
 }
 
-function lineAt(source, offset) {
-  let line = 1;
-  for (let index = 0; index < offset; index += 1) {
-    if (source.charCodeAt(index) === 10) line += 1;
-  }
-  return line;
-}
+const lineAt = lineAtOffset;
 
 /** Add bindings from parameters and declarations, dropping destructured property names. */
 function collectBindings(pattern, names) {

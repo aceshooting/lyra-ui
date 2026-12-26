@@ -1,51 +1,10 @@
 // Static Storybook server and resource clean-up for visual-regression.mjs, kept apart from the
 // capture script so both can be tested without a browser.
-import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, sep } from 'node:path';
-
-const mimeTypes = {
-  '.css': 'text/css; charset=utf-8',
-  '.gif': 'image/gif',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-};
+import { createStaticFileHandler } from '../../../scripts/lib/storybook-static-server.mjs';
 
 /** A request handler serving `staticRoot`; a URL that cannot be decoded is the client's error (400). */
 export function staticFileHandler(staticRoot) {
-  return async function serve(request, response) {
-    let requestPath;
-    try {
-      requestPath = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-    } catch {
-      response.writeHead(400).end('Bad request');
-      return;
-    }
-    const relativePath = requestPath === '/' ? 'index.html' : requestPath.slice(1);
-    const filePath = normalize(join(staticRoot, relativePath));
-    if (filePath !== staticRoot && !filePath.startsWith(`${staticRoot}${sep}`)) {
-      response.writeHead(403).end('Forbidden');
-      return;
-    }
-    try {
-      const fileStat = await stat(filePath);
-      if (!fileStat.isFile()) throw new Error('not a file');
-      const body = await readFile(filePath);
-      response.writeHead(200, { 'content-type': mimeTypes[extname(filePath)] ?? 'application/octet-stream' });
-      response.end(body);
-    } catch {
-      response.writeHead(404).end('Not found');
-    }
-  };
+  return createStaticFileHandler(staticRoot);
 }
 
 /**

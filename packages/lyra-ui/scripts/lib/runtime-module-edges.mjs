@@ -1,3 +1,5 @@
+import { visitAst } from './ast.mjs';
+
 /** Runtime edges in static-declaration order followed by dynamic-import preorder.
  * Parsing, resolution, registration and reachability policy belong to the caller.
  * Accepts the acyclic Oxc Program shape; duplicate specifiers remain separate edges.
@@ -24,7 +26,7 @@ export function runtimeModuleEdges(program) {
       edges.push({ specifier: statement.source.value, bindings: [], kind: 're-export' });
     }
   }
-  visitNodes(program, (node) => {
+  visitAst(program, (node) => {
     if (node.type !== 'ImportExpression') return;
     if (node.source?.type === 'Literal' && typeof node.source.value === 'string') {
       edges.push({ specifier: node.source.value, bindings: [], kind: 'dynamic-import' });
@@ -34,14 +36,4 @@ export function runtimeModuleEdges(program) {
     }
   });
   return edges;
-}
-
-function visitNodes(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) for (const child of value) visitNodes(child, visitor);
-    else if (value && typeof value === 'object') visitNodes(value, visitor);
-  }
 }

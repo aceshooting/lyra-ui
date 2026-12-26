@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { parseProgram, visitAst } from './ast.mjs';
+import { lineAtOffset, parseProgram, visitAst } from './ast.mjs';
 
 function loadCssTree() {
   const candidates = [
@@ -29,7 +29,7 @@ const FORCED_COLORS_SELECTED_CSS =
   '@media (forced-colors: active) { ' +
   "[aria-selected='true'], [aria-current]:not([aria-current='false']), [aria-pressed='true'], " +
   "[aria-checked='true'], [data-selected], [data-current], [data-active] " +
-  '{ background-color: Highlight; color: HighlightText; } }';
+  '{ forced-color-adjust: none; background-color: Highlight; color: HighlightText; } }';
 
 const FORCED_COLORS_DATA_FILL_CSS =
   '@media (forced-colors: active) { ' +
@@ -45,20 +45,22 @@ const ICON_ACTION_ACTIVE_CSS =
   'color: var(--lr-icon-button-active-color, inherit); ' +
   '@media (forced-colors: active) { background: Highlight; color: HighlightText; }';
 
+const AGENT_ACTION_BUTTON_CSS =
+  'button[data-agent-action] { background: var(--_lr-agent-action-state-fill); color: var(--lr-button-on-fill, var(--lr-color-text)); cursor: pointer; } ' +
+  'button[data-agent-action]:where(:not(:disabled)):hover { background: var(--_lyra-expr); } ' +
+  'button[data-agent-action]:where(:not(:disabled)):active { background: var(--_lyra-expr); } ' +
+  'button[data-agent-action]:disabled { opacity: var(--lr-disabled-opacity); } ' +
+  '@media (forced-colors: active) { ' +
+  "button[data-agent-action][aria-pressed='true'] { forced-color-adjust: none; background-color: Highlight; color: HighlightText; } " +
+  "button[data-agent-action='brand'], button[data-agent-action='brand']:where(:not(:disabled)):hover, button[data-agent-action='brand']:where(:not(:disabled)):active { background-color: Highlight; border-color: Highlight; color: HighlightText; } " +
+  "button[data-agent-action='brand']:disabled { background-color: ButtonFace; border-color: GrayText; color: GrayText; } }";
+
 const CONTAINER_QUERIES = new Map([
   ['compactContainerQuery', '(inline-size < 20rem)'],
   ['tightContainerQuery', '(inline-size < 22.5rem)'],
   ['mediumContainerQuery', '(inline-size < 30rem)'],
   ['wideContainerQuery', '(inline-size < 40rem)'],
 ]);
-
-function lineAtOffset(source, offset) {
-  let line = 1;
-  for (let index = 0; index < offset && index < source.length; index += 1) {
-    if (source.charCodeAt(index) === 10) line += 1;
-  }
-  return line;
-}
 
 function countNewlines(text) {
   let count = 0;
@@ -101,10 +103,75 @@ function evaluateStaticString(node, stringBindings) {
   return null;
 }
 
+function splitSelectorList(selector) {
+  const parts = [];
+  let start = 0;
+  let parens = 0;
+  let brackets = 0;
+  let quote = '';
+  for (let index = 0; index < selector.length; index += 1) {
+    const ch = selector[index];
+    if (quote) {
+      if (ch === '\\') index += 1;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '\'' || ch === '"') quote = ch;
+    else if (ch === '(') parens += 1;
+    else if (ch === ')') parens = Math.max(0, parens - 1);
+    else if (ch === '[') brackets += 1;
+    else if (ch === ']') brackets = Math.max(0, brackets - 1);
+    else if (ch === ',' && parens === 0 && brackets === 0) {
+      const part = selector.slice(start, index).trim();
+      if (part) parts.push(part);
+      start = index + 1;
+    }
+  }
+  const tail = selector.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function appendSelectorSuffix(selector, suffix) {
+  return splitSelectorList(selector)
+    .map((part) => (/^:host$/i.test(part)
+      ? `:host(${suffix})`
+      : /^:host\((.+)\)$/i.test(part)
+        ? `:host(${part.slice(6, -1).trim()}${suffix})`
+        : `${part}${suffix}`))
+    .join(', ');
+}
+
 function expandForcedColorsPart(selector) {
   const trimmed = selector.trim();
   if (!trimmed) return '';
-  return `@media (forced-colors: active) { ${trimmed} { background-color: Highlight; color: HighlightText; } }`;
+  return `@media (forced-colors: active) { ${trimmed} { forced-color-adjust: none; background-color: Highlight; color: HighlightText; } }`;
+}
+
+function expandForcedColorsHoverOutline(selector) {
+  const trimmed = selector.trim();
+  if (!trimmed) return '';
+  const hovered = appendSelectorSuffix(trimmed, ':hover:not(:focus-visible)');
+  return `@media (forced-colors: active) { ${hovered} { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(-1 * var(--lr-border-width-thin)); } }`;
+}
+
+function expandForcedColorsInteractiveOutline(selector) {
+  const trimmed = selector.trim();
+  if (!trimmed) return '';
+  const hovered = appendSelectorSuffix(trimmed, ':hover:not(:focus-visible)');
+  const active = appendSelectorSuffix(trimmed, ':active:not(:focus-visible)');
+  return (
+    `@media (forced-colors: active) { ` +
+    `${hovered} { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(-1 * var(--lr-border-width-thin)); } ` +
+    `${active} { outline: var(--lr-border-width-medium) double Highlight; outline-offset: calc(-1 * var(--lr-border-width-medium)); } }`
+  );
+}
+
+function expandForcedColorsInsetFocus(selector) {
+  const trimmed = selector.trim();
+  if (!trimmed) return '';
+  const focused = appendSelectorSuffix(trimmed, ':focus-visible');
+  return `@media (forced-colors: active) { ${focused} { outline-color: HighlightText; } }`;
 }
 
 function expandForcedColorsDivider(rest, engaged) {
@@ -119,9 +186,24 @@ function expandIconActionStyles(selector) {
   if (!trimmed) return '';
   const enabled = `${trimmed}:where(:not(:disabled):not([aria-disabled='true']))`;
   return (
-    `${trimmed} { background: var(--lr-icon-button-bg, transparent); color: var(--lr-icon-button-color, inherit); } ` +
+    `${trimmed} { background: var(--lr-icon-button-bg, transparent); color: var(--lr-icon-button-color, inherit); cursor: pointer; } ` +
     `${enabled}:hover { ${ICON_ACTION_HOVER_CSS} } ` +
-    `${enabled}:active { ${ICON_ACTION_ACTIVE_CSS} }`
+    `${enabled}:active { ${ICON_ACTION_ACTIVE_CSS} } ` +
+    `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { opacity: var(--lr-disabled-opacity); }`
+  );
+}
+
+function expandOutlinedIconActionStyles(selector) {
+  const parts = splitSelectorList(selector);
+  if (parts.length === 0) return '';
+  const enabledHover = parts.map((part) => `${part}:where(:not(:disabled):not([aria-disabled='true'])):hover`).join(', ');
+  const enabledActive = parts.map((part) => `${part}:where(:not(:disabled):not([aria-disabled='true'])):active`).join(', ');
+  const disabled = parts.map((part) => `${part}:disabled, ${part}[aria-disabled='true']`).join(', ');
+  return (
+    `${parts.join(', ')} { background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); cursor: pointer; } ` +
+    `${enabledHover} { ${ICON_ACTION_HOVER_CSS} } ` +
+    `${enabledActive} { ${ICON_ACTION_ACTIVE_CSS} } ` +
+    `${disabled} { opacity: var(--lr-disabled-opacity); }`
   );
 }
 
@@ -130,12 +212,67 @@ function expandOutlinedActionStyles(selector) {
   if (!trimmed) return '';
   const enabled = `${trimmed}:where(:not(:disabled):not([aria-disabled='true']))`;
   return (
-    `${trimmed} { background: var(--lr-color-surface); color: var(--lr-color-text); } ` +
+    `${trimmed} { background: var(--lr-color-surface); color: var(--lr-color-text); cursor: pointer; } ` +
     `${enabled}:hover { background: var(--_lyra-expr); } ` +
     `${enabled}:active { background: var(--_lyra-expr); } ` +
+    `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { opacity: var(--lr-disabled-opacity); } ` +
     `@media (forced-colors: active) { ${enabled}:hover { background: Highlight; color: HighlightText; border-color: Highlight; } ` +
-    `${enabled}:active { background: Highlight; color: HighlightText; border-color: HighlightText; } }`
+    `${enabled}:active { background: Highlight; color: HighlightText; border-color: HighlightText; } ` +
+    `${trimmed}:disabled, ${trimmed}[aria-disabled='true'] { color: GrayText; border-color: GrayText; } }`
   );
+}
+
+function expandSharedHelperNode(expr, bindings) {
+  if (expr.type === 'Identifier') {
+    const name = expr.name;
+    if (name === 'forcedColorsSelected') return FORCED_COLORS_SELECTED_CSS;
+    if (name === 'forcedColorsDataFill') return FORCED_COLORS_DATA_FILL_CSS;
+    if (name === 'iconActionHover') return ICON_ACTION_HOVER_CSS;
+    if (name === 'iconActionActive') return ICON_ACTION_ACTIVE_CSS;
+    if (name === 'agentActionButtonStyles') return AGENT_ACTION_BUTTON_CSS;
+    return null;
+  }
+  if (expr.type === 'CallExpression' && expr.callee?.type === 'Identifier') {
+    const callee = expr.callee.name;
+    if (callee === 'forcedColorsPart') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandForcedColorsPart(selector);
+    }
+    if (callee === 'forcedColorsHoverOutline') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandForcedColorsHoverOutline(selector);
+    }
+    if (callee === 'forcedColorsInteractiveOutline') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandForcedColorsInteractiveOutline(selector);
+    }
+    if (callee === 'forcedColorsInsetFocus') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandForcedColorsInsetFocus(selector);
+    }
+    if (callee === 'forcedColorsDivider') {
+      const rest = evaluateStaticString(expr.arguments[0], bindings.strings) ?? '';
+      const engaged = evaluateStaticString(expr.arguments[1], bindings.strings) ?? '';
+      return expandForcedColorsDivider(rest, engaged);
+    }
+    if (callee === 'iconActionStyles') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandIconActionStyles(selector);
+    }
+    if (callee === 'outlinedIconActionStyles') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandOutlinedIconActionStyles(selector);
+    }
+    if (callee === 'outlinedActionStyles') {
+      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (selector !== null) return expandOutlinedActionStyles(selector);
+    }
+    if (callee === 'unsafeCSS') {
+      const raw = evaluateStaticString(expr.arguments[0], bindings.strings);
+      if (raw !== null) return raw;
+    }
+  }
+  return null;
 }
 
 function isValuePosition(precedingCss) {
@@ -150,42 +287,16 @@ function isValuePosition(precedingCss) {
 }
 
 function expandInterpolation(expr, precedingCss, bindings) {
+  const shared = expandSharedHelperNode(expr, bindings);
+  if (shared !== null) return shared;
   if (expr.type === 'Identifier') {
     const name = expr.name;
-    if (name === 'forcedColorsSelected') return FORCED_COLORS_SELECTED_CSS;
-    if (name === 'forcedColorsDataFill') return FORCED_COLORS_DATA_FILL_CSS;
-    if (name === 'iconActionHover') return ICON_ACTION_HOVER_CSS;
-    if (name === 'iconActionActive') return ICON_ACTION_ACTIVE_CSS;
     if (CONTAINER_QUERIES.has(name)) return CONTAINER_QUERIES.get(name);
     if (bindings.css.has(name)) {
       bindings.usedCss.add(name);
       return bindings.css.get(name);
     }
     if (bindings.strings.has(name)) return bindings.strings.get(name);
-  }
-  if (expr.type === 'CallExpression' && expr.callee?.type === 'Identifier') {
-    const callee = expr.callee.name;
-    if (callee === 'forcedColorsPart') {
-      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
-      if (selector !== null) return expandForcedColorsPart(selector);
-    }
-    if (callee === 'forcedColorsDivider') {
-      const rest = evaluateStaticString(expr.arguments[0], bindings.strings) ?? '';
-      const engaged = evaluateStaticString(expr.arguments[1], bindings.strings) ?? '';
-      return expandForcedColorsDivider(rest, engaged);
-    }
-    if (callee === 'iconActionStyles') {
-      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
-      if (selector !== null) return expandIconActionStyles(selector);
-    }
-    if (callee === 'outlinedActionStyles') {
-      const selector = evaluateStaticString(expr.arguments[0], bindings.strings);
-      if (selector !== null) return expandOutlinedActionStyles(selector);
-    }
-    if (callee === 'unsafeCSS') {
-      const raw = evaluateStaticString(expr.arguments[0], bindings.strings);
-      if (raw !== null) return raw;
-    }
   }
   if (isValuePosition(precedingCss)) return 'var(--_lyra-expr)';
   return '/* _lyra_expr */';
@@ -272,7 +383,7 @@ function extractStylesheetSegments(source, filename = 'styles.ts') {
     });
   }
 
-  // Also expand standalone forcedColors* entries placed directly inside `export const styles = [...]`.
+  // Also expand standalone shared style helpers placed directly inside `export const styles = [...]`.
   for (const statement of program.body) {
     const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
     if (declaration?.type !== 'VariableDeclaration') continue;
@@ -280,22 +391,9 @@ function extractStylesheetSegments(source, filename = 'styles.ts') {
       if (declarator.init?.type !== 'ArrayExpression') continue;
       for (const element of declarator.init.elements) {
         if (!element) continue;
-        if (element.type === 'Identifier' && element.name === 'forcedColorsSelected') {
-          segments.push({ cssText: FORCED_COLORS_SELECTED_CSS, lineOffset: lineAtOffset(source, element.start) - 1 });
-        } else if (element.type === 'Identifier' && element.name === 'forcedColorsDataFill') {
-          segments.push({ cssText: FORCED_COLORS_DATA_FILL_CSS, lineOffset: lineAtOffset(source, element.start) - 1 });
-        } else if (
-          element.type === 'CallExpression' &&
-          element.callee?.type === 'Identifier' &&
-          element.callee.name === 'forcedColorsPart'
-        ) {
-          const selector = evaluateStaticString(element.arguments[0], bindings.strings);
-          if (selector !== null) {
-            segments.push({
-              cssText: expandForcedColorsPart(selector),
-              lineOffset: lineAtOffset(source, element.start) - 1,
-            });
-          }
+        const expanded = expandSharedHelperNode(element, bindings);
+        if (expanded) {
+          segments.push({ cssText: expanded, lineOffset: lineAtOffset(source, element.start) - 1 });
         }
       }
     }

@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { visitAst } from './lib/ast.mjs';
 import { isComponentRuntimeModule } from './lib/component-runtime-modules.mjs';
 import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 
@@ -656,11 +657,19 @@ function checkShadowLiveRegion(file, source, findings) {
 // Rule 7: announcement-source
 // ---------------------------------------------------------------------------
 
-/** Returns the closing parenthesis for a call whose opening parenthesis is at `openingIndex`. */
-function findCallEnd(source, openingIndex) {
-  let depth = 1;
+/**
+ * Scans `source` from `startIndex` outside string/template literals while tracking `{}`/`[]`/`()`
+ * nesting depths. Invokes `onCharacter(character, index, depths)` after updating depth for each
+ * unquoted character; returning a non-undefined value terminates the scan and returns that value.
+ */
+function scanBalancedCode(source, startIndex, onCharacter, initial = {}) {
+  const depths = {
+    braces: initial.braces ?? 0,
+    brackets: initial.brackets ?? 0,
+    parentheses: initial.parentheses ?? 0,
+  };
   let quote = '';
-  for (let index = openingIndex + 1; index < source.length; index++) {
+  for (let index = startIndex; index < source.length; index++) {
     const character = source[index];
     if (quote) {
       if (character === '\\') index++;
@@ -671,42 +680,38 @@ function findCallEnd(source, openingIndex) {
       quote = character;
       continue;
     }
-    if (character === '(') depth++;
-    else if (character === ')' && --depth === 0) return index;
+    if (character === '{') depths.braces++;
+    else if (character === '}') depths.braces--;
+    else if (character === '[') depths.brackets++;
+    else if (character === ']') depths.brackets--;
+    else if (character === '(') depths.parentheses++;
+    else if (character === ')') depths.parentheses--;
+    const result = onCharacter(character, index, depths);
+    if (result !== undefined) return result;
   }
-  return -1;
+  return undefined;
+}
+
+/** Returns the closing parenthesis for a call whose opening parenthesis is at `openingIndex`. */
+function findCallEnd(source, openingIndex) {
+  return scanBalancedCode(
+    source,
+    openingIndex + 1,
+    (character, index, depths) => (character === ')' && depths.parentheses === 0 ? index : undefined),
+    { parentheses: 1 },
+  ) ?? -1;
 }
 
 /** Splits a call's arguments without treating nested object/array/call commas as separators. */
 function splitTopLevelArguments(source) {
   const argumentsFound = [];
   let start = 0;
-  let braces = 0;
-  let brackets = 0;
-  let parentheses = 0;
-  let quote = '';
-  for (let index = 0; index < source.length; index++) {
-    const character = source[index];
-    if (quote) {
-      if (character === '\\') index++;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === "'" || character === '"' || character === '`') {
-      quote = character;
-      continue;
-    }
-    if (character === '{') braces++;
-    else if (character === '}') braces--;
-    else if (character === '[') brackets++;
-    else if (character === ']') brackets--;
-    else if (character === '(') parentheses++;
-    else if (character === ')') parentheses--;
-    else if (character === ',' && braces === 0 && brackets === 0 && parentheses === 0) {
+  scanBalancedCode(source, 0, (character, index, depths) => {
+    if (character === ',' && depths.braces === 0 && depths.brackets === 0 && depths.parentheses === 0) {
       argumentsFound.push(source.slice(start, index).trim());
       start = index + 1;
     }
-  }
+  });
   argumentsFound.push(source.slice(start).trim());
   return argumentsFound;
 }
@@ -715,32 +720,11 @@ function splitTopLevelArguments(source) {
 function hasTopLevelObjectProperty(argument, propertyName) {
   const source = argument.trim();
   if (!source.startsWith('{')) return false;
-  let braces = 0;
-  let brackets = 0;
-  let parentheses = 0;
-  let quote = '';
-  for (let index = 0; index < source.length; index++) {
-    const character = source[index];
-    if (quote) {
-      if (character === '\\') index++;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === "'" || character === '"' || character === '`') {
-      quote = character;
-      continue;
-    }
-    if (character === '{') braces++;
-    else if (character === '}') braces--;
-    else if (character === '[') brackets++;
-    else if (character === ']') brackets--;
-    else if (character === '(') parentheses++;
-    else if (character === ')') parentheses--;
-
+  return Boolean(scanBalancedCode(source, 0, (_character, index, depths) => {
     if (
-      braces === 1 &&
-      brackets === 0 &&
-      parentheses === 0 &&
+      depths.braces === 1 &&
+      depths.brackets === 0 &&
+      depths.parentheses === 0 &&
       source.startsWith(propertyName, index) &&
       !/[\w$]/u.test(source[index - 1] ?? '') &&
       !/[\w$]/u.test(source[index + propertyName.length] ?? '')
@@ -753,8 +737,8 @@ function hasTopLevelObjectProperty(argument, propertyName) {
         return true;
       }
     }
-  }
-  return false;
+    return undefined;
+  }));
 }
 
 /**
@@ -986,17 +970,7 @@ function syntaxStaticString(node) {
     : undefined;
 }
 
-/** Visits ESTree-compatible parser nodes, including TypeScript extensions. */
-function visitSyntaxNodes(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) visitSyntaxNodes(child, visitor);
-    } else if (value && typeof value === 'object') visitSyntaxNodes(value, visitor);
-  }
-}
+const visitSyntaxNodes = visitAst;
 
 /** Literal `this.localize(key)` calls in executable code only. Parsing, rather than a regex over
  * source text, intentionally excludes comments, strings, and static template text that merely
@@ -1054,17 +1028,11 @@ function testCallbacks(source, file) {
 
 /** Walks executable nodes of one test callback without treating nested function bodies as setup. */
 function visitTestCallbackCode(node, visitor, root = true) {
-  if (!node || typeof node !== 'object') return;
-  if (!root && isFunctionLike(node)) return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) visitTestCallbackCode(child, visitor, false);
-    } else if (value && typeof value === 'object') {
-      visitTestCallbackCode(value, visitor, false);
-    }
-  }
+  visitAst(node, (current) => {
+    if (!root && current !== node && isFunctionLike(current)) return false;
+    if (root && current !== node && isFunctionLike(current)) return false;
+    visitor(current);
+  });
 }
 
 function isLocalePickerMarkupTemplate(node) {

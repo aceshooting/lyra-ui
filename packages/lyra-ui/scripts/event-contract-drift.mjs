@@ -3,6 +3,33 @@ import { EVENT_NAME_RE } from './event-contract-graph.mjs';
 export const sorted = (values) => [...values].sort((a, b) => a.localeCompare(b));
 const setDifference = (left, right) => sorted(left).filter((value) => !right.has(value));
 
+const PROSE_BUBBLE_CONTEXT_RE = /\b(?:bubble|bubbles|bubbling|re-emit|re-emits|reemit|reemits|forward|forwards|forwarding|propagate|propagates|propagating)\b/iu;
+const PROSE_BUBBLE_NON_CLAIM_RE =
+  /\b(?:stopped?\s+from\s+(?:bubbling|propagating)|prevent(?:s|ed)?\s+from\s+(?:bubbling|propagating)|(?:does|do)\s+not\s+(?:bubble|propagate|re-?emit|forward)|never\s+(?:bubbles?|propagates?|re-?emits?|forwards?)|not\s+(?:bubbled|propagated|re-?emitted|forwarded)|stays?\s+inside|contained\s+inside|listener\s+for|listens?\s+(?:for|to)|subscribes?\s+to|bubbling\s+through\s+the\s+outer)\b/iu;
+
+/**
+ * Extracts `<prefix>-*` event names claimed as bubbled/forwarded/re-emitted in narrative prose
+ * sentences (excluding containment/negation statements, listener descriptions, and outer-element
+ * descriptions). Shared by both `check-event-contracts.mjs` and `generate-event-types.mjs`.
+ */
+export function proseBubbledEventsFromProse(text, prefix = 'lr') {
+  const events = new Set();
+  if (typeof text !== 'string' || !text) return events;
+  const pattern = new RegExp(`\`(${prefix}-[a-z0-9]+(?:-[a-z0-9]+)*)\``, 'gu');
+  for (const paragraph of text.split(/\n\s*\n/u)) {
+    const normalized = paragraph.replace(/\s+/gu, ' ').trim();
+    if (!normalized) continue;
+    for (const sentence of normalized.split(/(?<=[.!?])\s+/u)) {
+      if (!PROSE_BUBBLE_CONTEXT_RE.test(sentence)) continue;
+      if (PROSE_BUBBLE_NON_CLAIM_RE.test(sentence)) continue;
+      for (const match of sentence.matchAll(pattern)) {
+        events.add(match[1]);
+      }
+    }
+  }
+  return events;
+}
+
 function maskFencedCode(text) {
   let fenceCharacter;
   let fenceLength = 0;
@@ -384,6 +411,7 @@ export function findEventContractDrift({ components, authoredSections }) {
       directEventMapTypes = new Map(),
       effectiveEventMapTypes = new Map(),
       jsdocEvents,
+      jsdocProseBubbledEvents = new Set(),
       jsdocEventTypes = new Map(),
       jsdocEventCancelability = new Map(),
       cemEvents,
@@ -451,6 +479,18 @@ export function findEventContractDrift({ components, authoredSections }) {
           event,
           `${sourceFile}: ${tag}'s custom-elements.json entry declares \`${event}\`, but the ` +
             'effective class JSDoc does not; correct the source JSDoc or regenerate a stale manifest.',
+        ),
+      );
+    }
+    for (const event of sorted(jsdocProseBubbledEvents)) {
+      if (effectiveEventMapEvents.has(event) && jsdocEvents.has(event)) continue;
+      findings.push(
+        finding(
+          'jsdoc-prose-event-undeclared',
+          event,
+          `${sourceFile}: ${tag}'s class JSDoc prose claims to bubble \`${event}\`, but ` +
+            `${!jsdocEvents.has(event) ? 'has no `@event` tag' : `its effective EventMap omits \`${event}\``}; ` +
+            'declare the event on both the EventMap and class `@event` JSDoc.',
         ),
       );
     }

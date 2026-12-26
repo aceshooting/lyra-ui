@@ -9,6 +9,7 @@
 // Run: node scripts/check-form-associated.test.mjs
 
 import assert from 'node:assert/strict';
+import { test as check } from 'node:test';
 import {
   carriesFormValue,
   declaresFormResetCallback,
@@ -21,13 +22,6 @@ import {
   tracksInteractionState,
   usesSharedFormAssociatedMixin,
 } from './check-form-associated.mjs';
-
-let passed = 0;
-function check(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`ok - ${name}`);
-}
 
 /** Rules reported for `source`, sorted, so a case can assert the exact rule set it expects. */
 const rulesFor = (source, options) =>
@@ -702,5 +696,3 @@ check('the backlog is a real, non-empty census of shipped paths', () => {
     assert.match(entry, /^src\/components\/[\w-]+\/[\w-]+\/[\w-]+\.class\.ts$/, entry);
   }
 });
-
-console.log(`Form-associated checker self-tests passed (${passed} checks).`);

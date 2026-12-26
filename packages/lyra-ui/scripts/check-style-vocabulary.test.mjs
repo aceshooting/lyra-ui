@@ -4,26 +4,23 @@
 // Run: node scripts/check-style-vocabulary.test.mjs
 
 import assert from 'node:assert/strict';
+import { test as check } from 'node:test';
 import {
   ALLOWED,
   ALLOWED_INLINE,
   buildSharedVocabulary,
+  buildSharedVocabularyByName,
   fileFindings,
   focusRingFindings,
   importsSharedUnion,
   key,
+  offVocabularyAliasFindings,
   readInlineStringUnions,
   readStringUnions,
+  sharedVocabularyPropertyFindings,
   stripComments,
   tokenNameFindings,
 } from './check-style-vocabulary.mjs';
-
-let passed = 0;
-function check(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`ok - ${name}`);
-}
 
 check('reads a single-line string union', () => {
   const unions = readStringUnions(`export type ButtonVariant = 'neutral' | 'brand' | 'danger';`);
@@ -253,4 +250,81 @@ check('token names use -bg, -radius and state-first order', () => {
   assert.match(tokenNameFindings('src/components/x/x.class.ts', `\n\n${doc('--lr-x-bg-hover')}`)[0], /x\.class\.ts:4: /);
 });
 
-console.log(`Style-vocabulary checker self-test passed (${passed} cases).`);
+check('sharedVocabularyPropertyFindings requires reflect: true and converter on canonical style properties', () => {
+  const unreflected = `
+    import type { LyraSize, LyraFrame, LyraOrientation } from '../../../internal/variants.js';
+    export type LocalFrame = LyraFrame;
+    export class DemoElement {
+      @property() size: LyraSize = 'm';
+      @property({ reflect: true }) frame: LocalFrame = 'card';
+      @property({ reflect: true, converter: orientationConverter }) orientation: LyraOrientation = 'horizontal';
+    }
+  `;
+  const { findings } = sharedVocabularyPropertyFindings('src/components/x/demo.class.ts', unreflected);
+  assert.equal(findings.length, 3);
+  assert.ok(findings.some((f) => f.includes('DemoElement.size') && f.includes('reflect: true')));
+  assert.ok(findings.some((f) => f.includes('DemoElement.size') && f.includes('converter')));
+  assert.ok(findings.some((f) => f.includes('DemoElement.frame') && f.includes('converter')));
+
+  const generic = `
+    import type { LyraVariant } from '../../../internal/variants.js';
+    export class LyraBadge<Events = unknown, Variant extends LyraVariant | 'text' = LyraVariant> {
+      @property({ reflect: true }) variant: Variant = 'neutral' as Variant;
+    }
+  `;
+  const genericFindings = sharedVocabularyPropertyFindings('src/components/x/badge.class.ts', generic).findings;
+  assert.equal(genericFindings.length, 1);
+  assert.match(genericFindings[0], /LyraBadge\.variant.*converter/);
+});
+
+check('offVocabularyAliasFindings flags component-local Variant/Appearance/Density forks and raw literal subsets', () => {
+  const byName = buildSharedVocabularyByName([
+    {
+      modulePath: 'internal/variants.ts',
+      source: [
+        "export type LyraVariant = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';",
+        "export type LyraAppearance = 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain';",
+      ].join('\n'),
+    },
+    {
+      modulePath: 'theme/style-options.ts',
+      source: "export type LyraDensity = 'compact' | 'comfortable' | 'touch';",
+    },
+  ]);
+
+  const bad = offVocabularyAliasFindings(
+    'src/components/charts/sparkline/sparkline.class.ts',
+    [
+      "export type LyraSparklineAppearance = 'gradient' | 'line' | 'solid';",
+      "export type MenuItemVariant = 'default' | 'danger';",
+      "export type LyraImageEditorDensity = 'default' | 'compact';",
+    ].join('\n'),
+    byName,
+  );
+  assert.equal(bad.findings.length, 3);
+  assert.match(bad.findings[0], /LyraSparklineAppearance.*off-vocabulary LyraAppearance/);
+  assert.match(bad.findings[1], /MenuItemVariant.*off-vocabulary LyraVariant/);
+  assert.match(bad.findings[2], /LyraImageEditorDensity.*off-vocabulary LyraDensity/);
+
+  const rawSubset = offVocabularyAliasFindings(
+    'src/components/data/grid/grid.class.ts',
+    "export type DataGridAppearance = 'outlined' | 'plain';",
+    byName,
+  );
+  assert.equal(rawSubset.findings.length, 1);
+  assert.match(rawSubset.findings[0], /raw string-literal subset of `LyraAppearance`/);
+
+  const derivedSubset = offVocabularyAliasFindings(
+    'src/components/forms/toggle/toggle.class.ts',
+    "import type { LyraAppearance } from '../../../internal/variants.js';\nexport type LyraToggleAppearance = Extract<LyraAppearance, 'plain' | 'outlined'>;",
+    byName,
+  );
+  assert.deepEqual(derivedSubset.findings, []);
+
+  const extended = offVocabularyAliasFindings(
+    'src/components/overlays/badge/badge.class.ts',
+    "import type { LyraVariant } from '../../../internal/variants.js';\nexport type BadgeVariant = 'neutral' | 'text';",
+    byName,
+  );
+  assert.deepEqual(extended.findings, []);
+});

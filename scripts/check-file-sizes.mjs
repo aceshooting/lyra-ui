@@ -3,13 +3,18 @@
 // edited from excerpts. Limits are UTF-8 bytes, so no tokenizer is needed; authored code and prose here
 // measure about four bytes per token, so the sweet spot of 2 to 40 KiB is roughly 500 to 10k tokens.
 //   soft limit  reported, never failing: the size to aim for when writing or splitting a file
-//   hard limit  failing, except for a file recorded in file-size-baseline.json, which may only shrink
-// Both limits count a script without its comments: a component's API documentation has to sit in the class
-// file, and must not force a harmful split. The recorded ceilings cover the whole file, comments included.
-// The lower bound covers only source modules, and only those nothing needs to be separate: a tiny module
-// with a single static importer fails. Exempt by rule: public entries, index files, lazily imported
-// modules, type declarations, a component's own stylesheet, a module with its own test, and one whose
-// importer would outgrow the soft limit. Anything else needs a reason in SMALL_MODULE_EXCEPTIONS.
+//   hard limit  failing unless recorded in file-size-baseline.json, which may only shrink
+// Both limits measure a script's code without comments when judging whether it must be split: a
+// component's API documentation has to sit in the class file, and must not force a harmful split.
+// When code fits under the hard limit but the whole file (comments included) exceeds it, the file
+// may be recorded in file-size-baseline.json via --write-baseline so documentation stays intact
+// while the recorded ceiling prevents unbounded total growth.
+// The lower bound covers only source modules, and only those nothing needs to be separate: a tiny
+// module with zero or one static importer fails (pure single-target re-export shims are never
+// exempted by a sibling test). Exempt by rule: public entries, index files, worker entries, lazily
+// imported modules, type declarations, a component's own stylesheet, a non-shim module with its own
+// test, and one whose single importer would outgrow the soft limit. Anything else needs a reason in
+// SMALL_MODULE_EXCEPTIONS.
 // Generated files, recorded fixtures, changelogs and archived evidence are out of scope: nobody edits them.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,8 +34,12 @@ export const SMALL_SOFT_LIMIT = 2 * 1024;
 export const SMALL_HARD_LIMIT = 1024;
 /** Repo-relative path -> why this tiny single-importer module must stay a file of its own. */
 export const SMALL_MODULE_EXCEPTIONS = Object.freeze({
+  'packages/lyra-map/src/scene/native-frame-hook.mjs':
+    'built as its own tiny dependency-free chunk by packages/lyra-map/scripts/build.mjs and checked by check-package.mjs',
   'packages/lyra-ui/src/components/agent-tools/agent-question/agent-question-children.ts':
     'a test replaces a loader in this record, and the registration check lists its lazy edge by path',
+  'packages/lyra-ui/src/components/media/image-viewer/image-viewer-panorama.ts':
+    'pre-existing re-export shim for internal/media-panorama.ts referenced by src/lyra.ts and tests',
   'packages/lyra-ui/src/components/viewers/model-viewer/model-viewer-loader.ts':
     'tests replace this engine loader, and the package exports generator names the module',
 });
@@ -41,6 +50,8 @@ const AUTHORED = /\.(?:ts|tsx|js|mjs|cjs|css|md|mdx|sh|py|rs)$/u;
 const OUT_OF_SCOPE = [
   /(?:^|\/)(?:fixtures?|dist|vendor|patches)\//u,
   /^docs\/(?:archive|changelog)\//u,
+  /^plugins\/lyra-ui\/skills\/lyra-ui\/references\//u,
+  /^packages\/lyra-ui\/skills\/lyra-ui\/references\//u,
   /(?:^|\/)CHANGELOG\.md$/u,
   /\.generated\.[a-z]+$/u,
 ];
@@ -105,8 +116,20 @@ export function measureFileSizes(repositoryRoot = root) {
 }
 
 const SOURCE_MODULE = /^packages\/[^/]+\/src\/.*\.(?:ts|mjs)$/u;
-const NOT_A_SMALL_MODULE = /(?:\.d\.ts|\.(?:test|stories)\.ts|(?:^|\/)index\.(?:ts|mjs))$/u;
+const NOT_A_SMALL_MODULE = /(?:\.d\.ts|\.(?:test|stories|worker)\.(?:ts|mjs)|(?:^|\/)index\.(?:ts|mjs))$/u;
 const IMPORT = /(?:\bfrom|\bimport)\s*(\(?)\s*(?:\/\*[^*]*\*\/\s*)?['"](\.{1,2}\/[^'"]+)['"]/gu;
+const SINGLE_REEXPORT_STMT = /^export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+['"][^'"]+['"]$/u;
+
+/** True when comment-stripped `source` is solely one `export ... from '...'` re-export shim. */
+export function isSingleTargetReexport(source) {
+  const stripped = source
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/\/\/.*$/gmu, '')
+    .trim();
+  if (!stripped) return false;
+  const statements = stripped.split(';').map((part) => part.trim()).filter(Boolean);
+  return statements.length === 1 && SINGLE_REEXPORT_STMT.test(statements[0]);
+}
 
 /**
  * Tiny source modules that nothing needs to be separate.
@@ -117,7 +140,7 @@ export function smallModuleFindings(sources, isPublicEntry, exceptions = SMALL_M
   const importers = new Map();
   const separate = new Set();
   for (const [file, source] of Object.entries(sources)) {
-    if (/\.(?:test|stories)\.ts$/u.test(file)) continue;
+    if (/\.(?:test|stories)\.(?:ts|mjs)$/u.test(file)) continue;
     for (const [, lazy, specifier] of source.matchAll(IMPORT)) {
       const target = posix.normalize(posix.join(posix.dirname(file), specifier)).replace(/\.js$/u, '.ts');
       if (lazy) separate.add(target);
@@ -126,17 +149,26 @@ export function smallModuleFindings(sources, isPublicEntry, exceptions = SMALL_M
   }
   // The style gates find a component's own sheet by its `*.styles.ts` name.
   const ownSheet = (file) => file.endsWith('.styles.ts') && sources[file].includes('css`');
-  const ownTest = (file) => ['.test.ts', '.property.test.ts'].some((suffix) => sources[file.replace(/\.ts$/u, suffix)]);
+  const ownTest = (file) =>
+    ['.test.ts', '.property.test.ts', '.test.mjs'].some((suffix) => {
+      const testPath = file.replace(/\.(?:ts|mjs)$/u, suffix);
+      return testPath !== file && Boolean(sources[testPath]);
+    });
   // Never feed an importer that is itself due for a split.
   const fits = (file) => {
     const [importer] = importers.get(file);
     return Buffer.byteLength(sources[importer]) + Buffer.byteLength(sources[file]) <= SOFT_LIMIT;
   };
-  const small = (file) => sources[file] !== undefined && Buffer.byteLength(sources[file]) < SMALL_HARD_LIMIT &&
-    !NOT_A_SMALL_MODULE.test(file) && !separate.has(file) && !ownSheet(file) && !isPublicEntry(file) && importers.get(file)?.size === 1 &&
-    !ownTest(file) && fits(file);
+  const candidateBase = (file) => sources[file] !== undefined && Buffer.byteLength(sources[file]) < SMALL_HARD_LIMIT &&
+    !NOT_A_SMALL_MODULE.test(file) && !separate.has(file) && !ownSheet(file) && !isPublicEntry(file);
+  const orphaned = (file) => candidateBase(file) && (importers.get(file)?.size ?? 0) === 0;
+  const singleImporter = (file) => candidateBase(file) && importers.get(file)?.size === 1 &&
+    (!ownTest(file) || isSingleTargetReexport(sources[file])) && fits(file);
+  const small = (file) => orphaned(file) || singleImporter(file);
   const findings = Object.keys(sources).filter((file) => small(file) && !exceptions[file])
-    .map((file) => `${file}: under ${SMALL_HARD_LIMIT} bytes with one importer; move it into ${[...importers.get(file)][0]}`);
+    .map((file) => (orphaned(file)
+      ? `${file}: under ${SMALL_HARD_LIMIT} bytes with zero shipped importers; delete the dead module or export it`
+      : `${file}: under ${SMALL_HARD_LIMIT} bytes with one importer; move it into ${[...importers.get(file)][0]}`));
   for (const file of Object.keys(exceptions)) {
     if (!small(file)) findings.push(`${file}: no longer needs its SMALL_MODULE_EXCEPTIONS entry; remove it`);
   }

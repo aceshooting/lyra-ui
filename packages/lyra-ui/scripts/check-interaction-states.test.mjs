@@ -12,6 +12,7 @@
 // and was therefore genuinely dead under the pointer.
 
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
   PRE_TOKEN_TRANSITION_GAPS,
   PRE_TOKEN_TRANSITION_GAP_CEILING,
@@ -35,21 +36,6 @@ import {
   transitionMarkerReason,
   transitionedFamilies,
 } from './check-interaction-states.mjs';
-
-const verbose = process.argv.includes('--verbose');
-let failures = 0;
-let passes = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passes += 1;
-    if (verbose) console.log(`ok - ${name}`);
-  } catch (err) {
-    failures += 1;
-    console.error(`not ok - ${name}`);
-    console.error(err instanceof Error ? err.stack : err);
-  }
-}
 
 const messages = (result) => result.findings.map((finding) => finding.message);
 
@@ -720,10 +706,3 @@ test('the press rule reads outlinedActionStyles and iconActionStyles options', (
     assert.deepEqual(pressIgnoresHoverToken(sheet(helper, 'var(--lr-x-hover-bg, var(--lr-x-bg))')), [], helper);
   }
 });
-
-if (failures > 0) {
-  console.error(`check-interaction-states self-test FAILED: ${failures} of ${failures + passes} case(s).`);
-  process.exitCode = 1;
-} else {
-  console.log(`check-interaction-states self-test passed: ${passes} case(s).`);
-}

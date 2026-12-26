@@ -102,6 +102,62 @@ test("generation fails closed when an effective manifest event has no typed owne
   );
 });
 
+test("generation fails closed on prose-only bubbling declarations and missing per-component EventMap entries", () => {
+  const proseManifest = {
+    schemaVersion: "1.0.0",
+    modules: [
+      {
+        path: "src/components/overlays/help/help.class.ts",
+        declarations: [
+          {
+            name: "LyraHelp",
+            customElement: true,
+            tagName: "lr-help",
+            description: "Inline help trigger. Bubbles `lr-show` and `lr-hide` from its popover.",
+            events: [],
+          },
+        ],
+      },
+    ],
+  };
+  assert.throws(
+    () => generateEventTypeSource({
+      prefix: "lr",
+      manifest: proseManifest,
+      maps: [{ name: "LyraPopoverEventMap", specifier: "./popover.js", events: ["lr-show", "lr-hide"] }],
+    }),
+    /descriptions claim bubbled event\(s\) without declaring them/,
+  );
+
+  const missingOwnManifest = {
+    schemaVersion: "1.0.0",
+    modules: [
+      {
+        path: "src/components/overlays/help/help.class.ts",
+        declarations: [
+          {
+            name: "LyraHelp",
+            customElement: true,
+            tagName: "lr-help",
+            events: [{ name: "lr-show" }, { name: "lr-hide" }],
+          },
+        ],
+      },
+    ],
+  };
+  assert.throws(
+    () => generateEventTypeSource({
+      prefix: "lr",
+      manifest: missingOwnManifest,
+      maps: [
+        { name: "LyraPopoverEventMap", specifier: "./popover.js", events: ["lr-show", "lr-hide"] },
+        { name: "LyraHelpEventMap", specifier: "./help.js", events: ["lr-show"] },
+      ],
+    }),
+    /lr-help#lr-hide \(missing from LyraHelpEventMap\)/,
+  );
+});
+
 test("free-function event maps contribute aliases and normal global listener types", () => {
   const source = generateEventTypeSource({
     prefix: "lr",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -170,25 +170,35 @@ test('validates one-based visual shard coordinates and defaults to an unsharded 
   assert.throws(() => shardVisualCaptures([], 1, 0), /positive integer/);
 });
 
-test('the static server answers a malformed URL with 400 and keeps serving', async (t) => {
+test('the static server answers a malformed URL with 400 and sends length and asset cache headers', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lyra-visual-session-'));
   writeFileSync(join(root, 'index.html'), '<p>ok</p>');
+  mkdirSync(join(root, 'assets'), { recursive: true });
+  const bundle = 'export const label = "é";';
+  writeFileSync(join(root, 'assets', 'bundle.js'), bundle);
   const server = createServer(staticFileHandler(root));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => {
     server.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const status = (path) => new Promise((resolve, reject) => {
+  const inspect = (path) => new Promise((resolve, reject) => {
     request({ host: '127.0.0.1', port: server.address().port, path, agent: false }, (response) => {
       response.resume();
-      response.on('end', () => resolve(response.statusCode));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers }));
     }).on('error', reject).end();
   });
-  assert.equal(await status('/%E0%A4%A'), 400);
-  assert.equal(await status('/%2e%2e%2fsecret'), 403);
-  assert.equal(await status('/missing.js'), 404);
-  assert.equal(await status('/'), 200);
+  assert.equal((await inspect('/%E0%A4%A')).status, 400);
+  assert.equal((await inspect('/%2e%2e%2fsecret')).status, 403);
+  assert.equal((await inspect('/missing.js')).status, 404);
+  const index = await inspect('/');
+  assert.equal(index.status, 200);
+  assert.equal(index.headers['content-length'], String(Buffer.byteLength('<p>ok</p>')));
+  assert.equal(index.headers['cache-control'], undefined);
+  const asset = await inspect('/assets/bundle.js');
+  assert.equal(asset.status, 200);
+  assert.equal(asset.headers['content-length'], String(Buffer.byteLength(bundle)));
+  assert.equal(asset.headers['cache-control'], 'public, max-age=31536000, immutable');
 });
 
 test('clean-ups all run in reverse order after a setup failure, which stays the reported error', async () => {

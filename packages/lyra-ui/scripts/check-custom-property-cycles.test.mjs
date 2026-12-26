@@ -9,6 +9,7 @@
 // would be useless as a regression gate.
 
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
   cssTemplateContents,
   customPropertyDeclarations,
@@ -17,21 +18,6 @@ import {
   findTokenCycle,
   referencedProperties,
 } from './check-custom-property-cycles.mjs';
-
-const verbose = process.argv.includes('--verbose');
-let failures = 0;
-let passes = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passes += 1;
-    if (verbose) console.log(`ok - ${name}`);
-  } catch (error) {
-    failures += 1;
-    console.error(`not ok - ${name}`);
-    console.error(error);
-  }
-}
 
 test('extracts only the css`` template contents, dropping surrounding TS comments and imports', () => {
   const fileText = `import { css } from 'lit';
@@ -206,10 +192,3 @@ test('a cross-reference to a DIFFERENT public token than the one being defined i
   `;
   assert.equal(findTokenCycle(css), null);
 });
-
-if (failures > 0) {
-  console.error(`\n${failures} failing, ${passes} passing`);
-  process.exitCode = 1;
-} else {
-  console.log(`${passes} passing`);
-}

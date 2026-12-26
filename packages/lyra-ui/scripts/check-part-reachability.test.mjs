@@ -7,29 +7,13 @@
 // must NOT be flagged.
 
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
   checkCrossRootParts,
   checkPartCompounds,
   checkRecursivePartForwarding,
   virtualizedPartNames,
 } from './check-part-reachability.mjs';
-
-// Quiet by default (it runs inside the `pnpm lint` contract-policy chain); `--verbose` prints the
-// per-case lines.
-const verbose = process.argv.includes('--verbose');
-let failures = 0;
-let passes = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passes += 1;
-    if (verbose) console.log(`ok - ${name}`);
-  } catch (err) {
-    failures += 1;
-    console.error(`not ok - ${name}`);
-    console.error(err instanceof Error ? err.stack : err);
-  }
-}
 
 const crossRoot = (classSource, styleSource) =>
   checkCrossRootParts('fixture.class.ts', classSource, 'fixture.styles.ts', styleSource);
@@ -394,10 +378,3 @@ test('does NOT flag the valid ::part() forms', () => {
   `;
   assert.deepEqual(checkPartCompounds('fixture.styles.ts', styles), []);
 });
-
-if (failures > 0) {
-  console.error(`${failures} part-reachability checker test(s) failed.`);
-  process.exitCode = 1;
-} else {
-  console.log(`Part reachability checker self-test passed (${passes} cases).`);
-}

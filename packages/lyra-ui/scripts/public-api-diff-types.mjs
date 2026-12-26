@@ -85,9 +85,9 @@ export function findTopLevel(text, wanted) {
       quote = character;
       continue;
     }
+    if (stack.length === 0 && wanted.includes(character)) return index;
     if (PAIRS[character]) stack.push(PAIRS[character]);
     else if (stack.at(-1) === character && !isArrowHead(text, index)) stack.pop();
-    else if (stack.length === 0 && wanted.includes(character)) return index;
   }
   return -1;
 }

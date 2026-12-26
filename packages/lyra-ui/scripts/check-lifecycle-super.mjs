@@ -11,8 +11,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { walk } from './lib/fs-walk.mjs';
-import { statementAlwaysStopsFollowingStatements } from './lib/ast.mjs';
-import { parseSync, visitorKeys } from 'oxc-parser';
+import {
+  childNodes,
+  lineAtOffset,
+  parseProgram,
+  statementsUnconditionallyReach,
+} from './lib/ast.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(packageDir, 'src');
@@ -48,68 +52,13 @@ function isMatchingSuperCall(node, hook) {
   );
 }
 
-function childNodes(node) {
-  return (visitorKeys[node.type] ?? []).flatMap((key) => {
-    const child = node[key];
-    if (Array.isArray(child)) return child.filter(Boolean);
-    return child ? [child] : [];
-  });
-}
-
-
 function statementsCallReachableSuper(statements, hook) {
-  for (const statement of statements) {
-    if (directStatementCallsSuper(statement, hook)) return true;
-    if (statementAlwaysStopsFollowingStatements(statement)) return false;
-  }
-  return false;
-}
-
-/** A matching call must be synchronous and unconditional within the hook's own body. Calls buried
- * in a callback, nested declaration, branch, loop, logical short-circuit, or ternary do not keep
- * the superclass lifecycle chain intact on every invocation. */
-function directStatementCallsSuper(statement, hook) {
-  const visit = (node) => {
-    if (isMatchingSuperCall(node, hook)) return true;
-    if (node.type === 'BlockStatement') {
-      return statementsCallReachableSuper(node.body, hook);
-    }
-    // The try body always begins synchronously, and a finally body always runs on completion.
-    // A catch body alone is conditional on an exception and therefore cannot satisfy the policy.
-    if (node.type === 'TryStatement') {
-      return visit(node.block) || (node.finalizer ? visit(node.finalizer) : false);
-    }
-    if (
-      node.type === 'FunctionDeclaration' ||
-      node.type === 'FunctionExpression' ||
-      node.type === 'ArrowFunctionExpression' ||
-      node.type === 'ClassDeclaration' ||
-      node.type === 'ClassExpression' ||
-      node.type === 'IfStatement' ||
-      node.type === 'DoWhileStatement' ||
-      node.type === 'WhileStatement' ||
-      node.type === 'ForStatement' ||
-      node.type === 'ForInStatement' ||
-      node.type === 'ForOfStatement' ||
-      node.type === 'SwitchStatement' ||
-      node.type === 'ConditionalExpression' ||
-      node.type === 'LogicalExpression'
-    ) {
-      return false;
-    }
-    return childNodes(node).some(visit);
-  };
-  return visit(statement);
+  return statementsUnconditionallyReach(statements, (node) => isMatchingSuperCall(node, hook));
 }
 
 /** Returns each explicit lifecycle override that omits its matching `super.<hook>(...)` call. */
 export function findLifecycleSuperOmissions(source) {
-  const parsed = parseSync('lifecycle-source.ts', source);
-  if (parsed.errors.length > 0) {
-    throw new SyntaxError(
-      `Unable to parse lifecycle source: ${parsed.errors.map(({ message }) => message).join('; ')}`,
-    );
-  }
+  const program = parseProgram('lifecycle-source.ts', source);
   const omissions = [];
 
   const methodName = (key) => {
@@ -129,14 +78,14 @@ export function findLifecycleSuperOmissions(source) {
     ['lit/async-directive.js', 'AsyncDirective'],
     ['lit-html/async-directive.js', 'AsyncDirective'],
   ]);
-  const directiveBindings = new Set(parsed.program.body
+  const directiveBindings = new Set(program.body
     .filter(node => node.type === 'ImportDeclaration' && node.importKind !== 'type' &&
       directiveModules.has(node.source.value))
     .flatMap(node => node.specifiers.filter(specifier => specifier.type === 'ImportSpecifier' &&
       specifier.importKind !== 'type' && methodName(specifier.imported) === directiveModules.get(node.source.value))
       .map(specifier => specifier.local.name)));
   const replaceableDirectiveUpdates = new Set();
-  for (const statement of parsed.program.body) {
+  for (const statement of program.body) {
     const declaration = ['ExportNamedDeclaration', 'ExportDefaultDeclaration'].includes(statement.type)
       ? statement.declaration : statement;
     if (declaration?.type !== 'ClassDeclaration' || declaration.superClass?.type !== 'Identifier' ||
@@ -159,13 +108,13 @@ export function findLifecycleSuperOmissions(source) {
       !replaceableDirectiveUpdates.has(node)
     ) {
       if (!statementsCallReachableSuper(node.value.body.body, hook)) {
-        const line = source.slice(0, node.start).split(/\r?\n/).length;
+        const line = lineAtOffset(source, node.start);
         omissions.push({ hook, line });
       }
     }
     for (const child of childNodes(node)) visit(child);
   };
-  visit(parsed.program);
+  visit(program);
 
   return omissions;
 }

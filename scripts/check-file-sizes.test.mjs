@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CEILING_STEP, HARD_LIMIT, SOFT_LIMIT, compareFileSizes, inScope, nextCeilings, smallModuleFindings } from './check-file-sizes.mjs';
+import { CEILING_STEP, HARD_LIMIT, SOFT_LIMIT, compareFileSizes, inScope, isSingleTargetReexport, nextCeilings, smallModuleFindings } from './check-file-sizes.mjs';
 import { commentBytes } from '../packages/lyra-ui/scripts/lib/ast.mjs';
 
 test('only authored files count', () => {
@@ -11,6 +11,8 @@ test('only authored files count', () => {
   assert.equal(inScope('packages/a/test/fixtures/x.mjs', 'export {};\n'), false);
   assert.equal(inScope('packages/a/CHANGELOG.md', '# Changes\n'), false);
   assert.equal(inScope('packages/a/data.json', '{}'), false);
+  assert.equal(inScope('plugins/lyra-ui/skills/lyra-ui/references/shared/events-and-types.md', '# Events\n'), false);
+  assert.equal(inScope('packages/lyra-ui/skills/lyra-ui/references/index.md', '# Index\n'), false);
 });
 
 const size = (total, code = total) => ({ total, code });
@@ -56,7 +58,10 @@ test('a tiny module fails only when nothing needs it to be separate', () => {
   const at = (name) => `packages/a/src/${name}`;
   const constant = 'export const X = 1;\n';
   const check = (extra, exceptions = {}, isPublic = () => false) => smallModuleFindings(
-    { [at('limit.ts')]: constant, [at('user.ts')]: "import { X } from './limit.js';\n", ...extra }, isPublic, exceptions);
+    { [at('limit.ts')]: constant, [at('user.ts')]: "import { X } from './limit.js';\n", ...extra },
+    (file) => isPublic(file) || file === at('user.ts') || file === at('other.ts'),
+    exceptions,
+  );
   assert.match(check({})[0], /limit\.ts: .* move it into packages\/a\/src\/user\.ts/u);
   assert.equal(check({ [at('user.test.ts')]: "import { X } from './limit.js';\n" }).length, 1);
   assert.deepEqual(check({ [at('limit.test.ts')]: "import { X } from './limit.js';\n" }), []);
@@ -67,4 +72,29 @@ test('a tiny module fails only when nothing needs it to be separate', () => {
   assert.deepEqual(check({ [at('limit.ts')]: constant.repeat(60) }), []);
   assert.deepEqual(check({}, { [at('limit.ts')]: 'a reason' }), []);
   assert.match(check({ [at('limit.ts')]: constant.repeat(60) }, { [at('limit.ts')]: 'a reason' })[0], /no longer needs/u);
+});
+
+test('orphaned tiny modules and tested single-target re-export shims are flagged while worker entries stay exempt', () => {
+  const at = (name) => `packages/a/src/${name}`;
+  const isPublic = () => false;
+
+  // Orphaned 0-importer tiny module fails; a .worker.ts entry is exempt.
+  const orphan = smallModuleFindings({
+    [at('dead.ts')]: 'export const X = 1;\n',
+    [at('bg.worker.ts')]: 'self.onmessage = () => {};\n',
+  }, isPublic, {});
+  assert.equal(orphan.length, 1);
+  assert.match(orphan[0], /dead\.ts: .* zero shipped importers/u);
+
+  // A pure single-target re-export shim is NOT exempted by a sibling test.
+  assert.equal(isSingleTargetReexport("export * from './canonical.js';\n"), true);
+  assert.equal(isSingleTargetReexport("export { a } from './a.js';\nexport { b } from './b.js';\n"), false);
+  const testedShim = smallModuleFindings({
+    [at('shim.ts')]: "export * from './canonical.js';\n",
+    [at('shim.test.ts')]: "import * as s from './shim.js';\n",
+    [at('user.ts')]: "import { x } from './shim.js';\n",
+    [at('canonical.ts')]: 'export const x = 1;\n'.repeat(60),
+  }, (file) => file === at('user.ts'), {});
+  assert.equal(testedShim.length, 1);
+  assert.match(testedShim[0], /shim\.ts: .* move it into packages\/a\/src\/user\.ts/u);
 });

@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
-import { readFile, readdir, stat } from 'node:fs/promises';
-import { extname, join, normalize, relative, resolve, sep } from 'node:path';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 import { FAMILY_LABELS } from '../.storybook/story-indexer.js';
+import { serveStaticFile } from './lib/storybook-static-server.mjs';
 import { auditComponentDocs } from './storybook-docs-audit.mjs';
 import {
   collectStoryOwners,
@@ -63,59 +64,11 @@ const storyChecks = new Map([
   ['threadlist--default', 'lr-thread-list'],
 ]);
 
-const mimeTypes = {
-  '.css': 'text/css; charset=utf-8',
-  '.gif': 'image/gif',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-};
-
 const isHydrationWarning = (message) =>
   message.type() === 'warning' && /\bhydrat(?:e|ed|es|ing|ion)\b/i.test(message.text());
 
 export async function serve(request, response, directory = staticRoot) {
-  let requestPath;
-  try {
-    requestPath = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  } catch {
-    response.writeHead(400).end('Bad request');
-    return;
-  }
-  const relativePath = requestPath === '/' ? 'index.html' : requestPath.slice(1);
-  const filePath = normalize(join(directory, relativePath));
-  if (filePath !== directory && !filePath.startsWith(`${directory}${sep}`)) {
-    response.writeHead(403).end('Forbidden');
-    return;
-  }
-
-  try {
-    const fileStat = await stat(filePath);
-    if (!fileStat.isFile()) throw new Error('not a file');
-    const body = await readFile(filePath);
-    // Chromium must know a large bundle's size before deciding whether it fits its HTTP cache.
-    // A cacheable chunked response can instead fail mid-stream with ERR_CACHE_WRITE_FAILURE.
-    const headers = {
-      'content-type': mimeTypes[extname(filePath)] ?? 'application/octet-stream',
-      'content-length': body.byteLength,
-    };
-    if (relativePath.startsWith('assets/')) {
-      headers['cache-control'] = 'public, max-age=31536000, immutable';
-    }
-    response.writeHead(200, headers);
-    response.end(body);
-  } catch {
-    response.writeHead(404).end('Not found');
-  }
+  return serveStaticFile(request, response, directory);
 }
 
 async function listen(server) {

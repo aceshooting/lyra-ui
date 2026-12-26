@@ -3,7 +3,15 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { parseProgram, visitAst } from './ast.mjs';
+import {
+  childNodes,
+  descendants,
+  lineAtOffset,
+  parseModule,
+  parseProgram,
+  statementsUnconditionallyReach,
+  visitAst,
+} from './ast.mjs';
 import { compareCodeUnits } from './compare-code-units.mjs';
 import { walk } from './fs-walk.mjs';
 import { isSuppressed, stripJsComments } from './source-text.mjs';
@@ -16,6 +24,30 @@ test('shared AST visitor reaches nested TypeScript expressions and reports parse
   assert.ok(seen.includes('TSAsExpression'));
   assert.ok(seen.includes('Identifier'));
   assert.throws(() => parseProgram('broken.ts', 'const = ;'), /broken\.ts could not be parsed/);
+});
+
+test('shared AST helpers provide line offsets, subtree pruning, child traversal, and unconditional reachability', () => {
+  assert.equal(lineAtOffset('a\nb\nc', 0), 1);
+  assert.equal(lineAtOffset('a\nb\nc', 2), 2);
+  assert.equal(lineAtOffset('a\nb\nc', 4), 3);
+
+  const parsed = parseModule('prune.ts', 'function a() { const inside = 1; }\nconst outside = 2;\n');
+  const seenIds = [];
+  visitAst(parsed.program, (node) => {
+    if (node.type === 'FunctionDeclaration') return false;
+    if (node.type === 'Identifier') seenIds.push(node.name);
+  });
+  assert.deepEqual(seenIds, ['outside']);
+  assert.ok(childNodes(parsed.program).length === 2);
+  assert.ok(descendants(parsed.program).some((node) => node.type === 'FunctionDeclaration'));
+
+  const isTarget = (node) => node.type === 'CallExpression' && node.callee?.name === 'hit';
+  const bodyOf = (code) => parseProgram('reach.ts', `function f() { ${code} }`).body[0].body.body;
+  assert.equal(statementsUnconditionallyReach(bodyOf('hit();'), isTarget), true);
+  assert.equal(statementsUnconditionallyReach(bodyOf('try { other(); } finally { hit(); }'), isTarget), true);
+  assert.equal(statementsUnconditionallyReach(bodyOf('if (ok) { hit(); }'), isTarget), false);
+  assert.equal(statementsUnconditionallyReach(bodyOf('return; hit();'), isTarget), false);
+  assert.equal(statementsUnconditionallyReach(bodyOf('const cb = () => hit();'), isTarget), false);
 });
 
 test('shared comment masking preserves offsets, templates, and suppression boundaries', () => {

@@ -49,7 +49,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { walk } from './lib/fs-walk.mjs';
-import { parseSync, visitorKeys } from 'oxc-parser';
+import { childNodes, descendants, lineAtOffset, parseModule } from './lib/ast.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = path.join(packageDir, 'src');
@@ -74,24 +74,6 @@ const REACTIVE_DECORATORS = new Set(['property', 'state']);
  * converted -- every persisted restore in the package now guards on a recorded write.
  */
 const ACKNOWLEDGED = new Map();
-
-function childNodes(node) {
-  return (visitorKeys[node.type] ?? []).flatMap((key) => {
-    const child = node[key];
-    if (Array.isArray(child)) return child.filter(Boolean);
-    return child ? [child] : [];
-  });
-}
-
-function descendants(node) {
-  const found = [];
-  const visit = (current) => {
-    found.push(current);
-    for (const child of childNodes(current)) visit(child);
-  };
-  visit(node);
-  return found;
-}
 
 function memberName(key) {
   if (!key) return undefined;
@@ -277,13 +259,9 @@ function changedMapHasInTest(test, changedNames) {
   return found;
 }
 
-function lineOf(source, offset) {
-  return source.slice(0, offset).split(/\r?\n/).length;
-}
-
 /** Returns every restore guarded on a changed-properties entry that a declared default fills in. */
 export function findDeadRestoreGuards(source) {
-  const parsed = parseFile(source);
+  const parsed = parseModule('persisted-restore-source.ts', source);
   const classes = classNodes(parsed.program);
   const classesByName = new Map(
     classes.filter((node) => node.id?.name).map((node) => [node.id.name, node]),
@@ -310,7 +288,7 @@ export function findDeadRestoreGuards(source) {
       const seen = new Set();
       const record = (node, property) => {
         if (!defaulted.has(property)) return;
-        const line = lineOf(source, node.start);
+        const line = lineAtOffset(source, node.start);
         const fingerprint = `${line}:${property}`;
         if (seen.has(fingerprint)) return;
         seen.add(fingerprint);
@@ -349,7 +327,7 @@ export function findDeadRestoreGuards(source) {
  * unconditionally -- clobbering a consumer's explicit binding with stale storage.
  */
 export function findUninstalledExplicitSetProbes(source) {
-  const parsed = parseFile(source);
+  const parsed = parseModule('persisted-restore-source.ts', source);
   const probes = [];
   for (const classNode of classNodes(parsed.program)) {
     const declared = declaredReactiveProperties(classNode.body).all;
@@ -361,20 +339,10 @@ export function findUninstalledExplicitSetProbes(source) {
       const property = stringArgument(node, 1);
       if (property === undefined) continue;
       if (installed.has(property) || !declared.has(property)) continue;
-      probes.push({ property, line: lineOf(source, node.start) });
+      probes.push({ property, line: lineAtOffset(source, node.start) });
     }
   }
   return probes.sort((a, b) => a.line - b.line || a.property.localeCompare(b.property));
-}
-
-function parseFile(source) {
-  const parsed = parseSync('persisted-restore-source.ts', source);
-  if (parsed.errors.length > 0) {
-    throw new SyntaxError(
-      `Unable to parse persisted-restore source: ${parsed.errors.map(({ message }) => message).join('; ')}`,
-    );
-  }
-  return parsed;
 }
 
 

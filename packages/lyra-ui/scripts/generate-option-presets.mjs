@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
+import { hasFlag, syncGeneratedFile } from './lib/checker-cli.mjs';
 import { quote, readStyleModel, validateLook } from './style-axes-model.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
@@ -89,18 +90,13 @@ export function generateOptionPresets({ packageDir = defaultPackageDir, check = 
   for (const source of sources) {
     const file = join(packageDir, 'src', 'theme', 'options', `${source.kind}.ts`);
     const expected = renderOptionPresetModule(source);
-    if (check) {
-      if (!existsSync(file) || readFileSync(file, 'utf8') !== expected) stale.push(source.kind);
-    } else {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, expected);
-    }
+    if (!syncGeneratedFile(file, expected, { check }).fresh) stale.push(source.kind);
   }
   if (stale.length) throw new Error(`Stale generated optional presets: ${stale.join(', ')}`);
 }
 
 if (isMainModule(import.meta.url)) {
-  const check = process.argv.includes('--check');
+  const check = hasFlag('--check');
   generateOptionPresets({ check });
   console.log(`Optional shape, typography and elevation presets ${check ? 'are current' : 'generated'}.`);
 }

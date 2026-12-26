@@ -10,10 +10,11 @@
 //
 // Also runnable directly: `node scripts/generate-reservation-styles.mjs` (or
 // `pnpm run generate-reservation-styles`) from `packages/lyra-ui/`.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
+import { hasFlag, syncGeneratedFile } from './lib/checker-cli.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outputPath = path.join(packageDir, 'src', 'styles', 'reservations.styles.ts');
@@ -105,27 +106,16 @@ ${indented}
 }
 
 if (isMainModule(import.meta.url)) {
-  const check = process.argv.includes('--check');
+  const check = hasFlag('--check');
   const content = buildReservationStylesModule();
-  if (check) {
-    const current = existsSyncSafe(outputPath) ? readFileSync(outputPath, 'utf8') : null;
-    if (current !== content) {
-      console.error(`Stale: ${path.relative(packageDir, outputPath)} does not match reservations.css.`);
-      process.exitCode = 1;
-    } else {
-      console.log('reservations.styles.ts is fresh.');
-    }
+  const result = syncGeneratedFile(outputPath, content, {
+    check,
+    staleMessage: `Stale: ${path.relative(packageDir, outputPath)} does not match reservations.css.`,
+  });
+  if (!result.fresh) {
+    console.error(result.message);
+    process.exitCode = 1;
   } else {
-    writeFileSync(outputPath, content);
-    console.log(`Wrote ${path.relative(packageDir, outputPath)}.`);
-  }
-}
-
-function existsSyncSafe(file) {
-  try {
-    readFileSync(file, 'utf8');
-    return true;
-  } catch {
-    return false;
+    console.log(check ? 'reservations.styles.ts is fresh.' : `Wrote ${path.relative(packageDir, outputPath)}.`);
   }
 }

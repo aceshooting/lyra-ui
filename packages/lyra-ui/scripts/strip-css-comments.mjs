@@ -3,37 +3,22 @@ import { isMainModule } from './is-main-module.mjs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
-
-/** The only tag whose template body is a stylesheet. `html`/`svg`/`staticHtml` bodies are markup,
- * where a slash-star sequence is literal text rather than a comment, so they are deliberately not
- * scanned. */
-const STYLE_TAG = 'css';
-
-const NORMAL = 0;
-const STRING = 1;
-const URL = 2;
-const COMMENT = 3;
+import {
+  assertStyleTemplateRewrite,
+  collectStyleTemplates,
+  createCssChunkLexer,
+  isNestedStyleTemplate,
+  opensUrlToken,
+  parseCssModule,
+} from './lib/css-template-lexer.mjs';
 
 const HORIZONTAL_WHITESPACE = /[ \t]/;
 const WHITESPACE = /\s/;
-/** Characters that would make a preceding `url` part of a longer identifier. Includes `\` because
- * CSS identifiers may carry escapes. */
-const IDENTIFIER_TAIL = /[A-Za-z0-9_\-\\]/;
 
 class CssCommentStripError extends Error {}
 
 function isWhitespace(character) {
   return character != null && WHITESPACE.test(character);
-}
-
-/** True when `source` has a case-insensitive `url(` at `index` that opens a URL token rather than
- * ending some longer identifier. `previousCharacter` covers the case where the token starts at the
- * very beginning of a template chunk. */
-function opensUrlToken(source, index, previousCharacter) {
-  if (source.slice(index, index + 4).toLowerCase() !== 'url(') return false;
-  const before = index > 0 ? source[index - 1] : previousCharacter;
-  return before == null || !IDENTIFIER_TAIL.test(before);
 }
 
 /**
@@ -54,10 +39,8 @@ function opensUrlToken(source, index, previousCharacter) {
  * @returns {string[]} the same number of chunks, comment-free
  */
 export function stripCssTemplateChunks(chunks, describe = 'css template') {
-  let state = NORMAL;
-  let quote = '';
-  /** Last raw character consumed anywhere in the template, for `url(` boundary detection. */
-  let lastCharacter = null;
+  const lexer = createCssChunkLexer({ breakStringOnNewline: true, trackUrlQuotes: false });
+  let inComment = false;
   let commentStart = -1;
 
   const stripped = chunks.map((source, chunkIndex) => {
@@ -103,11 +86,11 @@ export function stripCssTemplateChunks(chunks, describe = 'css template') {
     while (index < source.length) {
       const character = source[index];
 
-      if (state === COMMENT) {
+      if (inComment) {
         if (character === '*' && source[index + 1] === '/') {
           index += 2;
           removeComment(index);
-          state = NORMAL;
+          inComment = false;
           continue;
         }
         index += 1;
@@ -118,22 +101,12 @@ export function stripCssTemplateChunks(chunks, describe = 'css template') {
       // quote, or backtick can never be mistaken for syntax. This is also what keeps the escaped
       // backticks that appear inside several source comments intact.
       if (character === '\\') {
-        lastCharacter = source[index + 1] ?? character;
+        lexer.lastCharacter = source[index + 1] ?? character;
         index += 2;
         continue;
       }
 
-      if (state === STRING) {
-        // CSS strings do not survive a raw newline; recover rather than swallowing the rest.
-        if (character === quote || character === '\n') state = NORMAL;
-        lastCharacter = character;
-        index += 1;
-        continue;
-      }
-
-      if (state === URL) {
-        if (character === ')') state = NORMAL;
-        lastCharacter = character;
+      if (lexer.stepActiveContext(character)) {
         index += 1;
         continue;
       }
@@ -148,43 +121,40 @@ export function stripCssTemplateChunks(chunks, describe = 'css template') {
           );
         }
         commentStart = index;
-        state = COMMENT;
+        inComment = true;
         index += 2;
         continue;
       }
 
       if (character === '"' || character === "'") {
-        quote = character;
-        state = STRING;
-        lastCharacter = character;
+        lexer.enterString(character);
         index += 1;
         continue;
       }
 
       if (
         (character === 'u' || character === 'U') &&
-        opensUrlToken(source, index, lastCharacter)
+        opensUrlToken(source, index, lexer.lastCharacter)
       ) {
         let scan = index + 4;
         while (scan < source.length && WHITESPACE.test(source[scan])) scan += 1;
         // A quoted URL is an ordinary string; only the unquoted form needs its own context. An
         // interpolated URL (`url(${x})`) runs off the end of the chunk and is unquoted.
         if (scan < source.length && (source[scan] === '"' || source[scan] === "'")) {
-          lastCharacter = source[index + 3];
+          lexer.lastCharacter = source[index + 3];
           index += 4;
           continue;
         }
-        state = URL;
-        lastCharacter = scan > index ? source[scan - 1] : character;
+        lexer.enterUrl(scan > index ? source[scan - 1] : character);
         index = scan;
         continue;
       }
 
-      lastCharacter = character;
+      lexer.lastCharacter = character;
       index += 1;
     }
 
-    if (state === COMMENT) {
+    if (inComment) {
       throw new CssCommentStripError(
         `${describe}: a CSS comment spans an interpolation or the end of the template`,
       );
@@ -194,25 +164,6 @@ export function stripCssTemplateChunks(chunks, describe = 'css template') {
   });
 
   return stripped;
-}
-
-function collectStyleTemplates(node, found) {
-  if (node == null || typeof node !== 'object') return;
-  if (Array.isArray(node)) {
-    for (const child of node) collectStyleTemplates(child, found);
-    return;
-  }
-  if (
-    node.type === 'TaggedTemplateExpression' &&
-    node.tag?.type === 'Identifier' &&
-    node.tag.name === STYLE_TAG
-  ) {
-    found.push(node.quasi);
-  }
-  for (const key of Object.keys(node)) {
-    if (key === 'parent') continue;
-    collectStyleTemplates(node[key], found);
-  }
 }
 
 /**
@@ -227,15 +178,8 @@ function collectStyleTemplates(node, found) {
  * @returns {{ code: string, templates: number, chunksChanged: number, removedBytes: number }}
  */
 export function stripCssCommentsFromModule(source, filename = 'module.js') {
-  const parsed = parseSync(filename, source);
-  const fatal = parsed.errors.filter((error) => error.severity !== 'Warning');
-  if (fatal.length > 0) {
-    throw new CssCommentStripError(
-      `${filename}: parse failed: ${fatal.map((error) => error.message).join('; ')}`,
-    );
-  }
-  const templates = [];
-  collectStyleTemplates(parsed.program, templates);
+  const program = parseCssModule(source, filename, CssCommentStripError);
+  const templates = collectStyleTemplates(program);
   if (templates.length === 0) {
     return { code: source, templates: 0, chunksChanged: 0, removedBytes: 0 };
   }
@@ -245,8 +189,7 @@ export function stripCssCommentsFromModule(source, filename = 'module.js') {
   for (const template of templates) {
     // A template nested in another template's interpolation is part of that interpolation's source,
     // which must survive byte-identical.
-    if (templates.some((outer) => outer !== template &&
-      outer.expressions.some((expression) => expression.start <= template.start && template.end <= expression.end))) continue;
+    if (isNestedStyleTemplate(template, templates)) continue;
     const ranges = template.quasis.map((quasi) => [quasi.start, quasi.end]);
     const chunks = ranges.map(([start, end]) => source.slice(start, end));
     const stripped = stripCssTemplateChunks(
@@ -271,55 +214,13 @@ export function stripCssCommentsFromModule(source, filename = 'module.js') {
     cursor = edit.end;
   }
   code += source.slice(cursor);
-  assertInterpolationsSurvived(source, code, templates, filename);
+  assertStyleTemplateRewrite(source, code, templates, filename, { ErrorClass: CssCommentStripError });
   return {
     code,
     templates: templates.length,
     chunksChanged,
     removedBytes: Buffer.byteLength(source) - Buffer.byteLength(code),
   };
-}
-
-/** Re-parses the rewritten module and proves the rewrite moved no structure: the same modules'
- * worth of `css` templates, each with the same number of chunks and byte-identical interpolation
- * source text. A stripper that reached outside a chunk -- welding an interpolation into a comment,
- * or minting a stray backtick -- cannot survive this. */
-function assertInterpolationsSurvived(source, code, beforeTemplates, filename) {
-  const reparsed = parseSync(filename, code);
-  const fatal = reparsed.errors.filter((error) => error.severity !== 'Warning');
-  if (fatal.length > 0) {
-    throw new CssCommentStripError(
-      `${filename}: stripping produced unparseable output: ` +
-        fatal.map((error) => error.message).join('; '),
-    );
-  }
-  const afterTemplates = [];
-  collectStyleTemplates(reparsed.program, afterTemplates);
-  if (afterTemplates.length !== beforeTemplates.length) {
-    throw new CssCommentStripError(
-      `${filename}: css template count changed ` +
-        `(${beforeTemplates.length} -> ${afterTemplates.length})`,
-    );
-  }
-  for (const [index, before] of beforeTemplates.entries()) {
-    const after = afterTemplates[index];
-    if (before.expressions.length !== after.expressions.length) {
-      throw new CssCommentStripError(
-        `${filename}: interpolation count changed in css template ${index}`,
-      );
-    }
-    for (const [expressionIndex, beforeExpression] of before.expressions.entries()) {
-      const afterExpression = after.expressions[expressionIndex];
-      if (
-        source.slice(beforeExpression.start, beforeExpression.end) !==
-        code.slice(afterExpression.start, afterExpression.end)
-      ) {
-        throw new CssCommentStripError(
-          `${filename}: interpolation ${expressionIndex} of css template ${index} changed`,
-        );
-      }
-    }
-  }
 }
 
 async function javascriptFiles(directory) {

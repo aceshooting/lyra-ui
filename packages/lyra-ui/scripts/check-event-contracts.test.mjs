@@ -14,6 +14,7 @@ import {
   eventNamesFromComponentJsDoc,
   findEventContractDrift,
   formControlInvalidInitValuesFromSource,
+  proseBubbledEventsFromComponentJsDoc,
   runtimeEventCancelabilityFromSource,
   sourceEventTypeContracts,
   sourceEventMapReferences,
@@ -1053,6 +1054,52 @@ export class Fixture extends ${base}<Events> { static immutableEventDetails = [$
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+}
+
+// Prose-only bubbling declarations in class JSDoc must be backed by `@event` tags and EventMap entries.
+{
+  const helpSource = `
+    /**
+     * Inline help trigger. Bubbles \`lr-show\` and \`lr-hide\` from its inner \`<lr-popover>\`.
+     * @customElement lr-help
+     */
+    export class LyraHelp {}
+  `;
+  assert.deepEqual(
+    sorted(proseBubbledEventsFromComponentJsDoc(helpSource, 'lr-help')),
+    ['lr-hide', 'lr-show'],
+  );
+  const nonClaimSource = `
+    /**
+     * The nested table's \`lr-row-activate\` is intentionally stopped from propagating further.
+     * Installs a listener for \`lr-content-settled\`, a composed, bubbling event from slotted children.
+     * A submenu selection is the same single \`lr-select\` event bubbling through the outer menu.
+     * @customElement lr-non-claim
+     */
+    export class LyraNonClaim {}
+  `;
+  assert.deepEqual(
+    sorted(proseBubbledEventsFromComponentJsDoc(nonClaimSource, 'lr-non-claim')),
+    [],
+    'negated containment, listener descriptions, and outer-element bubbling notes are not prose claims',
+  );
+  const proseDrift = findEventContractDrift({
+    components: [{
+      tag: 'lr-help',
+      className: 'LyraHelp',
+      sourceFile: 'src/components/overlays/help/help.class.ts',
+      directEventMapEvents: new Set(),
+      effectiveEventMapEvents: new Set(),
+      jsdocEvents: new Set(),
+      jsdocProseBubbledEvents: new Set(['lr-show', 'lr-hide']),
+      cemEvents: new Set(),
+    }],
+    authoredSections: [],
+  });
+  assert.deepEqual(
+    proseDrift.map(({ code, event }) => `${code}:${event}`),
+    ['jsdoc-prose-event-undeclared:lr-hide', 'jsdoc-prose-event-undeclared:lr-show'],
+  );
 }
 
 console.log('Event-contract checker self-tests passed.');

@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
+import { parseCheckerCliOptions, resolvePackageSourceRoots } from './lib/checker-cli.mjs';
 import {
   compareSpecificity,
   csstree,
@@ -12,17 +13,45 @@ import {
 } from './lib/css-ast.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
-// Detect forced-colors contrast collapses caused by selector specificity or cascade order.
-// When an `@media (forced-colors: active)` rule (or `forcedColorsPart(...)` / `forcedColorsSelected`)
-// paints an element with `Highlight` / `HighlightText` or `forced-color-adjust: none`, a `:hover`
-// or `:active` rule targeting the same element with higher specificity (or later equal specificity)
-// that sets `background` or `background-color` overrides the Highlight fill while leaving
-// `HighlightText` in place (or painting raw hover colors over an opted-out surface), collapsing
-// contrast in forced-colors mode unless a covering forced-colors hover/active rule restores it.
+// Detect forced-colors contrast and visibility regressions in component and shared stylesheets:
+//   1. `pointer-override`: a `:hover`/`:active` rule beats a forced-colors Highlight or
+//      `forced-color-adjust: none` rule without restoring a valid `(background, color)` contrast pair.
+//   2. `missing-forced-color-adjust`: a forced-colors rule paints a `Highlight`/`SelectedItem`
+//      background without declaring `forced-color-adjust: none` (triggering dark-theme backplates).
+//   3. `disabled-highlight-conflict`: a forced-colors `Highlight` rule fails to exclude disabled
+//      states (or a disabled rule sets `GrayText` without clearing `Highlight` background).
+//   4. `descendant-forced-color-leak`: an inherited `forced-color-adjust: none` Highlight parent
+//      contains a descendant declaring an explicit non-inherited color (or `CanvasText`/`LinkText`)
+//      without resetting text to `inherit`/`HighlightText` or painting its own system surface.
+//   5. `missing-forced-colors-rules`: an interactive stylesheet (declaring `:hover`/`:active` paint
+//      or `cursor: pointer`) carries zero `@media (forced-colors: active)` rules.
 
 const defaultPackageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HIGHLIGHT_RE = /\bHighlight\b/i;
 const HIGHLIGHT_TEXT_RE = /\bHighlightText\b/i;
+const SELECTED_ITEM_RE = /\bSelectedItem\b/i;
+const SELECTED_ITEM_TEXT_RE = /\bSelectedItemText\b/i;
+const MARK_RE = /\bMark\b/i;
+const MARK_TEXT_RE = /\bMarkText\b/i;
+const SURFACE_BG_RE = /\b(?:Canvas|ButtonFace|Field)\b/i;
+const NON_HIGHLIGHT_TEXT_RE = /\b(?:CanvasText|ButtonText|FieldText|LinkText|VisitedText|ActiveText|GrayText)\b/i;
+const GRAY_TEXT_RE = /\bGrayText\b/i;
+const INHERITED_TEXT_RE = /^(?:inherit|currentcolor)$/i;
+const POINTER_PAINT_PROPS = new Set([
+  'background',
+  'background-color',
+  'color',
+  'border',
+  'border-color',
+  'border-top-color',
+  'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
+  'border-inline-start-color',
+  'border-inline-end-color',
+  'border-block-start-color',
+  'border-block-end-color',
+]);
 const OPT_OUT_RE = /forced-colors-contrast-ok:\s*(\S.+?)(?:\*\/|$)/;
 
 function hasDecl(rule, predicate) {
@@ -47,34 +76,77 @@ function getColorDecl(rule) {
   return found;
 }
 
-function isHighlightOrAdjustForcedColorsRule(rule) {
-  if (!rule.inForcedColors) return false;
-  const bg = getBackgroundDecl(rule);
-  const color = getColorDecl(rule);
-  const setsHighlightBg = Boolean(bg && HIGHLIGHT_RE.test(bg.value) && !HIGHLIGHT_TEXT_RE.test(bg.value));
-  const setsHighlightText = Boolean(color && HIGHLIGHT_TEXT_RE.test(color.value));
-  const optsOutAdjust = hasDecl(
-    rule,
-    (decl) => decl.property === 'forced-color-adjust' && decl.value.trim().toLowerCase() === 'none',
-  );
-  return setsHighlightBg || setsHighlightText || optsOutAdjust;
+function getForcedColorAdjustDecl(rule) {
+  let found = null;
+  for (const decl of rule.declarations) {
+    if (decl.property === 'forced-color-adjust') found = decl;
+  }
+  return found;
 }
 
-function forcedColorsRestoresContrast(rule) {
+function paintsHighlightFill(rule) {
+  const bg = getBackgroundDecl(rule);
+  if (!bg) return false;
+  const val = bg.value.trim();
+  if (/^(?:transparent|none)$/i.test(val)) return false;
+  return (HIGHLIGHT_RE.test(val) && !HIGHLIGHT_TEXT_RE.test(val)) ||
+    (SELECTED_ITEM_RE.test(val) && !SELECTED_ITEM_TEXT_RE.test(val));
+}
+
+function paintsHighlightText(rule) {
+  const color = getColorDecl(rule);
+  return Boolean(color && (HIGHLIGHT_TEXT_RE.test(color.value) || SELECTED_ITEM_TEXT_RE.test(color.value)));
+}
+
+function optsOutForcedColorAdjust(rule) {
+  const adjust = getForcedColorAdjustDecl(rule);
+  return Boolean(adjust && adjust.value.trim().toLowerCase() === 'none');
+}
+
+function isHighlightOrAdjustForcedColorsRule(rule) {
+  if (!rule.inForcedColors) return false;
+  return paintsHighlightFill(rule) || paintsHighlightText(rule) || optsOutForcedColorAdjust(rule);
+}
+
+/**
+ * Check whether a forced-colors interaction rule restores a valid `(background, color)` contrast
+ * pair (never leaving `HighlightText` on `Canvas`/`ButtonFace`, or `CanvasText`/`GrayText` on
+ * `Highlight`).
+ */
+function forcedColorsRestoresContrast(rule, anchor) {
   if (!rule.inForcedColors) return false;
   const bg = getBackgroundDecl(rule);
   if (!bg) return false;
-  return (
-    HIGHLIGHT_RE.test(bg.value) ||
-    /\b(?:Canvas|ButtonFace|SelectedItem|Mark)\b/i.test(bg.value)
-  );
+  const bgVal = bg.value.trim();
+  const effectiveColor = (getColorDecl(rule) ?? getColorDecl(anchor))?.value?.trim() ?? '';
+
+  if (paintsHighlightFill(rule)) {
+    if (!effectiveColor) return false;
+    return (
+      (HIGHLIGHT_TEXT_RE.test(effectiveColor) || SELECTED_ITEM_TEXT_RE.test(effectiveColor)) &&
+      !NON_HIGHLIGHT_TEXT_RE.test(effectiveColor)
+    );
+  }
+  if (MARK_RE.test(bgVal) && !MARK_TEXT_RE.test(bgVal)) {
+    return Boolean(effectiveColor && MARK_TEXT_RE.test(effectiveColor));
+  }
+  if (SURFACE_BG_RE.test(bgVal)) {
+    // Clearing to Canvas/ButtonFace/Field must not leave HighlightText/SelectedItemText behind.
+    if (HIGHLIGHT_TEXT_RE.test(effectiveColor) || SELECTED_ITEM_TEXT_RE.test(effectiveColor)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
 }
 
 /** A removed fill shows the surface behind it, which suits every text color but `HighlightText`. */
 function forcedColorsRemovesFill(rule, anchor) {
-  if (!rule.inForcedColors || getBackgroundDecl(rule)?.value.trim().toLowerCase() !== 'transparent') return false;
+  if (!rule.inForcedColors) return false;
+  const bgVal = getBackgroundDecl(rule)?.value.trim().toLowerCase();
+  if (bgVal !== 'transparent' && bgVal !== 'none') return false;
   const color = getColorDecl(rule) ?? getColorDecl(anchor);
-  return !(color && HIGHLIGHT_TEXT_RE.test(color.value));
+  return !(color && (HIGHLIGHT_TEXT_RE.test(color.value) || SELECTED_ITEM_TEXT_RE.test(color.value)));
 }
 
 function splitIntoCompoundSegments(selectorAst) {
@@ -159,8 +231,6 @@ function extractSimpleFeatures(nodes, target, negated = false) {
         if (alternatives.length === 1) {
           extractSimpleFeatures(alternatives[0], target, negated);
         } else if (alternatives.length > 1) {
-          // For `:is(a, b)` record union of pointer states and record branches so compatibility
-          // can check if ANY branch matches.
           const branchFeatures = alternatives.map((alt) => {
             const branch = emptyFeatures();
             extractSimpleFeatures(alt, branch, negated);
@@ -248,7 +318,7 @@ function analyzeSelector(selectorAst) {
 
 function attrImpliesNegated(positive, negated) {
   if (positive.name !== negated.name) return false;
-  if (!negated.matcher) return true; // `:not([attr])` excludes any `[attr...]`
+  if (!negated.matcher) return true;
   if (negated.matcher === '=' && positive.matcher === '=' && positive.value === negated.value) return true;
   if (negated.matcher === '~=' && (positive.matcher === '=' || positive.matcher === '~=')) {
     const tokens = String(positive.value ?? '').split(/\s+/);
@@ -274,9 +344,6 @@ function attrsConflict(leftAttr, rightAttr) {
 function partTokenOverlap(leftPart, rightPart) {
   if (attrsConflict(leftPart, rightPart)) return false;
   if (leftPart.value === rightPart.value) return true;
-  // When both selectors use `[part~="..."]` with distinct tokens, only treat them as able to
-  // share an element when one is a prefix modifier of the other (for example `page` and
-  // `page-current`, or `checkbox__control` and `checkbox__control--checked`), or `base`/`button`.
   if (leftPart.matcher === '~=' && rightPart.matcher === '~=') {
     const a = String(leftPart.value ?? '');
     const b = String(rightPart.value ?? '');
@@ -291,8 +358,33 @@ function partTokenOverlap(leftPart, rightPart) {
   return true;
 }
 
+function isDisabledFeature(feat) {
+  if (feat.pseudos.has('disabled')) return true;
+  if (feat.attrs.some((attr) => attr.name === 'disabled')) return true;
+  if (feat.attrs.some((attr) => attr.name === 'aria-disabled' && attr.value === 'true')) return true;
+  if (feat.parts.some((part) => /(?:^|[-_])disabled$/i.test(String(part.value ?? '')))) return true;
+  return false;
+}
+
+function excludesDisabledFeature(feat) {
+  if (feat.negatedPseudos.has('disabled') || feat.pseudos.has('enabled')) return true;
+  if (feat.negatedAttrs.some((attr) => attr.name === 'disabled')) return true;
+  if (feat.negatedAttrs.some((attr) => attr.name === 'aria-disabled' && (!attr.matcher || attr.value === 'true'))) {
+    return true;
+  }
+  if (feat.negatedParts.some((part) => /(?:^|[-_])disabled$/i.test(String(part.value ?? '')))) return true;
+  return false;
+}
+
+function isDisabledSelector(info) {
+  return isDisabledFeature(info.subject) || isDisabledFeature(info.host);
+}
+
+function selectorExcludesDisabled(info) {
+  return excludesDisabledFeature(info.subject) || excludesDisabledFeature(info.host);
+}
+
 function compoundFeaturesCompatible(left, right) {
-  // Pseudo-elements target different sub-boxes unless identical.
   if (left.pseudoElements.size > 0 || right.pseudoElements.size > 0) {
     if (left.pseudoElements.size !== right.pseudoElements.size) return false;
     for (const pseudo of left.pseudoElements) {
@@ -300,20 +392,16 @@ function compoundFeaturesCompatible(left, right) {
     }
   }
 
-  // Element types conflict if both specify different tag names.
   if (left.types.size > 0 && right.types.size > 0) {
     const shared = [...left.types].some((type) => right.types.has(type));
     if (!shared) return false;
   }
 
-  // Host selector cannot match a non-host shadow descendant.
   if (left.isHost !== right.isHost) return false;
 
-  // Classes vs negated classes.
   for (const cls of left.classes) if (right.negatedClasses.has(cls)) return false;
   for (const cls of right.classes) if (left.negatedClasses.has(cls)) return false;
 
-  // Pseudo-classes vs negated pseudo-classes (e.g. :disabled vs :not(:disabled), :enabled vs :disabled).
   for (const pseudo of left.pseudos) if (right.negatedPseudos.has(pseudo)) return false;
   for (const pseudo of right.pseudos) if (left.negatedPseudos.has(pseudo)) return false;
   if (
@@ -323,7 +411,6 @@ function compoundFeaturesCompatible(left, right) {
     return false;
   }
 
-  // A `*-disabled` part token only appears on disabled elements, so `:not(:disabled)` or `:enabled` excludes it.
   const hasDisabledPart = (feat) =>
     feat.parts.some((part) => /(?:^|[-_])disabled$/i.test(String(part.value ?? '')));
   const requiresEnabled = (feat) =>
@@ -332,7 +419,6 @@ function compoundFeaturesCompatible(left, right) {
     return false;
   }
 
-  // Parts: check conflicts, negations, and token compatibility.
   for (const leftPart of left.parts) {
     for (const negPart of right.negatedParts) {
       if (attrImpliesNegated(leftPart, negPart)) return false;
@@ -347,7 +433,6 @@ function compoundFeaturesCompatible(left, right) {
     }
   }
 
-  // Attributes vs attributes and negated attributes.
   for (const leftAttr of left.attrs) {
     for (const negAttr of right.negatedAttrs) {
       if (attrImpliesNegated(leftAttr, negAttr)) return false;
@@ -362,7 +447,6 @@ function compoundFeaturesCompatible(left, right) {
     }
   }
 
-  // Check `:is(...)` disjunctions: at least one branch must remain compatible.
   for (const branches of left.disjunctions) {
     if (!branches.some((branch) => compoundFeaturesCompatible(branch, right))) return false;
   }
@@ -413,10 +497,6 @@ function selectorsCanMatchSameElement(fcInfo, hoverInfo) {
   const hoverHasPart = hasSubjectPart(hoverInfo.subject);
   if (fcHasPart && hoverHasPart) return true;
 
-  // When only one selector names a `[part]` on the subject, avoid pairing unrelated elements such
-  // as `[part="toolbar"] button:hover` with `[part="progress"]`. Allow the match when the other
-  // selector is a generic state-attribute rule (like `forcedColorsSelected`), shares a subject
-  // class/type/attribute, or shares an ancestor `[part]`.
   if (fcHasPart !== hoverHasPart) {
     const nonParted = fcHasPart ? hoverInfo : fcInfo;
     if (isGenericAttributeOnlySelector(nonParted)) return true;
@@ -451,6 +531,10 @@ function hasRuleOptOut(lines, lineNumber) {
   return false;
 }
 
+function hasFileOptOut(source) {
+  return OPT_OUT_RE.test(source);
+}
+
 function cascadeBeats(challenger, defender) {
   const challengerBg = getBackgroundDecl(challenger);
   const defenderBg = getBackgroundDecl(defender);
@@ -465,21 +549,16 @@ function cascadeBeats(challenger, defender) {
 function isCoveredByForcedColorsInteractionRule(hoverRule, hoverInfo, pointerState, anchor, fcRules, fcInfos) {
   for (let index = 0; index < fcRules.length; index += 1) {
     const candidate = fcRules[index];
-    if (!forcedColorsRestoresContrast(candidate) && !forcedColorsRemovesFill(candidate, anchor)) continue;
+    if (!forcedColorsRestoresContrast(candidate, anchor) && !forcedColorsRemovesFill(candidate, anchor)) continue;
     const info = fcInfos[index];
     if (!info.subject.pointerStates.has(pointerState) && !info.host.pointerStates.has(pointerState)) continue;
     if (!selectorsCanMatchSameElement(info, hoverInfo)) continue;
-    // The covering forced-colors interaction rule must beat or tie-later the non-forced-colors hover rule.
     if (cascadeBeats(candidate, hoverRule)) return true;
   }
   return false;
 }
 
 function collectStateScopedSubjects(rules, infos) {
-  // Track which `[part]` / `.class` names in the stylesheet actually appear alongside a
-  // generic selection attribute (`aria-selected`, `aria-current`, `aria-pressed`, `aria-checked`,
-  // `data-selected`, `data-current`, `data-active`), so generic `forcedColorsSelected` rules do
-  // not falsely flag unrelated parts like `[part="close-button"]:hover`.
   const attrToParts = new Map();
   for (let index = 0; index < rules.length; index += 1) {
     const info = infos[index];
@@ -511,10 +590,8 @@ function genericForcedColorsMatchesTarget(fcInfo, hoverInfo, attrToParts) {
   const fcAttrs = fcInfo.subject.attrs.map((attr) => attr.name);
   if (fcAttrs.length === 0) return true;
 
-  // If the hover rule itself names the attribute, it definitely targets that state.
   if (hoverInfo.subject.attrs.some((attr) => fcAttrs.includes(attr.name))) return true;
 
-  // Otherwise check whether the hover rule's part/class is ever styled with that attribute in the stylesheet.
   const hoverKeys = [
     ...hoverInfo.subject.parts.map((part) => `part:${part.value}`),
     ...[...hoverInfo.subject.classes].map((cls) => `class:${cls}`),
@@ -531,8 +608,84 @@ function genericForcedColorsMatchesTarget(fcInfo, hoverInfo, attrToParts) {
   return false;
 }
 
+function ruleHasForcedColorAdjustCoverage(targetRule, targetInfo, fcAllRules, fcAllInfos) {
+  if (optsOutForcedColorAdjust(targetRule)) return true;
+  for (let index = 0; index < fcAllRules.length; index += 1) {
+    const candidate = fcAllRules[index];
+    if (!optsOutForcedColorAdjust(candidate)) continue;
+    const candidateInfo = fcAllInfos[index];
+    if (!selectorsCanMatchSameElement(candidateInfo, targetInfo)) continue;
+    // A narrower state selector (e.g. `:hover`) cannot cover a resting selector unless the target
+    // also requires that pointer state.
+    const candidateRequiresExtraPointer = [...candidateInfo.subject.pointerStates].some(
+      (state) => !targetInfo.subject.pointerStates.has(state),
+    );
+    if (candidateRequiresExtraPointer) continue;
+    return true;
+  }
+  return false;
+}
+
+function ruleTargetsDescendantOf(descendantInfo, parentInfo) {
+  if (descendantInfo.ancestors.length === 0) return false;
+  if (!hostFeaturesCompatible(parentInfo.host, descendantInfo.host)) return false;
+  if (parentInfo.subject.isHost) return false;
+  if (
+    parentInfo.subject.parts.length === 0 &&
+    parentInfo.subject.classes.size === 0 &&
+    parentInfo.subject.types.size === 0
+  ) {
+    return false;
+  }
+  return descendantInfo.ancestors.some((ancestor) => {
+    if (!compoundFeaturesCompatible(parentInfo.subject, ancestor)) return false;
+    const parentParts = parentInfo.subject.parts.map((part) => part.value).filter(Boolean);
+    const ancestorParts = ancestor.parts.map((part) => part.value).filter(Boolean);
+    if (parentParts.length > 0 && ancestorParts.length > 0) {
+      return parentParts.some((p) => ancestorParts.some((a) => partTokenOverlap(
+        { name: 'part', matcher: '~=', value: p },
+        { name: 'part', matcher: '~=', value: a },
+      )));
+    }
+    const sharedClass = [...parentInfo.subject.classes].some((cls) => ancestor.classes.has(cls));
+    const sharedType = [...parentInfo.subject.types].some((type) => ancestor.types.has(type));
+    return sharedClass || sharedType;
+  });
+}
+
+function ruleRestoresDescendantColor(fcRule, fcInfo, descInfo) {
+  if (!fcRule.inForcedColors) return false;
+  if (!selectorsCanMatchSameElement(fcInfo, descInfo)) return false;
+  const color = getColorDecl(fcRule)?.value?.trim() ?? '';
+  const bg = getBackgroundDecl(fcRule)?.value?.trim() ?? '';
+  if (INHERITED_TEXT_RE.test(color) || HIGHLIGHT_TEXT_RE.test(color) || SELECTED_ITEM_TEXT_RE.test(color)) {
+    return true;
+  }
+  if (SURFACE_BG_RE.test(bg) && (!color || !HIGHLIGHT_TEXT_RE.test(color))) {
+    return true;
+  }
+  return false;
+}
+
+function isInteractiveStylesheet(rules, infos) {
+  for (let index = 0; index < rules.length; index += 1) {
+    const rule = rules[index];
+    if (rule.inForcedColors) continue;
+    const info = infos[index];
+    if (hasDecl(rule, (decl) => decl.property === 'cursor' && /\bpointer\b/i.test(decl.value))) {
+      return true;
+    }
+    if (info.subject.pointerStates.size > 0 || info.host.pointerStates.size > 0) {
+      if (hasDecl(rule, (decl) => POINTER_PAINT_PROPS.has(decl.property))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /**
- * Analyze a single `*.styles.ts` source module for forced-colors hover/active specificity traps.
+ * Analyze a single `*.styles.ts` source module for forced-colors contrast & visibility defects.
  */
 export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts') {
   const { rules } = parseStylesheetFile(source, file);
@@ -543,6 +696,7 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
   const fcAllRules = [];
   const fcAllInfos = [];
   const pointerRules = [];
+  const disabledRules = [];
 
   for (let index = 0; index < rules.length; index += 1) {
     const rule = rules[index];
@@ -553,7 +707,13 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
       if (isHighlightOrAdjustForcedColorsRule(rule)) {
         fcAnchorIndices.push(index);
       }
+      if (isDisabledSelector(info)) {
+        disabledRules.push({ rule, info });
+      }
       continue;
+    }
+    if (isDisabledSelector(info)) {
+      disabledRules.push({ rule, info });
     }
     const pointerStates = new Set([...info.subject.pointerStates, ...info.host.pointerStates]);
     if (pointerStates.size === 0) continue;
@@ -562,14 +722,35 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
     pointerRules.push({ rule, info, pointerStates });
   }
 
-  if (fcAnchorIndices.length === 0 || pointerRules.length === 0) {
-    return { findings: [], forcedColorsRules: fcAnchorIndices.length, pointerRules: pointerRules.length };
+  const findings = [];
+  const seen = new Set();
+  const pushFinding = (key, entry) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    findings.push(entry);
+  };
+
+  // Rule 5: Interactive stylesheet with zero @media (forced-colors: active) rules.
+  if (fcAllRules.length === 0) {
+    if (isInteractiveStylesheet(rules, infos) && !hasFileOptOut(source)) {
+      pushFinding(`missing-fc:${file}`, {
+        rule: 'missing-forced-colors-rules',
+        file,
+        hoverLine: 1,
+        hoverSelector: '*',
+        forcedColorsLine: 0,
+        forcedColorsSelector: '',
+        message:
+          `[missing-forced-colors-rules] ${file}:1 interactive stylesheet has pointer/hover paint rules ` +
+          'but zero @media (forced-colors: active) rules',
+      });
+    }
+    return { findings, forcedColorsRules: 0, pointerRules: pointerRules.length };
   }
 
   const attrToParts = collectStateScopedSubjects(rules, infos);
-  const findings = [];
-  const seen = new Set();
 
+  // Rule 1: Pointer :hover/:active background overrides over forced-colors Highlight/adjust rules.
   for (const { rule: hoverRule, info: hoverInfo, pointerStates } of pointerRules) {
     if (hasRuleOptOut(lines, hoverRule.line)) continue;
     for (const fcIndex of fcAnchorIndices) {
@@ -585,16 +766,14 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
       );
       if (uncoveredStates.length === 0) continue;
 
-      const dedupeKey = `${file}:${hoverRule.line}:${hoverRule.selector}::${fcRule.line}:${fcRule.selector}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-
+      const dedupeKey = `pointer:${file}:${hoverRule.line}:${hoverRule.selector}::${fcRule.line}:${fcRule.selector}`;
       const reason =
         compareSpecificity(hoverRule.specificity, fcRule.specificity) > 0
           ? `higher specificity ${formatSpecificity(hoverRule.specificity)} > ${formatSpecificity(fcRule.specificity)}`
           : `later equal specificity ${formatSpecificity(hoverRule.specificity)}`;
 
-      findings.push({
+      pushFinding(dedupeKey, {
+        rule: 'pointer-override',
         file,
         hoverLine: hoverRule.line,
         hoverSelector: hoverRule.selector,
@@ -606,7 +785,169 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
         message:
           `[forced-colors-contrast] ${file}:${hoverRule.line} \`${hoverRule.selector}\` (${reason}) ` +
           `writes background over forced-colors rule \`${fcRule.selector}\` (line ${fcRule.line}) ` +
-          `without restoring Highlight in @media (forced-colors: active) for :${uncoveredStates.join(', :')}`,
+          `without restoring a valid forced-colors contrast pair for :${uncoveredStates.join(', :')}`,
+      });
+    }
+  }
+
+  // Rule 2: Forced-colors Highlight background painted without `forced-color-adjust: none`.
+  for (let index = 0; index < fcAllRules.length; index += 1) {
+    const fcRule = fcAllRules[index];
+    const fcInfo = fcAllInfos[index];
+    if (!paintsHighlightFill(fcRule)) continue;
+    if (hasRuleOptOut(lines, fcRule.line)) continue;
+    if (ruleHasForcedColorAdjustCoverage(fcRule, fcInfo, fcAllRules, fcAllInfos)) continue;
+
+    pushFinding(`adjust:${file}:${fcRule.line}:${fcRule.selector}`, {
+      rule: 'missing-forced-color-adjust',
+      file,
+      hoverLine: fcRule.line,
+      hoverSelector: fcRule.selector,
+      forcedColorsLine: fcRule.line,
+      forcedColorsSelector: fcRule.selector,
+      message:
+        `[missing-forced-color-adjust] ${file}:${fcRule.line} \`${fcRule.selector}\` paints a ` +
+        'Highlight background in @media (forced-colors: active) without `forced-color-adjust: none`',
+    });
+  }
+
+  // Rule 3: Disabled controls conflicting with forced-colors Highlight rules (or GrayText on Highlight).
+  const fcDisabledRules = fcAllRules
+    .map((rule, index) => ({ rule, info: fcAllInfos[index] }))
+    .filter(({ info }) => isDisabledSelector(info));
+
+  for (let index = 0; index < fcAllRules.length; index += 1) {
+    const fcRule = fcAllRules[index];
+    const fcInfo = fcAllInfos[index];
+    if (!paintsHighlightFill(fcRule) && !paintsHighlightText(fcRule)) continue;
+    if (hasRuleOptOut(lines, fcRule.line)) continue;
+
+    // 3a: A forced-colors Highlight rule directly targeting a disabled selector.
+    if (isDisabledSelector(fcInfo)) {
+      pushFinding(`disabled-direct:${file}:${fcRule.line}:${fcRule.selector}`, {
+        rule: 'disabled-highlight-conflict',
+        file,
+        hoverLine: fcRule.line,
+        hoverSelector: fcRule.selector,
+        forcedColorsLine: fcRule.line,
+        forcedColorsSelector: fcRule.selector,
+        message:
+          `[disabled-highlight-conflict] ${file}:${fcRule.line} \`${fcRule.selector}\` paints ` +
+          'Highlight on a disabled control instead of GrayText on Canvas/ButtonFace',
+      });
+      continue;
+    }
+
+    // 3b: Highlight rule fails to exclude disabled when the same element has disabled styles.
+    if (selectorExcludesDisabled(fcInfo)) continue;
+    const matchingDisabled = disabledRules.find(({ info: disInfo }) =>
+      selectorsCanMatchSameElement(fcInfo, disInfo) &&
+      genericForcedColorsMatchesTarget(fcInfo, disInfo, attrToParts),
+    );
+    if (!matchingDisabled) continue;
+
+    // Check if a winning forced-colors disabled rule clears BOTH background and sets GrayText.
+    const clearedByFcDisabled = fcDisabledRules.some(({ rule: disRule, info: disInfo }) => {
+      if (!selectorsCanMatchSameElement(fcInfo, disInfo)) return false;
+      if (!cascadeBeats(disRule, fcRule)) return false;
+      const disBg = getBackgroundDecl(disRule)?.value?.trim() ?? '';
+      const disColor = getColorDecl(disRule)?.value?.trim() ?? '';
+      const clearsBg = SURFACE_BG_RE.test(disBg) || /^(?:transparent|none)$/i.test(disBg);
+      return clearsBg && GRAY_TEXT_RE.test(disColor);
+    });
+    if (clearedByFcDisabled) continue;
+
+    // Check specifically for GrayText-on-Highlight when a disabled forced-colors rule sets GrayText
+    // without clearing the Highlight background.
+    const grayOnHighlight = fcDisabledRules.find(({ rule: disRule, info: disInfo }) => {
+      if (!selectorsCanMatchSameElement(fcInfo, disInfo)) return false;
+      const disBg = getBackgroundDecl(disRule)?.value?.trim() ?? '';
+      const disColor = getColorDecl(disRule)?.value?.trim() ?? '';
+      const clearsBg = SURFACE_BG_RE.test(disBg) || /^(?:transparent|none)$/i.test(disBg);
+      return GRAY_TEXT_RE.test(disColor) && !clearsBg;
+    });
+
+    const detail = grayOnHighlight
+      ? `leaving GrayText on Highlight with disabled rule \`${grayOnHighlight.rule.selector}\` (line ${grayOnHighlight.rule.line})`
+      : `without excluding disabled states or clearing Highlight in a winning @media (forced-colors: active) disabled rule`;
+
+    pushFinding(`disabled-conflict:${file}:${fcRule.line}:${fcRule.selector}`, {
+      rule: 'disabled-highlight-conflict',
+      file,
+      hoverLine: matchingDisabled.rule.line,
+      hoverSelector: matchingDisabled.rule.selector,
+      forcedColorsLine: fcRule.line,
+      forcedColorsSelector: fcRule.selector,
+      message:
+        `[disabled-highlight-conflict] ${file}:${fcRule.line} \`${fcRule.selector}\` paints Highlight ${detail}`,
+    });
+  }
+
+  // Rule 4: Descendant color leaks inside a `forced-color-adjust: none` Highlight parent.
+  const highlightAdjustParents = [];
+  for (let index = 0; index < fcAllRules.length; index += 1) {
+    const fcRule = fcAllRules[index];
+    const fcInfo = fcAllInfos[index];
+    if (paintsHighlightFill(fcRule) && ruleHasForcedColorAdjustCoverage(fcRule, fcInfo, fcAllRules, fcAllInfos)) {
+      highlightAdjustParents.push({ rule: fcRule, info: fcInfo });
+    }
+  }
+
+  if (highlightAdjustParents.length > 0) {
+    for (let index = 0; index < rules.length; index += 1) {
+      const rule = rules[index];
+      const info = infos[index];
+      const colorDecl = getColorDecl(rule);
+      if (!colorDecl) continue;
+      const colorVal = colorDecl.value.trim();
+      if (INHERITED_TEXT_RE.test(colorVal)) continue;
+      if (hasRuleOptOut(lines, rule.line)) continue;
+
+      const parent = highlightAdjustParents.find(({ info: parentInfo }) =>
+        ruleTargetsDescendantOf(info, parentInfo),
+      );
+      if (!parent) continue;
+
+      if (rule.inForcedColors) {
+        // Explicit CanvasText/LinkText/ButtonText on a descendant inside a Highlight parent without
+        // painting its own system-color background collapses contrast on Highlight.
+        const bgVal = getBackgroundDecl(rule)?.value?.trim() ?? '';
+        if (NON_HIGHLIGHT_TEXT_RE.test(colorVal) && !SURFACE_BG_RE.test(bgVal)) {
+          pushFinding(`descendant-fc:${file}:${rule.line}:${rule.selector}`, {
+            rule: 'descendant-forced-color-leak',
+            file,
+            hoverLine: rule.line,
+            hoverSelector: rule.selector,
+            forcedColorsLine: parent.rule.line,
+            forcedColorsSelector: parent.rule.selector,
+            message:
+              `[descendant-forced-color-leak] ${file}:${rule.line} \`${rule.selector}\` sets \`color: ${colorVal}\` ` +
+              `inside Highlight parent \`${parent.rule.selector}\` (line ${parent.rule.line}) without painting its own system surface`,
+          });
+        }
+        continue;
+      }
+
+      // Non-forced-colors rule painting an explicit color on a descendant of a `forced-color-adjust: none`
+      // Highlight parent leaks raw RGB unless reset in @media (forced-colors: active).
+      const bgVal = getBackgroundDecl(rule)?.value?.trim() ?? '';
+      if (HIGHLIGHT_TEXT_RE.test(colorVal) || SELECTED_ITEM_TEXT_RE.test(colorVal)) continue;
+      const restored = fcAllRules.some((fcRule, fcIdx) =>
+        ruleRestoresDescendantColor(fcRule, fcAllInfos[fcIdx], info),
+      );
+      if (restored) continue;
+
+      pushFinding(`descendant-raw:${file}:${rule.line}:${rule.selector}`, {
+        rule: 'descendant-forced-color-leak',
+        file,
+        hoverLine: rule.line,
+        hoverSelector: rule.selector,
+        forcedColorsLine: parent.rule.line,
+        forcedColorsSelector: parent.rule.selector,
+        message:
+          `[descendant-forced-color-leak] ${file}:${rule.line} \`${rule.selector}\` sets \`color: ${colorVal}\`` +
+          `${bgVal ? ` (background: ${bgVal})` : ''} inside \`forced-color-adjust: none\` Highlight parent ` +
+          `\`${parent.rule.selector}\` (line ${parent.rule.line}) without a forced-colors reset to inherit/HighlightText`,
       });
     }
   }
@@ -615,19 +956,16 @@ export function analyzeForcedColorsStylesheet(source, file = 'styles.styles.ts')
 }
 
 /**
- * Scan all `*.styles.ts` files under `packageDir/src/{components,internal}`.
+ * Scan all `*.styles.ts` files under `packageDir` (`src/{components,internal}` for lyra-ui, or `src/` for companions).
  */
 export function analyzeForcedColorsContrast({
   packageDir = defaultPackageDir,
   baselinePath,
 } = {}) {
   const absolutePackageDir = path.resolve(packageDir);
-  const roots = [
-    path.join(absolutePackageDir, 'src', 'components'),
-    path.join(absolutePackageDir, 'src', 'internal'),
-  ];
+  const roots = resolvePackageSourceRoots(absolutePackageDir);
   const files = roots
-    .flatMap((root) => (fs.existsSync(root) ? walk(root) : []))
+    .flatMap((root) => walk(root))
     .filter((file) => file.endsWith('.styles.ts'))
     .sort();
 
@@ -649,7 +987,11 @@ export function analyzeForcedColorsContrast({
   }
 
   const findings = baseline
-    ? allFindings.filter((item) => !baseline.has(`${item.file}:${item.hoverSelector}=>${item.forcedColorsSelector}`))
+    ? allFindings.filter((item) => {
+      const legacyKey = `${item.file}:${item.hoverSelector}=>${item.forcedColorsSelector}`;
+      const ruleKey = `${item.rule}:${legacyKey}`;
+      return !baseline.has(legacyKey) && !baseline.has(ruleKey);
+    })
     : allFindings;
 
   return {
@@ -665,15 +1007,8 @@ export function analyzeForcedColorsContrast({
   };
 }
 
-function optionValue(name) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
-}
-
 function runCli() {
-  const packageDir = path.resolve(optionValue('--package-dir') ?? defaultPackageDir);
-  const baselinePath = optionValue('--baseline') ? path.resolve(process.cwd(), optionValue('--baseline')) : undefined;
-  const reportOnly = process.argv.includes('--report');
+  const { packageDir, baselinePath, reportOnly } = parseCheckerCliOptions(defaultPackageDir);
   const { findings, stats } = analyzeForcedColorsContrast({ packageDir, baselinePath });
 
   if (findings.length > 0) {

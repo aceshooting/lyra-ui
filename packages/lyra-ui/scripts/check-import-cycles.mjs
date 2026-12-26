@@ -9,23 +9,24 @@
 // tree-item.ts / emoji-types.ts). Dynamic `import()` is intentionally NOT an edge -- it is lazy by
 // construction and therefore cannot form a synchronous initialization cycle.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { isMainModule } from './is-main-module.mjs';
+import { optionValue } from './lib/checker-cli.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = join(ROOT, 'src');
+const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Recursively collect shipped .ts files (skip tests, stories, ambient decls). */
+/** Recursively collect shipped .ts/.mjs files (skip tests, stories, ambient decls). */
 function collect(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       collect(full, out);
     } else if (
-      entry.endsWith('.ts') &&
-      !entry.endsWith('.test.ts') &&
-      !entry.endsWith('.stories.ts') &&
+      /\.(?:ts|mjs)$/u.test(entry) &&
+      !/\.(?:test|stories)\.(?:ts|mjs)$/u.test(entry) &&
       !entry.endsWith('.d.ts')
     ) {
       out.push(full);
@@ -34,85 +35,116 @@ function collect(dir, out = []) {
   return out;
 }
 
-const files = collect(SRC);
-const known = new Set(files);
-
-/** Strip comments and string bodies so import specifiers are the only quoted text left of note. */
+/** Strip comments so import specifiers are the only quoted text left of note. */
 function stripNoise(code) {
   return code
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-/** Resolve a relative specifier from `fromFile` to a known .ts module, or null. */
-function resolveSpec(fromFile, spec) {
+/** Resolve a relative specifier from `fromFile` to a known shipped module, or null. */
+function resolveSpec(fromFile, spec, known) {
   if (!spec.startsWith('.')) return null; // bare / package import
   const base = resolve(dirname(fromFile), spec);
   const candidates = base.endsWith('.js')
-    ? [base.replace(/\.js$/, '.ts')]
-    : [`${base}.ts`, join(base, 'index.ts')];
-  for (const c of candidates) if (known.has(c)) return c;
+    ? [base.replace(/\.js$/, '.ts'), base.replace(/\.js$/, '.mjs')]
+    : [base, `${base}.ts`, `${base}.mjs`, join(base, 'index.ts'), join(base, 'index.mjs')];
+  for (const candidate of candidates) if (known.has(candidate)) return candidate;
   return null;
 }
 
-const graph = new Map(); // file -> Set<file>
-for (const file of files) {
-  const code = stripNoise(readFileSync(file, 'utf8'));
-  const deps = new Set();
-  // `import ... from 'x'` and `export ... from 'x'` (covers `import type`, `export type`).
-  for (const m of code.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)) {
-    const r = resolveSpec(file, m[1]);
-    if (r && r !== file) deps.add(r);
+/** Analyze `packageDir/src` for static and type-only circular import cycles. */
+export function findImportCycles(packageDir = DEFAULT_ROOT) {
+  const root = resolve(packageDir);
+  const src = join(root, 'src');
+  if (!existsSync(src)) return { root, files: [], cycles: [] };
+
+  const files = collect(src).sort();
+  const known = new Set(files);
+  const graph = new Map();
+
+  for (const file of files) {
+    const code = stripNoise(readFileSync(file, 'utf8'));
+    const deps = new Set();
+    // `import ... from 'x'` and `export ... from 'x'` (covers `import type`, `export type`).
+    for (const match of code.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)) {
+      const target = resolveSpec(file, match[1], known);
+      if (target && target !== file) deps.add(target);
+    }
+    // Side-effect `import 'x';` (require whitespace to avoid matching dynamic `import(`).
+    for (const match of code.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) {
+      const target = resolveSpec(file, match[1], known);
+      if (target && target !== file) deps.add(target);
+    }
+    graph.set(file, deps);
   }
-  // Side-effect `import 'x';` (require whitespace to avoid matching dynamic `import(`).
-  for (const m of code.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) {
-    const r = resolveSpec(file, m[1]);
-    if (r && r !== file) deps.add(r);
+
+  // DFS cycle detection (white/gray/black), recording each distinct cycle once.
+  const WHITE = 0;
+  const GRAY = 1;
+  const BLACK = 2;
+  const color = new Map(files.map((file) => [file, WHITE]));
+  const stack = [];
+  const cycles = [];
+  const seen = new Set();
+
+  function visit(node) {
+    color.set(node, GRAY);
+    stack.push(node);
+    for (const dep of graph.get(node) ?? []) {
+      if (color.get(dep) === GRAY) {
+        const cycle = stack.slice(stack.indexOf(dep)).concat(dep);
+        const key = [...cycle].sort().join('|');
+        if (!seen.has(key)) {
+          seen.add(key);
+          cycles.push(cycle.map((entry) => relative(root, entry).replaceAll('\\', '/')));
+        }
+      } else if (color.get(dep) === WHITE) {
+        visit(dep);
+      }
+    }
+    stack.pop();
+    color.set(node, BLACK);
   }
-  graph.set(file, deps);
+
+  for (const file of files) if (color.get(file) === WHITE) visit(file);
+  return { root, files, cycles };
 }
 
-// DFS cycle detection (white/gray/black), recording each distinct cycle once.
-const WHITE = 0, GRAY = 1, BLACK = 2;
-const color = new Map(files.map((f) => [f, WHITE]));
-const stack = [];
-const cycles = [];
-const seen = new Set();
+function runCli() {
+  const explicitDir = optionValue('--package-dir');
+  const positional = process.argv
+    .slice(2)
+    .filter((arg, index, list) => !arg.startsWith('--') && list[index - 1] !== '--package-dir');
+  const targets = explicitDir
+    ? [explicitDir]
+    : positional.length > 0
+      ? positional
+      : [DEFAULT_ROOT];
 
-function visit(node) {
-  color.set(node, GRAY);
-  stack.push(node);
-  for (const dep of graph.get(node) ?? []) {
-    if (color.get(dep) === GRAY) {
-      const cyc = stack.slice(stack.indexOf(dep)).concat(dep);
-      const key = [...cyc].sort().join('|');
-      if (!seen.has(key)) {
-        seen.add(key);
-        cycles.push(cyc);
+  let totalCycles = 0;
+  for (const target of targets) {
+    const { root, files, cycles } = findImportCycles(target);
+    const label = targets.length > 1 ? ` (${relative(process.cwd(), root) || '.'})` : '';
+    if (cycles.length > 0) {
+      totalCycles += cycles.length;
+      console.error(`Found ${cycles.length} circular import(s) among shipped modules${label}:\n`);
+      for (const cycle of cycles) {
+        console.error('  ' + cycle.join('\n    -> '));
+        console.error('');
       }
-    } else if (color.get(dep) === WHITE) {
-      visit(dep);
+    } else {
+      console.log(`Import-cycle check passed${label}: ${files.length} shipped modules, 0 circular imports.`);
     }
   }
-  stack.pop();
-  color.set(node, BLACK);
-}
 
-for (const file of files) if (color.get(file) === WHITE) visit(file);
-
-const rel = (f) => relative(ROOT, f);
-if (cycles.length > 0) {
-  console.error(`Found ${cycles.length} circular import(s) among shipped modules:\n`);
-  for (const cyc of cycles) {
-    console.error('  ' + cyc.map(rel).join('\n    -> '));
-    console.error('');
+  if (totalCycles > 0) {
+    console.error(
+      'Break the cycle by extracting the shared symbol into its own leaf module (see tree-item.ts /\n' +
+        'emoji-types.ts for the pattern), then re-export it from the original for the public path.',
+    );
+    process.exitCode = 1;
   }
-  console.error(
-    'Break the cycle by extracting the shared symbol into its own leaf module (see tree-item.ts /\n' +
-      'emoji-types.ts for the pattern), then re-export it from the original for the public path.',
-  );
-  process.exit(1);
 }
 
-console.log(`Import-cycle check passed: ${files.length} shipped modules, 0 circular imports.`);
-
+if (isMainModule(import.meta.url)) runCli();

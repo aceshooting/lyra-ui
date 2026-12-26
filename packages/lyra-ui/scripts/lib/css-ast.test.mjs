@@ -98,9 +98,31 @@ test('parseStylesheetFile expands forcedColorsPart, forcedColorsSelected, and pr
   assert.equal(fcRule.line, 8);
   assert.deepEqual(fcRule.specificity, [0, 2, 0]);
   assert.ok(fcRule.declarations.some((decl) => decl.property === 'background-color' && decl.value === 'Highlight'));
+  assert.ok(fcRule.declarations.some((decl) => decl.property === 'forced-color-adjust' && decl.value === 'none'));
 
   assert.ok(afterRule);
   assert.equal(afterRule.line, 11);
+});
+
+test('parseStylesheetFile expands forcedColorsHoverOutline, forcedColorsInteractiveOutline, outlinedIconActionStyles, and agentActionButtonStyles', () => {
+  const source = `
+    import { css } from 'lit';
+    export const styles = [
+      agentActionButtonStyles,
+      forcedColorsInteractiveOutline('[part="row"]:not(:disabled)'),
+      css\`
+        \${outlinedIconActionStyles('[part="copy"]', 'var(--lr-color-brand-quiet)')}
+        \${forcedColorsHoverOutline('[part="tab"]:not(:disabled)')}
+      \`,
+    ];
+  `;
+  const { rules } = parseStylesheetFile(source, 'helpers.styles.ts');
+  const fcRules = rules.filter((rule) => rule.inForcedColors);
+  assert.ok(fcRules.some((rule) => rule.selector.includes('button[data-agent-action]') && rule.selector.includes('aria-pressed')));
+  assert.ok(fcRules.some((rule) => rule.selector.includes('[part="row"]:not(:disabled):hover')));
+  assert.ok(fcRules.some((rule) => rule.selector.includes('[part="row"]:not(:disabled):active')));
+  assert.ok(fcRules.some((rule) => rule.selector.includes('[part="copy"]') && rule.selector.includes(':hover')));
+  assert.ok(fcRules.some((rule) => rule.selector.includes('[part="tab"]:not(:disabled):hover')));
 });
 
 test('parseStylesheetFile parses every component and internal *.styles.ts file in lyra-ui without error', () => {

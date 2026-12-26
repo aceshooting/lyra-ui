@@ -1,5 +1,4 @@
 import {
-  PAIRS,
   findTopLevel,
   functionArrowIndex,
   matchingIndex,
@@ -39,26 +38,7 @@ export function normalizeParameterText(parameter) {
 }
 
 export function findTopLevelOpeningParen(text) {
-  let quote = '';
-  let escaped = false;
-  const stack = [];
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
-      continue;
-    }
-    if (character === '(' && stack.length === 0) return index;
-    if (PAIRS[character]) stack.push(PAIRS[character]);
-    else if (stack.at(-1) === character) stack.pop();
-  }
-  return -1;
+  return findTopLevel(text, '(');
 }
 
 function cleanPublicName(value) {

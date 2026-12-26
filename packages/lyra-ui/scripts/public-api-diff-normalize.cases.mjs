@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { normalizePublicApi, normalizeType, readPackageApi } from './public-api-diff.mjs';
+import { addTypeSurface, findTopLevelOpeningParen } from './public-api-diff-entries.mjs';
 
 test('reads a typed non-component package from its root declaration entries', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'lyra-public-api-flags-'));
@@ -322,4 +323,19 @@ test('normalizeType strips a leading bar from a single-member union', () => {
 test('keeps nested option member unions inside their function parameter', () => {
   const type = '(code: string, options?: { variant?: string | undefined; }) => Promise<string | undefined>';
   assert.equal(normalizeType(type), '(code:string,options?:{variant?:string|undefined})=>Promise<string|undefined>');
+});
+
+test('findTopLevelOpeningParen does not let arrow defaults inside generic lists pop `<` early', () => {
+  const signature = 'foo<T = () => void, U extends (a: string) => number = () => 0>(x: T, y: U): void';
+  const parenIndex = findTopLevelOpeningParen(signature);
+  assert.equal(signature.slice(parenIndex), '(x: T, y: U): void');
+
+  const entries = new Map();
+  addTypeSurface(entries, 'sample', 'type', `{ ${signature} }`, 'Sample');
+  assert.deepEqual(
+    entries.get('sample:method:foo<T=() => void,U extends (a:string) => number=() => 0>:parameters')?.value ??
+      entries.get('sample:method:foo<T=()=>void,U extends(a:string)=>number=()=>0>:parameters')?.value ??
+      [...entries.entries()].find(([key]) => key.endsWith(':parameters'))?.[1]?.value,
+    ['value:x:required:T', 'value:y:required:U'],
+  );
 });

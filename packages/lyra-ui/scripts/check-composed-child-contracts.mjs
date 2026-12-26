@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { isMainModule } from './is-main-module.mjs';
-import { htmlCommentEnd } from './html-comments.mjs';
 import { mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
+import { optionValue } from './lib/checker-cli.mjs';
+import { extractLitTemplateTags } from './lib/lit-template-tags.mjs';
 
 // Prevent silent no-op composition bugs. Every statically named `<lr-*>` child in a Lit template
 // must receive only public attributes/properties from the package's custom-elements manifest.
@@ -13,14 +14,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
 import {
   DOCUMENT_ANCHOR_TARGET_CONTRACT,
   DOCUMENT_ANCHOR_TARGET_TAGS,
 } from '../custom-elements-manifest.config.js';
 
 const defaultPackageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARKUP_TEMPLATE_TAGS = new Set(['html', 'staticHtml']);
 
 // Public platform surface inherited by every custom element. Component-specific members must
 // still come from the CEM. Keep attributes and properties separate because Lit's `?name=` writes
@@ -127,139 +126,20 @@ const GLOBAL_PROPERTIES = new Set([
   'translate',
 ]);
 
-function visitNodes(node, visitor) {
-  if (!node || typeof node !== 'object') return;
-  if (typeof node.type === 'string') visitor(node);
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent' || key === 'type' || key === 'start' || key === 'end') continue;
-    if (Array.isArray(value)) {
-      for (const child of value) visitNodes(child, visitor);
-    } else if (value && typeof value === 'object') {
-      visitNodes(value, visitor);
-    }
-  }
-}
-
-function templateTagName(tag) {
-  if (tag?.type === 'Identifier') return tag.name;
-  if (tag?.type === 'MemberExpression' && !tag.computed && tag.property?.type === 'Identifier') {
-    return tag.property.name;
-  }
-  return '';
-}
-
-function lineAt(source, offset) {
-  let line = 1;
-  for (let index = 0; index < offset; index += 1) if (source.charCodeAt(index) === 10) line += 1;
-  return line;
-}
-
-function templateMarkup(quasi) {
-  return quasi.quasis
-    .map((part, index) => {
-      const text = part.value?.cooked ?? part.value?.raw ?? '';
-      return index < quasi.quasis.length - 1 ? `${text}__LYRA_EXPR_${index}__` : text;
-    })
-    .join('');
-}
-
-function tagEnd(markup, start) {
-  let quote = '';
-  for (let index = start; index < markup.length; index += 1) {
-    const char = markup[index];
-    if (quote) {
-      if (char === quote) quote = '';
-    } else if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === '>') {
-      return index;
-    }
-  }
-  return markup.length;
-}
-
-function parseBindings(attributeText) {
-  const bindings = [];
-  let index = 0;
-  while (index < attributeText.length) {
-    while (/\s/.test(attributeText[index] ?? '')) index += 1;
-    if (index >= attributeText.length || attributeText[index] === '/') break;
-    const start = index;
-    while (index < attributeText.length && !/[\s=/>]/.test(attributeText[index])) index += 1;
-    const rawName = attributeText.slice(start, index);
-    while (/\s/.test(attributeText[index] ?? '')) index += 1;
-    if (attributeText[index] === '=') {
-      index += 1;
-      while (/\s/.test(attributeText[index] ?? '')) index += 1;
-      const quote = attributeText[index];
-      if (quote === '"' || quote === "'") {
-        index += 1;
-        while (index < attributeText.length && attributeText[index] !== quote) index += 1;
-        if (index < attributeText.length) index += 1;
-      } else {
-        while (index < attributeText.length && !/[\s>]/.test(attributeText[index])) index += 1;
-      }
-    }
-
-    if (!rawName || rawName.startsWith('__LYRA_EXPR_') || rawName.startsWith('...')) continue;
-    const prefix = rawName[0];
-    if (prefix === '@' || prefix === '#') continue;
-    if (prefix === '.') bindings.push({ kind: 'property', name: rawName.slice(1), display: rawName });
-    else if (prefix === '?') {
-      bindings.push({ kind: 'attribute', name: rawName.slice(1).toLowerCase(), display: rawName });
-    } else {
-      bindings.push({ kind: 'attribute', name: rawName.toLowerCase(), display: rawName });
-    }
-  }
-  return bindings;
-}
-
-function tagsInMarkup(markup, line) {
-  const tags = [];
-  let index = 0;
-  while (index < markup.length) {
-    const open = markup.indexOf('<', index);
-    if (open < 0) break;
-    if (markup.startsWith('<!--', open)) {
-      index = htmlCommentEnd(markup, open);
-      continue;
-    }
-    if (markup[open + 1] === '/' || markup[open + 1] === '!' || markup[open + 1] === '?') {
-      index = tagEnd(markup, open + 1) + 1;
-      continue;
-    }
-    const nameMatch = /^[A-Za-z][A-Za-z0-9._:-]*/.exec(markup.slice(open + 1));
-    if (!nameMatch) {
-      index = open + 1;
-      continue;
-    }
-    const name = nameMatch[0].toLowerCase();
-    const nameEnd = open + 1 + nameMatch[0].length;
-    const end = tagEnd(markup, nameEnd);
-    if (name.startsWith('lr-')) {
-      tags.push({ tag: name, line, bindings: parseBindings(markup.slice(nameEnd, end)) });
-    }
-    index = end + 1;
-  }
-  return tags;
-}
-
 /** Extract statically analyzable custom-child bindings from AST-recognized Lit templates. */
 export function extractComposedChildBindings(source, file = 'component.ts') {
-  const parsed = parseSync(file, source);
-  if (parsed.errors.length > 0) {
-    const detail = parsed.errors.slice(0, 3).map((error) => error.message).join('; ');
-    throw new Error(`${file}: composed-child parser failed: ${detail}`);
-  }
-  let templates = 0;
-  const tags = [];
-  visitNodes(parsed.program, (node) => {
-    if (node.type !== 'TaggedTemplateExpression') return;
-    if (!MARKUP_TEMPLATE_TAGS.has(templateTagName(node.tag))) return;
-    templates += 1;
-    tags.push(...tagsInMarkup(templateMarkup(node.quasi), lineAt(source, node.start ?? 0)));
+  const { templates, tags } = extractLitTemplateTags(source, file, {
+    filter: (name) => name.startsWith('lr-'),
+    booleanAsAttribute: true,
   });
-  return { templates, tags };
+  return {
+    templates,
+    tags: tags.map(({ tag, line, bindings }) => ({
+      tag,
+      line,
+      bindings: bindings.map(({ kind, name, display }) => ({ kind, name, display })),
+    })),
+  };
 }
 
 function normalizeModulePath(modulePath) {
@@ -437,11 +317,6 @@ export function analyzeComposedChildContracts({
   }
   findings.sort();
   return { findings, stats };
-}
-
-function optionValue(name) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
 function runCli() {

@@ -1,6 +1,7 @@
 import { isMainModule } from './is-main-module.mjs';
+import { hasFlag, syncGeneratedFile } from './lib/checker-cli.mjs';
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,17 +44,17 @@ export function checkPackageMetadata(packageJson, current) {
 function main() {
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   const expected = renderPackageMetadata(packageJson);
-  const check = process.argv.includes('--check');
-  if (check) {
-    const current = readFileSync(outputPath, 'utf8');
-    if (current !== expected) {
-      throw new Error('src/internal/package-metadata.ts is stale; run `pnpm package-metadata`');
-    }
-    console.log(`Package metadata is fresh: ${packageJson.name}@${packageJson.version}.`);
-    return;
-  }
-  writeFileSync(outputPath, expected);
-  console.log(`Generated package metadata for ${packageJson.name}@${packageJson.version}.`);
+  const check = hasFlag('--check');
+  syncGeneratedFile(outputPath, expected, {
+    check,
+    staleMessage: 'src/internal/package-metadata.ts is stale; run `pnpm package-metadata`',
+    throwOnStale: true,
+  });
+  console.log(
+    check
+      ? `Package metadata is fresh: ${packageJson.name}@${packageJson.version}.`
+      : `Generated package metadata for ${packageJson.name}@${packageJson.version}.`,
+  );
 }
 
 if (isMainModule(import.meta.url)) {

@@ -22,6 +22,7 @@ import {
   findEventContractDrift,
   isImplicitAnyEventType,
   isUnknownEventType,
+  proseBubbledEventsFromProse,
   sorted,
   splitAuthoredEventSections,
 } from './event-contract-drift.mjs';
@@ -44,6 +45,10 @@ export {
   findEventContractDrift,
   splitAuthoredEventSections,
 } from './event-contract-drift.mjs';
+export {
+  cemEventsByTagFromManifest,
+  findUncontainedChildEvents,
+} from './event-contract-child-containment.mjs';
 export {
   formControlInvalidInitValuesFromSource,
   runtimeEventCancelabilityFromSource,
@@ -105,6 +110,50 @@ function eventContractsFromJsDocBlock(block) {
     events.set(name, { type, description });
   }
   return events;
+}
+
+/**
+ * Extracts `lr-*` event names claimed in prose-only bubbling/forwarding sentences of a class JSDoc
+ * block (outside `@event` tags and excluding `<lr-*>` tag names). Catches components that document
+ * bubbled child events only in narrative prose without declaring `@event` tags or an EventMap entry.
+ */
+export function proseBubbledEventsFromJsDocBlock(block) {
+  const lines = block
+    .split(/\r?\n/u)
+    .map((line) => line.replace(/^\s*\/\*\*?\s?/u, '').replace(/^\s*\*\/?\s?/u, ''));
+  const proseParagraphs = [];
+  let current = [];
+  let inTag = false;
+  for (const line of lines) {
+    if (/^@[a-z]/iu.test(line)) {
+      if (current.length > 0) {
+        proseParagraphs.push(current.join(' '));
+        current = [];
+      }
+      inTag = true;
+      continue;
+    }
+    if (inTag) continue;
+    if (line.trim() === '') {
+      if (current.length > 0) {
+        proseParagraphs.push(current.join(' '));
+        current = [];
+      }
+      continue;
+    }
+    current.push(line.trim());
+  }
+  if (current.length > 0) proseParagraphs.push(current.join(' '));
+
+  return proseBubbledEventsFromProse(proseParagraphs.join('\n\n'));
+}
+
+/** Returns prose-only bubbled `lr-*` event names from one custom element's class JSDoc block. */
+export function proseBubbledEventsFromComponentJsDoc(source, tag) {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const customElement = new RegExp(`@customElement\\s+${escaped}(?:\\s|\\*|$)`);
+  const block = jsDocBlocks(source).find(({ text }) => customElement.test(text));
+  return block ? proseBubbledEventsFromJsDocBlock(block.text) : new Set();
 }
 
 function eventNamesFromJsDocBlock(block) {
@@ -513,6 +562,10 @@ export function collectRepositoryEventContracts(root = packageDir, manifestOverr
       directEventMapTypes: eventMap?.directTypes ?? new Map(),
       effectiveEventMapTypes: eventMap?.effectiveTypes ?? new Map(),
       jsdocEvents: effectiveClassJsDocEvents(graph, module, classDeclaration),
+      jsdocProseBubbledEvents: (() => {
+        const ownBlock = jsDocBlockForClass(module, classDeclaration);
+        return ownBlock ? proseBubbledEventsFromJsDocBlock(ownBlock) : new Set();
+      })(),
       jsdocEventTypes: effectiveClassJsDocEventTypes(graph, module, classDeclaration),
       jsdocEventCancelability: effectiveClassJsDocEventCancelability(
         graph,
@@ -559,6 +612,14 @@ export function collectRepositoryEventContracts(root = packageDir, manifestOverr
       ...component.cemEvents,
     ]),
   );
+  for (const component of components) {
+    if (!component.jsdocProseBubbledEvents) continue;
+    component.jsdocProseBubbledEvents = new Set(
+      [...component.jsdocProseBubbledEvents].filter(
+        (event) => !componentTags.has(event) || knownEventNames.has(event),
+      ),
+    );
+  }
   for (const section of authoredSections) {
     section.events = new Set(
       [...section.events].filter(
