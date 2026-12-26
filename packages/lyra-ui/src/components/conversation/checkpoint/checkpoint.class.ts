@@ -1,6 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';

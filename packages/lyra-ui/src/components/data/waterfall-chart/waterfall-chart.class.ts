@@ -9,11 +9,10 @@ import { bdi, isolateText } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import {
-  isRepeatedActivationKey,
   isRovingTargetAvailable,
   resolveListMove,
-  shouldIgnoreNavigationKey,
 } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';

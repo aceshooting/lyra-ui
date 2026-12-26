@@ -9,7 +9,7 @@ import { property } from 'lit/decorators.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';

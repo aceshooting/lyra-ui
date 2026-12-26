@@ -13,7 +13,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { formatTimeOfDay, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { eyeOffIcon } from '../../../internal/icons.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import type { ToolInvocation, ToolApprovalEventDetail } from '../../../ai/types.js';
 import type { LyraDetailsToggleDetail } from '../../layout/details/details.class.js';
 import { styles } from './tool-timeline.styles.js';

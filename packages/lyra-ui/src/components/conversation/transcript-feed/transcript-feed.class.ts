@@ -6,7 +6,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';

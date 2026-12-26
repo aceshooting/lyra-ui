@@ -3,7 +3,8 @@ import { isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, normalizedEditTrigger, encodeKey, eventInteractiveTarget,
   type TableMoreFocusTarget, type TableRovingFocusSnapshot

@@ -14,9 +14,9 @@ import { AccessibleTextController } from '../../../internal/accessible-text-cont
 import { tag } from '../../../internal/prefix.js';
 import {
   hasRealContent,
-  isAccessibilityVisible,
   nextId,
 } from '../../../internal/a11y.js';
+import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { checkIcon, chevronIcon, minusIcon } from '../../../internal/icons.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';

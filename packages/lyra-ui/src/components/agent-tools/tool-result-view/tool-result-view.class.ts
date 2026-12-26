@@ -5,7 +5,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import type { LyraClipboardWriteFailure } from '../../../internal/clipboard.js';

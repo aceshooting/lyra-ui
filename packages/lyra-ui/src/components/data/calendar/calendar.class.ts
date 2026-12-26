@@ -1,5 +1,5 @@
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -32,7 +32,8 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './calendar.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,

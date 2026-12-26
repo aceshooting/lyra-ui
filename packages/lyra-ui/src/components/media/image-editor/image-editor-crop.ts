@@ -1,7 +1,7 @@
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { editorImageGeometry, getEditorContext, releaseEditorCanvas, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
 import { clamp } from '../../../internal/numbers.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import type { EditorMarkup } from './image-editor-markup.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';

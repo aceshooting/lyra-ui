@@ -21,7 +21,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { preserveRangeKeyboardShortcut, resolveTimeRangeKeyboardTarget } from '../../../internal/range-keyboard-shortcut.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { styles } from './sequence-playback.styles.js';
 import { registerSequencePlayback, type SequencePlaybackCommands, type SequencePlaybackOwner, type SequencePlaybackProjection } from '../../../internal/sequence-playback-binding.js';
 import { blankNumberConverter } from '../../../internal/converters.js';

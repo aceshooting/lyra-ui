@@ -1,7 +1,7 @@
 import { activeFill, disclosureChevron, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
-import { visuallyHidden } from '../../../internal/a11y.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 
 export const styles = css`
   :host {

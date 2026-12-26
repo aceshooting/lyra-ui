@@ -15,7 +15,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { formatShortDuration } from '../../../internal/duration.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AGENT_STATUS_VARIANTS } from '../../../internal/agent-status-variants.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { AgentRun, AgentStatusKind, AgentStep, CancelEventDetail, RetryEventDetail } from '../../../ai/types.js';

@@ -8,7 +8,7 @@ import {
   ColumnResizePointerSession, columnResizeAriaValues, columnResizeKeyboardWidth, columnResizePointerWidth,
   columnResizeWidth
 } from '../../../internal/column-resize.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   DEFAULT_RESIZE_MIN_WIDTH_PX, HEADER_CELL_SELECTOR, type TableResizeState, type TableColumn,
   type LyraTableEventMap

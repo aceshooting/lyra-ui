@@ -6,7 +6,7 @@ import { isNativeTopLayerElement } from '../../../internal/fixed-containing-bloc
 import { wheelPanDelta, wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { clamp, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import type { LyraSourceBounds } from '../../../data-sources.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';

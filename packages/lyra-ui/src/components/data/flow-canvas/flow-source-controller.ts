@@ -11,7 +11,7 @@ import { flowSourceRows, flowSourceSummary, flowSourceOverview, sameFlowBounds, 
 import { live } from 'lit/directives/live.js';
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';

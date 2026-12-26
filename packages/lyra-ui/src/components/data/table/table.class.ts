@@ -9,7 +9,8 @@ import { property, state } from 'lit/decorators.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly, nextId } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import {
   trueDefaultBooleanConverter, blankNumberConverter, literalSetConverter,

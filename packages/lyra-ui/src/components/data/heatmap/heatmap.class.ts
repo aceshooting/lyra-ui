@@ -8,7 +8,7 @@ import { html, isServer, nothing, type PropertyDeclaration, type PropertyValues,
 import { property, query, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';

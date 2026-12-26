@@ -9,7 +9,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { csvLines, csvRow, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { mayRestoreHostFocus } from '../../../internal/active-element.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';

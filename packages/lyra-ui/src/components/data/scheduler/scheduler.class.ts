@@ -4,7 +4,8 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPointerCapture } from '../../../internal/pointer-capture.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -26,7 +27,7 @@ import { collectionSupport, publicCollectionTruncation } from '../../../internal
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { AllocationObserverController } from '../../../internal/owned-observer.js';

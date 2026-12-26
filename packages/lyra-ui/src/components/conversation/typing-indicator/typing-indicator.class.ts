@@ -5,7 +5,7 @@ import { property } from 'lit/decorators.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './typing-indicator.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

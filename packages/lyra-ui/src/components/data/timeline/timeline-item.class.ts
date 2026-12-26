@@ -5,7 +5,7 @@ import { isDateObject } from '../../../internal/dom-guards.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
 import { serverSlotOwner } from '../../../internal/server-ancestor.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './timeline-item.styles.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';

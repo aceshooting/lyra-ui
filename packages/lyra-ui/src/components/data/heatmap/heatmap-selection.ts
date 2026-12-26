@@ -3,7 +3,7 @@ import { layoutScale } from '../../../internal/layout-scale.js';
 import type { PropertyValues } from 'lit';
 import { nextId } from '../../../internal/a11y.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
-import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { MAX_HEATMAP_CELLS } from './heatmap-limits.js';
 import { parseIsoDate } from './calendar-grid.js';

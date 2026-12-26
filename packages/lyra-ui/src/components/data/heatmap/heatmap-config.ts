@@ -1,7 +1,7 @@
 import type { ComplexAttributeConverter } from 'lit';
 import { finiteRange } from '../../../internal/numbers.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { formatRgb } from './heatmap-colors.js';
 import { DEFAULT_BUCKET_COUNT, normalizeBucketCount } from './heatmap-limits.js';
 import type { HeatmapMatrixData, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels } from './heatmap-model.js';

@@ -3,12 +3,8 @@ import type { Announcer } from '../../../internal/announcer.js';
 import { isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
 import { DEFAULT_FLOW_INPUTS, DEFAULT_FLOW_OUTPUTS } from '../../../internal/flow-model.js';
 import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
-import {
-  isHandledOrComposingKey,
-  isRepeatedActivationKey,
-  resolveListMove,
-  shouldIgnoreNavigationKey,
-} from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
 import { isRtl } from '../../../internal/rtl.js';

@@ -2,7 +2,8 @@ import { createInputMemo } from '../../../internal/input-memo.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
 import { DAY_MS, parseEventTime, wallOf, wallToInstant, zoneOffsetReader, type ZoneOffset } from '../../../internal/calendar-event-time.js';
@@ -14,7 +15,7 @@ import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribu
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';

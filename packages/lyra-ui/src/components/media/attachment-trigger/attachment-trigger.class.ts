@@ -6,7 +6,7 @@ import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGT
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescription } from '../../../internal/host-description.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { composedContains } from '../../../internal/composed-tree.js';

@@ -36,7 +36,7 @@ import {
   isSemanticActionElement,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { composedContains } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isEditableKeyEventTarget, keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { RovingToolbarController, leaseTabIndex, observeStopChanges } from '../../../internal/roving-toolbar.js';

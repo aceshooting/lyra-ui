@@ -20,9 +20,9 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { statePart } from '../../../internal/state-part.js';
 import { resolveThresholdVariant } from '../../../internal/thresholds.js';
 import type { LyraVariant } from '../../../internal/variants.js';

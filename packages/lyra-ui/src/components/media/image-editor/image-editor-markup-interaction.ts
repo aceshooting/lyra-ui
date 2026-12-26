@@ -4,7 +4,7 @@ import { capturePointer, releasePointer, togglePointerGesture } from '../../../i
 import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { historyShortcut } from '../../../internal/history-shortcut.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
 import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';

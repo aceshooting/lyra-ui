@@ -20,7 +20,7 @@ import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import type { LyraConversationItem } from '../conversation-item/conversation-item.class.js';

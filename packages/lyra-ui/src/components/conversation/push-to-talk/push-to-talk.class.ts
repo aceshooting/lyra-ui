@@ -1,7 +1,7 @@
 export type {} from '../../utility/live-region/live-region.class.js';
 import { tag } from '../../../internal/prefix.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { shouldIgnoreNavigationKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';

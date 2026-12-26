@@ -8,7 +8,8 @@ import {
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { closeIcon, expandIcon, fileIcon, retryIcon } from '../../../internal/icons.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';

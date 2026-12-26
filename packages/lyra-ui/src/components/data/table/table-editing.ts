@@ -5,7 +5,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import {
   BODY_CELL_SELECTOR, normalizedEditTrigger, eventInteractiveTarget, type TableCellInputDetail,
   type TableColumn, type LyraTableEventMap

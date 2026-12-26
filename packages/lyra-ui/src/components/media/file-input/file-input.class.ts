@@ -1,5 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -10,7 +10,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';

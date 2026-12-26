@@ -1,7 +1,7 @@
 import { installServerControlSupport } from '../../../internal/server-control-edits.js';
 import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { SourceWindowSlot } from '../../../internal/source-window-controller.js';
 export type { LyraAvCueSource, LyraAvActiveCue, LyraAvCueSearch } from './av-cue-source.js';
 import { AvCueIndex } from './av-cue-index.js';
@@ -13,7 +13,6 @@ import { blankNumberConverter, repairReflectedNumber } from '../../../internal/c
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -31,7 +30,8 @@ import {
   NativeMediaController,
 } from '../../../internal/media-controller.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';

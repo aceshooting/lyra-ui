@@ -6,7 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isDateObject, isHtmlElement } from '../../../internal/dom-guards.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -24,7 +24,7 @@ import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from
 import { chevronIcon, sortIcon } from '../../../internal/icons.js';
 import { getDateTimeFormat, getListFormat, getMessageNumberFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
   armClickSuppression,

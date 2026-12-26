@@ -3,7 +3,7 @@ import {
   nextInteractiveCalendarCell, nextInteractiveMatrixCell,
 } from './heatmap-grid-navigation.js';
 import type { PropertyValues } from 'lit';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { captureFocusContinuity, mayRestoreHostFocus } from '../../../internal/active-element.js';
 import { MAX_ACCESSIBLE_HEATMAP_CELLS } from './heatmap-limits.js';
 import { ARROW_KEYS, ignoresGridKey, GRID_KEYS } from './heatmap-config.js';

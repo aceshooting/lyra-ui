@@ -1,5 +1,5 @@
 import { countLines, splitLines } from '../../../internal/text-lines.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { RecordCopyFeedback, type CopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { highlightToHtml } from '../../../internal/shiki/tokenize.js';

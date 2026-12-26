@@ -14,7 +14,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { formatProgressPercent } from '../../../internal/progress-value.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { horizontalOrientationConverter, type LyraOrientation } from '../../../internal/shared-unions.js';

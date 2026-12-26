@@ -39,7 +39,7 @@ import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   EMPTY_FEEDBACK_DETAIL_PROJECTION,
   hasFeedbackDetailContent,

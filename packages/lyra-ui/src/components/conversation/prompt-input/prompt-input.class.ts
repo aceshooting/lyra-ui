@@ -3,7 +3,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { AutocorrectState, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { inputLossKey, syncInputLimit } from '../../../internal/input-limit-announcement.js';
@@ -34,7 +34,7 @@ import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeCatalog } from '../../../internal/catalog-picker.js';
-import { composedContains } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import type {
   LyraAttachmentCapability,
   LyraAttachmentFilesDetail,

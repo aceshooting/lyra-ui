@@ -2,7 +2,7 @@ import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-la
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import type { LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
 import {
   getMarkdownDepsIfLoaded,

@@ -16,7 +16,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // The registration entry supplies menu elements. Keep this class import type-only.

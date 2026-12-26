@@ -7,7 +7,8 @@ import { collectionSupport, publicCollectionTruncation } from '../../../internal
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { decimalPlaces, finiteNumber } from '../../../internal/numbers.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';

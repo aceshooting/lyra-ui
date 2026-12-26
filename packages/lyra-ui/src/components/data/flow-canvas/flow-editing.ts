@@ -5,7 +5,7 @@ import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { nextId } from '../../../internal/a11y.js';
 import { armClickSuppression, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { isHtmlElement, isElementNode } from '../../../internal/dom-guards.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { finiteNumber } from '../../../internal/numbers.js';

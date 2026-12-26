@@ -15,7 +15,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { pencilIcon } from '../../../internal/icons.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { formatTimeOfDay, getDateTimeFormat } from '../../../internal/intl-cache.js';
-import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styles } from './conversation-item.styles.js';
 import { autocorrectConverter, spellcheckConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';

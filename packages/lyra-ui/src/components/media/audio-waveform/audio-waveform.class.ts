@@ -13,7 +13,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { NativeMediaController } from '../../../internal/media-controller.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { formatMediaTimePrecise, mediaTimeFractionDigits } from '../../../internal/media-time.js';

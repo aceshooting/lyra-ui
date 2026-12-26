@@ -25,10 +25,11 @@ import type {
 import { safeFetchUrlFor, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { readResponseArrayBuffer, resolveOwnerFetchTarget, isAbortError } from '../../../internal/resource-loader.js';
 import type { ParsedTiffDocument } from './tiff-decoder.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { clamp, finiteNumber } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
-import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
 import type { LyraPanZoom } from '../pan-zoom/pan-zoom.class.js';
 import { chevronIcon, pencilIcon, rotateIcon } from '../../../internal/icons.js';

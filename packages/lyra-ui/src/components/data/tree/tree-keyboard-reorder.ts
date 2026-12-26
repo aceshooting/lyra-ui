@@ -1,4 +1,5 @@
-import { isHandledOrComposingKey, isRepeatedActivationKey, resolveListMove } from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import type { LyraTreeItem } from './tree-item.class.js';

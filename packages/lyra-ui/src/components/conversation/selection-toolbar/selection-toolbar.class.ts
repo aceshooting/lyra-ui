@@ -35,9 +35,9 @@ import {
 } from '../../../internal/clipboard.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { styles } from './selection-toolbar.styles.js';

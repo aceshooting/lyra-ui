@@ -19,11 +19,8 @@ import {
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
-import {
-  isRepeatedActivationKey,
-  resolveListMove,
-  shouldIgnoreNavigationKey,
-} from '../../../internal/list-navigation.js';
+import { resolveListMove } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';

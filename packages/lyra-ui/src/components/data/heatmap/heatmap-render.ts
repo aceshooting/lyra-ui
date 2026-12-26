@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { AxisSelectionCounts, AxisTargetTemplates } from './heatmap-axis-targets.js';
 import { cellIdentity, cellKey, samePos, type HeatmapCells } from './heatmap-cells.js';
