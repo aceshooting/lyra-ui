@@ -17,8 +17,7 @@ import {
   type LyraDeprecatedAliases,
 } from '../../../internal/deprecated-aliases.js';
 import { LyraInputShared, type LyraInputEventMap } from './input-shared.js';
-import { keypadOverrides } from './input.styles.js';
-import { keypadStyles } from './keypad.styles.js';
+import { keypadCssText } from './keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
@@ -413,7 +412,7 @@ export class LyraNumberInput extends LyraInputShared {
   }
 
   private ensureKeypadStyles(): void {
-    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, `${keypadStyles.cssText}\n${keypadOverrides.cssText}`);
+    if (this.keypad && this.shadowRoot) adoptStyles(this.shadowRoot, keypadCssText);
   }
 
   /** A text field loses the implicit spinbutton role of `type="number"`; restore it, and its
@@ -574,17 +573,21 @@ export class LyraNumberInput extends LyraInputShared {
     const blocked = this.effectiveDisabled || this.readonly;
     const fractional = finiteInteger(this.fractionDigits, 2, 0, 150) > 0;
     const keys = [...KEYPAD_DIGIT_ROWS, '0', ...(fractional ? ['.'] : [])].map(key => ({ key, text: this.keypadText(key) }));
-    return renderKeypad({
-      label: this.keypadLabel,
-      output: this.keypadText(this.keypadSession?.text ?? this.value),
-      keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
-      actions: [
-        { key: 'cancel', text: this.localize('cancel'), disabled: !this.keypadSession },
-        { key: 'apply', text: this.localize('periodPickerApply'), disabled: !this.keypadSession },
-      ],
-      disabled: blocked,
-      onKey: this.onKeypadKey,
-    });
+    return renderKeypad(
+      {
+        label: this.keypadLabel,
+        output: this.keypadText(this.keypadSession?.text ?? this.value),
+        keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
+        actions: [
+          { key: 'cancel', text: this.localize('cancel'), disabled: !this.keypadSession },
+          { key: 'apply', text: this.localize('periodPickerApply'), disabled: !this.keypadSession },
+        ],
+        disabled: blocked,
+        onKey: this.onKeypadKey,
+      },
+      html,
+      nothing,
+    );
   }
 
   protected override renderAfterControl(): unknown {

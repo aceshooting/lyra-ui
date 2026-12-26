@@ -9,6 +9,7 @@ import {
   getListFormat,
   getMessageNumberFormat,
   getNumberFormat,
+  getPlainDateTimeFormat,
   getPlainNumberFormat,
   getPluralRules,
   getRelativeTimeFormat,
@@ -495,6 +496,16 @@ it('shares one formatter between the plain and the inspecting lookup', () => {
   expect(
     getPlainNumberFormat('de-CH', { maximumFractionDigits: 2, minimumFractionDigits: 1 }) ===
       getNumberFormat('de-CH', { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
+  ).to.equal(true);
+
+  expect(getPlainDateTimeFormat('de-CH') === getDateTimeFormat('de-CH')).to.equal(true);
+  const dateOptions = { timeZone: 'UTC', year: 'numeric' } as const;
+  expect(getPlainDateTimeFormat('de-CH', dateOptions) === getDateTimeFormat('de-CH', { ...dateOptions })).to.equal(true);
+  expect(getPlainDateTimeFormat('de-CH', {}) === getDateTimeFormat('de-CH')).to.equal(true);
+  expect(getPlainDateTimeFormat('de-CH', { year: undefined }) === getDateTimeFormat('de-CH')).to.equal(true);
+  expect(
+    getPlainDateTimeFormat('de-CH', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }) ===
+      getDateTimeFormat('de-CH', { minute: '2-digit', hour: 'numeric', timeZone: 'UTC' }),
   ).to.equal(true);
 });
 

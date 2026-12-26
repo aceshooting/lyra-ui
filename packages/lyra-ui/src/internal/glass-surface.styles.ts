@@ -203,7 +203,7 @@ function buildGlassSurfaceRules(
  * `[data-lr-glass-surface='scroll']` (with `> .glass-scroll-layer`). Each surface rule supplies
  * `--_lr-glass-surface-fill` (and optionally `--_lr-glass-surface-resting-fill`).
  */
-export const glassSurfaceStyles: CSSResult = buildGlassSurfaceRules(
+export const glassSurfaceStyles: CSSResult = /* @__PURE__ */ buildGlassSurfaceRules(
   '[data-lr-glass-surface]',
   DEFAULT_GLASS_FILL,
   DEFAULT_GLASS_RESTING_FILL,
@@ -219,7 +219,7 @@ export const glassSurfaceSheet: readonly [CSSResult, CSSResult] = [
   glassHostStyles,
 ];
 
-const cachedSurfaceSheets = new Map<string, CSSResult>();
+const cachedSurfaceSheets = /* @__PURE__ */ new Map<string, CSSResult>();
 
 /**
  * Memoized surface-only Constructable Stylesheet for a selector-targeted glass surface reading

@@ -111,10 +111,3 @@ export const styles = css`
     }
   }
 `;
-
-export const keypadOverrides = css`
-  [part='keypad-key'] {
-    min-inline-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
-    min-block-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
-  }
-`;

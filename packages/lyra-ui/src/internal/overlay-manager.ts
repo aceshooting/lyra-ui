@@ -2,7 +2,7 @@ import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal, isPageHelperRegion } from './native-modal-context.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import type { DeferredFocusReturnPass } from './deferred-focus-return.js';
-import { RenderedStateController } from './rendered-state.js';
+import type { RenderedStateController } from './rendered-state.js';
 import { acquireScrollLock } from './scroll-lock.js';
 import {
   acquireOverlayRoutingSuspension,
@@ -122,10 +122,32 @@ interface ModalDocumentState {
 }
 
 interface RenderedStateSlot {
-  controller: RenderedStateController;
+  controller?: RenderedStateController;
   panel: () => HTMLElement | null;
   onChange?: (rendered: boolean) => void;
   active: boolean;
+  lastRendered?: boolean;
+}
+
+type RenderedStateCtor = typeof import('./rendered-state.js')['RenderedStateController'];
+let renderedStateCtor: RenderedStateCtor | undefined;
+let renderedStateLoad: Promise<RenderedStateCtor | undefined> | undefined;
+
+function loadRenderedStateController(): Promise<RenderedStateCtor | undefined> {
+  renderedStateLoad ??= import('./rendered-state.js').then(
+    (mod) => (renderedStateCtor = mod.RenderedStateController),
+    () => {
+      renderedStateLoad = undefined;
+      return undefined;
+    },
+  );
+  return renderedStateLoad;
+}
+
+function hasRenderedLayoutBoxSync(element: HTMLElement): boolean {
+  if (!element.isConnected) return false;
+  if (typeof element.checkVisibility === 'function' && element.checkVisibility()) return true;
+  return element.getClientRects().length > 0;
 }
 
 const EMPTY_STACK: OverlayStackSnapshot = {
@@ -567,7 +589,6 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   const modal = options.modal !== false;
   let releaseModalState: (() => void) | undefined;
   let releaseScrollLock: (() => void) | undefined;
-  let renderedState: RenderedStateController | undefined;
   let renderedStateSlot: RenderedStateSlot | undefined;
   let explicitlySuspended = false;
   let { scrollbarWidth } = options;
@@ -599,8 +620,9 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
       if (renderedStateSlot) {
         renderedStateSlot.active = false;
         renderedStateSlot.onChange = undefined;
+        renderedStateSlot.lastRendered = undefined;
+        renderedStateSlot.controller?.stop();
       }
-      renderedState?.stop();
     },
   });
 
@@ -612,19 +634,10 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   if (options.suspendWhenUnrendered) {
     let slot = renderedStateSlots.get(options.host);
     if (!slot) {
-      const created: RenderedStateSlot = {
+      slot = {
         panel: options.panel,
         active: false,
-        controller: undefined as unknown as RenderedStateController,
       };
-      created.controller = new RenderedStateController(
-        options.host,
-        () => created.panel(),
-        (rendered) => {
-          if (created.active) created.onChange!(rendered);
-        },
-      );
-      slot = created;
       renderedStateSlots.set(options.host, slot);
     }
     slot.panel = options.panel;
@@ -639,19 +652,60 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     };
     slot.active = true;
     renderedStateSlot = slot;
-    renderedState = slot.controller;
-    renderedState.start();
+    const attachController = (Ctor: RenderedStateCtor): void => {
+      if (!slot.active) return;
+      if (!slot.controller) {
+        slot.controller = new Ctor(
+          options.host,
+          () => slot.panel(),
+          (rendered) => {
+            if (!slot.active) return;
+            const changed = slot.lastRendered !== rendered;
+            slot.lastRendered = rendered;
+            if (changed) slot.onChange!(rendered);
+          },
+        );
+      }
+      slot.controller.start();
+    };
+    if (slot.controller) {
+      slot.lastRendered = undefined;
+      slot.controller.start();
+    } else if (renderedStateCtor) {
+      slot.lastRendered = undefined;
+      attachController(renderedStateCtor);
+    } else {
+      const panel = slot.panel();
+      const rendered = Boolean(panel && hasRenderedLayoutBoxSync(panel));
+      slot.lastRendered = rendered;
+      slot.onChange(rendered);
+      void loadRenderedStateController().then((Ctor) => {
+        if (Ctor) attachController(Ctor);
+      });
+    }
   }
   // Only a registration within this call may use the reading: the page can change before a later one.
   scrollbarWidth = undefined;
 
+  const checkRendered = (): boolean => {
+    if (!renderedStateSlot) return true;
+    if (renderedStateSlot.controller) return renderedStateSlot.controller.check();
+    const panel = renderedStateSlot.panel();
+    const rendered = Boolean(panel && hasRenderedLayoutBoxSync(panel));
+    if (rendered !== renderedStateSlot.lastRendered) {
+      renderedStateSlot.lastRendered = rendered;
+      if (renderedStateSlot.active) renderedStateSlot.onChange?.(rendered);
+    }
+    return rendered;
+  };
+
   return {
     focusInitial: () => {
-      renderedState?.check();
+      checkRendered();
       coreHandle.focusInitial();
     },
     focusAutofocus: () => {
-      renderedState?.check();
+      checkRendered();
       return coreHandle.focusAutofocus();
     },
     updateRestoreFocusTo: (target) => coreHandle.updateRestoreFocusTo(target),
@@ -662,16 +716,16 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     },
     resume: () => {
       explicitlySuspended = false;
-      if (renderedState && !renderedState.check()) return;
+      if (renderedStateSlot && !checkRendered()) return;
       coreHandle.resume();
     },
     isTopmost: () => {
-      renderedState?.check();
+      checkRendered();
       return coreHandle.isTopmost();
     },
     isActive: () => coreHandle.isActive(),
     dismissBackdrop: () => {
-      renderedState?.check();
+      checkRendered();
       return coreHandle.dismissBackdrop();
     },
   };

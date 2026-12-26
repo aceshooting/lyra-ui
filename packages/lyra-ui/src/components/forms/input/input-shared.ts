@@ -44,7 +44,7 @@ import {
   blankNumberConverter,
   optionalLiteralSetConverter,
 } from '../../../internal/converters.js';
-import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainDateTimeFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteDuration, finiteNumber } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
@@ -1119,7 +1119,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       const probe = nativeProbe(this.ownerDocument, 'number');
       probe.value = native.step;
       const increment = finiteNumber(probe.valueAsNumber, fallback);
-      const step = getNumberFormat(this.effectiveLocale, {
+      const step = getPlainNumberFormat(this.effectiveLocale, {
         maximumSignificantDigits: 21,
         ...(unit && { style: 'unit', unit, unitDisplay: 'long' }),
       }).format(increment > 0 ? increment : fallback);
@@ -1138,7 +1138,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     probe.value = value;
     const number = probe.valueAsNumber;
     if (!Number.isFinite(number)) return value;
-    if (type === 'number') return getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(number);
+    if (type === 'number') return getPlainNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(number);
     const options: Intl.DateTimeFormatOptions = { timeZone: 'UTC' };
     if (type !== 'time') {
       options.year = 'numeric';
@@ -1151,7 +1151,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       if (number % 60_000) options.second = '2-digit';
       if (number % 1000) options.fractionalSecondDigits = 3;
     }
-    return getDateTimeFormat(this.effectiveLocale, options).format(number);
+    return getPlainDateTimeFormat(this.effectiveLocale, options).format(number);
   }
 
   /** Whether `match` is set, currently resolves to a live element, and that element's own value

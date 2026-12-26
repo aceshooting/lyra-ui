@@ -13,7 +13,7 @@ it('keeps a staged draft typed while the keypad runtime is still loading', async
   el.label = 'PIN';
   document.body.append(el);
   try {
-    for (let turn = 0; turn < 50 && !el.shadowRoot?.querySelector('button'); turn += 1) await Promise.resolve();
+    await waitUntil(() => el.shadowRoot?.querySelector('button') !== null);
     const key = (text: string): HTMLButtonElement =>
       [...el.shadowRoot!.querySelectorAll('button')].find((button) => button.textContent!.trim() === text)!;
     key('1').click();

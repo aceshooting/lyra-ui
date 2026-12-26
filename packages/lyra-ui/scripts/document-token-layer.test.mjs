@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,8 @@ import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
 import { migrateThemeScopes } from './migration-theme-scopes.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const requireFromPackage = createRequire(path.join(packageDir, 'package.json'));
+const esbuild = createRequire(requireFromPackage.resolve('@web/dev-server-esbuild'))('esbuild');
 const source = projectDefaultTokenSource(readCanonicalTokens(packageDir), packageDir);
 const layerOrder = readLayerOrderStatement(packageDir);
 const layerCss = buildDocumentLayerCss(source, layerOrder);
@@ -55,11 +58,14 @@ test('DOCUMENT_LAYER_SCOPE_ATTRIBUTES is derived directly from IN_TREE_SCOPE_SEL
   assert.ok(DOCUMENT_LAYER_SCOPE_ATTRIBUTES.includes('data-lr-design-token-mode'));
 });
 
-test('host preference arms live in a standalone lazy module and host-tokens.styles.ts carries only host-local rules', () => {
+test('host preference arms live in a standalone lazy module and host-tokens.styles.ts carries only host-local rules', async () => {
   const prefCss = buildHostPreferenceCss(source);
-  const prefLiteral = `'${prefCss.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n')}'`;
   const prefModule = read('src/internal/host-preference-tokens.generated.ts');
-  assert.ok(prefModule.includes(`export const HOST_PREFERENCE_TOKEN_CSS = ${prefLiteral};`),
+  const prefJs = esbuild.transformSync(prefModule, { loader: 'ts', format: 'esm' }).code;
+  const { HOST_PREFERENCE_TOKEN_CSS } = await import(
+    `data:text/javascript;base64,${Buffer.from(prefJs).toString('base64')}`,
+  );
+  assert.equal(HOST_PREFERENCE_TOKEN_CSS, prefCss,
     'host-preference-tokens.generated.ts matches buildHostPreferenceCss(source) byte for byte');
   assert.doesNotMatch(prefModule, /^(?:import\b|export .* from )/m,
     'host-preference-tokens.generated.ts stands alone so dynamic import pulls nothing else');

@@ -136,6 +136,7 @@ import type {
   LyraTabGroupOverflow,
   LyraVideoAspectRatio,
   LyraVideoFit,
+  LyraVideoState,
   LyraAppearance,
   LyraAnimationCleanup,
   LyraAnimationCatalog,
@@ -646,8 +647,6 @@ import type { MediaCardKind as RemovedMediaCardKind } from '../src/lyra.js';
 import type { MediaCardOpenDetail as RemovedMediaCardOpenDetail } from '../src/lyra.js';
 // @ts-expect-error ZoomableFrameLoading was replaced by LyraZoomableFrameLoading.
 import type { ZoomableFrameLoading as RemovedZoomableFrameLoading } from '../src/lyra.js';
-// @ts-expect-error LyraVideoState was removed in favor of the upstream-compatible VideoState.
-import type { LyraVideoState as RemovedLyraVideoState } from '../src/lyra.js';
 // @ts-expect-error LyraFileIconVariant was replaced by LyraFileIconMode.
 import type { LyraFileIconVariant as RemovedLyraFileIconVariant } from '../src/lyra.js';
 // @ts-expect-error SkeletonVariant was replaced by LyraSkeletonShape.
@@ -895,7 +894,6 @@ declare const removedV9Aliases: [
   RemovedMediaCardKind,
   RemovedMediaCardOpenDetail,
   RemovedZoomableFrameLoading,
-  RemovedLyraVideoState,
   RemovedLyraFileIconVariant,
   RemovedSkeletonVariant,
   RemovedTableColumnEditable,
@@ -1023,6 +1021,7 @@ const rootPublicTypes:
       LyraTabGroupOverflow,
       LyraVideoAspectRatio,
       LyraVideoFit,
+      LyraVideoState,
       LyraAppearance,
       LyraAnimationCleanup,
       LyraAnimationCatalog,

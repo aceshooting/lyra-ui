@@ -3,7 +3,7 @@ import { normalizeLabel } from './accessible-name.js';
 import { hostAriaLabel } from './a11y.js';
 import { resolveValidityAnchor } from './anchored-validity.js';
 import { isAriaTrue } from './aria-values.js';
-import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { isActionableElement } from './actionable-element.js';
 import { deepActiveElementIn } from './active-element.js';
 import {
   hasFocusExcludingAttributes,
@@ -16,11 +16,10 @@ import {
   registerFormControlLabelSupport,
   type LyraElement,
 } from './lyra-element.js';
-import { isShadowRootNode, isSvgElement } from './dom-guards.js';
+import { isShadowRootNode } from './dom-guards.js';
 import {
   attributeOf,
   getRootNodeOf,
-  hasAttributeOf,
   ownerDocumentOf,
   parentElementOf,
   parentNodeOf,
@@ -119,54 +118,9 @@ const ACTIVATING_ROLES = /* @__PURE__ */ new Set([
   'menuitemradio',
 ]);
 
-/** ARIA interactive widget roles whose clicks inside a `<label>` belong to that widget. */
-const INTERACTIVE_WIDGET_ROLES = /* @__PURE__ */ new Set([
-  'button',
-  'checkbox',
-  'combobox',
-  'grid',
-  'gridcell',
-  'link',
-  'listbox',
-  'menu',
-  'menubar',
-  'menuitem',
-  'menuitemcheckbox',
-  'menuitemradio',
-  'option',
-  'radio',
-  'radiogroup',
-  'scrollbar',
-  'searchbox',
-  'separator',
-  'slider',
-  'spinbutton',
-  'switch',
-  'tab',
-  'tablist',
-  'textbox',
-  'tree',
-  'treegrid',
-  'treeitem',
-]);
-
-function hasInteractiveWidgetRole(element: Element): boolean {
-  const raw = attributeOf(element, 'role');
-  if (!raw) return false;
-  for (const token of asciiWhitespaceTokens(raw)) {
-    if (INTERACTIVE_WIDGET_ROLES.has(token.toLowerCase())) return true;
-  }
-  return false;
-}
-
 /** Whether `target` is an interactive descendant inside a `<label>` that owns its own click. */
 function isInteractiveLabelDescendant(target: EventTarget): boolean {
-  if (safeNodeType(target) !== 1) return false;
-  const element = target as Element;
-  if (!isHtmlElement(element) && !isSvgElement(element)) return false;
-  if (isNativeAction(element as HTMLElement | SVGElement)) return true;
-  if (hasAttributeOf(element, 'tabindex') && (element as HTMLElement | SVGElement).tabIndex >= 0) return true;
-  return hasInteractiveWidgetRole(element);
+  return safeNodeType(target) === 1 && isActionableElement(target as Element);
 }
 
 /** Whether `candidate` sits inside `host`'s composed subtree (crossing open shadow boundaries). */

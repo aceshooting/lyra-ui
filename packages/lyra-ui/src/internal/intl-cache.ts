@@ -8,8 +8,8 @@
  *
  * The lean cache core (`intl-cache-core.ts`) and option-bag inspector (`intl-cache-options.ts`)
  * are split out so callers that only need `resolveIntlLocale`, `getPlainNumberFormat`,
- * `getMessageNumberFormat`, or `getDefaultPluralRules` tree-shake the full option vocabularies and
- * unused formatter families cleanly.
+ * `getPlainDateTimeFormat`, `getMessageNumberFormat`, or `getDefaultPluralRules` tree-shake the
+ * full option vocabularies and unused formatter families cleanly.
  */
 import {
   createFormatterCache,
@@ -104,6 +104,22 @@ export function getDateTimeFormat(locale: string | undefined, options?: Intl.Dat
   );
 }
 
+/**
+ * {@link getDateTimeFormat} for plain option literals the library writes itself: the same cache
+ * entry, without the option inspection a caller-owned bag needs.
+ */
+export function getPlainDateTimeFormat(
+  locale: string,
+  options?: Readonly<Intl.DateTimeFormatOptions>,
+): Intl.DateTimeFormat {
+  const safeLocale = resolveIntlLocale(locale);
+  return getCached(
+    dateTimeFormatCache,
+    plainCacheKey(safeLocale, options),
+    () => new Intl.DateTimeFormat(safeLocale, options),
+  );
+}
+
 const TIME_OF_DAY_OPTIONS: Readonly<Intl.DateTimeFormatOptions> = /* @__PURE__ */ Object.freeze({
   hour: 'numeric',
   minute: '2-digit',
@@ -111,7 +127,7 @@ const TIME_OF_DAY_OPTIONS: Readonly<Intl.DateTimeFormatOptions> = /* @__PURE__ *
 
 /** Formats a locale-aware hour/minute clock time with the shared date-time formatter cache. */
 export function formatTimeOfDay(date: Date, locale: string): string {
-  return getDateTimeFormat(locale, TIME_OF_DAY_OPTIONS).format(date);
+  return getPlainDateTimeFormat(locale, TIME_OF_DAY_OPTIONS).format(date);
 }
 
 /**

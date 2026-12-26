@@ -12,8 +12,8 @@ let actionableCheckLoad: Promise<ActionableCheck | undefined> | undefined;
 
 function loadActionableCheck(): Promise<ActionableCheck | undefined> {
   if (actionableCheck) return Promise.resolve(actionableCheck);
-  actionableCheckLoad ??= import('../../../internal/actionable-element.js').then(
-    (mod) => (actionableCheck = mod.isActionableElement),
+  actionableCheckLoad ??= import('./button-extras-runtime.js').then(
+    (mod) => (actionableCheck = mod._be[6]),
     () => {
       actionableCheckLoad = undefined;
       return undefined;

@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,8 @@ import {
 } from './generate-design-tokens.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const requireFromPackage = createRequire(path.join(packageDir, 'package.json'));
+const esbuild = createRequire(requireFromPackage.resolve('@web/dev-server-esbuild'))('esbuild');
 const source = readCanonicalTokens(packageDir);
 
 assert.deepEqual(validateCanonicalTokens(source), []);
@@ -81,18 +84,20 @@ assert.match(baseTokenModule, /DOCUMENT_TOKEN_SCOPE_ATTRIBUTES.*DOCUMENT_TOKEN_S
   'DOCUMENT_TOKEN_SCOPE_ATTRIBUTES is derived from DOCUMENT_TOKEN_SCOPE_SELECTOR');
 
 const hostPrefModule = bySuffix('/host-preference-tokens.generated.ts');
-const hostPrefExports = new Map(
-  parseProgram('host-preference-tokens.generated.ts', hostPrefModule)
-    .body.filter((node) => node.type === 'ExportNamedDeclaration')
-    .map((node) => [node.declaration.declarations[0].id.name, node.declaration.declarations[0].init.value]),
-);
+const hostPrefExportNames = parseProgram('host-preference-tokens.generated.ts', hostPrefModule)
+  .body.filter((node) => node.type === 'ExportNamedDeclaration')
+  .map((node) => node.declaration.declarations[0].id.name);
 assert.deepEqual(
-  [...hostPrefExports.keys()],
+  hostPrefExportNames,
   ['HOST_PREFERENCE_TOKEN_CSS'],
   'host-preference-tokens.generated.ts must expose only HOST_PREFERENCE_TOKEN_CSS',
 );
 assert.doesNotMatch(hostPrefModule, /(?:import|export).*from/,
   'host preference payload is independent of the base module');
+const hostPrefJs = esbuild.transformSync(hostPrefModule, { loader: 'ts', format: 'esm' }).code;
+const hostPrefEvaluated = (
+  await import(`data:text/javascript;base64,${Buffer.from(hostPrefJs).toString('base64')}`)
+).HOST_PREFERENCE_TOKEN_CSS;
 const specialistTokenModule = bySuffix('/specialist-tokens.generated.ts');
 assert.doesNotMatch(
   specialistTokenModule,
@@ -110,7 +115,7 @@ assert.deepEqual(
   'specialist-tokens.generated.ts must expose only the three family-scoped token sheets',
 );
 const projectedSource = projectDefaultTokenSource(source, packageDir);
-assert.equal(hostPrefExports.get('HOST_PREFERENCE_TOKEN_CSS'), buildHostPreferenceCss(projectedSource));
+assert.equal(hostPrefEvaluated, buildHostPreferenceCss(projectedSource));
 assert.equal(specialistExports.get('CHART_TOKEN_CSS'), buildChartHostCss(projectedSource));
 assert.equal(specialistExports.get('GRAPH_TOKEN_CSS'), buildGraphHostCss(projectedSource));
 assert.equal(specialistExports.get('TERMINAL_TOKEN_CSS'), buildTerminalHostCss(projectedSource));

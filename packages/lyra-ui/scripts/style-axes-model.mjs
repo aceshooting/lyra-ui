@@ -406,13 +406,27 @@ export function renderDensity(data) {
 
 /** The native utility consumes the same protected material template as shadow chrome. */
 export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../tokens/surfaces/glass.json', import.meta.url), 'utf8'))) {
+  return `\n@layer lr-theme-preset.surface {\n${renderNativeChromeBody(data)}}\n`;
+}
+
+function renderNativeChromeBody(data) {
   const helper = readFileSync(new URL('../src/internal/glass-surface.styles.ts', import.meta.url), 'utf8');
   const hostTemplate = helper.split('export const glassHostStyles: CSSResult = css`')[1]?.split('\n`;')[0];
   const surfaceTemplate = helper.split('return css`')[1]?.split('\n  `;\n}')[0];
   if (!hostTemplate || !surfaceTemplate) throw new Error('Shared glass template boundary changed');
-  const template = `${surfaceTemplate}${hostTemplate}`;
+  const focusColorExpr = '--_lr-glass-qualified-focus-ring-color: color-mix(\n          in srgb,\n          var(--_lr-glass-original-focus-ring-color, var(--lr-color-text)),\n          var(--lr-color-text) calc(var(--_lr-surface-foreground-weight, 99%) * var(--_lr-surface-enabled, 1) * (1 - var(--_lr-glass-parent-opacity, 0)) * (1 - var(--_lr-preference-glass-opacity, 0)))\n        );';
+  if (
+    !hostTemplate.includes(focusColorExpr)
+    || !hostTemplate.includes('${glassFocusRing};')
+    || !hostTemplate.includes('--_lr-glass-qualified-focus-ring-color: initial;')
+  ) {
+    throw new Error('Shared glass host focus-ring template changed');
+  }
   const selector = ':where(.lr-surface-chrome)';
   const fill = 'var(--lr-surface-background, var(--lr-theme-color-surface-container-high, var(--lr-theme-color-surface-overlay, Canvas)))';
+  // The glass host restates the focus ring against its qualified colour, inheriting --lr-focus-ring-width
+  // and --_lr-glass-original-focus-ring-color from the document token layer with Shadcn fallbacks.
+  const glassFocusRing = '--lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color, var(--lr-theme-color-focus, Highlight))); --lr-focus-ring: var(--lr-focus-ring-width, max(var(--lr-theme-focus-ring-width, 3px), var(--_lr-preference-focus-min, 0px))) solid var(--lr-focus-ring-color)';
   const placeholders = new Map([
     ['surface', selector], ['children', ':where(.lr-surface-chrome > *)'], ['layer', `${selector}::before`],
     ['captureSurface', selector], ['captureScope', ":where(.lr-surface-chrome[data-lr-surface='glass'])"],
@@ -422,32 +436,64 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
     ['scrollLayerSize', ''],
     ["scrolling === true ? css`var(--_lr-glass-viewport-width, 100%)` : css`auto`", 'auto'],
     ["scrolling === true ? css`var(--_lr-glass-viewport-height, 100%)` : css`auto`", 'auto'],
-    // The glass host restates the focus ring against its qualified colour, inheriting --lr-focus-ring-width
-    // and --_lr-glass-original-focus-ring-color from the document token layer with Shadcn fallbacks.
-    ['glassFocusRing', '--lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color, var(--lr-theme-color-focus, Highlight))); --lr-focus-ring: var(--lr-focus-ring-width, max(var(--lr-theme-focus-ring-width, 3px), var(--_lr-preference-focus-min, 0px))) solid var(--lr-focus-ring-color)'],
   ]);
-  const recipe = template.replace(/\$\{([^}]+)\}/g, (_, expression) => {
+  const replaceOnce = (source, target, replacement, label) => {
+    if (!source.includes(target)) throw new Error(`Shared glass surface template anchor changed: ${label}`);
+    return source.replace(target, replacement);
+  };
+  let recipe = surfaceTemplate.replace(/\$\{([^}]+)\}/g, (_, expression) => {
     if (!placeholders.has(expression)) throw new Error(`Unrecognized shared glass placeholder ${expression}`);
     return placeholders.get(expression);
-  }).replace(/\n[ \t]+\n/g, '\n').replaceAll(":host([data-lr-surface='solid'])", `${selector}[data-lr-surface='solid']`)
-    .replaceAll(":host([data-lr-surface='glass'])", `${selector}[data-lr-surface='glass']`).replaceAll(':host', selector)
+  }).replace(/\n[ \t]+\n/g, '\n')
     .replaceAll('calc(var(--lr-layer-base) - var(--lr-layer-content))', '-1')
     .replaceAll('var(--lr-border-width-thin)', 'var(--lr-border-width-thin, 1px)')
     .replaceAll('var(--_lr-glass-original-text-quiet)', 'var(--_lr-glass-original-text-quiet, var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText)))')
     .replaceAll('var(--_lr-glass-original-border)', 'var(--_lr-glass-original-border, var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText)))')
     .replaceAll('var(--_lr-glass-original-border-strong)', 'var(--_lr-glass-original-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText)))');
-  return `\n@layer lr-theme-preset.surface {\n${rule(':where(.lr-surface-chrome:not(dialog, [popover]))', [['position', 'relative']])}${rule(selector, [
-    ['color', 'var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText))'],
-    ['--_lr-surface-default-blur', data.blur],
-    ['--_lr-surface-default-maximum-blur', data.maximumBlur],
-    ['--_lr-surface-default-highlight', data.highlight],
-  ])}${recipe}\n  @media (forced-colors: active) {\n${rule(selector, [
-    ['--lr-color-text', 'CanvasText'],
-    ['--lr-color-text-quiet', 'CanvasText'],
-    ['--lr-color-border', 'ButtonText'],
-    ['--lr-color-border-strong', 'ButtonText'],
-    ['--lr-focus-ring-color', 'Highlight'],
-  ])}  }\n${rule(`${selector}:popover-open, ${selector}:modal`, [['--_lr-glass-parent-opacity', 'initial !important'], ['--_lr-glass-blocker', 'var(--_lr-surface-root-filter, initial) !important']])}}\n`;
+  // Merge defaults, capture opacity, focus-ring qualification, reduced-transparency reset and
+  // forced-colors overrides directly into the shared surface rules: on native chrome the host and
+  // surface are the same element, and [data-lr-surface='solid'|'glass'] are already declared above.
+  recipe = replaceOnce(
+    recipe,
+    `${selector} {\n      background:`,
+    `${selector} {\n      color: var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText));\n      --_lr-surface-default-blur: ${data.blur};\n      --_lr-surface-default-maximum-blur: ${data.maximumBlur};\n      --_lr-surface-default-highlight: ${data.highlight};\n      --_lr-next-glass-opacity: var(--_lr-surface-child-opacity, 1);\n      background:`,
+    'base surface block',
+  );
+  recipe = replaceOnce(
+    recipe,
+    `\n    ${selector} {\n      --_lr-next-glass-opacity: var(--_lr-surface-child-opacity, 1);\n    }`,
+    '',
+    'capture surface block',
+  );
+  recipe = replaceOnce(
+    recipe,
+    '--lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText))));',
+    `--lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong, var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText))));\n          ${glassFocusRing};`,
+    'forced-colors:none surface block',
+  );
+  recipe = replaceOnce(
+    recipe,
+    '--_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--lr-color-text) var(--_lr-glass-foreground-weight));',
+    '--_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--lr-color-text) var(--_lr-glass-foreground-weight));\n        --_lr-glass-qualified-focus-ring-color: color-mix(in srgb, var(--_lr-glass-original-focus-ring-color, var(--lr-color-text)), var(--lr-color-text) var(--_lr-glass-foreground-weight));',
+    'supports surface block',
+  );
+  const reducedBlock = `@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {\n      ${selector} {\n        background: ${fill};\n        --_lr-glass-active: initial;\n        --_lr-glass-foreground-weight: initial;\n        --_lr-glass-border-weight: initial;\n      }`;
+  recipe = replaceOnce(
+    recipe,
+    reducedBlock,
+    reducedBlock.replace(
+      '--_lr-glass-border-weight: initial;',
+      '--_lr-glass-border-weight: initial;\n        --_lr-glass-qualified-focus-ring-color: initial;',
+    ),
+    'reduced-transparency block',
+  );
+  recipe = replaceOnce(
+    recipe,
+    `@media (forced-colors: active) {\n      ${selector} { background: Canvas; }\n    }`,
+    `@media (forced-colors: active) {\n      ${selector} {\n        background: Canvas;\n        --lr-color-text: CanvasText;\n        --lr-color-text-quiet: CanvasText;\n        --lr-color-border: ButtonText;\n        --lr-color-border-strong: ButtonText;\n        --lr-focus-ring-color: Highlight;\n      }\n    }`,
+    'forced-colors block',
+  );
+  return `${rule(':where(.lr-surface-chrome:not(dialog, [popover]))', [['position', 'relative']])}${recipe}\n${rule(`${selector}:popover-open, ${selector}:modal`, [['--_lr-glass-parent-opacity', 'initial !important'], ['--_lr-glass-blocker', 'var(--_lr-surface-root-filter, initial) !important']])}`;
 }
 
 const SOLID_SURFACE_DECLARATIONS = [['--_lr-surface-installed', STYLE_VERSION], ['--_lr-surface-enabled', '0'], ['--_lr-surface-root-filter', 'none'], ['--_lr-glass-blocker', 'none'], ['--_lr-surface-maximum-blur', 'initial'], ['--_lr-surface-content', 'none'], ['--_lr-surface-isolation', 'auto'], ['--_lr-surface-child-filter', 'initial'], ['--_lr-surface-child-opacity', '0'], ['--_lr-glass-parent-opacity', '0'], ['--_lr-next-glass-opacity', '0']];
@@ -504,7 +550,7 @@ export function renderGlass(data, { defaults = false } = {}) {
   css += surfaceBaseRules(data);
   css += rule(defaults ? ":root:not([data-lr-surface]), [data-lr-surface='glass']" : "[data-lr-surface='glass']", [['--_lr-surface-installed', STYLE_VERSION], ['--_lr-surface-enabled', '1'], ['--_lr-surface-root-filter', 'initial'], ['--_lr-glass-blocker', 'initial'], ['--_lr-surface-content', "''"], ['--_lr-surface-isolation', 'isolate'], ['--_lr-surface-min-opacity', data.minimumOpacity], ['--_lr-surface-maximum-blur', data.maximumBlur], ['--_lr-surface-foreground-weight', `${data.foregroundWeight * 100}%`], ['--_lr-surface-border-weight', `${data.borderWeight * 100}%`], ['--_lr-surface-chromatic-light-l', chromatic.lightLightness], ['--_lr-surface-chromatic-light-c', chromatic.lightChroma], ['--_lr-surface-chromatic-dark-l', chromatic.darkLightness], ['--_lr-surface-chromatic-dark-c', chromatic.darkChroma], ['--_lr-surface-child-filter', 'none'], ['--_lr-surface-child-opacity', '1'], ['--lr-theme-surface-blur', data.blur], ['--lr-theme-surface-saturation', data.saturation], ['--lr-theme-surface-highlight', data.highlight]]);
   css += rule("[data-lr-surface='solid']", SOLID_SURFACE_DECLARATIONS);
-  return css + '}\n' + renderNativeChrome(data);
+  return css + renderNativeChromeBody(data) + '}\n';
 }
 
 /** Read concrete base values from the generated asset so static color gates measure shipped data. */

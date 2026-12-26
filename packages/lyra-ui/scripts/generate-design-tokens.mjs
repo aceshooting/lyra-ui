@@ -604,10 +604,165 @@ function buildDocumentTokenModule(source, layerOrder) {
  * or `forced-colors: active` matches.
  */
 function buildHostPreferenceTokenModule(source) {
+  const expected = buildHostPreferenceCss(source);
+  const tsTemplateChunk = (value) => value.replaceAll('\\', '\\\\').replaceAll('`', '\\`').replaceAll('${', '\\${');
+  const vars = [
+    ['c', '--lr-color-'],
+    ['p', '--_lr-preference-'],
+    ['m', '--_lr-motion-'],
+    ['t', '0.001ms linear'],
+  ];
+  const used = new Set();
+  const useVar = (name) => {
+    used.add(name);
+    return name;
+  };
+  const exprFor = (text) => {
+    for (const [name, literal] of vars) {
+      if (text === literal) return useVar(name);
+      if (text.startsWith(literal) && text.length > literal.length) {
+        return `\`\${${useVar(name)}}${tsTemplateChunk(text.slice(literal.length))}\``;
+      }
+    }
+    return tsString(text);
+  };
+  const inlineText = (text) => {
+    let out = tsTemplateChunk(text);
+    for (const [name, literal] of vars) {
+      if (out.includes(literal)) out = out.replaceAll(literal, `\${${useVar(name)}}`);
+    }
+    return out;
+  };
+  const commonBoundaryPrefix = (names) => {
+    let prefix = names[0];
+    for (let index = 1; index < names.length; index += 1) {
+      const candidate = names[index];
+      let shared = 0;
+      while (shared < prefix.length && shared < candidate.length && prefix[shared] === candidate[shared]) shared += 1;
+      prefix = prefix.slice(0, shared);
+    }
+    if (prefix.length < 8) return '';
+    if (names.every((name) => name === prefix || name.startsWith(`${prefix}-`))) return prefix;
+    const dash = prefix.lastIndexOf('-');
+    return dash >= 7 ? prefix.slice(0, dash + 1) : '';
+  };
+
+  const matchForcedRole = (entries, index) => {
+    if (index + 9 >= entries.length) return null;
+    const [firstName, loud] = entries[index];
+    if (!firstName.startsWith('--lr-color-')) return null;
+    const role = firstName.slice('--lr-color-'.length);
+    if (!/^[a-z]+$/.test(role)) return null;
+    const stem = `--lr-color-${role}-`;
+    const expectedTail = [
+      [`${stem}border-loud`, 'ButtonText'],
+      [`${stem}border-normal`, 'ButtonText'],
+      [`${stem}border-quiet`, 'ButtonText'],
+      [`${stem}fill-loud`, loud],
+      [`${stem}fill-normal`, 'Canvas'],
+      [`${stem}fill-quiet`, 'Canvas'],
+      [`${stem}on-loud`, 'Canvas'],
+      [`${stem}on-normal`, 'CanvasText'],
+      [`${stem}on-quiet`, 'CanvasText'],
+    ];
+    for (let offset = 0; offset < expectedTail.length; offset += 1) {
+      const [name, value] = entries[index + 1 + offset];
+      if (name !== expectedTail[offset][0] || value !== expectedTail[offset][1]) return null;
+    }
+    const quietEntry = entries[index + 10];
+    const hasQuiet = Boolean(quietEntry && quietEntry[0] === `${stem}quiet` && quietEntry[1] === 'Canvas');
+    return { role, loud, hasQuiet, length: hasQuiet ? 11 : 10 };
+  };
+
+  const matchGlassTriple = (entries, index) => {
+    if (index + 2 >= entries.length) return null;
+    const [origName, origValue] = entries[index];
+    const [qualName, qualValue] = entries[index + 1];
+    const [pubName, pubValue] = entries[index + 2];
+    if (!origName.startsWith('--_lr-glass-original-') || origValue !== 'currentColor') return null;
+    const name = origName.slice('--_lr-glass-original-'.length);
+    const weightMatch = /^color-mix\(in srgb, currentColor, var\(--lr-color-text\) var\(--_lr-glass-([a-z-]+)-weight\)\)$/.exec(qualValue);
+    if (!weightMatch || qualName !== `--_lr-glass-qualified-${name}`) return null;
+    if (pubName !== `--lr-color-${name}` || pubValue !== `var(--_lr-glass-qualified-${name}, currentColor)`) return null;
+    return { name, weight: weightMatch[1], length: 3 };
+  };
+
+  const armTemplates = expected.split('\n').map((line) => {
+    const match = /^(@media \([^)]+\)\{:host\{)([\s\S]+)(\}\})$/.exec(line);
+    if (!match) throw new Error(`Unexpected host preference arm format: ${line.slice(0, 60)}`);
+    const [, open, body, close] = match;
+    const entries = body.split(';').map((decl) => {
+      const colon = decl.indexOf(':');
+      if (colon < 0) throw new Error(`Invalid host preference declaration: ${decl}`);
+      return [decl.slice(0, colon), decl.slice(colon + 1)];
+    });
+    const parts = [];
+    for (let index = 0; index < entries.length;) {
+      const roleMatch = matchForcedRole(entries, index);
+      if (roleMatch) {
+        useVar('c');
+        useVar('d');
+        useVar('r');
+        parts.push(`\${r(${tsString(roleMatch.role)}, ${tsString(roleMatch.loud)}${roleMatch.hasQuiet ? ', 1' : ''})}`);
+        index += roleMatch.length;
+        continue;
+      }
+      const glassMatch = matchGlassTriple(entries, index);
+      if (glassMatch) {
+        useVar('c');
+        useVar('q');
+        parts.push(`\${q(${tsString(glassMatch.name)}, ${tsString(glassMatch.weight)})}`);
+        index += glassMatch.length;
+        continue;
+      }
+      let runEnd = index + 1;
+      while (runEnd < entries.length && entries[runEnd][1] === entries[index][1]) {
+        if (matchForcedRole(entries, runEnd) || matchGlassTriple(entries, runEnd)) break;
+        runEnd += 1;
+      }
+      if (runEnd - index >= 2) {
+        const names = entries.slice(index, runEnd).map(([name]) => name);
+        const prefix = commonBoundaryPrefix(names);
+        if (prefix) {
+          useVar('d');
+          const suffixes = names.map((name) => name.slice(prefix.length)).join(' ');
+          parts.push(`\${d(${exprFor(prefix)}, ${tsString(suffixes)}, ${exprFor(entries[index][1])})}`);
+          index = runEnd;
+          continue;
+        }
+      }
+      parts.push(`${inlineText(entries[index][0])}:${inlineText(entries[index][1])}`);
+      index += 1;
+    }
+    return `${open}${parts.join(';')}${close}`;
+  });
+
+  const bodyLines = [];
+  for (const [name, literal] of vars) {
+    if (used.has(name)) bodyLines.push(`  const ${name} = ${tsString(literal)};`);
+  }
+  if (used.has('d')) {
+    bodyLines.push("  const d = (prefix: string, names: string, value: string): string => names.split(' ').map((name) => `${prefix}${name}:${value}`).join(';');");
+  }
+  if (used.has('q')) {
+    bodyLines.push('  const q = (name: string, weight: string): string => `--_lr-glass-original-${name}:currentColor;--_lr-glass-qualified-${name}:color-mix(in srgb, currentColor, var(--lr-color-text) var(--_lr-glass-${weight}-weight));${c}${name}:var(--_lr-glass-qualified-${name}, currentColor)`;');
+  }
+  if (used.has('r')) {
+    bodyLines.push("  const r = (role: string, loud: string, quiet?: number): string => { const k = `${c}${role}-`; return `${c}${role}:${loud};${d(`${k}border-`, 'loud normal quiet', 'ButtonText')};${k}fill-loud:${loud};${d(k, 'fill-normal fill-quiet on-loud', 'Canvas')};${d(`${k}on-`, 'normal quiet', 'CanvasText')}${quiet ? `;${k}quiet:Canvas` : ''}`; };");
+  }
+  bodyLines.push(`  return \`${armTemplates.join('\\n')}\`;`);
+  const iife = `/* @__PURE__ */ (() => {\n${bodyLines.join('\n')}\n})()`;
+  const jsEval = iife
+    .replaceAll(': string', '')
+    .replaceAll('?: number', '');
+  const roundTrip = new Function(`return ${jsEval};`)();
+  if (roundTrip !== expected) {
+    throw new Error('Generated HOST_PREFERENCE_TOKEN_CSS expansion diverged from canonical buildHostPreferenceCss()');
+  }
   return [
     '// GENERATED by scripts/generate-design-tokens.mjs from tokens/canonical-tokens.json. Do not edit.',
     '/** @internal Media-conditioned preference arms adopted onto shadow roots only when a preference matches. */',
-    `export const HOST_PREFERENCE_TOKEN_CSS = ${tsString(buildHostPreferenceCss(source))};`,
+    `export const HOST_PREFERENCE_TOKEN_CSS: string = ${iife};`,
     '',
   ].join('\n');
 }
