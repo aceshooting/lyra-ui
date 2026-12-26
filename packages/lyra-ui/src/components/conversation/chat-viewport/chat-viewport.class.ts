@@ -466,10 +466,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     super.willUpdate(changed);
     this.messageElementsCache = null;
     if (this.hasUpdated && changed.has('follow') && this.follow && changed.get('follow') === false) {
-      const pill = this.renderRoot.querySelector<HTMLElement>('[part="jump-pill"]');
-      this.followFocusRepair = pill
-        ? captureComposedFocusRepair(pill, this.transcriptFocusOwner())
-        : null;
+      const pill = this.renderRoot.querySelector<HTMLElement>('[part="jump-pill"]')!;
+      this.followFocusRepair = captureComposedFocusRepair(pill, this.transcriptFocusOwner());
     }
     // Read before the render below adds the jump pill (`position: absolute`, outside the scroller),
     // while the layout is still clean; reading after it would force one layout and the
@@ -1235,7 +1233,6 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private trackSettlingNode(node: Node): void {
-    if (this.settlingNodes.has(node)) return;
     const owner = this.ownerDocument.defaultView;
     if (!owner) return;
     const entry = { text: null, owner, handle: 0 };

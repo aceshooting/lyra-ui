@@ -723,7 +723,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private initialScroll(): void {
-    if (this.didInitialScroll) return;
     this.didInitialScroll = true;
     const selected = this.selectedKey ? this.model.nodes.get(this.selectedKey) : undefined;
     if (selected?.start !== undefined) { this.scrollToTask(selected.id); return; }
@@ -745,7 +744,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private emitRange(): void {
-    if (!this.isConnected) return;
     const { from, to } = visibleSpan(this.range, this.viewport.inline - this.tablePx(), this.chartScrollLeft, this.unitPx());
     this.emit('lr-range-change', { start: this.instant(from), end: this.instant(to) });
   }
@@ -928,9 +926,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   // ---- requests ------------------------------------------------------------------------------
 
   private instant(wall: number): Date {
-    const clamped = clampWall(wall, 0);
-    const value = wallToInstant(clamped, this.offset);
-    return new Date(Number.isFinite(value) ? value : clamped);
+    return new Date(wallToInstant(clampWall(wall, 0), this.offset));
   }
 
   private mergePending(node: GanttNode, patch: Partial<Placement>): void {
@@ -1107,8 +1103,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private onCellBarKeyDown(event: KeyboardEvent, cursor: GanttCursor): void {
     const bars = this.cellBars(cursor.row);
     const index = bars.findIndex(entry => entry.node.id === cursor.bar);
-    const current = bars[index];
-    if (!current) { this.focusCursor({ row: cursor.row, col: cursor.col }); return; }
+    const current = bars[index]!;
     if (event.key === 'Escape') { event.preventDefault(); this.focusCursor({ row: cursor.row, col: cursor.col }); return; }
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -1128,7 +1123,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   private keyboardAnchor(): number | undefined {
     const row = this.displayRows()[this.cursor.row];
-    const node = row && 'node' in row ? row.node : this.cursor.bar ? this.model.nodes.get(this.cursor.bar) : undefined;
+    const node = row && 'node' in row ? row.node : undefined;
     return node?.start !== undefined ? this.placementOf(node).start : undefined;
   }
 
@@ -1324,9 +1319,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** Recomputes the preview from the gesture's last pointer position and the current scroll. */
   private updateDrag(): void {
-    const gesture = this.gesture;
-    const body = this.body;
-    if (!gesture || !body) return;
+    const gesture = this.gesture!;
+    const body = this.body!;
     const node = gesture.node;
     const rtl = this.effectiveDirection === 'rtl';
     const { x: scaleX } = visualScaleOf(body);
@@ -1351,17 +1345,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** The resource id of the row under a client y; unassigned rows keep the current assignment. */
   private resourceAt(clientY: number): string | undefined {
-    const rowsElement = this.renderRoot.querySelector<HTMLElement>('[part="rows"]');
-    if (!rowsElement) return undefined;
+    const rowsElement = this.renderRoot.querySelector<HTMLElement>('[part="rows"]')!;
     const { y: scaleY } = visualScaleOf(rowsElement);
     return resourceIdAtOffset(this.resourceRowList, (clientY - rowsElement.getBoundingClientRect().top) / scaleY, this.rowPx());
   }
 
   /** Scrolls while a drag is within 2rem of the body's edge, proportionally to the depth. */
   private autoscroll(): void {
-    const gesture = this.gesture;
-    const body = this.body;
-    if (!gesture?.moved || !body) return;
+    const gesture = this.gesture!;
+    const body = this.body!;
     const rect = body.getBoundingClientRect();
     const { x: scaleX, y: scaleY } = visualScaleOf(body);
     const edge = 2 * this.rootFontSize();

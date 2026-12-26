@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-heatmap.js';
 import type { LyraHeatmap } from './heatmap.class.js';
 import type { LyraHeatmapMatrixSource } from './heatmap-matrix-source.js';
+import { paintSource, renderSource, revealSource, type HeatmapSourceHost, type HeatmapSourceMessages } from './heatmap-source-view.js';
 
 const ROWS = 40;
 const COLUMNS = 30;
@@ -154,4 +155,302 @@ it('paints and activates exact cells with caller colors, and stops when a callba
     await ready(el);
   }
   expect(changes).to.have.length(1);
+});
+
+it('does not steal focus moved outside while rescuing focus from a removed exact window', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div>
+    <button id="outside">Outside</button>
+    <lr-heatmap style="width:320px" .accessibleCells=${true} .matrixSource=${matrixSource()}
+      .matrixViewport=${{ rowStart: 0, rowEnd: 4, columnStart: 0, columnEnd: 5 }}></lr-heatmap>
+  </div>`);
+  const outside = host.querySelector<HTMLButtonElement>('#outside')!;
+  const el = host.querySelector<LyraHeatmap>('lr-heatmap')!;
+  await ready(el);
+  expect(await el.revealSourceCell(1, 1)).to.equal(true);
+  await focusByKeyboard(exact(el, 1, 1)!);
+  const observer = new MutationObserver(() => {
+    if (!root(el).querySelector('[part="source-exact-window"]')) {
+      outside.focus();
+      observer.disconnect();
+    }
+  });
+  observer.observe(root(el), { childList: true, subtree: true });
+  el.accessibleCells = false;
+  await el.updateComplete;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  observer.disconnect();
+  expect(document.activeElement === outside).to.equal(true);
+});
+
+it('waits for matrixController creation during early reveal and cancels if source clears or aborts', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-heatmap') as LyraHeatmap;
+  el.style.width = '320px';
+  container.append(el);
+  await el.updateComplete;
+  el.matrixSource = matrixSource();
+  // Detach while connected load is in flight so sourceView settles without creating matrixController.
+  el.remove();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  container.append(el);
+  const firstReveal = el.revealSourceCell(1, 1);
+  expect(await firstReveal).to.equal(true);
+
+  const el2 = document.createElement('lr-heatmap') as LyraHeatmap;
+  el2.style.width = '320px';
+  container.append(el2);
+  await el2.updateComplete;
+  el2.matrixSource = matrixSource();
+  el2.remove();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  container.append(el2);
+  const clearedReveal = el2.revealSourceCell(1, 1);
+  el2.matrixSource = null;
+  expect(await clearedReveal).to.equal(false);
+
+  // Abort listener inside an in-flight window load swaps the source synchronously during retainWindowFor.
+  let holdWindow: (() => void) | undefined;
+  let armed = false;
+  const abortingSource: LyraHeatmapMatrixSource = {
+    ...matrixSource(),
+    getCell(row, column, context) {
+      if (row === 0 && column === 0 && !armed) {
+        armed = true;
+        return new Promise((resolve) => {
+          context?.signal.addEventListener('abort', () => {
+            el.matrixSource = matrixSource();
+            resolve({ value: 0, rowLabel: 'R', columnLabel: 'C' });
+          });
+          holdWindow = () => resolve({ value: 0, rowLabel: 'R', columnLabel: 'C' });
+        });
+      }
+      return { value: row * COLUMNS + column, rowLabel: `Row ${row}`, columnLabel: `Column ${column}` };
+    },
+  };
+  el.accessibleCells = true;
+  el.matrixViewport = null;
+  el.matrixSource = abortingSource;
+  await waitUntil(() => el.exportData('csv') !== '' && armed);
+  expect(await el.revealSourceCell(35, 25)).to.equal(false);
+  holdWindow?.();
+});
+
+it('falls back to ownerDocument activeElement inside a shadow host and guards async reveal races', async () => {
+  const outer = await fixture<HTMLDivElement>(html`<div><button id="ext">External</button><div id="shadow-host"></div></div>`);
+  const ext = outer.querySelector<HTMLButtonElement>('#ext')!;
+  const shadow = outer.querySelector<HTMLDivElement>('#shadow-host')!.attachShadow({ mode: 'open' });
+  const el = document.createElement('lr-heatmap') as LyraHeatmap;
+  el.style.width = '320px';
+  el.accessibleCells = true;
+  el.matrixViewport = { rowStart: 0, rowEnd: 4, columnStart: 0, columnEnd: 5 };
+  shadow.append(el);
+  let deferWindowCell: (() => void) | undefined;
+  el.matrixSource = {
+    ...matrixSource(),
+    getCell(row, column) {
+      if (row === 20 && column === 16 && !deferWindowCell) {
+        return new Promise((resolve) => {
+          deferWindowCell = () => resolve({ value: 1, rowLabel: 'R20', columnLabel: 'C16' });
+        });
+      }
+      return { value: row * COLUMNS + column, rowLabel: `Row ${row}`, columnLabel: `Column ${column}` };
+    },
+  };
+  await ready(el);
+  ext.focus();
+  expect(shadow.activeElement === null).to.equal(true);
+  expect(await el.revealSourceCell(1, 1)).to.equal(true);
+
+  // Race 1: focus moves inside host while ensureWindow awaits an adjacent cell, making current() false right after ensureWindow.
+  const raceWindow = el.revealSourceCell(20, 15);
+  await waitUntil(() => deferWindowCell !== undefined);
+  root(el).querySelector<HTMLElement>('[part="source-exact-window"]')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  deferWindowCell!();
+  expect(await raceWindow).to.equal(false);
+
+  // Race 2: another reveal supersedes during the final updateComplete after ensureWindow.
+  const host = await mount({ accessibleCells: true });
+  const origRequestUpdate = host.requestUpdate.bind(host);
+  let superseded = false;
+  host.requestUpdate = function (name?: PropertyKey, oldValue?: unknown, options?: unknown) {
+    if (name === 'sourceResult' && !superseded) {
+      superseded = true;
+      queueMicrotask(() => { host.strings = { heatmapNoDataValue: 'N/A' }; });
+    }
+    return origRequestUpdate(name, oldValue, options as Parameters<typeof origRequestUpdate>[2]);
+  };
+  expect(await host.revealSourceCell(2, 2)).to.equal(false);
+  host.requestUpdate = origRequestUpdate;
+});
+
+it('guards loading range select, stale cell focus, and re-entrant property getters', async () => {
+  let resolveSlowQuery: ((tiles: ReturnType<LyraHeatmapMatrixSource['query']>) => void) | undefined;
+  let slowMode = false;
+  const slowSource: LyraHeatmapMatrixSource = {
+    ...matrixSource(),
+    query(req) {
+      if (slowMode) {
+        return new Promise((resolve) => { resolveSlowQuery = resolve; });
+      }
+      return matrixSource().query(req);
+    },
+  };
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .accessibleCells=${true}
+    .matrixSource=${slowSource}
+    .matrixViewport=${{ rowStart: 0, rowEnd: 4, columnStart: 0, columnEnd: 5 }}></lr-heatmap>`);
+  await ready(el);
+
+  // Shift+Enter while a budget-driven tile requery is loading (existing tiles still present) hits sourceRange's loading guard.
+  const ranges: unknown[] = [];
+  el.addEventListener('lr-matrix-range-select', (e) => ranges.push(e.detail));
+  const hostView = el as unknown as HeatmapSourceHost;
+  expect(hostView.matrixController!.tiles).to.have.length(1);
+  slowMode = true;
+  el.maxCells = 500;
+  await waitUntil(() => hostView.matrixController!.loading === true);
+  expect(hostView.matrixController!.tiles).to.have.length(1);
+  canvas(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }));
+  expect(ranges).to.deep.equal([]);
+  slowMode = false;
+  resolveSlowQuery?.(matrixSource().query({ rowStart: 0, rowEnd: 4, columnStart: 0, columnEnd: 5, maxCells: 500, signal: new AbortController().signal }));
+  await ready(el);
+
+  // Stale cell button focus after synchronous source swap hits renderSourceView's focus guard.
+  const staleBtn = exact(el, 1, 0)!;
+  const beforeSource = el.matrixSource;
+  el.matrixSource = matrixSource();
+  staleBtn.dispatchEvent(new FocusEvent('focus'));
+  expect(el.matrixSource === beforeSource).to.equal(false);
+  await ready(el);
+
+  // Re-entrant cellInteractive getter in sourceActivate and renderSource.
+  const protoInteractive = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'cellInteractive')!;
+  let swapOnInteractive = false;
+  Object.defineProperty(el, 'cellInteractive', {
+    configurable: true,
+    get() {
+      if (swapOnInteractive) {
+        swapOnInteractive = false;
+        el.matrixSource = matrixSource();
+      }
+      return protoInteractive.get?.call(this);
+    },
+    set(v) { protoInteractive.set?.call(this, v); },
+  });
+  swapOnInteractive = true;
+  exact(el, 1, 0)!.click();
+  await waitUntil(() => !swapOnInteractive);
+  await ready(el);
+  swapOnInteractive = true;
+  el.requestUpdate();
+  await el.updateComplete;
+  await ready(el);
+  delete (el as unknown as Record<string, unknown>)['cellInteractive'];
+
+  // Re-entrant cellColor getter in renderSource.
+  const protoColor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'cellColor')!;
+  let swapOnColor = false;
+  Object.defineProperty(el, 'cellColor', {
+    configurable: true,
+    get() {
+      if (swapOnColor) {
+        swapOnColor = false;
+        el.matrixSource = matrixSource();
+      }
+      return protoColor.get?.call(this);
+    },
+    set(v) { protoColor.set?.call(this, v); },
+  });
+  swapOnColor = true;
+  el.strings = { heatmapNoDataValue: 'N/A' };
+  await el.updateComplete;
+  await ready(el);
+  delete (el as unknown as Record<string, unknown>)['cellColor'];
+
+  // Re-entrant selectedCells getter in sourceActivate (multiple mode).
+  el.multiple = true;
+  await el.updateComplete;
+  const protoSelectedCells = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'selectedCells')!;
+  let swapOnSelectedCells = false;
+  Object.defineProperty(el, 'selectedCells', {
+    configurable: true,
+    get() {
+      if (swapOnSelectedCells) {
+        swapOnSelectedCells = false;
+        el.matrixSource = matrixSource();
+      }
+      return protoSelectedCells.get?.call(this);
+    },
+    set(v) { protoSelectedCells.set?.call(this, v); },
+  });
+  swapOnSelectedCells = true;
+  exact(el, 1, 0)!.click();
+  await waitUntil(() => !swapOnSelectedCells);
+  await ready(el);
+  delete (el as unknown as Record<string, unknown>)['selectedCells'];
+
+  // Re-entrant selectedCell getter in paintSource (single mode).
+  el.multiple = false;
+  await el.updateComplete;
+  const protoSelectedCell = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'selectedCell')!;
+  let swapOnSelectedCell = false;
+  Object.defineProperty(el, 'selectedCell', {
+    configurable: true,
+    get() {
+      if (swapOnSelectedCell) {
+        swapOnSelectedCell = false;
+        el.matrixSource = matrixSource();
+      }
+      return protoSelectedCell.get?.call(this);
+    },
+    set(v) { protoSelectedCell.set?.call(this, v); },
+  });
+  swapOnSelectedCell = true;
+  paintSource(el as unknown as HeatmapSourceHost);
+  expect(swapOnSelectedCell).to.equal(false);
+  delete (el as unknown as Record<string, unknown>)['selectedCell'];
+  await ready(el);
+});
+
+it('handles null source and missing shadow frame/canvas directly in exported source-view helpers', async () => {
+  const el = await mount();
+  const host = el as unknown as HeatmapSourceHost;
+  const savedSource = el.matrixSource;
+  const messages: HeatmapSourceMessages = {
+    reducerLabel: () => 'mean',
+    rangeLabel: () => 'range',
+    summary: () => 'summary',
+    exactWindow: () => 'window',
+    keyboardHelp: () => 'help',
+  };
+  const tile = host.matrixController!.tiles[0]!;
+
+  // Tooltip anchoring when base frame is absent or canvas is absent.
+  const baseEl = root(el).querySelector<HTMLElement>('[part="base"]')!;
+  const canvasEl = root(el).querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+  host.sourceTooltip = { tile, x: 10, y: 10 };
+  canvasEl.removeAttribute('part');
+  expect(renderSource(host, messages) !== undefined).to.equal(true);
+  canvasEl.setAttribute('part', 'canvas');
+  baseEl.removeAttribute('part');
+  expect(renderSource(host, messages) !== undefined).to.equal(true);
+  baseEl.setAttribute('part', 'base');
+  host.sourceTooltip = null;
+
+  // Missing matrixController during revealSource awaits updateComplete, then proceeds or cancels if still absent.
+  const savedController = host.matrixController;
+  host.matrixController = undefined;
+  const waitingReveal = revealSource(host, 1, 1);
+  queueMicrotask(() => { host.matrixController = savedController; });
+  expect(await waitingReveal).to.equal(true);
+  host.matrixController = undefined;
+  expect(await revealSource(host, 1, 1)).to.equal(false);
+  host.matrixController = savedController;
+
+  // Null matrixSource guards in revealSource and configureSource (via paintSource).
+  el.matrixSource = null;
+  expect(await revealSource(host, 0, 0)).to.equal(false);
+  paintSource(host);
+  el.matrixSource = savedSource;
+  await ready(el);
 });

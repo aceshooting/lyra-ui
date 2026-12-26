@@ -715,17 +715,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** @internal */
   protected get cleanupFn() { return this.popup.cleanupFn; }
-  protected set cleanupFn(value) { this.popup.cleanupFn = value; }
   /** @internal */
   protected get overlayHandle() { return this.popup.overlayHandle; }
-  protected set overlayHandle(value) { this.popup.overlayHandle = value; }
   /** @internal */
   protected get popupController() { return this.popup.popupController; }
   /** @internal */
   protected reconnectOpenPopup(): void { this.popup.reconnectOpenPopup(); }
   /** @internal */
   protected get inputRelayedSinceCommit(): boolean { return this.typedEntry.inputRelayedSinceCommit; }
-  protected set inputRelayedSinceCommit(value: boolean) { this.typedEntry.inputRelayedSinceCommit = value; }
   /** @internal */
   protected get interactionListeners() { return this.observers.interactionListeners; }
   /** @internal */
@@ -733,10 +730,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   protected set visibilityListener(value) { this.observers.visibilityListener = value; }
   /** @internal */
   protected get visibilityListenerDocument() { return this.observers.visibilityListenerDocument; }
-  protected set visibilityListenerDocument(value) { this.observers.visibilityListenerDocument = value; }
   /** @internal */
   protected get daySlotObserver() { return this.daySlots.observer; }
-  protected set daySlotObserver(value) { this.daySlots.observer = value; }
 
   protected override interactionChanged(): void {
     this.requestUpdate();

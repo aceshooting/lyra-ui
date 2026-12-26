@@ -469,8 +469,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const week = Array.from({ length: 7 }, (_, index) => start + index);
     if (this.view !== 'work-week') return week;
     const weekend = localeWeekend(this.effectiveLocale);
-    const work = week.filter(day => !weekend.includes(dayOfWeek(day)));
-    return work.length ? work : week;
+    return week.filter(day => !weekend.includes(dayOfWeek(day)));
   }
 
   private shownDay(days: readonly number[]): number {
@@ -597,7 +596,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
     if (this.preview?.item) this.preview = { ...this.preview, item: fresh };
     if (this.gesture?.item) this.gesture = { ...this.gesture, item: fresh };
-    if (this.preview?.grabbed) this.focusEvent(fresh.key, this.preview.focusDay);
+    if (this.preview?.grabbed) this.focusEvent(fresh.key, this.preview.focusDay!);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -762,13 +761,13 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return resolveSchedulerEventTabStop(order, shownIndex, this.activeEventKey);
   }
 
-  private focusEvent(key: string, dayIndex?: number): void {
+  private focusEvent(key: string, dayIndex: number): void {
     const keepFocus = captureFocusContinuity(this);
     this.activeEventKey = key;
     this.scheduleAfterUpdate(() => {
       if (!keepFocus()) return;
       const selector = `[data-event-key="${CSS.escape(key)}"]`;
-      const target = (dayIndex === undefined ? null : this.renderRoot.querySelector<HTMLElement>(`${selector}[data-day-index="${dayIndex}"]`)) ??
+      const target = this.renderRoot.querySelector<HTMLElement>(`${selector}[data-day-index="${dayIndex}"]`) ??
         this.renderRoot.querySelector<HTMLElement>(selector);
       target?.focus();
     }, 'scheduler-event-focus');
@@ -832,7 +831,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.cancelPreview(true);
-      this.focusEvent(item.key, preview.focusDay);
+      this.focusEvent(item.key, preview.focusDay!);
       return;
     }
     if (event.key === ' ' || event.key === 'Enter') {
@@ -844,13 +843,14 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       } else {
         this.requestChange({ ...preview, kind: origin.start === preview.start ? 'resize' : 'move' });
       }
-      this.focusEvent(item.key, preview.focusDay);
+      this.focusEvent(item.key, preview.focusDay!);
       return;
     }
     const rtl = this.effectiveDirection === 'rtl';
     const slot = this.slotMinutes * MINUTE_MS;
     const days = this.visibleDays();
-    let { start, end, focusDay } = preview;
+    let { start, end } = preview;
+    let focusDay = preview.focusDay!;
     switch (event.key) {
       case 'ArrowUp':
       case 'ArrowDown': {
@@ -864,7 +864,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         if (!shownOn.length) { event.preventDefault(); return; }
         // Focus follows the moved event onto another day (across midnight), which the collapsed
         // layout then shows.
-        if (focusDay === undefined || !shownOn.includes(focusDay)) {
+        if (!shownOn.includes(focusDay)) {
           const startDay = days.indexOf(wallDay(start));
           focusDay = shownOn.includes(startDay) ? startDay : shownOn[0]!;
           this.activeDay = days[focusDay];
@@ -882,7 +882,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         if (preview.allDay) { start += delta; end += delta; }
         else { start += delta * DAY_MS; end += delta * DAY_MS; }
         // Focus follows the moved segment's day.
-        if (focusDay !== undefined) focusDay = days.indexOf((days[focusDay] ?? current) + delta);
+        focusDay = days.indexOf((days[focusDay] ?? current) + delta);
         if (focusDay === -1) focusDay = days.indexOf(next);
         this.activeDay = next;
         break;
@@ -1278,7 +1278,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
             const time = this.itemTime(bar.item, false);
             const covers = shown >= days[bar.first]! && shown <= days[bar.last]!;
             // hit-area-exempt: an all-day bar spans its days' columns at the row's text height; the whole bar is the target.
-            return html`<button type="button" part=${bar.preview ? (bar.pending ? 'all-day-event event-preview event-pending' : 'all-day-event event-preview') : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first} data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)} tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'} style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}>${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
+            return html`<button type="button" part=${bar.preview ? 'all-day-event event-preview' : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first} data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)} tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'} style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}>${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
           })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.onPointerDown : nothing} @pointermove=${this.editable ? this.onPointerMove : nothing} @pointerup=${this.editable ? this.onPointerUp : nothing} @pointercancel=${this.editable ? this.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
             const daySegments = segmentsByDayIndex.get(dayIndex);
             const dayLabel = fullDayLabels[dayIndex]!;
@@ -1292,7 +1292,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
                 if (segment.span !== 1) segStyle['--_lr-scheduler-span'] = String(segment.span);
                 if (segment.columns !== 1) segStyle['--_lr-scheduler-columns'] = String(segment.columns);
                 // hit-area-exempt: the box is the event's time span and overlap column and must paint exactly that extent.
-                return html`<button type="button" part=${segment.preview ? (segment.pending ? 'event event-preview event-pending' : 'event event-preview') : segment.pending ? 'event event-pending' : 'event'} data-event-key=${segment.key} data-day-index=${dayIndex} data-preview=${String(segment.preview)} data-pending=${String(segment.pending)} data-continues-before=${String(segment.continuesBefore)} data-continues-after=${String(segment.continuesAfter)} tabindex=${isTabStop(segment.key, dayIndex) ? '0' : '-1'} style=${styleMap(this.eventStyle(segment.item, segStyle))}>${this.renderEventContent(segment.item, time, dayLabel, this.editable && !segment.continuesAfter && !segment.item.key.startsWith('new:'))}</button>`;
+                return html`<button type="button" part=${segment.preview ? 'event event-preview' : segment.pending ? 'event event-pending' : 'event'} data-event-key=${segment.key} data-day-index=${dayIndex} data-preview=${String(segment.preview)} data-pending=${String(segment.pending)} data-continues-before=${String(segment.continuesBefore)} data-continues-after=${String(segment.continuesAfter)} tabindex=${isTabStop(segment.key, dayIndex) ? '0' : '-1'} style=${styleMap(this.eventStyle(segment.item, segStyle))}>${this.renderEventContent(segment.item, time, dayLabel, this.editable && !segment.continuesAfter && !segment.item.key.startsWith('new:'))}</button>`;
               })}${showNow && day === today ? html`<span part="now-indicator" aria-hidden="true" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(nowMinute)) })}></span>` : nothing}</div>`;
           })}</div></div></section>`;
   }

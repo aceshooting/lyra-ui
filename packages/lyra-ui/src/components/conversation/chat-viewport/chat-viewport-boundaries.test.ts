@@ -1,7 +1,11 @@
-import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-chat-viewport.js';
+import '../../lr-virtual-list.js';
 import type { LyraChatViewport } from '../../lr-chat-viewport.js';
+import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 describe('chat viewport composed and directional boundaries', () => {
   it('places a named-slot unread boundary beside forwarded messages while retaining direct transcript content', async () => {
@@ -94,5 +98,136 @@ describe('chat viewport composed and directional boundaries', () => {
     expect(viewport.follow).to.equal(true);
     expect(changes).to.deep.equal([]);
     viewport.remove();
+  });
+
+  it('clears the unread divider and boundary when unreadStartIndex clears, and strips slot when moving to a direct child', async () => {
+    const host = await fixture<HTMLElement>(html`<div>
+      <div id="f1" slot="messages">First forwarded</div>
+    </div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<lr-chat-viewport unread-start-index="1" style="height:120px">' +
+      '<div id="direct">Direct message</div><slot name="messages"></slot></lr-chat-viewport>';
+    const viewport = root.querySelector<LyraChatViewport>('lr-chat-viewport')!;
+    await viewport.updateComplete;
+    await aTimeout(0);
+    const boundary = host.querySelector<HTMLElement>('[data-lr-chat-viewport-unread-boundary]')!;
+    expect(boundary.getAttribute('slot')).to.equal('messages');
+
+    // Move unread boundary to index 0 (direct child without slot attribute) -> strips slot attribute.
+    viewport.unreadStartIndex = 0;
+    await viewport.updateComplete;
+    expect(boundary.hasAttribute('slot')).to.equal(false);
+
+    // Clear unreadStartIndex -> clears unreadDividerTop and removes semantic unread boundary.
+    viewport.unreadStartIndex = null;
+    await viewport.updateComplete;
+    expect(viewport.shadowRoot!.querySelector('[part="unread-divider"]') === null).to.equal(true);
+    expect(boundary.isConnected).to.equal(false);
+  });
+
+  it('handles inert virtual-list focus owner, non-array virtual source, and lr-virtual-scroll before scrollContainer mounts', async () => {
+    // Virtual list with non-array source lacking count, inert focus owner, and scroll before scrollContainer mounts.
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const vList = document.createElement('lr-virtual-list') as LyraVirtualList;
+    (vList as unknown as { source: Record<string, unknown> }).source = {};
+    const vp = document.createElement('lr-chat-viewport') as LyraChatViewport;
+    vp.style.height = '120px';
+    vp.unreadStartIndex = 0;
+    vp.append(vList);
+    host.append(vp);
+    await vp.updateComplete;
+    // Dispatch lr-virtual-scroll while scrollContainer is stubbed null to hit onScroll's !el guard.
+    const origScrollContainer = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vList), 'scrollContainer');
+    Object.defineProperty(vList, 'scrollContainer', { configurable: true, get: () => null });
+    vList.dispatchEvent(new Event('lr-virtual-scroll'));
+    delete (vList as unknown as Record<string, unknown>)['scrollContainer'];
+    expect(origScrollContainer !== undefined).to.equal(true);
+    await vList.updateComplete;
+    expect(vp.scrollToUnread()).to.equal(false);
+
+    // Inert virtual list exposes no programmatic focus target for transcriptFocusOwner().
+    vp.follow = false;
+    await vp.updateComplete;
+    vList.inert = true;
+    vp.follow = true;
+    await vp.updateComplete;
+    vList.inert = false;
+    expect(vp.follow).to.equal(true);
+  });
+
+  it('handles keyboard scrollend settlement, late relayed scroll, hidden keepReadingPosition, liveSettle cancel, windowless settle, and quick disconnect', async () => {
+    // Disconnect right after synchronous performUpdate/armObservers before the queued microtask updates unread divider position.
+    const quickHost = await fixture<HTMLDivElement>(html`<div></div>`);
+    const quick = document.createElement('lr-chat-viewport') as LyraChatViewport;
+    quickHost.append(quick);
+    (quick as unknown as { performUpdate(): void }).performUpdate();
+    quick.remove();
+
+    // Real trusted keyboard PageUp followed by scrollend + relayed scroll events exercises keyboard settlement paths.
+    const vp = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="height:120px">
+      ${Array.from({ length: 12 }, (_, i) => html`<div style="height:60px">Row ${i}</div>`)}
+    </lr-chat-viewport>`);
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const scroll = vp.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+    await focusByKeyboard(scroll);
+    await sendKeys({ press: 'PageUp' });
+    // Early scrollend before any upward movement returns early (!intent.moved && scrollTop >= start).
+    const initialTop = scroll.scrollTop;
+    scroll.dispatchEvent(new Event('scrollend'));
+    // Simulate scrollend arriving at a moved position before the relayed scroll event at that same position.
+    const pos1 = Math.max(0, initialTop - 40);
+    scroll.scrollTop = pos1;
+    scroll.dispatchEvent(new Event('scrollend'));
+    // Same position relayed scroll hits settlement !== undefined && settlingAt === position.
+    scroll.dispatchEvent(new Event('scroll'));
+    // Different position relayed scroll cancels prior settlement rAF (cancelSettlement with active handle).
+    scroll.scrollTop = Math.max(0, pos1 - 20);
+    scroll.dispatchEvent(new Event('scroll'));
+    scroll.dispatchEvent(new Event('scrollend'));
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(vp.follow).to.equal(false);
+
+    // keepReadingPosition when contentHeight becomes 0 (display: none) and when rows above exist during shift.
+    vp.style.display = 'none';
+    const extra = document.createElement('div');
+    extra.style.height = '80px';
+    extra.textContent = 'Inserted while hidden';
+    vp.prepend(extra);
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    vp.style.display = '';
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+    // liveSettle: cancel inside sampleSettlingNode (clearing liveSettle synchronously before reschedule hits delay === null).
+    const liveVp = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite" .liveSettle=${50} style="height:100px">
+      <div>Initial</div>
+    </lr-chat-viewport>`);
+    const dynamicMsg = document.createElement('div');
+    dynamicMsg.textContent = 'Streaming chunk';
+    let clearOnce = true;
+    const origMatches = Element.prototype.matches;
+    Object.defineProperty(dynamicMsg, 'matches', {
+      configurable: true,
+      value(this: Element, selector: string) {
+        if (clearOnce) {
+          clearOnce = false;
+          liveVp.liveSettle = null;
+        }
+        return origMatches.call(this, selector);
+      },
+    });
+    liveVp.append(dynamicMsg);
+    await waitUntil(() => !clearOnce, 'settle sample did not run', { timeout: 2000 });
+    expect(liveVp.liveSettle).to.equal(null);
+
+    // Windowless adoption with liveSettle enabled hits !owner in trackSettlingNode.
+    const windowless = document.implementation.createHTMLDocument('windowless');
+    const winVp = await fixture<LyraChatViewport>(html`<lr-chat-viewport live="polite" .liveSettle=${50}></lr-chat-viewport>`);
+    winVp.remove();
+    windowless.body.append(windowless.adoptNode(winVp));
+    const orphanMsg = windowless.createElement('div');
+    orphanMsg.textContent = 'Windowless message';
+    winVp.append(orphanMsg);
+    await aTimeout(0);
+    winVp.remove();
   });
 });

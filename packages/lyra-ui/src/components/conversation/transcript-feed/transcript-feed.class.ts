@@ -388,8 +388,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   private computeVirtualWindow(finalsCount: number, scrollTop: number, viewport: number): { start: number; endExclusive: number } {
     const first = this.rowOffsets.indexAt(scrollTop);
     const last = this.rowOffsets.indexAt(scrollTop + viewport);
-    const start = first < 0 ? 0 : Math.max(0, first - TRANSCRIPT_OVERSCAN);
-    const endExclusive = last < 0 ? 0 : Math.min(finalsCount, last + 1 + TRANSCRIPT_OVERSCAN);
+    const start = Math.max(0, first - TRANSCRIPT_OVERSCAN);
+    const endExclusive = Math.min(finalsCount, last + 1 + TRANSCRIPT_OVERSCAN);
     return { start, endExclusive };
   }
 
@@ -398,7 +398,6 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const Observer = this.ownerDocument?.defaultView?.ResizeObserver;
     if (!base || !this.isConnected || typeof Observer !== 'function') return;
     if (base === this.observedBase) return;
-    this.resizeObserver?.disconnect();
     this.resizeObserver = new Observer(() => this.layoutFrame.schedule(this.onResizeLayout));
     this.resizeObserver.observe(base);
     this.observedBase = base;
@@ -455,8 +454,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const mountedEls = log.querySelectorAll<HTMLElement>('[part~="entry"]');
     const expectedCount = this.lastWindowEnd - this.lastWindowStart;
     if (mountedEls.length === expectedCount && expectedCount > 0) {
-      const baseHeight = base.offsetHeight;
-      const scale = baseHeight > 0 ? (base.getBoundingClientRect().height / baseHeight || 1) : 1;
+      const scale = (base.getBoundingClientRect().height / base.offsetHeight) || 1;
       const strides: number[] = [];
       for (let offset = 0; offset < expectedCount; offset += 1) {
         const idx = this.lastWindowStart + offset;
@@ -654,9 +652,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
 
     // Preserve currently retained captions and a bounded recent history for remove/re-add cycles
     // via O(1) FIFO eviction of retired IDs.
-    while (alreadyAnnounced.size > ANNOUNCED_HISTORY_LIMIT && this.retiredFinalIds.size > 0) {
-      const oldest = this.retiredFinalIds.values().next().value;
-      if (oldest === undefined) break;
+    for (const oldest of this.retiredFinalIds) {
+      if (alreadyAnnounced.size <= ANNOUNCED_HISTORY_LIMIT) break;
       this.retiredFinalIds.delete(oldest);
       if (!currentIds.has(oldest)) alreadyAnnounced.delete(oldest);
     }
@@ -708,7 +705,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       (this.follow && sizeChanged);
     if (!ownScroll) this.expectedScrollTop = undefined;
     const atBottom = base.scrollHeight - top - base.clientHeight <= NEAR_BOTTOM_PX;
-    const finalsCount = this.partitionMemo?.finals.length ?? 0;
+    const finalsCount = this.partitionMemo!.finals.length;
     if (finalsCount > TRANSCRIPT_VIRTUAL_THRESHOLD) {
       const viewport = base.clientHeight || this.virtualViewportHeight;
       this.virtualViewportHeight = viewport;

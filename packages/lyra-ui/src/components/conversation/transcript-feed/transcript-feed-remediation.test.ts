@@ -99,3 +99,101 @@ it('lays out the render-window notice like the input-limit notice', async () => 
   const notice = getComputedStyle(feed.shadowRoot!.querySelector('[part="window-notice"]')!);
   expect([notice.marginBlockStart, notice.marginBlockEnd, notice.overflowWrap]).to.deep.equal(['0px', '0px', 'anywhere']);
 });
+
+it('handles middle-entry replacement, non-string ids, invalid appended entries, and appended interims', async () => {
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed
+    .entries=${[{ id: 'a', text: 'First' }, { id: 'b', text: 'Second' }, { id: 'c', text: 'Third' }]}
+  ></lr-transcript-feed>`);
+  // Same first and last owned snapshot references with a replaced middle entry breaks prefix reuse.
+  const [first, , third] = feed.entries;
+  feed.entries = [first!, { id: 'b', text: 'Second updated' }, third!];
+  await feed.updateComplete;
+  expect([...feed.shadowRoot!.querySelectorAll('[part="text"]')].map(n => n.textContent)).to.deep.equal([
+    'First', 'Second updated', 'Third',
+  ]);
+
+  // Append fast path skips null, non-object, non-string id, blank id, non-string text, and duplicate id,
+  // while keeping valid finals and interims.
+  const current = feed.entries;
+  feed.entries = [
+    ...current,
+    null as unknown as LyraTranscriptFeed['entries'][number],
+    { id: 123 as unknown as string, text: 'numeric id' },
+    { id: '   ', text: 'blank id' },
+    { id: 'bad-text', text: 42 as unknown as string },
+    { id: 'a', text: 'duplicate id' },
+    { id: 'interim-1', text: 'listening...', interim: true },
+    { id: 'd', text: 'Fourth' },
+  ];
+  await feed.updateComplete;
+  expect([...feed.shadowRoot!.querySelectorAll('[part="log"] [part="text"]')].map(n => n.textContent)).to.deep.equal([
+    'First', 'Second updated', 'Third', 'Fourth',
+  ]);
+  expect([...feed.shadowRoot!.querySelectorAll('[part="interim-area"] [part="text"]')].map(n => n.textContent)).to.deep.equal([
+    'listening...',
+  ]);
+});
+
+it('reuses cached measurements on virtual append, handles zero-gap, zero-height, scaleY(0), and re-pins tail', async () => {
+  const all = Array.from({ length: 215 }, (_, i) => ({ id: `row-${i}`, speaker: 'Host', text: `Caption ${i}` }));
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed
+    style="display:block;height:200px;--lr-space-xs:0px"
+    max-rendered-entries="0"
+    .entries=${all}
+  ></lr-transcript-feed>`);
+  await feed.updateComplete;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await feed.updateComplete;
+
+  // Truncate to >200 finals and re-append a previously measured tail entry to hit the append cache path.
+  const tail = feed.entries[214]!;
+  const trimmed = feed.entries.slice(0, 210);
+  feed.entries = trimmed;
+  await feed.updateComplete;
+  feed.entries = [...feed.entries, tail];
+  await feed.updateComplete;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  // Re-pin tail when settled (!changed && !resized) with follow=true and scrollTop pulled away from tail.
+  const base = feed.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  base.scrollTop = 0;
+  feed.label = 'Updated label';
+  await feed.updateComplete;
+  await Promise.resolve();
+  expect(base.scrollTop > 0).to.equal(true);
+
+  // Zero-height viewport returns early in measureMountedRows.
+  feed.style.display = 'none';
+  feed.label = 'Zero height';
+  await feed.updateComplete;
+  await Promise.resolve();
+  expect(base.clientHeight).to.equal(0);
+
+  // scaleY(0) keeps clientHeight/offsetHeight > 0 while collapsing getBoundingClientRect heights to 0.
+  feed.style.display = 'block';
+  feed.style.height = '200px';
+  feed.style.transform = 'scaleY(0)';
+  feed.label = 'Collapsed scale';
+  await feed.updateComplete;
+  await Promise.resolve();
+  expect(base.clientHeight).to.be.greaterThan(0);
+});
+
+it('handles detached entry updates and a stale jump-button click safely', async () => {
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed
+    .follow=${false}
+    .entries=${[{ id: 'a', text: 'One' }]}
+  ></lr-transcript-feed>`);
+  const jump = feed.shadowRoot!.querySelector<HTMLButtonElement>('[part="jump-button"]')!;
+  feed.follow = true;
+  await feed.updateComplete;
+  // Clicking the removed button reference executes onJumpClick with no live jump button in renderRoot.
+  jump.dispatchEvent(new MouseEvent('click'));
+  expect(feed.follow).to.equal(true);
+
+  // Updating entries while disconnected skips polite announcements cleanly when no sink is active.
+  feed.remove();
+  feed.entries = [...feed.entries, { id: 'b', text: 'Detached caption' }];
+  await feed.updateComplete;
+  expect(feed.entries).to.have.length(2);
+});

@@ -31,4 +31,13 @@ describe('lr-date-input entry boundaries', () => {
     expect(names).to.deep.equal(['day-2028-03-04']);
     await el.hide();
   });
+
+  it('defers focus requested before the first render until the internal input mounts', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-date-input') as LyraDateInput;
+    host.append(el);
+    el.focus();
+    await el.updateComplete;
+    expect(el.shadowRoot?.activeElement === el.input).to.equal(true);
+  });
 });

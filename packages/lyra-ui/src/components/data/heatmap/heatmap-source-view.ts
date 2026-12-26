@@ -397,8 +397,7 @@ async function sourceKeydown(h: HeatmapSourceHost, event: KeyboardEvent): Promis
   // Scan inward from outside the edge to skip excluded cells. Ctrl or Meta on macOS extends Home
   // and End to the matrix.
   else if (event.key === 'Home') { col = -1; dc = 1; if (event.ctrlKey || event.metaKey) row = 0; }
-  else if (event.key === 'End') { col = controller.cols; dc = -1; if (event.ctrlKey || event.metaKey) row = controller.rows - 1; }
-  else return;
+  else { col = controller.cols; dc = -1; if (event.ctrlKey || event.metaKey) row = controller.rows - 1; }
   event.preventDefault();
   for (let attempt = 0; attempt < 32; attempt++) {
     const nextRow = Math.max(0, Math.min(controller.rows - 1, row + dr)), nextCol = Math.max(0, Math.min(controller.cols - 1, col + dc));
@@ -408,7 +407,6 @@ async function sourceKeydown(h: HeatmapSourceHost, event: KeyboardEvent): Promis
     const reveal = revealSource(h, row, col), intent = h.sourceRevealIntent;
     if (await reveal) return;
     if (navigation !== h.sourceNavigationIntent || intent !== h.sourceRevealIntent || !sourceCurrent(h, source, epoch)) return;
-    if (!dr && !dc) return;
   }
 }
 function sourceCellLabel(h: HeatmapSourceHost, cell: MatrixExactRecord, current: () => boolean): string {

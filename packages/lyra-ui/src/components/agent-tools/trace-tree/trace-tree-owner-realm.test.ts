@@ -133,3 +133,107 @@ it('handles row selection, toggles, and shadow-ancestor scrolling inside a same-
   }, 'iframe shadow-ancestor scroll did not reach last trace row', { timeout: 5000 });
   expect(rows(el).some((row) => row.dataset['id'] === 's299')).to.equal(true);
 });
+
+it('handles SVG ancestors, non-HTML focus targets, text clicks, stale keydown, truncated roots, empty spans, and detached iframe realm', async () => {
+  // SVG foreignObject ancestor with >1,000 rows exercises non-HTMLElement skip in resolveVirtualScrollTarget.
+  const svgWrap = await fixture<HTMLDivElement>(html`<div style="block-size:200px;overflow:auto">
+    <svg width="400" height="300"><foreignObject width="400" height="300">
+      <lr-trace-tree .maxNodes=${5_000} .spans=${spans(1_200)}></lr-trace-tree>
+    </foreignObject></svg>
+  </div>`);
+  const svgTree = svgWrap.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  await nextFrame();
+  await svgTree.updateComplete;
+  expect(rows(svgTree).length).to.be.greaterThan(0);
+
+  // Shrink spans inside an earlier rAF of the same frame as onVirtualScroll so syncVirtualScrollPosition sees <= 1,000 rows.
+  requestAnimationFrame(() => { svgTree.spans = spans(5); });
+  svgWrap.scrollTop = 500;
+  svgWrap.dispatchEvent(new Event('scroll'));
+  await nextFrame();
+  await nextFrame();
+  await svgTree.updateComplete;
+
+  // Non-HTML focus target (SVG icon inside shadowRoot) and Text-node click inside [part="base"].
+  const iconSvg = svgTree.shadowRoot!.querySelector('svg');
+  iconSvg?.dispatchEvent(new FocusEvent('focus'));
+  const labelText = rows(svgTree)[0]!.querySelector('[part="name"]')!.firstChild!;
+  labelText.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+  // Stale focusedId on synchronous keydown after spans replacement before updateComplete.
+  const staleTree = tree(svgTree);
+  svgTree.spans = [{ id: 'fresh-only', name: 'Fresh', kind: 'tool', startMs: 0, endMs: 5, status: 'success' }];
+  press(staleTree, 'ArrowDown');
+  await svgTree.updateComplete;
+
+  // Truncated focused root span (without activeSpanId reservation) exercises visibleAncestor's root fallback, then empty spans.
+  svgTree.maxNodes = 10;
+  svgTree.spans = [
+    { id: 'r1', name: 'Root 1', kind: 'tool', startMs: 0, endMs: 5, status: 'success' },
+    { id: 'r2', name: 'Root 2', kind: 'tool', startMs: 10, endMs: 15, status: 'success' },
+  ];
+  await svgTree.updateComplete;
+  rows(svgTree)[1]!.click();
+  await svgTree.updateComplete;
+  svgTree.maxNodes = 1;
+  await svgTree.updateComplete;
+  expect(rows(svgTree).map(r => r.dataset['id'])).to.deep.equal(['r1']);
+  svgTree.spans = [];
+  await svgTree.updateComplete;
+  expect(rows(svgTree)).to.have.length(0);
+
+  // Keydown on a stale [role="tree"] reference after switching to treeSource.
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${spans(3)}></lr-trace-tree>`);
+  const oldTree = tree(el);
+  const singleRow = {
+    key: 'n1',
+    parentKey: null,
+    level: 1,
+    position: 1,
+    setSize: 1,
+    childCount: 0,
+    expanded: false,
+    selected: false,
+    value: { id: 'n1', name: 'Node', kind: 'tool' as const, startMs: 0, endMs: 10, status: 'success' as const },
+  };
+  el.treeSource = {
+    revision: 1,
+    project: async () => ({
+      state: 's1',
+      total: 1,
+      summary: { startMs: 0, endMs: 10 },
+      rows: {
+        count: 1,
+        keyAt: () => singleRow.key,
+        itemAt: () => singleRow,
+        indexOfKey: (key: string | number) => (key === singleRow.key ? 0 : -1),
+      },
+    }),
+  };
+  press(oldTree, 'ArrowDown');
+  await el.updateComplete;
+  expect(el.treeSource !== undefined).to.equal(true);
+
+  // Detaching an iframe while a virtual trace-tree remains connected inside it clears defaultView while virtualScrollTarget is active.
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size:400px;block-size:200px"></iframe>`);
+  const frameDoc = iframe.contentDocument!;
+  const scroller = frameDoc.createElement('div');
+  scroller.style.blockSize = '180px';
+  scroller.style.overflow = 'auto';
+  const vTree = document.createElement('lr-trace-tree') as LyraTraceTree;
+  vTree.maxNodes = 5_000;
+  vTree.spans = spans(1_200);
+  scroller.append(vTree);
+  frameDoc.body.append(scroller);
+  await nextFrame();
+  await vTree.updateComplete;
+  iframe.remove();
+  // Owner window is now null while vTree stays connected to frameDoc with an attached scroller listener.
+  const internals = vTree as unknown as { onVirtualScroll(): void; syncVirtualScrollPosition(count: number): void };
+  internals.onVirtualScroll();
+  internals.syncVirtualScrollPosition(5);
+  internals.syncVirtualScrollPosition(1_200);
+  vTree.requestUpdate();
+  await vTree.updateComplete;
+  expect(vTree.ownerDocument.defaultView === null).to.equal(true);
+});
