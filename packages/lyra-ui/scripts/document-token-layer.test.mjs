@@ -35,13 +35,17 @@ const layerOrder = readLayerOrderStatement(packageDir);
 const layerCss = buildDocumentLayerCss(source, layerOrder);
 const read = (relative) => readFileSync(path.join(packageDir, relative), 'utf8');
 
-test('the adopted layer and tokens-root.css are byte-identical, and the runtime module carries it', () => {
+test('the adopted layer and tokens-root.css are byte-identical, and the runtime module carries it', async () => {
   const tokensRoot = read('src/styles/tokens-root.css');
   assert.ok(tokensRoot.endsWith(`\n\n${layerCss}`), 'tokens-root.css ends with the generated layer text');
   const module = read('src/internal/document-tokens.generated.ts');
   const textModule = read('src/internal/document-token-css.generated.ts');
-  const literal = `'${layerCss.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n')}'`;
-  assert.ok(textModule.includes(`export const DOCUMENT_TOKEN_CSS = ${literal};`));
+  const textJs = esbuild.transformSync(textModule, { loader: 'ts', format: 'esm' }).code;
+  const { DOCUMENT_TOKEN_CSS } = await import(
+    `data:text/javascript;base64,${Buffer.from(textJs).toString('base64')}`,
+  );
+  assert.equal(DOCUMENT_TOKEN_CSS, layerCss,
+    'document-token-css.generated.ts matches buildDocumentLayerCss(source, layerOrder) byte for byte');
   assert.doesNotMatch(textModule, /^(?:import\b|export .* from )/m, 'the text module stands alone, so its dynamic import adds nothing else');
   // Components import the identity statically and the text/preference arms only dynamically: keep them apart.
   assert.ok(!module.includes('DOCUMENT_TOKEN_CSS'), 'the statically imported module never carries the layer text');

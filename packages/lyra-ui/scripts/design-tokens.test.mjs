@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildChartHostCss,
+  buildDocumentLayerCss,
   buildGraphHostCss,
   buildHostPreferenceCss,
   buildTerminalHostCss,
@@ -83,6 +84,21 @@ assert.doesNotMatch(baseTokenModule, /\bHOST_TOKEN_CSS\b|\bHOST_PREFERENCE_TOKEN
 assert.match(baseTokenModule, /DOCUMENT_TOKEN_SCOPE_ATTRIBUTES.*DOCUMENT_TOKEN_SCOPE_SELECTOR\.matchAll/,
   'DOCUMENT_TOKEN_SCOPE_ATTRIBUTES is derived from DOCUMENT_TOKEN_SCOPE_SELECTOR');
 
+const docTokenCssModule = bySuffix('/document-token-css.generated.ts');
+const docTokenCssExportNames = parseProgram('document-token-css.generated.ts', docTokenCssModule)
+  .body.filter((node) => node.type === 'ExportNamedDeclaration')
+  .map((node) => node.declaration.declarations[0].id.name);
+assert.deepEqual(
+  docTokenCssExportNames,
+  ['DOCUMENT_TOKEN_CSS'],
+  'document-token-css.generated.ts must expose only DOCUMENT_TOKEN_CSS',
+);
+assert.doesNotMatch(docTokenCssModule, /(?:import|export).*from/,
+  'document token layer CSS payload is independent of the base module');
+const docTokenCssJs = esbuild.transformSync(docTokenCssModule, { loader: 'ts', format: 'esm' }).code;
+const docTokenCssEvaluated = (
+  await import(`data:text/javascript;base64,${Buffer.from(docTokenCssJs).toString('base64')}`)
+).DOCUMENT_TOKEN_CSS;
 const hostPrefModule = bySuffix('/host-preference-tokens.generated.ts');
 const hostPrefExportNames = parseProgram('host-preference-tokens.generated.ts', hostPrefModule)
   .body.filter((node) => node.type === 'ExportNamedDeclaration')
@@ -115,6 +131,7 @@ assert.deepEqual(
   'specialist-tokens.generated.ts must expose only the three family-scoped token sheets',
 );
 const projectedSource = projectDefaultTokenSource(source, packageDir);
+assert.equal(docTokenCssEvaluated, buildDocumentLayerCss(projectedSource, readLayerOrderStatement(packageDir)));
 assert.equal(hostPrefEvaluated, buildHostPreferenceCss(projectedSource));
 assert.equal(specialistExports.get('CHART_TOKEN_CSS'), buildChartHostCss(projectedSource));
 assert.equal(specialistExports.get('GRAPH_TOKEN_CSS'), buildGraphHostCss(projectedSource));

@@ -406,38 +406,52 @@ function ensureOwnerLifecycle(
   subscription.ownerLifecycle = lifecycle;
 }
 
+function mutationObserverFor(
+  host: InheritedContextHost,
+): typeof MutationObserver | null | undefined {
+  const view = ownerView(host);
+  if (view === undefined || view === null) return view;
+  try {
+    return view.MutationObserver;
+  } catch {
+    return undefined;
+  }
+}
+
+function acquireObservation(
+  root: Node,
+  kind: InheritedContextKind,
+  Observer: typeof MutationObserver,
+): RootObservation | null {
+  const existing = rootObservations.get(root);
+  const observation = existing ?? createRootObservation(root);
+  if (!observation) return null;
+  try {
+    ensureObservationChannel(observation, kind, Observer);
+  } catch (error) {
+    if (!existing && observation.subscriberCount === 0 && rootObservations.get(root) === observation) {
+      rootObservations.delete(root);
+    }
+    throw error;
+  }
+  observation.subscriberCount += 1;
+  if (kind === 'locale') observation.localeCount += 1;
+  else observation.directionCount += 1;
+  return observation;
+}
+
 function acquireRootBindings(
   host: InheritedContextHost,
   kind: InheritedContextKind
 ): RootBinding[] | undefined {
-  const view = ownerView(host);
-  if (view === undefined) return undefined;
-  if (view === null) return [];
-  let Observer: typeof MutationObserver | undefined;
-  try {
-    Observer = view.MutationObserver;
-  } catch {
-    return undefined;
-  }
+  const Observer = mutationObserverFor(host);
+  if (Observer === null) return [];
   if (!Observer) return undefined;
   const bindings: RootBinding[] = [];
   try {
     for (const [root, ancestors] of groupedAncestors(host, kind)) {
-      const existing = rootObservations.get(root);
-      const observation = existing ?? createRootObservation(root);
-      if (!observation) continue;
-      try {
-        ensureObservationChannel(observation, kind, Observer);
-      } catch (error) {
-        if (!existing && observation.subscriberCount === 0 && rootObservations.get(root) === observation) {
-          rootObservations.delete(root);
-        }
-        throw error;
-      }
-      observation.subscriberCount += 1;
-      if (kind === 'locale') observation.localeCount += 1;
-      else observation.directionCount += 1;
-      bindings.push({ observation, ancestors });
+      const observation = acquireObservation(root, kind, Observer);
+      if (observation) bindings.push({ observation, ancestors });
     }
     return bindings;
   } catch {
@@ -507,30 +521,14 @@ function acquireDocumentLocaleObservation(
 ): RootObservation | null | undefined {
   const root = getRootNodeOf(host);
   if (safeNodeType(root) !== 9) return null;
-  const view = ownerView(host);
-  if (view === undefined) return undefined;
-  if (view === null) return null;
-  let Observer: typeof MutationObserver | undefined;
-  try {
-    Observer = view.MutationObserver;
-  } catch {
-    return undefined;
-  }
+  const Observer = mutationObserverFor(host);
+  if (Observer === null) return null;
   if (!Observer) return undefined;
-  const existing = rootObservations.get(root);
-  const observation = existing ?? createRootObservation(root);
-  if (!observation) return null;
   try {
-    ensureObservationChannel(observation, 'locale', Observer);
+    return acquireObservation(root, 'locale', Observer);
   } catch {
-    if (!existing && observation.subscriberCount === 0 && rootObservations.get(root) === observation) {
-      rootObservations.delete(root);
-    }
     return undefined;
   }
-  observation.subscriberCount += 1;
-  observation.localeCount += 1;
-  return observation;
 }
 
 function detachDocumentLocaleObservation(subscription: InheritedContextSubscription): void {
@@ -749,14 +747,18 @@ export function recordInheritedDirectionRead(
   recordContextRead(subscription.state, subscription.state.direction, direction);
 }
 
+function resetActiveUpdate(state: InheritedContextState, active: boolean): void {
+  state.updateActive = active;
+  state.activeUpdateRendered = false;
+  state.locale.active = undefined;
+  state.direction.active = undefined;
+}
+
 /** Begins one Lit update epoch so observer delivery can recognize context already rendered. */
 export function beginInheritedContextUpdate(host: Element): void {
   const state = hostStates.get(host);
   if (!state || state.updateActive) return;
-  state.updateActive = true;
-  state.activeUpdateRendered = false;
-  state.locale.active = undefined;
-  state.direction.active = undefined;
+  resetActiveUpdate(state, true);
 }
 
 /** Records that the active update reached Lit's DOM commit rather than being skipped. */
@@ -779,10 +781,7 @@ export function finishInheritedContextUpdate(host: Element): void {
     commitContextRead(state.locale);
     commitContextRead(state.direction);
   }
-  state.updateActive = false;
-  state.activeUpdateRendered = false;
-  state.locale.active = undefined;
-  state.direction.active = undefined;
+  resetActiveUpdate(state, false);
 }
 
 /**
@@ -838,34 +837,30 @@ export function enrollDeferredInheritedHost(
   invalidateCache: boolean,
 ): () => void {
   const stop = observeInheritedContext(host);
-  if (baseline) {
-    if (baseline.locale !== undefined || baseline.direction !== undefined) {
-      beginInheritedContextUpdate(host);
-      if (baseline.locale !== undefined) recordInheritedLocaleRead(host, baseline.locale);
-      if (baseline.direction !== undefined) recordInheritedDirectionRead(host, baseline.direction);
-      if (host.hasUpdated) markInheritedContextUpdateRendered(host);
-      finishInheritedContextUpdate(host);
-    }
-    if (inPerformUpdate) {
-      beginInheritedContextUpdate(host);
-      if (currentUpdateRendered) markInheritedContextUpdateRendered(host);
-    }
-    if (baseline.locale !== undefined || baseline.direction !== undefined || baseline.hostDirChanged) {
-      if (invalidateCache) invalidateLyraLocaleCache(host);
-      let changed = false;
-      if (baseline.locale !== undefined) {
-        try {
-          if (resolveLyraLocaleWithHostOverride(host, host.locale ?? '') !== baseline.locale) changed = true;
-        } catch { /* hostile owner */ }
-      }
-      if (baseline.direction !== undefined && resolveLyraDirection(host) !== baseline.direction) {
-        changed = true;
-      }
-      if (changed) requestContextUpdate(host);
-    }
-  } else if (inPerformUpdate) {
+  const hasReads = baseline !== undefined && (baseline.locale !== undefined || baseline.direction !== undefined);
+  if (hasReads) {
+    beginInheritedContextUpdate(host);
+    if (baseline.locale !== undefined) recordInheritedLocaleRead(host, baseline.locale);
+    if (baseline.direction !== undefined) recordInheritedDirectionRead(host, baseline.direction);
+    if (host.hasUpdated) markInheritedContextUpdateRendered(host);
+    finishInheritedContextUpdate(host);
+  }
+  if (inPerformUpdate) {
     beginInheritedContextUpdate(host);
     if (currentUpdateRendered) markInheritedContextUpdateRendered(host);
+  }
+  if (hasReads || baseline?.hostDirChanged) {
+    if (invalidateCache) invalidateLyraLocaleCache(host);
+    let changed = false;
+    if (baseline!.locale !== undefined) {
+      try {
+        if (resolveLyraLocaleWithHostOverride(host, host.locale ?? '') !== baseline!.locale) changed = true;
+      } catch { /* hostile owner */ }
+    }
+    if (baseline!.direction !== undefined && resolveLyraDirection(host) !== baseline!.direction) {
+      changed = true;
+    }
+    if (changed) requestContextUpdate(host);
   }
   return stop;
 }

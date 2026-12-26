@@ -27,6 +27,7 @@ import {
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -598,6 +599,47 @@ function buildDocumentTokenModule(source, layerOrder) {
   return lines.join('\n');
 }
 
+const tsTemplateChunk = (value) => value.replaceAll('\\', '\\\\').replaceAll('`', '\\`').replaceAll('${', '\\${');
+
+const PALETTE_GRID_SLOTS = Object.freeze([
+  'border-loud',
+  'border-normal',
+  'border-quiet',
+  'fill-loud',
+  'fill-normal',
+  'fill-quiet',
+  'on-loud',
+  'on-normal',
+  'on-quiet',
+]);
+
+function matchForcedRole(entries, index) {
+  if (index + 9 >= entries.length) return null;
+  const [firstName, loud] = entries[index];
+  if (!firstName.startsWith('--lr-color-')) return null;
+  const role = firstName.slice('--lr-color-'.length);
+  if (!/^[a-z]+$/.test(role)) return null;
+  const stem = `--lr-color-${role}-`;
+  const expectedTail = [
+    [`${stem}border-loud`, 'ButtonText'],
+    [`${stem}border-normal`, 'ButtonText'],
+    [`${stem}border-quiet`, 'ButtonText'],
+    [`${stem}fill-loud`, loud],
+    [`${stem}fill-normal`, 'Canvas'],
+    [`${stem}fill-quiet`, 'Canvas'],
+    [`${stem}on-loud`, 'Canvas'],
+    [`${stem}on-normal`, 'CanvasText'],
+    [`${stem}on-quiet`, 'CanvasText'],
+  ];
+  for (let offset = 0; offset < expectedTail.length; offset += 1) {
+    const [name, value] = entries[index + 1 + offset];
+    if (name !== expectedTail[offset][0] || value !== expectedTail[offset][1]) return null;
+  }
+  const quietEntry = entries[index + 10];
+  const hasQuiet = Boolean(quietEntry && quietEntry[0] === `${stem}quiet` && quietEntry[1] === 'Canvas');
+  return { role, loud, hasQuiet, length: hasQuiet ? 11 : 10 };
+}
+
 /**
  * Media-conditioned host preference arms in their own standalone module: loaded dynamically by
  * `host-preference-runtime.ts` only when `prefers-contrast: more`, `prefers-reduced-motion: reduce`,
@@ -605,7 +647,6 @@ function buildDocumentTokenModule(source, layerOrder) {
  */
 function buildHostPreferenceTokenModule(source) {
   const expected = buildHostPreferenceCss(source);
-  const tsTemplateChunk = (value) => value.replaceAll('\\', '\\\\').replaceAll('`', '\\`').replaceAll('${', '\\${');
   const vars = [
     ['c', '--lr-color-'],
     ['p', '--_lr-preference-'],
@@ -645,33 +686,6 @@ function buildHostPreferenceTokenModule(source) {
     if (names.every((name) => name === prefix || name.startsWith(`${prefix}-`))) return prefix;
     const dash = prefix.lastIndexOf('-');
     return dash >= 7 ? prefix.slice(0, dash + 1) : '';
-  };
-
-  const matchForcedRole = (entries, index) => {
-    if (index + 9 >= entries.length) return null;
-    const [firstName, loud] = entries[index];
-    if (!firstName.startsWith('--lr-color-')) return null;
-    const role = firstName.slice('--lr-color-'.length);
-    if (!/^[a-z]+$/.test(role)) return null;
-    const stem = `--lr-color-${role}-`;
-    const expectedTail = [
-      [`${stem}border-loud`, 'ButtonText'],
-      [`${stem}border-normal`, 'ButtonText'],
-      [`${stem}border-quiet`, 'ButtonText'],
-      [`${stem}fill-loud`, loud],
-      [`${stem}fill-normal`, 'Canvas'],
-      [`${stem}fill-quiet`, 'Canvas'],
-      [`${stem}on-loud`, 'Canvas'],
-      [`${stem}on-normal`, 'CanvasText'],
-      [`${stem}on-quiet`, 'CanvasText'],
-    ];
-    for (let offset = 0; offset < expectedTail.length; offset += 1) {
-      const [name, value] = entries[index + 1 + offset];
-      if (name !== expectedTail[offset][0] || value !== expectedTail[offset][1]) return null;
-    }
-    const quietEntry = entries[index + 10];
-    const hasQuiet = Boolean(quietEntry && quietEntry[0] === `${stem}quiet` && quietEntry[1] === 'Canvas');
-    return { role, loud, hasQuiet, length: hasQuiet ? 11 : 10 };
   };
 
   const matchGlassTriple = (entries, index) => {
@@ -755,7 +769,7 @@ function buildHostPreferenceTokenModule(source) {
   const jsEval = iife
     .replaceAll(': string', '')
     .replaceAll('?: number', '');
-  const roundTrip = new Function(`return ${jsEval};`)();
+  const roundTrip = runInNewContext(jsEval, Object.create(null));
   if (roundTrip !== expected) {
     throw new Error('Generated HOST_PREFERENCE_TOKEN_CSS expansion diverged from canonical buildHostPreferenceCss()');
   }
@@ -782,13 +796,237 @@ export function verifyHostLocalTokens(projectedSource, packageDir = defaultPacka
 
 /**
  * The adopted layer text alone, in its own physical module: components import it dynamically, only
- * when no static stylesheet (`theme.css`, `tokens-root.css`) provides the layer.
+ * when no static stylesheet (`theme.css`, `tokens-root.css`) provides the layer. Compacts
+ * repetitive `--lr-*` declarations, semantic palette grids, glass triples, forced-colors roles,
+ * mode-switch pairs and repeated theme-scope selectors while verifying byte-for-byte parity with
+ * `buildDocumentLayerCss()`.
  */
 function buildDocumentTokenCssModule(source, layerOrder) {
+  const expected = buildDocumentLayerCss(source, layerOrder);
+  const scopes = DOCUMENT_LAYER_SCOPES.join(',');
+  const hasBalancedParens = (value) => {
+    let depth = 0;
+    for (const char of value) {
+      if (char === '(') depth += 1;
+      else if (char === ')' && --depth < 0) return false;
+    }
+    return depth === 0;
+  };
+  const parseDeclarations = (body) => body.split(';').map((decl) => {
+    const colon = decl.indexOf(':');
+    if (colon < 0) throw new Error(`Invalid document token declaration: ${decl}`);
+    return [decl.slice(0, colon), decl.slice(colon + 1)];
+  });
+
+  const canUseSameStem = !expected.includes('~');
+  const canUseModePairs = !expected.includes('<') && !expected.includes('>') && !expected.includes('|');
+  const canUseLayerShortcut = !/@[a-z]+=\d+/.test(expected);
+
+  let usedScopes = false;
+  let usedPalette = false;
+  let usedForced = false;
+  let usedGlass = false;
+  let usedSameStem = false;
+  let usedModePairs = false;
+  let usedLayerShortcut = false;
+
+  const subModePairs = (value) => {
+    if (!canUseModePairs) return value;
+    return value.replace(/var\(--_lr-dark-on,([^)|<>]+)\)var\(--_lr-light-on,((?:[^()|<>]+|\([^)|<>]*\))+)\)/g, (match, dark, light) => {
+      if (!hasBalancedParens(light)) return match;
+      usedModePairs = true;
+      return `<${dark}|${light}>`;
+    });
+  };
+
+  const subSameStem = (value) => {
+    if (!canUseSameStem) return value;
+    return value.replace(/([;{])--lr-([a-z0-9-]+):var\(--lr-theme-\2, ([^;{}]+)\)(?=[;}])/g, (match, lead, stem, fallback) => {
+      if (fallback.includes('=') || !hasBalancedParens(fallback)) return match;
+      usedSameStem = true;
+      return `${lead}~${stem}=${fallback}`;
+    });
+  };
+
+  const placeholders = new Map();
+  let nextPlaceholder = 0;
+  const reserve = (expr) => {
+    const token = `\u0001LYRA_DOC_${nextPlaceholder++}\u0002`;
+    if (expected.includes(token)) throw new Error('Unexpected control token in document token CSS');
+    placeholders.set(token, expr);
+    return token;
+  };
+
+  let text = expected;
+  const lines = expected.split('\n');
+  const baseLine = lines.find((line) => line.startsWith(`${scopes}{`) && line.endsWith('}'));
+  if (baseLine) {
+    const baseEntries = parseDeclarations(baseLine.slice(scopes.length + 1, -1));
+    // 1. Contiguous --lr-size-* block whose names are derived directly from their value literal.
+    for (let index = 0; index < baseEntries.length;) {
+      if (baseEntries[index][0].startsWith('--lr-size-')) {
+        const values = [];
+        let end = index;
+        while (end < baseEntries.length && baseEntries[end][0].startsWith('--lr-size-')) {
+          const match = /^var\(--lr-theme-size-([a-z0-9-]+), ([^)]+)\)$/.exec(baseEntries[end][1]);
+          if (!match || baseEntries[end][0] !== `--lr-size-${match[1]}` || match[1] !== match[2].replace(/^-/, 'neg-').replace('.', '-')) {
+            break;
+          }
+          values.push(match[2]);
+          end += 1;
+        }
+        if (values.length >= 2 && canUseSameStem) {
+          usedSameStem = true;
+          const orig = baseEntries.slice(index, end).map(([n, v]) => `${n}:${v}`).join(';');
+          text = text.replace(
+            orig,
+            reserve(`\${${tsString(values.join(' '))}.split(' ').map((w) => \`~size-\${w.replace(/^-/, 'neg-').replace('.', '-')}=\${w}\`).join(';')}`),
+          );
+          index = end;
+          continue;
+        }
+      }
+      // 2. Semantic palette role blocks (alias + 9 grid slots + optional -quiet alias).
+      const [firstName, firstVal] = baseEntries[index];
+      if (canUseSameStem && firstName.startsWith('--lr-color-') && index + 9 < baseEntries.length) {
+        const role = firstName.slice('--lr-color-'.length);
+        if (/^[a-z]+$/.test(role) && firstVal === `var(--lr-color-${role}-fill-loud)`) {
+          const gridValues = [];
+          let matched = true;
+          for (let slotIndex = 0; slotIndex < PALETTE_GRID_SLOTS.length; slotIndex += 1) {
+            const slot = PALETTE_GRID_SLOTS[slotIndex];
+            const [slotName, slotVal] = baseEntries[index + 1 + slotIndex];
+            const prefix = `var(--lr-theme-color-${role}-${slot}, `;
+            if (slotName !== `--lr-color-${role}-${slot}` || !slotVal.startsWith(prefix) || !slotVal.endsWith(')')) {
+              matched = false;
+              break;
+            }
+            const fallback = slotVal.slice(prefix.length, -1);
+            if (fallback.includes(';') || fallback.includes('=') || !hasBalancedParens(fallback)) {
+              matched = false;
+              break;
+            }
+            gridValues.push(fallback);
+          }
+          if (matched) {
+            const quietEntry = baseEntries[index + 10];
+            const hasQuiet = Boolean(
+              quietEntry &&
+                quietEntry[0] === `--lr-color-${role}-quiet` &&
+                quietEntry[1] === `var(--lr-color-${role}-fill-quiet)`,
+            );
+            const length = hasQuiet ? 11 : 10;
+            const orig = baseEntries.slice(index, index + length).map(([n, v]) => `${n}:${v}`).join(';');
+            usedPalette = true;
+            usedSameStem = true;
+            const encodedGrid = gridValues.map(subModePairs).join(';');
+            text = text.replace(orig, reserve(`\${p(${tsString(role)}, ${tsString(encodedGrid)}${hasQuiet ? ', 1' : ''})}`));
+            index += length;
+            continue;
+          }
+        }
+      }
+      // 3. Glass qualification triples (--_lr-glass-original-X, --_lr-glass-qualified-X, --lr-color-X).
+      if (firstName.startsWith('--_lr-glass-original-') && index + 2 < baseEntries.length) {
+        const glassName = firstName.slice('--_lr-glass-original-'.length);
+        const [qualName, qualVal] = baseEntries[index + 1];
+        const [pubName, pubVal] = baseEntries[index + 2];
+        const escapedVal = firstVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const weightMatch = new RegExp(
+          `^color-mix\\(in srgb, ${escapedVal}, var\\(--lr-color-text\\) var\\(--_lr-glass-([a-z-]+)-weight\\)\\)$`,
+        ).exec(qualVal);
+        if (
+          weightMatch &&
+          qualName === `--_lr-glass-qualified-${glassName}` &&
+          pubName === `--lr-color-${glassName}` &&
+          pubVal === `var(--_lr-glass-qualified-${glassName}, ${firstVal})`
+        ) {
+          const orig = baseEntries.slice(index, index + 3).map(([n, v]) => `${n}:${v}`).join(';');
+          usedGlass = true;
+          text = text.replace(
+            orig,
+            reserve(`\${g(${tsString(glassName)}, ${tsString(weightMatch[1])}, ${tsString(subModePairs(firstVal))})}`),
+          );
+          index += 3;
+          continue;
+        }
+      }
+      index += 1;
+    }
+  }
+
+  // 4. Forced-colors semantic role blocks (reuses the same 9-slot table).
+  const forcedPrefix = `@media (forced-colors:active){${scopes}{`;
+  const forcedLine = lines.find((line) => line.startsWith(forcedPrefix) && line.endsWith('}}'));
+  if (forcedLine) {
+    const forcedEntries = parseDeclarations(forcedLine.slice(forcedPrefix.length, -2));
+    for (let index = 0; index < forcedEntries.length;) {
+      const roleMatch = matchForcedRole(forcedEntries, index);
+      if (roleMatch) {
+        const orig = forcedEntries.slice(index, index + roleMatch.length).map(([n, v]) => `${n}:${v}`).join(';');
+        usedForced = true;
+        text = text.replace(
+          orig,
+          reserve(`\${f(${tsString(roleMatch.role)}, ${tsString(roleMatch.loud)}${roleMatch.hasQuiet ? ', 1' : ''})}`),
+        );
+        index += roleMatch.length;
+        continue;
+      }
+      index += 1;
+    }
+  }
+
+  if (canUseLayerShortcut) {
+    text = text.replace(/--lr-layer-([a-z]+):var\(--lr-theme-z-index-\1, (\d+)\)/g, (_, name, value) => {
+      usedLayerShortcut = true;
+      return `@${name}=${value}`;
+    });
+  }
+  text = subModePairs(subSameStem(text));
+  text = tsTemplateChunk(text).replaceAll('\n', '\\n');
+
+  const escapedScopes = tsTemplateChunk(scopes);
+  if (text.split(escapedScopes).length > 2) {
+    usedScopes = true;
+    text = text.replaceAll(escapedScopes, '${s}');
+  }
+  for (const [token, expr] of placeholders) {
+    text = text.replace(token, expr);
+  }
+
+  const bodyLines = [];
+  if (usedScopes) bodyLines.push(`  const s = ${tsString(scopes)};`);
+  if (usedPalette || usedForced) {
+    bodyLines.push(`  const o = ${tsString(PALETTE_GRID_SLOTS.join(' '))}.split(' ');`);
+  }
+  if (usedPalette) {
+    bodyLines.push("  const p = (r: string, v: string, w?: number): string => `--lr-color-${r}:var(--lr-color-${r}-fill-loud);${v.split(';').map((x, i) => `~color-${r}-${o[i]!}=${x}`).join(';')}${w ? `;--lr-color-${r}-quiet:var(--lr-color-${r}-fill-quiet)` : ''}`;");
+  }
+  if (usedForced) {
+    bodyLines.push("  const f = (r: string, v: string, w?: number): string => `--lr-color-${r}:${v};${o.map((k, i) => `--lr-color-${r}-${k}:${i < 3 ? 'ButtonText' : i === 3 ? v : i < 7 ? 'Canvas' : 'CanvasText'}`).join(';')}${w ? `;--lr-color-${r}-quiet:Canvas` : ''}`;");
+  }
+  if (usedGlass) {
+    bodyLines.push("  const g = (k: string, w: string, v: string): string => `--_lr-glass-original-${k}:${v};--_lr-glass-qualified-${k}:color-mix(in srgb, ${v}, var(--lr-color-text) var(--_lr-glass-${w}-weight));--lr-color-${k}:var(--_lr-glass-qualified-${k}, ${v})`;");
+  }
+  const chains = [];
+  if (usedLayerShortcut) chains.push(".replace(/@([a-z]+)=(\\d+)/g, '--lr-layer-$1:var(--lr-theme-z-index-$1, $2)')");
+  if (usedSameStem) chains.push(".replace(/~([^=]+)=([^;{}]+)/g, '--lr-$1:var(--lr-theme-$1, $2)')");
+  if (usedModePairs) chains.push(".replace(/<([^|]+)\\|([^>]+)>/g, 'var(--_lr-dark-on,$1)var(--_lr-light-on,$2)')");
+  bodyLines.push(`  return \`${text}\`${chains.length ? `\n    ${chains.join('\n    ')}` : ''};`);
+
+  const iife = `/* @__PURE__ */ (() => {\n${bodyLines.join('\n')}\n})()`;
+  const jsEval = iife
+    .replaceAll(': string', '')
+    .replaceAll('?: number', '')
+    .replaceAll(']!', ']');
+  const roundTrip = runInNewContext(jsEval, Object.create(null));
+  if (roundTrip !== expected) {
+    throw new Error('Generated DOCUMENT_TOKEN_CSS expansion diverged from canonical buildDocumentLayerCss()');
+  }
   return [
     '// GENERATED by scripts/generate-design-tokens.mjs from tokens/canonical-tokens.json. Do not edit.',
     '/** @internal The document token layer, adopted once per document and published as tokens-root.css. */',
-    `export const DOCUMENT_TOKEN_CSS = ${tsString(buildDocumentLayerCss(source, layerOrder))};`,
+    `export const DOCUMENT_TOKEN_CSS: string = ${iife};`,
     '',
   ].join('\n');
 }

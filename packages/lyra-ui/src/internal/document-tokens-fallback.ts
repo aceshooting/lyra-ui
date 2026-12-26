@@ -238,23 +238,17 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
 
   function findProvider(scope: Document | ShadowRoot, own: CSSStyleSheet | undefined, thorough: boolean, refresh = false): CSSStyleSheet | undefined {
     const view = documentOf(scope).defaultView!;
-    const linked = scope.styleSheets;
-    for (let index = linked.length - 1; index >= 0; index--) {
-      const sheet = linked[index] as CSSStyleSheet;
-      if (staticSheetApplies(sheet)) {
-        const provider = layerProvider(sheet, view, thorough, 0, refresh);
-        if (provider) return provider;
+    const scan = (sheets: ArrayLike<StyleSheet>, isStatic: boolean): CSSStyleSheet | undefined => {
+      for (let index = sheets.length - 1; index >= 0; index--) {
+        const sheet = sheets[index] as CSSStyleSheet;
+        if (isStatic ? staticSheetApplies(sheet) : sheet !== own) {
+          const provider = layerProvider(sheet, view, thorough, 0, refresh);
+          if (provider) return provider;
+        }
       }
-    }
-    const adopted = scope.adoptedStyleSheets;
-    for (let index = adopted.length - 1; index >= 0; index--) {
-      const sheet = adopted[index]!;
-      if (sheet !== own) {
-        const provider = layerProvider(sheet, view, thorough, 0, refresh);
-        if (provider) return provider;
-      }
-    }
-    return undefined;
+      return undefined;
+    };
+    return scan(scope.styleSheets, true) ?? scan(scope.adoptedStyleSheets, false);
   }
 
   function resolvedSentinel(doc: Document): string {
@@ -291,14 +285,8 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   }
 
   function layerSheet(doc: Document, state: DocumentLayerState): CSSStyleSheet {
-    if (!state.sheet) {
-      const sheet = new doc.defaultView!.CSSStyleSheet();
-      fillFromLayer(sheet, (css) => css);
-      carrierCache.set(sheet, true);
-      state.sheet = sheet;
-    } else {
-      carrierCache.set(state.sheet, true);
-    }
+    if (!state.sheet) fillFromLayer((state.sheet = new doc.defaultView!.CSSStyleSheet()), (css) => css);
+    carrierCache.set(state.sheet, true);
     return state.sheet;
   }
 
@@ -313,11 +301,6 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
 
   function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
     const sheets = root.adoptedStyleSheets;
-    if (add.length === 1) {
-      const sheet = add[0]!;
-      if (!sheets.includes(sheet)) root.adoptedStyleSheets = [...sheets, sheet];
-      return;
-    }
     const missing = add.filter((sheet) => !sheets.includes(sheet));
     if (missing.length) root.adoptedStyleSheets = [...sheets, ...missing];
   }
@@ -391,12 +374,8 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     if (state.rootKey === undefined) {
       const view = doc.defaultView!;
       const brands = (view.navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } }).userAgentData?.brands;
-      state.rootKey = null;
-      if (brands?.some((entry) => entry.brand === 'Chromium')) {
-        state.rootKey = new view.CSSStyleSheet();
-        const sheet = state.rootKey;
-        if (state.provider || state.unreadableProvider) awaitRootChange(doc, state, sheet);
-      }
+      state.rootKey = brands?.some((entry) => entry.brand === 'Chromium') ? new view.CSSStyleSheet() : null;
+      if (state.rootKey && (state.provider || state.unreadableProvider)) awaitRootChange(doc, state, state.rootKey);
     }
     return state.rootKey;
   }
@@ -404,25 +383,24 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   function verifyDocument(doc: Document, state: DocumentLayerState, check: DocumentCheck): void {
     if (!doc.defaultView) return;
     const key = rootKeySheet(doc, state);
-    const keyNow = key && state.rootKeyLive && check !== 'connect' ? [key] : [];
+    const adoptKey = (): void => {
+      if (key && state.rootKeyLive && check !== 'connect') {
+        fillRootKey(state, key);
+        adopt(doc, key);
+      }
+    };
     if (check === 'explicit') state.provider = undefined;
     if (state.provider && !providerApplies(doc, state.provider)) state.provider = undefined;
     if (!state.provider && check !== 'connect') state.provider = findProvider(doc, state.sheet, true, check === 'explicit');
     if (state.provider) {
       state.unreadableProvider = false;
       if (withdraw(doc, state.sheet) && DEV_DIAGNOSTICS && topSheet(state.provider).ownerNode) state.arrivedLate = true;
-      if (keyNow.length) {
-        fillRootKey(state, key!);
-        adopt(doc, ...keyNow);
-      }
+      adoptKey();
       return;
     }
     if (state.unreadableProvider) {
       if (check !== 'explicit' || resolvedSentinel(doc) === DOCUMENT_TOKEN_LAYER_ID) {
-        if (keyNow.length) {
-          fillRootKey(state, key!);
-          adopt(doc, ...keyNow);
-        }
+        adoptKey();
         return;
       }
       state.unreadableProvider = false;
@@ -435,7 +413,6 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
   }
 
   function verifyRoot(root: ShadowRoot, doc: Document, state: DocumentLayerState, refresh = false): void {
-    if (!doc.defaultView) return;
     let local = rootStates.get(root);
     if (!local) rootStates.set(root, (local = {}));
     if (refresh || (local.provider && !providerApplies(root, local.provider))) local.provider = undefined;
@@ -501,10 +478,11 @@ export function createDocumentTokenRuntime(store: TokenSharedStore): DocumentTok
     const doc = documentOf(root);
     const state = documentStates.get(doc);
     if (!state) return false;
-    const local = root === doc ? state : rootStates.get(root as ShadowRoot);
+    const isDoc = root === doc;
+    const local = isDoc ? state : rootStates.get(root as ShadowRoot);
     if (local?.provider && providerApplies(root, local.provider)) return true;
-    if (root === doc && state.unreadableProvider) return true;
-    const own = root === doc ? state.sheet : state.rootSheet;
+    if (isDoc && state.unreadableProvider) return true;
+    const own = isDoc ? state.sheet : state.rootSheet;
     return !!own && root.adoptedStyleSheets.includes(own);
   }
 
